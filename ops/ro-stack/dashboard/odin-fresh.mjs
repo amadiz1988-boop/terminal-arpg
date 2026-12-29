@@ -1,7 +1,7 @@
 // G8L-211 河、湖、池塘、護城河（使用者 12/26：「原廠的水都很醜，這不能改嗎」「海跟河、湖、池塘還是不太一樣」）。天氣、日月、天空倒影、淡入淡出、離圖全放掉都是海面那一套（odin-sea.mjs 叫這裡），這裡只有淡水自己的：四類參數、岸邊倒影、畫水面。
 // 原廠對照：roBrowserLegacy 每張圖的水是同一種貼圖半透明疊在水底上（Renderer/Map/Water.js），河不流、湖不映東西。
 // 四類的數字怎麼來：FRESHWATER-REF.md（真實照片對照）。頂點資料：odin-fresh-mesh.mjs（背景執行緒算好）；著色器：odin-fresh-glsl.mjs。
-import { BANK, FRESH_N, LAMP, TORCHES, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from './odin-fresh-glsl.mjs';
+import { BANK, BEYOND, FRESH_N, LAMP, SUNNY, TORCHES, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from './odin-fresh-glsl.mjs';
 import { FRESH_MAPS, FRESH_SHUT } from './odin-fresh-maps.mjs';
 import { FRESH_STRIDE } from './odin-fresh-mesh.mjs';
 import { SUNK_STRIDE } from './odin-fresh-sunk.mjs';
@@ -9,7 +9,7 @@ import { climateOf } from './odin-gfx-sky.mjs';
 import { topDown } from './odin-gfx-world.mjs';
 import { SEA_SEE, createChunks } from './odin-map-chunks.mjs';
 import { AT, mirrorCode } from './odin-sea-glsl.mjs';
-import { SKY_SHADERS, airOn, edged } from './odin-sky.mjs';
+import { SKY_SHADERS, airOn, edged, farOwn, farRim, farUniforms } from './odin-sky.mjs';
 import { CAUSTIC, FRESH_PACK, fetchWater, takesAstc } from './odin-water-pack.mjs';
 export const FRESH = Object.freeze(Object.fromEntries(Object.entries(FRESH_MAPS).flatMap(([kind, maps]) => maps.split(' ').map(name => [name, kind])))); // 哪張圖是哪一類：照地形產生的清單（scripts/gen-odin-fresh-maps.mjs）
 // tile 兩層花紋一張鋪幾格；long 順流拉長幾倍；speed 兩層每秒走幾格；pace 波自己起伏多快（1＝照真的水波；靜水慢一點，不會一直閃）；swell 起伏的明暗多明顯；rough 平滑處與細碎處多斜；patch 交替多明顯、一塊多大（順、橫，格）、每秒走幾格；calm 離岸幾格內變平
@@ -43,7 +43,7 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   }
   const blank = () => ({ lit: false, legs: null, tone: null, sun: 1, wet: 0, early: 0, tint: [1, 1, 1], shot: -Infinity, seen: null, drawn: new Float32Array(16) }); // 拍過、畫過的：關掉畫面增強再打開（素材全部重建）就都不算
   // 地圖到了：這張圖的水。火把（原廠清單用完就丟）、泡在水裡的那幾面（sunk，模型到了 odin-sea.mjs 放進來）只有這時候拿得到；換 WebGL 環境時沿用上一份（old）
-  const keep = (m, cut, old = null) => { if (!cut?.fresh) return null; m.at.level = cut.level; const fires = old?.fires ?? (m.at.look.room ? (torches() ?? []).filter(e => e.id === TORCH).map(e => [e.pos[0] + cut.size[0] / 2, e.pos[2] + cut.size[1] / 2, 1.9 - e.pos[1] - cut.level]) : []); return { cut, fires, sunk: old?.sunk ?? null, size: cut.size, count: cut.fresh.length * 2 / FRESH_STRIDE, normal: null, fog: null, light: null, ...blank() }; };
+  const keep = (m, cut, old = null) => { if (!cut?.fresh) return null; m.at.level = cut.level; const fires = old?.fires ?? (m.at.look.room ? (torches() ?? []).filter(e => e.id === TORCH).map(e => [e.pos[0] + cut.size[0] / 2, e.pos[2] + cut.size[1] / 2, 1.9 - e.pos[1] - cut.level]) : []); return { cut, fires, sunk: old?.sunk ?? null, size: cut.size, count: cut.fresh.length * 2 / FRESH_STRIDE, normal: null, fog: null, light: null, beyond: m.at.look.room ? null : m.at.look.body.map(v => v * BEYOND), ...blank() }; }; // beyond：地圖外接著畫的水什麼顏色
   const mesh = (m, data, spec) => { const vao = gl.createVertexArray(), was = glState.buffer, b = gl.createBuffer(); m.vaos.push(vao); m.buffers.push(b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const [at, n, type, stride, off, unit = false] of spec) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, unit, stride, off); } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, was); return vao; };
   function build(m) { // 素材、程式、頂點都到了
     const f = Object.assign(m.still, blank()); m.data = { size: f.size }; f.vao = mesh(m, f.cut.fresh, [[0, 2, gl.SHORT, FRESH_STRIDE, 0], [5, 1, gl.FLOAT, FRESH_STRIDE, 4], [1, 2, gl.SHORT, FRESH_STRIDE, 8], [2, 4, gl.BYTE, FRESH_STRIDE, 12], [3, 2, gl.UNSIGNED_SHORT, FRESH_STRIDE, 16, true], [4, 4, gl.BYTE, FRESH_STRIDE, 20, true]]); f.chunks = createChunks(f.cut);
@@ -79,9 +79,9 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
     put2(0, g * k * x, g * k * z); put2(1, -g * z, g * x); turn(2, 0.9063, 0.4226); turn(3, -0.4226, 0.9063); if (flow) F[44] = F[45] = F[48] = F[49] = 0; F[52] = -0.5 * (F[44] + F[45] + F[46] + F[47]); F[53] = -0.5 * (F[48] + F[49] + F[50] + F[51]);
   }
   function frame(m, U, secs, fog) { // 每格的參數（海面那一份 U 已經放好共用的）
-    const { look } = m.at, { tile, long, speed, rough, patch } = look, t = tile.map(v => v * long), { drift: d } = m.still.cut, net = frac(secs / CAUSTIC.period) * CAUSTIC.n, slice = v => Math.floor(frac(secs * look.pace / (8 * Math.sqrt(v / 48))) * 64), { seen } = m.still; let slide = 0.5; U[AT.uSunD + 3] = Number(Boolean(fog.use && fog.exist)); U[AT.uAir + 3] = 0; // 遠處照地面自己的霧淡掉
+    const { look } = m.at, { tile, long, speed, rough, patch } = look, t = tile.map(v => v * long), { drift: d } = m.still.cut, net = frac(secs / CAUSTIC.period) * CAUSTIC.n, slice = v => Math.floor(frac(secs * look.pace / (8 * Math.sqrt(v / 48))) * 64), { seen, beyond } = m.still, sun = 0.3 * U[AT.uSunC] + 0.5 * U[AT.uSunC + 1] + 0.2 * U[AT.uSunC + 2], noon = Math.min(1, sun * Math.max(U[AT.uSunD + 1], 0) / 1.75); let slide = 0.5; U[AT.uSunD + 3] = Number(Boolean(fog.use && fog.exist)); U[AT.uAir + 3] = 0; // 遠處照地面自己的霧淡掉
     put(F, 0, slice(tile[0]), slice(tile[1]), look.ring, 1 / long); put(F, 1, frac(speed[0] * secs / t[0]), 0, frac(speed[1] * secs * (look.flow ? (0.9063 * d[0] + 0.4226 * d[1]) / tile[1] : 0.9063 / t[1])), frac(speed[1] * secs * (look.flow ? 0.9063 * d[1] - 0.4226 * d[0] : -0.4226) / tile[1])); put(F, 2, 1 / t[0], 1 / tile[0], 1 / (look.flow ? tile[1] : t[1]), 1 / tile[1]); put(F, 8, Math.floor(net), frac(net), tile[0] / WEB, look.net); put(F, 9, ...look.shelf, look.sky + 0.02 * Math.min(1, m.rain), Math.log2(WEB)); // 下雨：水面碎，正上方看也映得到灰天
-    put(F, 3, rough[0], rough[1] + look.gale * Math.min(1, m.wind), patch[0], look.calm); put(F, 4, ...look.body, 1 / (1.5 * look.clear * (1 + look.day[1] * Math.min(1, (0.3 * U[AT.uSunC] + 0.5 * U[AT.uSunC + 1] + 0.2 * U[AT.uSunC + 2]) * Math.max(U[AT.uSunD + 1], 0) / 1.75)))); F[40] = look.day[0]; F[41] = look.lamp ?? 1.15; F[42] = look.room ? lamps(m.still.light) : 0; F[43] = Number(!airOn && edged(fog)); /* 空拍機：地圖邊跟旁邊的地一起淡進天邊 */ F[54] = 1 / Math.max(1e-4, 0.85 * (0.3 * U[AT.uSunC] + 0.5 * U[AT.uSunC + 1] + 0.2 * U[AT.uSunC + 2])); { const [hx, hz, k] = seen ?? [0, 1, 1], dx = seen ? (U[AT.uEye] - m.still.drawn[0]) / look.far : 0, dz = seen ? (U[AT.uEye + 2] - m.still.drawn[1]) / look.far : 0; put(F, 5, hx, hz, 0.5 * k * (1 - dx * hx - dz * hz), Number(seen !== null)); slide = 0.5 + 0.5 * k * (dz * hx - dx * hz); slopes(look, d, hx, hz); }
+    put(F, 3, rough[0], rough[1] + look.gale * Math.min(1, m.wind), patch[0], look.calm); put(F, 4, ...look.body, 1 / (1.5 * look.clear * (1 + look.day[1] * noon))); F[40] = look.day[0]; F[41] = look.lamp ?? 1.15; F[42] = look.room ? lamps(m.still.light) : 0; F[43] = Number(!airOn && edged(fog)); /* 空拍機：地圖邊跟旁邊的地一起淡進天邊 */ F[54] = 1 / Math.max(1e-4, 0.85 * sun); F[55] = BEYOND * noon * Math.max(0, look.day[0] - KINDS.river.day[0]); if (beyond) for (let i = 0; i < 3; i++) beyond[i] = look.body[i] * (BEYOND + F[55] * SUNNY[i]); /* 圖外的水跟著一起亮（頂點那一行同一個算式） */ { const [hx, hz, k] = seen ?? [0, 1, 1], dx = seen ? (U[AT.uEye] - m.still.drawn[0]) / look.far : 0, dz = seen ? (U[AT.uEye + 2] - m.still.drawn[1]) / look.far : 0; put(F, 5, hx, hz, 0.5 * k * (1 - dx * hx - dz * hz), Number(seen !== null)); slide = 0.5 + 0.5 * k * (dz * hx - dx * hz); slopes(look, d, hx, hz); }
     put(F, 6, 1 / SPREAD, look.mood, 1 / patch[1], 1 / patch[2]); put(F, 7, frac(-patch[3] * secs / patch[1]), slide, Math.log2(tile[0]), Math.log2(tile[1]));
   }
   // 水底（原廠地面剛畫完，第 0 格還是它的拼圖）。shot：海面那一套剛補拍了一張照片（鏡頭附近 128 格見方的地面，1.5 秒一次）的範圍，沒拍＝null。拍了 → 把日光關掉再拍一張（只剩光照圖疊上去的色光），扣掉它、除掉貼圖的顏色，剩下的就是光
@@ -91,21 +91,22 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
     if (shot) { aside(f.plusFb, PHOTO, m.shot.n > 3 ? 0.35 : 0, () => land(...topDown(shot), f.normal, { ...f.fog, use: false }, { ...f.light, ambient: DARK, diffuse: DARK })); gl.activeTexture(gl.TEXTURE0 + uPlus); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); aside(f.lampFb, PHOTO, 0, () => { gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); arm(glow, flat(shot)); gl.drawArrays(gl.TRIANGLES, 0, f.count); }); gl.activeTexture(gl.TEXTURE0 + uBedLit); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); f.lit = true; }
     if (blend) gl.disable(gl.BLEND); if (cull) gl.disable(gl.CULL_FACE); arm(bed, U.subarray(0, 16)); if (cold) gl.drawArrays(gl.TRIANGLES, 0, 3); else if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); gl.bindVertexArray(null); gl.useProgram(program); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
+  const edge = e => { const rim = farRim(); if (rim || e.rim) gl.uniform4f(e.u.uRim, ...(rim ?? [0, 0, 0, 0])); return e.rim = rim; }; // 地圖邊的水往哪裡淡：不必接的時候一個參數都不多送
   function paint(m, e, U, deep, over, done) { // 和原廠水面同一份切塊；寫深度：站在水裡的人、景深都照水面算
     if (e === m.seas.land || e === m.seas.bank) return mirror(m, U); if (e === m.seas.bed || e === m.seas.glow) return floor(m, U, null, e); if (e === m.seas.legs) return wade(m, U, true); // 暖機：黑幕後面先把岸上拍好
-    const f = m.still, was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); over(); gl.depthMask(deep); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(f.vao);
+    const f = m.still, was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); if (edge(e)) farUniforms(gl, name => e.u[name], f.fog); over(); gl.depthMask(deep); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(f.vao);
     if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); wade(m, U); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   // 泡在水裡的橋墩、樹幹、岸壁（odin-fresh-sunk.mjs）：水面畫完補一筆，鏡頭裡沒有就不畫
   function wade(m, U, cold = false) {
     const f = m.still, e = m.seas.legs, { sunk } = f; if (!sunk || !e?.u) return; if (!f.legs) { const s = SUNK_STRIDE; f.legs = { chunks: createChunks(sunk.chunks), vao: mesh(m, sunk.data, [[0, 3, gl.FLOAT, s, 0], [1, 2, gl.FLOAT, s, 12], [2, 4, gl.BYTE, s, 20, true], [3, 1, gl.UNSIGNED_SHORT, s, 24]]) }; tellLegs(gl, e); }
     const s = f.legs.chunks?.pick(gl, m.view, m.proj); if (!cold && !s?.batches.length) return; const ground = atlas(), t = m.now / 1000; W[0] = 0.025; W[1] = t * 1.3 % TAU; W[2] = t * 0.9 % TAU; W[3] = Number(ground !== null);
-    gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); gl.uniform4fv(e.u.uK, K); gl.uniform4fv(e.u.uWob, W); gl.depthMask(false); gl.activeTexture(gl.TEXTURE0 + LAMP); gl.bindTexture(gl.TEXTURE_2D, f.lamp); gl.activeTexture(gl.TEXTURE0 + LAMP + 1); gl.bindTexture(gl.TEXTURE_2D, f.sky); gl.activeTexture(gl.TEXTURE0); if (ground) gl.bindTexture(gl.TEXTURE_2D, ground);
+    gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); gl.uniform4fv(e.u.uK, K); gl.uniform4fv(e.u.uWob, W); edge(e); gl.depthMask(false); gl.activeTexture(gl.TEXTURE0 + LAMP); gl.bindTexture(gl.TEXTURE_2D, f.lamp); gl.activeTexture(gl.TEXTURE0 + LAMP + 1); gl.bindTexture(gl.TEXTURE_2D, f.sky); gl.activeTexture(gl.TEXTURE0); if (ground) gl.bindTexture(gl.TEXTURE_2D, ground);
     gl.bindVertexArray(f.legs.vao); if (cold) gl.drawArrays(gl.TRIANGLES, 0, 3); else f.legs.chunks.draw(gl, s);
   }
   return { grab, load, keep, build, room, mirror, frame, floor, paint,
     pick: (m, wet) => { const { seas } = m, e = wet ? seas.wet : seas.dry; return e?.u ? e : wet ? seas.dry : seas.wet; },
-    lit(m, normal, fog, light) { const f = m.still; if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用
+    lit(m, normal, fog, light) { const f = m.still; farOwn(m.mix === 1 ? f?.beyond ?? null : null, SHEETS.gust); if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用。順便跟天空說地圖外的水現在接誰的
     balls(box, level) { const out = []; for (let i = 0; i < box.length; i += 6) out.push([(box[i] + box[i + 3]) / 2, -level, (box[i + 2] + box[i + 5]) / 2, Math.hypot(box[i + 3] - box[i], box[i + 5] - box[i + 2]) / 2]); return out; },
     free(m) { m.still?.chunks?.free(gl); m.still?.legs?.chunks?.free(gl); } };
 }

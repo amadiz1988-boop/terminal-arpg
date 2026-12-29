@@ -17,7 +17,7 @@ export function projectAt([x, y, z], w, h, mv, pr) {
 export function installStageStrike(L, options) {
   const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, SpriteBatch, Camera, PostProcess, Damage, GraphicsSettings, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
   const gl = Renderer.gl, twMobs = twMobIds(L.npc);
-  let alpha = null, rect = null, asked = -1;
+  let alpha = null, rect = null, asked = -1, vacant = false;
   const size = () => { // 一幀內問很多次：只量一次版面
     const t = performance.now(); if (rect && t - asked <= 8) return rect;
     const r = Renderer.canvas.getBoundingClientRect(); asked = t; return (rect = { w: r.width, h: r.height, left: r.left, top: r.top });
@@ -51,8 +51,8 @@ export function installStageStrike(L, options) {
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   const strike = installStrike({
     gl, PostProcess, size, view, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
-    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, lean: options.lean, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, now: options.now,
-    onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
+    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, finger: options.finger === true, crack: L.glass?.crack ?? null, audio: { context: options.audioContext, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0) }, lean: options.lean, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, now: options.now,
+    onHit: options.onHit, onCast: options.onCast, onNumber(q, k, mute) { if (!q.miss && !mute) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     calm: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true, // 只把劈開那一下的重震減半，整套照演（使用者 12/25、中控 12/29）
     onSkip(ms) { reel.go(); audio.hush(ms); options.onSkip?.(); }, watched: options.watched, floor: options.floor, fallen: options.fallen, // 玩家按跳過：鏡頭馬上接著走，聲音跟著畫面淡掉
@@ -60,11 +60,13 @@ export function installStageStrike(L, options) {
     onTap: options.onTap,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
+    bare(draw) { const { render } = Damage; vacant = true; Damage.render = () => {}; try { draw(); } finally { vacant = false; Damage.render = render; } }, // 指滅：這一次只畫地圖，沒有人、怪、傷害數字 oxlint-disable-line typescript/unbound-method -- 存著原本的，等一下放回去
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
     // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲。fit(外框)：主角的圖記好、還沒畫的時候叫，讓它先備好剛好那麼大的畫布（odin-strike.mjs outline）
     heroDraw(g, part, fit) {
       const e = Session.Entity; if (!e) return; if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => { if (fit) fit(extent(() => paint(e))); else if (e.effectColor[3]) paint(e); }); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
+      if (part === 'back' || part === 'body') { const { direction, headDir, action } = e; if (part === 'back') { e.direction = (12 - Camera.direction) % 8; e.headDir = 0; e.action = e.ACTION.IDLE; } try { flat(g, MapRenderer.fog, () => paint(e)); } finally { Object.assign(e, { direction, headDir, action }); } return; } // 指滅：'body' 只有他自己（身上的星雲不要）、'back' 地面段從背後看他抬頭站著
       around('under', e); if (part !== 'cloud') { const own = strike.aura.treads() && noShadow(e); try { flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); } finally { if (own) shadowBack(e, own); } } around('over', e);
     },
     mobs() {
@@ -93,8 +95,9 @@ export function installStageStrike(L, options) {
   let sick = 0; const { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
   function faint(error) { sick++; console.error('[odin-strike] aura', error); gl.bindVertexArray(null); gl.depthMask(true); }
   function around(part, e) { if (sick < 3) try { strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3]); } catch (error) { faint(error); } }
-  EntityManager.cull = function () { cull.call(this); const e = Session.Entity; if (sick < 3) try { strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); } catch (error) { faint(error); } if (e?.position) around('under', e); };
+  EntityManager.cull = function () { cull.call(this); if (vacant) return; const e = Session.Entity; if (sick < 3) try { strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); } catch (error) { faint(error); } if (e?.position) around('under', e); };
   EntityManager.render = function (g, mv, pr, fog, effects) {
+    if (vacant) return;
     if (effects) { render.call(this, g, mv, pr, fog, effects); return; }
     strike.keep(); const e = Session.Entity, bare = Boolean(e) && strike.aura.treads() && noShadow(e); try { render.call(this, g, mv, pr, fog, effects); } finally { if (bare) shadowBack(e, bare); } if (e?.position) around('over', e);
   };
