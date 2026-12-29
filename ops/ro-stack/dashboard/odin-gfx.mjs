@@ -439,10 +439,10 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   }
   // 霧（天氣）：用 Legacy 自己的霧（MapRenderer.fog，地面／模型／精靈著色器都吃，MapRenderer.js:135、:610-615）；這張圖原本的值記下，沒霧時還原。
   // 能見度罩：離主角 S.near～S.far 格以外（鏡頭多遠都一樣）連天空整片化成同一個顏色，地平線自己消失。S.k 0～1
-  // S.sky：天空化掉幾成（沒寫＝S.k）
+  // S.sky：天空化掉幾成；S.tint：霧色換掉幾成（都是沒寫＝S.k）
   function shroud(fog, m, S, night) {
     const p = hero()?.position ?? [0, 0, 0], q = [p[0] + 0.5, -p[2], p[1] + 0.5], d = Math.hypot(...[0, 1, 2].map(i => m[i] * q[0] + m[4 + i] * q[1] + m[8 + i] * q[2] + m[12 + i])), mix = (a, b, k = S.k) => a + (b - a) * k, sky = S.sky ?? S.k;
-    const rgb = S.rgb.map((c, i) => mix(fog.color[i], c * (1 - night * [0.55, 0.48, 0.36][i]))); fog.near = mix(fog.near, d + S.near); fog.far = S.sight ? mix(fog.far, d + S.sight(clockMs())) : Math.exp(mix(Math.log(fog.far), Math.log(d + S.far))); fog.near = Math.min(fog.near, fog.far * 0.8); fog.color.set(rgb); setSkyAir({ rgb, top: mix(AIR.top + AIR.fogTop, S.sight ? 6 : 2.5, sky), one: sky });
+    const rgb = S.rgb.map((c, i) => mix(fog.color[i], c * (1 - night * [0.55, 0.48, 0.36][i]), S.tint ?? S.k)); fog.near = mix(fog.near, d + S.near); fog.far = S.sight ? mix(fog.far, d + S.sight(clockMs())) : Math.exp(mix(Math.log(fog.far), Math.log(d + S.far))); fog.near = Math.min(fog.near, fog.far * 0.8); fog.color.set(rgb); setSkyAir({ rgb, top: mix(AIR.top + AIR.fogTop, S.sight ? 6 : 2.5, sky), one: sky, haze: S.tint ?? S.k });
   }
   let fogBase = null, fogged = false; // fogged：現在的霧是我們寫的（沒霧時要還原）
   function applyFog(fog, m) {

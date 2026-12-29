@@ -90,7 +90,7 @@ export const setFarMap = next => { farMap = next; };
 // 天邊的顏色：地平線以下、遠到看不清楚的東西（圖外、地圖邊的地、海、房子、遠山腳）一律收成這一個，才不會露出輪廓（使用者 12/29：遠處兩根直條、白色平台、直角色塊）。
 // 以前地圖邊另外有一個暗一點的顏色 near，海、陸、每段邊的高低一換就是一條直邊。地圖邊多半是海的圖就是霧色（海景已定案）；黃昏少靠地平線色一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farHaze(rgb) {
-  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] - c) * k);
+  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] - c) * k);
 }
 export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farTop = () => Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower); // 天邊的霧爬多高（仰角正弦）
@@ -337,7 +337,7 @@ export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
   return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
 }
-export function setSkyAir(next) { sky = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
+export function setSkyAir(next) { sky = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）。haze：遠處的東西不往地平線色靠幾成（沒寫＝one）
 // 狩獵沉浸（odin-hunt-stage.mjs）說的兩件事，地面著色器（odin-gfx.mjs）也看——airOn：遠處要淡進天空；一般俯視不加（使用者評過變差）。
 // deep（camera-polish 6，g211-audit-camera 第 5 項「大塊死黑像沒載完」）：洞穴俯瞰飛多高（0～1）：幾乎全黑的地面不畫、露出星雲；往下看的星雲調亮、圖中央擺到正下方。
 export let airOn = false, deep = 0;

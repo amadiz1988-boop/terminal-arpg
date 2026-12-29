@@ -63,7 +63,7 @@ export const FLOW_FS = [
   '  float snow = (0.62 + 0.26 * texture(uN, vW.xz * 0.041).b) * (0.88 + 0.12 * ring) * uMen[0].w * uMen[1].w; vec3 face = vec3(1.0); // 薄雪（沙的時候少一點）：蓋住黃土和藍冰，厚薄不均',
   '  if (uMen[2].w > 0.5) { // 雪地：雪堆的受光背光，和風刮出來的起伏（往光那邊走一點點，高了還是低了）',
   `    vec2 k = vec2(${FIELD.ripple.long}, ${FIELD.ripple.wide}), e = vec2(dot(uLamp, w), dot(uLamp, c)) * 0.16, q2 = vec2(along, dot(vW.xz, c)); float rip = soft(q2 + e, k, 0.0, 0.21) - soft(q2 - e, k, 0.0, 0.21) + 0.5 * (soft(q2 + e, k * 2.9, 0.0, 0.7) - soft(q2 - e, k * 2.9, 0.0, 0.7));`,
-  `    float lit = clamp(-(dot(vH.yz, uLamp) * 2.4 + rip * ${FIELD.ripple.deep.toFixed(1)}), -1.0, 1.0); snow = max(snow, uMen[0].w * mix(0.95, 1.0, smoothstep(0.03, 0.2, vH.x))); dark *= 0.5; face = 1.0 - vec3(${FIELD.ripple.tint.join(', ')}) * max(-lit, 0.0) + 0.05 * max(lit, 0.0); face *= 1.0 - ${FIELD.ripple.foot} * vH.w * vH.w * vec3(1.0, 0.92, 0.8); }`,
+  `    float lit = clamp(-(dot(vH.yz, uLamp) * 3.6 + rip * ${FIELD.ripple.deep.toFixed(1)}), -1.0, 1.0); snow = max(snow, uMen[0].w * mix(0.95, 1.0, smoothstep(0.03, 0.2, vH.x))); dark *= 0.5; face = 1.0 - vec3(${FIELD.ripple.tint.join(', ')}) * max(-lit, 0.0) + 0.05 * max(lit, 0.0); face *= 1.0 - ${FIELD.ripple.foot} * vH.w * vH.w * vec3(1.0, 0.92, 0.8); }`,
   '  vec3 col = uCol * vec3(0.85, 0.888, 0.923) * face * snow * (1.0 - s) + uCol * (0.87 + 0.2 * smoothstep(0.36, 0.64, n)) * mix(1.0, 0.9, smoothstep(4.0, 13.0, length(vW.xz - uC.xy))) * mix(vec3(1.0), face, 0.7) * s; col *= 1.0 - vec3(0.36, 0.3, 0.22) * dark * uMen[0].w; float a = 1.0 - (1.0 - snow) * (1.0 - s); if (a * vF < 0.004) discard; o = vec4(col, a) * vF;',
   '}',
 ].join(NL);

@@ -4,7 +4,7 @@
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
 export const FIELD = Object.freeze({
-  drift: Object.freeze({ high: 0.8, reach: 8, crest: 1.8, front: 0.42, least: 0.45 }), // high 最高幾格、reach 背風拖幾格、crest 離牆幾格最高、front 迎風那面幾成高（貼著牆腳是空溝，堆在一格半外）、least 只有一格寬的東西（柱子、樹幹）幾成高
+  drift: Object.freeze({ high: 1, reach: 8, crest: 1.8, front: 0.42, least: 0.45 }), // high 最高幾格、reach 背風拖幾格、crest 離牆幾格最高、front 迎風那面幾成高（貼著牆腳是空溝，堆在一格半外）、least 只有一格寬的東西（柱子、樹幹）幾成高
   ripple: Object.freeze({ long: 0.034, wide: 0.11, deep: 2.2, tint: Object.freeze([0.22, 0.18, 0.12]), foot: 0.38 }), // 雪面起伏：順風、橫著的紋理密度（越小越長），deep 對比，tint 背光那一側各色扣幾成（雪堆背面實拍 ×0.82，紅扣最多＝偏藍）、foot 物體腳邊的溝暗幾成（實拍 ×0.59）；陰天的雪面紋路只有 ±3%，靠洞、雪堆背面、腳邊三種暗處
   print: Object.freeze({ size: 1.6, step: 0.78, fill: 0.56, kick: 1.7 }), // 腳印放大幾倍；step 步距剩幾成（雪深走不開）；fill 填平的快慢（0.56＝約 45 秒；真實 15 公分深要 4～16 分，照 EVIDENCE-SNOW 縮短）；kick 每一步踢起的雪霧放大幾倍
   sunk: 0.32, // 人陷下去幾格（身高約 2.4 格的一成三）

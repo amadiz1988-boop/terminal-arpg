@@ -29,7 +29,7 @@ export function touchChoice(search = globalThis.location?.search ?? '', store = 
   try { if (q === 'old' || q === 'new') store.setItem('g8l-touch', q); else q = store.getItem('g8l-touch'); } catch { /* 存不了：只照網址 */ }
   return q !== 'old';
 }
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), PLAYER = new Set([0, 9]), KINDS = new Set([0, 5, 6, 7, 8, 9, 10]), dusty = look => look > LOOK.water; // 玩家、傭兵；玩家、怪、NPC、寵物、生命體、傭兵、精靈（同 odin-gfx.mjs SHADOW_TYPES；坐著的也算）
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), kicked = (v, k) => (k > 1 ? Math.max(1.6, v * k) : v), /* 1.55 以上著色器改畫一大片很淡的塵 */ PLAYER = new Set([0, 9]), KINDS = new Set([0, 5, 6, 7, 8, 9, 10]), dusty = look => look > LOOK.water; // 玩家、傭兵；玩家、怪、NPC、寵物、生命體、傭兵、精靈（同 odin-gfx.mjs SHADOW_TYPES；坐著的也算）
 
 // ---- 身體的輪廓（水花從上緣彈出來，所以不會浮在半空；下緣離地的是會飛的）
 const HALF = 160, tops = new Float32Array(HALF * 2);
@@ -132,7 +132,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     p.gone += d; if (!on.step || p.gone < T.stride || t - p.stepAt < T.stepMs) return; // 踩起來的水花、塵
     p.gone = 0; p.stepAt = t; p.lead = -p.lead; const cx = x + 0.5 - fz * p.lead * T.side, cz = z + 0.5 + fx * p.lead * T.side, look = lookAt(cx, cz); if (look < 0) return;
     if (look === LOOK.water) { if (t - p.ringAt < T.ringMs) return; p.ringAt = t; }
-    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : clamp(p.half * 1.5, 0.7, 1.5) * (look === LOOK.water ? 1 : world.kick?.() ?? 1), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
+    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : kicked(clamp(p.half * 1.5, 0.7, 1.5), look === LOOK.water ? 1 : world.kick?.() ?? 1), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
   }
   // 頭肩水花：從現在畫的這張圖的上緣挑一點（就在邊上），順著那裡的坡往外彈；只挑頭和肩。chance：這個雨量的機率；few：平衡器給幾成（主角與目標不減）
   function splash(t, dt, chance, few) {
@@ -229,7 +229,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     let shape = s.book.get(code); if (shape === undefined) { if (scans >= T.scans) return null; scans++; shape = outline(s.parts, a, turn, frames); if (shape) s.book.set(code, shape); } return shape;
   }
   const seen = (x, up, z) => { const m = clip, w = m[3] * x - m[7] * up + m[11] * z + m[15]; if (w < 0.5) return false; const cx = (m[0] * x - m[4] * up + m[8] * z + m[12]) / w, cy = (m[1] * x - m[5] * up + m[9] * z + m[13]) / w; return Math.abs(cx) < 1.15 && cy > -1.4 && cy < 1.15; }; // 腳在畫面下緣外、身體在畫面裡的也算
-  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), kick: () => (field.deep > 0 ? field.kick : field.dusted ? 1.5 : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
+  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), kick: () => (field.deep > 0 ? field.kick : field.dusted ? 1.7 : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
   // 誰放了哪一招、幾級、落在哪：Legacy 收到封包時叫的三支（MapEngine/Entity.js:1683、1729，MapEngine/Skill.js:142），包一層記下來、原函式照呼叫
   const casts = new Map(), note = (from, id) => { const key = from + '|' + id; let c = casts.get(key); if (!c) { if (casts.size > 200) casts.clear(); casts.set(key, c = { level: 0, at: -Infinity, x: 0, z: 0 }); } return c; };
   function area(id, from) { const c = note(from?.GID, id), r = areaOf(id, c.level); return !r ? null : now() - c.at < 15000 ? { r, x: c.x, z: c.z } : { r }; } // 地面技能：十五秒內那一次的落點
