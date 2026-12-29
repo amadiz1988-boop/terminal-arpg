@@ -33,6 +33,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
   seam: { scene: { map: FIELD, weather: 'clear', hour: 15, look: false }, use: fresh => seam(fresh) }, // 南門地磚接縫（odin-ground-seams.mjs）；真手機新的比舊的多超過 0.3 毫秒就關掉（中控 12/25）
   ridge: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'ridge' }, use: fresh => ridge(fresh) }, // 遠山（odin-ridge.mjs）：站在南門外平視城牆和後面的妙勒尼
+  clouds: { scene: { map: FIELD, weather: 'cloudy', hour: 15, herd: 8, calm: true, pose: 'clouds' }, use: fresh => P.balance.pin({ clouds: fresh ? 1 : 0 }) }, // 雲會飄（odin-clouds.mjs）：抬頭看天，整個畫面大半是雲；舊＝不動、只讀一次
   // 雨、沙、雪碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
   touch: { scene: { map: FIELD, weather: 'storm', hour: NIGHT, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) },
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
@@ -66,6 +67,7 @@ let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown }
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
   sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]),
+  clouds: () => show => { const [x, y] = AT[FIELD], z = show.main.aim[2] + 6; return still([x, y - 8, z], [x, y + 2, z + 5])(show); },
   ridge: () => show => { const [x, y] = AT[FIELD], z = show.main.aim[2] + 6; return still([x, y - 8, z], [x, y + 2, z])(show); },
   river: () => show => { const u = Math.abs((t / F / 30 + 1) % 2 - 1) * 3.3; return still([346 + u / 2, 281 + 0.866 * u, -5], [351 + u / 2, 289.66 + 0.866 * u, -6.6])(show); } }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });

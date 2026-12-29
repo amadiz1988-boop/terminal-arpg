@@ -509,7 +509,7 @@ void test('photo sky: 真的 WebGL2——上緣取到照片、方位對 uSun、�
   assert.ok(du(seamU, 0) < 0.03, `u 的 0／1 交界和 atan 的 ±180° 交界都在畫面裡（中央 u ${seamU.toFixed(3)}）`);
   assert.ok(worst <= 6, `左右相鄰最大差 ${worst}（無縫）`);
   const drift = decodeU(pxAt(shots[4], W, 60, 130)) - decodeU(pxAt(shots[0], W, 60, 130));
-  assert.ok(Math.abs(drift - PHOTO.drift) < 0.003, `雲慢慢飄：四分之一週期後整張照片移了 ${drift.toFixed(4)}（${PHOTO.drift}）`);
+  assert.ok(Math.abs(drift) < 0.003, `12/29 起雲自己飄、照片不再整張左右擺：四分之一週期後移了 ${drift.toFixed(4)}`);
   const flat = shots[3]; let jump = 0, hz = -1; // 平視：地平線在中央；照片底列→霧色是連續的
   for (let y = 100; y < 160; y++) { const a = pxAt(flat, W, 60, y), b = pxAt(flat, W, 60, y + 1); const d = Math.max(...a.map((v, j) => Math.abs(v - b[j]))); if (d > jump) { jump = d; hz = y; } }
   assert.ok(jump <= 6, `地平線上下相鄰最大差 ${jump}（第 ${hz} 列）`);
@@ -519,9 +519,9 @@ void test('photo sky: 真的 WebGL2——上緣取到照片、方位對 uSun、�
   const withPhoto = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, cam) })).out.at(-1);
   const c = pxAt(withPhoto, W, 60, 130); assert.ok(c.every(v => v > 200), `照片的白點在 uSun 方位 ${c}`);
   const off = pxAt(withPhoto, W, 60, 60); assert.ok(Math.max(...off) < 30, `白點旁邊是照片的黑，沒有程式太陽的光暈 ${off}`);
-  // photoSun（玻璃的光暈對準它，使用者 12/24）：雲飄到最遠那一刻，照它說的方位看過去，照片的太陽還在正中央；沒有照片時＝真的位置
+  // photoSun（玻璃的光暈對準它，使用者 12/24）：不管過多久，照它說的方位看過去，照片的太陽都在正中央（12/29 起雲自己飄、太陽釘住，不再整張左右擺）；沒有照片時＝真的位置
   const far = T + PHOTO.period * 250, first = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: [...showSteps(look, cam), { look, tick: far, ...cam }] }), turned = first.out.at(-1).sun;
-  assert.deepEqual([first.out[0].sun.up, first.out[0].sun.k], [null, 1], '還沒有照片：漸層的太陽在真的位置'); assert.ok(turned.k === 1 && turned.up > 40 && turned.up < 55 && Math.abs(Math.abs(turned.turn) - 360 * PHOTO.drift) < 1e-6, JSON.stringify(turned));
+  assert.deepEqual([first.out[0].sun.up, first.out[0].sun.k], [null, 1], '還沒有照片：漸層的太陽在真的位置'); assert.ok(turned.k === 1 && turned.up > 40 && turned.up < 55 && Math.abs(turned.turn) < 1e-9, JSON.stringify(turned));
   const aimed = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: [...showSteps(look, cam), { look, tick: far, ...skyCam(40 + turned.turn, 27), read: true }] })).out.at(-1), row = Array.from({ length: 120 }, (_, x) => (pxAt(aimed, W, x, 130)[0] > 128 ? x : -1)).filter(x => x >= 0); assert.ok(row.length > 3 && Math.abs((row[0] + row.at(-1)) / 2 - 59.5) <= 1.5, `飄走的太陽在正中央：第 ${row[0]}～${row.at(-1)} 行`);
   const side = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, skyCam(130, 27)) })).out.at(-1);
   assert.ok(Math.max(...pxAt(side, W, 60, 130)) < 30, '別的方位沒有太陽');
