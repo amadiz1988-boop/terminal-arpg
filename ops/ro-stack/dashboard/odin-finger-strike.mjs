@@ -58,7 +58,7 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
   if (!crack?.lend) crack = null; // 舞台檔還是舊的：不裂，其他照演
   let film = null, run = null; const track = createTrack({ context, volume });
   const drop = (...list) => { for (const t of list) if (t) gl.deleteTexture(t); }, ice = () => { if (run?.glass) { crack.lend(false); run.glass = null; } };
-  const shown = q => (Math.abs(q - film.at) < 0.5 ? film.at : q); // 影片現在給出來的是第幾秒：跟它對齊，手機慢了一兩格，地面、光環的邊也不會對不上
+  const shown = q => (Math.abs(q - film.at) < 0.5 ? film.at + 0.004 : q); // 0.004：影片的時間會差一點點小數，少了它，地面段的第一格會露出影片裡示意用的草地。 影片現在給出來的是第幾秒：跟它對齊，手機慢了一兩格，地面、光環的邊也不會對不上
   const self = {
     load() { if (film?.diagnostics().state === 'failed') return; film ??= make({ gl, canvas, blast: BLASTS.cathead }); film.load(); track.load(); },
     ready: () => Boolean(film?.ready && track.ready), alive: () => film?.ready === true, live: () => run !== null,
