@@ -402,7 +402,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       air.sunW = slow.sunLum * s[0] * cl; air.skyW = slow.skyLum * s[1]; air.shade = 1 - Math.min(1, s[0] * cl * 1.6);
       f = Math.min(1, Math.max(lit.look.tone && lit.now ? LOOK.actor.floor : 0.6, (air.sunW + air.skyW) * s[2])); if (lit.now) lit.tone(air); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
-    if (env?.indoor) air.shade = 0;
+    if (env?.indoor) air.shade = 0; f = water?.now?.feel?.(f) ?? f; // 海底：人物不跟著腳下地面暗
     const L = glowed ? glowsNow : lightsNow; return actor.shade(f, L, x, L.length ? -Altitude.getCellHeight(x, y) - 1 : 0, y, actor.on.tone && state.sky && Boolean(programs.sprite)); // 燈火、染色、受擊
   };
   // R6) 環境（遊戲時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
