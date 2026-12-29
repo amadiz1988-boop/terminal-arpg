@@ -944,6 +944,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-strike-quake.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-strike-ready.mjs",
     "kind": "前端需要"
   },

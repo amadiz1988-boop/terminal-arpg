@@ -509,6 +509,7 @@ const browserFiles = [
   "odin-strike-numbers.mjs",
   "odin-strike-path.mjs",
   "odin-strike-prep.mjs",
+  "odin-strike-quake.mjs",
   "odin-strike-ready.mjs",
   "odin-strike-sound.mjs",
   "odin-strike-stage.mjs",
