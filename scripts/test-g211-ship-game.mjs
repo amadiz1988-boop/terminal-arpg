@@ -10,6 +10,9 @@ import { createCrew } from '../ops/ro-stack/dashboard/odin-ship-crew.mjs';
 import { VOICES, shoreFlight } from '../ops/ro-stack/dashboard/odin-ship-desk.mjs';
 import { PACK } from '../ops/ro-stack/dashboard/odin-ship-draw.mjs';
 import { bareShips } from '../ops/ro-stack/dashboard/odin-ship-bare.mjs';
+import { LAST, shutAt } from '../ops/ro-stack/dashboard/odin-ship-lines.mjs';
+import { STEPS, flightView } from '../ops/ro-stack/dashboard/odin-weather-flights.mjs';
+import { gangway } from '../ops/ro-stack/dashboard/odin-ship-stage.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), list = p => JSON.parse(read(`docs/project-control/${p}-private-assets.json`)), trips = (fn, count = 240) => { for (let n = 0; n < count; n++) for (const storm of [false, true]) for (const legs of [0, 1]) fn(flight('air', n, GAME_EPOCH), { storm, legs }); };
 
@@ -49,4 +52,12 @@ test('素材：檔名和記錄一致、不進公開 Git；開關關著時甲板�
   const quad = x => [0, 1, 2, 3, 4, 5].flatMap(i => [x + (i > 2 ? 2 : 0), 0, 50 + (i > 2 ? 2 : 0), ...Array(9).fill(0)]), run = (on, map, list) => { class L { loadGroundTextures(world, ground) { return [world.models.length, ground.mesh.length / 72, ground.index.length]; } } bareShips(L, on); return new L().loadGroundTextures({ files: { gnd: `data\\${map}.gnd` }, models: list.map(([filename, x, y]) => ({ filename, position: [x - 100, 0, y - 100] })) }, { width: 100, height: 100, mesh: new Float32Array([...quad(230), ...quad(80)]), index: Uint32Array.from({ length: 12 }, (_, i) => i) }); };
   const deck = [['\xba\xf1\xb0\xf8\xc1\xa4\xba\xbb\xc3\xbc.rsm', 230, 50], ['\xc3\xb6\xc6\xc702.rsm', 230, 50], ['stairs.rsm', 230, 50], ['cabin.rsm', 80, 50]], port = [['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 92, 288], ['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 200, 288], ['a\\house.rsm', 92, 288]];
   assert.deepEqual(run(false, 'airplane2', deck), [4, 2, 12]); assert.deepEqual(run(true, 'airplane2', deck), [1, 1, 6]); assert.deepEqual(run(true, 'einbroch', port), [2, 2, 12]); assert.deepEqual(run(true, 'prontera', port), [3, 2, 12]);
+});
+
+test('停止登船只有一個時刻：廣播的「最後登艇」剛好在那一刻結束、之後不再叫人飛過來；登船板那之後才收', () => {
+  for (const [kind, n] of [['air', 40], ['ship', 41]]) {
+    const f = flight(kind, n, GAME_EPOCH), shut = shutAt(f); assert.equal(f.openAt + STEPS.last[1] * 1e3, shut); assert.equal(f.openAt + STEPS.open[1] * 1e3, shut - LAST * 1e3);
+    assert.ok(flightView(`${f.id}:last`, f.from, shut - 1)); assert.equal(flightView(`${f.id}:last`, f.from, shut), null); assert.equal(flightView(`${f.id}:open`, f.from, shut), null);
+    assert.equal(gangway(f, shut - 1).gang, 0); assert.ok(gangway(f, f.departAt).gang === 1 && gangway(f, f.departAt).rail === 1, '起飛前收好');
+  }
 });

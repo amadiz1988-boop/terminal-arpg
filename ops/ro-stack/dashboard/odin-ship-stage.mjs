@@ -3,6 +3,7 @@
 import { GAME_EPOCH, WEATHER, gust } from './odin-gfx-sky.mjs';
 import { columnSeen } from './odin-weather-stage.mjs';
 import { BERTH, EXTRA, LENGTH, flightAt, flightLeg, shipPose, shipSigns } from './odin-ship-motion.mjs';
+import { shutAt } from './odin-ship-lines.mjs';
 import { DECK, deckSpots, shadowOn } from './odin-ship-now.mjs';
 import { bump, rush, stagger, sway } from './odin-ship-sway.mjs';
 import { createCrew } from './odin-ship-crew.mjs';
@@ -14,8 +15,8 @@ export const SEAT = Object.freeze({ at: Object.freeze([241.138, 52, -8.675]), k:
 const CLOUDS = [[168, 0.47], [197, 0.47], [228, 0.47]], WHITE = [[178, 6.5, 1], [212, 5, 0.8]]; // 三層雲；穿雲的兩團白（每團全白不到兩秒）
 const LAMPS = [[5.6, -14.5, 7.33], [-5.6, -14.5, 7.33], [0, -24.6, 11.25], [5, 7.5, 5.11], [-5, 7.5, 5.11], [9.4, -2.9, 7.07], [-9.4, -2.9, 7.07]], SPIN = 2 * Math.PI * 1.7;
 export const isDeck = map => map === DECK.air.scene;
-// 登船板與欄杆：0 板子放下來、1 收好。起飛前 60 秒截止後收板，欄杆接著升起；到站停妥先降欄杆再放板子
-export function gangway(f, ms) { const out = (ms - (f.departAt - 45e3)) / 1000, inn = (ms - f.openAt) / 1000; return ms < f.departAt - 60e3 && inn < 9 ? { gang: 1 - ss(3, 7.5, inn), rail: 1 - ss(1, 3, inn) } : { gang: ss(0, 3.4, out), rail: ss(2.8, 4.6, out) }; }
+// 登船板與欄杆：0 板子放下來、1 收好。停止登船後十五秒收板，欄杆接著升起；到站停妥先降欄杆再放板子
+export function gangway(f, ms) { const out = (ms - shutAt(f)) / 1000 - 15, inn = (ms - f.openAt) / 1000; return ms < shutAt(f) && inn < 9 ? { gang: 1 - ss(3, 7.5, inn), rail: 1 - ss(1, 3, inn) } : { gang: ss(0, 3.4, out), rail: ss(2.8, 4.6, out) }; }
 // 螺旋槳轉了幾圈（弧度）：停靠時慢慢轉、起飛前加速；積分出來，快慢換檔不會跳
 export function spinOf(f, ms) { const s = (ms - f.openAt) / 1000, run = (ms - f.departAt) / 1000 + 6; const slow = 0.35 * s, up = run > 0 ? 0.65 * (run < 4 ? run * run / 8 : run - 2) : 0; return SPIN * ((slow + up) % 1000); }
 
