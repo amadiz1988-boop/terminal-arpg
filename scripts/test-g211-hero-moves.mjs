@@ -7,11 +7,11 @@ import { HEROES, KEEP, HeroMove, createHeroMoves } from '../ops/ro-stack/dashboa
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), table = JSON.parse(read('odin-hero-moves.json')), SELF = 3, HERO = 7001;
 const settle = () => new Promise(done => setImmediate(done)), view = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -20, 1], lens = [1.8, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0];
 function stage({ sheet = async () => ({}), book = async () => table } = {}) {
-  const w = { tables: 0, now: 1000, asked: [], freed: [], gone: new Set(), effects: [], map: new Map(), warned: 0 }; let made = 0;
+  const w = { tables: 0, now: 1000, asked: [], freed: [], gone: new Set(), effects: [], added: [], map: new Map(), warned: 0 }; let made = 0;
   const gl = { isTexture: t => !w.gone.has(t), deleteTexture: t => w.freed.push(t) };
   w.put = (id, job, x, y) => { const e = { GID: id, _job: job, position: [x, y, 0], action: 0, ACTION: { IDLE: 0, WALK: 1, HURT: 3, DIE: 4 }, sets: [], setAction(a) { this.sets.push(a); this.action = a.action; } }; w.map.set(id, e); return e; };
   w.put(SELF, 0, 100, 100); w.boss = w.put(HERO, 22280, 104, 100);
-  w.moves = createHeroMoves({ EntityManager: { get: id => w.map.get(id) }, EffectManager: { add: (effect, params) => w.effects.push({ effect, ...params.Inst }) }, gl: () => gl, tick: () => w.now, takesAstc: () => true,
+  w.moves = createHeroMoves({ EntityManager: { get: id => w.map.get(id) }, EffectManager: { add: (effect, params) => { w.effects.push({ effect, ...params.Inst }); w.added.push(Object.assign(effect, { _Params: params })); } }, gl: () => gl, tick: () => w.now, takesAstc: () => true,
     table: () => { w.tables++; return book(); }, sheet: async (hero, astc) => { w.asked.push([hero.sheet, astc]); return sheet(hero); }, upload: () => `貼圖${++made}`, warn: () => w.warned++ });
   w.enter = async (cls = 22280) => { w.moves.before({ e: 'in', id: HERO, kd: 'mob', cls }); await settle(); };
   w.cast = (k, s = HERO, t = SELF) => { const e = w.moves.before({ e: 'skl', s, t, sk: 184 + k, lv: 1, amo: 924, dmg: 10 }); w.moves.after(e); return e; };
@@ -44,6 +44,12 @@ void test('★每招輪流：每一招換成那位自己的動作和特效，放
     assert.equal(effect.fx, fx[moves[k][0]]); assert.deepEqual(mine.map(m => m.effect.start), moves[k][2].map(t => w.now + t)); assert.equal(renderBeforeEntities, fx[moves[k][0]].layer === 0); w.now += 4000;
   }
   assert.equal(w.asked.length, 1);
+});
+void test('★招式特效還在播時，別人離開、施法中斷：原廠清特效那一段不丟錯，也不誤清主角的（手機 12/28 out／cancel／unitdel 三筆被跳過）', async () => {
+  const w = stage(); await w.enter(); w.cast(0); assert.ok(w.added.length > 0);
+  const vendor = read('vendor/rbl/Renderer/EffectManager.js'), at = vendor.indexOf('function clean(name, AID, effectID)'), body = vendor.slice(at, vendor.indexOf('function cleanRepeat(', at)); assert.ok(at > 0 && body.includes('._Params.Init.ownerAID')); // 原廠真的那一段，不是仿寫
+  const list = { hero: [...w.added] }, clean = new Function('_list', '_gl', `${body}; return clean;`)(list, {});
+  clean('hero', 8, undefined); clean('hero', 8, [12, 60]); assert.deepEqual(list.hero, w.added);
 });
 void test('畫在人後面的特效：照原廠的圖層', async () => {
   const own = structuredClone(table); own.heroes[22280].fx.forEach(f => { f.layer = 0; }); const w = stage({ book: async () => own }); await w.enter(); w.cast(0); assert.ok(w.effects.length > 0 && w.effects.every(e => e.renderBeforeEntities === true));

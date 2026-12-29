@@ -88,7 +88,7 @@ async function world({ view, still = STILL, patch = c => c, files, late = () => 
   mod?.installActorStill({ Entity, Camera: deps.Camera, Session: deps.Session, Client, SpriteBatch: deps.SpriteBatch, SpriteRenderer, Damage: deps.Damage }); W.hit = (e, at) => deps.Damage.add(1, e, at);
   W.view = mod?.installActorView({ EntityManager: EM, Entity, EntityComposer: deps.EntityComposer, SpriteRenderer, SpriteBatch: deps.SpriteBatch, Client, Camera: deps.Camera, Session: deps.Session, rest, shadow: () => W.reach, picking: () => W.mouse });
   const draw = cam => { deps.Camera.direction = cam.direction; if (fresh) EM.forEach(e => { if (e.depth === 0) e.depth = apply(cam.projection, ...feet(cam, e.position))[3]; }); EM.render({}, cam.modelView, cam.projection, {}, false); EM.render({}, cam.modelView, cam.projection, {}, true); };
-  return Object.assign(W, { step: mod?.step, EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
+  return Object.assign(W, { mod, step: mod?.step, EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
     frame(cam) { W.factor = W.binds = 0; draw(cam); }, pane(cam) { W.view.pane(true); try { draw(cam); } finally { W.view.pane(false); } } });
 }
 
@@ -250,6 +250,20 @@ STAGES.少畫一格 = async ({ view, still }) => {
   const e = new w.Entity({ at: [0, 0, 1.5], dir: 1, body: 'mob0', set: { GID: 1, objecttype: TYPE.TYPE_MOB } }); w.EM.add(e); e.setAction({ action: ACTIONS.WALK, repeat: true });
   for (const blank of [1, 5]) { e.steps = 0; for (let i = 0; i < blank; i++) { clock += 16; w.step(e); } assert.equal(e.steps, 1, '沒畫到人的那幾格不會重複走'); const seen = []; for (let i = 0; i < 4; i++) { clock += 16; if (i) w.step(e); w.frame(cam); seen.push(e.steps); } assert.deepEqual(seen, [1, 2, 3, 4], '最多停一格，之後每格走一次'); }
 };
+// 走出畫面又回來，看得到的每一格都要畫。三種走法：人自己走出去又走回來、鏡頭轉走再轉回、玩家走遠再走回。居民（resident）的叫醒步驟照 odin-town-life.mjs hidden；
+// 其他人（站著的 NPC、怪、玩家、寵物、生命體、傭兵、元素）由伺服器給位置，沒有人問 asleep（12/29：剛睡著、下一格就該醒的居民沒人叫醒，從此隱形，人照走、點得到）
+const WAYS = { 自己走: t => [t, 0, [0, 0]], 鏡頭轉: t => [0, Math.sin(t / 3000) * 1.5, [0, 0]], 玩家走遠: t => [0, 0, [Math.sin(t / 5000) * 30, 0]] }, WHO = { 居民: 'TYPE_NPC', 站著的: 'TYPE_NPC', 怪: 'TYPE_MOB', 其他玩家: 'TYPE_PC', 寵物: 'TYPE_PET', 生命體: 'TYPE_HOM', 傭兵: 'TYPE_MERC', 元素: 'TYPE_ELEM' };
+async function back({ view, still, patch }, way, kind) {
+  const files = library(random(21)), opt = { files, reach: null }, resident = kind === '居民', gone = new Set(); for (const n of ['mob0', 'mob1', 'mob2']) files.get(`${n}.act`).sounds = []; clock = 9e6; let shown = 0, slept = 0, away = 0;
+  const old = await world({ ...opt, view: null, fresh: true }), now = await world({ ...opt, view, still, patch, rest: true }), L = Array.from({ length: 12 }, (_, i) => ({ y: i % 6 - 3, side: i < 6 ? 1 : -1, speed: 0.0015 + i * 0.0002, out: false }));
+  for (const w of [old, now]) { const me = new w.Entity({ at: [0, 0, hill(0, 0)], dir: 0, body: 'body0', set: { GID: 99, objecttype: TYPE.TYPE_PC } }); w.EM.add(me); w.Session.Entity = me; for (const [i, p] of L.entries()) w.EM.add(new w.Entity({ at: [0, p.y, hill(0, p.y)], dir: 0, body: `mob${i % 3}`, set: { GID: i + 1, objecttype: TYPE[WHO[kind]], hideShadow: false } })); }
+  const { stir, asleep, outside, rouse } = now.mod, at = (p, t) => { const x = way === '自己走' ? p.side * (1 - Math.cos(t * p.speed / 6)) * 6 : p.side * (1 + p.speed * 1500) + (resident ? Math.sin(t / 2000) * 0.8 : 0); return [x, p.y, hill(x, p.y)]; };
+  for (let t = 0, i = 0; t < 32000; i++) { const dt = i % 50 === 49 ? 250 : i % 2 ? 33 : 17; t += dt; clock += dt; const [u, yaw, [hx, hy]] = WAYS[way](t), me = [hx, hy, hill(hx, hy)], cam = camera({ focus: [hx, hy, 1.5], dist: 26, tilt: 0.9, yaw, fov: 0.35, aspect: 0.5 }); for (const w of [old, now]) w.Session.Entity.position.set(me); if (resident) stir(cam);
+    for (const [k, p] of L.entries()) { const to = at(p, u || t), e = now.EM.get(k + 1); old.EM.get(k + 1).position.set(to); if (resident) { if (asleep(e)) { p.out = true; slept++; continue; } if (p.out) { if (outside(e, ...to)) continue; rouse(e); p.out = false; } } e.position.set(to); }
+    old.frame(cam); now.frame(cam); const [a] = old.take('quads'), [b] = now.take('quads'), drew = new Set(b.map(q => q.e.GID)), sees = new Set(a.filter(q => !q.disk && q.e.GID !== 99 && seen(cam, q)).map(q => q.e.GID)); away += 12 - sees.size; for (const id of sees) { shown++; if (!drew.has(id)) gone.add(id); } }
+  return { gone: gone.size, shown, slept, away };
+}
+STAGES.走出又回來 = async o => { for (const way of Object.keys(WAYS)) for (const kind of o.kind ? [o.kind] : Object.keys(WHO)) { const r = await back(o, way, kind); o.told?.(`${kind}／${way}：看得到 ${r.shown} 人次、在外面 ${r.away}、隱形過 ${r.gone} 位`); assert.equal(r.gone, 0, `${kind}／${way}：12 位有 ${r.gone} 位走回畫面卻沒畫`); assert.ok(r.shown > 500 && r.away > 1500 && (kind !== '居民' || r.slept > 500), `${kind}／${way} ${JSON.stringify(r)}`); } };
 async function rules(o, ...names) { Date.now = () => clock; try { for (const n of names) await STAGES[n](o); } finally { Date.now = real; } }
 
 void test('換掉的地方：三處各剛好一次，別的檔不動，錨點對不上就丟錯', () => {
@@ -268,7 +282,7 @@ void test('沒裝（installActorView 沒叫過）＝原廠：同一段劇情一�
     for (const view of [null, VIEW.replace('L = { shadow', 'return { pane() {}, on() {} }; L = { shadow')]) { const still = STILL.replace('  L = legacy; const add', '  return { on() {} }; L = legacy; const add'); clock = 3e6; const w = await world({ view, still, files }), R = random(8); for (let i = 1; i < 30; i++) w.EM.add(new w.Entity({ at: [R() * 60 - 30, R() * 60 - 30, 0], dir: i % 8, body: `mob${i % 6}`, set: { GID: i, objecttype: TYPE.TYPE_MOB } })); for (let i = 0; i < 40; i++) { clock += 16; w.frame(cam); } got.push(w.quads.map(q => [q.e.GID, ...q.at, ...q.q].join())); }
     assert.ok(got[0].length > 500); assert.deepEqual(got[1], got[0]); } finally { Date.now = real; }
 });
-void test('畫不到的只推進、不畫；畫得到的一筆不差；小視窗不多算一次', { timeout: 120000 }, () => rules({ view: VIEW }, ...Object.keys(STAGES)));
+void test('畫不到的只推進、不畫；畫得到的一筆不差；小視窗不多算一次', { timeout: 120000 }, t => rules({ view: VIEW, told: v => t.diagnostic(v) }, ...Object.keys(STAGES)));
 void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t => {
   const swap = (from, to, text = VIEW) => { assert.equal(text.split(from).length, 2, `變異的錨點不是剛好一次：${from}`); return text.replace(from, () => to); };
   const caught = async (name, o, stage) => assert.rejects(rules(o, stage), e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split(/\n/)[0]}`); return true; }, `沒抓到：${name}`);
@@ -304,6 +318,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['主畫面', '全部照原廠（等於沒做）', 'if (!L || !on || pane || extra(e) || !ask(e)) return false;', 'return false;'],
     ['畫面外的玩家', '玩家的檔放著不摸', 'isPlayer(e) && beat % KEEP === 0', 'false'],
     ['畫面外的玩家', '袍子的聲音漏掉', 'if (q?.loud && i) w.loud = true;', ''],
+    ['走出又回來', '剛睡著就該醒的沒人叫', ' s.mine = was; return false;', ' return false;'],
     ['看不到就不畫', '畫面外的不睡（等於沒做）', 'if (dozing(e, s)) return true;', ''], ['看不到就不畫', '睡著的還在走路', '!(L?.rest && dozing(e, noteOf(e))) && ', ''],
     ['看不到就不畫', '鏡頭動了不叫醒', 'roam += Math.sqrt(most) + ', 'roam += '], ['看不到就不畫', '拉近拉遠不叫醒', ' + zoom * SPAN * 2', ''], ['看不到就不畫', '被搬走了還睡', ' && e.position[0] === s.px && e.position[1] === s.py', ''],
     ['看不到就不畫', '影子只看腳下', 'thick + Math.max(0, u * tx + v * ty + q * tz)', 'thick'], ['看不到就不畫', '影子的方向不看', 'least = Math.min(least, strip(m, c, Math.max(wide, 1) + 2 * PAD))', 'least = Math.min(least, 9)'],

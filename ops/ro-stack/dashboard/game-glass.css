@@ -1,5 +1,10 @@
 /* Game UI Glass V1. Same language as the glass login: frosted light
  * panels over a lo-fi scene, blue gradient for the active control. Game windows use the approved glass treatment; login and selection stay scoped separately. */
+/* 整個遊戲長按不反白、不跳「拷貝／翻譯」、點按沒有灰底、圖片不能拖也不跳預覽（使用者 12/26 iPhone：裝備頁長按轉角色鈕，整頁變藍）。只有這裡一條，新元件不用各自寫；
+   放這支不放 styles.css，因為管理頁也載 styles.css。能打字的地方照常；奧丁之眼的照片影片長按儲存在 odin-eye.css .odin-fs-sheet。 */
+html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, a { -webkit-user-drag: none; }
 body:has(#game:not(.hidden)) {
   background:
     linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)),
@@ -989,8 +994,7 @@ html.odin-explore-steer body.nav-float #game .tabs { transform: translateY(100%)
 /* 12/06 camera drag (odin-explore.mjs, full screen only): a finger on the picture turns the camera, so #log (a scroll box: its own touch-action
  * decides, not the window's none in odin-eye.css) must not take it for a pan. */
 html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
-/* 滑鼠拖鏡頭不選到戰況的字：選到之後，下一次按下去瀏覽器會當成「拖走那段字」，鏡頭就轉不動了 */
-html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -webkit-user-select: none; }
+/* 滑鼠拖鏡頭不選到戰況的字（靠檔頭 html 那條）：選到之後，下一次按下去瀏覽器會當成「拖走那段字」，鏡頭就轉不動了 */
 .odin-explore { --top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8); position: fixed; inset: 0; z-index: 40; pointer-events: none; font-family: var(--glass-font); }
 .odin-explore[hidden], .odin-explore-enter[hidden] { display: none; }
 .odin-explore-zone { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(var(--bottom-reserve, 0px) + 28px); width: 120px; height: 120px; border-radius: 50%;
@@ -1053,6 +1057,9 @@ button.hero-shut.hero-shut.hero-shut.hero-shut.is-alone { top: auto; right: 8px;
 .odin-chat-mic[data-on] { background: linear-gradient(#ff6b61, #d63a31); box-shadow: 0 0 0 6px rgb(255 107 97 / 35%); }
 @media (orientation: landscape) and (max-height: 560px) { .odin-chat { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(380px, 46%); transform: none; animation: none; } .odin-chat-log { min-height: 48px; max-height: 32dvh; } }
 @media (prefers-reduced-motion: reduce) { .odin-chat, .odin-chat-dots i, .odin-chat-log .npc span { animation: none; } }
+/* 第一次提示可以點居民（odin-greet-bar.mjs hint）：腳下一圈柔光、頭上小字，幾秒就收 */
+.odin-tap-hint { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; color: rgb(255 255 255 / 88%); font-size: 12px; line-height: 20px; text-indent: -24px; white-space: nowrap; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }
+.odin-tap-hint::before { content: ""; position: absolute; left: -26px; top: -10px; width: 52px; height: 20px; border-radius: 50%; background: radial-gradient(closest-side, transparent 45%, rgb(255 246 214 / 62%) 72%, transparent); }
 @keyframes odin-greet-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (orientation: landscape) and (max-height: 560px) { .odin-greet { bottom: calc(var(--bottom-reserve, 0px) + 20px); } }
 @media (prefers-reduced-motion: reduce) { .odin-greet { animation: none; } }
