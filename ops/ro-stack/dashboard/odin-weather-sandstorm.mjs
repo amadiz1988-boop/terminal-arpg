@@ -77,20 +77,23 @@ export function sandJobs({ table: T, event, now, hero, people, shed = [], spark 
 }
 
 // 整場沙塵暴怎麼畫：牆 → 每個人身邊的沙 → 一片一片掃過去的沙幕（暴風雪那套雪幕換成沙色）。o 是舞台每格那一份（鏡頭、光、霧、級數）
-export const VEIL_OF_SAND = Object.freeze({ color: Object.freeze([0.8, 0.62, 0.42]), cover: 0.35, sheets: 2, grain: Object.freeze([0.93, 0.76, 0.54]) });
+export const VEIL_OF_SAND = Object.freeze({ color: Object.freeze([0.8, 0.62, 0.42]), cover: 0.35, sheets: 2, flakes: 0.4, wide: 0.6, grain: Object.freeze([0.93, 0.76, 0.54]) });
 export function installSand(kit) {
   const wall = installDustWall(kit), act = installAct(kit), veil = installWhiteout(kit), sparks = createSparks(); let T = null;
+  const sheet = ({ o, hero, people, groundAt, night }) => ({ ...o, k: dustAir(o.event, o.now, [hero.x, hero.z])?.inside ?? 0, center: [hero.x, hero.z], wind: T.dir, night, groundAt, people: people.slice(0, 4).map(p => [p.x, p.z]), look: VEIL_OF_SAND, thick: gustThick(T, o.now), blown: gustBlown(T, o.now) });
   return {
     prepare() { wall.prepare?.(); act.prepare(); veil.prepare(); },
     lost() { wall.lost(); act.lost(); veil.lost(); }, dispose() { wall.dispose(); act.dispose(); veil.dispose(); sparks.clear(); T = null; },
     diagnostics: () => ({ wall: wall.diagnostics(), act: act.diagnostics(), veil: veil.diagnostics() }),
+    // 地上那一層（人物之前）
+    ground({ e, place, o, hero, people, groundAt, night }) { if (!hero) return 0; if (T?.id !== e.id) { T = sandTable(e, place); sparks.clear(); } return veil.ground(sheet({ o, hero, people, groundAt, night })); },
     // e 排好的事件、place 它站在哪往哪吹；hero／people：{ id, x, z（格子中心）, ground, sitting }
     frame({ e, place, o, hero, people, shed, lamps, solid, groundAt, night, calm }) {
       if (T?.id !== e.id) { T = sandTable(e, place); sparks.clear(); }
       const { event, now } = o, draws = wall.frame({ ...o, center: hero && [hero.x, hero.z], ground: hero?.ground ?? event.ground }); if (!hero) return draws;
-      const inside = dustAir(event, now, [hero.x, hero.z])?.inside ?? 0, spark = calm ? null : sparks.step(T, people, now, p => (dustAir(event, now, [p.x, p.z])?.inside ?? 0) > 0.5);
+      const spark = calm ? null : sparks.step(T, people, now, p => (dustAir(event, now, [p.x, p.z])?.inside ?? 0) > 0.5);
       return draws + act.frame({ ...o, jobs: sandJobs({ table: T, event, now, hero, people, shed, spark, lamps, solid, calm }) })
-        + veil.frame({ ...o, k: inside, center: [hero.x, hero.z], wind: T.dir, night, groundAt, people: people.slice(0, 4).map(p => [p.x, p.z]), look: VEIL_OF_SAND, thick: gustThick(T, now), blown: gustBlown(T, now) });
+        + veil.frame(sheet({ o, hero, people, groundAt, night }));
     },
   };
 }

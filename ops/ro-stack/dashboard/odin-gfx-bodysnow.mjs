@@ -4,7 +4,7 @@
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
 // fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；cling 沙站著不動幾秒才掉光、shake 走一格抖掉多少、puff 抖下多少才揚一團；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
-export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, cling: 120, shake: 0.12, puff: 0.3, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.97, 0.985, 1]), sand: Object.freeze([0.87, 0.79, 0.63]) });
+export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, cling: 120, shake: 0.12, puff: 0.3, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.97, 0.985, 1]), sand: Object.freeze([0.98, 0.77, 0.5]) });
 export const coatWanted = (search = globalThis.location?.search ?? '') => /[?&]weatherart=1(&|$)/.test(search);
 
 const COAT_VS = [
@@ -23,12 +23,12 @@ const COAT_FS = [
   '  float tall = clamp(size.y / 100.0, 0.5, 1.6), low = 1.0 - smoothstep(0.5, 0.72, uv.y); // 腿不積',
   '  if (vG211Coat.y > 0.0) c = max(mix(vec3(l), c, 1.0 + 0.25 * vG211Coat.y), 0.0) * (1.0 - 0.28 * vG211Coat.y) + vec3(0.2, 0.215, 0.23) * vG211Coat.y * low * (1.0 - g211Alpha(uv + u * tall, size)); // 濕＝變深（實拍 0.72 倍）、顏色濃一點，頭髮和肩膀一條細亮邊',
   '  if (vG211Coat.x <= 0.0 || low <= 0.0) return c;',
-  '  low = 1.0 - smoothstep(0.16, 0.28, uv.y); float over = (1.0 - g211Alpha(uv + u * 9.0 * tall, size)) * (1.0 - g211Alpha(uv + u * 13.0 * tall, size)); if (low * over <= 0.0) return c; // 只留頭頂和肩膀：上面還有東西擋著的凹處（腋下、腰、兩腿中間）不積',
+  '  low = 1.0 - smoothstep(0.29, 0.335, uv.y); float neck = smoothstep(0.215, 0.245, uv.y), over = (1.0 - g211Alpha(uv + u * 9.0 * tall, size)) * (1.0 - g211Alpha(uv + u * 13.0 * tall, size)); if (low > 0.0 && neck > 0.0) over = mix(over, (1.0 - g211Alpha(uv + u * 3.6 * tall, size)) * (1.0 - g211Alpha(uv + u * 4.8 * tall, size)), neck); if (low * over <= 0.0) return c; // 只留頭頂和肩膀：上面還有東西擋著的凹處（腋下、腰、兩腿中間）不積；肩膀上面幾點就是頭髮，只往上看短短一截',
   '  float down = 0.0, run = 1.0; for (int i = 1; i < 7 && run > 0.02; i++) { run *= g211Alpha(uv + u * float(i) * tall, size); down += run; } // 離上緣幾點',
-  '  float flat2 = g211Alpha(uv + (w * 1.5 - u * 0.5) * tall, size) * g211Alpha(uv - (w * 1.5 + u * 0.5) * tall, size); vec2 at = uv * size / tall; // 陡的邊站不住雪',
+  '  float flat2 = g211Alpha(uv + (w * 1.5 - u * 1.7) * tall, size) * g211Alpha(uv - (w * 1.5 + u * 1.7) * tall, size); vec2 at = uv * size / tall; // 陡的邊站不住雪',
   '  float deep = pow(vG211Coat.x, 0.7) * (1.2 + 5.2 * g211Lump(at / vec2(6.0, 9.0))) * (0.12 + 0.88 * flat2) * low * over, bite = deep - down;',
   '  float on = smoothstep(-0.35, 0.35, bite - (g211Lump(at / 1.7 + 31.0) - 0.5) * 3.2) * smoothstep(0.02, 0.5, deep) * g211Alpha(uv + u * 0.6 * tall, size); // 下緣用雜點咬出來；最外一點留原來的輪廓，不會長到身體外面',
-  '  return mix(c, uG211CoatC.rgb * mix(vec3(0.825, 0.885, 0.96), vec3(1.0), smoothstep(-0.2, 1.6, bite)), on); // 越靠下緣越帶淡藍',
+  '  return mix(c, uG211CoatC.rgb * mix(vec3(0.7, 0.77, 0.87), vec3(0.9, 0.925, 0.95), clamp(0.8 * smoothstep(-0.2, 2.2, bite) + 0.5 * g211Lump(at / 2.3 + 7.0) - 0.05, 0.0, 1.0)), 0.94 * on); // 越靠下緣越帶淡藍',
   '}',
 ].join(NL);
 // 接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
