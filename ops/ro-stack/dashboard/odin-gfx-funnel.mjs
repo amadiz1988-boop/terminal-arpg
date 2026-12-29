@@ -11,6 +11,7 @@ const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // height 高、base／top 漏斗上下半徑（格）、flare 喇叭口曲線、skirt [底半徑倍率, 頂半徑倍率, 高]、disc 地面暗影半徑、deck 雲底半徑、dense 壁厚、
+import { BUILDS, walkAt } from './odin-gfx-funnel-path.mjs';
 // spin 每秒轉幾圈、rise 花紋每秒往上幾張、span 整場事件沿風向走多遠、puff [顆數, 最小, 最大, 揚多高, 噴霧 0/1]、bits 碎屑顆數。
 export const FUNNELS = Object.freeze({
   tornado: Object.freeze({ dark: 1, height: 46, base: 1.9, top: 8.5, flare: 2.1, skirt: Object.freeze([1.6, 4.6, 9]), disc: 7.5, deck: 74, dense: 1.5, spin: 0.42, rise: 0.16, span: 44, puff: Object.freeze([80, 1.4, 3.7, 9, 0]), bits: 70,
@@ -22,8 +23,8 @@ export const FUNNELS = Object.freeze({
 });
 // 三級降級＋第 4 級（粒子 0，只剩最粗的網格）。seg 一圈幾格、rows 漏斗上下幾格、part 粒子比例、fine 是否讀第二層雜訊、cover 塵團最多疊滿畫面幾次（puffBudget）。
 export const FUNNEL_TIERS = Object.freeze([
-  Object.freeze({ seg: 32, rows: 30, part: 1, fine: 1, cover: 0.5 }), Object.freeze({ seg: 26, rows: 24, part: 0.6, fine: 1, cover: 0.4 }),
-  Object.freeze({ seg: 20, rows: 18, part: 0.3, fine: 0, cover: 0.18 }), Object.freeze({ seg: 14, rows: 12, part: 0, fine: 0, cover: 0 }),
+  Object.freeze({ seg: 44, rows: 30, part: 1, fine: 1, cover: 0.5 }), Object.freeze({ seg: 40, rows: 24, part: 0.6, fine: 1, cover: 0.4 }),
+  Object.freeze({ seg: 28, rows: 18, part: 0.3, fine: 0, cover: 0.18 }), Object.freeze({ seg: 14, rows: 12, part: 0, fine: 0, cover: 0 }),
 ]);
 // odin-gfx.mjs 的 LEVEL（1 全開～4 全部原廠）→ 第幾檔；效能模式至少第三檔；其他值＝不畫。
 export const funnelLevel = (level, performanceMode) => (level >= 1 && level <= 4 ? Math.max(Math.floor(level) - 1, performanceMode ? 2 : 0) : -1);
@@ -50,13 +51,14 @@ export function funnelLook(kind, strength, u) {
     gone,
   };
 }
-// 這一刻在哪裡：沿風向慢慢走過事件地點，再加一點左右漂；地點就在路線正中間（進度 0.5）。
+// 這一刻在哪裡：沿風向慢慢走過事件地點，再加一點左右漂；地點就在路線正中間（進度 0.5）。event.stay＝最多離事件地點幾格：伺服器會拉人、捲人時中心是固定的，給 2，看到的位置才跟被拉的方向對得上。
 export function funnelAt(event, now) {
   const K = FUNNELS[event?.kind], u = K && progressOf(event, now);
   if (u === null || u === undefined) return null;
   const [wx, wz] = event.wind ?? [1, 0], n = Math.hypot(wx, wz) || 1, dx = wx / n, dz = wz / n;
-  const along = (u - 0.5) * K.span + 1.6 * Math.sin(u * 23), side = K.span * 0.13 * Math.sin(u * 9.4 + 1) + 0.8 * Math.sin(u * 31);
-  return { u, pos: [event.pos[0] + dx * along - dz * side, event.pos[1] + dz * along + dx * side], lean: [dx, dz] };
+  if (event.dots) { const pos = walkAt(event, now), was = walkAt(event, now - 1500); return { u, pos, lean: [0, 0], move: [(pos[0] - was[0]) / 1.5, (pos[1] - was[1]) / 1.5] }; } // 有路線的（funnelTrips）：照路線走
+  const stay = 0.7 * event.stay, along = stay >= 0 ? stay * Math.sin(u * 23) : (u - 0.5) * K.span + 1.6 * Math.sin(u * 23), side = stay >= 0 ? stay * Math.sin(u * 31 + 1) : K.span * 0.13 * Math.sin(u * 9.4 + 1) + 0.8 * Math.sin(u * 31);
+  return { u, pos: [event.pos[0] + dx * along - dz * side, event.pos[1] + dz * along + dx * side], lean: [dx, dz], move: [0, 0] };
 }
 // 塵團是半透明大面片，鏡頭拉近時每顆占的畫面變大：照「疊滿畫面幾次」的上限減少顆數（回小數，最後一顆淡入淡出，縮放鏡頭時不跳）。
 // far＝鏡頭到底部幾格、small／big＝塵團大小、reach＝塵土散多開（半徑，格）。0.5：繞到後面的不畫、每顆有一段時間是淡的。
@@ -65,14 +67,25 @@ export function puffBudget(count, cover, proj, far, small, big, reach) {
   const seen = 4 * far * far / Math.abs(proj[0] * proj[5]), one = 4 * 0.5 * (small * small + small * big + big * big) / 3;
   return Math.max(0, Math.min(count, cover * Math.max(seen, 2.2 * reach * reach) / one));
 }
+export const TRAIL = 6;
+// 會走的：腳下的地面取周圍九點平均，過坎時不會一格一格跳
+const flatOf = (groundAt, [x, z]) => { let n = 0, sum = 0; for (const i of [-3, 0, 3]) for (const j of [-3, 0, 3]) { const h = groundAt(x + i, z + j); if (Number.isFinite(h)) { sum += h; n++; } } return n ? sum / n : null; };
+const LUMP = 0.42, lump = x => (0.5 + 0.5 * Math.cos(x * TAU)) ** 5; // 鼓包：一圈一個，只鼓一側
+const along = (T, h) => { const f = clamp(h) * (TRAIL - 1), i = Math.min(TRAIL - 2, Math.floor(f)), t = f - i, a = T[Math.max(0, i - 1)], b = T[i], c = T[i + 1], d = T[Math.min(TRAIL - 1, i + 2)]; return [0, 1].map(k => b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])))); };
+// 剛成形時分成兩三根細的互相繞（真實量測：27～59 秒是多渦，63 秒合成一根粗的）：[離中心幾格, 每根多粗（占幾成）, 第幾根起慢慢收掉, 幾根]；0 根＝不分
+const splitOf = (ev, u, base) => { const on = ev.split ? 1 - smooth(0.2, 0.3, u) : 0; return on > 0 ? [on * Math.max(1.5, base * 1.1), mix(1, 0.42, on), on, ev.split] : [0, 1, 0, 0]; };
 // 這一刻的漏斗幾何（畫的人和捲東西的人用同一份，才會繞著同一根軸）：高、上下半徑、彎曲相位；axis(h)／radius(h)＝著色器 axis()、radius() 的同一條式子（h＝高度比例 0～1，不含頂端接雲的喇叭口）。
 export function funnelShape(ev, now) {
   const at = ev ? funnelAt(ev, now) : null, look = at && funnelLook(ev.kind, ev.strength, at.u); if (!look || !(look.alpha > 0)) return null;
-  const F = FUNNELS[ev.kind], size = look.size, H = ev.base > 0 ? Number(ev.base) : F.height * size, base = F.base * size * look.width, top = F.top * size * mix(0.45, 1, look.width), bend = look.bend * H * 0.1, ph = (r, k) => (turns(now, r) + k) * TAU, phase = [ph(0.035, 0.1), ph(0.05, 0.4), ph(0.0283, 0.7), ph(0.0617, 0.2)], lean = [at.lean[0] * 0.2, at.lean[1] * 0.2];
+  const F = FUNNELS[ev.kind], B = BUILDS[ev.build] ?? F, size = look.size, H = ev.base > 0 ? Number(ev.base) : F.height * size, breath = 1 + 0.07 * Math.sin(turns(now, 1 / 6.7) * TAU + 1) + 0.05 * Math.sin(turns(now, 1 / 4.1) * TAU), base = B.base * size * look.width * breath, top = B.top * size * mix(0.45, 1, look.width) * (0.4 + 0.6 * breath), bend = look.bend * H * 0.1, ph = (r, k) => (turns(now, r) + k) * TAU, phase = [ph(0.035, 0.1), ph(0.05, 0.4), ph(0.0283, 0.7), ph(0.0617, 0.2)], lean = [at.lean[0] * 0.2, at.lean[1] * 0.2];
   const sway = h => [Math.sin(phase[0] + h * 3.4) + 0.42 * Math.sin(phase[1] - h * 8.2), Math.cos(phase[2] + h * 2.9) + 0.42 * Math.sin(phase[3] + h * 7.1)], still = sway(0);
-  return { F, at, look, size, H, base, top, bend, phase, lean, ground: ev.ground ?? 0,
-    axis(h) { const s = sway(h), k = bend * h * (1.25 - 0.5 * h); return [0, 1].map(i => at.pos[i] + lean[i] * h * h * H + (s[i] - still[i]) * k); },
-    radius: h => base * (1 + 0.4 * Math.exp(-h * 16)) + (top - base) * h ** F.flare };
+  // 上面跟著底部走過的路、慢幾秒才到：直走時整根往後斜，轉彎時像鞭子甩過去；變繩時慢最多。TRAIL 個高度各記一個位移，中間用平滑曲線
+  const late = mix(5, 12, smooth(0.6, 0.9, at.u)), trail = Array.from({ length: TRAIL }, (_, i) => { const h = i / (TRAIL - 1); if (!ev.dots) return [lean[0] * h * h * H, lean[1] * h * h * H]; const w = walkAt(ev, now - late * h * 1000); return [w[0] - at.pos[0], w[1] - at.pos[1]]; });
+  // 粗細隨高度與時間變（量自真實影片：同一高度約 10 秒內脹縮 ±20%，上下不同步；局部鼓起往上爬；中段收腰）：[脹縮的相位, 鼓包爬到哪, 腰縮幾成, 腰多高]
+  const live = B === F ? 0 : 1, wide = [turns(now, 1 / 9) * TAU, turns(now, 0.035) + (ev.seed ?? 0), live * (B.waist ?? 0), B.at ?? 0.3], split = splitOf(ev, at.u, base);
+  return { F, B, at, look, size, H, base, top, bend, phase, lean, trail, wide, live, split, flare: B.flare, wind: (B.wind ?? F.base) * size, ground: (ev.groundAt ? flatOf(ev.groundAt, at.pos) : null) ?? ev.ground ?? 0,
+    axis(h) { const s = sway(h), k = bend * h * (1.25 - 0.5 * h), t = along(trail, h); return [0, 1].map(i => at.pos[i] + t[i] + (s[i] - still[i]) * k); },
+    radius: h => (base * (1 + 0.4 * Math.exp(-h * 16)) + (top - base) * h ** B.flare) * (1 + live * (0.13 * Math.sin(wide[0] - h * 9) + 0.5 * LUMP * lump(h * 1.7 - wide[1])) - wide[2] * Math.exp(-(((h - wide[3]) / 0.13) ** 2))) };
 }
 // 龍捲風期間的天空（給接線那邊）：dark 天色壓暗幾成（0～1，跟著事件慢慢來、慢慢退）、base 低雲底離地多高（絕對高度＝漏斗頂端，兩邊用同一個數才接得上）。
 // event.dark（0～1，最暗幾成）、event.base（雲底離地幾格）可以指定；沒有事件或塵捲風＝null，天空不變。
@@ -141,25 +154,30 @@ export const FS_COMMON = [
 const WAVE = 'uniform vec3 uW; float wave(vec2 p) { return uW.x + dot(clamp(p - uO.xy, -7.0, 7.0), uW.yz); } // 這一刻的浪：中心多高、往東與往北的斜度（陸地全 0）';
 export const FUNNEL_VS = [
   HEAD, VS_COMMON,
-  'uniform vec4 uO; uniform vec4 uR; uniform vec4 uB; uniform vec4 uF; // (x, z, 地面, 高)、(下半徑, 上半徑, 喇叭口, 雲底半徑)、(傾斜 x, z, 彎曲, 暗影半徑)、彎曲的四個相位',
-  'uniform vec3 uK; uniform ivec2 uM; uniform float uHalf; uniform float uUnder; // 塵裙 (底, 頂, 高)、(一圈幾格, 漏斗幾格)、有沒有深度、鏡頭在雲底下面幾成（0＝從上面看，雲底和喇叭口都不畫）',
+  'uniform vec4 uO; uniform vec4 uR; uniform vec4 uB; uniform vec4 uF; // (x, z, 地面, 高)、(下半徑, 上半徑, 喇叭口, 雲底半徑)、(0, 粗細會不會變 0/1, 彎曲, 暗影半徑)、彎曲的四個相位',
+  'uniform vec3 uK; uniform ivec2 uM; uniform float uHalf; uniform float uUnder; uniform vec4 uC; // 塵裙 (底, 頂, 高)、(一圈幾格, 漏斗幾格)、有沒有深度、鏡頭在雲底下面幾成（0＝從上面看，雲底和喇叭口都不畫）',
   'out vec3 vW; out vec3 vN; out vec2 vS; out float vD; out float vB; flat out int vP;', WAVE,
   'vec2 sway(float h) { return vec2(sin(uF.x + h * 3.4) + 0.42 * sin(uF.y - h * 8.2), cos(uF.z + h * 2.9) + 0.42 * sin(uF.w + h * 7.1)); }',
-  'vec2 axis(float h) { return uO.xy + uB.xy * h * h * uO.w + (sway(h) - sway(0.0)) * uB.z * h * (1.25 - 0.5 * h); }',
-  'float radius(float h) { float t = smoothstep(0.78, 1.0, h); return uR.x * (1.0 + 0.4 * exp(-h * 16.0)) + (uR.y - uR.x) * pow(max(h, 0.0), uR.z) + uR.y * 0.9 * t * t * uUnder; } // 有雲的：頂端再張開，接進雲底。h 可能小於 0（算斜度往下取一點）：負數開次方不是數字，最底一節會整節不見',
+  `uniform vec2 uTr[${TRAIL}]; uniform vec4 uJ; uniform vec4 uY; uniform vec2 uV; // 上面落後底部多少；粗細的變化（同 funnelShape 的 wide）；分成幾根（同 split）；走多快×塵土拖多長`,
+  `vec2 trail(float h) { float f = clamp(h, 0.0, 1.0) * ${TRAIL - 1}.0; int i = min(int(f), ${TRAIL - 2}); float t = f - float(i); vec2 a = uTr[max(i - 1, 0)], b = uTr[i], c = uTr[i + 1], d = uTr[min(i + 2, ${TRAIL - 1})]; return b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a))); }`,
+  'vec2 axis(float h) { return uO.xy + trail(h) + (sway(h) - sway(0.0)) * uB.z * h * (1.25 - 0.5 * h); }',
+  'float lump(float x) { return pow(0.5 + 0.5 * cos(x * 6.2831853), 5.0); }',
+  `float girth(float h, float a) { float w = (h - uJ.w) / 0.13; return 1.0 + uB.y * (0.13 * sin(uJ.x - h * 9.0) + ${LUMP} * lump(h * 1.7 - uJ.y) * (0.5 + 0.5 * cos(a - uJ.y * 6.0))) - uJ.z * exp(-w * w); }`,
+  'float radius(float h) { float t = smoothstep(0.78, 1.0, h), tip = clamp((h - 1.0 + uC.x + 0.04) / 0.42, 0.0, 1.0); tip = mix(sqrt(tip * (2.0 - tip)), 1.0, smoothstep(0.8, 1.0, uC.x)); return tip * (uR.x * (1.0 + 0.4 * exp(-h * 16.0)) + (uR.y - uR.x) * pow(max(h, 0.0), uR.z) + uR.y * 0.9 * t * t * uUnder); } // 還在往下長時尖端收成圓頭；有雲的：頂端再張開，接進雲底。h 可能小於 0（算斜度往下取一點）：負數開次方不是數字，最底一節會整節不見',
   'void main() {',
-  '  int S = uM.x, R = uM.y, q = gl_VertexID / 6, c = gl_VertexID % 6, disc = S * 2, deck = disc + S * 4, skirtA = deck + (S / 2) * 4, tube = skirtA + S * R;',
+  '  int S = uM.x, R = uM.y, n = int(uY.w), g = 0;',
+  '  int q = gl_VertexID / 6, c = gl_VertexID % 6, disc = S * 2, deck = disc + S * 4, skirtA = deck + (S / 2) * 4, tube = skirtA + S * R;',
   '  int part, k, row, rows; if (uB.w <= 0.0 && (q < disc || (q >= deck && q < skirtA) || q >= tube)) { hide(); return; } // 沒有塵土：暗影、塵裙都不送',
   '  if (q < disc) { part = 0; rows = 2; k = q / 2; row = q % 2; }',
   '  else if (q < deck) { q -= disc; part = 4; rows = 4; k = q / 4; row = q % 4; if (uR.w <= 0.0) { hide(); return; } }',
   '  else if (q < skirtA) { q -= deck; part = 1; rows = 4; k = q / 4; row = q % 4; }',
-  '  else if (q < tube) { q -= skirtA; part = 2; rows = R; k = q / R; row = q % R; }',
+  '  else if (q < tube) { q -= skirtA; part = 2; rows = R; k = q / R; row = q % R; if (n > 0) { S /= n; g = k / S; k %= S; if (g >= n) { hide(); return; } } }',
   '  else { q -= tube; part = 3; rows = 4; k = q / 4 + S / 2; row = q % 4; }',
   '  vec2 o = corner(c) * 0.5 + 0.5; float h = (float(row) + o.y) / float(rows);',
-  '  vec2 mid = axis(part == 2 ? h : part == 4 ? 1.0 : 0.0);',
+  '  vec2 mid = axis(part == 2 ? h : part == 4 ? 1.0 : 0.0); if (part == 2 && n > 0) { float o = float(g) * 6.2831853 / float(n) - uF.y * 9.0 - h * 2.5; mid += vec2(cos(o), sin(o)) * uY.x * (1.0 - smoothstep(0.35, 1.0, h)); } else if (part == 1 || part == 3) mid -= uV * h; // 分成幾根時互相繞；塵裙往走過來的方向拖',
   '  float back = atan(uE.z - mid.y, uE.x - mid.x) + 3.14159265, side = k % 2 == 0 ? 1.0 : -1.0, a = back + side * (float(k / 2) + o.x) * 6.2831853 / float(S); // 從背對鏡頭那一側往兩邊排到正面',
   '  vec2 e = vec2(cos(a), sin(a)); float r, y, slope;',
-  '  if (part == 2) { r = radius(h) * (1.0 + 0.07 * sin(a * 3.0 + uF.x * 5.0 + h * 11.0)); y = h * uO.w; slope = (radius(h + 0.01) - radius(h - 0.01) + dot(axis(h + 0.01) - axis(h - 0.01), e)) / (0.02 * uO.w); } // 傾斜也算進法線：不然歪出去那一側的輪廓不會化開，像一刀切',
+  '  if (part == 2) { float thin = n > 0 ? mix(uY.y, 1.0, smoothstep(0.35, 1.0, h)) * (g > 0 ? smoothstep(0.0, 0.25, uY.z) : 1.0) : 1.0; r = thin * radius(h) * girth(h, a) * (1.0 + 0.07 * sin(a * 3.0 + uF.x * 5.0 + h * 11.0)); y = h * uO.w; slope = (thin * (radius(h + 0.01) * girth(h + 0.01, a) - radius(h - 0.01) * girth(h - 0.01, a)) + dot(axis(h + 0.01) - axis(h - 0.01), e)) / (0.02 * uO.w); } // 傾斜也算進法線：不然歪出去那一側的輪廓不會化開，像一刀切',
   '  else if (part == 0) { r = h * uB.w; y = 0.08; slope = 0.0; }',
   '  else if (part == 4) { r = uR.w * h * h; y = uO.w * (1.0 + 0.16 * h); slope = 6.0; }',
   '  else { float b = 1.0 - (1.0 - h) * (1.0 - h); r = mix(uK.x, uK.y, b); y = h * uK.z; slope = (uK.y - uK.x) * 2.0 * (1.0 - h) / uK.z; }',
@@ -219,7 +237,7 @@ export const FUNNEL_FS = [
 // 粒子：先塵團（水龍捲是噴霧），再碎屑（水龍捲是水珠）。繞著漏斗轉、越外圈越慢，一次畫完。
 export const BITS_VS = [
   HEAD, VS_COMMON,
-  'uniform vec4 uO; uniform vec4 uQ; uniform vec4 uZ; uniform ivec2 uM; uniform vec3 uL; uniform float uCount; // uQ (下半徑, 揚多高, 塵土量, 轉速 圈/秒)、uZ (最小, 最大, 噴霧 0/1, 每格幾個像素×1/2 高)、uM (塵團數, 全部)、uCount 塵團實際幾顆（小數）',
+  'uniform vec2 uV; uniform vec4 uO; uniform vec4 uQ; uniform vec4 uZ; uniform ivec2 uM; uniform vec3 uL; uniform float uCount; // uQ (下半徑, 揚多高, 塵土量, 轉速 圈/秒)、uZ (最小, 最大, 噴霧 0/1, 每格幾個像素×1/2 高)、uM (塵團數, 全部)、uCount 塵團實際幾顆（小數）',
   'out vec2 vQ; out float vA; out float vD; out float vUp; out vec2 vU; out vec3 vL; flat out int vP; flat out float vTone;', WAVE,
   'void main() {',
   '  int p = gl_VertexID / 6; if (p >= uM.y) { hide(); return; }',
@@ -231,7 +249,7 @@ export const BITS_VS = [
   '  float r = uQ.x * (bit ? 1.4 + 3.6 * wide : 1.0 + (1.0 + 2.6 * wide) * sqrt(g)), w = uQ.w * 6.2831853 / (0.6 + 0.55 * r / uQ.x), a = a0 * 6.2831853 - w * g * life; // 花紋往 +u 捲＝往 -角度 轉，粒子同方向',
   '  float y = uZ.z > 0.5 ? uQ.y * (0.35 + 0.9 * tall) * 3.4 * g * (1.0 - g) : uQ.y * (0.12 + 0.95 * tall) * (bit ? 0.35 + 0.65 * sin(3.14159 * g) : pow(g, 1.25));',
   '  bool jet = uZ.z > 0.5 && !bit; if (jet) y = 0.0; // 噴霧：根在海面上，往上噴成一道',
-  '  vec3 c = vec3(uO.x + cos(a) * r, uO.z + y + 0.1, uO.y + sin(a) * r); c.y += wave(c.xz); vec4 v = eyeSpace(c);',
+  '  vec3 c = vec3(uO.x + cos(a) * r - uV.x * y / uQ.y, uO.z + y + 0.1, uO.y + sin(a) * r - uV.y * y / uQ.y); c.y += wave(c.xz); vec4 v = eyeSpace(c);',
   '  float d = -v.z, fade = smoothstep(0.0, bit ? 0.1 : 0.22, g) * (1.0 - smoothstep(0.5, 1.0, g)), mid = -eyeSpace(vec3(uO.x, c.y, uO.y)).z;',
   '  vA = uQ.z * fade * (bit ? 0.95 : mix(0.8, 0.55, uZ.z)) * mix(1.0, bit ? 0.35 : 0.0, smoothstep(-0.2, 0.55, (d - mid) / r)) * (bit ? 1.0 : min(1.0, uCount - float(p))) * smoothstep(3.0, 9.0, d); // 繞到漏斗後面的塵團不畫（粒子畫在漏斗之後；後面由塵裙補）',
   '  if (vA < 0.02 || d < 1.5) { hide(); return; }',
@@ -350,28 +368,29 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
     lost() { made = null; broken = null; }, // WebGL 環境換新：舊的物件都不算數
     dispose() { if (made) { gl.deleteProgram(made.mesh); gl.deleteProgram(made.bits); gl.deleteTexture(made.noise); gl.deleteVertexArray(made.vao); } made = null; },
     diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    // o：{ event: { kind, pos: [x, z], ground, strength, start, end, wind: [x, z] }, groundAt?(x, z)（水龍捲：海面加上這一刻的浪有多高，底部才跟著浪起伏）, now（伺服器毫秒）, level, performanceMode, view, proj, light?, fog?, depth?, height?（畫布高，像素） }。回畫了幾次。
+    // o：{ event: { kind, pos: [x, z], ground, strength, start, end, wind: [x, z] } 或 funnelTrips() 給的一趟（可再加 groundAt）, groundAt?(x, z)（水龍捲：海面加上這一刻的浪有多高，底部才跟著浪起伏）, now（伺服器毫秒）, level, performanceMode, view, proj, light?, fog?, depth?, height?（畫布高，像素） }。回畫了幾次。
     frame(o) {
       last = { particles: 0, vertices: 0, draws: 0 };
       const tier = funnelLevel(o?.level, o?.performanceMode), T = FUNNEL_TIERS[tier], ev = o?.event, G = T ? funnelShape(ev, o.now) : null;
       if (!G || !o.view || !o.proj || !prepare()) return 0;
       const { F, at, look, size, H, base, top, ground } = G, now = o.now, water = F.puff[4];
-      const c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now, light: o.light, fog: o.fog, depth: o.depth }, under = F.deck ? smooth(0.85, 0.45, (c.eye[1] - ground) / H) : 0, U = n => K.at(p, n);
+      const drag = at.move.map(v => v * 2.6), c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now, light: o.light, fog: o.fog, depth: o.depth }, under = F.deck ? smooth(0.85, 0.45, (c.eye[1] - ground) / H) : 0, U = n => K.at(p, n);
       const s = K.save(); let p = made.mesh;
       K.begin(made.vao, made.noise, o.depth); K.common(p, c); const sea = water ? wavePlane(at.pos, ground, o.groundAt) : [0, 0, 0]; gl.uniform3f(U('uW'), ...sea);
-      gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform4f(U('uR'), base, top, F.flare, under * look.deck > 0.004 ? F.deck * size : 0); gl.uniform1f(U('uUnder'), under); // 塵裙半徑不跟著漏斗變細：風場比看得到的漏斗大
-      gl.uniform4f(U('uB'), ...G.lean, G.bend, look.dust > 0.004 ? F.disc * size : 0); gl.uniform4f(U('uF'), ...G.phase);
-      gl.uniform3f(U('uK'), F.base * size * F.skirt[0], F.base * size * F.skirt[1], F.skirt[2] * size); gl.uniform2i(U('uM'), T.seg, T.rows); gl.uniform1f(U('uHalf'), o.depth?.tex ? 1 : 0);
+      gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform4f(U('uR'), base, top, G.flare, under * look.deck > 0.004 ? F.deck * size : 0); gl.uniform1f(U('uUnder'), under); // 塵裙半徑不跟著漏斗變細：風場比看得到的漏斗大
+      gl.uniform4f(U('uB'), 0, G.live, G.bend, look.dust > 0.004 ? F.disc * size * G.wind / (F.base * size) : 0); gl.uniform2fv(U('uTr[0]'), G.trail.flat()); gl.uniform4f(U('uJ'), ...G.wide); gl.uniform4f(U('uY'), ...G.split); gl.uniform2f(U('uV'), ...drag); gl.uniform4f(U('uF'), ...G.phase);
+      // 分成幾根時每一根也要夠圓：圈數加倍
+      gl.uniform3f(U('uK'), G.wind * F.skirt[0], G.wind * F.skirt[1], F.skirt[2] * size); const seg = T.seg * (G.split[3] ? 2 : 1); gl.uniform2i(U('uM'), seg, T.rows); gl.uniform1f(U('uHalf'), o.depth?.tex ? 1 : 0);
       gl.uniform4f(U('uS'), turns(now, F.spin * 2), turns(now, F.spin * 6.5), turns(now, F.rise), turns(now, 0.03)); gl.uniform4f(U('uA'), look.alpha, look.dust, look.deck * under, F.dense * mix(1, 0.75, look.gone));
-      gl.uniform4f(U('uC'), look.down, look.grow, look.gone, water); gl.uniform1f(U('uFine'), T.fine); gl.uniform1f(U('uTile'), 1 / (F.top * size * 2.1));
+      gl.uniform4f(U('uC'), look.down, look.grow, look.gone, water); gl.uniform1f(U('uFine'), T.fine); gl.uniform1f(U('uTile'), 1 / (G.B.top * size * 2.1));
       gl.uniform3f(U('uCol'), ...F.colour); gl.uniform3f(U('uDust'), ...(ev.soil ?? F.dust)); gl.uniform3f(U('uShade'), ...F.shade);
-      const vertices = 6 * (T.seg * 2 + T.seg * 4 + T.seg * 4 + T.seg * T.rows);
+      const vertices = 6 * seg * (10 + T.rows);
       gl.drawArrays(gl.TRIANGLES, 0, vertices); last = { particles: 0, vertices, draws: 1 };
       const small = F.puff[1] * size, big = F.puff[2] * size, puffs = Math.round(F.puff[0] * T.part), all = puffs + Math.round(F.bits * T.part);
       if (all && look.dust > 0.01) {
         p = made.bits; K.common(p, c); gl.uniform3f(U('uW'), ...sea);
-        gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform4f(U('uQ'), F.base * size * 1.15, F.puff[3] * size, look.dust * look.alpha, F.spin); gl.uniform4f(U('uZ'), small, big, water, o.proj[5] * (o.height ?? 844) / 2);
-        gl.uniform1f(U('uCount'), puffBudget(puffs, T.cover, o.proj, Math.hypot(c.eye[0] - at.pos[0], c.eye[1] - ground, c.eye[2] - at.pos[1]), small, big, F.base * size * 3 + big)); gl.uniform2i(U('uM'), puffs, all); gl.uniform3f(U('uDust'), ...(ev.soil ?? F.dust)); gl.uniform3f(U('uBit'), ...(water ? F.dust : [0.2, 0.15, 0.1]));
+        gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform2f(U('uV'), ...drag); gl.uniform4f(U('uQ'), G.wind * 1.15, F.puff[3] * size, look.dust * look.alpha, F.spin); gl.uniform4f(U('uZ'), small, big, water, o.proj[5] * (o.height ?? 844) / 2);
+        gl.uniform1f(U('uCount'), puffBudget(puffs, T.cover, o.proj, Math.hypot(c.eye[0] - at.pos[0], c.eye[1] - ground, c.eye[2] - at.pos[1]), small, big, G.wind * 3 + big)); gl.uniform2i(U('uM'), puffs, all); gl.uniform3f(U('uDust'), ...(ev.soil ?? F.dust)); gl.uniform3f(U('uBit'), ...(water ? F.dust : [0.2, 0.15, 0.1]));
         gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all, vertices: vertices + all * 6, draws: 2 };
       }
       K.restore(s);

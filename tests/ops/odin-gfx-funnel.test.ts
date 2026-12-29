@@ -93,6 +93,7 @@ describe('任何時間點進場都算得出當下的樣子', () => {
     for (const [x, z] of fwd) expect(Math.hypot(x - 150, z - 200)).toBeLessThan(45);
     for (let t = 2000; t < 600000; t += 5000) { const a = f(t), b = f(t + 1000); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1.5); }
   });
+  it('給了 stay：從頭到尾離事件地點不超過那幾格', () => { const ev = event('tornado', {pos: [150, 200], stay: 2}); for (let t = 0; t <= 600000; t += 3000) { const p = funnelAt(ev, t)?.pos; if (p) expect(Math.hypot(p[0] - 150, p[1] - 200)).toBeLessThanOrEqual(2); } });
   it.each(KINDS)('%s：開很久（時鐘很大）數字仍小，繞回起點時不跳', kind => {
     const gl = fakeGl(), fx = install(kind, gl), start = Date.UTC(2026, 11, 29), ev = event(kind, {start, end: start + 9 * 3600e3});
     fx.prepare();

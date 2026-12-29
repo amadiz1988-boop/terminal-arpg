@@ -9,7 +9,7 @@ export const DEBRIS_TIERS = Object.freeze([
   Object.freeze({ mobs: 5, big: 5, mid: 14, fly: 90, ray: 64 }), Object.freeze({ mobs: 4, big: 4, mid: 10, fly: 56, ray: 40 }),
   Object.freeze({ mobs: 3, big: 3, mid: 6, fly: 26, ray: 20 }), Object.freeze({ mobs: 2, big: 3, mid: 0, fly: 0, ray: 0 }),
 ]);
-const MOBS = 5, BIG = 5, MID = 14, ALL = MOBS + BIG + MID, SEGS = 4; // 編號固定：0～4 怪物、5～9 大件、10～23 中層
+const MOBS = 5, BIG = 5, MID = 14, ALL = MOBS + BIG + MID, SEGS = 4; export const ITEMS = ALL; // 編號固定：0～4 怪物、5～9 大件、10～23 中層
 // 每種漏斗的尺度：reach 風場、high 捲多高、thing 物件大小、quick 轉多快
 const KIND = Object.freeze({ tornado: Object.freeze({ reach: 1, high: 1, thing: 1, quick: 1, mobs: 1 }), spout: Object.freeze({ reach: 0.8, high: 0.85, thing: 1, quick: 1.1, mobs: 1 }), devil: Object.freeze({ reach: 0.34, high: 0.36, thing: 0.4, quick: 1.35, mobs: 0 }) });
 // 一趟：want 幾秒一趟、slide 滑、orbit 繞、start 從多遠被吸來、near 貼多近、wide 頂端多大圈、top 升多高、quick 每秒幾弧度（越小件越快、越靠中心越快）
@@ -58,6 +58,18 @@ export function debrisAt(event, name, i, now, groundAt = null, G = funnelShape(e
   const x = from.x + dx * far, z = from.z + dz * far, y = hop ? floor(x, z) + 1.3 * K.thing * 4 * slow * (1 - slow) : from.y + from.vy * t - GRAVITY * t * t / 2;
   if (t > end + REST) return null;
   return { x, y, z, c: from.c, vx: hop ? 0 : dx, vy: hop ? 0 : from.vy - GRAVITY * t, vz: hop ? 0 : dz, w: 0, stage: hop ? 'land' : 'throw', turn: spinOf(L, s, out + end), fade: 1 - smooth(end + 0.3, end + REST, t), squash: hop ? 1 - 0.35 * Math.exp(-((t - fall) * 9)) * Math.cos((t - fall) * 22) : 1, seed: L.seed, lap, pull: 1 };
+}
+
+// 一隻從地上被捲走的（當地的怪，odin-wild-mobs.mjs）：從牠當下的位置接上繞圈的路線，飛夠了甩出去，落地。回 at(now)＝{ x, y（離地）, z, turn, stage }；落地之後 stage 'down'
+export function rideOf(event, id, at, now0) {
+  const G0 = funnelShape(event, now0), K = KIND[event?.kind]; if (!G0 || !K) return null;
+  const L = { ...lane(event.kind, 'mob', idNumber(event.id ?? event.start / 1000), idNumber(id), Math.floor(now0 / 1000)) }, dx = at.x - G0.at.pos[0], dz = at.z - G0.at.pos[1]; L.start = Math.max(L.near + 0.5, Math.hypot(dx, dz)); L.a0 = Math.atan2(dz, dx); L.slide = Math.min(L.slide, 1.6);
+  const out = L.slide + L.orbit; let from = null;
+  return now => {
+    const s = (now - now0) / 1000, G = funnelShape(event, now); if (s < out && G) { const q = swirl(L, s), w = world(G, q); return { x: w.x, y: w.y, z: w.z, turn: spinOf(L, s, out) * 5, stage: s < L.slide ? 'slide' : 'orbit' }; }
+    from ??= { ...world(funnelShape(event, Math.min(now, now0 + out * 1000)) ?? G0, swirl(L, Math.min(s, out))), s: Math.min(s, out) }; const t = s - from.s, fall = (from.vy + Math.sqrt(from.vy ** 2 + 2 * GRAVITY * Math.max(0, from.y))) / GRAVITY, k = Math.min(t, fall);
+    return { x: from.x + from.vx * k, y: Math.max(0, from.y + from.vy * k - GRAVITY * k * k / 2), z: from.z + from.vz * k, turn: (spinOf(L, from.s, out) + k) * 5, stage: t < fall ? 'throw' : 'down', since: t - fall };
+  };
 }
 
 // ---- 真的怪物：只回「畫的時候要偏移多少」。{ x, y, z 格（y 往上）, roll 弧度, squash }；不在被捲＝null（完全在原位）。
