@@ -134,7 +134,7 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
   const charId=identityFailure?.charId ?? Number(window.getServiceEntryIdentity?.());
-  isolateFarm(); ensureMedia();
+  globalThis.roNpcTalkEnd?.(); isolateFarm(); ensureMedia(); // 正在和 NPC 聊天：好好結束（app.js）
   // On the way, 結果確認中 and errors stand in the services' own frame (service-shell.mjs): the same board, title and ×.
   const host=el('div','service-entry-host'), transition=el('div','svc service-entry-transition'), board=el('section','svc-board lg-panel');
   const head=el('header','svc-head'), shut=el('button','svc-round svc-x lg-rim'), body=el('div','svc-body');
