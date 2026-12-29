@@ -122,7 +122,7 @@ export function smallThings(Model, MapLoader) { // 接在 Worker 入口
     for (let j = 0; j < n; j++) {
       const own = [], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let k = j; k < out.meshes.length; k += n) own.push(...Object.values(out.meshes[k]));
       for (const m of own) for (let v = 0; v < m.length; v += 9) for (let i = 0; i < 3; i++) { if (m[v + i] < lo[i]) lo[i] = m[v + i]; if (m[v + i] > hi[i]) hi[i] = m[v + i]; }
-      if (hi[0] - lo[0] <= SMALL.wide && hi[2] - lo[2] <= SMALL.wide && hi[1] - lo[1] <= SMALL.tall) for (const m of own) m.g8lTop = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
+      if (hi[0] - lo[0] <= SMALL.wide && hi[2] - lo[2] <= SMALL.wide && hi[1] - lo[1] <= SMALL.tall) for (const m of own) m.g8lTop = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2, Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2];
     }
     return out;
   };

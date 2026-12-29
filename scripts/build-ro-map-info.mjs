@@ -48,6 +48,10 @@ const preferredMapNames = {
   iz_dun03: '海底洞穴 4樓',
   iz_dun04: '海底洞穴 5樓',
   iz_dun05: '海底洞穴 6樓',
+  gl_cas02_: '幻象迴廊 2樓',
+  gl_chyard_: '修道院公墓',
+  oz_dun01: '歐茲迷宮 1樓',
+  oz_dun02: '歐茲迷宮 2樓',
 };
 const dungeonGroups = [
   {
@@ -106,6 +110,15 @@ const standardFarmMapById = new Map(
 const releasedStandardFarmMapIds = (standardFarmMapRegistry.maps ?? [])
   .filter((row) => row.farmSelectionAvailable === true)
   .map((row) => row.map);
+// G8L-211: the client's world map has no place for these floors; they stand where the way into them is.
+const borrowedPositions = {
+  gl_cas02_: 'gl_cas02',
+  gl_chyard_: 'gl_chyard',
+  lhz_dun04: 'lhz_dun03',
+  moc_prydn1: 'moc_pryd05',
+  moc_prydn2: 'moc_pryd06',
+  nyd_dun01: 'spl_fild01',
+};
 const monsterNames = {
   1001: '蠍子',
   1002: '波利',
@@ -217,6 +230,7 @@ const previouslyIndexedMapSet = new Set(previouslyIndexedMaps);
 const publicMaps = [...new Set([
   ...previouslyIndexedMaps,
   ...JSON.parse(await readFile(worldPositionPath, 'utf8')).maps.map((position) => position.mapId),
+  ...Object.keys(borrowedPositions),
 ])].sort();
 const publicMapSet = new Set(publicMaps);
 const [
@@ -258,6 +272,8 @@ for (const entry of JSON.parse(await readFile(join(root, 'docs', 'ro-asset-index
   if (entry.cardSet === 'tw') twDescriptions.set(entry.itemId, entry.description);
 const twMapNames = parseTwroMapNames(twMapText);
 const worldPositionData = JSON.parse(worldPositionText);
+for (const [mapId, from] of Object.entries(borrowedPositions))
+  worldPositionData.maps.push({ ...worldPositionData.maps.find((position) => position.mapId === from), mapId });
 const townFlagMaps = new Set((await Promise.all([
   'npc/mapflag/town.txt', 'npc/re/mapflag/town.txt',
 ].map((path) => readFile(join(rathena, path), 'utf8').catch(() => ''))))

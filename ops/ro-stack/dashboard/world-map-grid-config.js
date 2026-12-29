@@ -423,7 +423,10 @@ globalThis.RainbowWorldMapConfig = {
     },
     "manuk": {
       "label": "魔怒克地區",
-      "verified": true
+      "verified": true,
+      "name": "魔怒克",
+      "x": 730,
+      "y": 690
     },
     "mid_camp": {
       "label": "聯盟營區",

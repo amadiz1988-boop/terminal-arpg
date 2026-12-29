@@ -169,7 +169,8 @@ export async function chatDockChecks({transform} = {}) {
         const closed = await layout();
         await page.click('#chatDockToggle');
         await page.evaluate(() => new Promise(requestAnimationFrame));
-        const opened = await layout();
+        const opened = await layout(), floating = await rect(page, '#chatDock');
+        assert.deepEqual([floating.left, floating.right], [CARD.side, PHONE.w - CARD.side], `${tab}: sheet floats 8px in from left and right`);
         assert.ok(Math.abs(opened.padding - opened.height - CARD.gap) < 1, `${tab}: scroll reserve equals measured dock height (${opened.padding} / ${opened.height})`);
         assert.deepEqual([opened.left, opened.width], [closed.left, closed.width], `${tab}: opening preserves page layout`);
         // Content changes after opening must resize the reservation, not use the initial/canned height.
