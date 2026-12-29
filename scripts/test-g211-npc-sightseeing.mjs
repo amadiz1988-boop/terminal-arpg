@@ -94,6 +94,14 @@ test('接上舞台：甲板上真的有人、會冒表情、亂流時身體歪�
   server = f.departAt + 110000; let tilt = 0; run(14, () => { for (const e of ents.values()) tilt = Math.max(tilt, Math.abs(e.g8lLean ?? 0)); }); assert.ok(tilt > 5);
   life.clear(); assert.equal(ents.size, 0); assert.equal(life.diagnostics().broken, false);
 });
+test('登入時就站在港口：看風景的人晚載好也當場接上，本地人不會變兩個、已換手的不還回去', async () => {
+  const f = flights('air', 40).find(v => v.from === 'yuno'), port = data.maps.yuno, back = []; let server = f.openAt - 20000, clock = 0; const ents = new Map(), walk = readCells('yuno'), home = json('yuno').cast.find(c => c.local);
+  const life = createTownLife({ map: 'yuno', clock: () => server, hero: () => ({ position: [...port.center, 0] }), view: () => ({ direction: 0, modelView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -port.center[0] - 0.5, -port.center[1] - 1, 0, 1], projection: [1 / 24, 0, 0, 0, 0, 1 / 24, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }), get: id => ents.get(id) ?? null, drop: id => ents.delete(id), evict() {}, restore: e => back.push(e), height: () => 0, walkable: walk, path: c => `${c}`, loaded: () => true, decode: (c, done) => done(), load: async name => json(name), now: () => clock,
+    emit: e => { if (e.e !== 'emo') ents.set(e.id, { GID: e.id, cls: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, effectColor: [1, 1, 1, 1], files: { body: {} }, setAction(o) { this.action = o.action; } }); } });
+  const run = sec => { for (let k = 0; k < sec * 20; k++) { clock += 50; server += 50; life.frame(); } }, near = () => [...ents.values()].filter(e => Math.hypot(e.position[0] - port.center[0], e.position[1] - port.center[1]) < 14).length;
+  life.enter('yuno'); await new Promise(r => setTimeout(r, 0)); life.take({ e: 'in', kd: 'npc', id: 7, cls: home.id, x: home.at[0], y: home.at[1] }); run(5); const own = life.diagnostics().own; assert.ok(own > 0);
+  life.sights(make()); assert.ok(life.diagnostics().own >= own); assert.equal(back.length, 0); let most = 0; for (let k = 0; k < 10; k++) { run(10); most = Math.max(most, near()); assert.equal(new Set([...ents.values()].map(e => e.GID)).size, ents.size); } assert.ok(most >= 2, `${most}`); assert.equal(life.diagnostics().broken, false);
+});
 test('長路資料是照現在的城鎮劇本產的', () => { execFileSync(process.execPath, [join(import.meta.dirname, 'gen-sight-routes.mjs'), '--check'], { stdio: 'pipe' }); });
 test('自言自語：同一時間最多一個人出聲，只挑那時候有話說的人；亂流那幾秒一定有人叫出來', () => {
   const lines = ['登船', '剛起飛', '亂流中'].map((on, k) => ({ n: `m${k}`, on, by: 'me', t: on })), s = make({ book: { moods, kinds: {}, say: Object.fromEntries(data.riders.map(r => [r.id, lines])) } }), town = s.town('deck', null, on), f = busyFlight, said = new Map();

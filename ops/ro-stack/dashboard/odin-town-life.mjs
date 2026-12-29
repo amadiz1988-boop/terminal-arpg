@@ -68,7 +68,7 @@ function hug({ canvas: c, hug: { w, h, lift } }) { // Legacy 剛把字框擺到�
 // evict(編號)：收掉伺服器送的那一位；restore(事件)：把收著的伺服器事件還給 Legacy；others()：附近的真人 [[x, y], …]；height、walkable(x, y)：地面；path(外觀)：圖檔路徑；
 // loaded(外觀)、decode(外觀, 完成)、keep(外觀, 要不要留)、free(外觀)：圖解好了沒、去解、別讓 Legacy 清掉、放掉；unseen：看不看得到（odin-actor-view.mjs 的 stir、asleep、outside、rouse）；seats()：還能畫幾位（舞台的共用名額，和怪同一種：單張圖）；picture(外觀, 誰)：走路圖正面站著的樣子（odin-look-picture.mjs）；dye(外觀, 誰)：他那套顏色的調色盤檔，undye()：離開這座城全放掉（odin-town-dye.mjs）；tired()：手機吃力；idle(fn)：有空時做；warn：出錯時說一聲
 export function createTownLife({ map: first, clock, hero, view, get, drop, emit, evict, restore, others = () => [], height, walkable = () => true, path, loaded, decode, keep = () => {}, free = () => {}, unseen = null, seats = () => LIFE.most, picture = () => null, dye = () => null, undye = () => {}, tired = () => false, load = read, now = () => performance.now(), warn = () => {} }) {
-  let greeter = null, map = null, town = null, people = [], actors = [], line = [], on = false, broken = false, entered = 0, due = -Infinity, last = null, told = 0, poses = 0, share = 1, crowded = [], sights = null, sight = null; // sights：去看風景、搭船的人（odin-deck-life.mjs createSights）；sight：這張圖用得上才有，進圖時決定，中途不換
+  let greeter = null, map = null, town = null, people = [], actors = [], line = [], on = false, broken = false, entered = 0, due = -Infinity, last = null, told = 0, poses = 0, share = 1, crowded = [], sights = null, sight = null; // sights：去看風景、搭船的人（odin-deck-life.mjs createSights）；sight：這張圖用得上才有，進圖時決定（晚載好的當場接上），之後不換
   const elsewhere = new Set(), towns = new Map(), classes = new Map(), sent = new Map(), still = new Map(), chats = [], held = new Map(), said = new Map(), queue = []; // sent：伺服器這次視野裡的 NPC；still：站著不動、會說話的人的編號；chats：表情亮到什麼時候；held：走路圖 → 上次用到的時刻；said：每個地點說到第幾輪
   function open(name) { // 抓那座城的劇本，一頁只抓一次。抓到時人已經在那裡就接上
     if (!Object.hasOwn(VERSION, name) || towns.has(name)) return;
@@ -389,7 +389,11 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     clear() { for (const p of people) if (p.bad) spoiled.add(p.c.walk); leave(); undye(); on = false; }, // 離開這張圖
     frame() { if (!on || !town) return; try { step(); } catch (error) { giveUp(error); } },
     loud, heard, deck: () => sight?.deck(map) === true, // 甲板上：沒有人從外面路過
-    sights(v) { sights = v; if (map !== null && !town && !broken && v.deck(map)) { sight = v; on = true; adopt(true); greeter?.enter(); } }, // 去看風景的人：晚載好的話下一次進圖才有；人已經在甲板上就直接接上
+    sights(v) { // 去看風景的人比進圖晚載好（登入時就站在港口、甲板上）：當場接上，場上的人收掉再淡入一次；已經換手的本地人照舊算換過了
+      sights = v; if (map === null || broken || sight || !v.has(map)) return; sight = v; const deck = v.deck(map), own = new Map(people.map(p => [p.who, p]));
+      if (deck) on = true; else if (!on || !town) return; // 劇本還沒到：到了那一刻 adopt 自己會帶上
+      leave(); adopt(deck); for (const p of people) { const q = own.get(p.who); if (q) Object.assign(p, { own: q.own, bad: q.bad }); } greeter?.enter();
+    },
     greet(make) { greeter = make(guests); if (on) greeter.enter(); },
     elsewhere(id, out) { if (out) elsewhere.add(id); else elsewhere.delete(id); due = -Infinity; }, // 這支手機把他演在別處（野外）：城裡先不畫，也不會來打招呼；false＝照行程回來
     owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,
