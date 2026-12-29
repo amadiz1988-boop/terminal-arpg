@@ -14,7 +14,7 @@ async function check(kind, change) {
   try {
     phone = await openPhonePage({vp: TALL, engine: 'chromium', items: 3, browser: {newContext: async options => {
       const context = await browser.newContext(options);
-      if (change) await context.route(url => url.pathname === '/service-entry.mjs', async route => { const response = await route.fetch(); await route.fulfill({response, body: swap(await response.text(), change)}); });
+      if (change) await context.route(url => url.pathname === (change[2] ?? '/service-entry.mjs'), async route => { const response = await route.fetch(); await route.fulfill({response, body: swap(await response.text(), change)}); });
       return context;
     }}});
     const {page, fixture} = phone, posts = []; fixture.state.delayMs = DELAY; fixture.state.push = {mode: 'PERSISTENT_IDLE'}; fixture.state.job = {classId: 0, baseLevel: 12, jobLevel: 10};
@@ -26,7 +26,7 @@ async function check(kind, change) {
       const look = () => {
         const host = panel.querySelector('.service-entry-host'), board = [...panel.querySelectorAll('.svc-board')].find(b => b.checkVisibility({visibilityProperty: true}));
         if (panel.classList.contains('active')) frames.push({cover: Boolean(panel.querySelector('.service-entry-transition')?.getClientRects().length), locked: host?.inert === true, title: board?.querySelector('h2')?.textContent ?? '',
-          close: Boolean(board?.querySelector('.svc-x')), text: board?.innerText ?? '', film: getComputedStyle(panel.querySelector('.svc-film') ?? panel).backgroundColor});
+          close: Boolean(board?.querySelector('.svc-x')), text: board?.innerText ?? '', film: getComputedStyle(panel.querySelector('.svc-film') ?? panel).backgroundColor, high: Math.round(board?.getBoundingClientRect().height ?? 0)});
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -45,12 +45,18 @@ async function check(kind, change) {
     assert.deepEqual(posts, ['service_enter'], 'nothing but the entry goes out');
     assert.equal(await page.locator(`#${kind}.active`).count(), 1, 'the page is not left while the entry is on its way');
     await page.waitForFunction(id => document.querySelector(`#${id} .service-entry-host`)?.inert === false, kind, {timeout: 10000});
+    if (kind === 'job_change') { // its page is as high as its choices need: the room is there from the first picture on
+      await page.locator('#job_change button.job-change-choice').first().waitFor();
+      const high = await page.locator('#job_change .svc-board').evaluate(board => Math.round(board.getBoundingClientRect().height));
+      assert.ok(Math.abs(early.at(-1).high - high) <= 4, `the page does not grow when its choices come: ${early.at(-1).high} -> ${high}`);
+    }
     assert.equal(posts.filter(a => a === 'service_enter').length, 1); assert.deepEqual(phone.errors, []);
   } finally { await phone?.close(); await browser.close(); }
 }
 for (const kind of KINDS) test(`${kind}: its own frame from the first picture on, locked until the server answers`, {timeout: 60000}, () => check(kind));
-for (const [name, change] of [
+for (const [name, change, kind = 'kafra'] of [
   ['the cover is back', ["if(isCurrent()&&view.panel.dataset.serviceState==='LOCAL_PENDING')view.transition.hidden=true;", '']],
   ['not locked', ["view.host.inert=true;view.host.setAttribute('aria-busy','true');", '']],
   ['the page opens only after the answer', ['controllerHint:here,', '']],
-]) test(`broken on purpose must fail: ${name}`, {timeout: 60000}, () => assert.rejects(check('kafra', change), {code: 'ERR_ASSERTION'}));
+  ['no room kept for the job choices', ["body.append(create('p', 'job-change-empty', '讀取中'), room); footer.hidden = false; return;", "body.append(create('p', 'job-change-empty', '讀取中')); return;", '/job-change-ui.mjs'], 'job_change'],
+]) test(`broken on purpose must fail: ${name}`, {timeout: 60000}, () => assert.rejects(check(kind, change), {code: 'ERR_ASSERTION'}));

@@ -13,10 +13,14 @@ export async function picture(kind) {
   const next = nextOf(kind.toLowerCase(), kind === 'KAFRA' ? {kafraManifest: await kafraManifest()} : {});
   if (next?.poster) await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = next.poster; });
 }
-// The film's first picture is not here yet: the small one of its World Tree card, which the device has, stands there instead of the scene behind.
+// The film's first picture is not here yet: the small one of its World Tree card, which the device has, stands there out of focus (it is a closer crop, so sharp it
+// would jump to the film's framing) until the film covers it.
 export function stillBehind(root, poster = root.querySelector('.svc-film video')?.poster) {
-  const film = poster && root.querySelector('.svc-film');
-  if (film) film.style.backgroundImage = `url("${thumbOf(poster)}")`;
+  const film = poster && root.querySelector('.svc-film'), video = film?.querySelector('video');
+  if (!film || film.querySelector('.svc-still') || video?.readyState >= 2) return;
+  const still = document.createElement('div');
+  still.className = 'svc-still'; still.style.backgroundImage = `url("${thumbOf(poster)}")`; film.prepend(still);
+  video?.addEventListener('loadeddata', () => still.remove(), {once: true});
 }
 // opened: the page is already on screen and drew the one on duty itself; asking again would fetch the next one's.
 export function serviceAhead(kind, charId, program = () => null, opened = false) {

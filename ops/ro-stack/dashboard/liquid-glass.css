@@ -155,7 +155,8 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #game .svc-film { position: absolute; inset: 40px 0 auto; height: 400px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 36px 78%, transparent); mask: linear-gradient(transparent, #000 36px 78%, transparent); }
 /* 第一張圖還沒到時墊世界樹卡片的小圖（service-ahead.mjs stillBehind），小圖也沒有就是暗底，不露出後面的場景。 */
-#game .svc:not(.svc-play) > .svc-film { background: #17131d center / cover no-repeat; }
+#game .svc:not(.svc-play) > .svc-film { background: #17131d; isolation: isolate; }
+#game .svc-still { position: absolute; inset: -24px; z-index: -1; background: center / cover no-repeat; filter: blur(12px); } /* 大圖還沒到：先墊小圖（service-ahead.mjs stillBehind） */
 #game .svc-film video { width: 100%; height: 100%; object-fit: cover; }
 /* 商人喊價、倉庫電擊那一拍推近（原本的演出；影片已放大到填滿，倍率跟著收小）。 */
 @media (max-width: 520px) {
