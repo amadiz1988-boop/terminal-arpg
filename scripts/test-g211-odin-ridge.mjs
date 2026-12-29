@@ -28,7 +28,7 @@ function stage(mod, options = {}) {
   const look = (tick, { eye = [200, -10, 200], yaw = 0, pitch = 0 } = {}) => { const n = log.draws.length; ridge.draw(gl, view(eye, yaw, pitch), projection(), tick); return log.draws.length - n; };
   return { gl, ridge, log, now, look, waiting, async ready() { look(0); await setImmediate(); look(1); return look(5000); } };
 }
-const map = (extra = {}) => setFarMap({ mapped: true, width: 400, height: 400, sheet: () => null, ...extra });
+const map = (extra = {}) => setFarMap({ mapped: true, width: 400, height: 400, sheet: () => null, edge: new Uint8Array(8192), ...extra });
 const quiet = async fn => { const was = console.warn; console.warn = () => {}; try { return await fn(); } finally { console.warn = was; } };
 
 const CHECKS = {
@@ -60,6 +60,13 @@ const CHECKS = {
     for (const pitch of [-20, -10, 0, 10, 25]) { const m = view([200, -10, 200], 30, pitch), band = mod.ridgeBand(m, P, 0.15); assert.ok(band, `${pitch}`); assert.ok(band[1] - band[0] < 1.1, `${pitch} 只占一條`); for (let v = -1; v <= 1; v += 0.01) { const [lo, hi] = row(v, m); if (lo < 0.15 && hi > -0.01) assert.ok(v >= band[0] - 1e-6 && v <= band[1] + 1e-6, `${pitch}：第 ${v} 列有山卻沒畫到`); } } }
     assert.equal(mod.ridgeBand(view([200, -10, 200], 0, -50), projection(), 0.3), null);
   },
+  async 水邊(mod) {
+    const edge = new Uint8Array(8192), wet = (x, z) => { edge[(z * 64 + x) * 2] = 255; }; for (let z = 20; z < 44; z++) wet(63, z); wet(30, 0); const out = mod.shoreMap(edge), east = z => out[z * 64 + 63];
+    assert.equal(east(30), 255); for (let z = 44; z < 54; z++) assert.ok(east(z) < east(z - 1) && east(z - 1) - east(z) < 30, `第 ${z} 格慢慢降，不是一刀切`); assert.equal(east(55), 0, '遠一點就完整'); assert.equal(east(9), 0); assert.equal(out[33], 64, '小河口只讓三格'); assert.equal(out[34], 0);
+    const corner = new Uint8Array(8192); corner[0] = 255; const c = mod.shoreMap(corner); assert.ok(c[1] > 0 && c[1] === c[64], '轉角兩邊都讓');
+    map({ edge }); const s = stage(mod); await s.ready(); assert.equal(s.log.tex.size, 2); s.look(7000); assert.equal(s.log.tex.size, 2, '同一張圖只算一次'); s.now.map = 'prt_in'; s.look(7001); assert.equal(s.log.tex.size, 0);
+  },
+  async 矮山只畫矮的一條(mod) { map(); const s = stage(mod); await s.ready(); const [lo, hi] = s.log.draws.at(-1).uBand, top = RIDGES.prt_fild08[2] * projection()[5]; assert.ok(RIDGES.prt_fild08[2] < 0.1 && hi >= top && hi < top + 0.08 && lo > -0.1, `${lo}～${hi}，山頂在 ${top}`); },
   async 還回去(mod) { map(); const s = stage(mod); await s.ready(); assert.equal(s.log.mask, true); assert.deepEqual(s.log.blend, ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA']); const d = s.log.draws.at(-1); assert.equal(d.mask, false); assert.deepEqual(d.blend, ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA', 'ZERO', 'ONE'], '畫布的透明度不能動'); },
   async 暖機(mod) { map(); const s = stage(mod); s.ridge.warm(s.gl); assert.equal(s.log.draws.length, 1); assert.deepEqual(s.log.draws[0].view, [-2, -2, 1, 1], '畫在畫面外'); assert.deepEqual(s.log.view, [0, 0, 393, 852], '視埠還回去'); s.ridge.warm(s.gl); assert.equal(s.log.draws.length, 1, '只暖一次'); assert.deepEqual(s.log.urls, [], '暖機不抓圖'); },
   async 換環境(mod) { map(); const s = stage(mod); await s.ready(); s.log.tex.clear(); s.ridge.contextRestored(); s.look(7000); await setImmediate(); s.look(7001); assert.equal(s.look(9000), 1); assert.equal(s.log.urls.length, 2); },
@@ -87,16 +94,20 @@ for (const [name, from, to, rule] of [
   ['跑出圈外不管', 'if (out > 1) { ox /= out; oz /= out; }', '', '跟著玩家'],
   ['只看畫面正中間那一點', 'side = [-1, 0, 1].map', 'side = [0].map', '只畫那一條'],
   ['整個畫面都畫', '[Math.max(-1, from - 2 / n), Math.min(1, to + 2 / n)]', '[-1, 1]', '只畫那一條'],
+  ['水邊一刀切', '(1 - Math.abs(d) / (wide + 1))', '(d === 0 ? 1 : 0)', '水邊'],
+  ['小河口也讓一大片', 'Math.min(RIDGE.reach, Math.max(3, run))', 'RIDGE.reach', '水邊'],
+  ['水邊的圖沒還', 'for (const t of [tex, shore])', 'for (const t of [tex])', '水邊'],
+  ['矮山也畫滿', 'row[2] / Math.max', 'RIDGE.high / Math.max', '矮山只畫矮的一條'],
   ['混色沒還', "gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);", 'gl.depthMask(true);', '還回去'],
   ['深度沒還', 'gl.depthMask(true); ', '', '還回去'],
   ['暖機畫在畫面上', 'gl.viewport(-2, -2, 1, 1);', '', '暖機'],
   ['每格都暖', 'if (primed || !this.on', 'if (!this.on', '暖機'],
-  ['換環境還用舊的圖', 'at = vao = tex = asked = null;', 'at = vao = null;', '換環境'],
+  ['換環境還用舊的圖', 'at = vao = tex = shore = coast = asked = null;', 'at = vao = null;', '換環境'],
   ['開關沒記住', "store.setItem('g8l-ridge', q);", ';', '開關'],
 ]) void test(`變異 ${name} 必須紅`, async () => { const mod = await load(from, to); await assert.rejects(async () => CHECKS[rule](mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`); });
 
 void test('清單：每張都有雜湊與夠大的圈子；剔除的不在；平衡器第 3 級起關', () => {
-  assert.ok(Object.keys(RIDGES).length > 100); for (const [name, [hash, r]] of Object.entries(RIDGES)) { assert.match(hash, /^[0-9a-f]{12}$/, name); assert.ok(r >= 250 && r < 1600, name); }
+  assert.ok(Object.keys(RIDGES).length > 100); for (const [name, [hash, r, high]] of Object.entries(RIDGES)) { assert.match(hash, /^[0-9a-f]{12}$/, name); assert.ok(r >= 250 && r < 1600, name); assert.ok(high > 0 && high <= 0.15, name); }
   for (const gone of ['hu_fild01', 've_fild01', 'einbech', 'yuno_fild06', 'moc_fild18', 'mjolnir_08']) assert.ok(!Object.hasOwn(RIDGES, gone), gone); assert.deepEqual(KNOBS.ridge, [1, 1, 1, 0, 0]);
 });
 void test('接線：沉浸畫完天空才畫，水裡、一般俯視都不畫；?sky=old 或 ?ridge=old 整套不建；天空自己的著色器沒動', () => {
