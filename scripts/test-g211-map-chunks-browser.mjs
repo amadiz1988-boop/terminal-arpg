@@ -80,7 +80,7 @@ before(async () => {
       if (cut && name === 'Renderer/Map/Ground.js') body = groundUploadFill(text()).replace("'./Ground.vs.raw.js'", "'./Ground.vs.raw.js?cut'");
       if (cut && name === 'Renderer/Map/Ground.vs.raw.js') body = groundVsFill(text());
       if (cut && name === 'Renderer/Map/Models.js') body = modelFill(text()).replace(`'../${GLSL.slice(9)}.vs.raw.js'`, `'../${GLSL.slice(9)}.vs.raw.js?cut'`).replace(`'../${GLSL.slice(9)}.fs.raw.js'`, `'../${GLSL.slice(9)}.fs.raw.js?cut'`);
-      if (cut && name.startsWith(GLSL)) body = modelGlslFill(name, text());
+      if (cut && name.startsWith(GLSL)) body = modelGlslFill(name, text()).replace('uniform sampler2D uDiffuse;', 'void g8lSmall(float y) {} uniform sampler2D uDiffuse;'); // 淡化規則這裡兩邊都用原廠那份，才比得出一個點都不差；「小東西整個一起淡」那一步空著，它自己的測試在 test-g211-odin-floor-fade.mjs
       if (cut && /^Renderer\/Map\/(AnimatedModels|Water)\.js$/.test(name)) body = chunkFill(name, text());
       if (mutate) body = mutate(path + (cut ? '?cut' : ''), body.toString()) ?? body;
       send(['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream', body);

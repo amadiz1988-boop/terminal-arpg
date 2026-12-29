@@ -52,12 +52,12 @@ test('小東西整個一起淡：蓋到上半身才淡，蓋子和柱身同一�
       const read = (eye, top, c, [u, v], mode = 1, layer = 254) => { gl.uniform3fv(at('uOccluderFadeEye'), eye); gl.uniform1i(at('uOccluderFadeMode'), mode); gl.uniform1f(at('uOccluderFadeRadius'), mode === 4 ? 0.7 : 5); gl.uniform1f(at('layer'), layer); gl.uniform3fv(at('top'), top); gl.uniform3fv(at('c'), c); gl.uniform3fv(at('u'), u); gl.uniform3fv(at('v'), v); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (px[1] !== layer) throw new Error(`第幾層變了 ${px[1]}`); return px[0] / 255; };
       const FLAT = [[1, 0, 0], [0, 0, 1]], WALL = [[1, 0, 0], [0, 1, 0]], out = {}; // 柱子：高 tall、中心在 (x, z)，z 往鏡頭；蓋子後緣、前緣，柱身前面上、下
       for (const [name, eye, tall, x, z] of [['緊貼在前面的柱子', [0, -38, 32], 2, 0, 1.1], ['隔兩格的矮柱子', [0, -38, 32], 2, 0, 2.6], ['隔兩格的高燈柱', [0, -38, 32], 6, 0, 2.6], ['矮木箱', [0, -38, 32], 0.9, 0, 0.8], ['平視的矮柱子', [0, -12, 48], 2, 0, 1.6], ['人後面的柱子', [0, -38, 32], 3, 0, -1], ['旁邊六格的柱子', [0, -38, 32], 3, 6, 1.5]])
-        out[name] = { parts: [[[x, -tall, z - 0.9], FLAT], [[x, -tall, z + 0.9], FLAT], [[x, -tall * 0.8, z + 1], WALL], [[x, -0.1, z + 1], WALL]].map(([c, d]) => read(eye, [x, -tall, z], c, d)), asks: read(eye, [x, -tall, z], [x, -0.7, z * 0.8], WALL, 4) };
+        out[name] = { parts: [[[x, -tall, z - 0.9], FLAT], [[x, -tall, z + 0.9], FLAT], [[x, -tall * 0.8, z + 1], WALL], [[x, -0.1, z + 1], WALL]].map(([c, d]) => read(eye, [x, -tall, z], c, d)), ...Object.fromEntries([['asks', [x, -tall, z]], ['bare', [0, 99, 0]]].map(([k, top]) => [k, read(eye, top, [x, Math.max(-tall, eye[1] / eye[2] * (z - 0.2)), z - 0.2], WALL, 4)])) }; // asks：原廠問「有沒有擋到」，問視線旁邊那一點；bare：同一點當成別的東西問（證明那一點原廠會算擋住）
       out.牆 = [read([0, -38, 32], [0, 99, 0], [0, -3, 2], WALL), read([0, -38, 32], [0, 99, 0], [0, -1.4, 1.2], WALL, 4)]; return out;
     }, [await glsl(modelGlslFill(NAME, RAW)), WHOLE_VS]);
     const { 牆, ...posts } = got, fades = { 緊貼在前面的柱子: 1, 隔兩格的矮柱子: 0, 隔兩格的高燈柱: 1, 矮木箱: 0, 平視的矮柱子: 1, 人後面的柱子: 0, 旁邊六格的柱子: 0 };
     for (const [name, { parts }] of Object.entries(posts)) for (const v of parts) assert.ok(Math.abs(v - fades[name]) < 0.02, `${name}：${parts}`);
-    assert.ok(牆[0] > 0.9 && 牆[1] === 1, `別的東西照舊 ${牆}`); assert.deepEqual([posts.隔兩格的矮柱子.asks, posts.隔兩格的高燈柱.asks], [0, 1], '蓋不到腰的不算擋住');
+    assert.ok(牆[0] > 0.9 && 牆[1] === 1, `別的東西照舊 ${牆}`); assert.deepEqual([posts.隔兩格的矮柱子, posts.隔兩格的高燈柱].map(p => [p.asks, p.bare]), [[0, 1], [1, 1]], '蓋不到腰的不算擋住');
   } finally { await browser.close(); }
 });
 test('打包時真的換掉，原廠那句變了就報錯', () => {
