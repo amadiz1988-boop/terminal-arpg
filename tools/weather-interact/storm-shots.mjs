@@ -1,8 +1,12 @@
-// 雷暴的截圖：遠、近、最強（工作單要的三張）＋焦痕
+// 雷暴的截圖：遠、近、最強（工作單要的三張）＋雷劫各階段
+const at = (view, n = 12) => `&view=${view}&n=${n}`;
 export const SHOTS = {
-  'storm-1-far': { url: '&view=street&n=6', act: () => { const { lab } = window; lab.go({ ms: lab.marks.far + 60 }); } },
-  'storm-2-near': { url: '&view=near&n=6', act: () => { const { lab } = window; lab.run(lab.marks.hit - 260); } },
-  'storm-3-strike': { url: '&view=near&n=12', act: () => { const { lab } = window; const { people } = lab.state; people[0].x += 5; people[0].z -= 3; lab.run(lab.marks.hit + 70, 10); } },
-  'storm-4-stand': { url: '&view=stand&n=12', act: () => { const { lab } = window; lab.run(lab.marks.hit + 60, 10); } },
-  'storm-5-after': { url: '&view=near&n=6', act: () => { const { lab } = window; lab.run(lab.marks.hit + 1100, 10); } },
+  'storm-1-far': { url: at('street', 6), act: () => { const { lab } = window; lab.go({ ms: lab.marks.far + 60 }); } },
+  'storm-2-near': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 1500 }); } },
+  'storm-3-strike': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 300 }); lab.run(lab.marks.hit + 330, 10); } },
+  'storm-4-cloud': { url: at('sky'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.fourth + 1500 }); } },
+  'storm-5-hush': { url: at('sky'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 700 }); } },
+  'storm-6-pillar': { url: at('sky'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 300 }); lab.run(lab.marks.hit + 380, 10); } },
+  'storm-7-fourth': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.fourth + 50 }); } },
+  'storm-8-after': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 300 }); lab.run(lab.marks.hit + 4200, 10); } },
 };
