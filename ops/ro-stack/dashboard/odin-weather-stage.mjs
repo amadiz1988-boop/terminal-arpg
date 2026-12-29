@@ -75,10 +75,14 @@ export function columnSeen(view, proj, [x, z], ground, height, r) {
 
 export function installWeatherArt(P) {
   const { Renderer, Sky, EffectManager, Session, Altitude, GraphicsSettings, gfx, balance } = P;
-  let on = true, wonders = null, funnel = null, wall = null, held = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
+  let on = true, wonders = null, funnel = null, wall = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
   const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
+  function turnTo(e) {
+    const env = gfx.shadowLight.env; facing = null;
+    const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch);
+  }
   const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); wall?.dispose(); wonders = funnel = wall = null; }; // 結束：貼圖與程式全部還給顯示卡
   // 這張圖現在的事件（一秒查一次；換圖馬上查）。強度每格照時刻算
   function now() {
@@ -108,7 +112,7 @@ export function installWeatherArt(P) {
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
-    last.draws = 0; const e = on ? now() : null, kind = e && FUNNEL_OF[e.kind];
+    last.draws = 0; const e = on ? now() : null; if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e && (kind || e.kind === 'sandstorm') && gfx.shadowLight.env) guard(() => {
       const ms = gfx.clock(), ground = -Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])), event = shaped(e, ms, ground), F = FUNNELS[kind], [gl, view, proj, fog] = args; if (!event) return;
       if (F && !columnSeen(view, proj, event.pos, ground, F.height, F.top * 2 + F.span * 0.7)) return;
@@ -124,10 +128,7 @@ export function installWeatherArt(P) {
   return {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
-    face(id = null) {
-      const e = now(), env = gfx.shadowLight.env; if (!e || (id !== null && e.id !== id)) return false;
-      const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch); return true;
-    },
+    face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
     stop() { on = false; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
     diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, wall: wall?.diagnostics() ?? null }),
   };

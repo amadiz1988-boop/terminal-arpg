@@ -1507,13 +1507,34 @@ function loadOdinExplore() {
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
+// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）和網址 ?weatherart=1 都要；缺一個就什麼都不載。
+let odinWeather = null, odinWeatherLoad = null;
+const weatherWanted = () => chatCapabilities?.weather?.on === true && /[?&]weatherart=1(&|$)/.test(location.search);
+function applyWeather() {
+  if (!weatherWanted()) { odinWeather?.set(false); return; }
+  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage }); });
+  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted()); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
+}
+function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
+const weatherPage = {
+  state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
+  stage: () => loadOdinRblStage(),
+  town: async (event, scene) => { if (await weatherBridge()) selectTownWorldMap(event.map, scene); },
+  field: async event => { if (await weatherBridge()) await selectWorldMap(event.map); },
+  // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等
+  back: async map => { if (!await weatherBridge()) return; await selectWorldMap(map, { from: $('#openWorldMap'), resume: true }); if (!$('#worldMapConfirm').classList.contains('hidden')) $('#worldMapConfirmSubmit').click(); else showWorldMapNotice('現在回不去那張地圖，請從這裡選'); },
+};
+async function weatherBridge() { // 彩虹橋沒開就先開（資格、冷卻都是它載的那一份）
+  if ($('#worldMapOverlay').classList.contains('hidden')) await openWorldMap();
+  return worldMapTravelPresentation?.state === 'MAP_PORTAL_OPEN';
+}
 let odinMinimap = null, odinMinimapLoad = null;
 function loadOdinMinimap() {
   odinMinimapLoad ??= import('./odin-minimap.mjs').then(({ createOdinMinimap }) => {
     odinMinimap = createOdinMinimap({ win: $('#log')?.closest('.combat-window'), storage: globalThis.localStorage,
       image: name => ensureOriginalMinimapManager()?.load(name).then(record => record?.image ?? null) ?? null });
   }).catch(error => { odinMinimapLoad = null; console.warn('Odin minimap unavailable', error); });
-  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); });
+  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); if (odinWeather) showWeatherInEye(); });
 }
 function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
@@ -2070,7 +2091,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (data.capabilities) {
           // The in-flight HTTP read now carries an older capability snapshot; mark it by counting the push (globalThis keeps loadSocialOnce free of extra top-level names).
           globalThis.socialCapabilityPushes = (globalThis.socialCapabilityPushes ?? 0) + 1;
-          chatCapabilities = data.capabilities; applyChatReadiness(true, null, true);
+          chatCapabilities = data.capabilities; applyWeather(); applyChatReadiness(true, null, true);
         }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
@@ -3030,7 +3051,7 @@ function farmMapSelectionAvailable(mapId,
 }
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
-const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute')}; // reason-text.json scope farmRoute
+const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute'), WEATHER_EVENT_OVER: '這場氣象已經結束了'}; // reason-text.json scope farmRoute
 function farmTargetRouteMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
@@ -3359,7 +3380,7 @@ function showWorldMapDetail() {
   $('#worldMapOverlay .world-map-destinations').inert = true;
   $('#worldMapDetail').querySelector('button')?.focus();
 }
-async function selectWorldMap(mapId, { from = null } = {}) {
+async function selectWorldMap(mapId, { from = null, resume = false } = {}) {
   // `from`: the 前往 key of a list row. It goes straight to the confirm step and the page of the map stays closed.
   const summary = farmMapAvailabilityData?.worldMap?.maps?.[mapId];
   if (!summary || !farmMapAvailabilityData?.maps?.some((row) =>
@@ -3468,7 +3489,7 @@ async function selectWorldMap(mapId, { from = null } = {}) {
     submit.focus();
   };
   if (from) {
-    if (farmSelectionAvailable && buttonState === 'AVAILABLE') ask();
+    if (farmSelectionAvailable && (buttonState === 'AVAILABLE' || resume && buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN')) ask();
     return;
   }
   apply.onclick = ask;
@@ -3766,6 +3787,7 @@ function syncMapInfoToLive(live) {
 const pushedStateWaiters = new Set();
 let worldMapTravelLifetime = new AbortController();
 function settlePushedStateWaiters() {
+  odinWeather?.state();
   for (const waiter of [...pushedStateWaiters]) waiter();
 }
 function pushedPlayerView() {
@@ -3890,15 +3912,15 @@ function showWorldMapArrival(name) {
   setTimeout(() => toast.classList.add('hidden'), 3000);
 }
 
-function selectTownWorldMap(mapId) {
+function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場（odin-weather-live.mjs），同一條路，只換說明和落點
   clearInterval(worldMapCooldownTimer);
   const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId);
-  if (!town) return;
+  if (!town) { if (scene) showWorldMapNotice('彩虹橋到不了這個地方'); return; }
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
     if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && worldMapCooldownLeft(town) === 0) {
-      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);
+      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId, scene), () => null);
       return;
     }
     showWorldMapNotice(town.buttonState === 'ALREADY_ON_TARGET_MAP'
@@ -3917,10 +3939,10 @@ function selectTownWorldMap(mapId) {
   if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = `前往${town.name ?? town.map}？抵達後回城待機。`;
-  $('#worldMapConfirmCost').textContent = '傳送費用：免費';
+  $('#worldMapConfirmTitle').textContent = scene?.title ?? `前往${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmCost').textContent = scene?.note ?? '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
-  submit.textContent = '前往城鎮';
+  submit.textContent = scene?.submit ?? '前往城鎮';
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');
@@ -3939,7 +3961,7 @@ function selectTownWorldMap(mapId) {
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(scene && {weatherEvent: scene.event})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
@@ -3963,6 +3985,7 @@ function selectTownWorldMap(mapId) {
       const arrival = result.arrival ?? await arrivalPromise;
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
+      scene?.arrived();
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
