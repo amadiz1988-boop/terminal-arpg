@@ -1,8 +1,9 @@
-// 岩石：把「一塊石頭離表面多遠」的公式變成三角形，存成 scene/tex/rocks.bin＋rocks.json。公式照 anime-meadow（andrewtdiz，MIT）的 models/boulder.ts，自己重寫；沒有下載對方的模型檔。
+// 岩石：把「一塊石頭離表面多遠」的公式變成三角形，存成 scene/tex/rocks.json（擺放要的輪廓、尺寸）、rocks-lite.bin（手機版）、rocks.bin（完整版多一級細的）。公式照 anime-meadow（andrewtdiz，MIT）的 models/boulder.ts，自己重寫；沒有下載對方的模型檔。
 // 用法：node tools/rocks.mjs
 import { writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { ROCKS, TAU, clamp, mix, ss } from '../scene/base.js';
-const { imul, floor, sqrt, max, min, abs, exp, sin, cos, pow, ceil } = Math, OUT = new URL('../scene/tex/', import.meta.url).pathname;
+const { imul, floor, sqrt, max, min, abs, exp, sin, cos, pow, ceil, atan2, hypot, round } = Math, OUT = new URL('../scene/tex/', import.meta.url).pathname;
 /** 石頭用的骰子（和植物那支不同） */
 class Dice { constructor(s) { this.s = s; } next() { this.s = this.s * 16807 % 2147483647; return this.s / 2147483647; } range(a, b) { return a + (b - a) * this.next(); } }
 const stir = (x, y, z) => { let n = (imul(x, 374761393) + imul(y, 668265263) + imul(z, -2048144777)) >>> 0; n = imul(n ^ (n >>> 13), 1274126177) >>> 0; n = imul(n ^ (n >>> 16), 1103515245) >>> 0; return (n ^ (n >>> 15)) >>> 0; };
@@ -77,17 +78,45 @@ function skin(rock, c) {
   for (let k = 1; k + 1 < nz; k++) for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) { const o = k * slab + j * row + i, q = d[o] < 0; if (q !== d[o + 1] < 0) quad(id[o - row - slab], id[o - slab], id[o], id[o - row], !q); if (q !== d[o + row] < 0) quad(id[o - 1 - slab], id[o - 1], id[o], id[o - slab], !q); if (q !== d[o + slab] < 0) quad(id[o - 1 - row], id[o - row], id[o], id[o - 1], !q); }
   return { V, I };
 }
-const parts = [], info = {}; let at = 0; const push = buf => { const o = at; parts.push(Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength)); at += buf.byteLength; return o; };
-function pack({ V, I }) { // 每點 24 位元組：位置 f32×3、方向 i8×4、磨損／凹陷／開闊／色調 u8×4、層 f32
-  const b = new ArrayBuffer(V.length * 24), D = new DataView(b); V.forEach((v, i) => { const o = i * 24; for (let k = 0; k < 3; k++) { D.setFloat32(o + k * 4, v[k], true); D.setInt8(o + 12 + k, Math.round(clamp(v[3 + k], -1, 1) * 127)); } for (let k = 0; k < 4; k++) D.setUint8(o + 16 + k, Math.round(clamp(v[6 + k], 0, 1) * 255)); D.setFloat32(o + 20, v[10], true); });
-  return { v: push(new Uint8Array(b)), nv: V.length, i: push(new Uint32Array(I)), ni: I.length };
+/** 三角形照「剛用過的點」排：顯示晶片記得最近算過的點，少重算（Sander 等人 2007 的 Tipsify，16 格） */
+function tidy(I, nv, room = 16) {
+  const nt = I.length / 3, live = new Int32Array(nv), from = new Int32Array(nv + 1); for (const v of I) live[v]++; for (let v = 0; v < nv; v++) from[v + 1] = from[v] + live[v]; const at = from.slice(), near = new Int32Array(I.length); I.forEach((v, i) => { near[at[v]++] = i / 3 | 0; });
+  const stamp = new Int32Array(nv), done = new Uint8Array(nt), dead = [], out = []; let fan = 0, time = room + 1, next = 0;
+  while (fan >= 0) {
+    const ring = []; for (let q = from[fan]; q < from[fan + 1]; q++) { const t = near[q]; if (done[t]) continue; done[t] = 1; for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; out.push(v); dead.push(v); ring.push(v); live[v]--; if (time - stamp[v] > room) stamp[v] = time++; } }
+    let best = -1; fan = -1; for (const v of ring) if (live[v] > 0) { const p = time - stamp[v] + 2 * live[v] <= room ? time - stamp[v] : 0; if (p > best) { best = p; fan = v; } }
+    while (fan < 0 && dead.length) { const v = dead.pop(); if (live[v] > 0) fan = v; } while (fan < 0 && next < nv) { if (live[next] > 0) fan = next; next++; }
+  }
+  return out;
+}
+/** 記得最近 16 個點的話，平均每個三角形要重算幾個點 */
+function misses(I, room = 16) { const q = []; let n = 0; for (const v of I) if (!q.includes(v)) { n++; q.push(v); if (q.length > room) q.shift(); } return n / (I.length / 3); }
+const files = { lite: [], full: [] }, info = {}, bent = v => (v << 1 ^ v >> 31) & 65535, count = { was: 0, now: 0, tris: 0 };
+const SEAT = 8191, BED = 4095; // 位置一軸 8191 階（最大的石頭一階約 1.2 公釐），岩層 4095 階
+/** 一級石頭：點照第一次用到的順序重新編號；每一欄存「和上一點差多少」，高低位元組分開放，壓縮才小。讀法見 scene/stones.js */
+function pack({ V, I }, into) {
+  count.was += misses(I) * I.length / 3; const T = tidy(I, V.length); count.now += misses(T) * T.length / 3; count.tris += T.length / 3;
+  const id = new Int32Array(V.length).fill(-1), W = [], ix = T.map(v => { if (id[v] < 0) { id[v] = W.length; W.push(V[v]); } return id[v]; }), nv = W.length, ni = ix.length;
+  const cols = [0, 1, 2, 10].map(k => W.map(v => v[k])), lo = cols.map(c => c.reduce((a, b) => min(a, b))), step = cols.map((c, k) => (c.reduce((a, b) => max(a, b)) - lo[k]) / (k < 3 ? SEAT : BED));
+  const wide = (get, n) => { const b = new Uint8Array(n * 2); let was = 0; for (let i = 0; i < n; i++) { const v = get(i), d = bent(v - was); was = v; b[i] = d & 255; b[i + n] = d >> 8; } into.push(b); };
+  cols.forEach((c, k) => wide(i => round((c[i] - lo[k]) / step[k]), nv));
+  for (let k = 0; k < 7; k++) { let was = 0; into.push(Uint8Array.from(W, v => { const q = k < 3 ? round(clamp(v[3 + k], -1, 1) * 127) : round(clamp(v[3 + k], 0, 1) * 255), d = q - was & 255; was = q; return d; })); }
+  let top = 0; const b = new Uint8Array(ni * 2); ix.forEach((v, i) => { const d = top - v; if (v === top) top++; b[i] = d & 255; b[i + ni] = d >> 8; }); into.push(b);
+  return { nv, ni, lo: lo.map(v => +v.toFixed(6)), step: step.map(v => +v.toPrecision(7)) };
+}
+/** 石頭腳邊的輪廓（32 個方向，離中心多遠）；tops＝頂上夠平、可以長草的點 */
+function ground(V, high) {
+  const out = Array(32).fill(0); for (const p of V) { if (p[1] < -.20 * high || p[1] > .14 * high) continue; const i = floor((atan2(p[2], p[0]) / TAU + 1) * 32 + .5) % 32; out[i] = max(out[i], hypot(p[0], p[2])); }
+  const all = out.map((v, i) => v > 0 ? v : max(out[(i + 1) % 32], out[(i + 31) % 32], out[(i + 2) % 32], out[(i + 30) % 32]));
+  return { outline: all.map((v, i) => +(.5 * v + .25 * (all[(i + 1) % 32] + all[(i + 31) % 32])).toFixed(4)), tops: V.filter(p => p[4] > .92 && p[1] > .30 * high).flatMap(p => [p[0], p[1], p[2]].map(v => round(v * 10000))) };
 }
 /** full：完整版用（格子 1.4 倍粗，原作另有減面，這裡直接用粗一點的格子）；lite：手機版；rough：找哪裡能長草、輪廓用（和原作同一個格子，擺放才會一樣） */
-function one(name, rock, full, lite, rough) {
-  const a = skin(rock, rock.cell * full), b = skin(rock, rock.cell * lite), r = rough ? skin(rock, rock.cell * rough) : null; info[name] = { full: pack(a), lite: pack(b), spots: (r ?? skin(rock, rock.cell)).V.map(v => [v[0], v[1], v[2], v[4]].map(q => +Math.fround(q).toPrecision(9))) }; console.log(name, '三角形', a.I.length / 3, '手機', b.I.length / 3);
+function one(name, rock, high, full, lite, rough) {
+  const a = skin(rock, rock.cell * full), b = skin(rock, rock.cell * lite), r = rough ? skin(rock, rock.cell * rough) : skin(rock, rock.cell); info[name] = { ...ground(r.V, high), lite: pack(b, files.lite), full: pack(a, files.full) }; if (!rough) info[name].tops = []; console.log(name, '三角形', a.I.length / 3, '手機', b.I.length / 3);
 }
-[11, 12, 13, 14, 15, 16].forEach((s, i) => { const k = ROCKS[i]; one(`Near${i}`, great(s, k.r, k.h, k.turn, 0, .25), 1.4, 2.6, 6); });
-[26, 27, 23, 28, 25, 29].forEach((s, i) => { const k = great(s, 3, 2.8, 0, .16, 1.1); k.cell *= 1.3; one(`Great${i}`, k, 1.5, 3, 6); });
-[31, 32, 33, 34, 35, 36].forEach((s, i) => one(`Stone${i}`, stone(s, 1, .75, .055), 1.2, 2.2, 4));
-for (let i = 0; i < 6; i++) one(`Pebble${i}`, stone(41 + i, 1, .62, .15), 1.5, 2, 0);
-writeFileSync(OUT + 'rocks.bin', Buffer.concat(parts)); writeFileSync(OUT + 'rocks.json', JSON.stringify(info)); console.log('rocks.bin', at);
+[11, 12, 13, 14, 15, 16].forEach((s, i) => { const k = ROCKS[i]; one(`Near${i}`, great(s, k.r, k.h, k.turn, 0, .25), k.h, 1.4, 2.6, 6); });
+[26, 27, 23, 28, 25, 29].forEach((s, i) => { const k = great(s, 3, 2.8, 0, .16, 1.1); k.cell *= 1.3; one(`Great${i}`, k, 2.8, 1.5, 3, 6); });
+[31, 32, 33, 34, 35, 36].forEach((s, i) => one(`Stone${i}`, stone(s, 1, .75, .055), .75, 1.2, 2.2, 4));
+for (let i = 0; i < 6; i++) one(`Pebble${i}`, stone(41 + i, 1, .62, .15), .62, 1.5, 2, 0);
+const save = (name, parts) => { const all = Buffer.concat(parts), z = gzipSync(all, { level: 9 }); writeFileSync(OUT + name, z); console.log(name, '攤開', all.length, '存檔', z.length); };
+save('rocks-lite.bin', files.lite); save('rocks.bin', files.full); const text = JSON.stringify(info); writeFileSync(OUT + 'rocks.json', text); console.log('rocks.json', text.length, '每三角形重算的點', (count.was / count.tris).toFixed(3), '→', (count.now / count.tris).toFixed(3));
