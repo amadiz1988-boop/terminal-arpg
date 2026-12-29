@@ -1902,12 +1902,13 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+const countedReadLive = (id) => { serviceSnapshots.fellBack('GACHA_PLACE', 'NO_MIRROR'); return jobChangeReaders.readLive(id); }; // PK-N5 2b
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), countedReadLive, (id) => stateSseBroker.live.released(id) ?? null);
 // G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
 function gachaNativeReaders(account) {
   const readers = windowReaders(account?.characterId, 'GACHA');
   const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
-  if (!pushedRow) return jobChangeReaders;
+  if (!pushedRow) { if (readers.snapshot) readers.fellBack?.('NO_GACHA_ROW'); return jobChangeReaders; }
   return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
     readLive: async (charId) => {
       const row = await readers.readLive(charId);
@@ -1990,6 +1991,7 @@ async function readKafraSnapshot(account) {
     const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
     return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
   }
+  if (readers.snapshot) readers.fellBack?.('NO_STORAGE_ROW');
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -6612,6 +6614,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         services: await serviceHealth(),
         commandWakeEnabled: notifyPersistentAgentCommand.enabled,
+        serviceSnapshots: serviceSnapshots.summary(), // PK-N5 2b: windows that still read the export tables, by kind and reason
         runtime: {
           pid: process.pid,
           uptimeSeconds: process.uptime(),

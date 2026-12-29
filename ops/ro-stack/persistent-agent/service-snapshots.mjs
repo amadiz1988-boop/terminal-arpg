@@ -8,6 +8,7 @@
 // an item, zeny, map, job or revision change after it). How long ago it came says nothing (rAthena sends the list once and then
 // only changes: silence means unchanged, clif_storagelist / clif_storageitemadded). No timer, no DB, no poll.
 import { gachaWeekStart } from '../gacha-read-model.mjs';
+import { SVCSNAP_BYTES_MAX } from './svcsnap-rows.mjs';
 
 const int = (value, min = 0) => Number.isSafeInteger(value) && value >= min;
 const flag = (value) => value === true || value === 1;
@@ -32,9 +33,36 @@ export function snapshotConfirmed({ relay, live, clock = Date.now }, cid, entry)
     (body.character === undefined || Number(live.mirror(cid).f.job) === body.character.classId);
 }
 
+// PK-N5 2b: why a window could not use the pushed content and read the export instead. Counted per window kind (health
+// `serviceSnapshots.fallbacks`) so that the export tables are dropped only once these stay at 0. No character data.
+export const FALLBACK_REASONS = Object.freeze({
+  NO_CHANNEL: 'the hub sends no snapshots', NOT_PUSHED: 'nothing came for this window', LOST: 'parts were lost',
+  TOO_LARGE: 'over the 32 parts Native may send', PORTABLE_PAGE: 'the last content is one page of the portable storage',
+  INCOMPLETE: 'the content has no status part', NO_MIRROR: 'no valid push mirror of this connection', CLOCK: 'the clock went back',
+  AHEAD: 'the content is newer than the mirror', MOVED: 'the character moved on and no new content came',
+  DIFFERS: 'same revision, another value', NO_STORAGE_ROW: 'the storage row could not be sent', NO_GACHA_ROW: 'no gacha part of this moment or week',
+});
+function fallbackReason({ relay, live, clock }, cid, entry) {
+  if (relay?.serviceSnapshots !== true) return 'NO_CHANNEL';
+  if (!entry) return 'NOT_PUSHED';
+  if (!entry.body) return entry.why;
+  if (entry.body.page !== undefined) return 'PORTABLE_PAGE';
+  if (!entry.body.status) return 'INCOMPLETE';
+  const rev = live?.mirror(cid)?.f?.rev;
+  if (relay.position(cid)?.epoch !== entry.epoch || !int(rev)) return 'NO_MIRROR';
+  if (clock() < entry.at) return 'CLOCK';
+  return rev < entry.body.revision ? 'AHEAD' : rev > entry.body.revision ? 'MOVED' : 'DIFFERS';
+}
+
 export function createServiceSnapshots({ relay, live, clock = Date.now, limit = SERVICE_SNAPSHOT_LIMIT }) {
   const entries = new Map(); // characterId -> Map(serviceKind -> { epoch, at, body | null })
   const metrics = { stored: 0, lost: 0, served: 0, missed: 0 };
+  const reasons = new Map(); // kind -> { reason: times }; both are fixed words of this server, so it is bounded by them
+  function fellBack(kind, reason) {
+    const counts = reasons.get(kind) ?? {};
+    counts[reason] = (counts[reason] ?? 0) + 1;
+    reasons.set(kind, counts);
+  }
   const accept = (event) => {
     const cid = Number(event?.cid);
     if (event?.type === 'svcsnap') {
@@ -48,7 +76,8 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
         const held = kinds.get(event.serviceKind), bag = held?.epoch === event.epoch && held.body?.page !== undefined ? held.body : null;
         body = bag?.inventory ? { ...body, inventory: bag.inventory, inventoryGeneration: bag.inventoryGeneration } : null;
       }
-      kinds.set(event.serviceKind, { epoch: event.epoch, at: clock(), body, sid: event.sid });
+      kinds.set(event.serviceKind, { epoch: event.epoch, at: clock(), body, sid: event.sid,
+        why: event.lost > SVCSNAP_BYTES_MAX ? 'TOO_LARGE' : 'LOST' });
       metrics[body ? 'stored' : 'lost'] += 1;
     } else if (['released', 'gone', 'resync'].includes(event?.type)) entries.delete(cid);
   };
@@ -61,6 +90,7 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     const body = entry?.body;
     const ok = snapshotConfirmed({ relay, live, clock }, cid, entry);
     metrics[ok ? 'served' : 'missed'] += 1;
+    if (!ok) fellBack(kind, fallbackReason({ relay, live, clock }, cid, entry));
     return ok ? { body, ageMs: 0 } : null;
   }
   // The last content pushed for a window, of the connection of now, whatever changed since (portable-window.mjs); null = nothing came or it was lost.
@@ -73,7 +103,8 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     const entry = latest(characterId, kind) && entries.get(Number(characterId)).get(kind);
     return entry ? `${entry.epoch}:${entry.sid}` : null;
   }
-  return { accept, current, latest, view, metrics, size: () => entries.size };
+  const summary = () => ({ ...metrics, held: entries.size, fallbacks: Object.fromEntries([...reasons].map(([kind, counts]) => [kind, { ...counts }])) });
+  return { accept, current, latest, view, metrics, fellBack, summary, size: () => entries.size };
 }
 
 // dashboard.mjs parsePersistentAgentLiveStatusRow's shape. targetRules: the state row's at the same revision (the export's subquery).
@@ -114,6 +145,7 @@ export function serviceReaders(snapshots, charId, kind, fallback) {
   let state = null;
   const readState = (id) => (state ??= fallback.readState(id));
   return { readState, ageMs: hit.ageMs,
+    fellBack: (reason) => snapshots.fellBack?.(kind, reason), // the content is current but lacks this window's rows: it reads the export after all
     snapshot: hit.body, // the svcsnap frame's one event (notify-events.json svcsnap.snapshot): the whole window body
     readLive: async (id) => snapshotLiveRow(hit.body, hit.ageMs, await readState(id)),
     readModel: async (_id, includeItemIdentity = false) => snapshotReadModel(hit.body, includeItemIdentity) };
