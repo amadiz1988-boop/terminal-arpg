@@ -30,6 +30,30 @@ export function feedBalance(balance, { mobs, storm, strike = () => false, loadin
     enter() { if (entered || !/iPhone|iPad|iPod/.test(page.navigator?.userAgent ?? '')) return; entered = true; enterAt = now(); balance.show('enter', true, enterAt); },
   };
 }
+// 第 4 級把場景從 3 倍降到 2.5 倍（中控 12/29 看過原尺寸對照）。換倍率＝畫布清空、離屏畫布重配，所以：
+//   - 先等本來就遮住的時候（換圖、載入頁、切回前景的第一格）；等滿 DOTS.waitMs 還沒有，就在下一個真的會畫的格、開畫之前換，同一格接著畫完，螢幕上不會有空的一格。
+//   - later：原廠 Events.setTimeout(…, 0)。它只在沒被限速跳過的格、畫之前執行；自己掛 requestAnimationFrame 會遇到「清了卻沒畫」。
+//   - 斷界演出中不換：畫布一變大小，它就收掉那一招（odin-strike.mjs live）。
+export const DOTS = Object.freeze({ low: 2.5, waitMs: 10000, lostMs: 1000 }); // lostMs：換圖會清掉原廠的排程，過這麼久沒執行就重排
+export function dotsChoice(search = globalThis.location?.search ?? '', store = null) { // 寫法同 odin-glass.mjs leanChoice：?dots=new 打開、?dots=old 關，記在這支裝置
+  let q = null; try { q = new URLSearchParams(search).get('dots'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-dots', q); else q = store.getItem('g8l-dots'); } catch { /* 存不了：只照網址 */ }
+  return q === 'new';
+}
+export function createDots({ on, want, covered, busy, later, apply, now = () => performance.now(), page = globalThis }) {
+  let low = false, since = null, asked = -Infinity, hidden = false; // hidden：這一格本來就看不到（換圖、切回前景的第一格）
+  if (on) page.document?.addEventListener('visibilitychange', () => { if (page.document.visibilityState === 'visible') hidden = true; });
+  return {
+    cap: dpr => (low ? Math.min(dpr, DOTS.low) : dpr),
+    enter() { hidden = true; },
+    frame() {
+      if (!on) return; const t = now(), masked = hidden || covered(); hidden = false;
+      if (want() === low) { since = null; return; }
+      since ??= t; if (t - asked < DOTS.lostMs || !(masked || t - since >= DOTS.waitMs)) return;
+      asked = t; later(() => { asked = -Infinity; if (busy() || want() === low) return; low = !low; since = null; apply(); });
+    },
+  };
+}
 // 日記（odin-hunt-diary.mjs，有舞台才記）：每一步各寫一筆。以前 3 秒內連降併成一筆，使用者 12/23 那份 0→2→3→4 就只剩一行「0→4」，看起來像一次掉四級
 let told = 0;
 export function noteLevel(level, why, now, ms = null, main = null, diary = globalThis[Symbol.for('odin.hunt.diary')]?.current) { // main：那時主程式一格花幾毫秒
