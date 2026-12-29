@@ -29,6 +29,7 @@ export function farTones(rgb) {
   if (farMap.coast) return { haze: rgb, near: rgb };
   const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
 }
+export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farNear = () => farTones(sky?.rgb ?? farAir).near;
 export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs g211Rim）；0＝不淡（?sky=old）
 // 水面吃的霧：平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠

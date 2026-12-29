@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CARDS, CRASH, HERO, HIT, MIST, PLUME, byShip, cardCode, crashCode, crashCount, createCrash, createFury, createMist, heroAt, heroHeight, layCode, mayHit } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { AT, COUNT, seaCode, stormTop } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
-import { createWaves } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
+import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { createWaves, seaState } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { WASH, beadsOf, clearAt, dryAt, seaManners, shutAt, washAt, wearWash } from '../ops/ro-stack/dashboard/odin-sea-wash.mjs';
 
 const came = [0.952, 0.305], near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), dice = (seed = 7) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -19,9 +20,9 @@ test('那一道大浪：快撞上時最高、撞之前牆邊先退水、撞上�
   const H = { at: [216, 196], n: [1, 0], hit: 50, amp: 4, wide: HERO.wide }, wall = t => heroHeight(H, t, 216.5, 196); let lo = 0, hi = -9, when = 0; for (let t = 42; t < 56; t += 0.02) { const h = wall(t); lo = Math.min(lo, h); if (h > hi) { hi = h; when = t; } }
   near(when, 50, 0.4); assert.ok(lo < -0.7 && hi > 2.5, `${lo} ${hi}`); assert.ok(wall(54) < 0.6); near(wall(42.5), 0, 0.05); assert.ok(wall(49.9) > 0.5 * hi && wall(50) > 0.2 * hi && wall(50.2) < 0.05 * hi, '不能憑空消失，也不能一直站著'); assert.deepEqual([...heroAt(null, 9)], [0, 0], '沒有那一道');
 });
-test('撞牆：晴天一次都沒有；浪越大撞得越多越高；同一點隔 5 秒以上；給著色器的點不超過上限、照沿牆的順序、兩端收成 0；背對一陣子再轉回來不會整排同時炸', () => {
+test('撞牆：晴天、普通的雨一次都沒有（那是岸邊小浪的事，odin-sea.mjs uLap）；剛起大浪時少而矮，暴風多而高；同一點隔 5 秒以上；給著色器的點不超過上限、照沿牆的順序、兩端收成 0；背對一陣子再轉回來不會整排同時炸', () => {
   const run = (S, seconds = 90) => { const c = createCrash(DATA), set = createWaves(came), out = new Float32Array(CRASH.most * 8), times = new Map(), ks = []; let most = 0; for (let t = 0; t < seconds; t += 1 / 30) { set.step(S, t); const live = c.step(t, S, set, [208, 4, 196]), n = c.pack(out, t); most = Math.max(most, n); for (const p of live) if (p.t0 === t) { if (times.has(p.i)) assert.ok(t - times.get(p.i) > CRASH.rest); times.set(p.i, t); ks.push(p.k); } for (let i = 1; i < n; i++) { assert.ok(out[i * 8 + 7] >= out[i * 8 - 1] - 2.5, '沿牆的順序（前一片的尾巴可以疊到下一片的頭）'); if (out[i * 8 - 2] < 0) assert.equal(out[i * 8 - 5], 0, '一片水幕的尾巴收成 0'); } } return { hits: ks.length, top: Math.max(0, ...ks), most }; };
-  const calm = run(0.05), mid = run(0.4), wild = run(1); assert.equal(calm.hits, 0); assert.ok(mid.hits > 20 && wild.hits > mid.hits && wild.top > 2 * mid.top, JSON.stringify([mid, wild])); assert.ok(wild.most <= CRASH.most && wild.most > 8);
+  const calm = run(0.05), mid = run(0.52), wild = run(1); assert.equal(calm.hits, 0); assert.equal(run(seaState(WEATHER.rain.wind)).hits, 0); assert.ok(mid.hits > 20 && wild.hits > mid.hits && wild.top > 2 * mid.top, JSON.stringify([mid, wild])); assert.ok(wild.most <= CRASH.most && wild.most > 8);
   const c = createCrash(DATA), set = createWaves(came), at = t => { set.step(1, t); return c.step(t, 1, set, [208, 4, 196]); }; for (let t = 0; t < 20; t += 1 / 30) at(t); assert.equal(at(80).filter(p => p.t0 === 80).length, 0, '回來的那一格');
 });
 test('水花片：同時不超過上限，滿了留近的；同一段牆一秒內不重複放；遠的先畫；播完就收；斜坡、石頭上不鋪沖上來的水', () => {

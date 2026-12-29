@@ -12,7 +12,7 @@ import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
-import { glassSettings, installGlass, leanChoice, onScreen, planChoice } from './odin-glass.mjs'; import { seaChoice } from './odin-sea.mjs'; import { wearWash } from './odin-sea-wash.mjs';
+import { glassSettings, installGlass, leanChoice, onScreen, planChoice } from './odin-glass.mjs'; import { seaChoice } from './odin-water-pack.mjs'; import { wearWash } from './odin-sea-wash.mjs';
 
 // gfx()：畫面增強設定（關＝玻璃也關）；glass()：擋風玻璃 關／淡／標準（12/16，odin-glass glassSettings）；covered()：玩家在用服務或開著大視窗（12/22）；lamps()：城鎮的夜燈（odin-gfx）。
 // amount(項目)：畫質平衡器（odin-balance.mjs）。

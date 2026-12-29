@@ -15,9 +15,9 @@ export function setAudioPrefs(patch) {
   try { localStorage.setItem(KEY, JSON.stringify({...audioPrefs(), ...patch})); } catch { /* storage unavailable */ }
   window.dispatchEvent(new CustomEvent(EVENT));
 }
-export function onAudioPrefs(callback) {
-  window.addEventListener(EVENT, callback);
-  return () => window.removeEventListener(EVENT, callback);
+export function onAudioPrefs(callback, target = window) {
+  target.addEventListener(EVENT, callback);
+  return () => target.removeEventListener(EVENT, callback);
 }
 // Global master volume: one slider for the whole game; scales music and sound effects alike.
 export const masterGain = (p = audioPrefs()) => Math.max(0, Math.min(1, (p.masterVolume ?? 100) / 100));

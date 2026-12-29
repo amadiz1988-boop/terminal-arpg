@@ -5,6 +5,16 @@
 //   block＝ASTC 一塊幾乘幾（0＝沒壓縮，ch＝幾個通道）；repeat 接得起來的圖；aniso 斜看時多取幾次樣。資料照張、照縮小版（大到小）、照層排，一個接一個。
 export const WATER_ROOT = '/ro/client/gfx-bake/', CAUSTIC = Object.freeze({ file: 'water-caustic', sha: ['18f178df145aece8efd701abc7cdb86cdd0912e7dfcfa61151a046747e1d0405', '1ffa53a146db736146603d51101952edd4c5e7749572c5396be0c682157d3958'], bytes: [322420, 1223041], unit: 12, n: 32, period: 4 }); // 光紋：海、海底、淡水同一個檔。n 張循環，period 秒一輪；每張的兩個通道＝第 i 張與第 i＋1 張，一層只讀一次
 export const FRESH_PACK = Object.freeze({ file: 'water-fresh', sha: ['3b62df1d72824463ea99f92b41922d17059f72e88ef8dcc68dd513667c585299', '679b21f047fdf07fac8b1a1db86a15107f984c47e23682051edcbcff47048e61'], bytes: [701342, 2454971] }); // 河、湖、池塘、護城河（odin-fresh.mjs）：波紋、陣風、雨圈，是海面那一包裡的三張
+// ---- 海面（odin-sea.mjs）的名單與檔案放在這裡：進場前的下載清單（opening-preload.mjs seaMedia）只要這一小份，不必把整套海面程式抓下來
+// 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
+const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
+export const SEAS = Object.freeze({
+  alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
+  izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
+  cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
+});
+const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['6818fc004285a0f8f39259889748ac8c08ac3ef6c8baf6acfa1c6945257816c0', 'b8e8d11672e171f25b01d09840fc2e4bcb5f3f231ba159aed36c9df6af3724fe']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
+export const seaFiles = name => [SHARED, SEAS[name], CAUSTIC]; // 一張海圖要的檔
 // 開關（登入畫面的預載也要問，所以放在這支不載別的模組的檔）：寫在網址上就記在這支裝置上；第一個是預設
 const choice = (name, all) => (search = globalThis.location?.search ?? '', store = null) => { // 同 odin-map-chunks.mjs mapChoice
   let q = null; const ok = v => all.includes(v);
@@ -12,7 +22,8 @@ const choice = (name, all) => (search = globalThis.location?.search ?? '', store
   try { if (ok(q)) store.setItem(`g8l-${name}`, q); else q = store.getItem(`g8l-${name}`); } catch { /* 存不了：只照網址 */ }
   return ok(q) ? q : all[0];
 };
-export const seaChoice = choice('sea', ['old', 'mild', 'new']), waterChoice = choice('water', ['new', 'old']); // 海（預設關）；河、湖、池塘、護城河（預設開，?water=old 退回原廠）
+export const seaChoice = choice('sea', ['mild', 'old', 'new']), waterChoice = choice('water', ['new', 'old']); // 海（預設 mild 平常的海；new 再加暴風那一批、old 退回原廠水）；河、湖、池塘、護城河（預設開，?water=old 退回原廠）
+// ---- 讀檔、傳給顯示卡
 const ASTC = Object.freeze({ 4: 0x93b0, 5: 0x93b2, 6: 0x93b4, 8: 0x93b7 }), pad = n => Math.ceil(n / 16) * 16, side = (n, l) => Math.max(1, n >> l);
 const bytesOf = (s, l) => (s.block ? Math.ceil(side(s.w, l) / s.block) * Math.ceil(side(s.h, l) / s.block) * 16 : side(s.w, l) * side(s.h, l) * s.ch) * s.n;
 export function readWater(buffer) { // 解開的檔 → { data, bytes, sheets: { 名字: { …, at } } }；長度不合就丟出去（壞檔不能傳給顯示卡）

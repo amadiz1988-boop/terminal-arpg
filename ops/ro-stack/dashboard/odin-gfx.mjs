@@ -546,7 +546,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (programs.ground) {
       const p = Ground.g8lUse?.(gl, MAP.plain && opaque && !deep) ?? programs.ground, fresh = due(p); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
       if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); put(p, 'uG211Pud', gl.uniform4f, ...slow.puddle); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
-      put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Edge', gl.uniform2f, ...farEdge()); put(p, 'uG211RimTo', gl.uniform3f, ...farNear()); put(p, 'uG211Deep', gl.uniform1f, deep);
+      put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); const edge = farEdge(); if (fresh || p.g211Edge?.some((v, i) => v !== edge[i])) put(p, 'uG211Edge', gl.uniform2f, ...(p.g211Edge = edge)); /* 地圖長寬：換圖才變 */ put(p, 'uG211RimTo', gl.uniform3f, ...farNear()); put(p, 'uG211Deep', gl.uniform1f, deep);
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
     for (const p of [programs.models, MAP.first && opaque && Models?.g8lPlain?.(gl)]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給

@@ -1,4 +1,4 @@
-// G8L-211 海面第二批（?sea=new 才有；?sea=mild 不開）：暴風的大浪撞上碼頭炸開、水沖上碼頭再流回海裡、浪尖被風扯成白霧，偶爾一道特別大的朝玩家打過來（打上玻璃那一段：odin-sea-wash.mjs）。
+// G8L-211 海面第二批（?sea=new 才有，預設關）：暴風的大浪撞上碼頭炸開、水沖上碼頭再流回海裡、浪尖被風扯成白霧，偶爾一道特別大的朝玩家打過來（打上玻璃那一段：odin-sea-wash.mjs）。
 // 上半是算式（沒有 WebGL，scripts/test-g211-odin-sea-crash.mjs 驗），下半是著色器字串和畫法；由 odin-sea.mjs 叫。沒有頂點緩衝：形狀全用 gl_VertexID 算，每格只送一小排數字。
 // 原廠對照：roBrowserLegacy 沒有這些（水是一張會動的貼圖，天氣不影響它）。
 // 座標同 odin-sea-swell.mjs：x 東、z 北、高度往上為正、平常水面＝0；1 格約 0.6 公尺【推估】、重力 16.3 格／秒²。t：連續的秒數（不歸零）。
@@ -52,7 +52,7 @@ export function createCrash({ walls, ships }, ground = null) { // ground(x, z)�
         if ((p.i & 3) === turn) {
           if (p.d > CRASH.far) p.was = 9; else {
             const x = p.x + p.nx * 1.5, z = p.z + p.nz * 1.5, own = heroHeight(hero, t, x, z), h = heightAt(set, x, z) * p.open + own, level = Math.max(0.42 * big * p.open, 0.5);
-            const mine = own > level && p.own <= level; if (mine || h > level && p.was <= level && t - p.t0 > CRASH.rest) { let top = h; for (let i = 0; i < 3; i++) top = Math.max(top, heightAt(ahead[i].set, x, z) * p.open + heroHeight(hero, t + 0.2 * (i + 1), x, z)); const k = Math.min(1.35, Math.max(0, top / 5.6) ** 1.15) * smooth(0.25, 0.45, S); if (k > 0.06) { p.t0 = t; p.k = k; if (!mine || (p.i - hero.wall.i) % HERO.gap === 0) card(p, t, h, mine); } }
+            const mine = own > level && p.own <= level; if (mine || h > level && p.was <= level && t - p.t0 > CRASH.rest) { let top = h; for (let i = 0; i < 3; i++) top = Math.max(top, heightAt(ahead[i].set, x, z) * p.open + heroHeight(hero, t + 0.2 * (i + 1), x, z)); const k = Math.min(1.35, Math.max(0, top / 5.6) ** 1.15) * smooth(0.45, 0.65, S); if (k > 0.06) { p.t0 = t; p.k = k; if (!mine || (p.i - hero.wall.i) % HERO.gap === 0) card(p, t, h, mine); } }
             p.was = h; p.own = own; // own：打玩家那一道自己多高。它一到就炸，不管這裡剛才撞過沒
           }
         }
