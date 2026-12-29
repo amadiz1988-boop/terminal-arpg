@@ -1299,7 +1299,6 @@
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:gone","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:heartbeat","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:mail","flow":"F071"},
-  {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:patch","flow":"F001","orphan":"G8L-211 PK-W4 伺服器已不送 patch（喚醒後重讀退休）；頁面端處理留給頁面清理包一併拆，期限 2027-01-31"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:reject","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:resync","flow":"F001"},
   {"kind":"sse-event","file":"ops/ro-stack/dashboard/app.js","key":"listen:service","flow":"F099"},
