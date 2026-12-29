@@ -471,7 +471,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
-    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); coat.leaves?.(mapName, modelsData, scene, ground); } catch { modelsData = null; return; }
+    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); if (coat.leaves) coat.leaves(mapName, modelsData, scene, ground); else if (coatOn) coat.held = [mapName, modelsData, scene, ground]; /* 氣象畫面比第一張圖晚裝好：先留著，裝好那一刻拿走 */ } catch { modelsData = null; return; }
     modelsData = null; lit.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
@@ -584,7 +584,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
-  const coat = { paint: null, lamp: null, leaves: null }; // 全服氣象事件載入時才接上。paint：身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）；lamp：天上多一盞很遠的燈（火流星），地面、角色、人影一起認它；leaves：頂點還在手上的那一刻交出去找樹（日食的光斑）
+  const coatOn = coatWanted(), coat = { paint: null, lamp: null, leaves: null, held: null }; // 全服氣象事件載入時才接上。paint：身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）；lamp：天上多一盞很遠的燈（火流星），地面、角色、人影一起認它；leaves：頂點還在手上的那一刻交出去找樹（日食的光斑）
   let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow || shadowTaken) return;
