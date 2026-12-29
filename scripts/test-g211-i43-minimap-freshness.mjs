@@ -92,12 +92,13 @@ function rig() {
     function syncMapInfoToLive() {}
     function noteMinimapDeliveryGap() {}
     function sendWebExperienceTelemetry() {}
+    function mapDisplayName(id) { return mapNames[id] ?? id; }
     function pushedValueOmitted(...args) { return StateDelta.pushedValueOmitted(...args); }
     function logPositionLabel(live, error) { return StateDelta.logPositionLabel(live, error, mapNames); }`, c);
   vm.runInContext(slice('const characterBaseStatKeys', 'let lastInvalidCharacterStatSignature'), c, { filename: 'app.js#domains' });
   vm.runInContext(slice('function mergeDomainRevisions(', '// G8L-211 hotfix: the push merge guard'), c, { filename: 'app.js#revisions' });
   vm.runInContext(slice('function mergeProjectedDerived(', 'function mergePartialCharacter('), c, { filename: 'app.js#merge' });
-  vm.runInContext(slice('function sampleMinimapTrack(', 'function syncMinimapCanvas('), c, { filename: 'app.js#minimap' });
+  vm.runInContext(slice('function sampleMinimapTrackInto(', 'function syncMinimapCanvas('), c, { filename: 'app.js#minimap' });
   vm.runInContext(slice('function renderMinimap(', '\n}\n') + '\n}\n', c, { filename: 'app.js#renderMinimap' });
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c, { filename: 'app.js#stream-health' });
   // applyStateBody's minimap part (app.js applyStateBody): merge the derived block, then renderMinimap with combatObserved.

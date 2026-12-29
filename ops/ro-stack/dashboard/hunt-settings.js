@@ -433,15 +433,20 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const say = (text, next) => { status = text.replaceAll('避開清單', lists); tone = next; };
     if (!apply.commandId) { say('已儲存，但' + avoidReasonText(apply.error), 'is-warn'); return; }
     say('已儲存；正在套用避開清單…', tone); render();
-    try {
-      const { commandResults, commandOutcome, waitForCommand } = await import('./command-wait.mjs');
-      const row = await waitForCommand(commandResults(), apply.commandId, { charId: apply.charId, signal: scope.signal, timeoutMs: 30000 });
-      if (!scope.isCurrent()) return;
-      const outcome = row ? commandOutcome(row) : 'PENDING';
-      if (outcome === 'CONFIRMED') say('已儲存；避開清單已立即生效（其餘戰鬥設定下次開始掛機時生效）', 'is-ok');
-      else if (outcome === 'REJECTED') say('已儲存，但' + avoidReasonText(row.reasonCode), 'is-warn');
-      else say('已儲存；避開清單已送出，尚未收到確認', 'is-warn');
-    } catch { if (scope.isCurrent()) say('已儲存；避開清單已送出，尚未收到確認', 'is-warn'); }
+    const pending = () => say('已儲存；避開清單已送出，尚未收到確認', 'is-warn');
+    // The deadline only ends the spinner (this promise); the same command is still followed and a late result is shown.
+    await new Promise((released) => {
+      void import('./command-wait.mjs').then(({ commandResults, commandOutcome, waitPastDeadline }) =>
+        waitPastDeadline(commandResults(), apply.commandId, { charId: apply.charId, signal: scope.signal, isCurrent: scope.isCurrent,
+          timeoutMs: 30000, onDeadline: () => { pending(); released(); } }).then((row) => {
+          if (!scope.isCurrent()) return;
+          const outcome = row ? commandOutcome(row) : 'PENDING';
+          if (outcome === 'CONFIRMED') say('已儲存；避開清單已立即生效（其餘戰鬥設定下次開始掛機時生效）', 'is-ok');
+          else if (outcome === 'REJECTED') say('已儲存，但' + avoidReasonText(row.reasonCode), 'is-warn');
+          else pending();
+          render();
+        })).catch(() => { if (scope.isCurrent()) { pending(); render(); } }).finally(released);
+    });
   }
 
   async function save() {
