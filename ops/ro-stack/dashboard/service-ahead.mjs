@@ -28,6 +28,7 @@ export function serviceAhead(kind, charId, program = () => null) {
     },
     // The page opens now: a list from before the character's last pushed change is not shown, the page reads its own.
     opening() { if (rev() !== askedRev) dropAhead(); },
+    drop: dropAhead, // the service failed or was left: nothing of this trip is kept for another way in
   };
 }
 globalThis.window?.addEventListener?.('native:service', dropAhead); // pushed contents: the list asked for before them is old

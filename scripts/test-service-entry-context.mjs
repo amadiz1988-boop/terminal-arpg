@@ -506,6 +506,8 @@ test('service trip: a list the character has moved on from, or one that failed, 
     assert.equal(await trip(()=>bus.observe(9,'delta',{rev:6})),false,'a later revision');
     status=503;assert.equal(await trip(),false,'a failed read');status=200;
     assert.equal(await trip(()=>serviceAhead('KAFRA',9)),false,'another service');
+    const clock=Date.now;try{assert.equal(await trip(()=>{Date.now=()=>clock()+29_000;}),true,'29 s old');Date.now=clock;
+      assert.equal(await trip(()=>{Date.now=()=>clock()+31_000;}),false,'older than 30 s');}finally{Date.now=clock;}
     const page=globalThis.window=new EventTarget();await import('../ops/ro-stack/dashboard/service-ahead.mjs?with-page');delete globalThis.window;
     assert.equal(await trip(()=>page.dispatchEvent(new Event('native:service'))),false,'pushed contents are newer');
     const own=serviceAhead('AUCTION',9,()=>Promise.reject(Error('offline')));own.arrived();for(let i=0;i<4;i++)await tick();assert.equal(own.pending(),0,'a program that failed does not hide 跳過; the page reports it');
@@ -563,4 +565,19 @@ test('a failed service to release, or a job change whose account is not known ye
     f.tabs[kind.toLowerCase()].click();await tick();
     assert.equal(sent[0],'GET /api/ro/agents/7/ownership',kind);
   }
+});
+test('a service that was left, or whose film failed, keeps no list for another way in',async()=>{
+  const real=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('{"old":true}',{status:200,headers:{'content-type':'application/json'}});
+  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
+  try{
+    for(const how of ['open','left','failed']){
+      const f=setup();
+      f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
+      f.document.querySelector('video').dispatchEvent(new Event(how==='failed'?'error':'ended'));for(let i=0;i<4;i++)await tick();
+      assert.equal(f.panels.merchant.dataset.serviceState,how==='failed'?'ERROR':'READY');
+      if(how==='left')f.tabs.quests.click();
+      assert.equal(await fresh(),how==='open',how);
+    }
+  }finally{globalThis.fetch=real;}
 });

@@ -84,7 +84,7 @@ function paint(state, detail, {countFailure = true} = {}) {
   if (state === 'ERROR' || readFailure) {
     const error=readFailure?detail.readError:detail;
     if(state==='ERROR'){
-      stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(error || '');
+      stopMedia(); view.ahead?.drop(); view.transition.hidden=false; view.panel.dataset.serviceError = String(error || '');
       view.status.textContent = serviceEntryMessage(error);
     }
     // A failed explicit read shares the budget, but keeps CHECKING and the settled intent.
@@ -116,7 +116,7 @@ function paint(state, detail, {countFailure = true} = {}) {
 function leave({remember = false} = {}) {
   if (!active) return;
   if (remember) session.detach(); else session.leave(active.charId);
-  stopMedia(); active.close?.();
+  stopMedia(); active.ahead?.drop(); active.close?.();
   if (!remember) rememberView(active.charId,null);
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
   active = null; dropBack(); lockEntries(false); restoreFarm();
