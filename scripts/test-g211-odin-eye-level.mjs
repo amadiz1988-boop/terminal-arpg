@@ -193,7 +193,7 @@ function explorePage(appSource = playerPageSource().replaceAll('\r\n', '\n')) {
   const at = appSource.indexOf('function odinExploreState('), to = appSource.indexOf('function odinSightIntent(', at);
   assert.ok(at >= 0 && to > at, 'app.js odinExploreState anchors');
   const calls = [];
-  const c = vm.createContext({ odinExploreField: null, odinExplore: { update() {} }, odinDamageView: { lockFull: on => calls.push(on) } });
+  const c = vm.createContext({ odinExploreField: null, odinRblStage: null, odinExplore: { update() {} }, odinDamageView: { lockFull: on => calls.push(on) } });
   vm.runInContext(appSource.slice(at, to), c);
   return { calls, state: fields => c.odinExploreState(fields) };
 }

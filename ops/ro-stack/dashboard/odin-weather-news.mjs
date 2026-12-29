@@ -63,12 +63,12 @@ function createSpeaker({ fetcher, now }) {
 const TAGS = Object.freeze({ blue: '氣象提醒', yellow: '氣象特報', orange: '氣象警報', red: '大型警報', wonder: '天象奇觀' });
 // 展開後那一行：在哪裡、現在怎樣、還有多久
 export const whereText = (e, ms) => `${e.placeName}・${stateText(e, ms)}`;
-// 航班（notice.flight：{ code 班次, from 哪座城, to 飛到哪, arrive 抵達時刻, step 'soon'|'open'|'last'|'gone', at 開放或出發的時刻, ship 海船, next 下一班那句 }）：一行字，時刻用玩家手機的時間
+// 航班（notice.flight：{ code 班次, from 哪座城, to 飛到哪, arrive 抵達時刻, step 'soon'|'open'|'last'|'gone', at 開放、停止登船或出發的時刻, ship 海船, next 下一班那句 }）：一行字，時刻用玩家手機的時間
 const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export function flightText(f, ms) {
   const s = Math.max(0, Math.ceil((f.at - ms) / 1000)), left = `剩 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, go = f.ship ? '開船' : '起飛', on = f.ship ? '登船' : '登艇';
   if (f.step === 'gone' || (f.step !== 'soon' && s === 0)) return ms < f.at + 14e3 || !f.next ? { when: `${f.ship ? '航向' : '飛往'}${f.to}`, left: ms < f.arrive ? `約 ${Math.max(1, Math.round((f.arrive - ms) / 60e3))} 分後抵達` : '已抵達' } : { when: '下一班', left: f.next }; // 出發公告先說飛去哪、多久到，再換成下一班
-  return { when: f.step === 'soon' ? `${hhmm(f.at)} 開放${on}` : `${hhmm(f.at)} ${go}`, left };
+  return { when: `${hhmm(f.at)} ${f.step === 'soon' ? `開放${on}` : f.step === 'last' ? `停止${on}` : go}`, left };
 }
 // visit(event) → { text, why, go } 或 null：「飛到現場看」那顆鈕（why＝不能去的原因）
 function createBar(doc, { onVoice, voiceOn, visit, now }) {

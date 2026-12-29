@@ -24,9 +24,9 @@ export function codeSmall(vertices, index, small) {
     for (let v = from; v < to; v++) { const o = index[v] * 9; if (vertices[o + 8] % 256 === 255) { const n = q(g(x) - g(vertices[o])) + 13 * (q(g(z) - g(vertices[o + 2])) + 13 * (wide + 3 * Math.min(30, Math.max(0, g(vertices[o + 1]) - g(y))))); vertices[o + 8] += Math.floor(n / 63) - 255 + (n % 63 + 1) / 64; } }
   }
 }
-// 整個小東西淡幾成（0.02～0.47，加在「第幾層」後面傳；一個東西的每個角都一樣）：頂端的後緣在畫面上蓋到主角身上幾格高——人的圖永遠正對鏡頭，所以量畫面上的高度；蓋不到 1.1 格（腰以下）就不淡，1.5 格以上照原廠淡。
+// 整個小東西淡幾成（0.02～0.47，加在「第幾層」後面傳；一個東西的每個角都一樣）：頂端的後緣在畫面上蓋到主角身上幾格高——人的圖永遠正對鏡頭，所以量畫面上的高度；蓋不到 1.15 格（腰以下）就不淡，1.5 格以上照原廠淡。
 // 從旁邊擦過、只碰到手的不淡：東西的邊要過了他的中線。r＝東西半寬（格）；uG8lHero＝主角真正站的地方（odin-occluder-ask.mjs），不是鏡頭的焦點：鏡頭跟人慢一拍，走路時差一格多，人走過去了柱子才淡
-export const WHOLE_VS = 'uniform vec3 uOccluderFadeEye, uG8lHero; float g8lWhole(vec3 top, float r) { vec3 axis = uG8lHero - uOccluderFadeEye, rel = top - uG8lHero; float len = length(axis); if (len < 0.01) return 0.02; axis /= len; vec3 up = vec3(0.0, -1.0, 0.0) + axis * axis.y, level = vec3(axis.x, 0.0, axis.z); up /= max(length(up), 0.1); float high = dot(rel, up), side = length(rel - axis * dot(rel, axis) - up * high), along = dot(rel, normalize(mix(axis, level / max(length(level), 0.01), smoothstep(0.3, 0.6, length(level))))); return 0.02 + 0.45 * smoothstep(1.1, 1.5, high + r * abs(axis.y)) * (1.0 - smoothstep(r - 0.3, r + 0.1, side)) * (1.0 - smoothstep(-0.5, 0.0, along)); }';
+export const WHOLE_VS = 'uniform vec3 uOccluderFadeEye, uG8lHero; float g8lWhole(vec3 top, float r) { vec3 axis = uG8lHero - uOccluderFadeEye, rel = top - uG8lHero; float len = length(axis); if (len < 0.01) return 0.02; axis /= len; vec3 up = vec3(0.0, -1.0, 0.0) + axis * axis.y, level = vec3(axis.x, 0.0, axis.z); up /= max(length(up), 0.1); float high = dot(rel, up), side = length(rel - axis * dot(rel, axis) - up * high), along = dot(rel, normalize(mix(axis, level / max(length(level), 0.01), smoothstep(0.3, 0.6, length(level))))); return 0.02 + 0.45 * smoothstep(1.15, 1.5, high + r * abs(axis.y)) * (1.0 - smoothstep(r - 0.3, r + 0.1, side)) * (1.0 - smoothstep(-0.5, 0.0, along)); }';
 export const WHOLE_FS = 'float g8lOwn = -1.0; void g8lSmall(float y) { y -= floor(y + 0.5); g8lOwn = y > 0.01 ? clamp((y - 0.02) / 0.45, 0.0, 1.0) : -1.0; }';
 
 // 著色器（gen-odin-rbl-bundle.mjs 換進 Models.vs／Models.fs）。vG8lTex：第幾疊、第幾層（小數＝小東西淡幾成，不到 0.5）

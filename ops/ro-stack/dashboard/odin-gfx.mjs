@@ -502,7 +502,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   // 一秒才變一次的（環境、級數、烘焙檔、頂點表、純黑地磚、這張圖的光）只在變的那一格算一份（slow），每支程式收過哪一份記在程式上、沒換就不再送；每格只更新真的在動的：
   // 雲的位移、風、燈的閃動、眼睛、邊緣光的方向（g211-fps-main：以前每格全部重算、拼成字串比對，占世界樹晴天抬頭主程式的一成）。
-  let slow = null; const due = p => p.g211 !== slow && Boolean(p.g211 = slow);
+  let slow = null, wetSent = new WeakMap(); const due = p => p.g211 !== slow && Boolean(p.g211 = slow);
   function relight(L) {
     const sky = state.sky && env, W = env?.weather, T = env?.tod, has = Boolean(state.bake && bake), ms = clockMs();
     cloudAmount = lit.look.on && bake && !bake.cpu ? 0 : sky ? cloudDepth(env) : GFX.cloud; comp = cloudGain(sky ? W.cloud : WEATHER.clear.cloud, cloudAmount, shade);
@@ -572,7 +572,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       const dir = sky ? env.weather.windDir : [1, 0]; gl.useProgram(p); pointUniforms(p); lit.models(p); into(p);
       put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]);
       if (due(p)) {
-        put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(lit.now ? slow.tint : slow.tintM)); put(p, 'uG211Gray', gl.uniform1f, slow.gray); const wet = sky ? env.weather.wet : 0; if (wet !== (p.g211Wet ?? 0)) { p.g211Wet = wet; put(p, 'uG211Wet', gl.uniform1f, wet); } /* 頂面濕多少：變了才送 */ put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
+        put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(lit.now ? slow.tint : slow.tintM)); put(p, 'uG211Gray', gl.uniform1f, slow.gray); const wet = sky ? env.weather.wet : 0; if (wet !== (wetSent.get(p) ?? 0)) { wetSent.set(p, wet); put(p, 'uG211Wet', gl.uniform1f, wet); } /* 頂面濕多少：變了才送 */ put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
         put(p, 'uG211Night', gl.uniform4f, ...slow.night); put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       }
       if (lit.kind === 'town') gl.uniform2f(uni(p, 'uG211Far'), heroDepth(modelView, hero()?.position) + LOOK.depth.clear, 1 / LOOK.depth.blur);
@@ -725,7 +725,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { get flat() { return Boolean(water?.now?.flat); }, take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },
-    contextRestored() { slow = null; thunder.contextRestored(); touch?.contextRestored(); glState.reread(); seams.again(); relief?.contextRestored(); if (lit.lost()) { bake = null; void loadBake(mapName); } water?.lost(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
+    contextRestored() { slow = null; wetSent = new WeakMap(); thunder.contextRestored(); touch?.contextRestored(); glState.reread(); seams.again(); relief?.contextRestored(); if (lit.lost()) { bake = null; void loadBake(mapName); } water?.lost(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...lit.diagnostics() } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, relief: relief?.diagnostics() ?? null, water: water?.now?.diagnostics?.() ?? null, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), touch: touch?.diagnostics() ?? null, smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),

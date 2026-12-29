@@ -134,7 +134,7 @@ const MUTANTS = [
   ['疊起來的濾法不一樣', swap(ST, 'plain(gl.TEXTURE_2D_ARRAY, gl.LINEAR);', 'plain(gl.TEXTURE_2D_ARRAY, gl.NEAREST);')],
   ['著色器讀錯疊', swap(SH('fs'), 'texture(uG8lStack[1], p)', 'texture(uG8lStack[0], p)')],
   ['第幾張貼圖差一', swap(SH('vs'), 'ivec2(int(g8lBatch) - 1, 0)', 'ivec2(int(g8lBatch), 0)')],
-  ['透明度沒解開', swap(SH('vs'), 'vAlpha = g8lA > 254.5 ? 1.0 : g8lA / 255.0;', 'vAlpha = 1.0;')],
+  ['透明度沒解開', swap(SH('vs'), 'vAlpha = g8lF > 0.0 || g8lA > 254.5 ? 1.0 : g8lA / 255.0;', 'vAlpha = 1.0;')],
   ['畫疊好的沒換掉第 0 格的圖', swap(CH, 'if (stacks?.has(b)) {', 'if (stacks && b > 1) {')],
   ['會動的模型少畫', swap(MAP('AnimatedModels'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen && g8lSeen.batches.length < 2) {')],
   ['水面少畫', swap(MAP('Water'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen) {')],
