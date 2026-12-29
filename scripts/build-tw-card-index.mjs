@@ -22,7 +22,7 @@ export const TW_TOKEN = Object.freeze({itemId: 60001, zhHantName: 'TW代幣', ic
 export const POTIONS = Object.freeze([
   {itemId: 60201, zhHantName: '勇敢藥水', iconKind: 'brave', description: '移動、施法、攻擊都快 20%，一次 30 分鐘。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝了才扣 Zeny。'},
   {itemId: 60202, zhHantName: '紅色藥水', iconKind: 'red', description: '喝一口立刻回復生命，體力越高補得越多。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝完一瓶才扣下一瓶的 Zeny。'},
-  {itemId: 60203, zhHantName: '藍色藥水', iconKind: 'blue', description: '魔力自然回復變兩倍，一次 30 分鐘。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝了才扣 Zeny。'},
+  {itemId: 60203, zhHantName: '藍色藥水', iconKind: 'blue', description: '30 分鐘內魔力恢復變快，智力越高越快（2～3 倍）。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝了才扣 Zeny。'},
 ]);
 const POTION_ICONS = {brave: '63af4ca4cdec0209934a00f31143873f720858fd849004337ed79e8738af1ac4', red: '5ff750f27f356f430e6627193081b310f8f650fb9c8405c33fb2d0c605435a69', blue: 'c6959fb63994bfc67eb5e3bfe6b872711c87f9ce5d7458f924154360af7cb1ce'};
 export const potionIcons = source => replaceTwIcons(source, POTIONS, POTION_ICONS, 'potion-');
