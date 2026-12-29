@@ -51,8 +51,8 @@ export function eclipseState(strength, leaving = false) {
   return { moon: [side * d * 0.94, side * d * 0.34], moonRadius: MOON, covered, total: covered >= 1 ? 1 : 0.55 * smooth(0.988, 1, covered), bead: smooth(0.93, 0.985, covered) * smooth(1, 0.9985, covered), sky: s > 0 ? Math.max(0.1, (1 - covered) ** 0.34) : 1 }; // sky：眼睛覺得天空剩幾成亮（遮到八九成才明顯變暗；全食約一成）
 }
 export function bloodState(strength, leaving = false) {
-  const s = clamp01(num(strength, 0)), side = leaving ? -1 : 1, d = 0.55 + (SHADOW + 1 - 0.55) * (1 - s); // 強度 1 時影子中心偏一點：一側亮一點的銅橘、另一側更暗，才看得出是圓的
-  return { shadow: [side * d * 0.9, side * d * 0.435], shadowRadius: SHADOW, covered: s > 0 ? obscured(d, SHADOW) : 0, total: s > 0 ? smooth(SHADOW + 0.2, SHADOW - 1.1, d) : 0 };
+  const s = clamp01(num(strength, 0)), go = (leaving ? -1 : 1) * (SHADOW + 1) * (1 - s), off = 0.55, d = Math.hypot(go, off); // 影子沿直線走過去，離月心最近時還偏 off：一側亮一點的銅橘、另一側更暗，才看得出是圓的；換邊那一刻位置相同，不會跳
+  return { shadow: [go * 0.9 + off * 0.435, go * 0.435 - off * 0.9], shadowRadius: SHADOW, covered: s > 0 ? obscured(d, SHADOW) : 0, total: s > 0 ? smooth(SHADOW + 0.2, SHADOW - 1.1, d) : 0 };
 }
 
 // ---- 光照建議值 ----
@@ -98,7 +98,6 @@ export function activeMeteors(time, strength, az, out) {
     out[j] = a[0]; out[j + 1] = a[1]; out[j + 2] = a[2]; out[j + 3] = (lane.big ? 0.62 : 0.30 + 0.16 * r(8)) * RAD;
     for (let q = 0; q < 3; q++) out[j + 4 + q] = a[q] * c + way[q] * sign * s;
     out[j + 7] = shine; out[j + 8] = clamp01(1 - (lane.big ? 12 : 8) * RAD / Math.max(go, 1e-4)); out[j + 9] = trail; out[j + 10] = burst; out[j + 11] = 0;
-    const h = -out[j + 5]; if (h <= 0) continue; // 落到地平線下
     n++;
   }
   return n;
