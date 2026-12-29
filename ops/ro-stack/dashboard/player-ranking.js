@@ -399,6 +399,7 @@ async function loadRanking() {
 function setupRankings() {
   const select = $('#rankingJob');
   for (const classId of rankingJobIds) {
+    if (rankingSameJob[classId]) continue;
     const option = document.createElement('option');
     option.value = String(classId);
     option.textContent = jobNames[classId];
