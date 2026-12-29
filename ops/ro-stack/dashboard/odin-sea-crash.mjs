@@ -37,7 +37,7 @@ export function createCrash({ walls, ships }, ground = null) { // ground(x, z)�
   // 沖上碼頭的水片（pack）每一點往哪邊鋪（way 的反方向）、最多沖幾格（reach）、片子頭尾補哪一點（ends；null＝接著隔壁那一點）
   // 背風的牆點離線時濾掉了，前後兩點隔兩格多才算相鄰。凸出去的轉角，牆點的方向是抹圓的，照著鋪會互相交叉、切出三角形：兩面牆各自直直往裡，迎浪多的那面鋪滿到尖端，另一面離轉角幾格就最多沖幾格
   const axis = p => (Math.abs(p.nx) > Math.abs(p.nz) ? [Math.sign(p.nx), 0] : [0, Math.sign(p.nz)]), beside = (a, b) => Boolean(a && b) && a.run === b.run && Math.hypot(a.x - b.x, a.z - b.z) < 2.9, dot = (a, b, [u, v]) => (b.x - a.x) * u + (b.z - a.z) * v;
-  const sharp = (a, b) => `${axis(a)}` !== `${axis(b)}` && dot(a, b, axis(a)) < 0, flat = p => { let d = 0; while (d < 11 && Math.abs(ground(p.x - p.way[0] * (d + 0.3), p.z - p.way[1] * (d + 0.3)) - p.top) < 0.35) d++; return d; }; // 牆頂往裡面幾格是平的：斜坡、石頭上不鋪沖上來的水
+  const sharp = (a, b) => axis(a).join() !== axis(b).join() && dot(a, b, axis(a)) < 0, flat = p => { let d = 0; while (d < 11 && Math.abs(ground(p.x - p.way[0] * (d + 0.3), p.z - p.way[1] * (d + 0.3)) - p.top) < 0.35) d++; return d; }; // 牆頂往裡面幾格是平的：斜坡、石頭上不鋪沖上來的水
   for (const p of P) {
     const near = [P[p.i - 1], P[p.i + 1]].map(q => (beside(p, q) ? q : null)), tip = near.map(q => q !== null && sharp(p, q)), [u, v] = axis(p), along = [-v, u], f = (near[1] ? dot(p, near[1], along) : near[0] ? dot(near[0], p, along) : 1) < 0 ? -1 : 1;
     p.way = tip[0] || tip[1] ? [u, v] : [p.nx, p.nz]; p.reach = ground ? flat(p) : 11;

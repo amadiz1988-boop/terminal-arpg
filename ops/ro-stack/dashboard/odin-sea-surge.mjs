@@ -36,7 +36,7 @@ export function createFlood({ ground = () => 0, wet = () => {}, rand = Math.rand
     // 小水花接在撞牆水花後面（同一次畫）：同 odin-sea-crash.mjs cards 的八個數，牆面方向是 0＝沒有牆。i：從第幾片開始
     splats(to, i, t) { for (const r of splats) { const age = t - r.t0; if (age < 0 || age > 1.85 * Math.sqrt(r.big)) continue; to.set([r.x, r.z, age, r.big, 0, 0, r.y, r.seed], i++ * 8); } return i; } };
 }
-const NL = JSON.parse('"\\n"'), num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), pair = v => v.map(num).join(', '), COLS = 40, ROWS = 24;
+const NL = JSON.parse('"\\n"'), num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), COLS = 40, ROWS = 24;
 export const FLOOD_POINTS = COLS * ROWS * 6, DRIP_POINTS = BEADS * 6;
 // ---- 水片。uS：0 (岸邊中間 x, z, 往陸地 x, z)、1 (沿岸 x, z, 半寬, 兩頭是碼頭邊)、2 (漫過岸邊幾秒, 漫到第幾格, 多高, 沿岸每格晚幾秒)、3 (地面高出水面幾格, 亂數, 淡掉剩幾成, 一道水流幾秒)
 // 網格：沿岸 COLS 欄、往裡 ROWS 排，排在前緣附近的最密（滾起來的那一道在那裡）。顏色和海面同一套（odin-sea-glsl.mjs TINT），泡沫用同一張圖
