@@ -966,7 +966,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
+  mapRow: (kind, mapId) => (kind === 'view' ? viewRow(mapId) : (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });

@@ -21,7 +21,7 @@ const CHAR_ID = 7;
 const scopeSource = 'const pendingItemCommands = new Map(), optimisticItemActions = new Map();\n'
   + section('const statCommandQueue = [];', '\nfunction trackStatIntent(') + '\n'
   + section('const farmTargetRouteBlockerMessages =', '\nfunction farmTargetBlockedMessage(') + '\n'
-  + section('function teleportBlockedMessage(', '\n// G8L-211: a refused World Map press.') + '\n';
+  + section('function teleportBlockedMessage(', '\nfunction renderWorldMapNodes(') + '\n';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 async function fixture() {
   const nodes = new Map(), timers = new Map(), listeners = new Map();
@@ -36,7 +36,7 @@ async function fixture() {
   const $ = key => { if (!nodes.has(key)) nodes.set(key, node()); return nodes.get(key); };
   const media = { play() { $('#worldMapTravelCinematic').classList.remove('hidden');
     return new Promise(resolve => { endFilm = resolve; }); },
-    stop() { $('#worldMapTravelCinematic').classList.add('hidden'); endFilm?.(); },
+    stop() { $('#worldMapTravelCinematic').classList.add('hidden'); endFilm?.(); }, arrived() {}, end() { endFilm?.(); },
     showFallback() { $('#worldMapTravelCinematic').classList.remove('hidden'); }, dispose() {} };
   const noop = () => {};
   const context = { $, document: { body: node() }, createWorldMapTeleportPresentation, AbortController,
@@ -45,6 +45,7 @@ async function fixture() {
     primeWorldMapTravelFilm: noop, farmMapAvailabilityData: null,
     lastState: { character: { charId: CHAR_ID }, derived: { map: 'field' } },
     stateStreamSession: { isTaken: () => false, generation: () => 1 }, console,
+    odinSightWanted: false, odinRblStage: null, musicMapContext: () => 'field', // the eye is closed here: nothing to load ahead of the film
     showWorldMapArrival() { completed++; }, refresh: noop, worldMapOpenGeneration: 0,
     RainbowWorldMap: { cancelPendingTap: noop }, closeWorldMapDetail: noop, worldMapZoom: null,
     reportWebPresence: noop, combatStreamAvailable: () => false, restartCombatDelivery: noop,
@@ -115,6 +116,7 @@ test('C-1: 3 s cap releases stalled cinematic/inert; one UI timer and zero reque
   assert.equal(f.presentation.isTransitionActive(), true);
   assert.equal(f.presentation.beginSubmission(), false);
 });
+const filmEnds = async f => { f.media.end(); await turn(); };
 test('C-1: slow POST cannot restart film after cap; close preserves pending push completion', async () => {
   const f = await fixture(); await f.advance(3000); assertWaiting(f);
   f.accept(); await turn(); assertWaiting(f);
@@ -128,8 +130,9 @@ test('C-1: slow POST cannot restart film after cap; close preserves pending push
 test('C-1: matching confirmation clears cap before deadline and completes once', async () => {
   const f = await fixture(); f.accept();
   assert.equal(f.presentation.authoritativeArrival('wrong'), false); assert.equal(f.timers.size, 1);
-  assert.equal(f.presentation.authoritativeArrival('g8l_hub'), true); assert.equal(f.timers.size, 0);
-  await turn(); await f.advance(3000); assert.equal(f.completed(), 1);
+  assert.equal(f.presentation.authoritativeArrival('g8l_hub'), true); await turn();
+  assert.equal(f.completed(), 0, 'an arrival never cuts a film on screen (user rule 12/15)'); await filmEnds(f);
+  assert.equal(f.timers.size, 0); await f.advance(3000); assert.equal(f.completed(), 1);
   assert.equal(f.$('#worldMapOverlay').dataset.travelWaiting, undefined);
 });
 test('C-1: early media completion, failure, rejection and pagehide clear the cap', async () => {
@@ -190,7 +193,7 @@ test('C-1: retry-required keeps waiting; a later different terminal for the same
   assert.equal(f.context.StateDelta.commands.stats().conflicts, conflicts + 1);
   assert.equal(result, 'pending'); assert.equal(waiters(f), 1);
   assert.equal(f.presentation.isTransitionActive(), true);
-  await arrive(f); await pending;
+  await arrive(f); await pending; assert.equal(f.completed(), 0, 'the film plays out first'); await filmEnds(f);
   assert.equal(result, 'arrived'); assert.equal(waiters(f), 0); assert.equal(f.completed(), 1);
 });
 test('C-1: pagehide cancels pending observers without stale commands affecting a new presentation', async () => {
@@ -203,7 +206,8 @@ test('C-1: pagehide cancels pending observers without stale commands affecting a
   const next = travel(f, 'next'); const updates = f.commandUpdates();
   command(f, 'FAILED'); await turn();
   assert.equal(f.commandUpdates(), updates); assert.equal(f.presentation.isTransitionActive(), true);
-  await arrive(f); assert.equal(await next, 'arrived'); assert.equal(f.completed(), 1);
+  await arrive(f); assert.equal(await next, 'arrived'); assert.equal(f.completed(), 0, 'the film plays out first');
+  await filmEnds(f); assert.equal(f.completed(), 1);
 });
 test('C-1: command wait preserves finite defaults and supports cancellation of indefinite observers', async () => {
   const f = await fixture(); await f.advance(3000);
@@ -233,7 +237,7 @@ for (const kind of ['farm', 'town']) test(`C-1: ${kind} post-race pagehide canno
   const f = await fixture(); f.presentation.dispose(); f.presentation.open();
   let races = 0, posts = 0;
   Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
-    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' },
+    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false, scene: null,
     crypto: { randomUUID: () => 'once' },
     api: async () => { posts++; return {command: {commandId: 'supply', charId: CHAR_ID, status: 'QUEUED'}}; },
     raceResolved: () => {
@@ -276,7 +280,7 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
     const gate = new Promise(resolve => { release = resolve; });
     const result = { reason: 'WORLD_MAP_SUPPLY_QUEUED', command: { commandId: 'supply' } };
     Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
-      confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' },
+      confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false, scene: null,
       crypto: { randomUUID: () => 'once' },
       api: () => { posts++; return stage === 'post' ? gate : Promise.resolve(result); } });
     if (stage === 'availability') f.context.fetch = () => gate;

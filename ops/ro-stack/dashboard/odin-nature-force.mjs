@@ -3,7 +3,7 @@
 // 只准用 event 和 hash32 算，不准用亂數或現在時間；同一筆事件每次算出來要完全一樣。
 import { hash32 } from './odin-gfx-sky.mjs';
 import { surgeForces } from './odin-sea-event.mjs'; // 颱風天大浪：哪一道、幾點、漫多遠，畫面和推人是同一份
-import { tornadoForce } from './odin-gfx-funnel-path.mjs';
+import { devilForce, tornadoForce } from './odin-gfx-funnel-path.mjs';
 import { stormForces } from './odin-weather-storm.mjs'; // 雷暴：畫面哪裡打雷、伺服器就推那裡
 
 const SEC = 1e3, ALL = Object.freeze([0, 0, 999, 999]), HOLD = Object.freeze(['sit', 'lee', 'crowd']), MOST = 96; // ALL：整張圖；HOLD：坐下、背風、三人擠一起就不被推；MOST：一場最多幾筆
@@ -31,8 +31,8 @@ const blizzard = e => gustTimes(e, e.phases.peak, e.phases.fade, [12, 18]).map(a
 // 被捲走的人在哪裡醒來、那句提示寫什麼：全部天氣共用這一個值，要換地方只改這裡（伺服器只收世界樹或沒有怪、搖桿能走的地圖）
 export const CARRY_TO = Object.freeze({ map: 'g8l_hub', x: 200, y: 170, text: '你被風捲到世界樹了' });
 
-export const FORCES = { sandstorm, blizzard, typhoon: surgeForces, tornado: tornadoForce, thunder: stormForces };
-const LIMIT = Object.freeze({ sandstorm: 10, blizzard: 10 }); // 一場最多把同一個人推幾格
+export const FORCES = { sandstorm, blizzard, typhoon: surgeForces, tornado: tornadoForce, thunder: stormForces, dustdevil: e => devilForce(e, HOLD) };
+const LIMIT = Object.freeze({ sandstorm: 10, blizzard: 10, dustdevil: 10 }); // 一場最多把同一個人推幾格
 
 // 送給遊戲伺服器的那一筆；不推人的回 null
 export function natureOf(event) {
