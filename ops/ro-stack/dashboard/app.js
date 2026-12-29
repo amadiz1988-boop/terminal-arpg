@@ -1497,7 +1497,7 @@ function loadOdinExplore() {
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
       follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設開）
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
-      aim: (x, y) => odinGreetBar?.aim(x, y), person: (x, y, aimed) => odinGreetBar?.tap(x, y, aimed) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
+      aim: (x, y) => odinGreetBar?.aim(x, y), person: (x, y, aimed) => odinWeather?.tap?.(x, y) || (odinGreetBar?.tap(x, y, aimed) ?? false), // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
       wipe: (x, y) => odinRblStage?.glassClaims?.(x, y) ?? false, rub: (id, x, y) => odinRblStage?.glassRub?.(id, x, y), // G8L-211 鏡頭玻璃層：起點在霧／水上＝擦、不轉鏡頭；擦的手指移到哪
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
@@ -1523,6 +1523,7 @@ function applyWeather() {
 function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
 const weatherPage = {
   state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
+  shown: () => odinExplore?.shown() === true, idle: () => odinExplore?.idle() === true, through: (warpId, name) => odinExplore?.through(warpId, name) === true, walk: (x, y) => odinExplore?.walk(x, y) === true, // 飛空艇（odin-ship-desk.mjs）
   stage: () => loadOdinRblStage(), pan: (dx, dy) => worldMapZoom?.pan(dx, dy),
   town: async (to, scene) => { if (await weatherBridge()) selectTownWorldMap(to.map, scene); },
   // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等

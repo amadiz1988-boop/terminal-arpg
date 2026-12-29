@@ -193,11 +193,11 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
     // who 主播的 voice_id（臉、名字、口型、聲音都照他）；text 字幕；tag 名字旁的小標；index 另一份語音索引（預設天氣那份，句子用全文對）；
     // face 索引裡沒有的主播 { name, color, img, face, size, patch }；clip 自己帶聲音 { src, starts, quiet }；都沒有＝只有字、嘴跟著字動
     // button 可有可無 { text, go, why }；where 展開後那一行；until 過了這個時刻就不播；grade 'blue'｜'yellow'｜'orange'｜'red'（red＝嚴肅臉）
-    // kind 'voyage'（航程播音）：全螢幕直式不縮成細條，照一般直式
-    say({ who = null, text, tag = '廣播', index = null, face = null, clip = null, button = null, where = '', until = Infinity, grade = 'blue', kind = '', urgent = false }) {
+    // voice false＝這句只出字；kind 'voyage'（航程播音）：全螢幕直式不縮成細條，照一般直式
+    say({ who = null, text, tag = '廣播', index = null, face = null, clip = null, button = null, where = '', until = Infinity, grade = 'blue', kind = '', urgent = false, voice = true }) {
       if (doc.hidden || !text) return Promise.resolve(false);
       doc.addEventListener('visibilitychange', sight);
-      return new Promise(done => { const line = { done, notice: { say: true, urgent, kind, id: `say-${++said}`, grade, who, face, index, where, host: 0, words: [{ text, voice: true, clip }], trip: button && { why: null, ...button }, event: { show: { tag }, phases: { clear: until } } } }; if (urgent) { lines.unshift(line); current?.abort(); } else lines.push(line); void drain(); });
+      return new Promise(done => { const line = { done, notice: { say: true, urgent, kind, id: `say-${++said}`, grade, who, face, index, where, host: 0, words: [{ text, voice, clip }], trip: button && { why: null, ...button }, event: { show: { tag }, phases: { clear: until } } } }; if (urgent) { lines.unshift(line); current?.abort(); } else lines.push(line); void drain(); });
     },
     look: wake, // 換了地圖：看看這裡有沒有該播的
     state: () => ({ running, voice: voicePref, playing: current?.notice.id ?? null }),
