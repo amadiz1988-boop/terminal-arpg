@@ -5,6 +5,7 @@ import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as S from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
 import { COAT, coatWanted, createCoat, injectCoat } from '../ops/ro-stack/dashboard/odin-gfx-bodysnow.mjs';
 import { VEIL, VEIL_TIERS, blownAt, sightAt, thickAt } from '../ops/ro-stack/dashboard/odin-gfx-whiteout.mjs';
+import { clearing, installEyewall } from '../ops/ro-stack/dashboard/odin-gfx-eyewall.mjs';
 import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import vs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import fs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
@@ -39,4 +40,8 @@ test('著色器：網址沒有開就一個字都不變；開了接得上，取�
   assert.equal(coatWanted('?map=x'), false); assert.equal(coatWanted('?weatherart=1'), true); assert.equal(coatWanted('?weatherart=10'), false);
   for (const [relief, wear] of [[false, false], [true, true]]) { const was = injectSpriteBatch(vs, fs, relief, wear), now = injectCoat(was); assert.ok(now.vs.includes('g211CoatAt(aPositionZIndex)') && now.fs.includes('g211Coat(textureSample.rgb')); const n = s => (s.match(/uniform[^;]*sampler/g) ?? []).length; assert.equal(n(now.fs), n(was.fs)); }
   assert.equal(injectCoat({ vs: 'x', fs: 'y' }), null);
+});
+test('颱風眼：眼裡雲散、太陽出來，眼外一個指令都不送', () => {
+  const w = { cloud: 0.95, sunDim: 0.4, wind: 1 }, a = clearing(w, 1); assert.ok(a.cloud < 0.2 && a.sunDim === 1 && a.wind === 1); assert.deepEqual(clearing(w, 0), w); assert.equal(w.cloud, 0.95);
+  const ring = installEyewall({ gl: new Proxy({}, { get(_, k) { throw new Error(`眼外碰了顯示卡 ${String(k)}`); } }) }); assert.equal(ring.frame({ eye: 0, center: [1, 1] }), 0);
 });
