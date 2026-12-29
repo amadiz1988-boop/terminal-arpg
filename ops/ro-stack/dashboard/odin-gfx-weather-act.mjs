@@ -45,9 +45,9 @@ export const ACT_FS = [
   'void main() {',
   '  float r = length(vQ), a = vA; vec3 c;',
   '  if (vK == 3) { if (r > 1.0) discard; float g = (1.0 - r) * (1.0 - r); a *= g * (0.55 + 0.45 * g) * clamp(room(vD) / 1.5 + 0.35, 0.0, 1.0); o = vec4(vec3(1.0, 0.66, 0.3) * a, a * 0.25); return; } // 光：加上去，幾乎不遮後面',
-  '  if (vK == 2) { float w = 1.0 - abs(vQ.y); a *= smoothstep(1.0, 0.85, abs(vQ.x)); float core = smoothstep(0.7, 1.0, w); o = vec4((vec3(0.35, 0.55, 1.0) * w * w * 0.5 + vec3(0.9, 0.96, 1.0) * core) * a, 0.3 * core * a); return; }',
-  '  if (vK == 1) { a *= smoothstep(1.0, 0.7, max(abs(vQ.x), abs(vQ.y) + 0.45 * abs(vQ.x))); c = mix(vec3(0.42, 0.33, 0.17), vec3(0.62, 0.6, 0.5), step(0.6, vTone)) * (uSky + uSun * 0.5); }',
-  '  else { if (r > 1.0) discard; float n = texture(uN, vU).r; a *= smoothstep(0.05, 1.0, 1.0 - r + (n - 0.5) * 1.1) * smoothstep(1.0, 0.45, r) * clamp(room(vD) / 0.7, 0.0, 1.0); c = uDust * (0.78 + 0.35 * n) * (0.92 + 0.2 * vTone) * (uSky + uSun * 0.55); }',
+  '  if (vK == 2) { float w = 1.0 - abs(vQ.y); a *= (1.0 - smoothstep(0.85, 1.0, abs(vQ.x))); float core = smoothstep(0.7, 1.0, w); o = vec4((vec3(0.35, 0.55, 1.0) * w * w * 0.5 + vec3(0.9, 0.96, 1.0) * core) * a, 0.3 * core * a); return; }',
+  '  if (vK == 1) { a *= (1.0 - smoothstep(0.7, 1.0, max(abs(vQ.x), abs(vQ.y) + 0.45 * abs(vQ.x)))); c = mix(vec3(0.42, 0.33, 0.17), vec3(0.62, 0.6, 0.5), step(0.6, vTone)) * (uSky + uSun * 0.5); }',
+  '  else { if (r > 1.0) discard; float n = texture(uN, vU).r; a *= smoothstep(0.05, 1.0, 1.0 - r + (n - 0.5) * 1.1) * (1.0 - smoothstep(0.45, 1.0, r)) * clamp(room(vD) / 0.7, 0.0, 1.0); c = uDust * (0.78 + 0.35 * n) * (0.92 + 0.2 * vTone) * (uSky + uSun * 0.55); }',
   '  a *= smoothstep(-0.12, 0.12, vUp); if (a < 0.004) discard; o = vec4(air(c, vD) * a, a);',
   '}',
 ].join(NL);
