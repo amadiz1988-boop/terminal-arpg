@@ -154,10 +154,10 @@ try {
   const farmIds = new Set(ok.body.maps.map((row) => row.map));
   const townIds = new Set(ok.body.towns.map((row) => row.map));
   // Accepted b926868c Native-aligned catalog; same counts as test-player-world-map-projection.mjs.
-  assert.equal(ok.body.maps.length, 281);
+  assert.equal(ok.body.maps.length, 287);
   assert.equal(ok.body.towns.length, 28);
   assert.equal(ok.body.destinationList.towns.length, 28);
-  assert.equal(ok.body.destinationList.wild.length, 128);
+  assert.equal(ok.body.destinationList.wild.length, 134);
   assert.equal(ok.body.destinationList.caves.length, 153);
   assert.equal(visibleIds.size, 302);
   assert.equal(Object.keys(ok.body.worldMap.maps).length, 306);

@@ -25,10 +25,10 @@ const fetchAhead = async () => {
   await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = MEDIA + 'gods/' + gods.machines[gachaDuty.peek().machine - 1].poster; });
   await page;
 };
-const openGacha = async () => {
+const openGacha = async arrival => {
   const [{ mountGacha }] = await program();
   if (window.ServiceEntryContext?.navigate('gacha') === false) return; // another service is still on its way
-  showPanel(panel => mountGacha(panel, { query: takeLink('gacha') ?? 'machine=' + gachaDuty.take().machine, onClose: toWorldTree }));
+  showPanel(panel => mountGacha(panel, { query: takeLink('gacha') ?? 'machine=' + gachaDuty.take().machine, onClose: toWorldTree, arrival }));
 };
 // Its panel, beside the other services'. Whatever takes the page away (X, a menu key, another service, 上一頁, another character) takes the
 // `active` class with it, and that alone puts the gacha away: film, push listeners, timers and a draw on screen.
@@ -60,7 +60,7 @@ button?.addEventListener('click', async () => {
     if (entry?.onHub) { await openGacha(); return; }
     if (entry) {
       const travel = await worldTreeReturn.run(currentCharId(), { page: fetchAhead().catch(() => {}) });
-      if (['ARRIVED', 'ALREADY_ON_HUB'].includes(travel.status)) { await openGacha(); return; }
+      if (['ARRIVED', 'ALREADY_ON_HUB'].includes(travel.status)) { await openGacha(travel.commandId); return; }
       if (travel.status !== 'FAILED' && note) note.textContent = UNAVAILABLE;
     } else if (note) note.textContent = UNAVAILABLE;
     setTimeout(() => { if (note) note.textContent = original; }, 3000);

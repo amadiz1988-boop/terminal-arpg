@@ -65,6 +65,10 @@ export class TcpHubTransport {
     this.moveDirect = false;
     // G8L-211 PK-N5 1b: true only after this connection's hub answered CAPS with SVC (it sends t:"svcsnap" when a service window opens).
     this.svc = false;
+    // G8L-211 nature force: true only after this connection's hub answered a bare FORCE (it takes the weather events that push people).
+    this.force = false;
+    this.forceAsked = false;
+    this.forceListeners = new Map(); // listener -> wanted(): nobody wants it = the bare FORCE is never written
     this.udp = null;
     this.ticker = null;
     this.lastRxAt = 0;
@@ -102,6 +106,7 @@ export class TcpHubTransport {
   onState(listener) { this.stateListeners.add(listener); }
   onTaken(listener) { this.takenListeners.add(listener); }
   onReject(listener) { this.rejectListeners.add(listener); }
+  onForce(listener, wanted = () => true) { this.forceListeners.set(listener, wanted); }
 
   // Nothing is opened until the first subscription: idle cost is zero.
   start() { this.stopped = false; if (this.subscriptions.size) this.open(); }
@@ -250,11 +255,16 @@ export class TcpHubTransport {
     return true;
   }
 
+  // G8L-211 nature force: one weather event (weather-force.mjs), or its cancel. false = no connection, or a hub that does not know it:
+  // onForce tells when to send again. Without a viewer there is no connection and nobody to push.
+  sendForce(message) { return this.force ? this.send(`FORCE ${JSON.stringify(message)}`) : (this.askForce(), false); } // switched on while connected: ask now
+  askForce() { if (!this.forceAsked && [...this.forceListeners.values()].some(wanted => wanted())) this.forceAsked = this.send('FORCE'); } // a separate line: an older Native ignores it
+
   send(line) {
     if (!this.connected || !this.socket) return false;
     if (this.blocked) {
       const [verb, cid] = line.split(' ');
-      const key = verb === 'PING' ? 'PING' : verb === 'EYE' ? verb + ':' + cid : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
+      const key = verb === 'PING' ? 'PING' : verb === 'EYE' || verb === 'FORCE' ? verb + ':' + cid : (verb === 'SNAP' || verb === 'CMD' ? verb + ':' : 'OWNER:') + cid;
       if (verb === 'SUB' || verb === 'RESUME' || verb === 'UNSUB') {
         const snap = this.pending.get('SNAP:' + cid);
         if (snap) { this.pendingBytes -= Buffer.byteLength(snap) + 1; this.pending.delete('SNAP:' + cid); }
@@ -295,6 +305,7 @@ export class TcpHubTransport {
   clearOutput() {
     this.moveDirect = false; // a new connection asks CAPS again
     this.svc = false;
+    this.force = this.forceAsked = false;
     // A CMD still queued behind backpressure is kept for the next connection (lost socket or last viewer gone).
     for (const line of this.pending.values()) {
       const [verb, cid] = line.split(' ');
@@ -328,6 +339,7 @@ export class TcpHubTransport {
       // asked on every connection that carries a viewer (SVC); a hint-only one (CMD lines, then closed) has no window to fill.
       // MOVE still counts only with the Web switch (askCaps), which asks as before.
       if (this.askCaps || this.subscriptions.size) this.send('CAPS');
+      if (this.subscriptions.size) this.askForce();
       this.flushHints(socket);
     });
     socket.on('drain', () => this.drain(socket));
@@ -425,6 +437,7 @@ export class TcpHubTransport {
       start = index + 1;
       if (!line) continue;
       if (line === 'PONG') continue;
+      if (line === 'FORCE') { this.force = true; for (const listener of this.forceListeners.keys()) listener(); continue; }
       if (line === 'CAPS' || line.startsWith('CAPS ')) { const caps = line.split(' '); this.moveDirect = this.askCaps && caps.includes('MOVE'); this.svc = caps.includes('SVC'); continue; }
       const control = /^(TAKEN|REJECT) (\d+) ([A-Za-z0-9._:-]{1,64})$/.exec(line);
       if (control) {
@@ -569,6 +582,8 @@ export class PaNotifyRelay {
   // G8L-211 PK-N5 1b: the hub of this connection sends service snapshots (CAPS ... SVC). Until PK-N5 2 a Web without it reads as before.
   get serviceSnapshots() { return this.transport.svc === true; }
   sendMove(characterId, token, n, dir) { return this.transport.sendMove?.(characterId, token, n, dir) === true; }
+  onForce(listener, wanted) { this.transport.onForce?.(listener, wanted); }
+  sendForce(message) { return this.transport.sendForce?.(message) === true; }
   view(characterId, visible) { this.transport.view?.(characterId, visible); }
   eye(characterId, half) { this.transport.eye?.(characterId, half); }
 

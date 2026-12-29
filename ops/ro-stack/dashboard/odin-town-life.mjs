@@ -168,7 +168,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     let q = stands.get(e.id); if (!q) stands.set(e.id, q = { stand: true, p: { who, c: { id: e.cls, walk: e.cls } }, gid: e.id, guest: null, on: true, home: null, at: { x: e.x, y: e.y, d: 0, go: false } }); if (q.home === null) q.at.d = body.direction; return q;
   }
   function turnTo(q) { // 只換面向，不挪位置；聊完轉回原來那一邊
-    const e = get(q.gid); if (!e) return; if (q.guest) { q.home ??= e.direction; e.direction = greeter.pose(q.guest, {}).d; } else if (q.home !== null) { e.direction = q.home; q.home = null; }
+    const e = get(q.gid); if (!e) return; const d = q.guest ? greeter.pose(q.guest, {}).d : q.look?.until > now() ? q.look.d : null; if (d !== null) { q.home ??= e.direction; e.direction = d; } else if (q.home !== null) { e.direction = q.home; q.home = null; }
   }
   function touched(x, y, box) {
     const L = line.filter(q => q.on && q.fade >= 1 && !q.leaving && get(q.gid)).map(q => [get(q.gid).position, q]); let best = null, near = Infinity;

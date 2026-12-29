@@ -305,7 +305,9 @@ test('Q1 pins apply only while origin/main has no command table (after the first
   try {
     process.env.G211_TT_BASE_REF = 'HEAD';
     assert.equal(tableInBase(), true);
-    process.env.G211_TT_BASE_REF = execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).trim().split('\n')[0];
+    // A commit without the table: an empty tree. (The oldest reachable commit is no such ref in a shallow clone: its cut-off commits have the table.)
+    const git = (args, input = '') => execFileSync('git', args, { encoding: 'utf8', input }).trim();
+    process.env.G211_TT_BASE_REF = git(['-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit-tree', git(['mktree']), '-m', 'empty']);
     assert.equal(tableInBase(), false);
   } finally { if (keep === undefined) delete process.env.G211_TT_BASE_REF; else process.env.G211_TT_BASE_REF = keep; }
 });

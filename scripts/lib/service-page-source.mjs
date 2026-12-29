@@ -6,7 +6,7 @@ export function gachaScript(source) {
   const head = /function gachaPage\(\{[^}]*\}\) \{\r?\n/, tail = /\r?\nreturn \{showPage, [\s\S]*$/;
   assert.match(source, head); assert.match(source, tail);
   const start = head.exec(source);
-  return 'const {shell, query, LIVE, onClose} = page_;\n' + source.slice(start.index + start[0].length).replace(tail, '\n');
+  return 'const {shell, query, LIVE, onClose, arrival = null} = page_;\n' + source.slice(start.index + start[0].length).replace(tail, '\n');
 }
 // What closing runs (the shell's × and every other way off the page): the text of dispose(), as an expression that calls it.
 export const gachaDispose = source => '({' + /dispose\(\) \{\r?\n  abortLiveScope\(\);[\s\S]*?\r?\n\}/.exec(source)[0] + '}).dispose();';

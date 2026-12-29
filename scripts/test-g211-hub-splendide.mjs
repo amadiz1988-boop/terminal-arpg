@@ -7,15 +7,19 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { BORROWED_MAPS, borrowedAliases, packWalkable } from './lib/odin-rbl-closure.mjs';
+import { NATIVE_HOW, nativeRoot, skipMissing } from './lib/native-root.mjs';
 import { parseMapCacheFile, rawCells } from './gen-odin-map-cells.mjs';
 import { SOUTH_GATE_SAVE_POINT } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
-const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const native = resolve(arg('--native-root') ?? process.env.G108_NATIVE_ROOT ?? '');
+if (!nativeRoot()) skipMissing('Native 原始碼', NATIVE_HOW);
+const native = resolve(nativeRoot());
 assert.ok(existsSync(join(native, 'tools/shared-service-hub/hub.json')), 'canonical Native root required (--native-root or G108_NATIVE_ROOT)');
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
+const hubCache = join(native, 'db/import/map_cache.dat');
+if (!existsSync(hubCache) || !parseMapCacheFile(readFileSync(hubCache)).some(entry => entry.name === 'g8l_hub'))
+  skipMissing('Native 的 db/import/map_cache.dat 沒有 g8l_hub', '用 tools/shared-service-hub/build.py 產生');
 let n = 0;
 const check = (name, fn) => { fn(); n++; console.log('PASS', name); };
 
@@ -83,7 +87,7 @@ check('Web hub constants are Native hub.json (arrival, services, save point)', (
   const projection = readFileSync(join(repo, 'ops/ro-stack/persistent-agent/player-world-map-projection.mjs'), 'utf8');
   assert.match(projection, new RegExp(`landing: \\{ x: ${x}, y: ${y}, source: 'world-tree:g8l_hub' \\}`));
   const dashboard = readFileSync(join(repo, 'ops/ro-stack/dashboard.mjs'), 'utf8');
-  assert.match(dashboard, new RegExp(`savedMap === 'g8l_hub' && Number\\(savedX\\) === ${x} && Number\\(savedY\\) === ${y}`));
+  assert.match(projection, new RegExp(`savedMap === 'g8l_hub' && Number\\(savedX\\) === ${x} && Number\\(savedY\\) === ${y}`));
   // dashboard.mjs death-hub legs (Native persistent_agent_journey.cpp death_hub_services)
   for (const npc of ['MERCHANT', 'KAFRA']) {
     const { approachX, approachY } = hub.services.find(service => service.kind === npc);

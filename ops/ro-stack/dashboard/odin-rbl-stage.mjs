@@ -7,9 +7,8 @@
 import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/rbl/Core/Client.js'; import { HUB_NPCS } from './odin-hub-npcs.mjs'; // R7 preloadLooks
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
-import Session from './vendor/rbl/Engine/SessionStorage.js';
-import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
-import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
+import Session from './vendor/rbl/Engine/SessionStorage.js'; import Sky from './vendor/rbl/Renderer/Effects/Sky.js'; import { photoSun, skyLook } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs'; import { tuneEnvironment } from './odin-gfx-sky.mjs'; // 後四個：weather()
+import Entity from './vendor/rbl/Renderer/Entity/Entity.js'; import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import CameraPreferences from './vendor/rbl/Preferences/Camera.js'; // the zoom Camera.save keeps (Camera.js:554-561)
@@ -45,7 +44,7 @@ import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createT
 import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { indoorMap } from './odin-look.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import { createDyes, palettePicture } from './odin-town-dye.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { BAKE_INDEX, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { texNow } from './odin-map-textures.mjs'; import { MAP } from './odin-map-chunks.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { createDots, dotsChoice, noteLevel } from './odin-balance-feed.mjs'; import Events from './vendor/rbl/Core/Events.js'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
-import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
+import ShadowTable from './vendor/rbl/DB/Monsters/ShadowTable.js'; import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
@@ -138,7 +137,7 @@ function stateLook(look, job) {
 // hatEffects: HatEffectInfo rows by effect id (G8L-211 A4).
 // items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {}, npc = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {}, npc = {}, mob = {}, shadow = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
   // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
@@ -147,6 +146,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
   Object.assign(MonsterTable, npc); // G8L-211 TW NPC looks: npcidentity rows DB.init merges (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491)
+  Object.assign(MonsterTable, mob); Object.assign(ShadowTable, shadow); // the monsters newer than the vendored tables (scripts/lib/odin-rbl-universe.mjs mobTable), the same merge; without them Legacy draws the Scorpion (:1551)
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
   // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
@@ -241,7 +241,7 @@ function dressHero(entity, tuple) {
 const PHONE = globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches === true, balance = createBalance({ phone: PHONE, onLevel: (level, why, now, ms) => { noteLevel(level, why, now, ms, work); gfxLevel(level); } });
 let busy = 0, work = 0; // 主程式自己花幾毫秒：上一格、最近二十格左右的平均（只看自己的時鐘，不問顯示卡）。日記分「畫面太重」還是「主程式忙」用
 let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, loading = () => false, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
-let strike = null, heroField = null, heroMoves = null, potionFx = null; // heroMoves：天翼主角放的招（odin-hero-moves.mjs）。heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
+let strike = null, heroField = null, heroMoves = null, potionFx = null, weatherArt = null; // heroMoves：天翼主角放的招（odin-hero-moves.mjs）。heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -625,7 +625,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
+      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { if (gfx.bodies.take(one)) return true; const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
       const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); if (life?.take(event)) return true; const out = crowd.pass(event).flatMap(one => gate.pass(one)); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
@@ -754,7 +754,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc,
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
-    }, heroField(install) { boot(mapAlias); return heroField ??= install({ Camera, EntityManager, Entity, Session, Altitude, local: event => feed?.local(event), look: { loaded: lookReady, decode: decodeLook, keep: holdLook }, clock: serverNow, npc: tables?.npc, place: () => (immersive.flying() || map === null || parked ? null : map === 'g8l_hub' || map === 'prontera' ? 'home' : mobHpBar.town() ? 'town' : immersive.on() && !exploring() ? 'field' : null), striking: () => strike?.busy() === true || immersive.reel.steady() === 'held', amount: k => balance.amount(k), elite: job => mobHpBar.elite(job) }); }, // 野外的天翼主角：另一支檔（不在打包檔裡），一頁裝一次。draw：每一筆事件真的畫的那一刻；frame：每格；reset：換圖、重連
+    }, weather(install) { boot(mapAlias); return weatherArt ??= install({ Renderer, Sky, EffectManager, EntityManager, elite: job => mobHpBar.elite(job), Session, Altitude, GraphicsSettings, gfx, balance, skyLook, photoSun, tuneEnvironment, sky: () => !ownSky && gfx.shadowLight.env !== null, map: () => (parked ? null : map), turn(yaw, pitch) { immersive.hold(Renderer.tick); Camera.angleFinal[1] = yaw; Camera.angleFinal[0] = pitch; } }); }, // 全服氣象事件（odin-weather-stage.mjs，不在打包檔裡，?weatherart=1 而且伺服器開著才會叫）。turn：鏡頭轉向現場，同玩家自己拖
+    heroField(install) { boot(mapAlias); return heroField ??= install({ Camera, EntityManager, Entity, Session, Altitude, local: event => feed?.local(event), look: { loaded: lookReady, decode: decodeLook, keep: holdLook }, clock: serverNow, npc: tables?.npc, place: () => (immersive.flying() || map === null || parked ? null : map === 'g8l_hub' || map === 'prontera' ? 'home' : mobHpBar.town() ? 'town' : immersive.on() && !exploring() ? 'field' : null), striking: () => strike?.busy() === true || immersive.reel.steady() === 'held', amount: k => balance.amount(k), elite: job => mobHpBar.elite(job) }); }, // 野外的天翼主角：另一支檔（不在打包檔裡），一頁裝一次。draw：每一筆事件真的畫的那一刻；frame：每格；reset：換圖、重連
     probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera, ask: occluderAsk, turns: TURNS, unseen, ridge: immersive.ridge, pose: fn => immersive.pose(fn) }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);

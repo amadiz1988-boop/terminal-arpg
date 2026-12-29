@@ -1361,7 +1361,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=6b63b88fd705')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=5ad17e0afa10')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1476,7 +1476,7 @@ const openNpcTalk = async options => {
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 // 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）
-const loadStandTalk = () => import('./odin-stand-talk.mjs').then(({ createStandTalk }) => createStandTalk({ maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
+const loadStandTalk = () => Promise.all([import('./odin-stand-talk.mjs'), import('./service-rotation.mjs'), import('./valkyrie-film.mjs')]).then(([{ createStandTalk }, { taipeiWeekday }, { valkyrieDuty }]) => createStandTalk({ turns: () => { const d = taipeiWeekday(); return [valkyrieDuty.peek().id, `sin-${d}`, d % 2 ? 'dark' : 'red']; }, maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people, looks: () => fetch('/ro/data/look-faces.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))) })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
 const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
@@ -1512,13 +1512,33 @@ function loadOdinExplore() {
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
+// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）和網址 ?weatherart=1 都要；缺一個就什麼都不載。
+let odinWeather = null, odinWeatherLoad = null;
+const weatherWanted = () => chatCapabilities?.weather?.on === true && /[?&]weatherart=1(&|$)/.test(location.search);
+function applyWeather() {
+  if (!weatherWanted()) { odinWeather?.set(false); return; }
+  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage }); });
+  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted()); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
+}
+function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
+const weatherPage = {
+  state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
+  stage: () => loadOdinRblStage(), pan: (dx, dy) => worldMapZoom?.pan(dx, dy),
+  town: async (to, scene) => { if (await weatherBridge()) selectTownWorldMap(to.map, scene); },
+  // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等
+  back: async map => { if (!await weatherBridge()) return; await selectWorldMap(map, { from: $('#openWorldMap'), resume: true }); if (!$('#worldMapConfirm').classList.contains('hidden')) $('#worldMapConfirmSubmit').click(); else showWorldMapNotice('現在回不去那張地圖，請從這裡選'); },
+};
+async function weatherBridge() { // 彩虹橋沒開就先開（資格、冷卻都是它載的那一份）
+  if ($('#worldMapOverlay').classList.contains('hidden')) await openWorldMap();
+  return worldMapTravelPresentation?.state === 'MAP_PORTAL_OPEN';
+}
 let odinMinimap = null, odinMinimapLoad = null;
 function loadOdinMinimap() {
   odinMinimapLoad ??= import('./odin-minimap.mjs').then(({ createOdinMinimap }) => {
     odinMinimap = createOdinMinimap({ win: $('#log')?.closest('.combat-window'), storage: globalThis.localStorage,
       image: name => ensureOriginalMinimapManager()?.load(name).then(record => record?.image ?? null) ?? null });
   }).catch(error => { odinMinimapLoad = null; console.warn('Odin minimap unavailable', error); });
-  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); });
+  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); if (odinWeather) showWeatherInEye(); });
 }
 function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
@@ -2069,7 +2089,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (data.capabilities) {
           // The in-flight HTTP read now carries an older capability snapshot; mark it by counting the push (globalThis keeps loadSocialOnce free of extra top-level names).
           globalThis.socialCapabilityPushes = (globalThis.socialCapabilityPushes ?? 0) + 1;
-          chatCapabilities = data.capabilities; applyChatReadiness(true, null, true);
+          chatCapabilities = data.capabilities; applyWeather(); applyChatReadiness(true, null, true);
         }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
@@ -2344,7 +2364,7 @@ function showWorldMapDetail() {
   $('#worldMapOverlay .world-map-destinations').inert = true;
   $('#worldMapDetail').querySelector('button')?.focus();
 }
-async function selectWorldMap(mapId, { from = null } = {}) {
+async function selectWorldMap(mapId, { from = null, resume = false } = {}) {
   // `from`: the 前往 key of a list row. It goes straight to the confirm step and the page of the map stays closed.
   const summary = farmMapAvailabilityData?.worldMap?.maps?.[mapId];
   if (!summary || !farmMapAvailabilityData?.maps?.some((row) =>
@@ -2453,7 +2473,7 @@ async function selectWorldMap(mapId, { from = null } = {}) {
     submit.focus();
   };
   if (from) {
-    if (farmSelectionAvailable && buttonState === 'AVAILABLE') ask();
+    if (farmSelectionAvailable && (buttonState === 'AVAILABLE' || resume && buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN')) ask();
     return;
   }
   apply.onclick = ask;
@@ -2758,6 +2778,7 @@ function syncMapInfoToLive(live) {
 const pushedStateWaiters = new Set();
 let worldMapTravelLifetime = new AbortController();
 function settlePushedStateWaiters() {
+  globalThis.roWeather?.state();
   for (const waiter of [...pushedStateWaiters]) waiter();
 }
 function pushedPlayerView() {
@@ -2877,11 +2898,12 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
 
 function showWorldMapArrival(name) { StateDelta.toast(`已抵達 ${name}`); }
 
-function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）
+function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）；{ event }＝飛到氣象現場（odin-weather-live.mjs），同一條路，只換說明和落點
+  const scene = visit?.event ? visit : null;
   clearInterval(worldMapCooldownTimer);
   // 觀賞區（kind 'view'）和同名的狩獵圖同一個地圖名：到了沒有看 Native 的 explore.viewSpot
   const spot = (rows) => rows?.find((row) => row.map === mapId), town = (visit ? spot(farmMapAvailabilityData?.viewSpots) : null) ?? spot(farmMapAvailabilityData?.towns);
-  if (!town) return;
+  if (!town) { if (scene) showWorldMapNotice('彩虹橋到不了這個地方'); return; }
   const view = town.kind === 'view';
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
@@ -2910,6 +2932,7 @@ function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」�
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
   submit.textContent = view ? '去看看' : '前往城鎮';
+  if (scene) { $('#worldMapConfirmTitle').textContent = scene.title; $('#worldMapConfirmCost').textContent = scene.note; submit.textContent = scene.submit; }
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');
@@ -2928,7 +2951,7 @@ function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」�
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(view && {view: true})}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(view && {view: true}), ...(scene && {weatherEvent: scene.event})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
@@ -2952,6 +2975,7 @@ function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」�
       const arrival = result.arrival ?? await arrivalPromise;
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
+      scene?.arrived();
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || town.name || arrival.player.currentMap);
     } catch (error) {
