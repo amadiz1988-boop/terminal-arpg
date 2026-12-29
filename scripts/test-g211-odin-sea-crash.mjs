@@ -97,3 +97,7 @@ test('著色器：字串沒有漏字、和海面同一份參數、一支不超�
   const plain = seaCode({ surf: 0, rain: 1, gale: 1 }), hero = seaCode({ surf: 0, rain: 1, gale: 1, hero: 1 }), lay = layCode(hero, AT, COUNT); assert.equal(lay[0], hero[0], '貼上去那一次：頂點完全同一支，位置和深度才會一樣'); assert.ok(lay[1].includes(`U[${COUNT}]`) && lay[1].includes(`U[${AT.uRect / 4}].zw`) && lay[1].length < 700); assert.ok(hero[0].includes('heroWave') && !/#define HERO 1/.test(plain[0])); assert.ok(!/undefined|NaN/.test(hero[0] + hero[1]));
   assert.equal(crashCount(2, { n: 5, m: 3 }, 0), 4 * 48); assert.ok(crashCount(2, { n: 0, m: 0 }, 0) <= 0, '沒有水花＝不畫'); assert.equal(crashCount(3, { n: 5, m: 3 }, 0.5), 0); assert.ok(crashCount(3, { n: 5, m: 3 }, 6) > 0); assert.equal(crashCount(4, { n: 5, m: 3 }, 0), 18);
 });
+test('浪頂的霧帶：上緣、下緣都淡到沒有（下緣離水面再高也不會露出一條直線），浪頂那裡最濃；從上往下看不畫', () => {
+  const js = /a = (0\.70 \* vT\.w .+? \* uHow\.w); color/.exec(crashCode(stormTop())[1])[1], haze = new Function('y', 'gap', 'look', `const { min, max } = Math, vT = { y, w: 1 }, vP = { w: gap }, D = 20, E = { y: look * 20 }, uHow = { w: 1 }, n = 0.6, smoothstep = (a, b, x) => { const t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }; return ${js};`);
+  for (const gap of [0, 1.4, 6]) { assert.equal(haze(0, gap, 0), 0); assert.equal(haze(1, gap, 0), 0); } assert.ok(haze(0.42, 3, 0) > 0.4 && haze(0.05, 6, 0) < 0.05); assert.equal(haze(0.42, 3, 0.77), 0);
+});

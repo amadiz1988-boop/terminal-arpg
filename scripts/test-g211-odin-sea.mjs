@@ -119,6 +119,10 @@ test('圖外：岸線出了地圖就慢慢化進天空低處的顏色，陸地�
     for (let off = 0; off <= 16; off += 0.5) { assert.equal(keep(0, off), 1, '圖邊這一格接得起來'); if (off) assert.ok(keep(0.2, off) > keep(0.2, off - 0.5) || keep(0.2, off) === 1); } assert.equal(keep(0.0625, 0), 0); assert.ok(keep(0.2, 4) < 0.1, '白沫那幾格幾乎看不到'); assert.equal(keep(3, 16), 1, '外海照舊');
   }
 });
+test('拍牆的碎沫只染它自己那一份：只有碎沫時整個是它的顏色；大浪一面都是白沫時，一點點碎沫不會把整面染青、也沒有硬邊', () => {
+  const js = /lin = mix\(lin, (\(lapF > 1e-3 .+ : vFoam\))/.exec(seaCode({ rain: 1, gale: 1 })[1])[1], red = new Function('lapF', 'foam', 'lapT', 'su', `const { min, max } = Math, vFoam = 0.6, vec3 = r => r, mix = (a, b, t) => a + (b - a) * t, smoothstep = (a, b, x) => { const t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }; return ${js};`);
+  assert.ok(Math.abs(red(0.4, 0.4, -0.9, 0.5) - 0.86 * 0.3) < 1e-9, '背光的碎沫是青的'); assert.ok(red(0.02, 0.9, -0.9, 0.5) > 0.585); assert.equal(red(0, 0.9, -0.9, 0.5), 0.6); assert.ok(red(0.0009, 0.9, -0.9, 0.5) - red(0.0011, 0.9, -0.9, 0.5) < 1e-3);
+});
 test('著色器：手機一支最多 16 張圖；船接得上模型（有沒有光影包都行）；組出來的字串沒有漏字；水底、沙灘的位置和地面同一條式子', async () => {
   const [gVs, mVs, mFs] = await Promise.all([vendor('Map/Ground.vs.raw.js'), vendor(...model('vs')), vendor(...model('fs'))]), models = { vs: G.injectModelsVs(mVs), fs: G.injectModels(mFs) };
   for (const S of [models, worldModels(models)]) { const v = injectBoats(S.vs, -8.6); assert.ok(v); assert.ok(v.includes('uniform vec4 uG211Boat[16]')); assert.ok(!/undefined|NaN/.test(v)); } assert.equal(injectBoats('unknown', 0), null);
@@ -299,6 +303,15 @@ test('氣象事件「夜光海」：夜裡才亮、慢慢亮慢慢暗、走了�
   const g = game(), sea = { ms: 0, swell: 0, glow: 1, rogue: null }, night = (dark, glow) => ({ ...CLEAR, weather: { ...CLEAR.weather, ...(glow && { sea }) }, tod: { night: dark } }), lit = () => [...g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2].slice(AT.uGlow, AT.uGlow + 4)]; g.enter(); await ready(g); const held = g.kinds(); assert.deepEqual(lit(), [0, 0, 0, 0], '沒有事件');
   g.set.env = night(0, true); for (let i = 0; i < 200; i++) g.frame(33); assert.deepEqual(lit(), [0, 0, 0, 0], '白天不亮'); g.set.env = night(1, true); let last = 0; for (let i = 0; i < 700; i++) { g.frame(33); const k = lit()[3]; assert.ok(k >= last && k - last < 0.02, `${last} → ${k}`); last = k; } assert.ok(last > 0.99); assert.ok(lit()[2] > 3 * lit()[1] && lit()[1] > 5 * lit()[0], '藍的');
   assert.deepEqual([g.draws().length, g.urls.length, g.kinds()], [1, 3, held], '和平常的海一模一樣，只多一個數'); g.set.env = night(1, false); for (let i = 0; i < 800; i++) { g.frame(33); assert.ok(last - lit()[3] < 0.02); last = lit()[3]; } assert.deepEqual(lit(), [0, 0, 0, 0]);
+});
+test('夜光海：主角走過淺水那裡亮一下（站著不動、瞬移、沒有事件都不亮；碼頭的圖踩不到水、不記）；雲遮住月亮的夜裡亮三成', async () => {
+  const sea = { ms: 0, swell: 0, glow: 1, rogue: null }, dark = { ...CLEAR, weather: { ...CLEAR.weather, sea }, tod: { night: 1 } };
+  for (const [map, steps] of [['cmd_fild04', 3], ['alberta', 0]]) {
+    let at = [120.5, 96.5]; const g = game(map, { me: () => at }), U = () => g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2], trod = () => Array.from({ length: 8 }, (_, i) => [...U().slice(AT.uTrod + i * 4, AT.uTrod + i * 4 + 4)]).filter(v => v[3] > 0); g.enter(); await ready(g);
+    at = [122.5, 96.5]; g.frame(33); assert.deepEqual(trod(), [], '沒有事件'); g.set.env = dark; for (let i = 0; i < 500; i++) g.frame(33); assert.deepEqual(trod(), [], '站著不動'); const clear = U()[AT.uGlow + 3];
+    for (let i = 0; i < 27; i++) { at = [122.5 + i * 0.17, 96.5]; g.frame(33); } assert.equal(trod().length, steps, map); if (steps) { near(trod()[1][0] - trod()[0][0], 1.2, 0.2, '隔幾格'); assert.ok(trod()[1][2] > trod()[0][2], '各記各的時刻'); } at = [60, 60]; g.frame(33); assert.equal(trod().length, steps, '瞬移');
+    setSkyLook({ ...DEFAULT_LOOK, cover: 1, night: 1 }); try { for (let i = 0; i < 700; i++) g.frame(33); near(U()[AT.uGlow + 3] / clear, 1.3, 0.02, '月光弱'); } finally { setSkyLook({ ...DEFAULT_LOOK }); } g.sea.leave();
+  }
 });
 test('氣象事件「颱風天大浪」：網址什麼都沒寫也會起第二批的大浪；瘋狗浪照排程那一刻撞上、只來一道、從更遠來、前面的波谷更深；事件走了不再來', async () => {
   const g = game('alberta', { packs: PIER, floor: 4.6 - 8.6, me: () => [138.5, 80.5], quiet: () => ({}) }), sea = rogue => ({ ...STORM, weather: { ...STORM.weather, sea: { ms: 5000, swell: 1, glow: 0, rogue } } }); g.enter(); await ready(g); assert.equal(g.urls.length, 3); g.set.env = sea(null); for (let i = 0; i < 400; i++) g.frame(1000); await until(() => g.frame().gale === 2); for (let i = 0; i < 100; i++) g.frame(33); let d = g.sea.diagnostics(); assert.ok(d.S > 0.95, `${d.S}`); assert.deepEqual([g.urls.length, d.gale], [4, 2]);
