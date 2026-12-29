@@ -3,6 +3,7 @@
 // --test-concurrency=2 stage in scripts/notify-suite.json into two bins.
 //   node scripts/gen-notify-stage-durations.mjs --write [--runs id,id] [--cache dir] [--evidence file]
 //   node scripts/gen-notify-stage-durations.mjs --check
+//   node scripts/gen-notify-stage-durations.mjs --resplit   (after adding a test by hand or merging two lists: put every file in its bin and order; offline)
 // --check (the default) only validates the committed files. It does not call GitHub.
 // Stage durations are NOTIFY-STAGE wall deltas. These runners do not print a ✔ path line per
 // file; a file's seconds are the sum of its own top-level ✔/✖ name (duration_ms) lines.
@@ -765,12 +766,15 @@ async function writeDurations(options) {
   return document;
 }
 
+// --resplit: the files now in the suite, split the way --check asks for. No file is added or dropped.
+const resplit = document => rebuildNotifyStages(stages, document, {parallelWallSeconds: document.parallelWallSeconds, weightOf: command => stageWeightDetail(command, weightTableOf(document.stages)).seconds}).commands;
+
 function parseArgs(argv) {
-  const options = {write: false, runs: null, cacheDir: null, evidence: null, limit: 6};
+  const options = {write: false, resplit: false, runs: null, cacheDir: null, evidence: null, limit: 6};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--write') options.write = true;
-    else if (arg === '--check') options.write = false;
+    else if (arg === '--check' || arg === '--resplit') { options.write = false; options.resplit = arg === '--resplit'; }
     else if (arg === '--runs') options.runs = argv[++index].split(',').map(item => Number(item));
     else if (arg === '--cache') options.cacheDir = resolve(argv[++index]);
     else if (arg === '--evidence') options.evidence = resolve(argv[++index]);
@@ -785,7 +789,8 @@ function parseArgs(argv) {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
 if (isMain) {
   const options = parseArgs(process.argv.slice(2));
-  const pending = options.write ? writeDurations(options) : Promise.resolve(checkDocument(readFileSync(OUT_FILE, 'utf8')));
+  if (options.resplit) writeFileSync(SUITE_FILE, `${JSON.stringify(resplit(JSON.parse(readFileSync(OUT_FILE, 'utf8'))), null, 2)}\n`);
+  const pending = options.resplit ? Promise.resolve(JSON.parse(readFileSync(OUT_FILE, 'utf8'))) : options.write ? writeDurations(options) : Promise.resolve(checkDocument(readFileSync(OUT_FILE, 'utf8')));
   pending.then(document => {
     if (!options.write) console.log(`notify durations ok runs=${document.sourceRunIds.length} stages=${Object.keys(document.stages).length}`);
   }).catch(error => {
