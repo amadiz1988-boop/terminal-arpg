@@ -633,7 +633,7 @@ const MUTANTS = {
   secondFingerTakes: [mutate(EXPLORE, 'if (looker !== null) { pinchStart(event); return; }', ''), keysAndTurn],
   keysNoBeat: [mutate(EXPLORE, 'const on = pointer !== null || keys.size > 0;', 'const on = pointer !== null;'), keysAndTurn],
   beatNeverStops: [mutate(EXPLORE, 'else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }', ''), holdAndTurn],
-  cancelIsTap: [mutate(EXPLORE, "lookEnd(type === 'pointerup')", 'lookEnd(true)'), letGo],
+  cancelIsTap: [mutate(EXPLORE, "lookEnd(type === 'pointerup' && !met)", 'lookEnd(true)'), letGo],
   intersectNotBack: [mutate(STAGE, 'Mouse.intersect = lookHeld.intersect; ', ''), turns],
   heldRetaken: [mutate(STAGE, 'lookHeld ??= { intersect: Mouse.intersect };', 'lookHeld = { intersect: Mouse.intersect };'), turns],
   endWithoutLook: [mutate(STAGE, 'if (lookHeld) { Mouse.screen', 'if (true) { Mouse.screen'), letGo],
