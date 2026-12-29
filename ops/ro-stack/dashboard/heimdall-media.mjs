@@ -36,7 +36,7 @@ export const HEIMDALL_ASSETS = Object.freeze({
 // The film's camera push runs 4.12 s to 4.95 s, then holds the face close-up to the end.
 // The backdrop cross-fades over the last part of the push, when the framing is nearly final.
 export const HEIMDALL_CLOSEUP = Object.freeze({ start: 4.72, full: 4.95 });
-export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000, hold: 20000 });
+export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 8000, playback: 12000, hold: 20000 });
 // G8L-211 bridge-hold (R4, the user's pick): the frame the film may wait on (the sword in, just lit, the pose set; before the push at 4.12 s; the same in all three endings).
 export const HEIMDALL_HOLD_AT = 3.5;
 // Mean edge luminance of the wide film at the full-body (1 s) and close-up (5.3 s) framing.
@@ -87,18 +87,34 @@ export async function wholeFilm(url, { priority = 'low', stall = HEIMDALL_TIMING
   } finally { clearTimeout(timer); }
 }
 // The element and the one film it holds. drop(): element emptied (its decoder goes too), memory given back.
+// refused(): the element answered the copy in memory with an error (iPhones did: WebKit 232076, iOS 17.4.1): this film goes once more, from its own address, as before 12/29.
 export function filmReel(video, whole = wholeFilm) {
-  let held = null;
+  let held = null, direct = false;
+  const empty = () => { video.removeAttribute('src'); video.load(); if (held !== null) URL.revokeObjectURL(held); held = null; };
   return {
-    async put(url, options) { const src = await whole(url, options); held = src; video.src = src; video.load(); },
-    drop() { if (held === null) return; video.removeAttribute('src'); video.load(); URL.revokeObjectURL(held); held = null; },
+    async put(url, options) { const src = direct ? url : await whole(url, options); if (!direct) held = src; video.src = src; video.load(); },
+    refused() { if (held === null || !video.error) return false; empty(); direct = true; return true; },
+    drop() { if (held !== null || direct) empty(); direct = false; },
+    get way() { return direct ? 'direct' : 'blob'; },
   };
 }
-// The film was asked for before it was all here: its real share, in the bridge's own bar (styles.css data-hold). null: here, or given up.
+// How the films of this page went, counts only (使用者的 iPhone 走哪一條): the crash diary's one row 'film', sent when the page is opened next.
+const filmCount = { blob: 0, direct: 0, none: 0 };
+const noteFilm = way => { filmCount[way]++; void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('film', filmCount)).catch(() => {}); };
+// One film for one trip: from memory; refused by the element, from its address; then the trip goes on without it. once() → 'ended', 'cancelled' or what the entry calls a lost film.
+export async function filmTrip(reel, once, note = noteFilm) {
+  const lost = result => result !== 'ended' && result !== 'cancelled';
+  let result = await once();
+  if (lost(result) && reel.refused()) result = await once();
+  if (result !== 'cancelled') note(lost(result) ? 'none' : reel.way);
+  return result;
+}
+// The film was asked for before it was all here: its real share, in the bridge's own bar (styles.css data-hold). undefined: nothing left to count, it is being
+// opened. null: here, or given up.
 export function paintFilmShare(box, status, name, share) {
-  if (share === null) { delete box.dataset.hold; status.classList.add('hidden'); return; }
-  box.dataset.hold = ''; box.style.setProperty('--travel-load', String(share / 100));
-  status.textContent = `正在前往${name}　${share}%`; status.classList.remove('hidden');
+  if (typeof share === 'number') { box.dataset.hold = ''; box.style.setProperty('--travel-load', String(share / 100)); } else delete box.dataset.hold;
+  if (share === null) { status.classList.add('hidden'); return; }
+  status.textContent = `正在前往${name}${share === undefined ? '' : `　${share}%`}`; status.classList.remove('hidden');
 }
 
 // Follows the film's own light: samples the outer film columns every frame and
@@ -185,7 +201,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
   const skip = skipButton ? createFilmSkip({ button: skipButton, pending: () => (heldBy && !heldBy.ready() ? 1 : 0), onSkip: () => endFilm?.() }) : null;
   video.addEventListener('timeupdate', () => skip?.check());
   function preload(priority = 'low') {
-    if (state === 'FAILED' && priority === 'high') promise = undefined; // the player asks for a film that failed: one more try
+    if (state === 'FAILED' && priority === 'high') { reel.refused(); promise = undefined; } // the player asks for a film that failed: one more try
     if (promise) return promise;
     state = 'LOADING'; gone = false; share = 0; emit();
     if (!drawn) { ending = pickHeimdallEnding(random, ending); drawn = true; } // a film let go unplayed is the one loaded again
@@ -213,6 +229,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       video.preload = 'auto'; video.loop = false;
       reel.put((layout === 'wide' ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url,
         { priority, stall: timing.load, onShare: n => { share = n; shareSeen?.(); } }).then(() => {
+        share = undefined; shareSeen?.();
         video.addEventListener('canplay', ready);
         video.addEventListener('error', failed);
         loadTimer = setTimeout(failed, timing.load);
@@ -249,7 +266,8 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
   }
   // hold: { ready(), paint(on) } - at HEIMDALL_HOLD_AT the film pauses until ready() (at most timing.hold), paint(true) each frame meanwhile;
   // ready before that frame, it plays straight through and paint is never called.
-  async function play(destination, hold = null) {
+  const play = (destination, hold = null) => filmTrip(reel, () => playOnce(destination, hold));
+  async function playOnce(destination, hold) {
     const ticket = ++generation; accepted = true;
     reveal(); video.classList.add('hidden'); status.classList.add('hidden');
     overlay.dataset.presentation = 'loading';

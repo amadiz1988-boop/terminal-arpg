@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHeimdallMedia, wholeFilm, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP,
+import { normalizeHuntDiag } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
+import { createHeimdallMedia, wholeFilm, filmReel, filmTrip, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP, HEIMDALL_TIMING,
   pickHeimdallEnding, closeupMix, createBackdropSync, prefetchHeimdallFilms, createFilmSkip, filmSkipReady } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 const videoUrls = Object.values(HEIMDALL_ASSETS.videos).map(v => v.url);
 const tick = ms => new Promise(r => setTimeout(r,ms));
 class Element extends EventTarget {
   dataset = {}; attrs = {}; textContent = ''; classes = new Set();
-  classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c)};
+  classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c),toggle:(c,on)=>{if(on)this.classes.add(c);else this.classes.delete(c);}};
   style = {vars: {}, setProperty: (k,v)=>{this.style.vars[k]=v;}};
   setAttribute(k,v){this.attrs[k]=v;} removeAttribute(k){delete this[k];}
 }
@@ -93,7 +94,8 @@ test('pressed before the film is here: its real share on screen, then it plays; 
   const p=f.media.play({name:'吉芬'});share(12);await tick(25);
   assert.equal(f.status.textContent,'正在前往吉芬　12%');assert.equal(f.overlay.dataset.hold,'');assert.equal(f.overlay.style.vars['--travel-load'],'0.12');
   share(58);assert.equal(f.status.textContent,'正在前往吉芬　58%');assert.equal(f.plays(),0);assert.equal(f.overlay.dataset.presentation,'loading');
-  here();await tick(1);assert.equal(f.plays(),1);assert.equal(f.overlay.dataset.presentation,'playing');assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.classList.contains('hidden'),true);
+  f.video.readyState=0;here();await tick(1);assert.equal(f.status.textContent,'正在前往吉芬','all here, being opened: no share stands still');assert.equal(f.overlay.dataset.hold,undefined);
+  f.video.dispatchEvent(new Event('canplay'));await tick(1);assert.equal(f.plays(),1);assert.equal(f.overlay.dataset.presentation,'playing');assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.classList.contains('hidden'),true);
   f.video.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');f.media.stop();
   const q=f.media.play({name:'吉芬'});await tick(25);f.media.stop();here();assert.equal(await q,'cancelled');assert.equal(f.overlay.dataset.hold,undefined,'left while it was coming: no bar stays');f.media.dispose();
   const g=fixture({ready:false});await g.media.play({name:'吉芬'});assert.equal(g.overlay.dataset.presentation,'waiting');assert.equal(g.plays(),0);
@@ -173,4 +175,32 @@ test('travel film held for the destination map: no skip until that map is loaded
   frames.shift()();assert.equal(button.hidden,true);
   loaded=true;frames.shift()?.();assert.equal(button.hidden,false,'map loaded');
   button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');f.media.dispose();
+});
+
+// 中控 12/29 A: a download that stops cannot hold the trip: 8 s without a byte and it goes on without the film.
+test('a film that stops coming is given up after the silence, not after its size; both entrances use 8 s',async()=>{
+  assert.equal(HEIMDALL_TIMING.load,8000);
+  const stuck=(_,{signal})=>Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(40));signal.addEventListener('abort',()=>c.error(signal.reason));}}),{headers:{'content-length':'100'}}));
+  const f=fixture({whole:(url,options)=>wholeFilm(url,{...options,fetchImpl:stuck})}),at=performance.now();
+  const p=f.media.play({name:'吉芬'});await tick(25);assert.equal(f.status.textContent,'正在前往吉芬　40%');
+  assert.equal(await p,'fallback');assert.ok(performance.now()-at<1000);assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.textContent,'正在前往吉芬','no share is left standing');assert.equal(f.plays(),0);f.media.dispose();
+});
+// 中控 12/29 B: an iPhone that refuses the copy in memory gets the film from its address, once; then the trip goes on.
+test('refused by the element: once more from its own address, never a third time; what is counted is only how it went',async()=>{
+  const {url}=HEIMDALL_ASSETS.videos.stern,run=async(bad,when)=>{
+    const f=fixture({random:()=>0,ready:when==='play',whole:async()=>'blob:a'}),v=f.video,srcs=[];let error=null;Object.defineProperty(v,'error',{get:()=>error});
+    const lose=()=>{error={code:4};v.dispatchEvent(new Event('error'));};
+    v.load=()=>{error=null;if(!v.src)return;srcs.push(v.src);if(when==='load')setTimeout(()=>{if(bad(v.src))lose();else v.dispatchEvent(new Event('canplay'));},1);};
+    v.play=()=>{if(bad(v.src)){lose();return Promise.reject(Error('NotSupportedError'));}setTimeout(()=>v.dispatchEvent(new Event('ended')),1);return Promise.resolve();};
+    const result=await f.media.play({name:'吉芬'});f.media.stop();f.media.dispose();return [result,srcs];
+  };
+  for(const when of ['load','play']){
+    assert.deepEqual(await run(()=>false,when),['ended',['blob:a']],when);
+    const [ended,two]=await run(src=>src.startsWith('blob:'),when);assert.deepEqual([ended,two],['ended',['blob:a',url]],when);
+    assert.deepEqual(await run(()=>true,when),['fallback',['blob:a',url]],when);
+  }
+  const counted=[],trip=async(results,error=null)=>{const v=Object.assign(new Element(),{error,load(){}}),reel=filmReel(v,async()=>'blob:a');await reel.put('/a');await filmTrip(reel,async()=>results.shift(),way=>counted.push(way));};
+  await trip(['ended']);await trip(['failed','ended'],{code:4});await trip(['failed','failed'],{code:4});await trip(['failed']);await trip(['cancelled']);
+  assert.deepEqual(counted,['blob','direct','none','none']);
+  assert.deepEqual(normalizeHuntDiag({actionId:'immersive_hunt_diag',timestamp:1,rows:[{kind:'film',t:1,blob:3,direct:1,none:0,charName:'x'}]}).rows,[{kind:'film',t:1,blob:3,direct:1,none:0}]);
 });

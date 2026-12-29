@@ -432,6 +432,15 @@ test('media play is single-flight and ignores a premature ended event',async()=>
   v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
   v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
+// 中控 12/29 B: see test-heimdall-media.mjs — the service film takes the same way.
+test('a service film the element refuses from memory is played once from its own address; refused there too, the page opens without it',async()=>{
+  for(const both of [false,true]){
+    const v=new Video(),srcs=[],m=createServiceMedia(v,{whole:async()=>'blob:a',getAudio:()=>({muted:false,volume:1}),timing:{load:50,playback:50}});
+    v.load=()=>{v.error=null;if(v.src)srcs.push(v.src);};
+    v.play=()=>{if(both||v.src.startsWith('blob:')){v.error={code:4};return Promise.reject(Error('NotSupportedError'));}setTimeout(()=>v.dispatchEvent(new Event('ended')),1);return Promise.resolve();};
+    assert.equal(await m.play(),both?'failed':'ended');assert.equal(srcs.length,2);assert.equal(srcs[0],'blob:a');assert.ok(MUSK_FILMS.includes(srcs[1]));assert.equal(v.src,undefined);m.dispose();
+  }
+});
 test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
   const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
   const first=m.play();await flush();assert.equal(v.loads,1);v.dispatchEvent(new Event('error'));
