@@ -14,7 +14,7 @@ test('regions preserve source-supported grouping',()=>{ // where the pins stand:
  const cell=model.cells.find(c=>c.family==='izlude');
  assert.ok(cell.mapIds.includes('iz_dun00'));assert.ok(cell.mapIds.includes('izlude'));
  assert.equal(model.unmapped.length,0);
- const maps=model.cells.flatMap(c=>c.mapIds);assert.equal(new Set(maps).size,349);
+ const maps=model.cells.flatMap(c=>c.mapIds);assert.equal(new Set(maps).size,355);
  assert.ok(!maps.some(core.hidden));assert.equal(Object.keys(config.parents).length,58);
 });
 test('server projection may prune parent maps; denied maps are never restored',()=>{

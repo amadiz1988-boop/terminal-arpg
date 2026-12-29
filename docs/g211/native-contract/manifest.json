@@ -1,15 +1,15 @@
 {
  "_comment": "Pinned copies of Native tools/pa-command-contract/*.json and conf/persistent_agent_commands.json. Written by scripts/g211-tt/sync-native-contract.mjs; never edit by hand.",
- "nativeSha": "54bfd6a8a1703b1beea6945ffc747fd77c46fad8",
+ "nativeSha": "17a380861d42c91eec9b96e7001049572cd0cfa1",
  "files": {
-  "command-actions.json": "821a2d9a3edb5784b213ad96623d89b9e35c191cdc1337646980e29c44329b63",
+  "command-actions.json": "35c8d14648d07fb6a08820d98b9ada7fc150acfc44e5d475b3a7617eb042b6b5",
   "notify-events.json": "cf81c09506d97592353f9fbb0f1de7c5b5e78fa694de81c00b2b8f2642971fb6",
-  "notify-fields.json": "1bc364b41d9ae19cf5b45df3b131b27e378d289283367ef0ebd6465000f2c7bb",
+  "notify-fields.json": "06483d6243db38dd4171bbf878a4151de3fff47836ec7b47882076be7935affb",
   "persistent_agent_commands.json": "6287d8c0f8133b7a3cf836953dab21c223a1ff22e01d71f765f08775d9e3ef03",
-  "reason-codes.json": "7aac7be4b93edd8bc0a3e6f64bf8574e127c34a2136f757dccb819ba59a45c3e",
+  "reason-codes.json": "9d923a1dcb6f087683fc0365392ba7e6ce43a9b94dc46e4ffc9d0891091b7417",
   "reject-sites.json": "c9183de9a6cd25857a48c67cac2046ac6b8e4510b616dec793001d8641e79ab2",
-  "result-sites.json": "18b756b471e68b412c36e54336f5ef50fd315f4a71443536a8972da1937cca84",
-  "standby-reasons.json": "99123d2379ea6820740901b893f0e1c7ee90677704caaee5cf74802fea3147d0"
+  "result-sites.json": "768a97241caf2ccf457b7351ab4b32bde8dbf7c827f197df9c11240305ae30d6",
+  "standby-reasons.json": "e63373d6e2b1016c7daa79e595bd31629b0f27f0c20895e25664b2212fa5cad3"
  },
  "pending": []
 }
