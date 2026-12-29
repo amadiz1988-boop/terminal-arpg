@@ -30,7 +30,7 @@ export function createWaves(came) {
   return set;
 }
 // 一道單獨的寬緩長浪（船在外海遇到的那一道）：[方向x÷寬, 方向z÷寬, 浪頂走到哪÷寬, 多高]。dir 往哪走（單位長）、wide 從浪頂往兩側幾格降到 42%，再過去慢慢接回平常的海面、crest 浪頂在這個方向上走到第幾格。多高＝0（平常）：這一段完全不算
-export const longWave = (dir, wide, crest, high) => [dir[0] / wide, dir[1] / wide, crest / wide, high];
+export const longWave = (dir, wide, crest, high, to = []) => { to[0] = dir[0] / wide; to[1] = dir[1] / wide; to[2] = crest / wide; to[3] = high; return to; }; // to：每格重用同一個陣列
 export function heightAt(set, x, z) { // 長浪在這一點多高（還沒乘迎浪幾成）
   const px = x + 4 * Math.sin(z * 0.031 + 1.3), pz = z + 4 * Math.sin(x * 0.027 + 0.4), { sharp, lean, base } = SHAPE; let h = 0; // 浪頭不是一條直線
   for (const { w, g } of set) { if (w[3] < 0.001) continue; const q = px * w[0] + pz * w[1] - w[2], m = 0.62 + 0.38 * Math.cos(px * g[0] + pz * g[1] - g[2]); h += w[3] * m * (Math.exp(sharp * (Math.cos(q + lean * (1 - Math.cos(q))) - 1)) - base) / (1 - base); }
