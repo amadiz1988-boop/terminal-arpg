@@ -1,11 +1,17 @@
 // 櫻吹雪、落葉互動測試頁（?kind=leaves 換成落葉）。假人自己走：有人停著、有人繞圈、有人一排衝過葉堆；風、積花、踢葉都是真的模組。
 import { installDrift } from '../../ops/ro-stack/dashboard/odin-gfx-drift.mjs';
 import { bigAt, createDrift, gustsOf, pilesOf, shakeOf, windAt } from '../../ops/ro-stack/dashboard/odin-weather-drift.mjs';
+import { createFoliage } from '../../ops/ro-stack/dashboard/odin-gfx-foliage.mjs';
 import { WebGL, gl, glState, start } from './lab.mjs';
+// 真照片圖集是私有的：測試頁用同樣排法的色塊代替（看位置與數量，不看長相）
+function sheet() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), cells = [...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.05 + i % 5 * 0.022]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029]];
+  cells.forEach(([u, v, w], i) => { x.fillStyle = i < 24 ? ['#c8642d', '#d99a2b', '#8a4a22'][i % 3] : '#f3d9e2'; x.beginPath(); x.ellipse(u + w / 2, v + w / 2, w * 0.3, w * 0.42, 0.5, 0, 7); x.fill(); }); return { bytes: new Uint8Array(x.getImageData(0, 0, 1024, 512).data.buffer), data: { cells }, sheets: { 'leaf-petal': { w: 1024, h: 512, n: 1, levels: 1, block: 0, ch: 4, at: 0 } } };
+}
 const MIN = 60e3, T0 = 1.8e12, leaves = new URLSearchParams(location.search).get('kind') === 'leaves', HOUSES = [[84, 109, 13, 10, 7], [100, 111, 14, 11, 8], [78, 92, 9, 13, 7], [116, 94, 11, 15, 8], [117, 76, 12, 14, 7], [80, 72, 10, 14, 8], [94, 66, 15, 10, 7]];
 const inside = (x, y) => HOUSES.some(([a, b, w, d]) => x >= a - 0.5 && x <= a + w + 0.5 && y >= b - 0.5 && y <= b + d + 0.5), TREES = [[93, 104], [107, 105], [90, 88], [113, 90], [98, 82]];
 const event = { id: leaves ? 'w-lab-1' : 'w-lab-2', kind: leaves ? 'leaves' : 'petals', view: { x: 101, y: 97 }, phases: { announce: T0 - 40 * MIN, warn: T0 - 15 * MIN, peak: T0, fade: T0 + 15 * MIN, clear: T0 + 23 * MIN } };
-const gusts = gustsOf(event), piles = leaves ? pilesOf(event, { open: (x, y) => !inside(x, y) && !TREES.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5) }) : [], heap = piles.find(p => Math.hypot(p.x - 101, p.y - 97) < 9) ?? { x: 101, y: 97 }, C = [heap.x + 0.5, heap.y + 0.5], tool = installDrift({ gl, glState, WebGL });
+const gusts = gustsOf(event), piles = leaves ? pilesOf(event, { open: (x, y) => !inside(x, y) && !TREES.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5) }) : [], heap = piles.find(p => Math.hypot(p.x - 101, p.y - 97) < 9) ?? { x: 101, y: 97 }, C = [heap.x + 0.5, heap.y + 0.5], tool = installDrift({ gl, glState, WebGL, foliage: createFoliage({ gl, glState, load: async () => sheet() }) });
 let memory = createDrift({ kind: event.kind, piles }), run = null;
 const PINK = [0.93, 0.66, 0.75], RED = [0.72, 0.34, 0.16], tree = leaves ? RED : PINK;
 start({

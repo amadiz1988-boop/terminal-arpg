@@ -13,7 +13,7 @@ export const FOLIAGE_GLSL = [
   'int leafPick(float r, bool leaf, bool low) { if (leaf) { if (!low) return LEAF_AIR[int(r * 12.99)]; int i = r < 0.03 ? 4 : int((r - 0.03) * 23.7); return r < 0.03 || i < 4 ? i : i + 1; }',
   '  if (!low) return r > 0.98 ? 35 : 24 + int(r * 7.14); return r < 0.03 ? 32 : r < 0.08 ? 33 : r < 0.105 ? 34 : r < 0.13 ? 35 : 24 + int((r - 0.13) * 9.19); }',
   'float leafHalf(int i, float r) { return i < 24 ? uCell[i].w * 1.5 * (0.85 + 0.3 * r) : (0.077 + 0.032 * r) * (i > 33 ? 2.0 : 1.0); } // 葉子：照片量到的真實大小 ×1.5；花瓣：使用者 12/10 定的大小不變（舊的畫法只占七成寬）',
-  'vec3 leafTone(float r) { return vec3(0.9 + 0.16 * r, 0.88 + 0.16 * r, 0.84 + 0.18 * r); }',
+  'vec3 leafTone(float r) { return vec3(0.88 + 0.16 * r); } // 只有明暗差一點，顏色一律照照片、不染',
 ].join(NL);
 // 片段：z 是這一片自己的 -1～1，px 是一個像素跨過多少 z。最小兩級的格邊有很淡的殘留：透明度 0.2 以下壓掉，遠處才不會有淡框
 export const FOLIAGE_FS = 'uniform sampler2D uLeaf; vec4 leafAt(vec4 cell, vec2 z, float px) { if (max(abs(z.x), abs(z.y)) > 1.0) return vec4(0.0); vec4 c = textureLod(uLeaf, cell.xy + (z * 0.5 + 0.5) * vec2(cell.z, cell.z * 2.0), log2(max(px * 0.5 * cell.z * 1024.0, 1.0)) - 0.4); c.a = clamp((c.a - 0.2) * 1.25, 0.0, 1.0); return c; }';
