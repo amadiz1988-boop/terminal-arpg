@@ -3,9 +3,9 @@
 // untouched (only import strings differ), (3) in a real browser the module graph loads, Legacy registers its 134 packet hooks and nothing throws.
 // CI has no client assets, so this smoke never enters a map (that is B3). Every wait is a condition with an upper bound.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { EXPECTED, FIXTURE, HAND, HAND_STUBS, OUT, ROOTS, generate, run } from './gen-rbl-vendor.mjs';
@@ -76,25 +76,38 @@ void test('every import in the vendor tree resolves to a vendored file (no vite 
   assert.deepEqual(bad.slice(0, 10), []);
 });
 
-// D31 (control 11/29): the dashboard's browser modules (ops/ro-stack/dashboard/) may import the vendor tree; node modules still may not,
-// including the server-only modules that live in that folder (tests/ops/dashboard-file-inventory.json kind 伺服器專用).
-void test('the vendor tree is browser-only: no node module imports it (import-time side effects, LESSONS 11/03 #529)', () => {
-  const skip = new Set(['scripts/gen-rbl-vendor.mjs', 'scripts/test-g211-rbl-vendor.mjs']);
+// D31 (control 11/29): the dashboard's browser modules (ops/ro-stack/dashboard/) may import the vendor tree; the server may not, neither itself nor
+// through anything it imports (a browser module, a script). Tools and tests under scripts/ load vendor files on purpose, each in its own process, so
+// they are not roots here; a script the server imports is followed. The server-only modules in dashboard/ are roots too (inventory kind 伺服器專用).
+// → [the chain of files from a server module to each vendor file it reaches]
+const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.[^'"\n]+)\1/g;
+function serverReaches(read = path => readFileSync(join(repo, path), 'utf8')) {
   const serverOnly = new Set(JSON.parse(readFileSync(join(repo, 'tests/ops/dashboard-file-inventory.json'), 'utf8'))
     .filter(entry => entry.kind === '伺服器專用').map(entry => `ops/ro-stack/dashboard/${entry.path}`));
-  const browser = path => path.startsWith('ops/ro-stack/dashboard/') && !serverOnly.has(path);
-  const roots = [join(repo, 'scripts'), join(repo, 'ops/ro-stack')];
-  const hits = [];
-  for (const root of roots) {
-    for (const rel of walk(root)) {
-      const path = `${relative(repo, join(root, rel)).replaceAll('\\', '/')}`;
-      if (!/\.m?js$/.test(path) || skip.has(path) || path.startsWith('scripts/fixtures/') || browser(path) || path.includes('node_modules/')) continue;
-      if (/\bimport\b[^;\n]*['"][^'"\n]*vendor\/rbl\//.test(readFileSync(join(root, rel), 'utf8'))) hits.push(path);
+  const roots = walk(join(repo, 'ops/ro-stack')).map(rel => `ops/ro-stack/${rel}`)
+    .filter(path => /\.m?js$/.test(path) && !/(?:^|\/)(?:node_modules|tests?|archive)\//.test(path) && (!path.startsWith('ops/ro-stack/dashboard/') || serverOnly.has(path)));
+  const from = new Map(roots.map(path => [path, null])), hits = [];
+  for (const path of from.keys()) { // a Map keeps going over what is added while it runs
+    if (path.includes('/vendor/rbl/')) { const chain = []; for (let at = path; at; at = from.get(at)) chain.unshift(at); hits.push(chain.join(' > ')); continue; }
+    for (const m of read(path).matchAll(IMPORTS)) {
+      const target = relative(repo, resolve(repo, dirname(path), m[2])).replaceAll('\\', '/');
+      if (!from.has(target) && existsSync(join(repo, target)) && statSync(join(repo, target)).isFile()) from.set(target, path);
     }
   }
-  assert.deepEqual(hits, []);
+  return { roots, hits };
+}
+void test('the vendor tree is browser-only: the server never loads it (import-time side effects, LESSONS 11/03 #529)', () => {
+  const { roots, hits } = serverReaches();
+  assert.ok(roots.length > 200 && roots.includes('ops/ro-stack/dashboard.mjs'), `nonvacuous: ${roots.length} server modules`);
+  // One file is allowed: the emote table (numbers and words), used by the emote rules the server and the page share. It imports nothing and touches nothing.
+  assert.deepEqual(hits, ['ops/ro-stack/command-gate.mjs > ops/ro-stack/dashboard/emotion-contract.mjs > ops/ro-stack/dashboard/vendor/rbl/DB/Emotions.js']);
+  assert.doesNotMatch(readFileSync(join(OUT, 'DB/Emotions.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /\bimport\b|\b(?:window|document|self|globalThis|fetch|process|setTimeout|setInterval)\b/);
+  // Caught: a direct import, and one through a browser module the server imports.
+  for (const [path, line] of [['ops/ro-stack/command-gate.mjs', "import './dashboard/vendor/rbl/Audio/SoundManager.js';"], ['ops/ro-stack/dashboard/emotion-contract.mjs', "const x = await import('./vendor/rbl/Audio/SoundManager.js');"]])
+    assert.equal(serverReaches(p => readFileSync(join(repo, p), 'utf8') + (p === path ? `\n${line}\n` : '')).hits.length, 2, path);
 });
 
+const LOADING_LIST = '/api/auction/assets/loading/loading-manifest.json';
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
 const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 try {
@@ -117,6 +130,7 @@ void test('browser smoke: the module graph loads, Legacy registers its packet ho
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url === '/') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(PAGE); return; }
     const file = join(OUT, url);
+    if (url === LOADING_LIST) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('[]'); return; } // the loading pictures' list, asked for at import (odin-rbl-env/Background.js); empty: no assets here
     if (!file.startsWith(OUT) || !/\.js$/.test(file)) { res.writeHead(404); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES['.js'] }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });

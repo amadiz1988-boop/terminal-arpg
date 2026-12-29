@@ -128,8 +128,9 @@ const LIKE = { sorry: 'thanks', fight: 'tired', work: 'tired', sleep: 'tired', h
 export const CORE = Object.freeze(NEED.filter(k => !LIKE[k]));
 export const LOCAL = Object.freeze(['hi', 'who', 'doing', 'like', 'huh']); // 本地人（人物表 town）自己至少要有這幾題，其他題用那座城共用的一份（題庫 towns）
 
-export function createBackup(file, people, roll = Math.random, warn = () => {}) {
+export function createBackup(file, people, random = Math.random, warn = () => {}) {
   if (file?.v !== 1) throw new Error('format');
+  let tape = null; const roll = () => (tape ? tape() : random()); // tape：先擲好、之後照著重播的骰子
   const recent = new Map(), pick = L => L[Math.min(L.length - 1, Math.floor(roll() * L.length))]; // 帳號:角色 → 最近講過的話，只在記憶體
   const words = new Map(); // 逐人判斷：題庫缺了誰，只有他沒有備用對話；題庫多出來的人不管。分批上人時題庫和程式不必同時換
   for (const p of people) { const mine = file.people?.[p.id], own = mine && p.town ? { ...(file.towns?.[p.town] ?? file.towns?.['*']), ...mine } : mine, miss = (p.short ? CORE : NEED).filter(k => !own?.[k]?.length); if (p.town) miss.push(...LOCAL.filter(k => !mine?.[k]?.length)); if (miss.length) warn('npc backup missing', `${p.id} ${miss.slice(0, 3).join(' ')}`); else words.set(p.id, own); }
@@ -187,5 +188,13 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
     if (SHORT.has(at) && !chat.care && !c.last && !p.only && !/[？?]|換你|你說|你想/.test(out.text)) { const more = story() ?? take(p, chat, ['joke', 'today', 'poring', 'habit', 'like'], c.account); if (more && (out.text + more.text).length <= 80) out = { ...more, text: out.text + more.text }; } // 只應一聲的時候，他自己接著講
     return c.last ? { ...out, text: out.text + pick(p.bye) } : out;
   }
-  return { reply, chips, quick, has: id => words.has(id) };
+  // 畫面上的話題鈕按下去他會說什麼：先算一次、什麼都不留下，只記住擲出的點數；真的按了就照這些點數挑，會是同一句（提前載的錄音才不會白載）
+  function ahead(p, chat, c, plain) {
+    const real = memory(chat), key = `${c.account}:${p.id}`, old = recent.get(key), rolls = []; let out;
+    chat.backup = { ...real, said: new Set(real.said), topics: new Set(real.topics), ...(real.asked && { asked: new Set(real.asked) }) }; tape = () => { rolls.push(random()); return rolls.at(-1); };
+    try { out = (plain ? reply : quick)(p, chat, c); } finally { tape = null; chat.backup = real; if (old) recent.set(key, old); else recent.delete(key); }
+    if (out) (chat.ahead ??= new Map()).set(c.msg, rolls); return out;
+  }
+  const again = fn => (p, chat, c) => { const rolls = chat.ahead?.get(c.msg); if (c.msg) chat.ahead = null; if (!rolls) return fn(p, chat, c); let i = 0; tape = () => rolls[i++] ?? random(); try { return fn(p, chat, c); } finally { tape = null; } };
+  return { reply: again(reply), chips, quick: again(quick), ahead, has: id => words.has(id) };
 }

@@ -21,9 +21,12 @@ for (const viewport of VIEWPORTS) {
   test(`${viewport.name}: per-frame canvas and DOM work does not grow`, { timeout: 60000 }, async () => {
     const counts = await frameCounts(browser, viewport);
     console.log('frameCounts', JSON.stringify(counts));
-    // 改前（origin/main 67720b324）量到的每幀值；牆面封邊是建置時烘進同一張貼圖，每幀不得增加。
-    assert.deepEqual({ drawImage: counts.drawImage, clip: counts.clip, stroke: counts.stroke, getImageData: counts.getImageData, createGradient: counts.createGradient, offsetRead: counts.offsetRead, createCanvas: counts.createCanvas },
-      { drawImage: 8, clip: 1, stroke: 0, getImageData: 0, createGradient: 29, offsetRead: 0, createCanvas: 0 });
+    // 固定要畫的東西每幀不得增加：上層貼圖平時 3 次、換色那一格 6 次（這 30 格換色 3 次＝99 次）；下層開完就不重畫（裁切 0 次）；光暈漸層 28 次。原本（67720b324）是每幀 8、1、29 次。
+    assert.deepEqual({ drawImage: Math.round(counts.drawImage * 30), clip: counts.clip, stroke: counts.stroke, getImageData: counts.getImageData, createGradient: counts.createGradient, offsetRead: counts.offsetRead, createCanvas: counts.createCanvas },
+      { drawImage: 99, clip: 0, stroke: 0, getImageData: 0, createGradient: 28, offsetRead: 0, createCanvas: 0 });
+    // 盧恩字：每個字每幀貼一次小圖；新做的小圖一幀最多 BUDGET 張。
+    assert.ok(counts.runeDraw > 0, 'nonvacuous: runes are drawn from sprites');
+    assert.equal(counts.runeBudget, 3); assert.ok(counts.runeSpriteMax <= counts.runeBudget, `rune sprites made in one frame: ${counts.runeSpriteMax}`);
   });
 }
 

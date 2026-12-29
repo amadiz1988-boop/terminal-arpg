@@ -25,7 +25,7 @@ const { default: source } = await import(`${appUrl.href}?jd1-amount-source`);
 hook.deregister();
 const ast = ts.createSourceFile('app.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const start = ast.statements.findIndex(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(ast) === 'statHoldDelay'));
-const end = ast.statements.findIndex(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(ast) === 'characterResetInfo'));
+const end = ast.statements.findIndex(n => n.getText(ast).startsWith("$('#statPlanApply').onclick =")) + 1; // the plan's last line: what follows lives in player-account.js
 assert.ok(start >= 0 && end > start);
 const classic = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']
   .map(name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8')).join('\n;\n');

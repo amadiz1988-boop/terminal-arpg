@@ -107,7 +107,7 @@ test('the bound fails on the linear scan (before) and on an index-less mutation 
 
 test('setLoot never looks up the empty-list placeholder as an item name', () => {
   const app = playerPageSource();
-  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyStageLabels'));
+  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('\n}\n', app.indexOf('function setLoot(')) + 3);
   assert.ok(body.includes('function setLoot'), 'setLoot source slice');
   const run = (source, items) => {
     const lookups = [];

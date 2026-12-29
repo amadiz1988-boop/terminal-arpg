@@ -1,23 +1,24 @@
 // G8L-211：把修正逐行還原，真瀏覽器像素判定要紅。變異只在記憶體內，不寫進產品檔。
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEWPORTS, assertNoGap, capWallWithoutCanvas, eyeScripts, indexSource, launch, logGlassDarkened, productSource, seamSource, sweep } from './lib/odin-seam-gap-browser.mjs';
+import { VIEWPORTS, assertNoGap, capWallWithoutCanvas, eyeScripts, frameCounts, glowSource, indexSource, launch, logGlassDarkened, productSource, seamSource, sweep } from './lib/odin-seam-gap-browser.mjs';
 
 const ZONE_LOOP = '    for (let i = 0; i < gw * gh; i++)\n';
 const ZONE_IF = "      if (DF[i] > -2 * q) { img.data[i * 4] = 21;";
 const RIM = '    trace(shards.filter((s) => !s.rev)); g.stroke();';
 
-// file 省略＝odin-eye.js；metric 省略＝任何判定紅都算殺（壞到開不了眼時紅的是樣本檢查）。
+// file 省略＝odin-eye.js；on 省略＝iphone-user-shot；metric 省略＝任何判定紅都算殺（壞到開不了眼時紅的是樣本檢查）。
 const MUTANTS = [
   { name: 'wall-cap-call-removed', metric: 'sliver', from: '    root.roOdinEyeSeam?.capWall(field, out, makeCanvas); // 牆面封邊在 odin-eye-seam.js', to: '' },
   { name: 'contour-zone-removed', file: 'seam', metric: 'sliver', from: '    g.drawImage(zone, 0, 0, W, H);', to: '' },
-  { name: 'edge-rim-removed', file: 'seam', metric: 'edge', from: RIM, to: '' },
+  { name: 'edge-rim-removed', file: 'seam', on: 'iphone-390', metric: 'edge', from: RIM, to: '' },
   { name: 'cap-self-stack-removed', file: 'seam', metric: 'sliver', from: '    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實', to: '' },
-  { name: 'wall-outer-ring-removed', metric: 'strip', from: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21;', to: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i] && i >= gw && i < gw * (gh - 1) && i % gw && (i + 1) % gw) { wa[i * 4] = 21;' },
-  { name: 'map-front-ahead-of-log', metric: 'glass', from: 'const front = Math.max(0, R - 0.08 * f.speed + 2);', to: 'const front = R;' },
+  { name: 'wall-outer-ring-removed', on: 'desktop-1280', metric: 'strip', from: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21;', to: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i] && i >= gw && i < gw * (gh - 1) && i % gw && (i + 1) % gw) { wa[i * 4] = 21;' },
+  { name: 'map-not-behind-the-front', metric: 'the wall', from: '      if (st.rbl && st.damage) takeMask(st.rbl);', to: '' },
+  { name: 'map-first-frame-unmasked', metric: 'glass', from: ' takeMask(c); // 第一次露出、藏過再露出', to: '' },
   // capWall 的每個判斷／比較：刪行＋改條件
   // 不列 DF[i] > 0（拿掉 2q 重疊）：實測地圖成分只升 ≤4/255，低於 MAP_SHARE，判定抓不到；REPORT 列為存活。
-  { name: 'zone-loop-line-removed', file: 'seam', from: ZONE_LOOP, to: '' },
+  { name: 'zone-loop-line-removed', file: 'seam', throws: /ReferenceError: i is not defined/, from: ZONE_LOOP, to: '' }, // 12/02 起閒置時先算好（warm）：壞掉的程式直接丟錯
   { name: 'zone-loop-stops-at-first-row', file: 'seam', metric: 'sliver', from: ZONE_LOOP, to: '    for (let i = 0; i < gw; i++)\n' },
   { name: 'zone-if-line-removed', file: 'seam', metric: 'the wall', from: ZONE_IF, to: '      { img.data[i * 4] = 21;' },
   { name: 'zone-if-inverted', file: 'seam', from: ZONE_IF, to: '      if (DF[i] < -2 * q) { img.data[i * 4] = 21;' },
@@ -47,13 +48,23 @@ test('unmutated product passes the same check', { timeout: 60000 }, async () => 
   assertNoGap(await sweep(browser, viewport, { code: source, seam }));
 });
 
+// 每幀成本（test-odin-seam-gap.mjs「per-frame…」）：發光小圖不沿用、整張每幀重做，都要紅。
+test('rune sprites made without the per-frame budget are seen by the frame counts', { timeout: 60000 }, async () => {
+  const glow = glowSource().replaceAll('\r\n', '\n'), from = '          if (budget <= 0) return false;\n', keep = '        if (s === undefined && budget <= 0 && ';
+  for (const anchor of [from, keep]) assert.equal(glow.split(anchor).length, 2, 'mutation anchor drift: ' + anchor);
+  const good = await frameCounts(browser, viewport), bad = await frameCounts(browser, viewport, { glow: glow.replace(from, '').replace(keep, '        if (false && ') });
+  assert.ok(good.runeSpriteMax <= good.runeBudget && bad.runeSpriteMax > bad.runeBudget, JSON.stringify({ good: good.runeSpriteMax, bad: bad.runeSpriteMax }));
+});
+
 for (const mutant of MUTANTS) {
   const killedBy = mutant.metric ?? 'any check';
   test(`${mutant.name} is killed by ${killedBy}`, { timeout: 60000 }, async () => {
     const text = mutant.file === 'seam' ? seam : source;
     assert.equal(text.split(mutant.from).length - 1, 1, 'mutation anchor drift: ' + mutant.name);
     const mutated = text.replace(mutant.from, () => mutant.to);
-    const rows = await sweep(browser, viewport, mutant.file === 'seam' ? { code: source, seam: mutated } : { code: mutated, seam });
+    const run = () => sweep(browser, VIEWPORTS.find(v => v.name === (mutant.on ?? viewport.name)), mutant.file === 'seam' ? { code: source, seam: mutated } : { code: mutated, seam });
+    if (mutant.throws) { await assert.rejects(run, mutant.throws); console.log(`KILLED ${mutant.name}`); return; }
+    const rows = await run();
     assert.throws(() => assertNoGap(rows), err => err.code === 'ERR_ASSERTION' && (!mutant.metric || err.message.includes(`${mutant.metric} `)), `${mutant.name} survived`);
     console.log(`KILLED ${mutant.name}`);
   });

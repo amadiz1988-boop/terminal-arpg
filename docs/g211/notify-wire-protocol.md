@@ -190,7 +190,8 @@ of the next state (HP, zeny, ...) is applied immediately.
 ### Service hint: GACHA without a snapshot (P-GACHA-PUSH)
 
 A `service` frame does not always carry a snapshot. For `serviceKind:"GACHA"` Native sends only a **hint** after it wrote a
-changed gacha snapshot (`persistent_agent_live_gacha`); the page then reads `/api/gacha` once:
+changed gacha snapshot. The content itself comes as the `svcsnap` GACHA body, which the server projects and pushes to the page
+("GACHA content" below); the page reads nothing for a hint:
 
 ```
 {"v":1,"t":"service","cid":150119,"epoch":"8f3c","serviceKind":"GACHA","rev":57,"gen":12,"ts":1792068036976[,"lost":3]}
@@ -205,8 +206,15 @@ changed gacha snapshot (`persistent_agent_live_gacha`); the page then reads `/ap
 Rules: only the keys `v,t,cid,epoch,serviceKind,rev,gen,ts,lost` are accepted; anything else (a `snapshot`, a large field, a
 non-integer) is dropped by the relay and counted in `dropped`. A hint needs a live trusted channel in the same epoch (not
 `gone`, not waiting for a full), does not consume a `seq`, is never replayed, and is written only to the viewers of `cid`
-(0 SQL). The browser receives it as `event: service`. The page reads `/api/gacha` at most once per hint, merges hints that
-arrive during a read into one follow-up read, and does not read while it is not on the World Tree.
+(0 SQL). The browser receives it as `event: service`.
+
+**GACHA content (server → page, `persistent-agent/gacha-push.mjs`).** For a character whose page has read `/api/gacha` the server sends
+`{"type":"service","serviceKind":"GACHA","snapshot":<the /api/gacha answer>}` after every `svcsnap` GACHA, built by the same
+`readGachaEntry` from the pushed body (0 SQL), and again on the first full of a re-opened stream while that full confirms the content in
+hand. When no usable content is coming it sends `{"serviceKind":"GACHA","lost":true,"reason":...}` and the page reads `/api/gacha` once
+(on the World Tree only; `LOST`, `MISMATCH`, `NOT_DELIVERED` = announced by a hint and not here within the relay's 5 s assembly
+deadline, `RECONNECT`, `NO_CHANNEL` = a hub without SVC, `NOT_OPENED`). Both sides log the reason. `lost:true` is not the hint's
+numeric `lost`.
 
 **`gl:1` on a full (retired by P0 W-P0a).** The broker no longer drops a hint for a slow viewer: below the per-viewer cap every
 frame is written, past it the viewer is closed (see "Per-viewer cap" below). So the server sends neither `gl:1` nor `cr:1` any more;
@@ -315,9 +323,8 @@ r9 ruling kept: a stray `supplyCycle` / `questRuntime` can never come from a rel
 
 G8L-211 PK-W4 (W-S-08/09/10): there is no command-result read any more. A `PA_RESULT_V1/V2` wake is not wired to the state stream or the command push; the result is Native's `command` frame (forwarded under every `commandSource`) and the changed fields are Native's delta. `expectWake`, `consumeActionWake`, `wakeLoadLimit` and the V1 exception are gone.
 
-`patch` frames (r14b): `{v:1,t:"patch",cid,ts,reason,s:{changed fields},del?:[["derived","npcDialog"],["questRuntime"]]}`.
-`del` lists fields that disappeared from the re-read body (`[key]` or `[character|derived, key]`); the client deletes them
-unless Native owns the field. A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
+The `patch` event (r14b: fields changed by a result-wake reread) is gone: PK-W4 removed the sender, and the page no longer listens for it.
+A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
 and answers with a Native full (a locked page resubscribing uses it).
 
 `PA_RESULT_V2 <char_id>` / `PA_RESULT_V1` (see `docs/pa-command-wakeup-local.md`) no longer reach the state stream (G8L-211 PK-W4);
@@ -363,7 +370,7 @@ read; auxiliary replay/deduplication must be finalized with #55.
 | `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |
 | `voice` | Cursor/events/reset/capability/rejections; `native:voice` delivers directly to the voice UI. Retention runs on explicit voice requests, not on a sweep timer. |
 | `service` | (GACHA: a snapshot-less hint, see "Service hint: GACHA" above.) Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. `native:service` applies its `state` directly and delivers its `command` to waiting controllers. Emit the terminal command only with committed projections; controllers verify their one authorized readback and keep lagging data pending. |
-| Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` (legacy/test shape, no production source since P-GACHA-PUSH) uses `/api/gacha` shape and optional `readback` uses the Kafra shape; the production GACHA frame is the snapshot-less hint above. Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
+| Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` uses `/api/gacha` shape (source: `gacha-push.mjs`, "GACHA content" above) and optional `readback` uses the Kafra shape (no production source: Native's GACHA body has no storage). Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
 | `mail` | `{summary:{count,unread},snapshot}`; snapshot uses the complete `/api/auction/snapshot` shape. Summary updates both badges and snapshot updates the visible mail list directly, without a summary-triggered GET. Include recipient and sender changes from Web-side mail writes. |
 | `diary` | `{diary}` using the `persistent-life/latest` response shape; directly replaces the character's diary view. |
 | `reset` | `{info}` using `status-reset-info` shape, including stat/skill remainingSeconds; starts the local countdown, without a command-triggered refetch. Stats/skills also need full/delta coverage. |

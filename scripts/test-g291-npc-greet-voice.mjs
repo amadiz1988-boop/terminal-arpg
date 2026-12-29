@@ -25,11 +25,11 @@ class Audio extends EventTarget {
 }
 function page({ on = true, ask, prefs = {} } = {}) {
   Audio.made = []; Audio.opus = true; Audio.block = false;
-  const w = { asked: [], others: [], on, prefs: { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: 50, masterVolume: 100, ...prefs } };
-  const win = Object.assign(new EventTarget(), { Audio, setTimeout, clearTimeout, roAudio: { get: () => w.prefs } }), doc = Object.assign(new EventTarget(), { hidden: false, querySelectorAll: () => w.others });
+  const w = { asked: [], got: [], others: [], on, prefs: { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: 50, masterVolume: 100, ...prefs } };
+  const byBlob = new Map(); let last; const win = Object.assign(new EventTarget(), { fetch: async url => { w.got.push(url); last = url; return { ok: true, headers: new Headers(), arrayBuffer: async () => new ArrayBuffer(9) }; }, Blob, URL: { createObjectURL: () => { byBlob.set('blob:' + last, last); return 'blob:' + last; }, revokeObjectURL() {} }, Audio, setTimeout, clearTimeout, roAudio: { get: () => w.prefs } }), doc = Object.assign(new EventTarget(), { hidden: false, querySelectorAll: () => w.others });
   globalThis.window = win;
   Object.assign(w, { win, doc, voice: createNpcVoice({ win, doc, silence: () => 'blob:silence', on: () => w.on, rules: { late: 30, load: 60 }, ask: (...a) => { w.asked.push(a); return ask ? ask(...a) : Promise.resolve({ audioUrl: URL_A }); } }),
-    touch: async () => { doc.dispatchEvent(new Event('pointerup')); await tick(); }, heard: () => Audio.made.flatMap(a => a.log).filter(src => src !== 'blob:silence') });
+    touch: async () => { doc.dispatchEvent(new Event('pointerup')); await tick(); }, heard: () => Audio.made.flatMap(a => a.log).filter(src => src !== 'blob:silence').map(src => byBlob.get(src) ?? src) });
   return w;
 }
 
@@ -52,7 +52,7 @@ test('關著、靜音、背景、聊天中、別的影音在播、不能播 opus
 
 test('一次一個人；同一位說新的一句就換；伺服器太慢、沒有錄音、網址不對就只出字', async () => {
   const w = page(); await w.touch(); await w.voice.speak(1, '一'); await w.voice.speak(2, '二'); assert.equal(w.heard().length, 1, '別人正在說');
-  await w.voice.speak(1, '三'); assert.equal(w.heard().length, 2); Audio.made[0].ended = true; await w.voice.speak(2, '二'); assert.equal(w.heard().length, 3, '說完了就輪到別人');
+  await w.voice.speak(1, '三'); assert.equal(w.heard().length, 2); Audio.made[0].ended = true; await w.voice.speak(2, '二'); assert.equal(w.heard().length, 3, '說完了就輪到別人'); assert.equal(w.got.length, 1, '同一個檔只下載一次');
   for (const ask of [() => new Promise(done => setTimeout(done, 60, { audioUrl: URL_A })), async () => ({}), async () => ({ audioUrl: 'https://x/y.ogg' }), async () => { throw new Error('503'); }]) {
     const v = page({ ask }); await v.touch(); await v.voice.speak(1, '你好'); assert.deepEqual(v.heard(), []); await v.voice.speak(2, '你好'); assert.equal(v.asked.length, 2, '沒播成不會卡住下一位');
   }

@@ -44,7 +44,7 @@ for (const [name, from, to, dashboard = false, only = null] of cases) {
   test(name + ' is killed by behavior assertions', { timeout: 30_000 }, () => {
     assert.ok(freemem() >= 4 * 1024 ** 3, 'mutation requires 4GiB free memory');
     const target = new URL(dashboard ? './test-dashboard-write-admission.mjs' : '../ops/ro-stack/database-write-admission.mjs', import.meta.url).href;
-    const readCall = "readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8')";
+    const readCall = 'dashboardSourceWithReadRoutes()';
     const hook = `import {registerHooks} from 'node:module';
       function mutate(source) {
         if (source.split(${JSON.stringify(from)}).length !== 2) throw Error('mutation anchor drift');
