@@ -19,7 +19,7 @@ export function createStory({ post, map, marks: show = () => {}, off = () => {},
     if (!on()) return Promise.reject(fail('story_off')); const commandId = uuid();
     return new Promise((ok, no) => { const drop = error => { const w = waiting.get(commandId); if (!w) return; waiting.delete(commandId); clearTimeout(w.timer); no(error); }; waiting.set(commandId, { ok, no, timer: setTimeout(() => drop(fail('story_unknown')), rules.wait) }); Promise.resolve(post({ commandId, op, ...body })).catch(error => drop(fail(error?.code ?? error?.message ?? 'story_unknown'))); });
   }
-  function look() { const at = where; looked = true; call('look').then(r => { if (at === where) people = new Set((r.people ?? []).map(String)); }, () => { if (at === where) looked = false; }); } // 沒問到：下次換圖、重連、狀態更新時再問
+  function look() { const at = where; looked = true; call('look').then(r => { if (at === where) people = new Set((r.people ?? []).map(String)); }, () => {}); } // 沒問到：不重試，下次換圖或重連再問
   function sync(fresh = false) { // 能力更新、換圖、重連都叫它；同一張圖沒事就什麼都不做
     if (!on()) return; const at = map(); if (at !== where) { where = at; looked = false; people = new Set(); if (marks) lay(null); } if (at !== null && towns.includes(at) && (fresh || !looked)) look();
   }

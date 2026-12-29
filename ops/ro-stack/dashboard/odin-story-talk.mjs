@@ -16,13 +16,13 @@ export function askRows(asks, had) {
 }
 
 // 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }
-function speak({ line, into, win, step }) {
+function speak({ line, into, win, step, player }) {
   const doc = into.ownerDocument, chars = [...line.text], spans = chars.map((c, i) => { const s = doc.createElement('span'); s.textContent = c; s.style.animationDelay = `${i * step}ms`; return s; });
   const p = audioPrefs(), loud = !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0, events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
   const show = () => { if (!into.childNodes.length) into.append(...spans); }, all = () => { win.cancelAnimationFrame(frame); show(); for (const s of spans) { s.style.animation = 'none'; s.style.opacity = '1'; } };
   const stop = () => { if (signal.aborted) return; events.abort(); off(); win.cancelAnimationFrame(frame); audio?.pause(); audio?.removeAttribute('src'); };
   if (!loud || !/^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); return { all, stop }; }
-  audio = voiceElement(win, null); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
+  audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
   const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
   const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };
   const late = setTimeout(() => { shown = true; show(); }, TALK.late), never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); });
@@ -34,8 +34,8 @@ function speak({ line, into, win, step }) {
   return { all, stop };
 }
 
-// npc { id, name }；first：open 的結果；send(op, 欄位) → 結果（Promise，被回絕時丟 { code }）；card：hero-card 的 card（沒有人像的 thing 也用它，只是沒有臉）；gained(線索們)；done(原因) 收掉之後
-export function openStoryTalk({ npc, first, send, card, mood = () => {}, stay = () => {}, gained = () => {}, done = () => {}, doc = document, win = window, rules = TALK }) {
+// npc { id, name }；first：open 的結果；send(op, 欄位) → 結果（Promise，被回絕時丟 { code }）；card：hero-card 的 card（沒有人像的 thing 也用它，只是沒有臉）；gained(線索們)；done(原因) 收掉之後；voiceAudio：手勢裡解鎖過的播放器
+export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained = () => {}, done = () => {}, voiceAudio = null, doc = document, win = window, rules = TALK }) {
   const el = (tag, cls, text = '') => { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; }, key = (cls, text) => Object.assign(el('button', cls, text), { type: 'button' });
   const box = el('section', 'odin-chat odin-story'), head = el('header', ''), log = el('div', 'odin-story-say'), note = el('p', 'odin-story-note'), list = el('div', 'odin-story-asks'), leave = key('odin-story-bye', '先這樣');
   const thing = first.kind === 'thing'; box.dataset.kind = first.kind ?? 'person'; box.setAttribute('aria-label', thing ? '看到的東西' : `和${npc.name}說話`); head.append(el('b', '', thing ? '' : npc.name), key('', '✕')); box.append(head, log, note, list, leave); note.hidden = true; note.setAttribute('role', 'status');
@@ -43,7 +43,7 @@ export function openStoryTalk({ npc, first, send, card, mood = () => {}, stay = 
   const tip = text => { note.textContent = text; note.hidden = !text; }, alive = () => { clearTimeout(timer); stay(rules.idle + 15000); timer = setTimeout(() => close('idle'), rules.idle); };
   const more = () => { list.dataset.more = list.scrollTop + list.clientHeight < list.scrollHeight - 6 ? '1' : ''; };
   function say(line) { // 一句換一句：舊的不留（要回頭看，去手札）
-    voice?.stop(); const p = el('p', 'npc'); p.dataset.line = line.id ?? ''; log.replaceChildren(p); log.scrollTop = 0; voice = speak({ line, into: p, win, step: win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : rules.step }); card.face(line.mood ?? 'calm'); mood(line.mood ?? 'calm');
+    voice?.stop(); const p = el('p', 'npc'); p.dataset.line = line.id ?? ''; log.replaceChildren(p); log.scrollTop = 0; voice = speak({ line, into: p, win, player: () => (voiceAudio = voiceElement(win, voiceAudio)), step: win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : rules.step }); card.face(line.mood ?? 'calm');
   }
   function offer(asks) {
     const had = met.get(npc.id) ?? null, rows = askRows(asks, had); met.set(npc.id, new Set([...(had ?? []), ...asks.map(a => a.id)]));

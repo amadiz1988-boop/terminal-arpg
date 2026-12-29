@@ -562,6 +562,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (room) { keys.clear(); unlead(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
       render();
     },
+    go(x, y) { if (pad() || !shown || pointer !== null || keys.size) return false; tapId = post1({ action: 'explore_move', x, y }, tapFailed); return tapId !== null; }, // 走到這一格：同玩家點那一格地（劇情：先走到那個人旁邊）
     mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
     diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {

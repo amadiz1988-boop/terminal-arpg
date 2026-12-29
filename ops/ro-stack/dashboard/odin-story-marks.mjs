@@ -3,7 +3,7 @@
 // 畫法：全部人共用一張小圖、一次畫完；排在一格的最後（後製、鏡頭水珠之後），所以夜裡不變暗、雨天不糊。每 PICK 毫秒才重挑一次人，每格只算挑中那幾位的頭頂在畫面哪裡。
 import { keepGl } from './odin-hunt-panes.mjs';
 
-export const MARK = Object.freeze({ most: 4, near: 10, far: 12, pick: 250, fade: 260, gap: 5, size: [27, 40], bob: [1900, 1.6] }); // near 走進幾格出現、far 走出幾格才收（中間不閃）；gap 離頭頂幾 css 點；size 最小、最大幾 css 點；bob 上下漂的週期與幅度
+export const MARK = Object.freeze({ most: 4, near: 7, far: 9, pick: 250, fade: 260, gap: 5, size: [27, 40], bob: [1900, 1.6] }); // near 走進幾格出現、far 走出幾格才收（中間不閃）；gap 離頭頂幾 css 點；size 最小、最大幾 css 點；bob 上下漂的週期與幅度
 export const KINDS = Object.freeze({ main: 0, side: 1 });
 const CELL = 128, PER = 35; // 圖上一格幾點；RO 精靈 35 點＝一格
 
