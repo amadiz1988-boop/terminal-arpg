@@ -261,10 +261,6 @@ node scripts/generate-dashboard-static-files.mjs --write
 
 所以沙漠（`theme: 'desert'`）的沙色從地面帶到約三分之二高，再慢慢回到雲的灰；草原照舊只有下段帶土色。
 
-### 柱身的雲團（`FUNNELS.tornado.billow`）
-
-使用者 12/29：「稍微參考它的質感，加一點」。只學手法：一團一團翻捲、有受光面和凹縫、邊緣鬆、頂端有雲絲匯入。用現有雜訊圖，像素與頂點多讀幾次，不加貼圖、不加繪製次數；離鏡頭 80～160 格淡掉，第 4 級不做。`event.billow` 可臨時指定。
-
 ## 站在旁邊的人（`gustOn(event, now, x, z)`，`odin-gfx-funnel-debris.mjs`）
 
 離中心 16 格內開始有風，回 `{ k 多強, dir 風往哪吹, lean 往風的方向歪幾度（2～4）, dust 身上蒙多少塵 }`；`installDebris().frame({ …, hero: [x, z] })` 會讓沙粒從身上掠過（併在原本那一次繪製裡）。接線那邊要做兩件事：傳 `hero`；畫主角時照 `lean` 繞腳底歪、照 `dust` 往沙色染一點。只影響畫面，不動真正的位置。
