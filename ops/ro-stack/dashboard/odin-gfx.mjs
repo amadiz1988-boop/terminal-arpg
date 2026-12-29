@@ -716,6 +716,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     map: MAP, forceLevel(n) { level = n; }, // map：地圖三刀的開關（odin-map-chunks.mjs MAP），執行中可改； 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
     forceThunder() { thunder.force(); }, // 驗收影片用：下一幀就打雷（之後照原廠 6～25 秒）
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
+    clock: clockMs, // odin-weather-stage.mjs：和天氣同一個時刻
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）
     forceWeather(kind) { forcedWeather = WEATHER[kind] ? kind : null; envAt = -Infinity; },
     forceFireworks(sec) { const ms = clockMs(); forcedShow = Number(sec) > 0 ? { map: mapName, slot: -1 - Math.floor(ms / 1000), start: ms, end: ms + Number(sec) * 1000 } : null; forcedPerf = now(); showAt = -Infinity; }, // 驗收影片用：現在就放一場（sec 秒）

@@ -86,6 +86,7 @@
   "WORLD_MAP_TELEPORT_COOLDOWN": "傳送冷卻中，請稍候幾秒再重試。",
   "WORLD_MAP_BUSY": "角色正在進行其他傳送或行動，請等目前動作結束後再重試。",
   "WORLD_MAP_DESTINATION_UNAVAILABLE": "這個地點目前無法前往",
+  "WEATHER_EVENT_OVER": "這場氣象已經結束了，請看下一場。",
   "SERVER_AGENT_REQUIRED": "角色自主尚未接管此角色，無法傳送",
   "LEVEL_TOO_LOW": "等級不足，無法前往這個地圖",
   "INSUFFICIENT_ZENY": "Zeny 不足，無法支付傳送費",

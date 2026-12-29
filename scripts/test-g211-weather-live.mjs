@@ -1,0 +1,86 @@
+// G8L-211 全服氣象事件接進遊戲（odin-weather-live.mjs、odin-weather-stage.mjs、伺服器總開關與觀賞點）。純函式與原始碼，不開瀏覽器；播報條在 test-g211-weather-news.mjs。
+// 要守的：沒開＝和以前逐項相同；事件只在自己那張圖、自己那段時間；飛過去只到伺服器自己排的觀賞點；私有素材不進公開庫。變異在最後。
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
+import * as V from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
+import { MOB_SHEET } from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
+import { WONDERS } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
+import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
+import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
+
+const ROOT = new URL('../', import.meta.url), DASH = new URL('ops/ro-stack/dashboard/', ROOT), read = p => readFileSync(new URL(p, ROOT), 'utf8').replaceAll('\r\n', '\n');
+const MIN = 60e3, FROM = Date.UTC(2026, 11, 29), DAYS = 30, events = [];
+for (let t = FROM, seen = new Set(); t < FROM + DAYS * 1440 * MIN; t += 10 * MIN) for (const e of E.eventsAt(t, 0).current) if (!seen.has(e.id)) { seen.add(e.id); events.push(e); }
+const flat = v => JSON.stringify(v), mid = e => (e.phases.peak + e.phases.fade) / 2;
+
+async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live（變異會換成改過的）
+  assert.ok(events.length > 200);
+  const scheduled = new Set(events.map(e => e.kind)); for (const kind of scheduled) assert.ok(S.LOCAL[kind] && (WONDERS.includes(kind) || S.FUNNEL_OF[kind] || kind === 'sandstorm' || ['fog', 'thunder', 'blizzard', 'petals', 'leaves'].includes(kind)), `${kind} 排了卻沒有畫面`);
+  // 沒有事件：回傳的就是原來那一份物件；結束之後、別張圖也是
+  const map = events[0].map, env = Sky.environment(map, FROM); assert.equal(S.tuned(env, null, FROM), env);
+  for (const e of [...events.slice(0, 60), ...events.filter(x => x.kind === 'fog').slice(0, 5)]) {
+    const base = Sky.environment(e.map, mid(e)), was = flat(base); assert.equal(S.tuned(base, e, e.phases.clear), base, '解除就是原來那一份'); assert.equal(S.tuned(base, e, e.phases.warn - 4 * MIN), base);
+    if (!base.indoor) { const out = S.tuned(base, e, mid(e)); assert.notEqual(out, base); assert.equal(flat(base), was, '不改原來那一份'); for (const [k, v] of Object.entries(out.weather)) if (typeof v === 'number') assert.ok(Number.isFinite(v), k); if (WONDERS.includes(e.kind)) assert.ok(out.weather.rain === 0 && out.weather.snow === 0, `${e.kind} 當地沒有雨雪`); }
+    assert.equal(S.eventOn(e.map, mid(e))?.map, e.map); assert.equal(S.eventOn('no_such_map', mid(e)), null);
+    // 漏斗／沙牆的進度只會往前，兩頭是空的；離觀賞點夠遠
+    if (S.FUNNEL_OF[e.kind] || e.kind === 'sandstorm' || e.kind === 'fog') { let before = -1; for (let t = e.phases.warn; t < e.phases.clear; t += MIN / 2) { const u = S.stageOf(e, t); assert.ok(u >= before && u <= 1); before = u; } assert.equal(S.stageOf(e, e.phases.warn - 1), null); assert.equal(S.stageOf(e, e.phases.clear), null); if (e.kind === 'fog') assert.ok(base.indoor || S.tuned(base, e, mid(e)).weather.fog < 0.02, '海霧期間原本的霧要關掉，不疊兩層'); else if (!e.focus) { const { pos } = S.placeOf(e); assert.ok(Math.hypot(pos[0] - e.view.x - 0.5, pos[1] - e.view.y - 0.5) > 8.9); } }
+    // 漏斗：一個階段裡起點終點不動（捲著的東西才不會跳）、天空跟著變陰；坡度方向、怪物圖照自己那張圖
+    if (S.FUNNEL_OF[e.kind]) { const a = S.shaped(e, mid(e), 3), b = S.shaped(e, mid(e) + 5000, 3); assert.deepEqual([a.start, a.end, a.id, a.ground], [b.start, b.end, e.id, 3]); assert.ok(Math.abs((mid(e) - a.start) / (a.end - a.start) - S.stageOf(e, mid(e))) < 1e-9);
+      if (e.kind !== 'dustdevil' && e.strength > 0.5 && !base.indoor) { const w = S.tuned(base, e, mid(e)).weather; assert.ok(w.cloud > 0.9 && w.sunDim < 0.75, `${e.kind} 天空沒有變陰 ${w.cloud} ${w.sunDim}`); } }
+    if (e.kind === 'tornado') assert.equal(S.mobList(e.map).length, 4); for (const m of S.mobList(e.map)) assert.ok(m.w > 0.3 && m.h < 2.5 && m.frames[0].every(v => v >= 0 && v <= 1));
+    // 看得到的時間才有奇觀
+    if (WONDERS.includes(e.kind)) assert.equal(S.wonderOf({ ...e, intensity: 0 }, e.phases.announce, { elev: 40, az: 100, night: 0, cover: 0 }), null);
+    const a = S.aimOf(e, mid(e), { elev: 40, az: 100, night: 0, cover: 0 }); assert.ok(Number.isFinite(a.yaw) && a.pitch >= 90 && a.pitch <= 230);
+    // 三種狀態與「去不去得了」
+    assert.deepEqual([e.phases.announce, mid(e), e.phases.clear - 1].map(t => L.pinState(e, t)), ['soon', e.phases.clear - mid(e) < 4 * MIN ? 'ending' : 'live', 'ending']);
+    assert.equal(L.tripFor(e, e.phases.clear, { map: 'x' }), null); const to = V.visitOf(e) ?? { map: 'spot_map', at: [1, 2], action: 'spot' }; assert.equal(V.visitOf(e) === null, /_fild\d/.test(e.map), '野外還沒有觀賞區'); if (!V.visitOf(e)) assert.equal(L.tripFor(e, mid(e), { map: 'x' }), null, '沒有目的地就不出按鈕'); assert.equal(V.visitOf(e, { [e.map]: to }), to, '填一筆就有'); assert.match(L.tripFor(e, mid(e), { map: to.map }, to).why, /已經在/); assert.match(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why, /還沒開始/); assert.deepEqual(L.tripFor(e, mid(e), { map: 'x' }, to), { text: '飛到現場看', why: null, to });
+  }
+  assert.equal(S.columnSeen([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0], [0, 500], 0, 10, 2), false, '在背後不畫');
+}
+const load = async (name, from, to) => { // 變異：放在同一個資料夾才找得到它匯入的檔
+  const src = readFileSync(new URL(name, DASH), 'utf8').replaceAll('\r\n', '\n'); assert.equal(src.split(from).length, 2, `變異點不是剛好一處：${from}`);
+  const file = new URL(`.mutant-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`, DASH); writeFileSync(file, src.replace(from, to)); try { return await import(file.href); } finally { rmSync(file); }
+};
+
+void test('畫面規則：只在那張圖、那段時間；不改原來的環境；進度只往前；三種狀態與原因', async () => { await rules(await import('../ops/ro-stack/dashboard/odin-weather-stage.mjs'), await import('../ops/ro-stack/dashboard/odin-weather-live.mjs')); });
+void test('沒有接上的時候：environment 逐字相同；接了又拿掉也一樣', async () => {
+  const maps = [...new Set(events.map(e => e.map))].slice(0, 30), all = () => maps.map(m => [0, 7, 13].map(h => flat(Sky.environment(m, FROM + h * 3600e3)))).flat(), was = all();
+  Sky.tuneEnvironment(env => ({ ...env, wind: 99 })); assert.notDeepEqual(all(), was); Sky.tuneEnvironment(null); assert.deepEqual(all(), was);
+});
+void test('頁面：開關缺一個就不載任何氣象檔；打包檔與首頁也沒有它們', () => {
+  const app = read('ops/ro-stack/dashboard/app.js'), at = app.indexOf('let odinWeather = null'), code = app.slice(at, app.indexOf('function showWeatherInEye()', at)); let loads = 0;
+  const run = (capabilities, search) => { loads = 0; vm.runInNewContext(`${code.replace("import('./odin-weather-live.mjs')", 'load()')}; applyWeather();`, { chatCapabilities: capabilities, location: { search }, load: () => { loads++; return new Promise(() => {}); }, odinSightWanted: false, weatherPage: {}, console }); return loads; };
+  assert.deepEqual([[null, '?weatherart=1'], [{}, '?weatherart=1'], [{ weather: { on: true } }, ''], [{ weather: { on: true } }, '?weatherart=0'], [{ weather: { on: 1 } }, '?weatherart=1'], [{ weather: { on: true } }, '?a=1&weatherart=1']].map(a => run(...a)), [0, 0, 0, 0, 0, 1]);
+  const html = read('ops/ro-stack/dashboard/index.html'), preload = read('ops/ro-stack/dashboard/opening-preload.mjs'), stage = read('ops/ro-stack/dashboard/odin-rbl-stage.mjs');
+  for (const f of ['odin-weather-live', 'odin-weather-stage', 'odin-weather-news', 'odin-weather-talk', 'odin-sky-wonders', 'odin-gfx-funnel', 'odin-gfx-dustwall']) { assert.ok(!html.includes(f), `首頁載了 ${f}`); assert.ok(!preload.includes(f), `預先下載了 ${f}`); assert.ok(!new RegExp(`^import .*${f}`, 'm').test(stage), `舞台直接載了 ${f}`); }
+});
+void test('伺服器總開關：預設沒有這個欄位；只認 true', async () => {
+  const src = read('ops/ro-stack/dashboard.mjs'); assert.equal(src.split('...weatherCapability()').length, 3); assert.match(src, /weatherCapability = \(\) => \(stateSseBroker\.settings\.weatherArt === true \? \{ weather: \{ on: true \} \} : \{\}\)/);
+  const gate = read('ops/ro-stack/state-sse-rollout.mjs'), broker = read('ops/ro-stack/state-sse.mjs'); for (const s of [gate, broker]) assert.match(s, /weatherArt === true \? \{ weatherArt: true \} : \{\}/);
+});
+void test('飛到現場：落點只由伺服器排的事件決定；過期、關著、圖對不上都拒絕；一般回城不變', async () => {
+  const e = events.find(x => !/_fild\d/.test(x.map)), sent = [];
+  const make = view => createCommandAdmission({ capabilities: { read: () => ({ controller: 'SERVER_AGENT', resident: true, rolloutAllowed: true }) }, currentRevision: () => 41, mapRow: (kind, id) => (kind === 'town' && id === e.map ? { landing: { x: 1, y: 2 } } : null), farmProfile: async () => ({}), enqueue: async (_a, _c, _b, payload) => { sent.push(payload); return { ok: true }; }, refuse: (status, code, mark) => Object.assign(new Error(code), { statusCode: status, code, mark }), weatherView: view });
+  const row = COMMAND_TABLE.find(r => r.id === 'travel.town'), id = '123e4567-e89b-42d3-a456-000000000001', real = (eid, map) => E.eventsAt(mid(e), 0).current.find(x => x.id === eid && x.map === map)?.view ?? null;
+  const press = async (view, body) => { try { await make(view).admitCommandRow(row, { characterId: 7, accountId: 1 }, { mapId: e.map, commandId: id, ...body }); return sent.pop(); } catch (error) { return error.code ?? error.message; } };
+  const plain = await press(real, {}); assert.deepEqual([plain.anchorX, plain.anchorY], [1, 2]); const there = await press(real, { weatherEvent: e.id }); assert.deepEqual([there.anchorX, there.anchorY], [e.view.x, e.view.y]);
+  assert.deepEqual({ ...there, anchorX: 1, anchorY: 2 }, plain, '只有落點不同'); assert.equal(await press(real, { weatherEvent: 'nope' }), 'WEATHER_EVENT_OVER'); assert.equal(await press(() => null, { weatherEvent: e.id }), 'WEATHER_EVENT_OVER');
+  const text = JSON.parse(read('ops/ro-stack/dashboard/reason-text.json')); assert.ok(flat(text).includes('WEATHER_EVENT_OVER'));
+});
+void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的索引就是清單那一份', async () => {
+  const list = JSON.parse(read('docs/project-control/weather-live-v1-private-assets.json')), { PACK } = await import('../ops/ro-stack/dashboard/odin-weather-live.mjs'); assert.equal(PACK, `/${list.relativeRoot}/${list.pack}`); assert.ok(read('.gitignore').split('\n').includes(`/public/${list.relativeRoot}/`));
+  assert.equal(list.files.filter(f => f.path.endsWith('.ogg')).length, 434, '氣象 48 句＋船與飛空艇 14 句，各 7 位'); for (const f of list.files) assert.ok(f.path.includes(`.${f.sha256.slice(0, 16)}.`), '檔名帶雜湊＝可以快取一年'); assert.ok(existsSync(new URL('scripts/build-weather-pack.mjs', ROOT)));
+  assert.ok(list.files.some(f => `/${list.relativeRoot}/${f.path}` === MOB_SHEET.url), '怪物拼圖的檔名對得上清單');
+  const { variantOf } = await import('../ops/ro-stack/dashboard/odin-weather-news.mjs'), v = { voice_id: 'a', audio: 'x.ogg', starts: [0], ready: true }; assert.equal(variantOf({ lines: [{ text: '好', variants: [v] }] }, '好', 0), v, '打包的索引只有內嵌 starts、沒有 timing，也要有聲音');
+});
+void test('變異：每一條都抓得到', async () => {
+  const S = 'odin-weather-stage.mjs', L = 'odin-weather-live.mjs', list = [
+    [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && LOCAL[e.kind]', 'LOCAL[e.kind]'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
+    [S, 'ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, 'stormWeather(weather, funnelSky(shaped(e, ms, 0), ms))', '{ sunDim: 0.9 }'], [S, 'start = a - ua * span', 'start = ms - u * span * 1.5'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
+  ];
+  for (const [file, from, to] of list) { const m = await load(file, from, to), other = await import(`../ops/ro-stack/dashboard/${file === S ? L : S}`); await assert.rejects(rules(...(file === S ? [m, other] : [other, m])), undefined, `沒抓到：${from}`); }
+});

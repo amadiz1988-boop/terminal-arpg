@@ -16,10 +16,11 @@ const repo = resolve(import.meta.dirname, '..');
 export const DEFAULT_OUT = join(repo, 'public/ro/data/odin-map-cells');
 // rAthena map_readallmaps (src/map/map.cpp:3937-3940, 3984-3986): import first, then re/ (RENEWAL, src/config/renewal.hpp:24), then db/;
 // the first cache holding a map wins. re/ and db/ are tracked files: pin their bytes. import/ is built by build.py with Python's zlib,
-// whose compressed bytes depend on the zlib build, so it is pinned by its decoded content (name, size, every cell).
+// whose compressed bytes depend on the zlib build, so it is pinned by its decoded content (name, size, every cell). re/ also carries the
+// view spots (Native tools/view-spot, the g8lv_ copies of four fields already packed here): pinned decoded without them.
 export const PINS = Object.freeze([
   { path: 'db/import/map_cache.dat', pin: 'decoded', sha256: 'f7de9736b88a1c120efaa934f0bd2e4a3f210c33109d52ef5a022cb8b3bc8976' },
-  { path: 'db/re/map_cache.dat', pin: 'file', sha256: 'e871cb73bae86d4be6e32d35ed34cc0456920203f3ffa4687bdba8eedaf627fd' },
+  { path: 'db/re/map_cache.dat', pin: 'decoded', sha256: '2fe94edb75ee5e5248159e4afca7d95444e49a5167f99fcbb771fb8740530265' },
   { path: 'db/map_cache.dat', pin: 'file', sha256: '00d277d00e70f476ceef9608f0b45a2a85bfc5ebf1fabf92f46e86f63648282e' },
 ]);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -44,6 +45,7 @@ export function parseMapCacheFile(bytes) {
 function decodedDigest(maps) {
   const hash = createHash('sha256');
   for (const map of maps) {
+    if (map.name.startsWith('g8lv_')) continue;
     const head = Buffer.alloc(4); head.writeUInt16LE(map.width, 0); head.writeUInt16LE(map.height, 2);
     hash.update(map.name).update('\0').update(head).update(inflateSync(map.compressed));
   }

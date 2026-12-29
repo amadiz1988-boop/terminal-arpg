@@ -38,9 +38,10 @@ export function allocationPayload(action, body) {
 //   mapRow(kind, mapId) -> {landing?:{x,y}, townTeleportAvailable?} | null                        (memory map catalogue)
 //   farmProfile(account) -> object   the player's farm settings without a map (player config, 0 SQL)
 //   currentRevision(account) -> integer | null   town only; copy the healthy accepted mirror's rev, never wait/read SQL
+//   weatherView(eventId, mapId) -> {x,y} | null   the standing place of a weather event that is on now (town only, memory)
 //   enqueue(account, charId, {action, commandId, expectedRevision}, payload) -> command view   (the one INSERT)
 //   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
-export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse,
+export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse, weatherView = () => null,
   allocateStat, allocateSkill }) {
   const allocationRows = {
     'stat.allocate': { status: 400, message: '無效的能力值', field: 'stat', enqueue: allocateStat },
@@ -90,7 +91,10 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     } else {
       const town = mapRow('town', mapId);
       if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
-      payload = { targetMap: mapId, kind: 'town', anchorX: Number(town.landing?.x ?? 0), anchorY: Number(town.landing?.y ?? 0),
+      const view = body?.weatherEvent === undefined ? null : weatherView(String(body.weatherEvent), mapId);
+      if (view === null && body?.weatherEvent !== undefined) throw refuse(409, 'WEATHER_EVENT_OVER', 'refused');
+      const landing = view ?? town.landing;
+      payload = { targetMap: town.targetMap ?? mapId, kind: 'town', anchorX: Number(landing?.x ?? 0), anchorY: Number(landing?.y ?? 0),
         intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
     }
     const expectedRevision = row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION;

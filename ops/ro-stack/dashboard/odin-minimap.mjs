@@ -35,7 +35,7 @@ export function createOdinMinimap({ doc = globalThis.document, win, image = () =
   layer.className = 'odin-minimap'; layer.hidden = true; layer.innerHTML = MARKUP;
   parent?.append(layer);
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d'), fold = layer.querySelector('.odin-minimap-fold');
-  let { folded, zoom } = readStored(storage), shown = false, map = '', picture = null;
+  let { folded, zoom } = readStored(storage), shown = false, map = '', picture = null, marks = null; // marks(map)：全服氣象事件的標示（odin-weather-live.mjs）；沒接＝不畫
 
   function save() { try { storage?.setItem?.(STORAGE_KEY, JSON.stringify({ folded, zoom })); } catch { /* private mode */ } }
   function paintFold() {
@@ -70,13 +70,17 @@ export function createOdinMinimap({ doc = globalThis.document, win, image = () =
     const k = z === 1 || !picture?.width ? 0 : picture.width / SIZE; // Legacy's bitmaps are 512 px (the * 4 of :486-487)
     const sx = ((startX + at.x * f) * k - ZOOM_SIZE * z) | 0, sy = ((startY + SIZE - at.y * f) * k - ZOOM_SIZE * z) | 0;
     const px = z === 1 ? (startX + at.x * f) | 0 : SIZE / 2, py = z === 1 ? (startY + SIZE - at.y * f) | 0 : SIZE / 2; // projectX/Y (:443-455) of the hero
-    const now = [picture, sx, sy, px, py, at.dir]; // sx, sy hold the zoom too (- ZOOM_SIZE * z)
+    const now = [picture, sx, sy, px, py, at.dir]; const spots = marks?.(at.map); if (spots) now.push(spots); // sx, sy hold the zoom too (- ZOOM_SIZE * z)
     if (++kept < AGAIN && now.every((v, i) => v === was[i])) return;
     was = now; kept = 0;
     ctx.clearRect(0, 0, SIZE, SIZE);
     if (picture?.width) {
       if (z === 1) ctx.drawImage(picture, 0, 0, SIZE, SIZE);
       else ctx.drawImage(picture, sx, sy, ZOOM_SIZE * z * 2, ZOOM_SIZE * z * 2, 0, 0, SIZE, SIZE);
+    }
+    if (spots?.length) for (const s of spots) { // 同一個投影；放大時以主角為中心
+      const far = z === 1 ? 0 : k * SIZE / (ZOOM_SIZE * z * 2), mx = z === 1 ? startX + s.x * f : px + (s.x - at.x) * f * far, my = z === 1 ? startY + SIZE - s.y * f : py - (s.y - at.y) * f * far;
+      ctx.beginPath(); ctx.arc(mx, my, 5, 0, 7); ctx.fillStyle = s.color; ctx.globalAlpha = s.state === 'live' ? 0.95 : 0.55; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.setLineDash(s.state === 'soon' ? [2, 2] : []); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.save(); ctx.translate(px, py); ctx.rotate(((at.dir + 4) * 45 * Math.PI) / 180); drawArrow(ctx); ctx.restore();
   }
@@ -89,6 +93,7 @@ export function createOdinMinimap({ doc = globalThis.document, win, image = () =
     draw,
     // The mount point: a full-screen container (g211-odin-fullscreen) takes the minimap with it; null puts it back in the eye's window.
     mount(next) { (next ?? win)?.append(layer); },
+    marks(fn) { marks = fn; },
     element: layer,
     state: () => ({ shown, folded, zoom, map }),
     destroy() { observer?.disconnect(); layer.remove(); },
