@@ -130,7 +130,7 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
   const charId=identityFailure?.charId ?? Number(window.getServiceEntryIdentity?.());
-  isolateFarm(); ensureMedia();
+  globalThis.roNpcTalkEnd?.(); isolateFarm(); ensureMedia(); // 正在和 NPC 聊天：好好結束（app.js）
   const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
   host.dataset.serviceKind=kind;
   const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');

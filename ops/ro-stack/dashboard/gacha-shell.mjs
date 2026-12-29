@@ -35,6 +35,7 @@ const openGacha = async () => {
 let panel = null, mounted = null;
 function closePanel() { mounted?.dispose(); mounted = null; dropBack(); }
 function showPanel(mount) {
+  globalThis.roNpcTalkEnd?.(); // 正在和 NPC 聊天：好好結束（app.js）
   if (!panel) {
     panel = Object.assign(document.createElement('section'), { id: 'gacha', className: 'panel' });
     document.querySelector('#auction').after(panel);
