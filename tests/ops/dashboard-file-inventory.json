@@ -996,6 +996,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-ridge.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ridge-maps.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "vendor/animejs/anime-film.mjs",
     "kind": "前端需要"
   },

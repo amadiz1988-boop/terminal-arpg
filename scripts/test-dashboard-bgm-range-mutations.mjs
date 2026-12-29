@@ -10,7 +10,7 @@ const sources = {'dashboard.mjs': readFileSync(new URL('../ops/ro-stack/dashboar
   'static-content.mjs': readFileSync(new URL('../ops/ro-stack/dashboard/static-content.mjs', import.meta.url), 'utf8')};
 const mutants = [
   ['MP3 bypasses Range', "extname(target).toLowerCase() === '.mp3' ||", 'false ||'],
-  ['audio has video MIME', "'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],", "'content-type': mime['.mp4'],"],
+  ['audio has video MIME', "'content-type': mime[extension],", "'content-type': mime['.mp4'],"],
   ['missing Accept-Ranges', "'accept-ranges': 'bytes',", "'x-missing-accept-ranges': 'bytes',"],
   ['missing partial Content-Length', "'content-length': end - start + 1", "'x-missing-content-length': end - start + 1"],
   ['missing full Content-Length', "response.writeHead(200, { ...headers, 'content-length': size });", 'response.writeHead(200, headers);'],
@@ -23,7 +23,7 @@ const mutants = [
   // tw-bgm R2: a content-named client mp3's ETag, every mp3's Last-Modified, and the conditional requests they answer.
   ['any immutable path is a content name', "const named = audio && staticCacheControl(pathname).endsWith('immutable') ?", 'const named = audio ?'],
   ['content name hash length', '/\\.([0-9a-f]{16})\\.mp3$/.exec(pathname)', '/\\.([0-9a-f]{15})\\.mp3$/.exec(pathname)'],
-  ['content name not an ETag', "const etag = immutable?.etag ?? (named ? `\"${named[1]}\"` : undefined);", 'const etag = immutable?.etag;'],
+  ['content name not an ETag', "const etag = immutable?.etag ?? (hash ? `\"${hash}\"` : undefined);", 'const etag = immutable?.etag;'],
   ['ETag header not sent', '    ...(etag ? { etag } : {}),', ''],
   ['Last-Modified not sent', "    'last-modified': modified.toUTCString(),", ''],
   ['Last-Modified keeps milliseconds', 'const modified = new Date(Math.floor(mtimeMs / 1000) * 1000);', 'const modified = new Date(mtimeMs);'],

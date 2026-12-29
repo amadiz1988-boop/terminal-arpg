@@ -78,25 +78,29 @@ export function swayBoxes(box, ground) {
 }
 
 // 海面開著（odin-sea.mjs）時，每一段裡的面照用途排好（同一類的先後照舊），回傳每一段前三類各到第幾個角：
-//   0 一般；1 岸邊：水線經過的那一片，有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙）；2 整片都在水下、還看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
+//   0 一般；1 岸邊：水線經過的那一片與牆（碼頭），有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙、牆上的濕痕）；2 整片都在水下、還看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
 // sea＝{ level 水面高度（往上為正）, depthK 深度倍率, surf 有沙灘 }。一片 2 格；y 往下為正 → 水深＝y＋level。牆夾在兩片中間：兩邊都看不到才不送。看不到的那一類和離線量的（tools/shore.py deep）逐片比對過
 export const SEA_SEE = 4.9, SEA_CLEAR = 0.05; // 看不到底：乘上 depthK 之後幾格深（海面著色器的 uDeep.w 用同一個數）；水線經過的那一片：最淺的角不到幾格深（整片都在水下的走便宜海底）
-export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK, surf, hide }) {
-  const n = runs[runs.length - 2] / 6, at = new Int32Array(n * 2), hi = new Float32Array(width * height).fill(Infinity), lo = hi.slice(), kind = new Uint8Array(width * height); // hi、lo：這一片最淺、最深在水下幾格（水上是負的）；沒有頂面的當成很深
+export function sortSea({ mesh, width, height }, cut, { level, depthK, surf, hide }) {
+  const { rel, runs } = cut, n = runs[runs.length - 2] / 6, at = new Int32Array(n * 2), pier = new Float32Array(hide ? 0 : n * 4), hi = new Float32Array(width * height).fill(Infinity), lo = hi.slice(), kind = new Uint8Array(width * height); // hi、lo：這一片最淺、最深在水下幾格（水上是負的）；沒有頂面的當成很深
   for (let i = 0; i < n; i++) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let a = i * 72; a < i * 72 + 72; a += 12) { x0 = Math.min(x0, mesh[a]); x1 = Math.max(x1, mesh[a]); y0 = Math.min(y0, mesh[a + 1]); y1 = Math.max(y1, mesh[a + 1]); z0 = Math.min(z0, mesh[a + 2]); z1 = Math.max(z1, mesh[a + 2]); }
     const a = Math.floor((x0 + 0.01) / 2), b = Math.floor((x1 - 0.01) / 2), c = Math.floor((z0 + 0.01) / 2), d = Math.floor((z1 - 0.01) / 2), p = Math.min(a, b) + Math.min(c, d) * width, q = Math.max(a, b) + Math.max(c, d) * width; at[i * 2] = p; at[i * 2 + 1] = q; // 牆：兩邊各是哪一片
-    if (p === q) { hi[p] = y0 + level; lo[p] = y1 + level; }
+    if (p === q) { hi[p] = y0 + level; lo[p] = y1 + level; } else if (!hide && y0 + level < 0 && y1 + level > 0) pier.set([(x0 + x1) / 2, (z0 + z1) / 2, Number(q === p + 1), Number(q !== p + 1)], i * 4);
   }
   const around = (k, r, is) => { const x = k % width, z = (k - x) / width; for (let j = Math.max(0, z - r); j <= Math.min(height - 1, z + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(width - 1, x + r); i++) if (is(i + j * width)) return true; return false; };
   const wet = k => lo[k] > 0, seen = k => wet(k) && hi[k] * depthK < SEA_SEE;
   for (let k = 0; k < kind.length; k++) kind[k] = !wet(k) ? Number(Boolean(surf) && lo[k] > -3.5 && around(k, 4, wet)) : hi[k] < SEA_CLEAR ? 1 : around(k, 1, seen) ? 2 : 3;
   if (hide) for (let k = 0; k < kind.length; k++) kind[k] = hide[k] ? 3 : 0; // 河湖池：水底自己畫的、看不到的都不送（odin-fresh-mesh.mjs freshMesh）；牆照舊
+  const stands = i => pier[i * 4 + 2] + pier[i * 4 + 3] > 0, walls = []; for (let i = 0; i < n; i++) if (stands(i)) { const [x, z, nx, nz] = pier.subarray(i * 4, i * 4 + 4), s = lo[at[i * 2 + 1]] > lo[at[i * 2]] ? 1 : -1; walls.push(x, z, nx * s, nz * s); }
+  const ties = new Map(), end = (o, e) => [walls[o] + Math.abs(walls[o + 3]) * e, walls[o + 1] + Math.abs(walls[o + 2]) * e].join(), tips = o => [-1, 1].map(e => { const [a, b] = ties.get(end(o, e)); return Math.sign(Math.abs(walls[o + 3]) * a + Math.abs(walls[o + 2]) * b); }); // 兩端：同一個角上的牆朝哪
+  for (let o = 0; o < walls.length; o += 4) for (const e of [-1, 1]) { const k = end(o, e), t = ties.get(k) ?? [0, 0]; t[0] += walls[o + 2]; t[1] += walls[o + 3]; ties.set(k, t); }
+  cut.piers = new Float32Array(walls.length); for (let o = 0; o < walls.length; o += 4) { const [a, b] = tips(o); cut.piers.set([walls[o], walls[o + 1], walls[o + 2] > 0 ? 0 : walls[o + 2] < 0 ? 1 : walls[o + 3] > 0 ? 2 : 3, a + 1 + (b + 1) * 3], o); } // 站在水裡的牆：一片一點 [x, z, 朝水的方向 0 東 1 西 2 北 3 南, 兩端往旁邊偏（轉角）]，浪拍上來的水簾立在這裡（odin-sea.mjs slap）
   const ends = new Uint32Array((runs.length / 2 - 1) * 3);
   for (let r = 0; r * 3 < ends.length; r++) {
     const from = runs[r * 2], old = rel.slice(from, runs[r * 2 + 2]), sorted = [[], [], [], []]; let to = from;
-    for (let j = 0; j < old.length; j += 6) { const p = kind[at[(from + j) / 3]], q = kind[at[(from + j) / 3 + 1]]; sorted[p === 1 || q === 1 ? 1 : p === 0 || q === 0 || (hide && at[(from + j) / 3] !== at[(from + j) / 3 + 1]) ? 0 : Math.min(p, q)].push(j); }
+    for (let j = 0; j < old.length; j += 6) { const p = kind[at[(from + j) / 3]], q = kind[at[(from + j) / 3 + 1]]; sorted[p === 1 || q === 1 || stands((from + j) / 6) ? 1 : p === 0 || q === 0 || (hide && at[(from + j) / 3] !== at[(from + j) / 3 + 1]) ? 0 : Math.min(p, q)].push(j); }
     for (let c = 0; c < 4; c++) { for (const j of sorted[c]) { rel.set(old.subarray(j, j + 6), to); to += 6; } if (c < 3) ends[r * 3 + c] = to; }
   }
   return ends;
@@ -276,6 +280,7 @@ export function createChunks(cut) {
     return n;
   }
   return {
+    piers: cut.piers ?? null,
     dry(on) { if (!sea || sunk === on) return; sunk = on; for (const s of [...views, sight]) { s.side.fill(NaN); s.ids = null; } }, // 海面整片接手了嗎：每個鏡頭下一次都重挑
     // 剛畫完的那個鏡頭（地面畫完馬上叫）：岸邊 'shore'、便宜的海底 'bed' 那一截；回傳幾個編號，draw false 只問有沒有
     sea(gl, part, draw = true) { const [from, n] = last?.[part] ?? NONE; if (n && draw) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, last.buffer); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); } return n; },
