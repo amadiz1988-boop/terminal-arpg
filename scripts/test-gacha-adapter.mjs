@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { projectGachaNative, readGachaNativeModel, GACHA_MACHINES, gachaWeekStart } from '../ops/ro-stack/gacha-read-model.mjs';
 import { handleGachaRequest, parseGachaReceipt, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
-import { createGachaClient, gachaDrawReadback, validGachaDrawReceipt } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { createGachaClient, gachaDrawReadback, gachaRowsReached, validGachaDrawReceipt } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import { createLiveStatusView, LIVE_STATUS_MAX_AGE_MS } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../ops/ro-stack/dashboard/command-outcome.mjs';
@@ -265,7 +265,7 @@ test('actual draw refresh uses gacha inventory without waiting for Kafra; exchan
   for (const page of ['gacha','exchange']) {
     const calls=[],pushes=[];
     const ctx=runInNewContext(`(() => {let liveEntry,redeemSnapshot,servicePush=null,pools;${code};return {refreshEntry,state:() => ({liveEntry,redeemSnapshot})};})()`,{
-      page,AbortController,addEventListener(){},client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){},readFailed(){}}, readJson,
+      page,gachaRowsReached,pushWait:{wake(){}},AbortController,addEventListener(){},client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){},readFailed(){}}, readJson,
       renderPages(){},
       fetch:async url => {calls.push(url);return {ok:true,json:async () => url === '/api/kafra' ? {consistent:true,accountId:8,charId:7} : {onHub:true,accountId:8,charId:7}};},
     });

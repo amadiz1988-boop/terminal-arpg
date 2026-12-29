@@ -249,7 +249,7 @@ const MUTANTS = [
   [bagAndStores, 'the kind is not in its colour', 'ro-ui-kit.js', 'span.style.color = `color-mix(in oklab, ${color} 42%, white)`', 'span.style.color = ""'],
   [bagAndStores, 'the kind is too dark to read', 'ro-ui-kit.js', '${color} 42%, white', '${color} 42%, black'],
   [hubAndMaps, 'the sheet does not say the kind', 'poc/auction-v1/app.js', 'esc(label(k, refine, cards)) + kindTag(k)', 'esc(label(k, refine, cards))'],
-  [hubAndMaps, 'called 原廠 in 地圖情報', 'app.js', "${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}", '原廠'],
+  [hubAndMaps, 'called 原廠 in 地圖情報', 'player-map-info.js', "${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}", '原廠'],
   [heroBox, 'the notice does not say the card', 'app.js', 'settled.confirmed.receipt?.got?.map(', '[]?.map('],
   [hubAndMaps, 'no word in 彩虹橋', 'player-rainbow-bridge.js', 'cardKindMark?.({ itemId: hit.item.id })', 'none'],
 ];

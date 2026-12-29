@@ -7,7 +7,7 @@ import { gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
-import { AIR, airFog, airOn, deep, farEdge, farNear, setSkyAir, setSkyLook } from './odin-sky.mjs';
+import { AIR, airFog, airOn, deep, farEdge, farNear, cloudsChoice, setSkyAir, setSkyLook, setSkyRide } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
 import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texOn, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
@@ -407,6 +407,8 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   // R6) 環境（遊戲時刻的太陽、時段色、天氣、風）：每秒算一次；陣風每幀。可在診斷時強制時刻／天氣（截圖、驗收用）。
   let env = null, envAt = -Infinity, forcedTime = null, forcedWeather = null, forcedWind = null, windNow = 0, cloudPos = [0, 0], cloudAmount = GFX.cloud, comp = cloudGain(WEATHER.clear.cloud, GFX.cloud, shade), prevT = 0; // comp：雲影的平均補光（cloudGain）
   const clockMs = () => forcedTime ?? serverNow() ?? Date.now(); // 伺服器時刻（app.js 從 state SSE full 的 ts 校正）；還沒收到就用裝置的 UTC 時刻
+  const floats = cloudsChoice() === 'new', riding = () => floats && state.sky && env && !env.indoor; setSkyRide(() => (riding() ? { ride: cloudRide(mapName, cloudMs ?? clockMs(), forcedWeather), ms: cloudMs ?? clockMs(), sun: sunFlat(cloudMs ?? clockMs()) } : null));
+  const cloudTick = cloudClock(); let cloudMs = null; // 雲的時刻：照瀏覽器給這一格的畫面時間（timeline，和螢幕更新對齊；now() 每格早晚差幾毫秒，雲就會抖）
   function refreshEnv(t) {
     if (env && t - envAt < 1000) return;
     envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
@@ -531,7 +533,9 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     windNow = sky ? gust(forcedWind ?? water?.now?.wind?.(env.weather.wind) ?? env.weather.wind, t / 1000) : 0;
     if (!vtx && modelsData) buildVtx();
     if (slow?.env !== env || slow.state !== state || slow.bake !== bake || slow.vtx !== vtx || slow.voids !== voids || slow.x !== L[0] || slow.y !== L[1] || slow.z !== L[2]) relight(L);
-    if (sky) { const v = (1.5 + 5 * windNow) * GFX.cloudScale; cloudPos = [(cloudPos[0] + env.weather.windDir[0] * v * dt) % 1, (cloudPos[1] + env.weather.windDir[1] * v * dt) % 1]; cloudOffset = cloudPos; } // 雲影跟風向走
+    const cloudWas = cloudMs; cloudMs = forcedTime ?? cloudTick(globalThis.document?.timeline?.currentTime ?? t, clockMs(), Date.now()); const r = riding() && cloudRide(mapName, cloudMs, forcedWeather); // 雲影和天上的雲同一個風向、同一個速度（odin-clouds.mjs）。表是「位置＋位移」讀的，要往風的方向走就得減
+    if (r) { const v = r.pace * GFX.cloudScale * Math.min(0.25, Math.max(0, cloudMs - (cloudWas ?? cloudMs)) / 1000); cloudPos = [(cloudPos[0] - r.dir[0] * v) % 1, (cloudPos[1] - r.dir[1] * v) % 1]; cloudOffset = cloudPos; }
+    else if (sky) { const v = (1.5 + 5 * windNow) * GFX.cloudScale; cloudPos = [(cloudPos[0] + env.weather.windDir[0] * v * dt) % 1, (cloudPos[1] + env.weather.windDir[1] * v * dt) % 1]; cloudOffset = cloudPos; } // 雲影跟風向走
     else cloudOffset = [GFX.wind[0] * t / 1000 % 1, GFX.wind[1] * t / 1000 % 1];
     applyFog(fog, modelView);
     if (glowed) lightsSeen = []; collectLights(t, modelView, projection);

@@ -1148,6 +1148,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-character.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-combat-event.mjs",
     "kind": "前端需要"
   },
@@ -1157,6 +1161,10 @@
   },
   {
     "path": "player-items.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-map-info.js",
     "kind": "前端需要"
   },
   {
@@ -1173,6 +1181,10 @@
   },
   {
     "path": "player-showcase.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-skills.js",
     "kind": "前端需要"
   },
   {
@@ -3382,6 +3394,10 @@
   },
   {
     "path": "phone-lab.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "player-account.js",
     "kind": "前端需要"
   },
   { "path": "service-shell.mjs", "kind": "前端需要" },

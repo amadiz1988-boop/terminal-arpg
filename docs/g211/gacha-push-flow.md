@@ -25,6 +25,10 @@ GACHA 內容只有 `status`、`character`、`inventory`、`gacha`，沒有寄物
 
 所以兌換頁仍讀 `/api/kafra`：打開兌換頁一次、每次兌換（或在兌換頁上內容改變）一次；`/api/gacha` 不再跟著讀，抽卡頁是 0 次。Native 在 GACHA 內容補上 `storages` 之後，伺服器把它投影成 `readback` 送出即可——頁面的 `readback` 分支早已存在並有測試。
 
+兌換成交（CONFIRMED）用這筆自己的收據逐項核對後直接結案，不等寄物資料；畫面上的卡片與貨幣跟著推送更新。原因：兌換不會讓 `revision` 前進，只有 `inventoryGeneration`（寄物來源另有 `storageGeneration`）會變。R143 重載後第一筆，成交通知比內容先到，手上舊資料的 `revision` 相同、被當成最新，拿去核對收據就卡在 `inventoryGeneration`（貨幣、張數也是舊的）。抽卡、拒絕、結果未知、沒有收據的處理不變；驗不過才顯示「還在確認結果，請稍候」與「再確認一次」。
+
+下一筆兌換要用「已看得到上一筆結果」的資料送出（`gachaRowsReached`：代號不小於上一筆收據的代號），否則 Native 會拒絕。`/api/kafra` 讀太早（`consistent:false` 或代號較舊）時，等 Native 寫完後的提示重讀一次；6 秒內沒等到就再讀一次，還是舊的才停，沒有定時重讀。連續多筆時，某一筆慢（超過 15 秒）會等到它的結果再送下一筆，不停整批；拒絕、離開畫面、讀不到資料才停。
+
 ## N=1000 負擔估算
 
 - SQL：推送與重連路徑 0 句。以前每個提示在世界樹上是 1 次 `GET /api/gacha`。

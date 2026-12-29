@@ -25,7 +25,7 @@ function rig({page = 'gacha', request, pending = false, live = true} = {}) {
   if (pending) values.set('ghost-island.gacha.pending.v1', JSON.stringify({charId: 7, operation: 'draw', body: {commandId: 'original'}, uncertain: true}));
   const storage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k)};
   const getNode = s => {if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s);};
-  const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: live ? '/live.html' : '/index.html', search: '?page=' + page}, localStorage: storage,
+  const ctx = {...gacha, commandResults: () => null, waitJoinPastDeadline: null, AbortController, URLSearchParams, location: {pathname: live ? '/live.html' : '/index.html', search: '?page=' + page}, localStorage: storage,
     commandAdmissionRefused, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, innerWidth: 1280, innerHeight: 720,
     createGachaClient: options => gacha.createGachaClient({...options, storage, request: (...args) => ctx.fetch(...args)}),
     readJson: (fetcher, url, options) => readJson(fetcher, url, {...options, setTimer: (fn, ms) => {timers.set(++timerId, {fn, ms}); return timerId;}, clearTimer: id => timers.delete(id)}),
@@ -145,8 +145,8 @@ for (const failure of ['503', 'timeout']) test(`optional catalog ${failure}: dra
 test('RV67 initialized BFCache restores original-command query button',async()=>{
  const h=rig({pending:true,request:url=>url.includes('/commands/')?new Promise(()=>{}):Promise.resolve(reply(data(url)))});
  await flush();assert.ok(h.get('pools && gods && exchange && liveEntry && cardCatalog'));
- assert.equal(h.get('busy'),true);assert.equal(h.button('查詢原指令').disabled,true);
+ assert.equal(h.get('busy'),true);assert.equal(h.button('再確認一次'),undefined,'asked already: no button while the answer is on its way');
  h.hide();await flush();const count=h.requests.length;h.listeners.get('pageshow')({persisted:true});await flush();
- console.log('RV67 bfcache',JSON.stringify({busy:h.get('busy'),disabled:h.button('查詢原指令').disabled,extraGets:h.requests.length-count}));
- try{assert.equal(h.button('查詢原指令').disabled,false,'busy was reset but the restored DOM still disables manual recovery');}finally{h.hide();}
+ console.log('RV67 bfcache',JSON.stringify({busy:h.get('busy'),disabled:h.button('再確認一次')?.disabled,extraGets:h.requests.length-count}));
+ try{assert.equal(h.button('再確認一次')?.disabled,false,'busy was reset but the restored DOM still disables manual recovery');}finally{h.hide();}
 });

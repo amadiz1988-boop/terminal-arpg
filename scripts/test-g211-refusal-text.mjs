@@ -18,7 +18,7 @@ const cut = (source, start, end) => { const a = source.indexOf(start), b = sourc
 const vm = {setTimeout, clearTimeout, AbortController};
 vm.globalThis = vm;
 loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: vm});
-const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')};
+const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderWorldMapNodes(')};
   ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {StateDelta: vm.StateDelta, ReasonText: vm.ReasonText});
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; this.publicCode = ''; } }
 const publicErrorMessage = runInNewContext(`${cut(dashboard, 'function publicErrorMessage(error) {', 'const requestBodyCache')};publicErrorMessage`, {Error});

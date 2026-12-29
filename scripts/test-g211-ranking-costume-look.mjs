@@ -11,7 +11,8 @@ import { playerPageSource } from './lib/player-page-source.mjs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const functions = (path, names) => {
   const text = path === 'ops/ro-stack/dashboard/app.js' ? playerPageSource() : read(path), ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const found = ast.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text));
+  const factory = path === 'ops/ro-stack/player-stats-read.mjs' ? ast.statements.find(ts.isFunctionDeclaration).body : ast; // bodies live inside the factory
+  const found = factory.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text));
   assert.equal(found.length, names.length, `missing function in ${path}: ${names}`);
   return found.map(n => n.getText(ast)).join('\n');
 };
@@ -23,7 +24,8 @@ function rankingBackend(row) {
   const queries = [];
   const ctx = vm.createContext({Number, Map, Date, rankingCache: new Map(), rankingCacheDurationMs: 60000, rankingClassIds: new Set([4059]),
     HttpError: class extends Error {}, queryEquipmentForCharacters: async () => new Map(), sql: async q => {queries.push(q); return row.join('\t');}});
-  vm.runInContext(functions('ops/ro-stack/dashboard.mjs', ['charLookFromColumns', 'queryClassRanking']) + '\nglobalThis.run = queryClassRanking;', ctx);
+  vm.runInContext(functions('ops/ro-stack/dashboard.mjs', ['charLookFromColumns']) + '\n' +
+    functions('ops/ro-stack/player-stats-read.mjs', ['queryClassRanking']) + '\nglobalThis.run = queryClassRanking;', ctx);
   return {run: () => ctx.run(4059), queries};
 }
 const costumeRow = ['150040', 'Fix', '4059', '99', '50', 'M', '23', '8', '2', '0', '1201', '0', '1016', '1198', '1028', '154'];

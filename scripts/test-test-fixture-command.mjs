@@ -201,7 +201,8 @@ assert.equal(result.body.execution, 'EXECUTED');
 assert.equal(result.body.resolvedGroup, 99);
 assert.equal('adminSessionId' in result.body, false);
 
-const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' +
+  await readFile(new URL('../ops/ro-stack/admin-fixture-routes.mjs', import.meta.url), 'utf8');
 assert.match(dashboard, /nativeGrant: grantNativeTestFixtureCommand,\s*wake: notifyPersistentAgentCommand/);
 assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
 assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
