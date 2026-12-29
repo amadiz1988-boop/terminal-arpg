@@ -1,7 +1,7 @@
 // 全服氣象事件（純函式）：輸入伺服器時間，輸出誰在哪裡、什麼階段、要播哪幾則。沒有 DOM、不連線、不存東西；同一毫秒每個人算出來完全一樣。
 // 時鐘、天氣、亂數全部沿用 odin-gfx-sky.mjs（gameHour、weatherAt、hash32；伺服器時間差由呼叫端用它的 serverNow()）。
 // 排法：現實每 4 小時一輪（GAME_EPOCH 起算），一輪 1 個大型＋2 個小型，從預報到解除都落在自己那一輪裡，所以同時最多就是 1＋2。
-//   種類用洗牌：大型 7 種、小型 14 種都是 7 輪（28 小時）一定各輪到一次；那一輪排不進去的（例如雨沒停就沒有彩虹）換別種補。
+//   種類用洗牌：大型 5 種 5 輪（20 小時）、小型 8 種 4 輪（16 小時）一定各輪到一次；那一輪排不進去的（例如雨沒停就沒有彩虹）換別種補。
 import { GAME_DAY, GAME_EPOCH, gameDay, gameHour, hash32, weatherAt } from './odin-gfx-sky.mjs';
 import { KINDS, LINES, PLACES, placeName, placesOf } from './odin-weather-spots.mjs';
 
@@ -9,7 +9,7 @@ const MIN = 60e3, unit = (...p) => hash32('wx', ...p) / 4294967296, pickOf = (li
 export const CYCLE = 4 * 3600e3, AHEAD = 2 * 3600e3, SOON = 10 * MIN;
 export const TIMES = Object.freeze({ lead: Object.freeze([30, 60]), peak: Object.freeze([10, 20]), warn: 15, fade: 8 }); // 分鐘：發布到高峰、高峰多久、高峰前多久開始警戒、減弱多久
 export const PHASES = Object.freeze({ forecast: '預報', warn: '警戒', peak: '高峰', fade: '減弱', clear: '解除' });
-const BIG = Object.freeze(Object.keys(KINDS).filter(k => KINDS[k].size === 'big')), SMALL = Object.freeze(Object.keys(KINDS).filter(k => KINDS[k].size === 'small'));
+const seen = size => Object.freeze(Object.keys(KINDS).filter(k => KINDS[k].size === size && !KINDS[k].unseen)), BIG = seen('big'), SMALL = seen('small'); // 只排真的有畫面的
 export const cycleAt = ms => Math.floor((ms - GAME_EPOCH) / CYCLE);
 const mod = (a, n) => ((a % n) + n) % n;
 

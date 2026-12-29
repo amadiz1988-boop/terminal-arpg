@@ -35,7 +35,7 @@ const CHECKS = {
       }
     }
   },
-  variety({ E, S }) { for (const from of STARTS) assert.deepEqual([...new Set(month(E, from).map(e => e.kind))].sort(), Object.keys(S.KINDS).sort(), '三十天內每種都出現'); },
+  variety({ E, S }) { for (const from of STARTS) assert.deepEqual([...new Set(month(E, from).map(e => e.kind))].sort(), Object.keys(S.KINDS).filter(k => !S.KINDS[k].unseen).sort(), '三十天內有畫面的每種都出現，沒畫面的一次都沒有'); },
   places({ E, S }) { // 停用、待補的不會排到；發生地一定有一句台詞念這個地名
     for (const from of STARTS) for (const e of month(E, from)) {
       assert.ok(S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`);
@@ -46,6 +46,7 @@ const CHECKS = {
     const text = new Map(S.LINES.map(l => [l.text, l]));
     { const e = E.cycleEvents(E.cycleAt(STARTS[0]))[0]; for (const l of S.LINES.filter(x => x.off)) assert.equal(E.lineFits(l, e, e.phases.announce), false, `停用：${l.text}`); }
     { const at = (d, h) => Date.UTC(2025, 11, 31, 16) + (8000 * 24 + d * 24 + h) * 5 * MIN, say = (now, peak) => E.lineFits({ when: 'tonight' }, { kind: 'noctiluca', phases: { peak, fade: peak + 10 * MIN } }, now); assert.deepEqual([say(at(0, 18), at(0, 22)), say(at(0, 22), at(1, 2)), say(at(0, 18), at(1, 22)), say(at(0, 6), at(0, 13))], [true, true, false, false], '今晚＝同一晚、而且是晚上'); }
+    { const late = Date.UTC(2025, 11, 31, 16) + (8000 * 24 + 21) * 5 * MIN; assert.equal(E.lineFits({ when: 'eight' }, { kind: 'typhoon', phases: { peak: late + 5 * MIN, fade: late + 15 * MIN } }, late), false, '已經九點'); } // 颱風目前不排，直接問
     for (const from of STARTS) for (let c = E.cycleAt(from); c < E.cycleAt(from) + 180; c++) for (const n of E.cycleNotices(c)) {
       const e = n.event, h = gameHour(n.at), night = t => gameHour(t) >= 19 || gameHour(t) <= 5; assert.ok(n.words.length > 0 && n.words.every(w => w.text), n.id);
       for (const w of n.words.filter(x => x.voice)) {
@@ -123,6 +124,8 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
   assert.ok(!ids(p.announce - 1).includes(e.id) && ids(p.announce).includes(e.id) && ids(p.clear - 1, e.map).includes(e.id) && !ids(p.clear).includes(e.id) && !ids(p.peak, 'g8l_hub').length);
   const m = marks.marksAt(p.peak, e.map).find(x => x.id === e.id), went = []; assert.ok(m.pulse && m.color.startsWith('#') && m.label.includes(e.name)); assert.deepEqual(marks.markPoint({ x: 49.5, y: 24.5 }, { width: 100, height: 100 }), { left: 0.5, top: 0.75 });
   assert.equal(marks.pressMark(m, p.peak), false); assert.equal(marks.pressMark(m, p.peak, to => went.push(to)), true); assert.equal(marks.pressMark(m, p.clear, to => went.push(to)), false); assert.deepEqual(went, [{ map: e.map, x: e.view.x, y: e.view.y }]);
+  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'fog', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
+  assert.equal(spots.shownText('姜餅城一帶'), '薑餅城一帶'); // 畫面上的城名照遊戲
   for (const kind of Object.keys(spots.KINDS)) assert.match(marks.markIcon(kind), /<path d="M[^"]+"/, kind);
 });
 
@@ -132,7 +135,8 @@ const MUTANTS = [
   ['schedule', EV, 'peak + length + TIMES.fade * MIN <= start + CYCLE', 'peak + length <= start + CYCLE + 60 * MIN', '事件超出自己那一輪'],
   ['schedule', EV, 'lead: Object.freeze([30, 60])', 'lead: Object.freeze([20, 60])', '太晚預報'],
   ['schedule', EV, 'others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || ', '', '同一個地方同時兩件事'],
-  ['variety', EV, "KINDS[k].size === 'big'))", "KINDS[k].size === 'big' && k !== 'ashfall'))", '漏排一種'],
+  ['variety', EV, '&& !KINDS[k].unseen)', "&& !KINDS[k].unseen && k !== 'thunder')", '漏排一種'],
+  ['variety', EV, ' && !KINDS[k].unseen', '', '沒有畫面的也排'],
   ['places', SP, ".filter(p => PLACES[p]?.some(s => !s.todo))", '', '待補座標被排到'],
   ['places', EV, '.filter(s => !s.todo)', '', '待補座標被挑到'],
   ['words', EV, 'if (line.off || ', 'if (', '停用的台詞被念'],

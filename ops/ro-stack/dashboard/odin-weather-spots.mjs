@@ -32,33 +32,36 @@ export const PLACES = Object.freeze({
   汶巴拉溪邊: Object.freeze(three('um_fild01', [[91, 94], [99, 94]], [[145, 83], [135, 77]], [[126, 210], [116, 203]])), // 水邊兩格內的乾地
 });
 // 台詞用字和地圖名不同的地方：畫面上的地名照地圖名，念的那句照錄音
-export const placeName = place => (place === '姜餅城' ? '薑餅城' : place);
+export const placeName = place => shownText(place);
+// 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）
+export const shownText = text => text.replaceAll('姜餅城', '薑餅城');
 
+// unseen：還沒有畫面、說明原因；有這一欄的不排、不播，免得播了沒東西看。畫面做好就拿掉（小型的總數要保持偶數：一輪發兩個）。
 // 現象。size：big 大型災害、small 小型現象；grade：blue 提醒、yellow 注意、orange 警戒、red 警告、wonder 奇觀；radius 幾格；
 // hours：[從, 到] 遊戲時刻，高峰前 10 分鐘到高峰結束都要在裡面（超過 24＝隔天凌晨；深夜 19:20～04:40，odin-gfx-sky.mjs SUN_CLOCK）；
 // after 'rain'：那張圖的雨剛停才排；likes：優先挑這種天氣的時刻，挑不到就不管
 const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
-  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
+  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '大浪還沒接上（g211-sea-weather 做好後拿掉這一行就會排）' },
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
   tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
-  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60 },
+  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '沒有火山灰的畫面' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
-  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry },
-  fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5 },
+  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '夜光海還沒接上（g211-sea-weather）' },
+  fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5, unseen: '沒有海霧的畫面（只有整張圖變白，看不出一道霧推過來）' },
   dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry },
-  hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0 },
+  hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry },
   bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   rainbow: { name: '彩虹', size: 'small', grade: 'wonder', radius: 50, hours: DAY, after: 'rain' },
-  fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry },
-  mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry },
-  heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry },
+  fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry, unseen: '沒有螢火蟲的畫面' },
+  mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
+  heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
   petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
   leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, likes: w => dry(w) && !(w.petal > 0) },
 });
