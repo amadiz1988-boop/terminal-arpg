@@ -80,7 +80,7 @@ test('瀏覽器拿得到的檔案沒有代號；直接讀資料庫地圖名的�
   const leaked = readdirSync(dir, { recursive: true }).filter(file => /\.(m?js|html|css|json)$/.test(file) && CODE.test(readFileSync(join(dir, file), 'utf8')));
   assert.deepEqual(leaked, []);
   assert.match(between(dashboard, 'async function queryCharacter(', '\n}\n'), /map: sceneOf\(row\[23\]\)/);
-  assert.match(between(dashboard, 'async function listAdminCharacters(', 'PK-N5 1a'), /r\[7\] = sceneOf\(r\[7\]\)/);
+  assert.match(between(read('ops/ro-stack/admin-roster.mjs'), 'async function listAdminCharacters(', 'PK-N5 1a'), /r\[7\] = sceneOf\(r\[7\]\)/);
 });
 
 function page() {
