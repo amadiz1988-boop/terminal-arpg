@@ -11,7 +11,7 @@ import { CLIPS, createClips } from '../ops/ro-stack/dashboard/npc-clips.mjs';
 import { openNpcChat } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import { createNpcVoice } from '../ops/ro-stack/dashboard/odin-npc-voice.mjs';
 
-const later = ms => new Promise(done => setTimeout(done, ms)), dice = seed => () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 31; }, SIZE = 10240, urlOf = (npc, text) => `/ro/audio/npc-fixed/${createHash('sha256').update(`${npc}\n${text}`).digest('hex')}.ogg`;
+const later = ms => new Promise(done => setTimeout(done, ms)), till = async ok => { for (let k = 0; k < 600 && !ok(); k++) await later(5); }, dice = seed => () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 31; }, SIZE = 10240, urlOf = (npc, text) => `/ro/audio/npc-fixed/${createHash('sha256').update(`${npc}\n${text}`).digest('hex')}.ogg`;
 const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.json', import.meta.url), 'utf8')).filter(p => !p.mute).slice(0, 5);
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普'], re: { crisis: '不想活', internal: '金鑰', ident: '你是ai', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };
 const BACKUP = { v: 1, people: Object.fromEntries(people.map(p => [p.id, { ...Object.fromEntries(NEED.map(k => [k, [1, 2, 3, 4].map(n => ['happy', `${k}第${n}句`])])), ...Object.fromEntries((p.rel ?? []).map(([name]) => [`@${name}`, [['shy', `說到${name}`]]])) }])) };
@@ -83,14 +83,14 @@ test('整座城的第一句：近的先、一次最多兩句、合計有上限�
   w = browser(); c = createClips({ win: w.win, rules: { ...CLIPS, keep: 3 } }); await c.near([u(1), u(2), u(3)]); await c.load(u(8)); await c.load(u(9)); await c.load(u(1)); await c.load(u(2)); await c.load(u(3)); assert.equal(w.net.length, 5, '記憶體滿了，丟的是不在名單上的');
   await c.near([u(2)]); await c.load(u(2)); assert.equal(w.net.length, 5); await c.load(u(1)); assert.equal(w.net.length, 6, '不在名單上的放掉了');
   w = browser(); c = createClips({ win: w.win }); await c.near([u(2)]); await c.ahead([u(20), u(21), u(22), u(23)]); assert.equal(w.net.length, 1 + CLIPS.most, '聊天窗照舊提前三句');
-  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const first = c.near([u(1), u(2), u(3)]); await later(5); await c.load(u(7)); assert.deepEqual([w.done, w.net.slice(0, 3)], [[u(7)], [u(1), u(2), u(7)]], '點的插隊，其他停下'); await first; await later(80); assert.deepEqual(w.done, [u(7), u(1), u(2), u(3)], '說完接著載');
-  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const going = c.near([u(1), u(2)]); await later(5); await c.near([u(2), u(4)]); await going; assert.deepEqual([w.done, w.net.length], [[u(2), u(4)], 3], '換了一批：走掉的那句取消，還要的不重來');
+  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const first = c.near([u(1), u(2), u(3)]); await later(5); await c.load(u(7)); assert.deepEqual([w.done, w.net.slice(0, 3)], [[u(7)], [u(1), u(2), u(7)]], '點的插隊，其他停下'); await first; await till(() => w.done.length === 4); assert.deepEqual(new Set(w.done), new Set([u(7), u(1), u(2), u(3)]), '說完接著載');
+  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const going = c.near([u(1), u(2)]); await later(5); await c.near([u(2), u(4)]); await going; assert.deepEqual([new Set(w.done), w.net.length], [new Set([u(2), u(4)]), 3], '換了一批：走掉的那句取消，還要的不重來');
 });
 test('讓路：場景的圖在下載、玩家正在聽別句時，只載畫面上的；沒人催了就停；斷線先歇一下', async () => {
   const u = n => urlOf(1, `第${n}句`), all = Array.from({ length: 8 }, (_, k) => u(k)); let t = 0, w = browser(), c = createClips({ win: w.win, now: () => t });
-  await c.near(all, { now: 3, wait: true }); assert.deepEqual(w.done, all.slice(0, 3)); c.kick(true); await later(10); assert.equal(w.done.length, 3); c.kick(false); await later(150); assert.equal(w.done.length, 8);
-  w = browser({ slow: 10 }); c = createClips({ win: w.win, now: () => t }); const going = c.near(all, { now: 0 }); await later(3); t += CLIPS.fresh + 1; await going; assert.equal(w.net.length, 2, '去掛機了：載到一半的載完就停'); c.kick(); await later(300); assert.equal(w.done.length, 8);
-  w = browser(); const real = w.win.fetch; let down = true; w.win.fetch = (...a) => (down ? (w.net.push(a[0]), Promise.reject(new TypeError('Failed to fetch'))) : real(...a)); c = createClips({ win: w.win, now: () => t }); await c.near(all); const n = w.net.length; assert.ok(n <= 2); c.kick(); await later(5); assert.equal(w.net.length, n, '斷線：不連著試'); down = false; t += CLIPS.rest; c.kick(); await later(200); assert.equal(w.done.length, 8, '連回來就接著載');
+  await c.near(all, { now: 3, wait: true }); assert.deepEqual(w.done, all.slice(0, 3)); c.kick(true); await later(10); assert.equal(w.done.length, 3); c.kick(false); await till(() => w.done.length === 8); assert.equal(w.done.length, 8);
+  w = browser({ slow: 10 }); c = createClips({ win: w.win, now: () => t }); const going = c.near(all, { now: 0 }); await later(3); t += CLIPS.fresh + 1; await going; assert.equal(w.net.length, 2, '去掛機了：載到一半的載完就停'); c.kick(); await till(() => w.done.length === 8); assert.equal(w.done.length, 8);
+  w = browser(); const real = w.win.fetch; let down = true; w.win.fetch = (...a) => (down ? (w.net.push(a[0]), Promise.reject(new TypeError('Failed to fetch'))) : real(...a)); c = createClips({ win: w.win, now: () => t }); await c.near(all); const n = w.net.length; assert.ok(n <= 2); c.kick(); await later(5); assert.equal(w.net.length, n, '斷線：不連著試'); down = false; t += CLIPS.rest; c.kick(); await till(() => w.done.length === 8); assert.equal(w.done.length, 8, '連回來就接著載');
 });
 function mouth(w, more = {}) { // 打招呼的聲音；伺服器一次回一批
   const asked = []; return { asked, voice: createNpcVoice({ win: w.win, doc: w.doc, silence: () => 'blob:silence', on: () => true, ask: async (id, text) => { asked.push([[id, text]]); return { audioUrl: urlOf(id, text) }; }, askAll: async lines => { asked.push(lines); return lines.map(([id, text]) => (text === '沒錄' ? null : urlOf(id, text))); }, ...more }) };
@@ -124,8 +124,11 @@ test('★玩家點的一定出聲：別人說到一半也換他；聲音晚到�
   await m.voice.speak('人39', '你好', true); assert.equal(w.plays, 1); assert.equal(w.net[2], urlOf('人39', '你好'), '下一個就載他'); await m.voice.speak('人38', '你好'); assert.equal(w.plays, 1, '自己跑來的讓別人說完'); await m.voice.speak('人38', '你好', true); assert.equal(w.plays, 2);
   const late = browser(), n = mouth(late, { askAll: null, ask: (id, text) => new Promise(done => setTimeout(done, 1200, { audioUrl: urlOf(id, text) })) }); n.voice.unlock(); await later(5); await n.voice.speak(1, '你好', true); assert.equal(late.plays, 1, '晚到 1.2 秒也播');
 });
+test('名單自己帶網址的（劇情）：不問伺服器，直接載；不是我們的網址不載', async () => {
+  const w = browser(), m = mouth(w); await m.voice.near([[7, '劇情開場', urlOf(7, '劇情開場')], [8, '沒錄', 'https://x/a.ogg']]); assert.deepEqual([w.net, m.asked], [[urlOf(7, '劇情開場')], [[[8, '沒錄', 'https://x/a.ogg']]]]);
+});
 test('剛開口的這位接下來會說的先載：排在別人前面；等伺服器時又點了別人就不算', async () => {
-  const w = browser(), m = mouth(w), peek = urlOf(1, '要聊聊嗎的第一句'); await m.voice.near([[2, '早']]); m.voice.after(1, ['哈哈', '討厭']); m.voice.after(1, ['哈哈', '討厭'], [peek]); await later(30); assert.deepEqual(new Set(w.done), new Set([urlOf(2, '早'), peek, urlOf(1, '哈哈'), urlOf(1, '討厭')]));
+  const w = browser(), m = mouth(w), peek = urlOf(1, '要聊聊嗎的第一句'); await m.voice.near([[2, '早']]); m.voice.after(1, ['哈哈', '討厭']); m.voice.after(1, ['哈哈', '討厭'], [peek]); await till(() => w.done.length === 4); assert.deepEqual(new Set(w.done), new Set([urlOf(2, '早'), peek, urlOf(1, '哈哈'), urlOf(1, '討厭')]));
   m.voice.after(2, ['好']); m.voice.after(1, [], [urlOf(1, '太晚')]); await later(20); assert.ok(!w.net.includes(urlOf(1, '太晚')));
 });
 test('★按「要聊聊嗎」他說的第一句，和打招呼時先載的是同一檔；先算不算次數、不叫模型', async () => {

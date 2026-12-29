@@ -136,6 +136,10 @@ test('整座城先挑好、先載：看得到的排最前面；點下去說的�
   w.tap = w.people[2].q; w.g.tap(0, 0, {}); await tick(); await w.go(200); assert.deepEqual([w.said, w.heard], [[said['s丙']], [['丙', said['s丙']]]]); w.g.dismiss?.(true); w.people = []; await w.go(30000); assert.notEqual(Object.fromEntries(w.rest)['s丙'], said['s丙'], '說完挑了下一句');
   const many = street(); many.people = Array.from({ length: 20 }, (_, k) => many.who(`人${k}`, 1 + k / 10)); many.busy = true; await many.go(1500); assert.deepEqual([many.sent.at(-1).length, many.how], [GREET.voice[1], { wait: true }]); many.g.moved(); assert.equal(many.left, 1);
 });
+test('有劇情的人：載劇情的開場句，不載招呼；他在忙也一樣', async () => {
+  const w = street({ mind: () => ({ why: 'shop' }), voice: { opener: id => (id === '甲' ? { text: '劇情開場', audioUrl: URL_A } : null) } }); w.people = [w.who('甲', 3, false)]; w.town = [{ id: '甲', d: 3 }, { id: '乙', d: 20 }]; await w.go(1500);
+  assert.deepEqual([w.sent.at(-1), w.rest[0], w.rest[1][0], w.rest.length], [[['s甲', '劇情開場', URL_A]], ['s甲', '劇情開場', URL_A], 's乙', 2]);
+});
 test('正在忙的人先載他忙的那句；句子裡有別人名字的不載；掛機、聽不到聲音時什麼都不做', async () => {
   const w = street({ mind: () => ({ why: 'shop' }), words: async id => ({ hi: ['嗨'], shop: [`${id}忙`] }) }); w.people = [w.who('甲', 3, false)]; await w.go(4000); assert.deepEqual(w.sent.at(-1), [['s甲', '甲忙']]); w.tap = w.people[0].q; w.g.tap(0, 0, {}); await tick(); assert.deepEqual(w.heard, [['甲', '甲忙']]);
   const named = street({ mind: () => ({ why: 'shop' }), words: async () => ({ hi: ['嗨'], shop: ['找{誰}'] }) }); named.people = [named.who('甲', 3, false)]; named.town = [{ id: '甲', d: 3 }]; await named.go(4000); assert.deepEqual([named.sent.at(-1), named.rest], [[], [['s甲', '嗨']]]);

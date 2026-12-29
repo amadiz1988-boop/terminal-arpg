@@ -29,7 +29,8 @@ export function createNpcVoice({ ask, askAll = null, on, silence, win = window, 
   async function near(list, rest = [], { wait = false, most } = {}) { // list：畫面上的 [[編號, 那句話], …]；rest：同一座城其他人（同一個陣列＝沒變）；都是近的在前。每半秒叫一次；wait：場景的圖在下載，先讓它
     last = [list, rest]; if (!can()) return; const few = thin(), mine = `${few} ${list.map(p => p.join(' ')).join('\n')}`; wait ||= now !== null;
     if (mine === wanted && rest === town) { npcClips(win).kick(wait); if (crowd.some(p => !told(keyOf(...p)))) await learn(wait); return; }
-    wanted = mine; town = rest; bytes = most; const seen = new Set(), only = L => L.filter(p => !seen.has(keyOf(...p)) && seen.add(keyOf(...p))), first = only([...extra, ...list]), all = [...first, ...only(rest)]; hurry = first.length; crowd = few ? all.slice(0, rules.few) : all;
+    wanted = mine; town = rest; bytes = most; const seen = new Set(), only = L => L.filter(p => !seen.has(keyOf(...p)) && seen.add(keyOf(...p))), first = only([...extra, ...list]), all = [...first, ...only(rest)]; hurry = first.length; for (const [id, text, url] of all) if (OURS.test(url ?? '')) urls.set(keyOf(id, text), { url, t: performance.now() }); // 已經知道網址的（劇情）不用問
+    crowd = few ? all.slice(0, rules.few) : all;
     void feed(wait); await learn(wait); await feed(wait);
   }
   function after(id, lines, clips = []) { // 剛點了他：接下來會說的（伺服器先算好的那句、五個表情的回應）排到最前面，下一個人被點到就換掉
@@ -52,7 +53,8 @@ export function createNpcVoice({ ask, askAll = null, on, silence, win = window, 
     const url = await Promise.race([find(id, text).catch(() => null), new Promise(done => { timer = win.setTimeout(() => { if (now === mine) noteVoice('lost'); done(); }, rules.late); })]); win.clearTimeout(timer);
     if (now !== mine) return;
     if (!url || !may()) { now = null; return; }
-    if (tapped) noteTap(null); timer = win.setTimeout(() => { noteVoice('lost'); stop(); }, rules.load); mine.loading = true;
+    if (tapped) noteTap(null);
+    timer = win.setTimeout(() => { noteVoice('lost'); stop(); }, rules.load); mine.loading = true;
     try { const src = await npcClips(win).load(url); mine.loading = false; if (now !== mine) return; if (!may()) { stop(); return; } audio.clip = npcClips(win).blob(src); audio.src = src; await audio.play(); if (now === mine) { win.clearTimeout(timer); noteVoice('played'); if (tapped) noteTap(performance.now() - from); } } catch (error) { mine.loading = false; if (now === mine) { stop(); noteVoice(lostBy(error)); } }
   }
   for (const type of GESTURES) doc.addEventListener(type, unlock, true);
