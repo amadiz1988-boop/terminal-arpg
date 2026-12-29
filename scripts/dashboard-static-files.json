@@ -1067,6 +1067,8 @@
     "odin-rbl-textures.mjs",
     "odin-rbl-uploads.mjs",
     "odin-stick-follow.mjs",
+    "odin-view-camera.mjs",
+    "odin-view-volcano.mjs",
     "odin-town-life.mjs",
     "odin-town-path.mjs",
     "odin-town-plan.mjs",
