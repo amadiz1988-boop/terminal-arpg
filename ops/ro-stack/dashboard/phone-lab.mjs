@@ -2,7 +2,7 @@
 // 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
 // 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
 // 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
-import { GROUPS, NAMES, WALKERS, encode, isHot, judge, paneOf, sentence } from './phone-lab-result.mjs';
+import { GROUPS, NAMES, WALKERS, encode, PANE_TURNS, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 import { oldRain } from './odin-gfx-rain-old.mjs';
@@ -59,8 +59,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, PANES = NAME === 'pane',
-  // ROUND：要重新載入的，每一次開頁用哪個值（key＝網址的名字），頭尾對稱。pane（12/29 手機上直接疊反而慢）：擋風玻璃四種畫法、下雨和晴天，一次比完
-  KEY = PANES ? 'glass' : PAIR?.reload?.key, ROUND = PANES ? ['old', 'dry', 'damp', 'once', 'once', 'damp', 'dry', 'old'] : PAIR?.reload ? TURNS.map(fresh => PAIR.reload.values[+fresh]) : [], AGAIN = ask.get('again') === '1',
+  // ROUND：要重新載入的，每一次開頁用哪個值（key＝網址的名字），頭尾對稱。pane（12/29 手機上直接疊反而慢）：擋風玻璃四種畫法、下雨和晴天，一次比完（PANE_TURNS）
+  KEY = PANES ? 'glass' : PAIR?.reload?.key, ROUND = PANES ? PANE_TURNS.map(x => x.load) : PAIR?.reload ? TURNS.map(fresh => PAIR.reload.values[+fresh]) : [], AGAIN = ask.get('again') === '1',
   so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, Math.max(0, ROUND.length - 1)), side = fresh => (fresh ? 'new' : 'old');
 if (NAME === 'seam') AT[FIELD] = [203, 178]; // 南門接縫最多的地方（窄條占螢幕 14%；平常的位置只有 1%，量不出來）
 let seamed = false; const seam = fresh => { const { seams } = P.parts().gfx; if (seamed && !seams.strips) throw Error('地面接縫的窄條沒有畫出來，這次不算'); seams.on = seamed = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
@@ -82,7 +82,7 @@ let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains
 const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
-function paned(s, kind) { const { over, plan } = P.parts().glass.diagnostics(), ran = over ? plan : 'old', want = kind === 'once' ? 'over' : kind === 'old' || (kind === 'dry' && s === 'wet') ? 'old' : 'direct'; if (ran !== want) throw Error(`玻璃沒有換成要量的畫法（要 ${kind}、實際 ${ran}），這次不算`); }
+async function paned(s, kind) { const { glass } = P.parts(); glass.use(kind); await steps(30); seed = 7; swing = 0; const { over, plan } = glass.diagnostics(), ran = over ? plan : 'old', want = kind === 'once' ? 'over' : kind === 'old' || (kind === 'dry' && s === 'wet') ? 'old' : 'direct'; if (ran !== want) throw Error(`玻璃沒有換成要量的畫法（要 ${kind}、實際 ${ran}），這次不算`); }
 async function pane(kind) { const { glass } = P.parts(); glass.use(kind); await steps(30); const d = glass.diagnostics(), ran = d.over ? 'over' : d.lean ? 'new' : 'old'; if (ran !== kind) throw Error(`玻璃沒有換成要量的畫法（要 ${kind}、實際 ${ran}）`); } // 真的走到才量
 // ?ab=life：會生活的城鎮（odin-town-life.mjs）。世界樹抵達點，畫面上一直是同樣 20 位天翼 NPC（走路版的圖），其中 0／3／6／12／20 位在走：差的只有「在走」這件事。
 // 走法和正式的一樣：每格直接寫位置、面向、走了幾格；原地繞小圈，才會一直留在畫面裡
@@ -191,29 +191,29 @@ const say = (text, state = '') => { $('say').textContent = text; $('say').classN
 function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(0, 120)}`); $('go').disabled = false; $('go').textContent = '再試一次'; }
 // 收件入口要登入；同一支手機登入過遊戲、而且遊戲沒開著才收得到。不重送
 const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
-// 開頭等手機涼：停著不畫，每 20 秒試畫一小段，不再變快就開始；重量那輪至少等兩分鐘，最多三分鐘
-async function cool(least) {
+// 開頭等手機涼：停著不畫，每 20 秒試畫一小段，不再變快就開始，最多一分鐘；重量那輪等兩到三分鐘
+async function cool(least, most) {
   await setup(SETUP.rain); let best = Infinity;
-  for (let i = 1; i <= 9; i++) { say(`先等手機涼一點（${i * 20} 秒，最多 3 分鐘），手先不要碰`); for (const end = now() + 20000; now() < end;) await here(); const ms = Math.min(...await burst()); if (i >= least && ms > best * 0.95) return; best = Math.min(best, ms); }
+  for (let i = 1; i <= most; i++) { say(`先等手機涼一點（${i * 20} 秒，最多 ${most * 20} 秒），手先不要碰`); for (const end = now() + 20000; now() < end;) await here(); const ms = Math.min(...await burst()); if (i >= least && ms > best * 0.95) return; best = Math.min(best, ms); }
 }
 async function measure() {
   const takes = {}; let last = null;
   const trio = NAME === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
   const group = Object.hasOwn(GROUPS, NAME) ? GROUPS[NAME] : null; // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
-  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : PANES ? paneOf(ROUND[so.length]).flatMap(s => [0, 1].map(() => [`pane${s}-${ROUND[so.length]}`, TRIO_SCENES[s]])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, { ...PAIR.scene, use: () => PAIR.use?.(TURNS[so.length]) }]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
-  for (const [i, [id, scene, again]] of plan.entries()) { say(`${ROUND.length ? `${AGAIN ? '剛才手機變熱，自動重量：' : ''}第 ${so.length + 1}／${ROUND.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; if (scene.fly) flight(scene.fly); await steps(scene.wait ?? (scene.fly ? 60 : 12)); } else if (trio ? scene.first : PAIR || PANES || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); if (PANES) paned(id.slice(4, 7), ROUND[so.length]); }
-  if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); P.balance.pin({}); } held = false; return takes;
+  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : PANES ? PANE_TURNS[so.length].ids.flatMap(id => [0, 1].map(() => [id, TRIO_SCENES[id.slice(4, 7)]])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, { ...PAIR.scene, use: () => PAIR.use?.(TURNS[so.length]) }]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`${ROUND.length ? `${AGAIN ? '剛才手機變熱，自動重量：' : ''}第 ${so.length + 1}／${ROUND.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; if (scene.fly) flight(scene.fly); await steps(scene.wait ?? (scene.fly ? 60 : 12)); } else if (trio ? scene.first : PANES ? scene !== plan[i - 1]?.[1] : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); if (PANES) await paned(id.slice(4, 7), id.slice(8)); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  if (trio || PANES) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); P.balance.pin({}); } held = false; return takes;
 }
 // 要重新載入的：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
 const turn = (list, again = AGAIN) => { location.replace(lab.moved = `?ab=${NAME}&auto=1&${KEY}=${ROUND[list.length]}${again ? '&again=1' : ''}&so=${list.join(';')}`); };
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
-const back = list => list.reduce((all, one, i) => { const ids = PANES ? paneOf(ROUND[i]).map(s => `pane${s}-${ROUND[i]}`) : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
+const back = list => list.reduce((all, one, i) => { const ids = PANES ? PANE_TURNS[i].ids : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
 async function start() {
   if (ROUND.length && (lab.done || ask.get(KEY) !== ROUND[so.length])) return lab.done ? turn([], false) : turn(so); // 還沒載對版本，或整輪再來一次
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
-    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; if (PANES && !so.length) await cool(AGAIN ? 6 : 3); let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; if (PANES && !so.length) await (AGAIN ? cool(6, 9) : cool(2, 3)); let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
     if (ROUND.length) {
       if (PAIR && PAIR.reload.ran() !== TURNS[so.length]) throw Error(`${PAIR.reload.say}，這次不算`); // 包沒載到會悄悄用舊的畫
       const list = [...so, Object.values(takes).map(note).join('~')]; if (list.length < ROUND.length) { say(`量完 ${list.length}／${ROUND.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
@@ -230,5 +230,5 @@ $('copy').addEventListener('click', async () => { $('line').select(); try { awai
 // 本機推估表（scripts/phone-lab-estimate.mjs）用同一套場景
 const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
 if (PAIR?.reload && ask.get('auto') !== '1') say(`${NAMES[`${NAME}-old`].slice(0, -2)}：按「開始」後網頁會自己重新整理 ${TURNS.length} 次，約 2～3 分鐘量完。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
-if (PANES && ask.get('auto') !== '1') say(`擋風玻璃四種畫法一次比完：按「開始」後網頁會自己重新整理 ${ROUND.length} 次，約 6～8 分鐘；手機變熱會自動再量一輪（再 8～10 分鐘）。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
+if (PANES && ask.get('auto') !== '1') say(`擋風玻璃四種畫法一次比完：按「開始」後網頁會自己重新整理 ${ROUND.length} 次，約 4 分鐘；手機變熱會自動再量一輪。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
 if (ask.get('auto') === '1') void start();
