@@ -90,7 +90,7 @@ export const setFarMap = next => { farMap = next; };
 // 天邊的兩個顏色：haze＝地平線最亮的那一帶、near＝地圖邊的地淡成什麼（地面的著色器也要）。地圖邊多半是海的圖兩個都是霧色（海景已定案）；黃昏少靠一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farTones(rgb) {
   if (farMap.coast) return { haze: rgb, near: rgb };
-  const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
+  const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.one ?? 0)), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
 }
 export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farNear = () => farTones(sky?.rgb ?? farAir).near;

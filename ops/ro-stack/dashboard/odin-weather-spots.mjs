@@ -47,8 +47,8 @@ const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
   typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
-  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
+  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY },
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },

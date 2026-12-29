@@ -3232,6 +3232,7 @@
     "path": "odin-gfx-weather.mjs",
     "kind": "前端需要"
   },
+  { "path": "odin-gfx-whiteout.mjs", "kind": "前端需要" },
   {
     "path": "odin-balance-feed.mjs",
     "kind": "前端需要"
@@ -3432,6 +3433,7 @@
   { "path": "odin-weather-live.mjs", "kind": "前端需要" },
   { "path": "odin-weather-flights.mjs", "kind": "前端需要" },
   { "path": "odin-flight-lines.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-bodysnow.mjs", "kind": "前端需要" },
   { "path": "odin-gfx-bolt.mjs", "kind": "前端需要" },
   { "path": "odin-weather-stage.mjs", "kind": "前端需要" },
   { "path": "odin-weather-talk.mjs", "kind": "前端需要" },

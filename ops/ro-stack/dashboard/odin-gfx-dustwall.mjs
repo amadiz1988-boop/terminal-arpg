@@ -69,6 +69,7 @@ export const WALL_FS = [
   '  if (uFine > 0.5) { vec4 B = texture(uN, vec2(vS.z * 0.071 - uS.y, q * 4.2 - uS.x * 5.0)); m = B.r; g += (B.gb - 0.5) * 0.4; } n = mix(n, m, 0.3 * uFine);',
   '  vec3 T = vec3(-uW.y, 0.0, uW.x), M = normalize(N + (T * g.x + vec3(0.0, 1.0, 0.0) * g.y) * -1.15);',
   '  float f = dot(N, V), edge = smoothstep(-0.04, 0.3, f + (n - 0.5) * 0.34) * smoothstep(0.0, 0.2, f), top = mix(0.64, 0.98, smoothstep(0.5, 1.1, (uE.y - uO.z) / uO.w)), crown = (1.0 - smoothstep(top - 0.26, top, q - (n - 0.5) * 0.4)) * (1.0 - smoothstep(top - 0.14, top - 0.02, q)); // 從地面看：牆頭被一團一團咬掉、化進天空；從上面看才看得到塵頂',
+  '  edge = mix(1.0, edge, smoothstep(0.34, 0.66, q + (n - 0.5) * 0.3)); // 牆身是實的：只有牆頭才被天空咬掉，團與團之間不會透出藍天',
   '  float a = edge * crown * (1.0 - exp(-uA.y * mix(5.5, 2.6, q) * (0.4 + 1.2 * n))) * (1.0 - smoothstep(0.62, 0.98, abs(vS.x) + (n - 0.5) * 0.2));',
   '  a *= uA.x * uA.z * smoothstep(4.0, 24.0, far) * smoothstep(-0.2, 1.6, up + n) * clamp(room(vD) / 5.0, 0.0, 1.0); // 貼近鏡頭時化開，交給霧；地面、建築前面 5 格淡出',
   '  if (a < 0.004) discard;',

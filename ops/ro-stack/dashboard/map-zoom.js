@@ -135,7 +135,7 @@
       model.zoomAt(event.deltaY < 0 ? 1.2 : 1 / 1.2, ...local(event.clientX, event.clientY)); apply();
     }, {passive: false});
     const api = {model, reset: run(model.reset), zoomIn: run(model.zoomIn), zoomOut: run(model.zoomOut),
-      home: run((fx, fy, over) => { sync(); model.setHome(fx, fy, over); })};
+      pan: run((dx, dy) => model.panBy(dx, dy)), home: run((fx, fy, over) => { sync(); model.setHome(fx, fy, over); })};
     sync(); apply();
     return api;
   }
