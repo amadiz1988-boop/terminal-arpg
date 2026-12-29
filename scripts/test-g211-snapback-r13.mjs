@@ -183,7 +183,7 @@ function appFixture() {
   const document = { visibilityState: 'visible', hidden: false, addEventListener() {} };
   const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
-    setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
+    performance, setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
     setInterval: (fn) => { c.intervalFn = fn; return 1; }, clearInterval() {},
     $: el, refresh: (arg) => refreshes.push(arg), fillInventoryMetadata: () => {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
     EventSource: class { constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() { this.closed = true; } },

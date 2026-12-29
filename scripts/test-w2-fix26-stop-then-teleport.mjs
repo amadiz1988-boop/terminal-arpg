@@ -27,7 +27,7 @@ const failure = promise => promise.then(() => null, error => error);
 // r5 N3: the stop is CONFIRMED with resultingRevision 8; the state row is already at `stateRevision` (9) when the route reads it. `pushes` is what Native's
 // live export (row first, then the push) brings for each awaitLiveRevision call, in order: the live row after that wait.
 function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPPLY' }, { revision: 9, runtimePhase: 'IDLE' }], hp = 100, liveExtra = {} /* applied after the stop */ } = {}) {
-  const queued = [], waits = [], teleported = [], stopRows = new Map();
+  const queued = [], waits = [], teleported = [], stopRows = new Map(); let rowReads = 0;
   let state = { mode: 'AUTO_FARM', revision: 7 }, live = { revision: 7, runtimePhase: 'SUPPLY' };
   const store = new Map();
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
@@ -41,9 +41,12 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
       if (stopRows.has(commandId)) return { commandId, status: 'CONFIRMED' };
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
-    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT', revision: state.revision, agentMode: state.mode,
+    readCharacterControllerStatus: async () => (rowReads += stopRows.size, { available: true, controller: 'SERVER_AGENT', revision: state.revision, agentMode: state.mode,
       liveStatus: { fresh: true, map: 'g8l_hub' } }),
-    pushedLiveStatusRow: async () => ({ resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }),
+    pushedLiveStatusRow: async () => (rowReads += stopRows.size, { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }),
+    // W-S-12: after a confirmed stop the state and live fields come from the relay mirror in one frame (0 SQL)
+    stateSseBroker: {}, mirrorControllerStatus: (base, _charId, min) => (Number(live.revision) >= min ? { ...base, revision: live.revision, agentMode: state.mode } : null),
+    mirrorLiveRow: (_broker, _charId, min) => (Number(live.revision) >= min ? { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...liveExtra } : null),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     awaitLiveRevision: async (_charId, revision) => { waits.push(revision); const next = pushes.shift(); if (next) live = { ...live, ...next }; return Boolean(next); },
     liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
@@ -57,7 +60,7 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean, RegExp,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
-  return { queued, waits, teleported, press: () => run(account, 'prontera', 'town', randomUUID(), undefined, false) };
+  return { queued, waits, teleported, rowsReadAfterStop: () => rowReads, press: () => run(account, 'prontera', 'town', randomUUID(), undefined, false) };
 }
 
 test('fix26 ① the state row moved on by itself after the stop and the live row is at it: stop AND teleport (teleport uses the rows\' own revision)', async () => {
@@ -69,12 +72,13 @@ test('fix26 ① the state row moved on by itself after the stop and the live row
   assert.equal(m.queued.filter(a => a === 'stop_farm').length, 1, 'the stop is sent once');
 });
 
-test('fix26 ① the live row trails the state row (r5 N3): wait for the live push of the state revision (event-driven), judge, then teleport', async () => {
-  const m = press();
+test('fix26 ① r5 N3 (the live row trailed the state row) cannot happen after the stop any more: one wait, then one mirror frame carries both; no row is read again', async () => {
+  const m = press({ pushes: [{ revision: 9, runtimePhase: 'IDLE' }] });
   const error = await failure(m.press());
   assert.equal(error, null, `a confirmed stop must be followed by the teleport, got ${error?.message}`);
   assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
-  assert.deepEqual(m.waits, [8, 9], 'one wait for the stop result, one for the revision the state row shows');
+  assert.deepEqual(m.waits, [8], 'one wait, for the stop result');
+  assert.equal(m.rowsReadAfterStop(), 0, 'W-S-12: 0 state/live row reads after the confirmed stop');
   assert.equal(m.teleported[0].revision, 9);
   assert.equal(m.teleported[0].liveStatus.map, 'g8l_hub');
 });

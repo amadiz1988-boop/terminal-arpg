@@ -62,7 +62,7 @@ async function request(path, headers = {}, method = 'GET') {
 
 for (const [flow, path] of [['F175', '/rainbow-item-search.js'], ['F176-json', '/ro/data/rainbow-item-drops.json'], ['F176-gz', '/ro/data/rainbow-item-drops.json.gz']]) {
   test(flow + ': 1000 successive requests reuse one readFile and preserve exact bytes', {timeout: 30000}, async () => {
-    const target = productionItemDropFile(root, path), expected = readFileSync(target);
+    const target = productionItemDropFile(root, path) ?? join(root, 'public', path), expected = readFileSync(target);
     for (let i = 0; i < 1000; i++) {
       const result = await request(path);
       assert.equal(result.handled, true);

@@ -5225,7 +5225,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   );
   // pc_isUseitem's rule for a box; it is still in the bag.
   if (refusal?.reasonCode === 'item_not_usable' && globalThis.roAssetResolver?.resolveItemAsset?.(before)?.boxSet)
-    setItemActionNotice('現在打不開：背包要空出 11 格以上，負重低於九成');
+    setItemActionNotice('現在打不開：背包要空出 11 格以上');
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     closeCardMergeDialog({restoreFocus: false});
