@@ -26,9 +26,9 @@ export const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam
 // DIM：夜深時平均天色剩幾成（照片自己也壓暗，odin-sky.mjs PHOTO.night）；STARS：星雲夜的平均天色
 const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0, [0.513, 0.579, 0.709]], cloudy: [0.600, 43.1, [0.9, 0.85, 0.75], 0.01, [0.594, 0.649, 0.647]], overcast: [0.467, 35, [0.04, 0.04, 0.04], 0.03, [0.573, 0.562, 0.543]], dusk: [0.647, 3.6, [0.62, 0.36, 0.14], 0.010, [0.581, 0.541, 0.577]], night: [0.600, 14, [0.050, 0.060, 0.085], 0.002, [0.410, 0.566, 0.667]] }, DIM = [0.20, 0.295, 0.443], STARS = [0.11, 0.125, 0.23];
 const NONE = new Float32Array(4), FAR = new Float32Array([1]), RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.4, OUTER = 8, FADE = 2.5, BLOW = 5.5, LATE = [4, 3], UNDER = [2], STIR = 0.42, MIRROR = 128, BED = 128, HULL = BOATS_MAX * 8; // CALM 海況到這裡為止走短的那支；WET 雨量從這裡開始畫水花；SAVE 省電檔最高的海況；OUTER 最外面幾圈（到海平線）；BLOW 風把撞牆的水往岸上吹多快；LATE、UNDER 第二批的哪幾種畫在人物之後、之前；STIR 要起到這麼大的浪才準備第二批；BED 水底的照片幾格見方（一格一點）
-// 大浪撞完牆前留一片白：hold 秒全滿、之後每 fade 秒剩三成七；從離牆 near 格往外散，每秒 grow 格、最遠 far 格（岸邊表只到 8 格）。實測：552 個碎浪的白沫 0.2～10.4 秒散掉、越大片留越久（Callaghan 等 2012，doi 10.1029/2012JC008147）
-const AFTER = Object.freeze({ hold: 1.2, fade: 4.5, near: 4, grow: 1.6, far: 9 });
-const GLOW = [0.02, 0.30, 1.0], TREAD = 1.2; // 夜光海（夜光藻被攪動才發的光，約 470 奈米）最亮時的顏色，和水色同一種單位；主角在淺水裡每走幾格亮一下
+// 大浪撞完牆前留一片白：hold 秒全滿、之後每 fade 秒剩三成七；一開始鋪到離岸 near 格，每秒往外 grow 格、最遠 far 格（離岸表到 16 格）。實片：聖塞巴斯提安的海堤（youtube 5fy1WTU52a8，0:20 撞、0:28 還是一整條實心白，寬約 15 公尺）；552 個碎浪 0.2～10.4 秒散掉、越大片留越久（Callaghan 等 2012，doi 10.1029/2012JC008147）
+const AFTER = Object.freeze({ hold: 5, fade: 5, near: 5, grow: 1.8, far: 15 });
+const GLOW = [0.01, 0.26, 1.0], TREAD = 1.2, FOOT = 0.16; // 夜光海（夜光藻被攪動才發的光，約 470 奈米）的顏色，和水色同一種單位；越亮越偏青（實片 youtube dz6ApIUNT3w 0:53～0:59：最亮 0,224～253,255，中間 21～45,94～212,158～243）。主角在淺水裡每走幾格踩一步、左右腳離中線幾格
 const HAZE = [30, 380]; // 平常的霾從幾格開始、到幾格全是天邊的顏色
 const TILE = [47, 11.3, 2.45], CHOP = 2.6, TURN = [18, 47, -13].map(a => [Math.cos(a * RAD), Math.sin(a * RAD)]), DRIFT = [[0.13, 0.05], [0.09, -0.07], [-0.05, 0.06]]; // 三層小浪：一張圖鋪幾格、轉幾度、每秒漂幾格；下雨時最細那層換成雨打出來的（CHOP）
 const KD = [0.62, 0.26, 0.22], CLEAR = [0.013, 0.086, 0.122], ROUGH = [0.034, 0.098, 0.102]; // 每格吃掉多少紅綠藍；平常與暴風的水色（暴風照 NOAA 照片 wea00816：深灰綠、濁）
@@ -166,7 +166,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     m.k = ease(m.k, m.kind === m.sky.kind ? m.sky.k : 0, dt, 0.3); for (let i = 0; i < 3; i++) m.color[i] = ease(m.color[i], m.goal[i], dt, 2);
   }
   function tread(m, secs) { // 夜光：主角走過的淺水亮一下（記最近 TROD 步），站著不動就暗回去。只有踩得到水的沙灘要算（碼頭上的人碰不到水）；一次跳太遠是瞬移，不算
-    const at = me?.(), s = m.trod; if (!at) return; const d = Math.hypot(at[0] - s[0], at[1] - s[1]); if (d < TREAD) return; s[0] = at[0]; s[1] = at[1]; if (d < 4) put(AT.uTrod + 4 * (s[2]++ % TROD), at[0], at[1], secs % WRAP, 1);
+    const at = me?.(), s = m.trod; if (!at) return; const d = Math.hypot(at[0] - s[0], at[1] - s[1]); if (d < TREAD) return; const side = (s[2] & 1 ? FOOT : -FOOT) / d, dx = at[0] - s[0], dz = at[1] - s[1]; s[0] = at[0]; s[1] = at[1]; if (d < 4) put(AT.uTrod + 4 * (s[2]++ % TROD), at[0] - dz * side, at[1] + dx * side, secs % WRAP, 1);
   }
   function sail(m, t, dt) { // 甲板上有人：那艘船慢慢停下來（人的位置不能跟著船動）
     if (t - m.lookAt > 500) { m.lookAt = t; for (const b of m.boats) b.crew = false; EntityManager.forEach(e => { if (!WALKER.has(e.objecttype) || e.hideEntity || e.job === 45 || !e.position) return; for (const b of m.boats) if (!b.crew && b.has(e.position[0] + 0.5, e.position[1] + 0.5) && Altitude.getCellHeight(e.position[0], e.position[1]) > m.at.level + 2.5) b.crew = true; }); }
