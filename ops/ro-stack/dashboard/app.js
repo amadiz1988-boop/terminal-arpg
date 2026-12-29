@@ -273,8 +273,9 @@ let serviceMusicActive = false;
 let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs); its music holds the lobby's #bgm while it plays
 // web-perf-bisect r6 (中控 12/10): every command the page sends passes command-post.mjs, which asks the stage whether it is a travel to another map
 // (odin-rbl-stage travelSent: the eye goes black that moment) and tells it of a refusal (travelRefused).
+let hubAheadWaits = null; // a service page's files are still coming (roWorldTreeAhead): the stage does not start on the World Tree at the send either
 globalThis.roTravelCover = {
-  sent: (url, body, commandId) => odinRblStage?.travelSent?.(url, body, commandId) === true,
+  sent: (url, body, commandId) => !hubAheadWaits && odinRblStage?.travelSent?.(url, body, commandId) === true,
   refused: commandId => odinRblStage?.travelRefused?.(commandId),
   // r7: the destination was loaded from the send on (stage prime), so the eye's map is gone; the cover went with no travel (refused, 20 s): ask for a base again.
   lifted: () => { if (odinRblStage?.active?.() === false) odinSightLink?.rebase?.(); },
@@ -2605,7 +2606,14 @@ function switchInterestBehindFilm(mapId) {
 // R7 (user 12/08 19:35-19:45): the trips into the World Tree that are not World Map travels (a service entered from another map: service-entry.mjs, its
 // Heimdall film; 回世界樹: world-tree-return.mjs) load it ahead as the bridge does (preflightAccepted above): the preload (urgent, its NPCs: opening-preload
 // npcMedia) and Legacy's prime, its NPCs in sight decoded (odin-rbl-stage), a closed eye only off Save-Data. On the World Tree already: nothing.
-globalThis.roWorldTreeAhead = () => {
+// after (12/29): on the way to a service page its files come first; the 3D World Tree, which that page covers, loads behind it.
+globalThis.roWorldTreeAhead = async after => {
+  const mine = hubAheadWaits = after ? {} : null;
+  if (mine) {
+    await Promise.race([after, new Promise(done => { setTimeout(done, 10000); })]); // files that never come hold it 10 s at most
+    if (hubAheadWaits !== mine) return; // a later trip waits, or has started it
+    hubAheadWaits = null;
+  }
   if (lastState?.character?.map === 'g8l_hub') return;
   globalThis.roOpeningPreload?.map('g8l_hub', true);
   if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
