@@ -625,7 +625,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
+      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { if (gfx.bodies.take(one)) return true; const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
       const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); if (life?.take(event)) return true; const out = crowd.pass(event).flatMap(one => gate.pass(one)); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中

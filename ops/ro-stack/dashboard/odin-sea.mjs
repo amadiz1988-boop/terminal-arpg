@@ -11,7 +11,9 @@ import { topDown } from './odin-gfx-world.mjs';
 import { SEA_SEE, seesBall } from './odin-map-chunks.mjs';
 import { FRESH, FRESH_UNIT, createFresh, freshAt, freshMaps } from './odin-fresh.mjs';
 import { CARD_POINTS, cardCode, crashCode, crashCount, createFury, heroAt, layCode } from './odin-sea-crash.mjs';
-import { AT, BOATS_MAX, COUNT, LAP_WAVES, RINGS, SEGS, SURF_WAVES, TROD, bedCode, injectBoats, mirrorCode, seaCode, crownCode, crownMesh, shoreCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
+import { SHORES, SURGE } from './odin-sea-event.mjs';
+import { AT, BOATS_MAX, COUNT, HEAD, LAP_WAVES, RINGS, SEGS, SURF_WAVES, TROD, bedCode, injectBoats, mirrorCode, seaCode, crownCode, crownMesh, shoreCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
+import { DRIP_POINTS, FLOOD_POINTS, dripCode, floodCode } from './odin-sea-surge.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
 import { SKY_SHADERS, airOn, photoOf, skyLook, skyMirror } from './odin-sky.mjs';
 import { CAUSTIC, SEAS, fetchWater, putWater, seaFiles, takesAstc } from './odin-water-pack.mjs'; export { SEAS, eventChoice, seaChoice, waterChoice } from './odin-water-pack.mjs';
@@ -52,7 +54,7 @@ export function seaPit(box, [w, h], level) {
   }
   return new Float32Array(out);
 }
-export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, salt = true, fresh = false, Models = null, torches, loading, me, quiet, splash: soak = () => {}, spare = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；spare(地圖, 拿到了)：跟背景執行緒要原廠水那 32 張小圖；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury）；salt、fresh：海、淡水（odin-fresh.mjs）各自開不開；Models：淡水倒影要映的房子與樹；loading()：貼圖、光影還在載嗎
+export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, salt = true, fresh = false, Models = null, torches, loading, me, quiet, splash: soak = () => {}, wet: damp = () => {}, spare = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；spare(地圖, 拿到了)：跟背景執行緒要原廠水那 32 張小圖；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury；wet(人, 多濕)：漫上岸的水碰到誰）；salt、fresh：海、淡水（odin-fresh.mjs）各自開不開；Models：淡水倒影要映的房子與樹；loading()：貼圖、光影還在載嗎
   const glState = trackGlState(gl), U = new Float32Array(COUNT * 4), G = new Float32Array(16), L = new Float32Array(48), spots = [0, 0], feet = [], dry = [], inner = EntityManager.render, land = Ground.render; // inner：人物影子裝上去之前的那一支；land：畫面增強裝上去之前的原廠地面
   let M = null, early = null, shown = true, live = false, seen = false, due = false, late = false, wet = false, hem = false, mad = false, force = null; // M：這張海圖的東西；live：這一格整片由我們畫（原廠水不畫）；seen：看得到海；due、late、wet、hem、mad：海面、疊在原廠水上的海面、雨打的水花、碼頭邊的小水花、第二批等著畫；force：固定海況
   const put = (at, a, b, c, d) => { U[at] = a; U[at + 1] = b; U[at + 2] = c; U[at + 3] = d; };
@@ -96,12 +98,12 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   // 第二批（暴風）：這張圖第一次要起大浪才下載、才編，平常天氣一樣都不多。浪要一分多鐘才長上去，真的要畫的時候早就好了；進圖時外面已經是大浪＝黑幕多等它一下（busy）。抓不到＝只有第一批
   function rouse(m) {
-    const asked = m.asked; m.gale = 1; m.galeAt = m.now; m.crash = link(crashCode(stormTop())); m.cards = link(cardCode(AT, COUNT));
+    const asked = m.asked; m.gale = 1; m.galeAt = m.now; m.crash = link(crashCode(stormTop())); m.cards = link(cardCode(AT, COUNT)); if (Object.hasOwn(SHORES, m.name)) { m.flood = link(floodCode(HEAD)); m.drips = link(dripCode(HEAD)); } // 後兩支：浪漫得上岸的圖才有
     void fetchWater(FURY, takesAstc(gl), { fetch }).catch(() => null).then(pack => { if (M === m && m.asked === asked) { m.blow = pack; if (!pack) m.gale = -1; } });
   }
   function more(m) { // 做一件；還有能馬上做的回 true
     try {
-      if (m.blow && m.data) { for (const [sheet, unit] of Object.entries(GALES)) m.queue.push([m.blow, sheet, unit]); m.blow = null; m.fury = createFury(m.data, { me, quiet, ground: (x, z) => Altitude.getCellHeight(x, z) - m.at.level, splash: (from, few, soon) => soak({ from, few, soon, sheet: m.sheet }) }); m.pending.push(m.crash, m.cards); if (m.data.walls?.length) { const code = seaCode({ surf: m.at.surf, rain: 1, gale: 1, hero: 1 }); m.pending.push(m.seas.hero = link(code), m.seas.lay = link(layCode(code, AT, COUNT))); } return true; }
+      if (m.blow && m.data) { for (const [sheet, unit] of Object.entries(GALES)) m.queue.push([m.blow, sheet, unit]); m.blow = null; m.fury = createFury(m.data, { me, quiet, ground: (x, z) => Altitude.getCellHeight(x, z) - m.at.level, splash: (from, few, soon) => soak({ from, few, soon, sheet: m.sheet }), wet: damp }); m.pending.push(m.crash, m.cards, ...(m.flood ? [m.flood, m.drips] : [])); if (m.data.walls?.length) { const code = seaCode({ surf: m.at.surf, rain: 1, gale: 1, hero: 1 }); m.pending.push(m.seas.hero = link(code), m.seas.lay = link(layCode(code, AT, COUNT))); } return true; }
       const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'marble' || next[1] === 'slap') m[next[1] === 'slap' ? 'foamy' : 'marble'] = t; if (next[1] in GALES) (m.sheet ??= {})[next[1]] = t; return true; }
       if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); return true; }
       if (!m.ready && m.queue && (!m.at.look || m.still)) { (m.at.look ? pool.build : shapes)(m); m.ready = true; } if (m.gale === 1 && m.fury && !m.cold.length) m.gale = 2;
@@ -110,8 +112,8 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   const pump = (from = performance.now()) => { while (M?.asked && !M.failed && more(M) && performance.now() - from < 4); }; // 一格最多佔 4 毫秒
   function drop(m) { // 離圖、關眼：建過的全部放掉
     pool.free(m);
-    raise(m); for (const t of m.textures) gl.deleteTexture(t); for (const b of m.buffers) gl.deleteBuffer(b); for (const v of m.vaos) gl.deleteVertexArray(v); for (const f of m.fbos) gl.deleteFramebuffer(f); for (const e of [m.mirror, m.deep, m.shore, m.drops, m.slap, m.crash, m.cards, ...Object.values(m.seas)]) if (e) gl.deleteProgram(e.p);
-    m.textures = []; m.buffers = []; m.vaos = []; m.fbos = []; m.seas = {}; m.pending = []; m.cold = []; m.queue = m.mirror = m.deep = m.shore = m.drops = m.slap = m.crash = m.cards = m.fury = m.sheet = m.blow = m.sky = m.floor = m.pit = null; m.gale = m.fierce = 0; m.skyAt = -Infinity; m.shot = { x: NaN, z: NaN, t: 0, n: 0 }; m.asked = m.mix = null; m.ready = false; live = seen = due = late = wet = hem = mad = false; sink(m, false);
+    raise(m); for (const t of m.textures) gl.deleteTexture(t); for (const b of m.buffers) gl.deleteBuffer(b); for (const v of m.vaos) gl.deleteVertexArray(v); for (const f of m.fbos) gl.deleteFramebuffer(f); for (const e of [m.mirror, m.deep, m.shore, m.drops, m.slap, m.crash, m.cards, m.flood, m.drips, ...Object.values(m.seas)]) if (e) gl.deleteProgram(e.p);
+    m.textures = []; m.buffers = []; m.vaos = []; m.fbos = []; m.seas = {}; m.pending = []; m.cold = []; m.queue = m.mirror = m.deep = m.shore = m.drops = m.slap = m.crash = m.cards = m.flood = m.drips = m.fury = m.sheet = m.blow = m.sky = m.floor = m.pit = null; m.gale = m.fierce = 0; m.skyAt = -Infinity; m.shot = { x: NaN, z: NaN, t: 0, n: 0 }; m.asked = m.mix = null; m.ready = false; live = seen = due = late = wet = hem = mad = false; sink(m, false);
   }
   const sink = (m, on) => { if (m.sunk !== on) { Ground.g8lMesh?.chunks.dry(on); m.sunk = on; } }; // 海面整片接手：深的海底不照原樣畫
   function fail(m, error) { if (M !== m || m.failed) return; m.failed = String(error?.message ?? error); if (!(m.mix > 0)) drop(m); console.warn(`海面用原廠水：${m.name} ${m.failed}`); } // 已經在畫的（換檔時新的那支編不過）：step 慢慢換成原廠水，換完才放掉
@@ -122,7 +124,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   const covers = name => (salt && Object.hasOwn(SEAS, name)) || (fresh && Object.hasOwn(FRESH, name));
   function enter(name) {
-    const at = SEAS[name] ?? freshAt(name); M = { name, at, still: null, tone: null, air: null, asked: null, ready: false, failed: null, tier: 1, data: null, queue: null, pending: [], cold: [], seas: {}, mirror: null, deep: null, shore: null, drops: null, slap: null, edge: null, pier: null, piers: 0, foamy: null, crash: null, cards: null, fury: null, sheet: null, blow: null, gale: 0, galeAt: 0, warmAt: -Infinity, fierce: 0, rich: 1, glow: 0, trod: [NaN, NaN, 0], rogue: null, eye: [0, 0, 0], sent: false, low: null, textures: [], buffers: [], vaos: [], fbos: [], fbo: null, bed: null, bedFb: null, floor: null, pit: null, deeps: 0, spot: [0, 0], shot: { x: NaN, z: NaN, t: 0, n: 0 }, now: 0, view: null, proj: null, grid: null, face: null, empty: null,
+    const at = SEAS[name] ?? freshAt(name); M = { name, at, still: null, tone: null, air: null, asked: null, ready: false, failed: null, tier: 1, data: null, queue: null, pending: [], cold: [], seas: {}, mirror: null, deep: null, shore: null, drops: null, slap: null, edge: null, pier: null, piers: 0, foamy: null, crash: null, cards: null, flood: null, drips: null, fury: null, sheet: null, blow: null, gale: 0, galeAt: 0, warmAt: -Infinity, fierce: 0, rich: 1, glow: 0, trod: [NaN, NaN, 0], surge: null, eye: [0, 0, 0], sent: false, low: null, textures: [], buffers: [], vaos: [], fbos: [], fbo: null, bed: null, bedFb: null, floor: null, pit: null, deeps: 0, spot: [0, 0], shot: { x: NaN, z: NaN, t: 0, n: 0 }, now: 0, view: null, proj: null, grid: null, face: null, empty: null,
       box: null, balls: null, hulls: [], hit: 0, boats: [], hull: Float32Array.from({ length: HULL }, (_, i) => Number(i % 8 === 4)), sailed: true, waves: null, height: null, sunk: false, mix: null, tick: 0, fresh: true, last: 0, lookAt: -Infinity,
       spare: true, got: null, since: null, S: 0, wind: 0.25, rain: 0, mist: 0, storm: { segment: NaN, kind: '', before: 0, after: 0 }, yaw: 0, half: 0.5, steep: 0, points: 0, sky: null, skyAt: -Infinity, mixUntil: -Infinity, kind: undefined, k: 0, sun: [0, 1, 0], color: [0, 0, 0], goal: [0, 0, 0], spread: 0 };
     if (mode() !== 'off') load(M); // 畫面增強關著：不下載、不編；進圖後才打開的話 step 會補。gale：第二批 0 還不用、1 準備中、2 好了、-1 抓不到
@@ -189,9 +191,10 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   function rage(m, secs, dt) { // 第二批每格推一次：要在 frame 之後（用它算好的鏡頭），畫之前（浪牆的位置放進同一份參數）。降級、和原廠水交疊、省電：一秒左右淡掉
     const ok = live && m.tier > 0 && amount('sea') >= 1; m.fierce = ease(m.fierce, ok ? 1 : 0, dt, 0.4); m.sent = false; mad = live && m.gale === 2 && m.fierce > 0.01 && m.S > 0.45; for (let i = 0; i < 3; i++) m.eye[i] = U[AT.uEye + i];
-    const ev = m.air?.sea ?? null; if (ev !== m.rogue?.ev) m.rogue = ev && { ...ev.rogue, ev, hit: ev.rogue ? secs + (ev.rogue.hit - ev.ms) / 1000 : -1 }; if (mad) m.fury.step(secs, dt, m.S, m.waves, m.eye, m.yaw, m.half, ok && m.rain > 0.3, m.rogue?.hit > 0 ? m.rogue : null); const h = mad ? m.fury.hero : null, spot = heroAt(h, secs); if (h) put(AT.uHero, h.at[0], h.at[1], h.n[0], h.n[1]); put(AT.uHero2, spot[0], spot[1] * m.fierce, h ? h.wide : 1, h ? h.deep : 0);
+    const ev = m.air?.sea ?? null; if (ev !== m.surge?.ev) m.surge = ev && { ...ev.surge, ev, hit: ev.surge ? secs + (ev.surge.at + SURGE.crest - ev.ms) / 1000 : -1 }; if (mad) m.fury.step(secs, dt, m.S, m.waves, m.eye, m.yaw, m.half, ok && m.rain > 0.3, m.surge?.hit > 0 ? m.surge : null, people); const h = mad ? m.fury.hero : null, spot = heroAt(h, secs); if (h) put(AT.uHero, h.at[0], h.at[1], h.n[0], h.n[1]); put(AT.uHero2, spot[0], spot[1] * m.fierce, h ? h.wide : 1, h ? h.deep : 0);
     if (h?.low && mad && m.seas.hero?.u && m.seas.lay?.u) lower(m); else if (m.low) raise(m);
   }
+  const people = f => EntityManager.forEach(e => { if (WALKER.has(e.objecttype) && !e.hideEntity && e.job !== 45) f(e); });
   const raise = m => { const b = m.low; if (b) { gl.deleteTexture(b.tex); gl.deleteRenderbuffer(b.deep); gl.deleteFramebuffer(b.fb); m.low = null; } };
   function lower(m) { // 浪牆逼到眼前：海先畫成長寬各一半（場景還沒開始畫，換畫布不打斷），畫場景時貼上去（paint）。縮圖跟著讀糊半層，泡沫才不會閃
     const { fb: main, viewport: [x, y, w, h] } = glState, W = (w + 1) >> 1, H = (h + 1) >> 1; gl.activeTexture(gl.TEXTURE0); if (m.low && (m.low.W !== W || m.low.H !== H)) raise(m);
@@ -232,7 +235,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     if (!(m.mix > 0) && !was) { if (m.sailed) moor(m, programs.models); if (m.asked && (m.failed || mode() === 'off')) drop(m); return; } // 原廠水；畫面增強關著、壞掉了＝全部放掉
     sink(m, m.mix === 1); live = was || m.mix === 1; // 剛要離開：先把海底送回來，下一格才畫原廠水，不會閃一格黑
     const tier = level >= 3 ? 0 : 1, dt = Math.max(0, secs - m.last); if (!m.at.look) { if (tier !== m.tier) compile(m, tier); if (level === 2) compile(m, 0); } m.tier = tier; m.balls ??= !m.box?.length ? [[m.data.size[0] / 2, -m.at.level, m.data.size[1] / 2, 4000]] : m.at.look ? pool.balls(m.box, m.at.level) : seaBalls(m.box, m.data.size, m.at.level); // 沒切塊（?chunks 關）：一律當看得到
-    const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0); seen = sea >= 0; if (seen) m.hit = sea;
+    const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0), shore = m.gale === 2 ? env?.weather.sea?.surge?.shore : null; seen = sea >= 0 || Boolean(shore && see(shore.o[0], -m.at.level, shore.o[1], shore.half + 11)); if (sea >= 0) m.hit = sea; // shore：背對著海也看得到水漫過腳邊
     if (seen || hull || m.fresh) { m.last = secs; if (env) { weather(m, env, Math.min(amount('sea'), tier ? 1 : SAVE), dt); if (!m.at.look) m.rich = m.fresh ? amount('spray') : ease(m.rich, amount('spray'), dt, 1); m.tone = env.tod?.tint ?? [1, 1, 1]; m.air = env.weather; const lit = (env.weather.sea?.glow ?? 0) * (env.tod?.night ?? 0) * (1 + 0.3 * skyLook().cover); m.glow = m.fresh ? lit : ease(m.glow, lit, dt, 3); if (!lit && m.glow < 1e-3) m.glow = 0; if (m.glow && m.at.surf) tread(m, secs); } m.waves?.step(m.S, secs % WRAP); if (hull) { sail(m, t, dt); rock(m, programs.models, true); } m.fresh = false; }
     if (seen && !m.at.look) { gl.activeTexture(gl.TEXTURE0 + UNIT.uMarble); gl.bindTexture(gl.TEXTURE_2D, m.marble); if (m.sheet?.sheet) { gl.activeTexture(gl.TEXTURE0 + UNIT.uSheet); gl.bindTexture(gl.TEXTURE_2D, m.sheet.sheet); } gl.activeTexture(gl.TEXTURE0); } // 玻璃疊上去的那條路（odin-glass.mjs ovm）每格把第 1～11 格的一般貼圖解開；拍牆的蕾絲白沫、起浪的那支和浪花用到。要在 rage 之前：浪牆逼近時海先在那裡畫成一半大
     if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); if (!m.at.look) base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; if (seen && m.edge && Ground.g8lMesh) { m.edge(Ground.g8lMesh.chunks.piers ?? []); m.edge = null; } wet = seen && m.rain >= WET && m.drops !== null; hem = seen && m.piers > 0;
@@ -262,28 +265,35 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.cards, { fury } = m; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.sheet.grain); gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uC, fury.cards); gl.uniform4f(u.uHow, solid ? 0.97 : 0, BLOW * (0.4 + 0.6 * m.S), solid ? 0.4 : 0.012, m.fierce);
     over(); gl.depthMask(solid); if (!solid) gl.depthFunc(gl.LESS); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : fury.c * CARD_POINTS); gl.depthFunc(gl.LEQUAL); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
+  function pour(m, warmup = false) { // 漫上岸的水：寫深度，泡在水裡的腳才會被蓋住
+    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.flood; gl.useProgram(p); gl.uniform4fv(u.U, U); m.fury.flood.uni[14] = warmup ? 1 : m.fierce; gl.uniform4fv(u.uS, m.fury.flood.uni); over(); gl.depthMask(true); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : FLOOD_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
+  }
+  function drip(m, warmup = false) { // 腳邊濺起來、身上滴下來的水珠
+    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.drips, { rows, n } = m.fury.flood; gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uD, rows); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : n * DRIP_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
+  }
   function slap(m, warmup = false) { // 浪拍上碼頭的水簾：一段牆一份網格（crownMesh），全部在頂點著色器裡算；沒水花的牆段第一步就丟掉
     const was = glState.program, cull = glState.on[gl.CULL_FACE], e = m.slap; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.foamy); gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.pier); gl.drawElementsInstanced(gl.TRIANGLES, m.crown, gl.UNSIGNED_SHORT, 0, warmup ? 1 : m.piers); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   const pick = m => { if (m.at.look) return pool.pick(m, m.rain >= WET); if (mad && U[AT.uHero2 + 1] > 0.01 && m.seas.hero?.u) return m.seas.hero; const kind = m.rain >= WET ? '11' : m.S > CALM ? '01' : '00', e = m.seas[m.tier + kind]; return e?.u ? e : m.seas[1 - m.tier + kind]; }; // 剛換檔、新的還在編：先用另一檔的
   function warm(m) { // 每一支照真的狀態在畫面外先畫一次，一格一支（還在載入的黑幕後面）：第一次看到海、起風、下雨那一刻才不會頓
-    const e = m.cold.shift(), [x, y, w, h] = glState.viewport; gl.viewport(-2, -2, 1, 1); if (e === m.drops) splash(m); else if (e === m.slap) { if (m.piers) slap(m, true); } else if (e === m.deep || e === m.shore) { if (Ground.g8lMesh) floor(m, m.view, m.proj, e); } else if (e === m.crash) { if (m.fury) hits(m, LATE, true); } else if (e === m.cards) { if (m.fury) burst(m, false, true); } else paint(m, e); gl.viewport(x, y, w, h);
+    const e = m.cold.shift(), [x, y, w, h] = glState.viewport; gl.viewport(-2, -2, 1, 1); if (e === m.drops) splash(m); else if (e === m.slap) { if (m.piers) slap(m, true); } else if (e === m.deep || e === m.shore) { if (Ground.g8lMesh) floor(m, m.view, m.proj, e); } else if (e === m.crash) { if (m.fury) hits(m, LATE, true); } else if (e === m.cards) { if (m.fury) burst(m, false, true); } else if (e === m.flood) { if (m.fury) pour(m, true); } else if (e === m.drips) { if (m.fury) drip(m, true); } else paint(m, e); gl.viewport(x, y, w, h);
   }
   // 人都在海面之後畫：人物半透明的邊會占住深度，先畫的話身邊會透出一圈沒有水的地。站在水裡的（沙灘圖才有）前面多畫一次、不寫深度：海面蓋在腿上，才看得到水下的腳
-  const sort = e => { if (!e.culled && e.position) (e.position[2] < M.at.level - 0.05 ? feet : dry).push(e); }, cull = (list, on) => { for (let i = 0; i < list.length; i++) list[i].culled = on; };
+  const awash = () => Boolean(mad && M.flood?.u && M.fury.flood.on), sort = e => { if (!e.culled && e.position) (e.position[2] < M.at.level - 0.05 || awash() && M.fury.flood.deep(e.position[0] + 0.5, e.position[1] + 0.5) > 0.03 ? feet : dry).push(e); }, cull = (list, on) => { for (let i = 0; i < list.length; i++) list[i].culled = on; };
   function hook() { // 裝在 installGfx、人物影子之後
-    const { init, render } = Water, { render: people } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
+    const { init, render } = Water, { render: folk } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
     Water.init = function (g, data) { if (M) { M.box = data.g8lChunks?.box ?? null; M.balls = null; M.spare = data.images?.later ? null : true; if (M.at.look && !(M.still = pool.keep(M, data.g8lChunks))) fail(M, '背景執行緒沒給頂點'); } return init.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     if (Models?.host) { const { host } = Models, { init: build } = host; host.init = function (g, data) { const legs = M?.seas.legs; if (M?.still) { M.still.sunk = data.sunk ?? null; if (legs?.u && !M.cold.includes(legs)) M.cold.push(legs); } return build.apply(this, arguments); }; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     Water.render = function () { if (live) return; if (!M || M.spare === true) render.apply(this, arguments); if (late) { late = false; const use = pick(M); if (use?.u) paint(M, use, false); } }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     EntityManager.render = function (...args) {
-      if (!due || args[4]) return people.apply(this, args); due = false; feet.length = dry.length = 0; if (M.at.surf || M.at.look) EntityManager.forEach(sort);
-      if (feet.length) { cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); } } const use = pick(M); if (mad && M.fury.c) burst(M, true); if (use?.u) paint(M, use); if (mad && M.fury.n) hits(M, UNDER); return people.apply(this, args);
+      if (!due || args[4]) return folk.apply(this, args); due = false; feet.length = dry.length = 0; const up = awash(); if (M.at.surf || M.at.look || up) EntityManager.forEach(sort);
+      if (feet.length) { cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); } } const use = pick(M); if (mad && M.fury.c) burst(M, true); if (use?.u) paint(M, use); if (up) pour(M); if (mad && M.fury.n) hits(M, UNDER); return folk.apply(this, args);
     };
-    EffectManager.render = function (...args) { const r = effects.apply(this, args); if (wet && !args[5]) { wet = false; splash(M); } if (hem && !args[5]) { hem = false; slap(M); } if (mad && !args[5]) { mad = false; hits(M, LATE); if (M.fury.c) burst(M, false); } return r; }; // 水幕最後畫，才蓋得住雨打在海上的小水花
+    EffectManager.render = function (...args) { const r = effects.apply(this, args); if (wet && !args[5]) { wet = false; splash(M); } if (hem && !args[5]) { hem = false; slap(M); } if (mad && !args[5]) { mad = false; hits(M, LATE); if (M.fury.c) burst(M, false); if (M.fury.flood.n && M.drips?.u) drip(M); } return r; }; // 水幕最後畫，才蓋得住雨打在海上的小水花
     PostProcess.prepare = function (...args) { if (M?.low && !seen) raise(M); if (seen && M?.sky && !M.low) { reflect(M, performance.now()); if (M.at.look) pool.mirror(M, U); } live = seen = due = late = wet = hem = mad = false; return prepare.apply(this, args); }; // 倒影趁清畫面之前更新，不打斷場景那一張；浪牆逼到眼前那一秒半不更新；上一格沒畫到海，一半大的小圖就還掉
   }
   return { hook, covers, step, enter,
+    deep: (x, z) => (M?.fury ? M.fury.flood.deep(x, z) : 0), fx(kind, e, dir, k) { if (M?.fury && M.drips?.u) M.fury.flood.fx(kind, e, dir, k); }, // 漫上岸的水：那一點現在多深、有人在水裡滑倒時濺起來的水（odin-nature-body.mjs）
     ahead(name) { if (mode() !== 'off' && early?.name !== name && M?.name !== name) early = { name, got: SEAS[name] ? grab(name) : pool.grab(freshAt(name)?.look) }; }, // 目的地剛確定：先抓素材
     leave() { if (M) drop(M); M = null; }, lost() { early = null; if (M) { const { name, box, still } = M; drop(M); enter(name); M.box = box; M.still = still && pool.keep(M, still.cut, still); } },
     shaders(kind, v, f) { const x = kind === 'models' && M?.at.boat && !M.failed ? injectBoats(v, M.at.level) : null; return x ? [x, f] : undefined; }, // 只改模型（船）；地面不改

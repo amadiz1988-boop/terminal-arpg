@@ -94,6 +94,7 @@ const fields = {
   misc: ['id', 'ty'], mvp: ['id'], hat: ['id', 'on'],
   item: ['id', 'nid', 'idf', 'x', 'y', 'sx', 'sy', 'n'], itemdel: ['id'], // G8L-211 H3 floor items
   petact: ['id', 'v'], petstate: ['id', 'ty', 'v'], // G8L-211 M1: ZC_PET_ACT, ZC_CHANGESTATE_PET (accessory 3 / performance 4)
+  force: ['id', 'ms', 'x', 'y'], // 天氣把人推開、沖倒：只給畫面演（odin-nature-body.mjs），位置照 slide 走
 };
 // sight's in.kd (G8L-211 H4 npc, M1 the companions: display only).
 const KINDS = ['pc', 'mob', 'npc', 'pet', 'hom', 'mer', 'elem'];
