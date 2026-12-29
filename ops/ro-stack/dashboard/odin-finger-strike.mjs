@@ -6,7 +6,7 @@ import { QUAKES, quakeAt } from './odin-strike-quake.mjs';
 
 const f = n => n / 30;
 // ★ 時刻（秒）。lift 負片定完開始往上拉、touch 指尖觸地（扣血）、wave 震波到腳下、ring 光環從外圈往中心收、shut 收完（玻璃這時才補）
-export const AT = Object.freeze({ lift: f(22), sky: f(56), ground: f(381), dark: f(461), white: f(478), man: f(481), touch: f(475), wave: f(493), sum: f(535), open: f(588), ring: f(589), shut: f(628.6), end: f(659) });
+export const AT = Object.freeze({ lift: f(22), sky: f(56), ground: f(372), dark: f(461), white: f(478), man: f(481), touch: f(475), wave: f(493), sum: f(535), open: f(588), ring: f(589), shut: f(628.6), end: f(659) });
 // 接進斷界的時間表：sealAt＝觸地、sumAt＝總傷害、totalOf＝演完；open 什麼時候世界重新動起來（光環開始收的前一格，那時底片還蓋滿）；stun、pops、small 傷害數字晚多久開始、分散多久、縮成幾成
 export const FINGER = Object.freeze({ still: 733, word: 0, hold: 0, cut: 1, shatter: 1, join: Math.round(AT.touch * 1000) - 735, roll: Math.round((AT.sum - AT.touch) * 1000), sum: 2000, heal: Math.round((AT.end - AT.sum) * 1000) - 2000, open: AT.open * 1000, shut: AT.shut * 1000, stun: 560, pops: 1350, small: 0.6 });
 export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound.m4a?v=71b9b0da9e10', bytes: 302614 });
@@ -20,14 +20,16 @@ export const liftAt = table([[21, 0, 0], [23, 0.03, 0.09], [25, 0.124, 0.38], [2
 export const horizonAt = table([[381, 0.3162, 0.13, 1.002], [396, 0.3179, 0.13, 1.004], [406, 0.3269, 0.13, 1.015], [411, 0.3296, 0.1254, 1.018], [416, 0.3318, 0.1096, 1.02], [421, 0.3336, 0.0877, 1.022], [426, 0.3355, 0.0651, 1.024], [431, 0.3377, 0.0467, 1.027], [436, 0.3405, 0.0277, 1.03], [441, 0.3434, 0.0099, 1.034], [446, 0.3455, 0.0003, 1.036], [461, 0.3473, 0, 1.038]]);
 // 地面多亮：玩家的地圖乘多少（紅綠藍）、底片那塊空地要扣掉的底色（0～255）、角色乘多少
 export const lightAt = table([[381, 0.52, 0.48, 0.45, 52, 45, 76, 0.9], [399, 0.52, 0.5, 0.5, 55, 49, 76, 0.9], [401, 0.54, 0.58, 0.53, 76, 69, 68, 0.9], [403, 0.66, 0.7, 0.52, 104, 100, 73, 1], [406, 0.28, 0.28, 0.16, 62, 55, 63, 0.85], [416, 0.27, 0.29, 0.16, 72, 63, 53, 0.8], [421, 0.15, 0.15, 0.11, 49, 39, 38, 0.75], [426, 0.1, 0.08, 0.05, 36, 25, 25, 0.7], [436, 0.08, 0.05, 0.03, 29, 17, 17, 0.62], [446, 0.07, 0.04, 0.02, 23, 13, 12, 0.6], [451, 0.05, 0.03, 0.01, 18, 10, 9, 0.45], [456, 0.02, 0.01, 0, 6, 3, 3, 0.14], [461, 0, 0, 0, 0, 0, 0, 0]]);
+// 從雲底掉出來（372～381 格）：鏡頭由右上角放大 2.1 倍退回來。回 [畫面正中對到哪裡（橫、直）, 縮放]；曲線和離線算圖 mid.py veil 同一條
+export const fallAt = n => { const e = 1 - (1 - clamp(((n - 98.8) / 30 - 8.98) / 0.42)) ** 2.6; return [0.42 + 0.08 * e, 0.36 + 0.14 * e, 1 / (2.1 - 1.1 * e)]; };
 // 光環現在多大（畫面高為 1；上下壓扁 1.28）：外面露出玩家的地圖。還沒開始收＝大到蓋滿，收完＝-1
 export const ringAt = q => { const p = (q - AT.ring) / (f(628.6) - AT.ring); return p >= 1 ? -1 : 0.8 * (1 - clamp(p) ** 1.9); };
 const HEART = [530 / 1080, 1230 / 2340]; // 影片裡爆炸的正中（角色腳邊）
 
 const NL = JSON.parse('"\\n"'); // 同 odin-glass-glsl.mjs：打包器會把字串裡的換行展開成真的行
 // 一支程式畫三種底：uPart 0 開頭（負片的地圖往下掉）、1 只有影片、2 地面段。座標照離線算圖：q 以畫面正中為原點、畫面高為 1、往上為正
-export const FINGER_FS = ['#version 300 es', 'precision highp float; in vec2 vP; out vec4 o; uniform vec2 uRes, uCrop; uniform sampler2D uFilm, uMap, uMan; uniform float uRaw, uPart, uHas, uPunch, uFade, uRing, uTall, uManK;',
-  'uniform vec3 uMove, uLift, uHorizon, uLight, uBase; uniform vec2 uFeet;',
+export const FINGER_FS = ['#version 300 es', 'precision highp float; in vec2 vP; out vec4 o; uniform vec2 uRes, uCrop; uniform sampler2D uFilm, uMap, uMan; uniform float uRaw, uPart, uHas, uPunch, uFade, uRing, uTall, uManK, uGrow;',
+  'uniform vec3 uMove, uLift, uHorizon, uLight, uBase, uFall; uniform vec2 uFeet;',
   'float ss(float a, float b, float x) { return smoothstep(0.0, 1.0, (x - a) / (b - a)); } vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }',
   // 負片：越亮越黑、越暗越藍，邊緣發白（使用者定案的開頭）。gain：夜裡、暗的地圖先提到和定案那張一樣亮，才不會一片死藍、和影片接不起來
   'vec4 neg(vec2 s, float ln) { float d = exp(ln), a = uLift.z, c = cos(a), n = sin(a); vec2 p = vec2(s.x * uRes.x / uRes.y, s.y) * uPunch; p = vec2(c * p.x - n * p.y, n * p.x + c * p.y) * d; vec2 v = vec2(p.x * uRes.y / uRes.x, p.y) + 0.5, e = vec2(0.00204, 0.00094) * d * 0.9; float lod = 1.0 + ln * 1.443;',
@@ -36,10 +38,10 @@ export const FINGER_FS = ['#version 300 es', 'precision highp float; in vec2 vP;
   '  vec2 b = abs(v - 0.5); return vec4(pow(g, vec3(0.4545)), mix(1.0, ss(0.5, 0.26, b.x) * ss(0.5, 0.33, b.y), ss(0.03, 0.14, ln))); }',
   'void main() { vec2 at = vP / uRes, fu = 0.5 + (at - 0.5) * uCrop; fu = (fu - uMove.xy) / uMove.z; vec3 c = texture(uFilm, clamp(fu, 0.0, 1.0)).rgb; float k = 0.0;',
   '  if (uRaw > 0.5) c = textureLod(uMap, vec2(at.x, 1.0 - at.y), 0.0).rgb; else if (uPart < 0.5) { vec4 s = vec4(0.0); for (int i = 0; i < 6; i++) { vec4 v = neg(at - 0.5, mix(uLift.x, uLift.y, (float(i) + 0.5) / 6.0)); s += vec4(v.rgb * v.a, v.a); if (uLift.y - uLift.x < 0.002) { s *= 6.0; break; } } s /= 6.0; if (uHas < 0.5) c = s.rgb / max(s.a, 0.001); else c = mix(c, s.rgb / max(s.a, 0.001), s.a * uFade); }',
-  '  else if (uPart > 1.5) { float x = (fu.x - 0.5) * 0.46154, y = fu.y - 0.5, C = cos(uHorizon.x), S = sin(uHorizon.x), A = (x * C + y * S) / uHorizon.z, d = (y * C - x * S - uHorizon.y) / uHorizon.z - 0.185;',
+  '  else if (uPart > 1.5) { vec2 q = uFall.xy + (fu - 0.5) * uFall.z; float x = (q.x - 0.5) * 0.46154, y = q.y - 0.5, C = cos(uHorizon.x), S = sin(uHorizon.x), A = (x * C + y * S) / uHorizon.z, d = (y * C - x * S - uHorizon.y) / uHorizon.z - 0.185;',
   // 站在玩家腳邊、眼睛比人矮一點往地平線看：把俯視的地圖攤平在地上。0.082 角色多高、0.055 腳離地平線多遠（都是畫面高的幾成），超出地圖就鏡射
   '    float dep = max(d, 0.002), w = 0.082 * dep / 0.055; vec2 g = vec2((A + 0.02) / w, 0.537 * (1.0 / dep - 18.18)); vec2 u = uFeet + vec2(g.x * uTall * uRes.y / uRes.x, -g.y * uTall * 0.7); vec3 m = textureGrad(uMap, vec2(u.x, 1.0 - u.y), dFdx(u) * vec2(1.0, -1.0), dFdy(u) * vec2(1.0, -1.0)).rgb;',
-  '    c = max(c + ss(0.0, 0.014, d) * (m * uLight - uBase), 0.0); vec2 h = vec2((A + 0.02) / 0.082 / 1.9 + 0.5, ((0.055 - d) / 0.082 + 0.15) / 1.5); if (h.x > 0.0 && h.x < 1.0 && h.y > 0.0 && h.y < 1.0) { vec4 p = texture(uMan, h); c = c * (1.0 - p.a) + p.rgb * uManK; } }',
+  '    c = max(c + ss(0.0, 0.014, d) * uGrow * (m * uLight - uBase), 0.0); vec2 h = vec2((A + 0.02) / 0.082 / 1.9 + 0.5, ((0.055 - d) / 0.082 + 0.15) / 1.5); if (h.x > 0.0 && h.x < 1.0 && h.y > 0.0 && h.y < 1.0) { vec4 p = texture(uMan, h); c = c * (1.0 - p.a * uGrow) + p.rgb * uManK * uGrow; } }',
   `  if (uRing < 0.8) { vec2 e = (fu - vec2(${HEART[0].toFixed(5)}, ${HEART[1].toFixed(5)})) * vec2(0.46154, 1.28); k = ss(uRing - 0.015, uRing + 0.035, length(e)); }`, // 疊上去：影片＋後面的遊戲畫面 × k
   '  o = vec4(c, k); }'].join(NL);
 
@@ -85,7 +87,7 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
     base(q, v, part, has, r) {
       const n = v * 30, { W, H, man } = r, blast = v >= AT.white, values = { uRes: [W, H], uCrop: r.crop, uRaw: q < 2 / 30 ? 1 : 0, uPart: part, uHas: has ? 1 : 0, uMove: blast ? r.move : [0, 0, 1], uRing: 1, uFilm: { unit: 0, tex: film.texture } };
       if (part === 0) { const [a, turn] = liftAt(n), [b] = liftAt(n + 1); Object.assign(values, { uMap: { unit: 1, tex: r.map }, uLift: [a, b, turn * Math.PI / 180], uPunch: 1 + 0.045 * Math.exp(-Math.max(q - 2 / 30, 0) * 9), uFade: 1 - smooth(2.6, 3.8, a) }); }
-      if (part === 2) { const [red, green, blue, x, y, z, k] = lightAt(n); Object.assign(values, { uMap: { unit: 1, tex: r.plain }, uMan: { unit: 2, tex: r.back }, uHorizon: horizonAt(n), uLight: [red, green, blue], uBase: [x / 255, y / 255, z / 255], uManK: k, uFeet: [man.x / W, man.y / H], uTall: man.h / H }); }
+      if (part === 2) { const [red, green, blue, x, y, z, k] = lightAt(n); Object.assign(values, { uMap: { unit: 1, tex: r.plain }, uMan: { unit: 2, tex: r.back }, uHorizon: horizonAt(n), uLight: [red, green, blue], uBase: [x / 255, y / 255, z / 255], uManK: k, uFall: fallAt(n), uGrow: smooth(371, 375, n), uFeet: [man.x / W, man.y / H], uTall: man.h / H }); }
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null); host.shade(host.prog(), values); gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     // 世界已經重新動起來、畫完了這一幀：影片疊上去，外圈露出遊戲畫面；最後是玻璃。over：主角

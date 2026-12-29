@@ -2,7 +2,7 @@
 // 期望的出處＝12/29 定案的直式影片「完整版3」（659 格、21.97 秒：341 格戳穿大氣、475 觸地、493 震波、535 總傷害、589 光環、628 收完）與中控裁定：玻璃 14.8 秒初裂、裂到最後一刻才補、跳過照樣補玻璃、復原從外往中心。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AT, FINGER, FINGER_FS, SOUND, createFinger, createTrack, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
+import { AT, fallAt, FINGER, FINGER_FS, SOUND, createFinger, createTrack, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
 import { fingerChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
 import { wearCrack } from '../ops/ro-stack/dashboard/odin-glass-crack.mjs';
 
@@ -15,6 +15,7 @@ test('光環從外往中心收：還沒收＝蓋滿，之後一路變小，收�
   assert.equal(ringAt(AT.ring), 0.8); let was = 0.81; for (let q = AT.ring; q < AT.shut; q += 1 / 30) { const r = ringAt(q); assert.ok(r < was && r > 0); was = r; } assert.equal(ringAt(AT.shut), -1);
 });
 test('三張表：頭尾停在頭尾、中間連續', () => {
+  assert.deepEqual(fallAt(381).map(v => +v.toFixed(9)), [0.5, 0.5, 1], '掉到定位就不再動'); assert.ok(fallAt(372)[2] < 0.75);
   assert.deepEqual(liftAt(0), [0, 0]); assert.deepEqual(liftAt(99), [4.142, 12.04]); assert.deepEqual(lightAt(470), [0, 0, 0, 0, 0, 0, 0]); near(horizonAt(383)[1], 0.13, 1e-9); for (let n = 381; n < 461; n++) near(horizonAt(n)[1], horizonAt(n + 1)[1], 0.006, '地平線不跳');
 });
 test('只有直的才演；開關預設關、記在這支裝置', () => {
@@ -32,7 +33,7 @@ function rig({ calm = false } = {}) {
 }
 test('頭兩格是原來的畫面，接著負片，影片沒出現以前一直有負片；地面段用乾淨的地圖，之後只剩影片', () => {
   const { F, last, gone } = rig(); F.paint(0.02, () => {}); assert.equal(last().uRaw, 1); assert.equal(F.bare(), true); F.ground('plain', 'back'); assert.equal(F.bare(), false); F.paint(0.3, () => {}); assert.deepEqual([last().uRaw, last().uPart, last().uHas], [0, 0, 0]); F.paint(1.2, () => {}); assert.equal(last().uHas, 1);
-  F.paint(5, () => {}); assert.equal(last().uPart, 1); assert.deepEqual(gone, ['map'], '開頭那一張用完就放'); F.paint(381 / 30, () => {}); assert.equal(last().uPart, 2, '地面段第一格就要蓋掉影片裡示意用的草地'); F.paint(13, () => {}); assert.equal(last().uPart, 2); assert.equal(last().uMap.tex, 'plain'); F.paint(15.6, () => {}); assert.equal(last().uPart, 1); assert.deepEqual(gone, ['map', 'plain', 'back']); assert.equal(F.bare(), false, '地面段演完不再要乾淨的地圖：再要，全暗那半秒會隔格閃出地圖');
+  F.paint(5, () => {}); assert.equal(last().uPart, 1); assert.deepEqual(gone, ['map'], '開頭那一張用完就放'); F.paint(372 / 30, () => {}); assert.equal(last().uPart, 2, '地面段第一格就要蓋掉影片裡示意用的草地'); F.paint(13, () => {}); assert.equal(last().uPart, 2); assert.equal(last().uMap.tex, 'plain'); F.paint(15.6, () => {}); assert.equal(last().uPart, 1); assert.deepEqual(gone, ['map', 'plain', 'back']); assert.equal(F.bare(), false, '地面段演完不再要乾淨的地圖：再要，全暗那半秒會隔格閃出地圖');
 });
 test('影片沒有新的一格、也沒在震：不重畫；震動中每格都畫', () => {
   const { F } = rig(); F.ground('p', 'b'); assert.equal(F.paint(5, () => {}), true); assert.equal(F.paint(5.004, () => {}), false); assert.equal(F.paint(5.04, () => {}), true); assert.equal(F.paint(5.05, () => {}, true), true); F.paint(16.45, () => {}); assert.equal(F.paint(16.452, () => {}), true);

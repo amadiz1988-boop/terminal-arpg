@@ -4,7 +4,7 @@
 const NL = String.fromCharCode(10), clip = (name, from, to, bytes, v) => Object.freeze({ name, from, to, bytes, url: `/ro/client/sky/finger-${name}.mp4?v=${v}` });
 export const FPS = 30, SIZE = Object.freeze([720, 1560]);
 export const OPEN = clip('open', 22, 233, 2651259, '3e3b28128e11'); // from、to：整招的第幾格。前段多留 6 格和後段重疊：後段真的有畫面了才換過去
-export const BLASTS = Object.freeze({ cathead: clip('cathead', 228, 643, 6220434, 'a0457efd1b81') });
+export const BLASTS = Object.freeze({ cathead: clip('cathead', 228, 643, 6207503, '365b875eda5c') });
 // 影片該播到第幾秒（q＝大招開始後第幾秒）
 export const clipTime = (c, q) => Math.min(Math.max(q * FPS - c.from, 0), c.to - c.from + 0.5) / FPS;
 // 差多少就怎麼追：差太多直接跳，差一點用快慢播 8% 追，看不出來
