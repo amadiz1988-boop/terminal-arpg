@@ -32,9 +32,9 @@ try {
   const visible = new Set(index.worldMap.regions.flatMap((region) => region.mapIds));
   assert.equal(index.generatedAt, null);
   assert.equal(index.worldMap.regions.length, 249);
-  assert.equal(visible.size, 360);
+  assert.equal(visible.size, 366);
   assert.equal(files.length, Object.keys(index.maps).length + 1);
-  assert.equal(Object.values(index.maps).filter((map) => map.farmSelectionAvailable).length, 281);
+  assert.equal(Object.values(index.maps).filter((map) => map.farmSelectionAvailable).length, 301);
   for (const [mapId, map] of Object.entries(index.maps)) {
     const farm = map.farmSelectionAvailable === true;
     assert.equal(map.availableForAfk, farm, mapId);

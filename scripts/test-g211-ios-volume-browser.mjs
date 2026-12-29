@@ -1,5 +1,5 @@
 // G8L-211 iPhone 音量與 NPC 語音（使用者 2026-12-30：音樂調到很小還是很大聲；有字沒聲音、有些漏掉）。真的瀏覽器跑真的檔案，手機的限制用假的：
-//   volume 設了沒用、讀回來永遠 1；play() 不在手勢裡就被拒（除非那個元素在手勢裡播過）；AudioContext 不在手勢裡叫不醒；麥克風用過後停在通話模式。
+//   volume 設了沒用（當下讀得到、下一拍改回 1）；play() 不在手勢裡就被拒（除非那個元素在手勢裡播過）；AudioContext 不在手勢裡叫不醒；麥克風用過後停在通話模式。
 // 量的是真的送到喇叭前的聲音大小（440 Hz，Goertzel），期望值是拉桿的比例，不是抄程式。最後一段把每條規則改壞，都要紅。真的 iPhone 要使用者驗。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,7 +36,9 @@ function phone({ ios }) { // 在頁面裡、所有程式之前跑
   const wrap = Reflect.get(AudioContext.prototype, 'createMediaElementSource');
   AudioContext.prototype.createMediaElementSource = function (element) { window.sources += 1; return wrap.call(this, element); };
   if (ios) {
-    Object.defineProperty(proto, 'volume', { configurable: true, enumerable: true, get: () => 1, set() {} });
+    const set = new WeakMap(), matches = Element.prototype.matches; // 真的 iPhone：當下讀得到剛設的值，下一拍才改回 1（WebKit HTMLMediaElement::setVolume）
+    Object.defineProperty(proto, 'volume', { configurable: true, enumerable: true, get() { return set.get(this) ?? 1; }, set(v) { set.set(this, v); setTimeout(() => set.delete(this)); } });
+    if (ios !== 'old') Element.prototype.matches = function (css) { return css === ':volume-locked' ? this instanceof HTMLMediaElement : matches.call(this, css); };
     const open = new WeakSet();
     proto.play = function () { if (window.gesture) open.add(this); else if (!open.has(this)) return Promise.reject(new DOMException('no gesture', 'NotAllowedError')); window.nativePlays.push(this.id || this.src.slice(0, 5)); return play.call(this); };
     const resume = Reflect.get(AudioContext.prototype, 'resume');
@@ -54,7 +56,7 @@ function phone({ ios }) { // 在頁面裡、所有程式之前跑
   };
 }
 async function open(run, { ios = true, files = {}, slow = 0 } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage(), errors = [];
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(ios === 'old' ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 Version/15.0 Mobile/15E148 Safari/604.1' } : {}) }), page = await context.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('http://localhost/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -87,12 +89,16 @@ test('iPhone：音樂、影片、臨時的聲音都照音量：50%、10%、0、1
   assert.equal(sources, 3, '一個元素只接一次');
 });
 test('改之前的 iPhone：音量設了沒用（沒有 media-volume.js 就是使用者遇到的樣子）', async () => {
-  const got = await open(page => page.evaluate(() => { const a = document.getElementById('bgm'); a.volume = 0.1; return [a.volume, window.sources]; }), { files: { 'media-volume.js': ' ' } });
-  assert.deepEqual(got, [1, 0]);
+  const got = await open(page => page.evaluate(() => { const a = document.getElementById('bgm'); a.volume = 0.1; const now = a.volume; return new Promise(done => setTimeout(() => done([now, a.volume, window.sources]), 20)); }), { files: { 'media-volume.js': ' ' } });
+  assert.deepEqual(got, [0.1, 1, 0], '當下讀得到 0.1，下一拍又是 1');
 });
 test('能設音量的裝置：完全不碰（沒裝、沒接、volume 還是瀏覽器自己的）', async () => {
   const got = await open(page => page.evaluate(async () => { const a = document.getElementById('bgm'); a.volume = 0.3; await a.play(); return [window.roMediaVolume, window.sources, Math.round(a.volume * 10), String(Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume').get).includes('native code')]; }), { ios: false });
   assert.deepEqual(got, [undefined, 0, 3, true]);
+});
+test('不認得 :volume-locked 的舊 iPhone：靠機型名稱認出來，照樣有用', async () => {
+  const got = await open(page => page.evaluate(async () => { const a = document.getElementById('bgm'); await window.inGesture(() => window.pageAudioContext().resume()); a.volume = 0.1; await window.inGesture(() => a.play()); return window.heard(); }), { ios: 'old' });
+  near(got, 0.1, '10%');
 });
 const woken = files => open(page => page.evaluate(async () => {
     const c = window.pageAudioContext(), a = document.getElementById('bgm'); await c.suspend(); a.volume = 0.1; await window.inGesture(async () => { window.gesture = true; const p = a.play(); window.gesture = false; await p; });
@@ -189,6 +195,7 @@ test('解不開 Opus 的手機：退回解鎖過的同一個元素播', async ()
 // ---- 改壞就要紅 ----
 const swap = (file, from, to) => { const source = read(file); assert.equal(source.split(from).length, 2, `${file}: ${from}`); return { [file]: source.replace(from, to) }; };
 for (const [name, files, run] of [
+  ['設了馬上讀回來判斷（12/30 的誤判）', swap('media-volume.js', 'if (!locked) {', 'if (true) {'), async f => { for (const rows of Object.values((await levels(f)).out)) for (const [want, , got] of rows) near(got, want, '音量'); }],
   ['增益不跟著音量', swap('media-volume.js', 'node.gain.gain.value = level(element);', 'node.gain.gain.value = 1;'), async f => { for (const rows of Object.values((await levels(f)).out)) for (const [want, , got] of rows) near(got, want, '音量'); }],
   ['醒了不接', swap('media-volume.js', "if (context.state === 'running') for (const one of playing) route(one);", "if (context.state === 'running') ;"), async f => near((await woken(f)).woke, 0.1, '醒了')],
   ['音量 100 不接，錄影錄不到', swap('media-volume.js', ' && !always.has(element)', ''), async f => { for (const [v, got] of await recording(f)) near(got, v, '錄影'); }],

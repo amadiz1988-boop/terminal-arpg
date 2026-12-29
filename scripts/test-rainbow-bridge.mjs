@@ -87,9 +87,9 @@ const config = page().context.RainbowWorldMapConfig;
 
 test('every region with an open map has its own named pin, and no two pins touch at the narrowest map', () => {
   const p = page(), families = new Set(p.context.RainbowWorldMap.grid(p.data.worldMap, config).cells.map(c => c.family)), pins = p.$('#worldMapNodes').cls('rainbow-cell');
-  assert.equal(pins.length, 34); assert.deepEqual(new Set(pins.map(e => e.dataset.family)), families);
+  assert.equal(pins.length, 35); assert.deepEqual(new Set(pins.map(e => e.dataset.family)), families);
   const names = pins.map(e => e.children[0].textContent);
-  assert.equal(new Set(names).size, 34); for (const name of names) assert.match(name, /^[\u4e00-\u9fff]{2,6}$/);
+  assert.equal(new Set(names).size, 35); for (const name of names) assert.match(name, /^[\u4e00-\u9fff]{2,6}$/);
   // The box a finger may press: 44 px high, at least 44 wide; the words are 13 px (14 a main city, 17 the capital) in a 20 px wider pill (rainbow-bridge.css).
   assert.equal(config.map.minWidth, 760);
   const scale = 760 / 1402, boxes = pins.map(e => {

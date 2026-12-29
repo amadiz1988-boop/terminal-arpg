@@ -92,6 +92,17 @@
       "uniformBlocks": 13,
       "width": 300
     },
+    "airplane2": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 2729,
+      "height": 300,
+      "sha256": "7cc1bf5a65881261d4d30541878299c4c052a9b5d3238840523d588f64a44663",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 12,
+      "uniformBlocks": 13,
+      "width": 300
+    },
     "airplane_01": {
       "blocksX": 5,
       "blocksY": 5,
@@ -1005,6 +1016,17 @@
       "uniformBlocks": 0,
       "width": 300
     },
+    "ein_dun03": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 5300,
+      "height": 300,
+      "sha256": "e950e328cb7a078c6a84d5d4557e7d5d8374b4b531704a0227468ec632607c29",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 300
+    },
     "ein_fild03": {
       "blocksX": 7,
       "blocksY": 7,
@@ -1390,6 +1412,17 @@
       "uniformBlocks": 0,
       "width": 200
     },
+    "gl_cas02_": {
+      "blocksX": 4,
+      "blocksY": 4,
+      "bytes": 4773,
+      "height": 200,
+      "sha256": "021ce3530186a3409d4dae88d1ecb167f8450302eee78967741b7be8a02182c7",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 16,
+      "uniformBlocks": 0,
+      "width": 200
+    },
     "gl_church": {
       "blocksX": 5,
       "blocksY": 5,
@@ -1402,6 +1435,17 @@
       "width": 312
     },
     "gl_chyard": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 6633,
+      "height": 300,
+      "sha256": "35a5fcf6ffbbb793bc4290989a76f9141d58ab1ab9339d731a477921310d5c63",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 300
+    },
+    "gl_chyard_": {
       "blocksX": 5,
       "blocksY": 5,
       "bytes": 6633,
@@ -2083,6 +2127,39 @@
       "uniformBlocks": 0,
       "width": 100
     },
+    "lasa_dun01": {
+      "blocksX": 4,
+      "blocksY": 4,
+      "bytes": 2393,
+      "height": 220,
+      "sha256": "b70e59866751c4b2db8c5dc0437db43154d298a56baccdbb1a466cbcd1ac123c",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 16,
+      "uniformBlocks": 0,
+      "width": 220
+    },
+    "lasa_dun02": {
+      "blocksX": 4,
+      "blocksY": 4,
+      "bytes": 2726,
+      "height": 220,
+      "sha256": "d0e2a6538abe766bc3cff2d9e31d15c4127f4a7380ca8f291c23f7c64f24d404",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 16,
+      "uniformBlocks": 0,
+      "width": 220
+    },
+    "lasa_dun03": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 5021,
+      "height": 320,
+      "sha256": "360d6de0f29bbf7c45ad084e5184cc782b0c563fcad751855c982cc264524045",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 320
+    },
     "lasa_fild01": {
       "blocksX": 7,
       "blocksY": 7,
@@ -2147,6 +2224,28 @@
       "source": "db/map_cache.dat",
       "storedBlocks": 25,
       "uniformBlocks": 0,
+      "width": 300
+    },
+    "lhz_dun03": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 5448,
+      "height": 280,
+      "sha256": "f9bbf07f3c6f21569e73c124156d024f7bb63899ee581f98f8bc654f8d2be9cd",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 280
+    },
+    "lhz_dun04": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 6364,
+      "height": 300,
+      "sha256": "a642ee2b508c4d84767b59950699dccef262fa0f19c0e48eea44b1397052ee89",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 24,
+      "uniformBlocks": 1,
       "width": 300
     },
     "lhz_fild01": {
@@ -2457,6 +2556,17 @@
       "uniformBlocks": 0,
       "width": 260
     },
+    "mag_dun03": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 3012,
+      "height": 260,
+      "sha256": "06ba4243d34e973bf886d752d76cdfd37228ed684884b6a7417d94a62605518b",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 260
+    },
     "mal_dun01": {
       "blocksX": 5,
       "blocksY": 5,
@@ -2510,6 +2620,39 @@
       "source": "db/map_cache.dat",
       "storedBlocks": 47,
       "uniformBlocks": 2,
+      "width": 400
+    },
+    "man_fild01": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 6928,
+      "height": 400,
+      "sha256": "6aedd35d333c126792f6af4057e0e098d3c765286c6555b0d42a4ec708504671",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 33,
+      "uniformBlocks": 16,
+      "width": 400
+    },
+    "man_fild02": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 6583,
+      "height": 400,
+      "sha256": "7b7628c19d76263d27abeea841c7628f7ca1acd5dfa91f67852c7dff51f5c1b8",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 46,
+      "uniformBlocks": 3,
+      "width": 400
+    },
+    "man_fild03": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 4050,
+      "height": 400,
+      "sha256": "ee6fc9a032d5dfe7e4b556c09cf78a19e1ce16a2c1637dd037271fe952f26ecc",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 19,
+      "uniformBlocks": 30,
       "width": 400
     },
     "mjo_dun01": {
@@ -2886,6 +3029,28 @@
       "uniformBlocks": 0,
       "width": 204
     },
+    "moc_prydn1": {
+      "blocksX": 4,
+      "blocksY": 4,
+      "bytes": 4778,
+      "height": 232,
+      "sha256": "ad4bed2832e5d7baaef2934a30a6e47f4879d9e405cdfabe708fc6a1244eed73",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 16,
+      "uniformBlocks": 0,
+      "width": 232
+    },
+    "moc_prydn2": {
+      "blocksX": 4,
+      "blocksY": 4,
+      "bytes": 3781,
+      "height": 204,
+      "sha256": "86ec21e44247132d5bfd1d7f17b27a374da9bddedff2675134ec0149164828cb",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 16,
+      "uniformBlocks": 0,
+      "width": 204
+    },
     "moc_ruins": {
       "blocksX": 4,
       "blocksY": 4,
@@ -3073,6 +3238,17 @@
       "uniformBlocks": 2,
       "width": 400
     },
+    "nyd_dun01": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 2417,
+      "height": 300,
+      "sha256": "b8fa5eeb37746754abf783d8bfb5251a0dbe0efa225c85ef55cd7c25c5e57ee3",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 15,
+      "uniformBlocks": 10,
+      "width": 300
+    },
     "odin_tem01": {
       "blocksX": 7,
       "blocksY": 7,
@@ -3127,6 +3303,28 @@
       "storedBlocks": 16,
       "uniformBlocks": 0,
       "width": 200
+    },
+    "oz_dun01": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 3442,
+      "height": 300,
+      "sha256": "077eae655cfd4eee1312eb2bebb8330ba5b9f645ef2d0803a885391c7f8dc02c",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 21,
+      "uniformBlocks": 4,
+      "width": 300
+    },
+    "oz_dun02": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 4853,
+      "height": 300,
+      "sha256": "a4db6c6bcaf2a5772d3cefd51f65f0bc43310a9ee8dea8ea99b9ebe90aeff25d",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 25,
+      "uniformBlocks": 0,
+      "width": 300
     },
     "paramk": {
       "blocksX": 4,
@@ -4899,6 +5097,39 @@
       "uniformBlocks": 2,
       "width": 200
     },
+    "spl_fild01": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10804,
+      "height": 400,
+      "sha256": "2212109c44513c209a2e19df98e9857d26d843ed3984b5f2e7ee4a69666e5c35",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 49,
+      "uniformBlocks": 0,
+      "width": 400
+    },
+    "spl_fild02": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10893,
+      "height": 400,
+      "sha256": "6cf5469ab0e2f2063321f58bd5125d45d34039d190fbd22b2fb5a65944c331ca",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 48,
+      "uniformBlocks": 1,
+      "width": 400
+    },
+    "spl_fild03": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10226,
+      "height": 400,
+      "sha256": "bf2f45e969d70e12b418a68f9503941961da1248ac4733f5138d069713cda162",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 43,
+      "uniformBlocks": 6,
+      "width": 400
+    },
     "spl_in02": {
       "blocksX": 5,
       "blocksY": 5,
@@ -5615,6 +5846,7 @@
       "abyss_02",
       "abyss_03",
       "airplane",
+      "airplane2",
       "airplane_01",
       "airport",
       "alberta",
@@ -5698,6 +5930,7 @@
       "eclage",
       "ein_dun01",
       "ein_dun02",
+      "ein_dun03",
       "ein_fild03",
       "ein_fild04",
       "ein_fild05",
@@ -5733,8 +5966,10 @@
       "geffen_in",
       "gl_cas01",
       "gl_cas02",
+      "gl_cas02_",
       "gl_church",
       "gl_chyard",
+      "gl_chyard_",
       "gl_dun01",
       "gl_dun02",
       "gl_in01",
@@ -5796,12 +6031,17 @@
       "kh_dun01",
       "kh_dun02",
       "kh_mansion",
+      "lasa_dun01",
+      "lasa_dun02",
+      "lasa_dun03",
       "lasa_fild01",
       "lasa_fild02",
       "lasagna",
       "lhz_airport",
       "lhz_dun01",
       "lhz_dun02",
+      "lhz_dun03",
+      "lhz_dun04",
       "lhz_fild01",
       "lhz_fild02",
       "lhz_fild03",
@@ -5830,11 +6070,15 @@
       "ma_zif09",
       "mag_dun01",
       "mag_dun02",
+      "mag_dun03",
       "mal_dun01",
       "mal_in01",
       "mal_in02",
       "malangdo",
       "malaya",
+      "man_fild01",
+      "man_fild02",
+      "man_fild03",
       "mjo_dun01",
       "mjo_dun02",
       "mjo_dun03",
@@ -5869,6 +6113,8 @@
       "moc_pryd04",
       "moc_pryd05",
       "moc_pryd06",
+      "moc_prydn1",
+      "moc_prydn2",
       "moc_ruins",
       "monk_in",
       "mora",
@@ -5886,11 +6132,14 @@
       "nif_fild02",
       "nif_in",
       "niflheim",
+      "nyd_dun01",
       "odin_tem01",
       "odin_tem02",
       "odin_tem03",
       "orcsdun01",
       "orcsdun02",
+      "oz_dun01",
+      "oz_dun02",
       "paramk",
       "pay_arche",
       "pay_dun00",
@@ -6052,6 +6301,9 @@
       "schg_cas04",
       "schg_cas05",
       "sec_in01",
+      "spl_fild01",
+      "spl_fild02",
+      "spl_fild03",
       "spl_in02",
       "te_alde_gld",
       "tha_t01",

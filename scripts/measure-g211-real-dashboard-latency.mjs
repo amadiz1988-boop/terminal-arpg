@@ -147,7 +147,7 @@ export async function measure({ rounds = 8, log = () => {} } = {}) {
       await sleep(60);
       kinds += 1;
       inv.push({ i: kinds, id: 600 + kinds, n: 1 });
-      await push('items', 'inventoryTotal', { inv: { gen: round + 2, d: [{ i: kinds, id: 600 + kinds, n: 1 }] } }, (t) => digits(t) === String(kinds));
+      await push('items', 'inventoryTotal', { inv: { gen: round + 2, d: [{ i: kinds, id: 600 + kinds, n: 1 }] } }, (t) => digits(String(t ?? '').split('／')[0]) === String(kinds)); // 「背包 used／max」
       await sleep(120);
     }
     result.errors = reports.filter((r) => r.id === 'error').map((r) => r.text).slice(0, 5);

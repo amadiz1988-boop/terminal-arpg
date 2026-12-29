@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>天空奇觀測試頁</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; }
+  body { font: 14px/1.45 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; color: #e9edf4; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgb(11 14 20 / .78); border-top: 1px solid rgb(255 255 255 / .12); }
+  #kinds { display: flex; gap: 6px; margin-bottom: 8px; }
+  #kinds button { flex: 1; min-width: 0; padding: 0 2px; }
+  button { height: 38px; border: 1px solid rgb(255 255 255 / .18); border-radius: 8px; background: rgb(255 255 255 / .06); color: inherit; font: inherit; }
+  button[aria-pressed="true"] { background: #dfe7f5; color: #10141c; border-color: #dfe7f5; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #8fb7ff; outline-offset: 2px; }
+  label { display: grid; grid-template-columns: 64px 1fr 60px; align-items: center; gap: 8px; min-height: 32px; }
+  input[type="range"] { width: 100%; }
+  output { text-align: right; font-variant-numeric: tabular-nums; }
+  #foot { display: flex; gap: 6px; margin-top: 6px; }
+  #foot button { flex: 1; }
+  #say { margin: 6px 0 0; font-size: 12px; color: #aab4c4; font-variant-numeric: tabular-nums; }
+  .bare #panel { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="panel">
+  <div id="kinds" role="group" aria-label="現象"></div>
+  <label>強度<input id="strength" type="range" min="0" max="1" step="0.01"><output id="strengthOut"></output></label>
+  <label>時間<input id="time" type="range" min="0" max="1200" step="0.05"><output id="timeOut"></output></label>
+  <label>雲量<input id="cover" type="range" min="0" max="1" step="0.01"><output id="coverOut"></output></label>
+  <div id="foot"><button id="play" type="button">暫停</button><button id="leaving" type="button" aria-pressed="false">影子離開</button><button id="down" type="button">低頭看</button></div>
+  <p id="say"></p>
+</div>
+<script type="module" src="./demo.mjs"></script>
+</body>
+</html>
