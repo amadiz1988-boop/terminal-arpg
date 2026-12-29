@@ -1,0 +1,28 @@
+{
+ "schema": "odin-potion-fx-private-assets/1",
+ "source": "天堂 3.81c Sprite.pak 751-0／189-0／190-0.spr、121.wav（使用者指定）；原檔在私人倉庫 ghost-island-assets 分支 chore/G8L-211-potion-use-fx，不進公開倉庫。產生器：E:/codex-task-data/g211-potion-fx/tools/build.py",
+ "runtimeDir": "public/ro/client/moves",
+ "fileCount": 3,
+ "totalBytes": 206889,
+ "files": [
+  {
+   "path": "potion-brave.wav",
+   "bytes": 64388,
+   "sha256": "4bc11c1a3e813a0240cf622ac72a7fa0d90f152af8e1890c7e34870ac3a7235a"
+  },
+  {
+   "path": "potion.astc.gz",
+   "bytes": 51359,
+   "sha256": "65605d601f7982445d2cf3e7f8e099031a4c1c668df6f6386b0f626fd40e6dd3",
+   "width": 1024,
+   "height": 512
+  },
+  {
+   "path": "potion.webp",
+   "bytes": 91142,
+   "sha256": "d8e8f99b4bd06b23a1002ee8102254b78801c16eb379a3e899c780aef6b336f9",
+   "width": 1024,
+   "height": 512
+  }
+ ]
+}
