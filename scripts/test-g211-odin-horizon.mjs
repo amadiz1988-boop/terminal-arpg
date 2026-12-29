@@ -130,37 +130,43 @@ void test('海平線：水在哪裡、?sky= 退回開關、地圖邊的地面淡
   assert.deepEqual(got[0].slice(0, 3), [200, 180, 90], '走到邊上：腳下的地照舊'); assert.ok(got[1].every((v, j) => Math.abs(v - [51, 102, 204, 255][j]) <= 1), `遠遠看圖邊的地：霧色 ${got[1]}`); assert.deepEqual(got[2], got[3], '?sky=old 與一般俯視：照原本的'); assert.notDeepEqual(got[1], got[2]);
 });
 // ---- 自己的水（河湖池）鋪到地圖邊：圖裡那一片的最後幾格慢慢換成天空接著畫的同一片水，看不出一條直邊 ----
-async function rimRun({ src, code: [vs, fs], size, box, body, level = 0, sheet = null, fog, air, look, cam, U, F, tick, on, wave = 128, gust = 0, mouth = 64 }) { // 先畫天空（圖外的水）、再把圖裡的水畫上去，各讀中間那一行（由上往下）。wave：波紋圖（128＝平的）；gust：風斑多深（0＝一片平）；mouth：圖邊正中間幾小格是水（64＝整條邊）
-  const W = 120, H = 260, mod = await import(`data:text/javascript;base64,${btoa(unescape(encodeURIComponent(src)))}`), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const gl = cv.getContext('webgl2');
-  const column = () => { const a = new Uint8Array(4 * H); gl.readPixels(60, 0, 1, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return Array.from({ length: H }, (_, y) => [...a.subarray((H - 1 - y) * 4, (H - 1 - y) * 4 + 3)]); };
-  const { edge, ...rest } = mod.borderMap(Uint8Array.from({ length: 4096 }, (_, k) => (Math.abs(k % 64 - 31.5) < mouth / 2 ? 255 : 0))), mask = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, mask); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+async function rimRun({ src, code: [vs, fs], size, box, body, level = 0, sheet = null, fog, air, look, cam, U, F, tick, on, wave = 128, gust = 0, mouth = 64, W = 120, across = [], many = false }) { // 先畫天空（圖外的水）、再把圖裡的水畫上去，各讀中間那一行（由上往下）。wave：波紋圖（128＝平的）；gust：風斑多深（0＝一片平）；mouth：圖邊正中間幾小格是水（64＝整條邊）；W：畫面多寬；across：天空另外橫著讀哪幾列；many：畫布用四倍多重取樣（電腦、玻璃關）
+  const H = 260, mod = await import(`data:text/javascript;base64,${btoa(unescape(encodeURIComponent(src)))}`), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const gl = cv.getContext('webgl2');
+  const buffer = n => { const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.RGBA8, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb); return fb; }, flat = many ? buffer(0) : null, msaa = many ? buffer(4) : null;
+  const read = (x, y, w, h) => { const a = new Uint8Array(4 * w * h); if (msaa) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, flat); } gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); if (msaa) gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); return Array.from({ length: w * h }, (_, i) => [...a.subarray(i * 4, i * 4 + 3)]); }, column = () => read(60, 0, 1, H).reverse();
+  const { edge, ...rest } = mod.borderMap(Uint8Array.from({ length: 4096 }, (_, k) => (Math.abs(k % 64 - 31.5) < mouth / 2 ? 255 : 0))), mask = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, mask); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   mod.setAir(on); mod.setSkyLook(look); mod.setSkyAir(air); mod.setFarMap({ mapped: true, width: size[0], height: size[1], level: -level, ...rest, mask, box, sheet: () => sheet }); mod.farOwn(body, 22); gl.activeTexture(gl.TEXTURE0 + 22); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 4, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.from({ length: 64 }, (_, i) => 128 + gust * Math.sin((i >> 2) % 4 * Math.PI / 2 + (i >> 4) * Math.PI / 2))); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture()); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([wave, wave, wave, wave])); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, W, H); mod.createSky({ small: () => false, load: () => new Promise(() => {}) }).draw(gl, cam.mv, cam.proj, tick, [0.5, 0.6, 0.7], fog);
-  const out = { sky: column() }, p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const out = { sky: column(), across: across.map(y => read(0, H - 1 - y, W, 1)) }, p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const loc = n => gl.getUniformLocation(p, n), at = []; for (let z = box[1]; z < box[3]; z += 2) for (let x = box[0]; x < box[2]; x += 2) at.push(x, z, x + 2, z, x + 2, z + 2, x + 2, z + 2, x, z + 2, x, z);
   gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(at), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.vertexAttrib4f(2, 0, 0, 0, 120); gl.vertexAttrib1f(5, 3); // 離岸 30 格、深 3 格
   for (const n of ['uWave', 'uCau']) gl.uniform1i(loc(n), 1); gl.uniform1i(loc('uGust'), 22); gl.uniform4fv(loc('U'), U); gl.uniform4fv(loc('uF'), F); const rim = mod.farRim(); if (rim) { mod.farUniforms(gl, loc, fog); gl.uniform4f(loc('uRim'), ...rim); }
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, at.length / 2); out.all = column(); out.rim = rim; out.error = gl.getError(); return out;
 }
-// high 眼睛離水面幾格、far 那條邊離眼睛幾格、keep 離眼睛幾格以內逐點不變
-async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far = 88, keep = 72 } = {}) {
+// high 眼睛離水面幾格、far 那條邊離眼睛幾格
+function rimScene(src, code, { high, far }) {
   const cam = skyCam(0, 0), fog = { use: true, exist: true, near: 30, far: 190, color: [0.2, 0.4, 0.8] }, size = [200, 112 + far], box = [60, 4, 190, 100 + far], level = 20 - high, U = new Float32Array(COUNT * 4), sent = {}, mul = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, k) => s + a[k * 4 + i % 4] * b[(i >> 2) * 4 + k], 0));
   for (const [name, v] of Object.entries({ uVP: mul(cam.proj, cam.mv), uEye: [100, 20, 100, 2 / cam.proj[5] / 260], uTk: [0, 0, 0, fog.near], uTl: [0, 0, 0, 1 / (fog.far - fog.near)], uAir: [...fog.color, 0], uFx: [0, 1, 90, 0], uPx: [0, 0, 0, 1], uSunD: [0, 1, 0, 1], uLevel: [level, 0, 0, 0] })) U.set(v, AT[name]);
   const pool = createFresh({ gl: new Proxy({}, { get: (_, k) => (k === 'uniform4fv' ? (at, v) => { sent[at] = Array.from(v); } : () => null) }), glState: { on: {} }, aside() {} }), m = { at: { look: KINDS.lake, level }, wind: 0, rain: 0, seas: {} }; m.still = pool.keep(m, { fresh: new Int16Array(12), size, drift: [1, 0], turn: 0, level }); pool.frame(m, U, 1, fog); pool.paint(m, { p: {}, u: { U: 'U', uF: 'uF' } }, U, true, () => {}, () => {}); // 參數照遊戲自己填的
-  const shot = (o = {}) => inChrome(rimRun, { src, code, size, box, level, body: m.still.beyond, fog, air: { rgb: fog.color, top: 0.12 }, look: lookWith({ sun: sunAt(40) }), cam, U: sent.U, F: sent.uF, tick: T, on: true, ...o }), [on, off] = [await shot(), await shot({ code: [swapOnce(code[0], 'float k = rim(p, D / V.y);', 'float k = 0.0;'), code[1]] })], gap = (a, b) => Math.max(...a.map((v, j) => Math.abs(v - b[j])));
-  const row = d => Math.ceil(129.5 + high / d * 130 / Math.tan(0.45)), edge = row(far), inner = row(keep); // 畫面上從哪一列開始是圖裡的水；從哪一列開始不准動
+  const shot = (o = {}) => inChrome(rimRun, { src, code, size, box, level, body: m.still.beyond, fog, air: { rgb: fog.color, top: 0.12 }, look: lookWith({ sun: sunAt(40) }), cam, U: sent.U, F: sent.uF, tick: T, on: true, ...o });
+  return { shot, cam, row: d => Math.ceil(129.5 + high / d * 130 / Math.tan(0.45)), gap: (a, b) => Math.max(...a.map((v, j) => Math.abs(v - b[j]))) }; // row：離眼睛 d 格的水面在畫面第幾列（由上往下）
+}
+// keep 離眼睛幾格以內逐點不變
+async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far = 88, keep = 72 } = {}) {
+  const { shot, row, gap } = rimScene(src, code, { high, far }), [on, off] = [await shot(), await shot({ code: [swapOnce(code[0], 'float k = rim(p, D / V.y);', 'float k = 0.0;'), code[1]] })];
+  const edge = row(far), inner = row(keep); // 畫面上從哪一列開始是圖裡的水；從哪一列開始不准動
   assert.deepEqual([on.error, off.error, on.rim], [0, 0, [-1e6, 4, 190, 100 + far]], '畫得出來；只有離地圖邊 16 格內的那幾邊要接');
   assert.deepEqual(on.all.slice(0, edge), on.sky.slice(0, edge), '圖外那一片沒有動到'); assert.ok(gap(off.sky[edge - 1], off.all[edge]) > 60, '不接的話：一條直邊'); assert.ok(gap(on.sky[edge - 1], on.all[edge]) <= 3, `接起來了：${on.sky[edge - 1]}／${on.all[edge]}`);
   const rough = await shot({ wave: 220 }), blown = await shot({ gust: 90 }), later = await shot({ gust: 90, tick: T + 11e3 }), band = Array.from({ length: row(far - 7) - edge }, (_, i) => edge + i), seam = [blown, later].map(v => gap(v.all[edge], v.sky[edge - 1])), lap = Math.max(...band.map(y => gap(blown.all[y], on.all[y])));
   assert.ok(gap(rough.all[edge], on.all[edge]) <= 1, '波紋到圖邊剛好沒有：圖外沒有波紋，還有的話就是一條線'); assert.ok(Math.max(...seam) <= 4, `圖裡圖外是同一張風斑：${seam}`);
   for (let y = edge + 1; y <= inner; y++) assert.ok(gap(on.all[y], on.all[y - 1]) <= 20, `一路漸變，沒有第二條線：第 ${y} 列 ${on.all[y - 1]}／${on.all[y]}`); /* 這裡的一列等於手機上 6～7 列 */ assert.ok(inner < 250); assert.deepEqual(on.all.slice(inner), off.all.slice(inner), `離眼睛 ${keep} 格以內逐點不變`);
-  const SOFT = 'mix(w.r, w.g, step(2.5, uFarSea.z) * (1.0 - g8lCalm(p)))', narrow = { mouth: 2, size: [200, 102 + far] }, river = await shot(narrow), soft = await shot({ ...narrow, src: swapOnce(SKY_SRC, SOFT, 'w.r') }), off50 = row(far + 53); // 窄河口、水鋪到離圖邊 2 格：交界抹柔以後只剩一兩成是水
+  const SOFT = 'near = step(2.5, uFarSea.z) * (1.0 - g8lCalm(p))', narrow = { mouth: 2, size: [200, 102 + far] }, river = await shot(narrow), soft = await shot({ ...narrow, src: swapOnce(SKY_SRC, SOFT, 'near = 0.0') }), off50 = row(far + 53); // 窄河口、水鋪到離圖邊 2 格：交界抹柔以後只剩一兩成是水
   assert.ok(gap(river.sky[edge - 1], river.all[edge]) <= 3, `窄河口也接得上：${river.sky[edge - 1]}／${river.all[edge]}`); assert.deepEqual(river.sky.slice(0, off50), soft.sky.slice(0, off50), '離圖 50 格以外照抹柔的');
   if (far < 50) { // 站遠了霧濃，看不出來
     assert.ok(lap >= 2, `圖裡靠邊那一帶也看得到風斑：${lap}`);
     const away = [24, 30, 36, 45, 52].map(d => [gap(blown.sky[row(d)], on.sky[row(d)]), gap(blown.sky[row(d)], later.sky[row(d)])]);
     assert.ok(Math.max(...away.slice(0, 3).map(v => v[0])) > 4 && Math.max(...away.slice(3).map(v => v[0])) > 2, `圖外一塊深一塊淺，遠處也還在：${away}`); assert.ok(Math.max(...away.map(v => v[1])) > 4, `而且會漂：${away}`);
   }
-  const sea = { body: null, sheet: { texture: null, opacity: 1, wave: [0, 0, 0] }, ...narrow }, flat = swapOnce(swapOnce(SKY_SRC, SOFT, 'w.r'), 'own = step(2.5, uFarSea.z)', 'own = 0.0'); assert.ok(!flat.includes('step(2.5')); assert.deepEqual((await shot(sea)).sky, (await shot({ ...sea, src: flat })).sky, '海（新海面）的圖外照舊');
+  const sea = { body: null, sheet: { texture: null, opacity: 1, wave: [0, 0, 0] }, ...narrow }, flat = swapOnce(swapOnce(SKY_SRC, SOFT, 'near = 0.0'), 'own = step(2.5, uFarSea.z)', 'own = 0.0'); assert.ok(!flat.includes('step(2.5')); assert.deepEqual((await shot(sea)).sky, (await shot({ ...sea, src: flat })).sky, '海（新海面）的圖外照舊');
 }
 void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同色，一路漸變；遠的那條邊只動最後 16 格，站在圖邊附近腳前的水不動（附變異）', { timeout: 600000 }, async () => {
   const [vs, fs] = freshCode(KINDS.lake, 0), near = { high: 4, far: 20, keep: 10 }; await rimRules(SKY_SRC); await rimRules(SKY_SRC, [vs, fs], near);
@@ -169,6 +175,26 @@ void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同
   assert.deepEqual(await survivors([['圖外沒有風斑', '1.0 + ${GUST.lap}', '1.0'], ['風斑一遠就糊掉', 'mix(20.0, 2.0, own)', '20.0'], ['風斑不會漂', 'own ? tick * GUST.speed % 1 : 0', '0'], ['一路都不抹柔', ' * (1.0 - g8lCalm(p))', '']], sky(near)), [], '天空那一半，站近才看得出來的（遠處霧濃）：變異全被抓到');
   assert.deepEqual(await survivors([['圖裡少一層霧', 'c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return', 'return'], ['一下子就換', 'clamp(0.1 * far, 4.0, 15.0)', '3.0'], ['淡到圖中間去', 'clamp(0.1 * far, 4.0, 15.0)', '37.0']], water()), [], '水那一半：變異全被抓到');
   assert.deepEqual(await survivors([['站在圖邊附近，腳前的清水也被蓋掉', 'clamp(0.1 * far, 4.0, 15.0)', '15.0'], ['波紋到圖邊還在', '4.8 * k * (1.0 - k)', '1.2 * k'], ['圖邊那一帶一片平', 'if (vN.z > 0.0)', 'if (false)'], ['風斑和圖外漂得不一樣', ' + uFarDrift, 0.0)', ', 0.0)'], ['風斑和圖外不一樣深', 'k * 2.0 * (', 'k * 4.0 * ('], ['風斑和圖外不一樣大', 'p * 0.1111111111111111', 'p * 0.1']], water(near)), [], '近的那條邊：變異全被抓到');
+});
+// 中控 12/29：窄河口在圖外的兩邊是兩條直立的線，水像被切成一塊。圖邊離眼睛 22 格，河口半寬 12.5 格；橫著看圖外 2 格、14 格那兩列，水佔幾成（0 岸、1 水）換算成離河中間幾格
+async function sideRules(src) {
+  const W = 520, H = 260, code = freshCode(KINDS.lake, 0), { shot, cam, row } = rimScene(src, code, { high: 4, far: 20 }), half = Math.tan(0.45) * W / H, wide = { ...cam, proj: perspective(0.9, W / H, 0.1, 1000) };
+  const [near, away] = (await shot({ size: [200, 122], mouth: 8, W, cam: wide, across: [24, 36].map(row) })).across.map((line, i) => {
+    const D = [24, 36][i], j = [0, 1, 2].sort((a, b) => Math.abs(line[0][b] - line[W / 2][b]) - Math.abs(line[0][a] - line[W / 2][a]))[0], [bank, water] = [line[0][j], line[W / 2][j]], wet = line.map(c => (c[j] - bank) / (water - bank)); assert.ok(Math.abs(water - bank) > 40, `中間是水、兩端是岸：${water}／${bank}`);
+    return [1, -1].map(to => [0.8, 0.5, 0.2].map(v => { let k = 0; while (wet[W / 2 + to * k] > v) k++; return k / (W / 2) * half * D; })); // 右、左：水剩八成、一半、兩成的地方離河中間幾格
+  }), at = v => (v[0][1] + v[1][1]) / 2, soft = v => (v[0][2] - v[0][0] + v[1][2] - v[1][0]) / 2;
+  assert.ok(Math.abs(at(near) - 13) < 1, `剛出圖邊：岸和圖裡同一個位置 ${near}`); assert.ok(Math.abs(at(away) - 13) < 3, `往外 14 格：岸直直伸出去（照方位看會跑到 20 格外，畫面上是直立的線）${away}`);
+  assert.ok(soft(away) > 1.8 * soft(near), `兩邊越遠越散：${soft(near)} → ${soft(away)}`); assert.ok(Math.abs(away[0][1] - away[1][1]) > 0.6, `不是整齊的兩條直線：${away}`);
+}
+// 電腦的畫布有多重取樣：圖邊那一列的水面只蓋到一部分，露出來的地方要是圖外的水
+async function lineRules(src) {
+  const { shot, row } = rimScene(src, freshCode(KINDS.lake, 0), { high: 20, far: 88 }), { all, error } = await shot({ many: true }), edge = row(88); assert.equal(error, 0);
+  for (let y = edge - 2; y <= edge + 2; y++) assert.ok(all[y].every((v, j) => Math.abs(v - (all[y - 1][j] + all[y + 1][j]) / 2) <= 3), `圖邊沒有一條細線：第 ${y} 列 ${all[y - 1]}／${all[y]}／${all[y + 1]}`);
+}
+void test('自己的水在圖外：兩岸直直伸出去、越遠越散，不是兩條直立的線；多重取樣的畫布在圖邊也沒有細線（附變異）', { timeout: 300000 }, async () => {
+  await sideRules(SKY_SRC); await lineRules(SKY_SRC); const sky = rules => (from, to) => rules(swapOnce(SKY_SRC, from, to));
+  assert.deepEqual(await survivors([['照方位看', 'mix(uFar.xy + d.xz * s, clamp(p, vec2(0.0), uFarMap.xy), near)', 'uFar.xy + d.xz * s'], ['不會越遠越散', 'e / uFarMap.xy, blur)', 'e / uFarMap.xy, 0.0)'], ['整齊的直線', '1.5 * blur * sin(', '0.0 * blur * sin(']], sky(sideRules)), [], '兩邊：變異全被抓到');
+  assert.deepEqual(await survivors([['水底的顏色畫到圖邊', 'v + (i < 2 ? 1 : -1)', 'v']], sky(lineRules)), [], '細線：變異被抓到');
 });
 // 使用者 12/29：遠處霧裡兩根淺色直條、一塊白色平台；黃昏地平線上左右各一塊直角色塊
 void test('海平線：邊界上的小島補成海、海和陸地之間慢慢過渡；四個邊外是不是海記給地面', () => {

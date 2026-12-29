@@ -91,6 +91,8 @@ export const setFarMap = next => { farMap = next; };
 export const GUST = Object.freeze({ k: 1 / 9, speed: 1 / 44000, lap: '(w.g * 0.308 + w.b * 0.572 - 0.44)' }); // 自己的水在遠處看到的風斑，圖裡靠邊那一帶（odin-fresh-glsl.mjs）和圖外畫同一張，接縫才看不出來：一張鋪 9 格（鋪大了一坨一坨像雲）、五秒漂一格；lap：讀到的那一點 w 比平均亮多少
 const OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (airOn && farMap.own ? OWN : farMap.sheet(tick)); // 自己的水（只有沉浸才接到圖外，空拍機照舊）：不透明、沒有原廠的起伏
 export const farOwn = (body, gust) => { farMap.own = body; farMap.gust = gust; }; // 河湖池每格說：現在圖裡畫的是自己的水（它自己的顏色、風斑那張圖長住在第幾格），還是原廠的（null）
+// 圖裡的水面從哪到哪：在這裡面就看不到圖外，天空只畫水底的顏色。自己的水往內縮一格（最外圈那一格不透明，蓋得住）：畫布有多重取樣時（電腦、玻璃關）圖邊那一列水面只蓋到一部分，露出來的要是圖外的水，不然是一條霧色的細線
+const innerBox = own => (own && farMap.box ? farMap.inner ??= farMap.box.map((v, i) => v + (i < 2 ? 1 : -1)) : farMap.box);
 export function farRim() { // 自己的水在哪裡接上圖外的水：水面的範圍，離地圖邊 16 格以上的那幾邊放到很遠（waterMask 補到邊也是這麼遠）；不必接＝null
   const { box, width, height, own } = farMap; if (!airOn || !own || !box) return null; farMap.rim ??= box.map((v, i) => (i < 2 ? (v < 16 ? v : -1e6) : [width, height][i - 2] - v < 16 ? v : 1e6)); return farMap.rim.some(v => Math.abs(v) < 1e6) ? farMap.rim : null;
 }
@@ -192,7 +194,10 @@ const SEA = [
   '}',
   // 視線離開地圖的那一點（o：沿 d.xz 走幾倍），那裡是水邊就接海，不是就接陸地的天邊；s：圖裡的點看它自己
   'float leave(vec3 d) { vec2 m = max(-uFar.xy / d.xz, (uFarMap.xy - uFar.xy) / d.xz); return max(min(m.x, m.y), 0.01); }',
-  'float border(vec3 d, float s, vec2 p) { vec2 w = textureLod(uFarWet, (uFar.xy + d.xz * s) / uFarMap.xy, 0.0).rg; return smoothstep(0.1, 0.6, mix(w.r, w.g, step(2.5, uFarSea.z) * (1.0 - g8lCalm(p)))); } // 那一點有沒有水（borderMap）。河湖池自己的水：圖邊那裡照原樣（窄河口、兩岸才和圖裡接得上），離圖 50 格內換成抹柔的',
+  // 那一點有沒有水（borderMap）。河湖池自己的水：圖邊那裡照原樣（窄河口、兩岸才和圖裡接得上），離圖 50 格內慢慢換成上面那種。中間這一段看的是離它最近的那一點圖邊，
+  // 岸往外直直伸出去、越遠越窄（照方位看的話，兩邊在畫面上是兩條直立的線，水像被切成一塊）；越往外讀越小張的縮圖、多擺動兩三格，兩邊散進霧裡（blur）
+  'float border(vec3 d, float s, vec2 p) { float near = step(2.5, uFarSea.z) * (1.0 - g8lCalm(p)), blur = near * min(0.1 * g8lOut(p), 1.5); vec2 e = mix(uFar.xy + d.xz * s, clamp(p, vec2(0.0), uFarMap.xy), near) + 1.5 * blur * sin(p.yx * 0.23 + p * 0.07);',
+  '  vec2 w = textureLod(uFarWet, e / uFarMap.xy, blur).rg; return smoothstep(0.1, 0.6, mix(w.r, w.g, near)); }',
 ];
 // 沒有海的那幾邊：照片照原來的比例一路到地平線（不拉長，雲底才不會拖出直絲），低空淡成 uFarAir，地平線以下整片是它；地圖邊的地面也淡成它，所以看不到外框
 const LAND = [
@@ -461,7 +466,7 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
   function beyond(gl, uniforms, m, tick, fog, haze) { // 圖外（FAR）：眼睛由 modelView 反推，同 airFog
     const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = seaNow(tick), own = sea === OWN; farAir = haze; farMap.drift = own ? tick * GUST.speed % 1 : 0; farUniforms(gl, name => uniforms[name], fog);
     gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, own ? GUST.k : 0.1, sea?.opacity ?? 0, sea ? (own ? 3 : sea.texture ? 1 : 2) : 0, edged(fog) ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
-    gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(own ? farMap.own : FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
+    gl.uniform4f(uniforms.uFarBox, ...(innerBox(own) ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(own ? farMap.own : FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, farMap.mask ?? null); gl.uniform1i(uniforms.uFarWet, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sea?.texture ?? null); gl.uniform1i(uniforms.uFarSheet, own ? farMap.gust : 0);
   }
   // 畫面最上面和最下面那幾條視線全都朝下（看不到地平線）→ 換便宜的那一支：地平線以下不是海就是天邊的顏色，不必算天空
@@ -475,7 +480,7 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
   // 往下看著水時，畫面照列分三塊：最下面到 wet 整列都看著圖裡的水面（著色器 inside 的條件，用 BED 畫）；out 以上整列都在水面範圍外（不必算水面盡頭的浪，用 OUT 畫）；中間照常。
   // 看得到的水面是凸的：整列在裡面＝左右兩端都在裡面；整列在外面＝這一段碰不到水面範圍。兩個都對半找
   function wade(m, projection, fog) {
-    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), at = [eye(0), eye(2)], box = farMap.box, sea = edged(fog) && box && seaNow(drawnAt); if (!sea || at.some((p, i) => p <= box[i] || p >= box[i + 2])) return { wet: -1, out: 1 };
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), at = [eye(0), eye(2)], sea = edged(fog) && farMap.box && seaNow(drawnAt), box = innerBox(sea === OWN); if (!sea || at.some((p, i) => p <= box[i] || p >= box[i + 2])) return { wet: -1, out: 1 };
     const level = Math.max(0.5, (farMap.level ?? 0) - eye(1)), wave = 1.02 * Math.abs(sea.wave?.[0] ?? 0) + 0.01, ends = (v, deep) => [-1, 1].map(u => {
       const a = u / projection[0] + projection[8] / projection[0], b = v / projection[5] + projection[9] / projection[5], d = [0, 1, 2].map(i => m[i * 4] * a + m[i * 4 + 1] * b - m[i * 4 + 2]); return d[1] > 0 ? [at[0] + d[0] * deep / d[1], at[1] + d[2] * deep / d[1]] : null;
     });
