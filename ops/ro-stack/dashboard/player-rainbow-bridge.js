@@ -166,7 +166,7 @@ function mountRainbowBridge(data) {
   const elsewhere = here ? '' : data.worldMap.maps[current]?.name ?? '', afloat = elsewhere ? `你在${elsewhere}` : '';
   if (here) placeRainbowYou(document.querySelectorAll('#worldMapNodes .here')[0], '你在這裡');
   else if (afloat) placeRainbowYou($('#worldMapOverlay .world-map-stage'), afloat, true);
-  void odinWeather?.bridge(cells, $('#worldMapNodes'));
+  void globalThis.roWeather?.bridge(cells, $('#worldMapNodes'));
   if (!worldMapZoom) return;
   if (here) rainbowBridge.you = [home.x / width, home.y / height];
   $('#worldMapAim').onclick = returnToRainbowYou;

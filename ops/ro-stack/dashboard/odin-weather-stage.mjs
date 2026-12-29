@@ -3,7 +3,7 @@
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
-import { FUNNELS, LIGHT, installFunnel } from './odin-gfx-funnel.mjs';
+import { FUNNELS, LIGHT, funnelAt, installFunnel } from './odin-gfx-funnel.mjs';
 import { dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
 import { eventsAt } from './odin-weather-events.mjs';
 
@@ -11,7 +11,7 @@ const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
 // 事件當地該是什麼天氣（odin-gfx-sky.mjs WEATHER 的種類）＋加強哪幾項。天空奇觀要晴空，雲雪花葉全讓開
 export const LOCAL = Object.freeze({
-  tornado: ['cloudy', { wind: 1 }], waterspout: ['cloudy', { wind: 0.9 }], dustdevil: ['clear', { wind: 0.55 }], sandstorm: ['sand', { wind: 1 }], thunder: ['storm', {}],
+  tornado: ['cloudy', { wind: 1, cloud: 0.92 }], waterspout: ['cloudy', { wind: 0.9, cloud: 0.92 }], dustdevil: ['clear', { wind: 0.55 }], sandstorm: ['sand', { wind: 1 }], thunder: ['storm', {}],
   blizzard: ['snow', { fog: 0.6, wind: 1, sunDim: 0.4 }], petals: ['sakura', { wind: 0.7 }], leaves: ['leaves', { wind: 0.8 }], ...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]])),
 });
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
@@ -24,7 +24,7 @@ export function stageOf(e, ms) {
   return ms < p.warn || ms >= p.clear ? null : lerpAt(ms, points);
 }
 // 漏斗站的地方：從觀賞點看過去的後面（海上的用 focus），往左右走、不往人身上走——在現場的玩家永遠不會被捲到。離觀賞點 FAR 格
-const FAR = Object.freeze({ tornado: 24, dustdevil: 9, sandstorm: 12 });
+const FAR = Object.freeze({ tornado: 40, dustdevil: 9, sandstorm: 12 });
 export function placeOf(e) {
   const dx = e.x - e.view.x, dy = e.y - e.view.y, n = Math.hypot(dx, dy) || 1, far = FAR[e.kind];
   const pos = e.focus ? [e.focus.x + 0.5, e.focus.y + 0.5] : far ? [e.view.x + 0.5 + dx / n * far, e.view.y + 0.5 + dy / n * far] : [e.x + 0.5, e.y + 0.5];
@@ -46,8 +46,8 @@ export function aimOf(e, ms, sky) {
   const face = d => ({ yaw: Math.atan2(-d[0], d[2]) / RAD, up: Math.asin(-d[1]) / RAD }), w = wonderOf({ ...e, intensity: e.strength }, ms, sky);
   if (w && (e.kind === 'eclipse' || e.kind === 'bloodmoon')) { const f = face(e.kind === 'eclipse' ? w.sun : w.moon); return { yaw: f.yaw, pitch: 180 - f.up }; }
   if (e.kind === 'rainbow' && w) return { yaw: face(w.sun).yaw + 180, pitch: 168 };
-  const { pos } = placeOf(e), yaw = Math.atan2(-(pos[0] - e.view.x - 0.5), pos[1] - e.view.y - 0.5) / RAD;
-  return { yaw, pitch: w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 176 : e.kind === 'dustdevil' || e.kind === 'sandstorm' ? 186 : 205 };
+  const pos = funnelAt(FUNNEL_OF[e.kind] ? shaped(e, ms, 0) : null, ms)?.pos ?? placeOf(e).pos, yaw = Math.atan2(-(pos[0] - e.view.x - 0.5), pos[1] - e.view.y - 0.5) / RAD;
+  return { yaw, pitch: w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' ? 186 : 205 };
 }
 // 環境 → 事件當地的環境（新的一份，不改原來的）。沒有事件回原來那一份
 export function tuned(env, e, ms, at = null) {

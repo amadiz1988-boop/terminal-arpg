@@ -2,7 +2,7 @@
 // 只有伺服器總開關開著、網址又有 ?weatherart=1，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
 import { serverNow } from './odin-gfx-sky.mjs';
-import { eventsAt, nextNotice, noticesBetween } from './odin-weather-events.mjs';
+import { eventsAt, noticesBetween } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { createWeatherNews, whereText } from './odin-weather-news.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
@@ -20,6 +20,7 @@ export function tripFor(e, ms, state) {
   return { text, why, field };
 }
 
+// 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(event, scene)、field(event)、back(map)：走彩虹橋；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null;
@@ -92,8 +93,9 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
     if (!on) return; if (art) { art.start(); return; }
     artLoad ??= Promise.all([page.stage(), import('./odin-weather-stage.mjs')]).then(([s, m]) => { art = s?.weather?.(m.installWeatherArt) ?? null; if (!art) { artLoad = null; return; } if (!on) art.stop(); else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
   }
-  return {
-    set(next) { if (next === on) return; on = next; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
-    stage, marks, bridge, state: paintBack, fly, news, art: () => art, next: () => nextNotice(now()),
+  const api = {
+    set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    stage, marks, bridge, state: paintBack, fly, news, art: () => art,
   };
+  return api;
 }

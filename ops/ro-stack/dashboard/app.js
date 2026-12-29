@@ -3787,7 +3787,7 @@ function syncMapInfoToLive(live) {
 const pushedStateWaiters = new Set();
 let worldMapTravelLifetime = new AbortController();
 function settlePushedStateWaiters() {
-  odinWeather?.state();
+  globalThis.roWeather?.state();
   for (const waiter of [...pushedStateWaiters]) waiter();
 }
 function pushedPlayerView() {
