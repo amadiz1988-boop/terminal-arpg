@@ -164,8 +164,10 @@ export async function toggleChecks({transform, viewports = TOGGLE_VIEWPORTS, log
       assert.deepEqual(opened, {count: 1, id: 'odinEyeToggle', off: 0, on: 1}, `${name}: the name stays ${NAME} while on; only the pressed state changes`);
 
       // Three steps (12/01): half open -> full -> closed; the button is disabled while a step plays. Full keeps the name and stays pressed.
+      // While the map's first frame loads the button works but a press closes the eye (test-g211-odin-smooth.mjs, R3 2(a)), so wait for the title
+      // that says what the next press does, as a player reads it.
       const press = async (level, message) => {
-        await must(() => page.waitForFunction(() => !document.querySelector('#odinEyeToggle').disabled, null, {timeout: WAIT}), `${name}: the switch works again before ${message}`);
+        await must(() => page.waitForFunction(next => { const b = document.querySelector('#odinEyeToggle'); return !b.disabled && b.title === next; }, level ? '全開奧丁之眼' : '關閉奧丁之眼', {timeout: WAIT}), `${name}: the switch works again before ${message}`);
         await named(true).focus();
         await page.keyboard.press('Enter');
         if (level) await must(() => page.waitForFunction(() => Boolean(document.querySelector('.combat-window.odin-eye-full')), null, {timeout: WAIT}), `${name}: ${message}`);

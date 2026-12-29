@@ -176,19 +176,21 @@ describe('gacha pool gate (real Native snapshot, no allow-all)', () => {
   const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.G108_NATIVE_ROOT ?? '';
   const webRoot = join(import.meta.dirname, '../..');
   let wearAudit: { poolVersion: string; rows: Row[] } | undefined;
+  const itNative = it.skipIf(!nativeRoot && !process.env.CI); // CI without Native stays red (needNative)
+  if (!nativeRoot) console.warn('SKIP 缺素材：Native 原始碼（設 G108_NATIVE_ROOT 指到 ghost-island-rathena）');
   const needNative = () => expect(nativeRoot, 'set GHOST_ISLAND_NATIVE_ROOT to a Native checkout/snapshot that has conf/gacha_*.json and db/').not.toBe('');
   const loadWear = async () => { needNative(); wearAudit ??= await api.auditPool({ nativeRoot, webRoot }); return wearAudit; };
   const describeFailures = (rows: Row[], pick: (row: Row) => string) =>
     `${rows.length} item(s)${rows.length > 80 ? ' (first 80 listed)' : ''}:\n${rows.slice(0, 80).map((r) => `${r.id} ${r.name} [${r.machines.join('+')}] ${pick(r)}`).join('\n')}`;
 
-  it('invisible costumes that are in the pool are checked for W only (no asset requirement)', async () => {
+  itNative('invisible costumes that are in the pool are checked for W only (no asset requirement)', async () => {
     for (const row of (await loadWear()).rows.filter((r) => api.INVISIBLE_IDS.includes(r.id))) {
       expect(row.invisible).toBe(true);
       expect(row.formalAsset).toBeNull();
     }
   }, 120_000);
 
-  it('every pool item (invisible included) can be worn by every job, both genders, level 1 (check W); only the sourced exceptions fail, and they all do', async () => {
+  itNative('every pool item (invisible included) can be worn by every job, both genders, level 1 (check W); only the sourced exceptions fail, and they all do', async () => {
     const rows = (await loadWear()).rows;
     const result = api.checkWearExceptions(rows);
     const detail = describeFailures(rows.filter((r) => !r.wearOk), (r) => r.wearReasons.map((x) => `${x.category}:${x.detail}`).join('; '));
