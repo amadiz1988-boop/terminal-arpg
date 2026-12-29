@@ -40,7 +40,7 @@ window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(de
 let auctionHost = null, mounted = null;
 const loadProgram = () => Promise.all([import('./poc/auction-v1/live-bootstrap.mjs'), loadStyle('/poc/auction-v1/styles.css')]);
 // Same close contract as the sibling services: clear the inert pending surface when the session leaves.
-registerServiceEntry('AUCTION', {preview:true, program: loadProgram, close() { mounted?.dispose(); mounted = null; if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
+registerServiceEntry('AUCTION', {preview:true, close() { mounted?.dispose(); mounted = null; if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
   auctionHost = host;
   const program = loadProgram();
   void program.catch(() => {}); // activate reports it
@@ -59,7 +59,7 @@ registerServiceEntry('AUCTION', {preview:true, program: loadProgram, close() { m
   };
   if (pending) { host.textContent = '正在確認拍賣場入口'; return activate; }
   return activate(snapshot);
-}});
+}, program: loadProgram});
 const game = document.querySelector('#game');
 let entered = false;
 if (game) new MutationObserver(() => {
