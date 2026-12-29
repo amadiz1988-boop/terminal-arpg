@@ -1,6 +1,6 @@
 // WebGL2 薄層：著色器轉換、網格、畫面緩衝。不用任何套件。
 /** 頂點階段查影子（草、葉片）：Windows 的驅動在頂點階段不能用比較式影子貼圖，讀原始深度自己比 */
-const DEEP = () => SHADOW.replace('uniform highp sampler2DShadow uShade0, uShade1', 'uniform highp sampler2D uDeep0, uDeep1').replace(/uShade/g, 'uDeep').replace(/float wide.*\n/, '').replace('wide(p, uTexel.y * 1.5)', 'TAP(uDeep1, p, uTexel.y * 1.5)').replace(/#define TAP.*\n/, '#define ONE(s, p, x, y) step((p).z, textureLod(s, (p).xy + vec2(x, y), 0.0).r)\n#define TAP(s, p, e) ((ONE(s, p, 0.0, 0.0) * 2.0 + ONE(s, p, e, e * 0.4) + ONE(s, p, -e * 0.4, e) + ONE(s, p, -e, -e * 0.4) + ONE(s, p, e * 0.4, -e)) / 6.0)\n');
+export const DEEP = () => SHADOW.replace('uniform highp sampler2DShadow uShade0, uShade1', 'uniform highp sampler2D uDeep0, uDeep1').replace(/uShade/g, 'uDeep').replace(/float wide.*\n/, '').replace('wide(p, uTexel.y * 1.5)', 'TAP(uDeep1, p, uTexel.y * 1.5)').replace(/#define TAP.*\n/, '#define ONE(s, p, x, y) step((p).z, textureLod(s, (p).xy + vec2(x, y), 0.0).r)\n#define TAP(s, p, e) ((ONE(s, p, 0.0, 0.0) * 2.0 + ONE(s, p, e, e * 0.4) + ONE(s, p, -e * 0.4, e) + ONE(s, p, -e, -e * 0.4) + ONE(s, p, e * 0.4, -e)) / 6.0)\n');
 /** three 風格的 GLSL → WebGL2。陰影：foot＝整片吃腳下那一點的影子（頂點算一次），false＝每個像素自己查 */
 /** 畫影子貼圖時用：不查影子 */
 export const NONE = 'float shadeAt(vec3 at) { return 1.0; }';

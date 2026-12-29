@@ -2,7 +2,7 @@
 import { HAZE, NTREES, ROCKS, SHADE, SUN, SUN_TINT, TAU, TREES, GIRTH, abs, atan2, clamp, cos, cross, floor, hypot, landHeight, max, min, mix, norm, pow, sin, sqrt } from './base.js';
 import { HULL, HULL_N } from './hull.js';
 import * as G from './glsl.js';
-import { NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
+import { DEEP, NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
 import { growPlants } from './plants.js';
 import { collar, disc, distance, drift, flowers, flowerShape, layRocks, meadow, patch, tuft } from './things.js';
 
@@ -23,7 +23,7 @@ Object.assign(U, {
 });
 
 /* ---------- 著色器 ---------- */
-const clip = model ? s => s.replace('void main() {', 'uniform vec3 uClip; uniform float uGhost;\nvoid main() {\n if (distance(vWorld.xz, uClip.xy) > uClip.z) discard;') : s => s, dim = s => model ? clip(s).replace('vec4(inHaze(c, vWorld), 1.0)', 'vec4(c * vec3(0.37, 0.37, 0.42) + vec3(0.012, 0.006, 0.026), 1.0)') : s, foot = { foot: true };
+const clip = model ? s => s.replace('void main() {', 'uniform vec3 uClip; uniform float uGhost;\nvoid main() {\n if (distance(vWorld.xz, uClip.xy) > uClip.z) discard;') : s => s, dim = s => model ? clip(s).replace('vec4(inHaze(c, vWorld), 1.0)', 'vec4(c * vec3(0.37, 0.37, 0.42) + vec3(0.012, 0.006, 0.026), 1.0)') : s, foot = { foot: true }, once = { foot: true, shadow: '' }, deep = { shadow: DEEP() }; // 草的影子先在小圖算好
 const rockV = G.ROCK_V.replace('attribute vec2 aBase;', 'attribute vec4 iAt; attribute vec4 iBy; mat4 modelOf() { float c = cos(iAt.w), s = sin(iAt.w); return mat4(iBy.x * c, 0.0, -iBy.x * s, 0.0, 0.0, iBy.y, 0.0, 0.0, iBy.x * s, 0.0, iBy.x * c, 0.0, iAt.xyz, 1.0); }\n#define modelMatrix modelOf()\n#define aBase iBy.zw\n').replace('attribute vec2 aLayer;', 'attribute float aLayer;').replace('aLayer.x, high)', 'aLayer, high)').replace('aLayer.y)', 'aLook.w)');
 const collarV = G.COLLAR_V.replace('attribute vec2 aBase;', 'attribute vec4 iAt; attribute vec4 iBy; mat4 modelOf() { float c = cos(iAt.w), s = sin(iAt.w); return mat4(iBy.x * c, 0.0, -iBy.x * s, 0.0, 0.0, iBy.y, 0.0, 0.0, iBy.x * s, 0.0, iBy.x * c, 0.0, iAt.xyz, 1.0); }\n#define modelMatrix modelOf()\n#define aBase iBy.zw\n');
 const quadV = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -38,7 +38,8 @@ const TONE = `vec3 onScreen(vec3 c, vec2 uv) {
 const REACH16 = `#define REACH16 ${model ? '1.0' : '16.0'}`; // 葉片資料以 16 米為滿格，見 slim
 const P = {
   land: L.program('地面', G.LAND_V, dim(G.LAND_F)), leaf: L.program('葉片', G.LEAF_V, model ? clip(G.LEAF_F).replace(/fragColor|gl_FragColor = vec4\(inHaze\(c, vWorld\), a\);/, 'gl_FragColor = vec4(uGhost > 0.0 ? vec3(0.044 + 0.022 * t.r) : c * 0.5, a);').replace('void main() {', 'void main() { if (uGhost > 1.5) { vec4 q = texture2D(uLeaves, vUv); vec2 e = abs(fract(vUv * 2.0) - 0.5); float edge = step(0.462, max(e.x, e.y)); if (q.a < 0.45 && edge < 0.5) discard; gl_FragColor = vec4(edge > 0.5 ? vec3(0.95, 0.46, 0.12) : vec3(0.92, 0.74, 0.50) * (0.6 + 0.6 * q.r), 1.0); return; }') : G.LEAF_F, { ...foot, defs: REACH16 }), wood: L.program('枝幹', G.WOOD_V, model ? clip(G.WOOD_F).replace('gl_FragColor = vec4(inHaze(c, vWorld), 1.0);', 'gl_FragColor = vec4(mix(vec3(0.16, 0.12, 0.085), vec3(0.74, 0.60, 0.44), 0.35 * light + 0.65 * smoothstep(-0.5, 1.0, dot(up, uSun))), 1.0);') : G.WOOD_F), rock: L.program('石頭', rockV, clip(G.ROCK_F)), collar: L.program('石腳陰影', collarV, G.COLLAR_F),
-  near: L.program('近草', G.GRASS_V(34, 0, model ? 60 : 19, .021, .62), dim(G.GRASS_F), foot), far: L.program('遠草', G.GRASS_V(96, 13, 54, .060, .66), dim(G.GRASS_F), foot), hills: L.program('山坡草', G.GRASS_V(400, 54, 175, .105, .85), clip(G.GRASS_F), foot), sprig: L.program('短草', G.SPRIG_V, dim(G.GRASS_F), foot), heads: L.program('山坡花', G.HEAD_V, clip(G.HEAD_F)),
+  near: L.program('近草', G.GRASS_V(34, 0, model ? 60 : 19, .021, .62), dim(G.GRASS_F), once), far: L.program('遠草', G.GRASS_V(96, 13, 54, .060, .66), dim(G.GRASS_F), once), hills: L.program('山坡草', G.GRASS_V(400, 54, 175, .105, .85), clip(G.GRASS_F), once), sprig: L.program('短草', G.SPRIG_V, dim(G.GRASS_F), once), heads: L.program('山坡花', G.HEAD_V, clip(G.HEAD_F)),
+  nearOnce: L.program('小圖・近草', G.ONCE_V(false), G.ONCE_F(34, 0, model ? 60 : 19, .17, 7), deep), farOnce: L.program('小圖・遠草', G.ONCE_V(false), G.ONCE_F(96, 13, 54, .42, 6), deep), hillsOnce: L.program('小圖・山坡草', G.ONCE_V(false), G.ONCE_F(400, 54, 175, .85, 6), deep), sprigOnce: L.program('小圖・短草', G.ONCE_V(true), G.ONCE_F(0), deep),
   petals: L.program('近花', G.FLOWER_V(true), clip(G.FLOWER_F(true)), foot), dots: L.program('遠花', G.FLOWER_V(false), clip(G.FLOWER_F(false)), foot),
   country: L.program('遠山', G.FAR_V, G.FAR_F), cards: L.program('遠樹', G.CARD_V, G.CARD_F), mist: L.program('薄霧', G.MIST_V, G.MIST_F), sky: L.program('天空', G.SKY_V.replace('vec4(position.xy, 0.0, 1.0)', 'vec4(position.xy, 1.0, 1.0)'), G.SKY_F), drift: L.program('飄花', G.DRIFT_V, G.DRIFT_F.replace('(2.0 + clamp(vUv.y, 0.004, 0.996)) * 0.25', 'clamp(vUv.y, 0.004, 0.996)')),
   hero: L.program('角色', `
@@ -131,8 +132,11 @@ const ground = (() => { const c = new OffscreenCanvas(512, 512).getContext('2d',
 /** 半徑 r 米內有沒有可能長草（土超過 0.63 就一定不長），先算好整張 */
 const fertile = r => { const n = Math.ceil(r * 4) + 1, a = new Uint8Array(512 * 512), b = new Uint8Array(512 * 512); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { let v = 0; for (let k = max(0, x - n); k <= min(511, x + n); k++) if (ground[(y * 512 + k) * 4] < .63 * 255 + 1) { v = 1; break; } a[y * 512 + x] = v; } for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { let v = 0; for (let k = max(0, y - n); k <= min(511, y + n); k++) if (a[k * 512 + x]) { v = 1; break; } b[y * 512 + x] = v; } return (x, z) => { const i = floor(x * 4 + 256), j = floor(z * 4 + 256); return max(abs(x), abs(z)) > 53 ? 1 : b[j * 512 + i]; }; };
 /** span：跟著人環繞的方塊邊長（0＝固定不動）；from、to：離鏡頭幾米內外才長 */
-const herd = (P, blade, rows, wide, data, size, fields, count, o) => { const t = tuft(blade, rows, wide), live = new Float32Array(count * size), part = { buf: L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: size * 4, div: 1, at: Object.fromEntries(fields.map(([n, c, q]) => [n, [c, q * 4]])) }; return { P, data, size, count, live, n: 0, m: L.mesh([inter(t.v, 7, TUFT), part], t.i), buf: part.buf, wide, ...o, soil: o.soil ? fertile(wide) : null }; };
-const herds = { near: herd(P.near, 7, 3, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true }), far: herd(P.far, 6, 1, .42, farAt, 4, T4, K.far, { span: 96, from: 6, to: 54, tall: .8, soil: true }), hills: herd(P.hills, 6, 1, .85, mead.hills, 4, T4, floor(6500 * K.hills), { span: 0, from: 35, to: 175, tall: 1, soil: true }), sprig: herd(P.sprig, 7, 2, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false }) };
+const cell = { buf: L.buffer(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0])), stride: 12, at: { position: [3, 0] } }; let rows = 0;
+const herd = (P, once, blade, rise, wide, data, size, fields, count, o) => { const t = tuft(blade, rise, wide), many = o.each ?? blade, slot = [rows, many], live = new Float32Array(count * size), part = { buf: L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: size * 4, div: 1, at: Object.fromEntries(fields.map(([n, c, q]) => [n, [c, q * 4]])) }; rows += Math.ceil(count / floor(G.ONCE_WIDE / many)); return { P, once, slot, cells: L.mesh([cell, part], six), data, size, count, live, n: 0, m: L.mesh([inter(t.v, 7, TUFT), part], t.i), buf: part.buf, wide, ...o, soil: o.soil ? fertile(wide) : null }; };
+const herds = { near: herd(P.near, P.nearOnce, 7, 3, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true }), far: herd(P.far, P.farOnce, 6, 1, .42, farAt, 4, T4, K.far, { span: 96, from: 6, to: 54, tall: .8, soil: true }), hills: herd(P.hills, P.hillsOnce, 6, 1, .85, mead.hills, 4, T4, floor(6500 * K.hills), { span: 0, from: 35, to: 175, tall: 1, soil: true }), sprig: herd(P.sprig, P.sprigOnce, 7, 2, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false, each: 1 }) };
+const onceMap = L.target(G.ONCE_WIDE, rows); U.uRows = rows; U.uSlot = [0, 1]; U.uOnce = onceMap.tex;
+function onceOver() { gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(onceMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); for (const h of Object.values(herds)) if (h.n) { U.uSlot = h.slot; L.use(h.once); L.draw(h.once, h.cells, h.n); } gl.enable(gl.DEPTH_TEST); }
 let grassAt = [1e9, 0, 0, 0, 0]; const STEP = 1;
 function pickGrass(cam) {
   const e = cam.eye, a = cam.ahead; if (hypot(e[0] - grassAt[0], e[2] - grassAt[1]) < STEP && a[0] * grassAt[2] + a[1] * grassAt[3] + a[2] * grassAt[4] > .9986) return; grassAt = [e[0], e[2], ...a];
@@ -148,7 +152,7 @@ function pickGrass(cam) {
     h.n = n; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, h.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, n * size); }
   }
 }
-const mow = h => { if (h.n) { L.use(h.P); L.draw(h.P, h.m, h.n); } };
+const mow = h => { if (h.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, h.m, h.n); } };
 
 /* ---------- 影子 ---------- */
 const suns = Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)), SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); if (K.cascades === 1) U.uShade0 = suns[0].tex; else U.uShade0 = suns[0].tex; U.uShade1 = suns.at(-1).tex; U.uDeep0 = U.uShade0; U.uDeep1 = U.uShade1; U.uSun0 = U.uSun1 = new Float32Array(16);
@@ -177,7 +181,7 @@ U.uStep = [0, 0]; U.uWide = 0; U.uFrame = [0, 0, 9, 8]; U.uFace2 = [1, 0, 0]; U.
 function frame(cam, time) {
   sizes(); L.stats.draws = L.stats.tris = 0; L.stats.by = {}; const T = S.scene, high = Math.tan(cam.fov * Math.PI / 360), scale = T.h / S.h;
   Object.assign(U, { uTime: time, uMid: [cam.eye[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.eye[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
-  pickRocks(cam); pickFlowers(cam.eye); pickGrass(cam); shadows(cam);
+  pickRocks(cam); pickFlowers(cam.eye); pickGrass(cam); shadows(cam); onceOver();
   U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, .1, 480);
   L.into(T, true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(...(model ? [.0425, .0425, .0425] : [.62, .85, .95]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const put = (p, m, n) => { L.use(p); L.draw(p, m, n); }; gl.disable(gl.CULL_FACE);
@@ -215,7 +219,7 @@ function walk(dt) {
 
 /* ---------- 主迴圈 ---------- */
 const nums = { dt: [], cpu: [], full: [] }, mean = a => a.reduce((s, v) => s + v, 0) / max(1, a.length), one = new Uint8Array(4), keep = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
-let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
+let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + onceMap.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
 function tick(now, fixed) {
   const dt = fixed ?? min(.05, (now - last) / 1000 || .016); if (last && !fixed) keep(nums.dt, now - last, 60); last = now; clock += dt; const a = performance.now(); let cam; if (still && PLACES[still]) { const p = PLACES[still]; cam = lookFrom(p[0], landHeight(p[0], p[2]) + p[1], p[2], p[3], p[4], p[5]); U.uWalker = [p[0], model ? 9 : 0, p[2]]; } else cam = walk(dt);
   frame(cam, clock); const b = performance.now(); keep(nums.cpu, b - a, 60); if (++count % 20 === 0 || Q.has('bench')) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, UB, one); keep(nums.full, performance.now() - a, 20); }

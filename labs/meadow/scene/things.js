@@ -2,10 +2,10 @@
 import { Dice, ROCKS, TAU, TREES, abs, atan2, chanceOf, clamp, cos, floor, hypot, landHeight, max, min, mix, pathX, pow, round, sin, soilAt, sqrt, ss } from './base.js';
 const F = a => new Float32Array(a);
 
-/** 一叢草：葉子以 2.399 弧度螺旋排，每片是往上收尖的帶子。回傳每點 7 個數：位置3、偏移xz、轉向、號碼 */
+/** 一叢草：葉子以 2.399 弧度螺旋排，每片是往上收尖的帶子。回傳每點 7 個數：左右、高低、第幾片、偏移xz、轉向、號碼 */
 export function tuft(blades, rows, wide) {
   const v = [], idx = [];
-  for (let b = 0; b < blades; b++) { const a = b * 2.399 + .4, r = wide * sqrt((b + .35) / blades), first = v.length / 7, seed = (b * .618 + .13) % 1; for (let i = 0; i <= rows; i++) for (const s of i === rows ? [0] : [-1, 1]) v.push(s, i / rows, 0, cos(a) * r, sin(a) * r, a * 1.7, seed); for (let i = 0; i < rows - 1; i++) { const k = first + i * 2; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } const k = first + (rows - 1) * 2; idx.push(k, k + 1, k + 2); }
+  for (let b = 0; b < blades; b++) { const a = b * 2.399 + .4, r = wide * sqrt((b + .35) / blades), first = v.length / 7, seed = (b * .618 + .13) % 1; for (let i = 0; i <= rows; i++) for (const s of i === rows ? [0] : [-1, 1]) v.push(s, i / rows, b, cos(a) * r, sin(a) * r, a * 1.7, seed); for (let i = 0; i < rows - 1; i++) { const k = first + i * 2; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } const k = first + (rows - 1) * 2; idx.push(k, k + 1, k + 2); }
   return { v: F(v), i: new Uint16Array(idx) };
 }
 /** 平均撒的草叢位置（跟著鏡頭滑動的方塊） */

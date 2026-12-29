@@ -439,6 +439,36 @@ void main() {
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`;
+/* 草的小圖：一片草（短草是一叢）佔一格，先把整片共用的東西算一次：r 影子、g 陣風、b 色斑、a 地面高度。頂點只讀那一格，不用每個頂點重算 */
+export const ONCE_WIDE = 1024;
+const ONCE_READ = `
+uniform highp sampler2D uOnce; uniform vec2 uSlot; // 從第幾列開始、一叢幾格
+vec4 onceAt(float blade) { int many = int(uSlot.y), row = ${ONCE_WIDE} / many; return texelFetch(uOnce, ivec2((gl_InstanceID % row) * many + int(blade), int(uSlot.x) + gl_InstanceID / row), 0); }`;
+export const ONCE_V = sprig => `
+attribute vec4 ${sprig ? 'aSpot' : 'aTuft'};
+uniform vec2 uSlot; uniform float uRows;
+flat varying vec4 vTuft; flat varying float vFrom;
+void main() {
+    int many = int(uSlot.y), row = ${ONCE_WIDE} / many; vTuft = ${sprig ? 'aSpot' : 'aTuft'}; vFrom = float((gl_InstanceID % row) * many);
+    vec2 at = vec2(vFrom + position.x * uSlot.y, uSlot.x + float(gl_InstanceID / row) + position.y);
+    gl_Position = vec4(at / vec2(${ONCE_WIDE}.0, uRows) * 2.0 - 1.0, 0.0, 1.0);
+}`;
+/** 位置與長不長的算法和 GRASS_V 同一條，改一邊要改兩邊 */
+export const ONCE_F = (span, inner, outer, spread, blades) => `
+#include <shadowmap_pars_fragment>
+uniform float uTime; uniform vec3 uMid;
+${NOISE}
+${LAND}
+${COVER}
+flat varying vec4 vTuft; flat varying float vFrom;
+float gustAt(vec2 at) { return smoothstep(0.42, 0.86, noise2(at * 0.085 - vec2(uTime * 0.62, uTime * 0.24))); }
+void main() {
+${span ? `    float b = floor(gl_FragCoord.x - vFrom), a = b * 2.399 + 0.4, r = ${spread.toFixed(3)} * sqrt((b + 0.35) / ${blades.toFixed(1)});
+    vec2 mid = vTuft.xy + floor((uMid.xz - vTuft.xy) / ${span.toFixed(1)} + 0.5) * ${span.toFixed(1)}; float c0 = cos(vTuft.z), s0 = sin(vTuft.z);
+    vec2 at = mid + mat2(c0, s0, -s0, c0) * (vec2(cos(a), sin(a)) * r); float seed = fract(vTuft.w + fract(b * 0.618 + 0.13) * 7.31), away = distance(cameraPosition.xz, at);
+    if (coverAt(at).x + (seed - 0.5) * 0.16 > 0.551 || away > ${outer.toFixed(1)} || away + seed * 3.0 < ${(inner * .72).toFixed(1)}) { gl_FragColor = vec4(0.0); return; }
+    float high = landHeight(at); gl_FragColor = vec4(shadeAt(vec3(at.x, high + 0.07, at.y)), gustAt(at), noise2(at * 0.55 + 4.0), high);` : `    gl_FragColor = vec4(shadeAt(vTuft.xyz + vec3(0.0, 0.068, 0.0)), gustAt(vTuft.xz), 0.0, 0.0);`}
+}`;
 export const GRASS_V = (span, inner, outer, thick, tall) => `
 #include <common>
 #include <lights_pars_begin>
@@ -453,6 +483,7 @@ ${WAKE}
 ${LAND}
 ${COVER}
 ${LAMPS}
+${ONCE_READ}
 varying float vUp;
 varying vec3 vRoot;
 varying vec3 vTip;
@@ -475,11 +506,12 @@ void main() {
     // Blades against the lens sink instead of filling the screen.
     size *= smoothstep(0.35, 1.5, distance(cameraPosition, vec3(at.x, 0.25, at.y)));
     if (size < 0.03 || age < 0.0) { gl_Position = gone; return; }
+    vec4 once = onceAt(position.z);
     float high = ${tall.toFixed(2)} * (0.30 + 0.62 * cov.z) * (0.72 + 0.56 * seed) * size;
-    vec3 base = vec3(at.x, landHeight(at) * smoothstep(0.0, 1.5, age) - 0.02, at.y);
+    vec3 base = vec3(at.x, once.a * smoothstep(0.0, 1.5, age) - 0.02, at.y);
 
     // Long slow gusts roll across the field; each blade also trembles on its own.
-    float roll = noise2(at * 0.085 - vec2(uTime * 0.62, uTime * 0.24)), gust = smoothstep(0.42, 0.86, roll);
+    float gust = once.g;
     vec2 push = vec2(0.86, 0.34) * (0.10 + gust * 0.62) + vec2(sin(uTime * 2.3 + at.x * 1.3 + seed * 6.0), cos(uTime * 2.0 + at.y * 1.5 + seed * 5.0)) * (0.05 + 0.07 * gust);
     vec2 off = at - uWalker.xz; float step1 = length(off);
     push += off / max(step1, 0.05) * smoothstep(0.95, 0.10, step1) * 1.25 * smoothstep(0.7, 0.2, uWalker.y);
@@ -496,9 +528,9 @@ void main() {
     vec3 up = vec3(0.0, 1.0, 0.0);
     transformedNormal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
     mvPosition = viewMatrix * vec4(base + vec3(0.0, 0.06, 0.0), 1.0);
-    #include <shadowmap_vertex>
+    vShade = once.r;
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
-    float wide = noise2(at * 0.55 + 4.0);
+    float wide = once.b;
     vRoot = greenAt(at, cov.y + (wide - 0.5) * 0.22) * 0.90;
     vTip = mix(${hex("#95CE4D")}, ${hex("#C5EF65")}, clamp(cov.y * 0.7 + (seed - 0.5) * 0.7 + 0.12, 0.0, 1.0));
     // Bent blades show their pale side: this is what makes a gust visible.
@@ -544,6 +576,7 @@ ${NOISE}
 ${WAKE}
 ${COVER}
 ${LAMPS}
+${ONCE_READ}
 varying float vUp;
 varying vec3 vRoot;
 varying vec3 vTip;
@@ -561,12 +594,12 @@ void main() {
     float high = abs(aForm.x) * (0.70 + 0.60 * seed) * size, t = position.y, turn = aBlade.z + aForm.z;
     vec3 base = vec3(at.x, aSpot.y * smoothstep(0.0, 1.5, age) - 0.012, at.y), side = vec3(cos(turn), 0.0, sin(turn));
     // They lean outward from the middle of the tuft, and stir in the same gusts as the grass.
-    float gust = smoothstep(0.42, 0.86, noise2(at * 0.085 - vec2(uTime * 0.62, uTime * 0.24)));
+    vec4 once = onceAt(0.0); float gust = once.g;
     vec2 off = at - uWalker.xz, push = (at - aSpot.xz) / max(aForm.y, 0.01) * 0.75 + vec2(0.86, 0.34) * gust * 0.35 + vec2(sin(uTime * 2.3 + at.x * 1.3 + seed * 6.0), cos(uTime * 2.0 + at.y * 1.5 + seed * 5.0)) * 0.06;
     float close1 = length(off); push += off / max(close1, 0.05) * smoothstep(0.7, 0.10, close1) * smoothstep(0.7, 0.2, uWalker.y);
     vec3 p = base + side * position.x * (0.10 * high + 0.004) * (1.0 - pow(t, 1.6)) + vec3(push.x, 0.0, push.y) * t * t * high + vec3(0.0, t * high * (1.0 - 0.22 * min(1.6, dot(push, push)) * t), 0.0);
     transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); mvPosition = viewMatrix * vec4(base + vec3(0.0, 0.05, 0.0), 1.0);
-    #include <shadowmap_vertex>
+    vShade = once.r;
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     float tone = coverAt(at).y;
     vRoot = mix(greenAt(at, tone) * 0.80, vec3(0.110, 0.270, 0.035), top);
