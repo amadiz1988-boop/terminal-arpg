@@ -151,10 +151,7 @@
     "scripts/test-g211-odin-gfx-weather.mjs",
     "scripts/test-g211-odin-gfx.mjs",
     "scripts/test-g211-odin-glass-browser.mjs",
-<<<<<<< HEAD
     "scripts/test-g211-odin-glass-crack.mjs",
-=======
->>>>>>> 21bf467db98b520e13510971fa2ee71fc0947bc2
     "scripts/test-g211-odin-glass-motes.mjs",
     "scripts/test-g211-odin-glass-real.mjs",
     "scripts/test-g211-odin-glass-water.mjs",
@@ -891,10 +888,7 @@
     "scripts/test-g211-odin-gfx-touch.mjs",
     "scripts/test-g211-odin-gfx-world.mjs",
     "scripts/test-g211-odin-glass-away.mjs",
-<<<<<<< HEAD
     "scripts/test-g211-odin-glass-crack-browser.mjs",
-=======
->>>>>>> 21bf467db98b520e13510971fa2ee71fc0947bc2
     "scripts/test-g211-odin-glass-lean.mjs",
     "scripts/test-g211-odin-glass-msaa.mjs",
     "scripts/test-g211-odin-glass-splat.mjs",
