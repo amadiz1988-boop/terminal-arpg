@@ -15,17 +15,17 @@ export function faceOf(F, key, own) {
   const f = k || own ? npcFace(k ?? '', { own, town, look: n => look[n] }) : null; return f ? portraitOf({ own: f })('own') : null;
 }
 export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
-// post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；voice()：手勢裡解鎖過的播放器；faces()：人像名單 { town: town-faces, look: look-faces }（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
-export function mountStory({ post, map, layer, voice = () => null, hush = () => {}, faces = null, doc = document, win = window }) {
+// post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；shelf()：手札的入口掛在哪，還沒打開的探索層也算；voice()：手勢裡解鎖過的播放器；faces()：人像名單 { town: town-faces, look: look-faces }（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
+export function mountStory({ post, map, layer, shelf = layer, voice = () => null, hush = () => {}, faces = null, doc = document, win = window }) {
   let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, fresh = false, album = null; const news = new Set(); // news：還沒翻開看過的新線索
-  const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); }, off: clear });
+  const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); door(); }, off: clear });
   function drop() { clearTimeout(timer); note?.remove(); note = null; }
   function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
     const b = doc.createElement('b'); b.textContent = title; note.append(b); if (hint) { const s = doc.createElement('span'); s.textContent = hint; note.append(s); } note.addEventListener('pointerdown', event => event.stopPropagation()); home.append(note); timer = setTimeout(drop, NOTE);
   }
   function door() { // 手札的入口：有新的一頁就亮一個小點，開過就沒有
-    const want = story.on() && latest !== null, home = layer(); if (!want || !home) { entry?.remove(); entry = null; return; }
+    const want = story.on() && latest !== null, home = shelf(); if (!want || !home) { entry?.remove(); entry = null; return; }
     if (!entry) { entry = doc.createElement('button'); entry.type = 'button'; entry.className = 'story-open'; entry.innerHTML = `<i>${BOOK}</i>`; entry.addEventListener('pointerdown', event => event.stopPropagation()); entry.addEventListener('click', () => read()); }
     entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
   }
