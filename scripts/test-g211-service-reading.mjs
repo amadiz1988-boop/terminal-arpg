@@ -52,6 +52,12 @@ test('一直沒來：頁面等推送的期限到了，照舊寫原本的錯誤�
 test('讀取失敗：照舊寫原本的錯誤與重新讀取', async () => {
   const { h } = open({ failRead: () => true });
   try { await flush(); assert.equal(h.text().includes('讀取中'), false); assert.match(h.text(), /讀取失敗，請按「重新讀取轉蛋狀態」/); } finally { h.stop(); }
+  const later = open({ f: {}, live: { map: 'pay_dun00', revision: 5 }, failRead: n => n === 2 }); // 抵達後補讀的那一次失敗：價錢、擁有數也不再寫「讀取中」
+  try {
+    await flush(); later.h.hub.push(7, HUB); await flush();
+    assert.equal(later.h.get('gachaHub.recovery()'), 'error');
+    assert.deepEqual(shown(later.h), { reading: 0, unsynced: true, broken: false }); assert.match(hint(later.h), /讀取失敗/);
+  } finally { later.h.stop(); }
 });
 test('換分頁不算逾時；關掉頁面就不再等；不是剛抵達的，照舊', async () => {
   const { h, waits } = open();
