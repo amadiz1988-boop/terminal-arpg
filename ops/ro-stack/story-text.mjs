@@ -387,9 +387,9 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
 }
 
 // 一個資料夾 → { text, errors, warnings }；有錯誤時 text 是 null。prev＝上一版，用來抓「編號不見了」
-export async function loadStory(dir, { version = '', prev = null } = {}) {
+export async function loadStory(dir, { version = '', prev = null, films = null, warn = () => {} } = {}) { // films＝story-films 的 loadFilms；沒給就沒有過場
   const errors = [], warnings = [], air = breather();
-  const report = { error: (id, why) => errors.push(`${id}：${why}`), warn: (id, why) => warnings.push(`${id}：${why}`) };
+  const report = { failed: () => errors.length > 0, error: (id, why) => errors.push(`${id}：${why}`), warn: (id, why) => warnings.push(`${id}：${why}`) };
   const source = async (name, or) => {
     try { return await readFile(join(dir, name), 'utf8'); } catch (e) { report.error(name, `讀不到（${e.code}）`); return or; }
   };
@@ -408,19 +408,20 @@ export async function loadStory(dir, { version = '', prev = null } = {}) {
   if (!files.length) report.error('towns', '沒有任何一座城');
   for (const file of files) towns.push({ map: file.slice(0, -5), data: await json(`towns/${file}`) });
   const text = await checkStory({ chapters, clues, choices, bind, towns, prev, report, air });
+  const shown = films && !errors.length ? await films(dir, { text, report, air, warn }) : null;
   if (errors.length) return { text: null, errors, warnings };
   for (const group of [text.npcs, text.clues, text.puzzles, text.choices, text.endings, text.chapters]) {
     for (const id in group) { if (air.due()) await air.rest(); freeze(group[id]); }
     Object.freeze(group);
   }
   Object.freeze(text.endingList); Object.freeze(text.daysLeft); Object.freeze(text.townOf); freeze(text.towns);
-  return { text: Object.freeze({ version, ...text, bind }), errors, warnings };
+  return { text: Object.freeze({ version, ...text, bind, ...(shown && { films: shown }) }), errors, warnings };
 }
 
 // ---- 換版 ----
 const VERSION = /^[A-Za-z0-9_-]{1,64}$/;
 // dir＝<runtime>/npc-story。reload() 給現有的「重讀設定」呼叫；這裡不看檔案、不計時
-export async function createStoryText({ dir, warn = console.warn }) {
+export async function createStoryText({ dir, films, warn = console.warn }) {
   let current = null, running = null, waiting = null;
   async function swap() {
     let pointer;
@@ -431,7 +432,7 @@ export async function createStoryText({ dir, warn = console.warn }) {
     try { pointer = JSON.parse(pointer.replace(/^\uFEFF/, '')); } catch { return refuse('current.json', ['current.json：不是正確的 JSON']); }
     if (pointer?.v !== 1 || typeof pointer.version !== 'string' || !VERSION.test(pointer.version)) return refuse('current.json', ['current.json：格式或版本名不對']);
     try {
-      const { text, errors, warnings } = await loadStory(join(dir, pointer.version), { version: pointer.version, prev: current });
+      const { text, errors, warnings } = await loadStory(join(dir, pointer.version), { version: pointer.version, prev: current, films, warn });
       if (!text) return refuse(pointer.version, errors);
       current = text; return { ok: true, enabled: true, version: text.version, warnings: warnings.slice(0, 50), warningCount: warnings.length };
     } catch (e) { return refuse(pointer.version, [`${pointer.version}：檢查時出錯（${e?.name}）`]); }
