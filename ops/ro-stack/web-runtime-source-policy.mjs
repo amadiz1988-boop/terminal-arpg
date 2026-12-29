@@ -77,7 +77,7 @@ const IMPORT_MODULES = {
   'persistent-agent/': 'admin-fixture-navigation admin-live await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content gacha-push handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection portable-window ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
     'service-snapshots service-window-push south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services svcsnap-rows system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
