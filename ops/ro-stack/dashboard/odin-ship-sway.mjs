@@ -8,10 +8,11 @@ export const CHANCE = Object.freeze({ fair: 0.4, storm: 0.8 }); // storm：真�
 const SLOT = Object.freeze({ air: [112, 162], ship: [112, 160] }), WARN = 3; // 起飛後第幾秒提醒；提醒 3 秒後才搖。離起飛、降落都超過 90 秒
 
 // 這一班的亂流或大浪：warn 提醒、from～to 搖、calm 說沒事了（都是起飛後第幾秒）；沒有就是 null
+// jolts：被風頂到的三下，交給大招那支 odin-strike-quake.mjs 的 quakeAt（原廠 setQuake 細抖＋會衰減的低頻大擺）
 export function bump(f, { storm = false } = {}) {
   const n = Number(f.id.split('-')[1]) * 2 + (f.kind === 'ship' ? 1 : 0); if (dice(n, 1) >= (storm ? CHANCE.storm : CHANCE.fair)) return null;
   const warn = SLOT[f.kind][dice(n, 2) < 0.5 ? 0 : 1], from = warn + WARN, to = from + 5 + 2 * dice(n, 3);
-  return { warn, from, to, calm: to + 1 };
+  return { warn, from, to, calm: to + 1, jolts: f.kind === 'air' ? [0.35, 0.4 * (to - from), 0.7 * (to - from)].map((d, i) => ({ at: from + d, amp: 0.011 + 0.005 * dice(n, 6 + i), jit: 0.003, dur: 1.3, dir: [dice(n, 9 + i) < 0.5 ? -0.5 : 0.5, 1] })) : [] };
 }
 const jolt = t => t < 0 || t > 2 ? 0 : Math.sin(TAU * 1.6 * t) * Math.exp(-t / 0.55) * (1 - ss(1.4, 2, t));
 // roll、pitch 度，heave 格（人高 2.6 格，頭約 0.9 格）。k：1 正常、0.5 系統減少動態、0.3 正在打字、0 關閉

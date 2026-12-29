@@ -6,11 +6,11 @@ import { flight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
 
 const E = Date.UTC(2026, 11, 29, 6, 16), S = 1000, epochs = { air: E, ship: E };
 test('狀態照時刻走一遍', () => {
-  for (const [kind, words] of [['air', ['準時', '開放登艇', '最後召集', '停止登艇', '已起飛', '即將降落', '已抵達']], ['ship', ['準時', '開放登船', '最後召集', '停止登船', '已開船', '即將進港', '已抵達']]]) {
+  for (const [kind, words] of [['air', ['準時', '開放登艇', '最後登艇', '登艇截止', '已起飛', '即將降落', '已抵達']], ['ship', ['準時', '開放登船', '最後登船', '登船截止', '已開船', '即將進港', '已抵達']]]) {
     const f = flight(kind, 0, E), seen = [];
     for (let t = f.openAt - 5 * S; t <= f.arriveAt + 5 * S; t += S) { const { text } = status(f, t); if (seen.at(-1) !== text) seen.push(text); }
     assert.deepEqual(seen, words);
-    assert.equal(status(f, f.departAt - 1).key, 'last'); assert.equal(status(f, f.departAt).key, 'closed'); // 伺服器在起飛那一刻起拒絕登船
+    assert.equal(f.departAt - f.shutAt, 60 * S); for (const [t, key] of [[f.shutAt - 60 * S - 1, 'open'], [f.shutAt - 60 * S, 'last'], [f.shutAt - 1, 'last'], [f.shutAt, 'closed'], [f.departAt - 1, 'closed'], [f.departAt, 'gone']]) assert.equal(status(f, t).key, key); // 起飛前一分鐘截止
   }
 });
 test('延誤、取消只聽伺服器的', () => { const f = flight('air', 0, E); assert.equal(status(f, E, { 'air-0': 'late' }).text, '延誤'); assert.equal(status(f, E, { 'air-0': 'cancel' }).text, '取消'); assert.equal(status(f, E, { 'air-4': 'late' }).text, '開放登艇'); });
