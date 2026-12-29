@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   chatsPerDay: 5, // 每人每天幾次
   tap: false, // 玩家可以點居民搭話（使用者 12/26）：不算在 chatsPerDay 裡、沒有次數上限
   stand: false, // 站著不動的 NPC 也能點了聊天（使用者 12/29）：人設在私有檔 stand.json；要和 tap 一起開
-  dailyTwd: null, // 全服每天最多花多少（新台幣）；null 或 0 ＝不限制（使用者 12/25）
+  dailyTwd: 50, // 文字：全服每天最多花多少（新台幣）；到了就說存好的話，隔天重新算。0 或 null ＝不限制
   fixedVoice: false, // 固定語音：true ＝全部的人；[帳號編號, …] ＝只有這幾個帳號聽得到（上線前試聽）
   liveVoice: false, // 現場想的話也出聲（付費，npc-live-voice.mjs）：true／[帳號編號, …]，同上
   liveVoiceDailyTwd: 50, liveVoicePersonTwd: 10, // 一天最多花多少（新台幣）：全服合計、每個帳號。到了就只出字；0 或寫錯＝一毛都不花
@@ -50,9 +50,9 @@ export function costOf(usage, ms) {
   const hit = Number(usage?.prompt_cache_hit_tokens) || 0, all = Number(usage?.prompt_tokens) || 0, out = Number(usage?.completion_tokens) || 0;
   return (hit * PRICE.hit + Math.max(0, all - hit) * PRICE.miss + out * PRICE.out) / 1e6 * (peak(ms) ? 2 : 1) * TWD;
 }
-// 站著不動的 NPC（私有檔 <runtime>/npc-chat/stand.json，不進 repo）：{ v: 1, people: [人設（同 npc-chat-locals.json）＋ voice 聲音編號、face 借哪張人像、stand { hi, bye, re, tap } ], quiet: { 城: [{ ids, hi, emo }] } }。缺東西的那位不收；quiet：還不能聊的人與動物，點了只轉過來、冒表情、說一句
+// 站著不動的 NPC（私有檔 <runtime>/npc-chat/stand.json，不進 repo）：{ v: 1, people: [人設（同 npc-chat-locals.json）＋ voice 聲音編號、face 借哪張人像、stand { hi, bye, re, tap } ], quiet: { 城: [{ ids, hi, emo }] } }。缺東西的那位不收；編號多一段「:代號」＝同一個位子輪班的其中一人，手機照輪值挑；quiet：還不能聊的人與動物，點了只轉過來、冒表情、說一句
 const SAYS = ['ident', 'internal', 'task', 'item', 'blocked', 'news', 'limit', 'leave', 'fallback', 'crisis'], full = (o, keys) => keys.every(k => Array.isArray(o?.[k]) && o[k].length > 0);
-const standable = p => /^[a-z0-9_]+:\d+:\d+,\d+$/.test(p?.id) && p.id.startsWith(`${p.town}:`) && typeof p.name === 'string' && p.name !== '' && full(p, ['who', 'why', 'tag', 'look', 'ex', 'bye']) && Array.isArray(p.rel) && Array.isArray(p.habit) && full(p.say, SAYS) && full(p.stand, ['hi', 'bye', 're']) && full(p.stand.tap, ['hi']);
+const standable = p => /^[a-z0-9_]+:\d+:\d+,\d+(:[a-z0-9-]+)?$/.test(p?.id) && p.id.startsWith(`${p.town}:`) && typeof p.name === 'string' && p.name !== '' && full(p, ['who', 'why', 'tag', 'look', 'ex', 'bye']) && Array.isArray(p.rel) && Array.isArray(p.habit) && full(p.say, SAYS) && full(p.stand, ['hi', 'bye', 're']) && full(p.stand.tap, ['hi']);
 export const cleanText = value => String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function createGuard(rules) {
