@@ -173,8 +173,14 @@ const plainCurrency = row => row.itemId === 60000 && row.itemIdentity.bound === 
   row.itemIdentity.equip === 0 && row.itemIdentity.equipSwitch === 0;
 const walletBalance = rows => rows.filter(plainCurrency).reduce((n, r) => n + r.amount, 0);
 
+// G8L-289: a D/E costume the player already had carries `currency`, the tokens given instead of it; the receipt then also has their sum
+// (Native docs/contracts/g8l289-gacha-duplicate-costume.md). null: the two do not agree.
+const convertedCurrency = r => {
+  const marked = r.rewards.filter(v => v?.currency !== undefined), total = marked.reduce((n, v) => n + v.currency, 0);
+  return marked.every(v => uint(v.currency, 1) && (v.tier === 'D' || v.tier === 'E')) && (total ? r.currencyConverted === total : r.currencyConverted === undefined) ? total : null;
+};
 export function validGachaDrawReceipt(r) {
-  const p = r?.request, n = p?.drawCount;
+  const p = r?.request, n = p?.drawCount, converted = Array.isArray(r?.rewards) ? convertedCurrency(r) : null;
   return r?.schema === 'g8l125-gacha-receipt/1' && r.operation === 'GACHA_DRAW' &&
     r.status === 'CONFIRMED' && r.outcome === 'CONFIRMED' && r.reason === 'OK' && r.mutated === true &&
     r.requestId === r.commandId && uint(r.accountId, 1) && uint(r.charId, 1) && uint(r.resultingRevision) &&
@@ -183,7 +189,8 @@ export function validGachaDrawReceipt(r) {
     uint(p.inventoryGeneration, 1) && r.inventoryGenerationBefore === p.inventoryGeneration &&
     uint(r.inventoryGenerationAfter, 1) && r.inventoryGenerationAfter === r.inventoryGenerationBefore + 1 &&
     r.currencyItemId === 60000 && uint(r.currencySpent, 1) && uint(r.currencyBefore) && uint(r.currencyAfter) &&
-    r.currencyBefore - r.currencyAfter === r.currencySpent && r.currencyDelta === -r.currencySpent &&
+    converted !== null && r.currencyDelta < 0 && r.currencyDelta === converted - r.currencySpent && r.currencyAfter - r.currencyBefore === r.currencyDelta &&
+    r.currencyBefore >= r.currencySpent &&
     uint(r.weekStartUtc) && uint(r.weeklyCountBefore) && uint(r.weeklyCountAfter) &&
     r.weeklyCountAfter === r.weeklyCountBefore + (p.machineId === 'refine' ? n : 0) &&
     Array.isArray(r.prices) && r.prices.length === n && r.prices.every(v => uint(v, 1)) &&
@@ -207,7 +214,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   }
   const added = new Map(), rewards = new Map();
   for (const row of remaining) if (row.amount) added.set(row.itemId, (added.get(row.itemId) || 0) + row.amount);
-  for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
+  for (const v of r.rewards) if (!v.currency) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
 export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null, abandon = abandonCommand } = {}) {

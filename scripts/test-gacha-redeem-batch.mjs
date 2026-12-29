@@ -171,4 +171,5 @@ test('the quick sheet starts with normal cards and one of each kept', () => {
 test('the page: quick selection only on a server that takes batches; the manual exchange warns too', () => {
   assert.match(app, /onQuick: liveEntry\?\.native\?\.redeemBatchSlots > 0 &&/);
   assert.match(app, /onConfirm: picks => confirmPreciousRedeem\(/);
+  assert.match(app, /res\.currency \? '重複，已換成代幣 ×' \+ res\.currency/); assert.match(app, /effect: metadata\?\.e, currency: v\.currency/);
 });
