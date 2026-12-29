@@ -259,12 +259,15 @@ addEventListener('keydown', e => keys.add(e.code)); addEventListener('keyup', e 
 const zone = document.getElementById('stick'), knob = zone.firstElementChild, moveStick = e => { const r = zone.getBoundingClientRect(), x = e.clientX - r.left - 60, y = e.clientY - r.top - 60, d = hypot(x, y) || 1, k = min(1, 38 / d); stick.x = x * k / 38; stick.y = y * k / 38; knob.style.transform = `translate(${x * k}px,${y * k}px)`; };
 zone.addEventListener('pointerdown', e => { zone.setPointerCapture(e.pointerId); stick.on = true; zone.classList.add('on'); moveStick(e); }); zone.addEventListener('pointermove', e => stick.on && moveStick(e)); for (const n of ['pointerup', 'pointercancel']) zone.addEventListener(n, () => { stick.on = false; stick.x = stick.y = 0; knob.style.transform = ''; zone.classList.remove('on'); });
 let drag = null; canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; }); canvas.addEventListener('pointermove', e => { if (!drag) return; const k = 2.6 / max(300, innerHeight); man.yaw -= (e.clientX - drag[0]) * k; man.pitch = clamp(man.pitch - (e.clientY - drag[1]) * k, -.75, .30); drag = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
+/** ?cam=離人幾米,往下幾度,視角幾度：換成別的鏡頭來量（遊戲平常是 62.5,50,15） */
+const EYE = Q.get('cam')?.split(',').map(Number);
 const held = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
 function walk(dt) {
   let x = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), y = -stick.y + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'); const n = hypot(x, y); man.go = n > .15 ? min(1, n) : 0;
   if (man.go) { x /= n; y /= n; const v = 3.4 * man.go, s = sin(man.yaw), c = cos(man.yaw), dx = -s * y + c * x, dz = -c * y - s * x; man.x += dx * v * dt; man.z += dz * v * dt; man.dir = atan2(dx, dz); man.step += dt * v * 3.1;
     const out = (ox, oz, r) => { const ax = man.x - ox, az = man.z - oz, d = hypot(ax, az); if (d < r && d > .001) { man.x = ox + ax / d * r; man.z = oz + az / d * r; } }; for (const t of TREES) out(t.x, t.z, (GIRTH[t.kind] + .06) * t.size + .35); for (const r of ROCKS) out(r.x, r.z, r.r * .95 + .35); const f = hypot(man.x, man.z); if (f > 44) { man.x *= 44 / f; man.z *= 44 / f; } }
   const g = landHeight(man.x, man.z), rel = man.dir - man.yaw, d = ((Math.round(-rel / (TAU / 8)) % 8) + 8) % 8; U.uFrame = [man.go ? floor(man.step) % 8 : 8, d, 9, 8]; U.uWalker = [man.x, 0, man.z]; U.uHeroAt = [man.x, g, man.z];
+  if (EYE) { const [back, down, fov] = EYE, a = down * Math.PI / 180, cam = lookFrom(man.x + sin(man.yaw) * back * cos(a), g + 1 + sin(a) * back, man.z + cos(man.yaw) * back * cos(a), man.yaw, -a, fov); U.uFace2 = cam.right; return cam; }
   const back = 5.6, cp = cos(man.pitch), ex = man.x + sin(man.yaw) * back * cp, ez = man.z + cos(man.yaw) * back * cp, ey = max(landHeight(ex, ez) + .45, g + 1.55 - sin(man.pitch) * back); const cam = lookFrom(ex, ey, ez, man.yaw, man.pitch, 50); U.uFace2 = cam.right; return cam;
 }
 
