@@ -88,7 +88,7 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
       payload = { targetMap: mapId, kind: 'farm', anchorX: 0, anchorY: 0, intentVersion: INTENT_VERSION,
         farmProfile: await farmProfile(account) };
     } else {
-      const town = mapRow('town', mapId);
+      const town = mapRow(body?.view === true ? 'view' : 'town', mapId); // 觀賞區要明說：prt_fild05 同時是城鎮目的地
       if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
       payload = { targetMap: town.targetMap ?? mapId, kind: 'town', anchorX: Number(town.landing?.x ?? 0), anchorY: Number(town.landing?.y ?? 0),
         intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
