@@ -1382,6 +1382,7 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-weather-flow.mjs",
     "scripts/test-g211-weather-news.mjs"
   ],
   [

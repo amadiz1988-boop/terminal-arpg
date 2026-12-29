@@ -75,10 +75,10 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
     const hosts = made.length ? (await pack)?.hosts : null; if (pins !== made || !hosts?.length) return;
     for (const p of made) { const h = hosts[hostOf(p.e) % hosts.length]; p.box.replaceChildren(); const inner = doc.createElement('span'); p.box.append(inner); p.face = new Anchor(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }, ''); }
   }
-  function tick() { // 大地圖開著才走：半分鐘換一次狀態圈；結束的拿掉
-    clearTimeout(pinTimer); const ms = now(); if (!pins.length || !pins[0].node.isConnected || pins[0].node.offsetParent === null && doc.hidden) return;
+  function tick() { // 大地圖開著才走（關了就收掉）：半分鐘換一次狀態圈；結束的拿掉
+    clearTimeout(pinTimer); const ms = now(); if (!pins.length) return;
     for (const p of pins) { const c = p.e.phases; if (ms >= c.clear) { p.face?.free(); p.node.remove(); continue; } p.node.dataset.state = pinState(p.e, ms); p.node.style.setProperty('--left', `${Math.round(100 * Math.min(1, (c.clear - ms) / Math.max(ENDING_MS, c.clear - c.fade)))}%`); }
-    pinTimer = setTimeout(tick, 30e3);
+    pinTimer = setTimeout(() => { if (doc.getElementById('worldMapOverlay')?.classList.contains('hidden')) clearPins(); else tick(); }, 30e3);
   }
   function open(e) {
     card?.remove(); const t = tripFor(e, now(), page.state()); if (!t) return;
