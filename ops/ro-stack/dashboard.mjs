@@ -5574,7 +5574,7 @@ const dashboardReadRoutes = createDashboardReadRoutes({
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
   loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
-  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+  voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 });
 
 async function handleDashboardRequest(request, response) {

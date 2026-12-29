@@ -13,10 +13,10 @@ export const PLACES = Object.freeze({
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
-  普隆德拉南門外: Object.freeze(three('prt_fild08', [[103, 286], [115, 283]], [[155, 189], [162, 186]], [[203, 61], [211, 53]])),
-  普隆德拉西門外: Object.freeze(three('prt_fild05', [[219, 245], [227, 244]], [[190, 343], [183, 340]], [[286, 52], [287, 63]])),
+  普隆德拉南門外: Object.freeze(three('prt_fild08', [[227, 65], [238, 65]], [[338, 263], [349, 260]], [[97, 228], [108, 228]])),
+  普隆德拉西門外: Object.freeze(three('prt_fild05', [[339, 116], [336, 105]], [[206, 341], [217, 338]], [[222, 233], [228, 243]])),
   斐揚: Object.freeze(three('payon', [[151, 210], [160, 209]], [[234, 240], [246, 239]], [[118, 59], [126, 57]])),
-  斐揚郊外: Object.freeze(three('pay_fild08', [[195, 229], [184, 225]], [[154, 62], [144, 66]], [[126, 141], [120, 131]])),
+  斐揚郊外: Object.freeze(three('pay_fild08', [[147, 100], [147, 111]], [[200, 218], [206, 208]])),
   斐揚森林: Object.freeze(three('pay_fild01', [[104, 107], [104, 119]], [[167, 259], [157, 253]], [[248, 252], [237, 248]])),
   夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]])]),
   夢羅克沙漠: Object.freeze([...three('moc_fild11', [[208, 190], [220, 189]], [[304, 276], [315, 271]]), ...three('moc_fild12', [[175, 159], [179, 166]], [[74, 358], [86, 361]])]),
@@ -24,16 +24,16 @@ export const PLACES = Object.freeze({
   吉芬: Object.freeze(three('geffen', [[88, 52], [85, 60]], [[151, 57], [148, 49]], [[189, 135], [189, 123]])),
   吉芬郊外: Object.freeze([...three('gef_fild00', [[242, 136], [249, 133]], [[89, 346], [101, 344]]), ...three('gef_fild07', [[87, 187], [99, 184]], [[215, 187], [203, 186]])]),
   艾音布羅克: Object.freeze([...three('einbroch', [[157, 297], [163, 292]], [[229, 187], [230, 195]]), ...three('ein_fild08', [[236, 318], [229, 315]])]),
-  姜餅城: Object.freeze([...three('xmas_fild01', [[89, 74], [84, 67]], [[130, 189], [142, 187]], [[183, 189], [190, 186]]),
+  姜餅城: Object.freeze([...three('xmas_fild01', [[126, 175], [118, 167]], [[192, 195], [184, 203]], [[98, 83], [109, 83]]),
     spot('xmas', [0, 0], [0, 0], { todo: true, why: 'public/ro/data/odin-map-cells 沒有這張圖，雲端驗不了' })]),
   龍之城: Object.freeze(three('louyang', [[220, 192], [223, 199]], [[219, 49], [207, 48]], [[67, 212], [78, 211]])),
   崑崙: Object.freeze(three('gonryun', [[156, 81], [160, 72]], [[219, 131], [209, 129]], [[121, 129], [133, 130]])),
   汶巴拉溪邊: Object.freeze(three('um_fild01', [[91, 94], [99, 94]], [[145, 83], [135, 77]], [[126, 210], [116, 203]])), // 水邊兩格內的乾地
 });
 // 「飛到現場看」飛去哪：地圖＋座標＋動作（動作＝app.js weatherPage 裡同名的那一個）。城鎮用自己的觀賞點、走彩虹橋回城那條路（town）。
-// 野外要等「觀賞區」（E:/codex-task-data/g211-view-spot/PLAN.md：沒有怪、不能戰鬥、可以走動）：做好照 野外地圖: { map, at: [x, y], action } 填一筆；沒填的只播報、不出按鈕。
-export const WILD_VIEWS = Object.freeze({});
-export const visitOf = (e, wild = WILD_VIEWS) => wild[e.map] ?? (/_fild\d/.test(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
+// 野外去「觀賞區」（沒有怪、不能戰鬥、可以走動；ops/ro-stack/view-spots.mjs），上面這幾張圖的觀看點就是那裡的站位。沒有觀賞區的野外只播報、不出按鈕。
+export const WILD_VIEWS = Object.freeze(['prt_fild08', 'prt_fild05', 'pay_fild08', 'xmas_fild01']);
+export const visitOf = (e, wild = WILD_VIEWS) => (/_fild\d/.test(e.map) && !wild.includes(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
 // 台詞用字和地圖名不同的地方：畫面上的地名照地圖名，念的那句照錄音
 export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）

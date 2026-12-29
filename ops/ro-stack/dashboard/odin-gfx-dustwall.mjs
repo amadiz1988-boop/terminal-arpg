@@ -73,7 +73,7 @@ export const WALL_FS = [
   '  a *= uA.x * uA.z * smoothstep(4.0, 24.0, far) * smoothstep(-0.2, 1.6, up + n) * clamp(room(vD) / 5.0, 0.0, 1.0); // 貼近鏡頭時化開，交給霧；地面、建築前面 5 格淡出',
   '  if (a < 0.004) discard;',
   '  float lit = 0.5 + 0.5 * dot(M, uL), sun = lit * lit / (0.6 + 0.65 * lit) * mix(0.5, 1.05, smoothstep(0.05, 0.55, q)); // 底部最濃，光照不進去',
-  '  vec3 c = uCol * mix(vec3(0.84, 0.76, 0.68), vec3(1.04, 1.06, 1.08), smoothstep(0.0, 0.6, q)) * mix(0.78, 1.1, smoothstep(0.1, 0.8, n)) * (uSky * (0.95 + 0.2 * M.y) + uSun * vec3(1.34, 1.27, 1.31) * (sun + 0.1 * q)); // 向光面照實錄亮三成、偏粉； 背光時也透一點光，不會黑成岩石',
+  '  vec3 c = uCol * mix(vec3(0.84, 0.76, 0.68), vec3(1.04, 1.06, 1.08), smoothstep(0.0, 0.6, q)) * mix(0.78, 1.1, smoothstep(0.1, 0.8, n)) * (uSky * vec3(1.3, 1.22, 1.5) * (0.95 + 0.2 * M.y) + uSun * vec3(1.34, 1.27, 1.31) * (sun + 0.1 * q)); // 向光面照實錄亮三成、偏粉； 背光時也透一點光，不會黑成岩石',
   '  o = vec4(air(c, vD * 0.8) * a, a); // 牆很大，霧少一點：遠遠就看得到它壓過來',
   '}',
 ].join(NL);
