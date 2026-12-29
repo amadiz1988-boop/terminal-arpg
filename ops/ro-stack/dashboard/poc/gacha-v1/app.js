@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-not-sent';
+import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex, CARDS } from './gacha-client.mjs?v=g211-gacha-not-sent';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -13,7 +13,7 @@ import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../c
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 
 // The page: a shell in root, and this panel's program inside it. dispose() stops the push, the timers, the reveal and the film.
-export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}} = {}) {
+export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}, arrival = null} = {}) {
   let page;
   const shell = createServiceShell({title: '轉蛋', tabs: [{id: 'gacha', label: '轉蛋'}, {id: 'exchange', label: '卡片兌換'}],
     onTab: id => page.showPage(id), onClose, canFold: () => !page.busy()});
@@ -22,11 +22,11 @@ export function mountGacha(root, {query = '', live = true, connectServicePush = 
   const stage = document.createElement('div'); stage.id = 'stageHost'; stage.className = 'stage-host'; shell.root.append(stage);
   root.append(shell.root);
   const scope = mountScope(shell.root);
-  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose});
+  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose, arrival});
   return {dispose() { page.dispose(); scope.dispose(); shell.dispose(); }};
 }
 // document, window and addEventListener are this mount's own (service-shell.mjs mountScope): nothing here outlives dispose().
-function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose}) {
+function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose, arrival = null}) {
 const client = LIVE ? createGachaClient({redeemRate: itemId => gachaRedeemRate(cardCatalog, itemId)}) : null;
 const SRC = LIVE ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/'} : {gods: '/gods/', exchange: '/exchange/'};
 const $ = (s, r = document) => r.querySelector(s);
@@ -36,15 +36,6 @@ const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
 const COIN = SRC.gods + 'item-icons/gacha-currency-72.webp', COIN_CARD = SRC.gods + 'item-icons/gacha-currency-288.webp'; // drawn at 16 to 24 px; at 96 px on the reveal card (3 pixels to one on a phone)
 const PREVIEW_STORAGE = new Set(['Drops_Card', 'Condor_Card', 'Thief_Bug_Card', 'Angeling_Card', 'Mandragora_Card']);
-const CARDS = [
-  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
-  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
-  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
-  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
-  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
-  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
-  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
-];
 function loadState() {
   const fresh = {coins: 120, refineWeek: 0, refineWeekStart: previewGachaWeek(), cards: Object.fromEntries(CARDS.map((c) => [c.key, c.own]))};
   if (params.get('reset') === '1') { localStorage.removeItem(KEY); return fresh; }
@@ -62,10 +53,9 @@ const closedReason = (operation, machineId) => {
   if (gachaHub.recovery() === 'error') return '轉蛋狀態讀取失敗，請按「重新讀取轉蛋狀態」';
   if (operation === 'redeem' && catalogReadFailed) return '卡片資料讀取失敗，請按「重新讀取轉蛋狀態」';
   if (transactionMessage) return transactionMessage;
-  if (!liveEntry) return '正在讀取轉蛋狀態';
+  if (reading()) return '讀取中';
   // W2 fix3 (r2 §1): the gate is this page's pushed map; an entry read off the World Tree waits for its one re-read.
   if (gachaHub.onHub() === false) return '請先前往世界樹';
-  if (liveEntry.onHub !== true) return '正在讀取轉蛋狀態';
   const label = operation === 'redeem' ? '卡片兌換' : '抽取';
   const unavailable = reason => label + '暫時無法使用' + (reason ? '（' + globalThis.StateDelta.automationReasonText(reason) + '）' : '');
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
@@ -83,6 +73,11 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
+let arriving = false; // opened on arrival, the page is ahead of Native's first window: until that is here it says 讀取中, no failure (使用者 12/29)
+const windowMissing = () => liveEntry?.onHub === true && liveEntry.reason === 'GACHA_NATIVE_CONTRACT_PENDING';
+const reading = () => LIVE && gachaHub.recovery() !== 'error' &&
+  (!liveEntry || (gachaHub.onHub() !== false && (liveEntry.onHub !== true || (windowMissing() && (arriving || gachaHub.recovery() === 'reading')))));
+const missingText = () => reading() ? '—' : '待同步'; // the hint says 讀取中, once a page
 const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !gachaHub.recovery() && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && !client.pending.expired && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -247,7 +242,11 @@ const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
 const pushWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
-const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, documentImpl: document});
+// arrival: that trip's command (gacha-shell.mjs). The wait has the page's usual deadline for pushed content; after it the reason itself is shown.
+const arrivalWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
+const awaitWindow = () => arrival && !arriving && arrivalWait.first(() => liveEntry.onHub === true && !windowMissing(), {commandId: arrival, charId: liveEntry.charId},
+  on => { arriving = on; if (!on && !liveScope.signal.aborted && windowMissing()) renderPages(); });
+const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, missing: missingText, documentImpl: document});
 const wallet = () => walletView.render();
 let liveScope = new AbortController();
 const captureLiveScope = () => ({signal: liveScope.signal, accountId: liveEntry?.accountId, charId: liveEntry?.charId, view: page});
@@ -553,16 +552,16 @@ function renderGacha() {
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
   cost.append('每次');
   cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
-  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
+  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : missingText()));
   box.append(cost);
-  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
+  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? missingText()) + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
     const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull lg-key'); b.type = 'button';
     b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
     small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
-    small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
+    small.append(Number.isSafeInteger(c) ? String(c) : missingText());
     b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
@@ -781,7 +780,7 @@ function loadGachaPage() {
       const [, catalog] = await Promise.all([refreshEntry(scope), readJson(fetch, '/card-synthesis-pools.json', {signal: scope.signal}).catch(() => null)]);
       if (!currentLiveScope(scope)) return false;
       cardCatalog = catalog; catalogReadFailed = !catalog;
-      renderPages(); if (client.pending) void queryPending();
+      awaitWindow(); renderPages(); if (client.pending) void queryPending();
       if (catalogReadFailed) return false;
     }
     return true;
