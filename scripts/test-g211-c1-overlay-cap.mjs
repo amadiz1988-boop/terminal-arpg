@@ -237,7 +237,7 @@ for (const kind of ['farm', 'town']) test(`C-1: ${kind} post-race pagehide canno
   const f = await fixture(); f.presentation.dispose(); f.presentation.open();
   let races = 0, posts = 0;
   Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
-    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false,
+    confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false, scene: null,
     crypto: { randomUUID: () => 'once' },
     api: async () => { posts++; return {command: {commandId: 'supply', charId: CHAR_ID, status: 'QUEUED'}}; },
     raceResolved: () => {
@@ -280,7 +280,7 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
     const gate = new Promise(resolve => { release = resolve; });
     const result = { reason: 'WORLD_MAP_SUPPLY_QUEUED', command: { commandId: 'supply' } };
     Object.assign(f.context, { submit: f.$('#worldMapConfirmSubmit'), apply: f.$('#apply'),
-      confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false,
+      confirm: f.$('#worldMapConfirm'), mapId: 'g8l_hub', map: { name: '世界樹' }, town: { name: '世界樹' }, view: false, scene: null,
       crypto: { randomUUID: () => 'once' },
       api: () => { posts++; return stage === 'post' ? gate : Promise.resolve(result); } });
     if (stage === 'availability') f.context.fetch = () => gate;
