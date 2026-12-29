@@ -139,18 +139,19 @@ export function installWeatherArt(P) {
   // 離主角最近的幾個人：身上積雪、雪流繞著他們
   function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range && (m === Session.Entity || (gfx.actorShadow?.drew(m) ?? true))) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, sitting: m.action === m.ACTION.SIT, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
   // 身上的雪、沙：沒有事件、身上也乾了＝一格只比一次大小
-  const coat = createCoat(), bodies = new Float32Array(COAT.few * 4); let crowd = [], shed = [], sent = 0;
+  const coat = createCoat(), bodies = new Float32Array(COAT.few * 4); let crowd = [], shed = [], sent = 0, sunk = 0;
   const devilOf = (e, ms) => { const d = e?.kind === 'dustdevil' ? shaped(e, ms, 0) : null, at = d && funnelAt(d, ms); return at && { ...at, strength: d.strength, ground: high(...at.pos) }; };
   const high = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, folk = () => crowd.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, ground: high(q.x + 0.5, q.z + 0.5), sitting: q.sitting })); // 格子中心
   const fresh = ms => (shed = shed.filter(s => ms - s.at < 1000)).map(s => ({ ...s, x: s.x + 0.5, z: s.z + 0.5, ground: high(s.x + 0.5, s.z + 0.5) })); // 剛抖下來的沙
   function dress(e) {
     const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, devil = devilOf(e, ms), k = !e || !env || env.indoor ? 0 : devil ? 1 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
+    sunk = e?.kind === 'blizzard' ? k : 0; // 靴底陷進雪裡幾成
     if (!(k > 0) && !coat.size) { crowd = []; return; } if (!me) return;
     crowd = near(me); for (const s of coat.step(ms, crowd, k > 0.2 ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, devil ? q => dustRate(devil, { x: q.x + 0.5, z: q.z + 0.5 }) : k)) { shed.push(s); if (shed.length > 8) shed.shift(); }
   }
   gfx.coat.paint = (p, uni) => {
     const n = on ? coat.pack(bodies) : 0, gl = Renderer.gl; if (!n && !sent) return; sent = n; gl.uniform1i(uni(p, 'uG211CoatN'), n); if (!n) return;
-    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0]));
+    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0.4 * sunk]));
   };
   // 推開霧的人（第一個是主角）
   const foggers = () => { const me = heroAt(); return me ? near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, h: Altitude.getCellHeight(q.x, q.z) || 0 })) : []; };
@@ -198,13 +199,15 @@ export function installWeatherArt(P) {
   let under = 0;
   function floor([gl, view, proj]) {
     const e = now(), me = heroAt(), ms = gfx.clock(), env = gfx.shadowLight.env; if (!e || !me || !env || env.indoor) return 0;
+    if (e.kind === 'blizzard' || e.kind === 'sandstorm') gfx.coat.blow = 3 * sway(e, ms); // 腳印六秒左右就被吹平
     if (e.kind === 'blizzard') return (veil ??= installWhiteout(kitOf(gl))).ground(snowAir(e, ms, view, proj));
     const event = e.kind === 'sandstorm' ? shaped(e, ms, groundOf(e)) : null; if (!event) return 0;
     return (wall ??= installSand(kitOf(gl))).ground({ e, place: placeOf(e), o: { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj }, night: env.tod.night, groundAt: high, hero: { x: me[0], z: me[1] }, people: folk() });
   }
+  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = 0; if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
-    const r = effects.apply(this, args); if (args[5]) { under = 0; if (on) guard(() => { under = floor(args); }); return r; } // 角色之前：只畫地上那層雪或沙；其餘都在角色之後
+    const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
     last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e?.kind === 'typhoon' && e.eye && gfx.shadowLight.env) guard(() => { // 警戒期就編好；眼外不畫
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, me = heroAt(), [gl, view, proj] = args; ring ??= installEyewall(kitOf(gl)); ring.prepare();

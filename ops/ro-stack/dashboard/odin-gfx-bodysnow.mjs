@@ -12,9 +12,13 @@ const COAT_VS = [
   'vec2 g211CoatAt(vec4 at) { if (at.w != -1.0) for (int i = 0; i < uG211CoatN; i++) { vec2 d = abs(uG211Coat[i].xy - at.xy); if (d.x + d.y < 0.35) return uG211Coat[i].zw; } return vec2(0.0); }',
 ].join(NL);
 const COAT_FS = [
-  'flat in vec2 vG211Coat; uniform vec4 uG211CoatC; // 顏色＋種類（0 雪：從邊鋪進來、1 沙與灰：整身蒙一層）',
+  'flat in vec2 vG211Coat; uniform vec4 uG211CoatC; // 顏色＋種類（1 沙與灰：整身蒙一層；0～0.4 雪：從邊鋪進來，數字是腳陷進雪裡幾成）',
   'float g211Grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
   'float g211Lump(vec2 p) { vec2 k = floor(p), f = p - k; f *= f * (3.0 - 2.0 * f); return mix(mix(g211Grain(k), g211Grain(k + vec2(1.0, 0.0)), f.x), mix(g211Grain(k + vec2(0.0, 1.0)), g211Grain(k + 1.0), f.x), f.y); }',
+  'float g211Sink(vec2 uv, vec2 up) { // 踩在雪上：靴底最下面兩三點被雪蓋住，邊緣不齊（圖的下面常留一段空白，腳不一定貼著底）',
+  '  if (uG211CoatC.w <= 0.0 || uG211CoatC.w > 0.5 || vG211Coat.x <= 0.0 || uv.y < 0.56) return 1.0; vec2 size = g211FrameSize(), u = up * size; u /= max(length(u), 1e-4) * size; float tall = clamp(size.y / 100.0, 0.5, 1.6), h = 0.0, run = 1.0;',
+  '  float hem = max(g211Alpha(uv - u * 9.0 * tall, size), g211Alpha(uv - u * 15.0 * tall, size)); if (hem >= 1.0) return 1.0; // 下面還有東西＝裙襬、包包，不是腳',
+  '  for (int i = 1; i < 6 && run > 0.02; i++) { run *= g211Alpha(uv - u * float(i) * tall, size); h += run; } return mix(1.0, smoothstep(1.0, 3.6, h + (g211Lump(uv * size / tall / 1.9) - 0.5) * 2.4), uG211CoatC.w * 2.5 * (1.0 - hem) * smoothstep(0.56, 0.64, uv.y)); }',
   'vec3 g211Coat(vec3 c, vec2 uv, vec2 up, vec2 right) {',
   '  if (vG211Coat.x <= 0.0 && vG211Coat.y <= 0.0) return c;',
   '  vec2 size = g211FrameSize(), px = floor(uv * size); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
@@ -34,7 +38,7 @@ const COAT_FS = [
 // 接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
 export function injectCoat({ vs, fs }) {
   const v = [['void main(void) {', `${COAT_VS}${NL}void main(void) {`], ['g211Rim(vec3(aPositionZIndex.x', 'vG211Coat = g211CoatAt(aPositionZIndex); g211Rim(vec3(aPositionZIndex.x']].reduce((s, [a, b]) => s && replaceOnce(s, a, b), vs);
-  const f = [['void main(void) {', `${COAT_FS}${NL}void main(void) {${NL}    vec2 g211Up = dFdy(vTextureCoord), g211Side = dFdx(vTextureCoord);`], ['textureSample.rgb   *= vShadow;', `textureSample.rgb = g211Coat(textureSample.rgb, vTextureCoord, g211Up, g211Side);${NL}    textureSample.rgb   *= vShadow;`]].reduce((s, [a, b]) => s && replaceOnce(s, a, b), fs);
+  const f = [['void main(void) {', `${COAT_FS}${NL}void main(void) {${NL}    vec2 g211Up = dFdy(vTextureCoord), g211Side = dFdx(vTextureCoord);`], ['textureSample.rgb   *= vShadow;', `textureSample.rgb = g211Coat(textureSample.rgb, vTextureCoord, g211Up, g211Side);${NL}    textureSample.a     *= g211Sink(vTextureCoord, g211Up);${NL}    textureSample.rgb   *= vShadow;`]].reduce((s, [a, b]) => s && replaceOnce(s, a, b), fs);
   return v && f ? { vs: v, fs: f } : null;
 }
 
@@ -63,6 +67,6 @@ export function createCoat() {
     step, of: id => { const b = book.get(id); return b ? { on: b.on, wet: b.wet } : null; },
     get size() { return book.size; }, get kind() { return kind; }, clear() { book.clear(); last = kind = null; },
     // 給著色器：寫進 out，回人數
-    pack(out) { let n = 0; for (const b of book.values()) { if (n >= COAT.few) break; out.set([b.x, b.z, b.on, b.wet], n++ * 4); } return n; },
+    pack(out) { let n = 0; for (const b of book.values()) { if (n >= COAT.few) break; out.set([b.x, b.z, Math.max(b.on, 1e-3), b.wet], n++ * 4); } return n; },
   };
 }
