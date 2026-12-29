@@ -7,11 +7,17 @@ const dice = (n, salt) => { let h = Math.imul(n + 7919, 2654435761) ^ Math.imul(
 export const CHANCE = Object.freeze({ fair: 0.4, storm: 0.8 }); // storm：真的有颱風或大雷雨
 const SLOT = Object.freeze({ air: [112, 162], ship: [112, 160] }), WARN = 3; // 起飛後第幾秒提醒；提醒 3 秒後才搖。離起飛、降落都超過 90 秒
 
+// 海船的那一道長浪（中控 12/29 定）：海面照這個高、寬（格）、速度（格/秒），從船頭右前方 38 度過來；船身俯仰最多 3 度、左右最多 1.5 度，鏡頭只跟一半
+export const SWELL = Object.freeze({ high: 23, wide: 75, speed: 27, from: 38, pitch: 3, roll: 1.5, camera: 0.5 });
+// 浪頂離船幾格（還沒到是正的）、船被抬高幾格。船要跟著水面上去，海水才不會淹過甲板，所以抬高多少不看 k；沒有浪就是 null
+export function swell(f, ms, { storm = false } = {}) {
+  const b = f.kind === 'ship' ? bump(f, { storm }) : null, u = b ? ((b.from + b.to) / 2 - (ms - f.departAt) / 1000) * SWELL.speed : 1e9; return Math.abs(u) > SWELL.wide * 5 ? null : { ahead: u, lift: 0.93 * SWELL.high / Math.cosh(u / SWELL.wide) ** 2 };
+}
 // 這一班的亂流或大浪：warn 提醒、from～to 搖、calm 說沒事了（都是起飛後第幾秒）；沒有就是 null
 // jolts：被風頂到的三下，交給大招那支 odin-strike-quake.mjs 的 quakeAt（原廠 setQuake 細抖＋會衰減的低頻大擺）
 export function bump(f, { storm = false } = {}) {
   const n = Number(f.id.split('-')[1]) * 2 + (f.kind === 'ship' ? 1 : 0); if (dice(n, 1) >= (storm ? CHANCE.storm : CHANCE.fair)) return null;
-  const warn = SLOT[f.kind][dice(n, 2) < 0.5 ? 0 : 1], from = warn + WARN, to = from + 5 + 2 * dice(n, 3);
+  const warn = SLOT[f.kind][dice(n, 2) < 0.5 ? 0 : 1], from = warn + WARN, to = from + (f.kind === 'ship' ? 12 : 5) + 2 * dice(n, 3);
   return { warn, from, to, calm: to + 1, jolts: f.kind === 'air' ? [0.35, 0.4 * (to - from), 0.7 * (to - from)].map((d, i) => ({ at: from + d, amp: 0.011 + 0.005 * dice(n, 6 + i), jit: 0.003, dur: 1.3, dir: [dice(n, 9 + i) < 0.5 ? -0.5 : 0.5, 1] })) : [] };
 }
 const jolt = t => t < 0 || t > 2 ? 0 : Math.sin(TAU * 1.6 * t) * Math.exp(-t / 0.55) * (1 - ss(1.4, 2, t));
@@ -23,7 +29,7 @@ export function sway(f, ms, { storm = false, k = 1 } = {}) {
   for (const q of ['roll', 'pitch', 'heave']) out[q] *= awake;
   const b = bump(f, { storm }); if (b && s > b.from && s < b.to) {
     const t = s - b.from, L = b.to - b.from, w = ss(0, 0.9, t) * (1 - ss(L - 1.4, L, t)), a = dice(n, 5) * TAU; out.big = w; for (const q of ['roll', 'pitch', 'heave']) out[q] *= 1 - w;
-    if (sea) { const u = t / L; out.pitch += 1.35 * w * Math.sin(TAU * u); out.heave += 0.29 * w * Math.sin(TAU * u - 0.5); out.roll += 0.4 * w * Math.sin(TAU * u * 1.5 + a); } // 一個大浪：抬起來、落下去
+    if (sea) { const v = (L / 2 - t + 0.35) * SWELL.speed / SWELL.wide, tip = 2 * Math.tanh(v) / Math.cosh(v) ** 2 / 0.7698; out.pitch += SWELL.pitch * w * tip; out.roll -= SWELL.roll * w * tip; } // 船頭、右舷先被抬起來，過了浪頂再沉下去；船慢海面 0.35 秒
     else { out.heave += 0.29 * w * (0.62 * Math.sin(TAU * 0.83 * t + a) + 0.38 * Math.sin(TAU * 1.31 * t + 2 * a)); out.roll += 1.25 * w * (0.6 * Math.sin(TAU * 0.61 * t + a + 1) + 0.4 * Math.sin(TAU * 1.07 * t)); out.pitch += 0.45 * w * Math.sin(TAU * 0.74 * t + 3 * a); }
   }
   if (b) for (const { at } of b.jolts) out.heave -= 0.12 * ss(at - 0.6, at - 0.1, s) * (1 - ss(at, at + 0.25, s)); // 每一下頂撞之前先沉一點，頂到的時候彈回來

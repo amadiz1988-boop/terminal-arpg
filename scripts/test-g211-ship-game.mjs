@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { flight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
-import { bump, rush, stagger, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
+import { SWELL, bump, rush, stagger, swell, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
 import { CREW, cueNow, cuesOf, crewOf } from '../ops/ro-stack/dashboard/odin-ship-voyage.mjs';
 import { createCrew } from '../ops/ro-stack/dashboard/odin-ship-crew.mjs';
 import { VOICES, shoreFlight } from '../ops/ro-stack/dashboard/odin-ship-desk.mjs';
-import { PACK } from '../ops/ro-stack/dashboard/odin-ship-draw.mjs';
+import { PACK, mul, rot } from '../ops/ro-stack/dashboard/odin-ship-draw.mjs';
 import { bareShips } from '../ops/ro-stack/dashboard/odin-ship-bare.mjs';
 import { LAST, shutAt } from '../ops/ro-stack/dashboard/odin-ship-lines.mjs';
 import { STEPS, flightView } from '../ops/ro-stack/dashboard/odin-weather-flights.mjs';
@@ -34,6 +34,14 @@ test('亂流：每一下之前先沉、站的人會站回原位、雲不會跳�
     assert.ok(far > 5 && Math.abs(rush(f, ms(284.99), { storm })) < 0.01); for (const j of b.jolts) { const step = k => Math.abs(stagger(f, ms(j.at + 0.12), { storm, k })?.step ?? 0); assert.ok(step(1) > 0.49 && Math.abs(step(0.5) - 0.25) < 0.01 && step(0) === 0); }
     assert.equal(rush(f, ms(b.to), { storm, k: 0 }), 0); assert.equal(stagger(f, ms(b.to + 1), { storm }), null);
   }, 24); assert.ok(seen > 20);
+});
+test('海船的長浪：俯仰最多 3 度、左右最多 1.5 度，平常 0.6 度；船頭和右舷先抬；關掉搖晃船仍跟著水面上去；飛空艇沒有', () => {
+  let seen = 0; const up = Math.sign(mul(rot(0, 0, 1), [0, 1, 0])[2]); // 左舷在 +y：roll 是正的時候左舷往哪邊
+  for (let n = 0; n < 60; n++) { const f = flight('ship', n, GAME_EPOCH), b = bump(f), ms = s => f.departAt + s * 1000; assert.equal(swell(flight('air', n, GAME_EPOCH), ms(150)), null); let pitch = 0, roll = 0, flat = 0, lift = 0, was = null;
+    for (let s = 0; s < 285; s += 1 / 10) { const q = sway(f, ms(s)), w = swell(f, ms(s)); assert.ok(b || !w); if (b && s > b.from && s < b.to) { pitch = Math.max(pitch, Math.abs(q.pitch)); roll = Math.max(roll, Math.abs(q.roll)); if (s < b.from + 4 && s > b.from + 2) { assert.ok(q.pitch > 0.5); assert.ok(q.roll * up < 0); } } else if (s > 3 && s < 282) flat = Math.max(flat, Math.abs(q.roll), Math.abs(q.pitch)); lift = Math.max(lift, w?.lift ?? 0); if (was) assert.ok(Math.abs(q.pitch - was[0]) < 0.4 && Math.abs((w?.lift ?? 0) - was[1]) < 0.7); was = [q.pitch, w?.lift ?? 0]; }
+    assert.ok(flat <= 0.6, `${flat}`); if (!b) continue; seen++; const top = (b.from + b.to) / 2; assert.ok(pitch > 2.7 && pitch <= SWELL.pitch + 1e-6 && roll > 1.3 && roll <= SWELL.roll + 1e-6, `${pitch} ${roll}`); assert.ok(lift > 0.9 * SWELL.high && lift < SWELL.high);
+    assert.equal(sway(f, ms(b.from + 3), { k: 0 }).pitch, 0); assert.ok(Math.abs(sway(f, ms(b.from + 3), { k: 0.5 }).pitch * 2 - sway(f, ms(b.from + 3)).pitch) < 1e-9); assert.ok(b.warn > 90 && b.to < 285 - 90 && swell(f, ms(top)).ahead ** 2 < 1e-6);
+  } assert.ok(seen > 10);
 });
 test('空服員：走到乘客旁邊才叫一次；沒有這位的圖就不出現；被清掉會原地站回來', () => {
   let t = 0, made = 0, there = 0, live = null; const cells = Array.from({ length: 900 }, (_, i) => ({ x: i % 30, y: Math.floor(i / 30) })), ACTION = { IDLE: 0, WALK: 1 };
