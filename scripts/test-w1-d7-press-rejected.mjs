@@ -69,7 +69,7 @@ function page(order) {
     teleportReasonMessage: teleport.teleportReasonMessage, teleportCodeMessage: teleport.teleportCodeMessage,
   });
   vm.runInContext(`${seam('function pushedPlayerView()', 'function showWorldMapArrival(')}
-${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}
+${seam('const farmTargetRouteBlockerMessages = {', 'function renderWorldMapNodes(')}
 ${seam('function deliverAppCommand(', 'function settleNoopAppCommand(')}
 ${seam('function rejectAppCommand(', 'async function waitAppCommandAcrossPages(')}
 ${submitHandler}

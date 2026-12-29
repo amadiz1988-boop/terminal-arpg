@@ -1,4 +1,44 @@
-# P-GACHA-PUSH（Web 端）：Native 轉蛋快照提示 → 轉蛋頁重讀一次
+# 轉蛋推送（Web 端）：Native 推內容 → 伺服器組好 → 轉蛋頁直接用
+
+G8L-211。對應 Native N1（提示）與 PK-N5 1c（`svcsnap` GACHA 內容）。2026-12-29 W-C-19～22 起，頁面不再因提示、抽卡、兌換或重連去讀 `/api/gacha`；下方「P-GACHA-PUSH」一節是之前的做法，只剩 frame 格式仍有效。
+
+## 現在的流程（`persistent-agent/gacha-push.mjs`）
+
+| 什麼時候 | 伺服器做什麼 | 頁面做什麼 |
+| --- | --- | --- |
+| 開頁 `GET /api/gacha` | 記住這個角色開著轉蛋（記憶體，最多 512 個，丟最舊） | 讀一次（可保留） |
+| Native 推 `svcsnap` GACHA | 用同一個 `readGachaEntry` 從推來的內容組好（0 SQL），`service` 事件帶 `snapshot` | 直接採用；版本較舊的丟掉；內容相同不重畫 |
+| Native 的提示（沒有內容） | 內容已到＝不做事；還沒到＝等到 relay 既有的 5 秒組片期限 | 不讀 |
+| 重連後第一個 full | 手上那份仍被 full 證實（版本、錢、重量、背包代、地圖、職業）就補送 | 直接採用 |
+| 內容遺失、對不上、說好要來卻沒來、重連後證實不了、舊版 Native 沒有內容通道 | 送 `lost:true` 與原因（`LOST`／`MISMATCH`／`NOT_DELIVERED`／`RECONNECT`／`NO_CHANNEL`／`NOT_OPENED`），記 log | 在世界樹時讀一次 `/api/gacha`，`console.warn('GACHA_REREAD 原因')`；不重試 |
+| 別的裝置接手、離開世界樹、角色離線 | 從清單移除，不再送 | — |
+
+- 沒有新的計時器種類：期限用 relay 自己的 `setTimer`／`svcsnapTimeoutMs`，每角色最多一個，內容到、離線、重連都會清。
+- 抽卡 CONFIRMED 後最多等 6 秒讓內容到（用既有 `waitJoinPastDeadline`）；內容到或伺服器說沒有就立刻結束等待，超過才讀一次。
+- 「結果確認中」（UNCERTAIN）、收據核對、餘額規則沒有改。
+
+## 兌換要的寄物：這次做不到，缺的欄位
+
+GACHA 內容只有 `status`、`character`、`inventory`、`gacha`，沒有寄物。`/api/kafra` 給兌換頁用的資料還缺主倉一列（同 `svcsnap` KAFRA 的 `storages[storId=0]`）：
+
+`storId`、`revision`、`storageGeneration`、`available`、`activeCommandId`、`updatedAt`、`snapshot{schemaVersion, accountId, storId, capacity, usedSlots, entries[], service}`
+
+所以兌換頁仍讀 `/api/kafra`：打開兌換頁一次、每次兌換（或在兌換頁上內容改變）一次；`/api/gacha` 不再跟著讀，抽卡頁是 0 次。Native 在 GACHA 內容補上 `storages` 之後，伺服器把它投影成 `readback` 送出即可——頁面的 `readback` 分支早已存在並有測試。
+
+兌換成交（CONFIRMED）用這筆自己的收據逐項核對後直接結案，不等寄物資料；畫面上的卡片與貨幣跟著推送更新。原因：兌換不會讓 `revision` 前進，只有 `inventoryGeneration`（寄物來源另有 `storageGeneration`）會變。R143 重載後第一筆，成交通知比內容先到，手上舊資料的 `revision` 相同、被當成最新，拿去核對收據就卡在 `inventoryGeneration`（貨幣、張數也是舊的）。抽卡、拒絕、結果未知、沒有收據的處理不變；驗不過才顯示「還在確認結果，請稍候」與「再確認一次」。
+
+下一筆兌換要用「已看得到上一筆結果」的資料送出（`gachaRowsReached`：代號不小於上一筆收據的代號），否則 Native 會拒絕。`/api/kafra` 讀太早（`consistent:false` 或代號較舊）時，等 Native 寫完後的提示重讀一次；6 秒內沒等到就再讀一次，還是舊的才停，沒有定時重讀。連續多筆時，某一筆慢（超過 15 秒）會等到它的結果再送下一筆，不停整批；拒絕、離開畫面、讀不到資料才停。
+
+## N=1000 負擔估算
+
+- SQL：推送與重連路徑 0 句。以前每個提示在世界樹上是 1 次 `GET /api/gacha`。
+- 頻率：每次內容改變 1 個 `service` 事件；沒人開轉蛋的角色 0。
+- 位元組（量測，`gachaEntryOf`＋JSON）：背包 20 件 11.5 KB、100 件 52 KB；CPU p95 0.08／0.22 ms。1000 人同一秒各抽一次＝0 句 SQL、約 0.2 秒 CPU、52 MB（背包全滿 100 件的最壞值；和以前的 GET 回應同一份內容，不多送）。
+- 記憶體：最多 512 個角色各一份推送內容（與 `service-snapshots.mjs` 同一個物件，不複製）。
+
+---
+
+# P-GACHA-PUSH（之前的做法，留作 frame 格式與歷史）：Native 轉蛋快照提示 → 轉蛋頁重讀一次
 
 G8L-211。對應 Native N1（ghost-island-rathena `feat/G8L-211-gacha-service-hint`，`docs/connection-principles.md` 同一套原則）。
 

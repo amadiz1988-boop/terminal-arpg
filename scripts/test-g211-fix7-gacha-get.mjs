@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync, readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createGachaClient, createGachaHub, gachaMachineIndex} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {createGachaClient, createGachaHub, gachaMachineIndex, gachaRowsReached} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const helperUrl = new URL('http-read.mjs', dashboard);
 const transport = existsSync(helperUrl) ? await import(helperUrl) : {};
@@ -24,7 +24,7 @@ const slice = (from, to) => {const start = app.indexOf(from); assert.ok(start >=
 function rig({page = 'gacha', onHub = false, request} = {}) {
   const timer = clock(), requests = [], listeners = new Map(), buttons = [], renderings = [];
   const entry = {charId: 7, accountId: 8, onHub, available: true, native: {admission: {service_gacha_redeem: true}}};
-  const ctx = {AbortController, gachaMachineIndex, machineKeys: () => [], LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
+  const ctx = {AbortController, gachaMachineIndex, gachaRowsReached, pushWait: {wake() {}}, redeemBatchRunning: false, machineKeys: () => [], LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
     pools: {}, cardCatalog: null, redeemSnapshot: null, transactionMessage: '', client: createGachaClient({storage: memory(), request: (...args) => ctx.fetch(...args)}),
     fetch: (url, options) => {requests.push({url, options}); return request ? request(url, options) : Promise.resolve(reply({...entry, onHub: true}));},
     // The current product has no helper. This fallback is its existing unbounded GET, so pre-fail is an assertion, not import failure.
@@ -229,12 +229,12 @@ test('all app-owned JSON GETs use the bounded helper, including bootstrap manife
 });
 
 // PK-W3 (W-C-52): the entry was read once when the page opened and the push keeps it; switching pages reads only what is missing
-// (the exchange page on the World Tree needs its storage readback once), never the entry again.
+// (the exchange page on the World Tree needs its storage readback once), never the entry again, not even with that readback.
 for (const onHub of [false, true]) test(`PK-W3: 5 page switches on an opened page (World Tree ${onHub}) read nothing but, on the World Tree, the exchange page's one readback`, async () => {
   const h = rig({onHub, request: url => Promise.resolve(reply(url === '/api/kafra' ? {charId: 7, accountId: 8, consistent: true} : {charId: 7, accountId: 8, onHub, available: true}))});
   h.ctx.cardCatalog = {};
   const showPage = runInNewContext(slice('function showPage(', '// LIVE reads') + '\nshowPage;', h.ctx);
   for (const page of ['exchange', 'gacha', 'exchange', 'gacha', 'exchange']) {showPage(page); await flush();}
-  assert.deepEqual(h.requests.map(r => r.url), onHub ? ['/api/gacha', '/api/kafra'] : [], onHub ? 'the readback the exchange page lacked, once' : 'nothing');
+  assert.deepEqual(h.requests.map(r => r.url), onHub ? ['/api/kafra'] : [], onHub ? 'the readback the exchange page lacked, once' : 'nothing');
   if (onHub) assert.equal(h.ctx.redeemSnapshot?.consistent, true);
 });

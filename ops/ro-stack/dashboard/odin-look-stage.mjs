@@ -11,6 +11,7 @@ import CameraPreferences from './vendor/rbl/Preferences/Camera.js';
 import Mouse from './vendor/rbl/__stubs__/Controls/MouseEventHandler.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import { DEEP } from './odin-drone.mjs';
+import { createTurn } from './odin-stick-follow.mjs';
 import { LOOK, createBlend, createLook, upLimit } from './odin-look.mjs';
 
 const { mat3, mat4 } = glMatrix, DEG = Math.PI / 180, spot = [0, 0, 0];
@@ -19,7 +20,7 @@ const TAKE = [0.6, 1.4], GIVE = [2, 5]; // 接過來、接回去各要幾秒（�
 
 // project(fov)：舞台的投影；world()：{ ground, walkable, cap, gap } 或 null；solo(on)：玩家的低視角開始／結束
 export function installLook({ project, world, solo }) {
-  const rig = createLook(), blend = createBlend();
+  const rig = createLook(), blend = createBlend(), turn = createTurn(); // turn：搖桿帶動鏡頭（odin-stick-follow.mjs）
   let on = false, owned = false, theirs = false, held = false, headed = false, hidden = false; // owned：這一幀的鏡頭是導演或空拍機寫的；theirs：畫面還停在導演的鏡頭上；held：導演放手中
   let raw = null, last = 0, dt = 0, lift = 0; // raw：原廠自己的 { zoom, pitch }，畫的時候換成實際的；lift：接的路上被地面抬高幾格
   const aspect = () => Renderer.width / Math.max(1, Renderer.height), hero = () => Session.Entity?.position ?? [0, 0, 0];
@@ -67,6 +68,12 @@ export function installLook({ project, world, solo }) {
     const a = this.action, dx = Mouse.screen.x - a.x, dy = Mouse.screen.y - a.y, drag = !owned && a.active && a.x !== -1 && a.y !== -1;
     if (drag && theirs && (dx || dy)) take();
     if (drag && !theirs) this.angleFinal[0] = bound(this.angleFinal[0] + (dy / Mouse.screen.height) * LOOK.perHeight);
+    // 搖桿帶動鏡頭：和手指拖曳寫同一個角度（angleFinal[1]），平滑由原廠做；導演、空拍機的鏡頭不碰
+    if (owned || theirs || held) turn.cancel();
+    else {
+      const yaw = turn.frame((tick - this.lastTick) / 1000, this.angleFinal[1], drag);
+      if (yaw !== null) { const lap = yaw > 270 ? -360 : yaw < -270 ? 360 : 0; this.angleFinal[1] = yaw + lap; this.angle[1] += lap; } // 原廠 update 把 angle 收在一圈內、angleFinal 不收：兩個一起退一圈，不倒轉
+    }
     update.call(this, tick);
     if (owned || theirs) return;
     if (Math.min(this.angle[0] + 0.05, this.angleFinal[0]) >= LOOK.down && !blend.on()) { stop(); return; }
@@ -79,6 +86,7 @@ export function installLook({ project, world, solo }) {
   return {
     on: () => on || (theirs && blend.on()), drawn,
     finger: () => Camera.action.active,
+    heading: () => (owned || theirs || held ? null : turn.rest(Camera.angleFinal[1])), follow: (deg, on) => turn.aim(deg, on), // 鏡頭會停在的左右角（不是玩家的＝null）；搖桿上拇指的角度
     // 每幀畫之前：by＝這一幀的鏡頭是誰的（'theirs' 導演或空拍機寫｜'held' 導演開著但放手中｜'' 玩家自己的）。導演放手後第一次回來：從現在的畫面接過去
     begin(tick, by) {
       dt = last ? Math.min(0.1, Math.max(0, (tick - last) / 1000)) : 0; last = tick; heads(); owned = by === 'theirs';
@@ -94,7 +102,7 @@ export function installLook({ project, world, solo }) {
     },
     // 接回去的景深：路上全清楚，最後三成慢慢帶進來（FOCUS-RULES R10：移動中不准近焦）；不是在接回就全清楚
     focus: d => { const k = owned && blend.on() ? Math.max(0, (blend.done() - 0.7) / 0.3) : 0; return d.mode && k > 0 ? { ...d, strength: d.strength * k } : DEEP; },
-    reset() { giveBack(); blend.stop(); owned = theirs = held = false; lift = 0; stop(); },
+    reset() { turn.cancel(); giveBack(); blend.stop(); owned = theirs = held = false; lift = 0; stop(); },
     // 進空拍機之前玩家正抬著頭：那個角度的畫面（滑回來的終點）
     at: ({ angle, zoom }, h) => createLook().view(angle[0], angle[1], zoom, h, aspect(), world(), 0),
     // 主角在畫布上的 uv（y 往上；擋風玻璃讓開主角用），不在我們手上時 null（舞台用正中）。接手、接回的路上從正中滑過去、滑回正中，不一格跳

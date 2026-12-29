@@ -32,7 +32,7 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
     settle(r) {if (!isTerminalOutcome(commandOutcome(r))) return false; pending = null; return true;},
     readback: async () => ({command: row})};
   const entry = {charId: 7, accountId: 8, onHub: true, available: true, native: {admission: {service_gacha_draw: true}, machines: {multi: {available: true, prices: {'1': 5}}}}};
-  const ctx = {AbortController, waitPastDeadline, readJson, commandAdmissionRefused, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
+  const ctx = {AbortController, gachaRowsReached: gachaClient.gachaRowsReached, pushWait: {wake() {}, until: async () => {}}, waitPastDeadline, readJson, commandAdmissionRefused, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
     commandResults: () => bus, globalThis: {StateDelta: c.StateDelta}, LIVE: true, client, liveEntry: entry, servicePush: null,
     busy: false, revealOpen: false, transactionMessage: '', redeemSnapshot: null, page: 'gacha',
     pools: {machines: {multi: {label: '綜合', prizes: []}}}, gods: {}, exchange: {}, cardCatalog: {},

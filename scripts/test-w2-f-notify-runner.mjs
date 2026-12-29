@@ -10,11 +10,12 @@ import {readNotifyRegistry} from './lib/notify-registry.mjs';
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
 
-test('notify migration preserves all nine original stages, exact arguments, order and 209 file arguments', () => {
+test('notify migration preserves all nine original stages, exact arguments, order and 205 file arguments', () => {
+  // 209 → 205：四支測的功能已經拿掉，測試跟著刪（12/16 5b494838f：snapback-r8、snapback-r12b、wake-bound；12/17 23f123296：w2-fix26-readback-settle）。
   assert.equal(baseline.length, 9);
-  assert.equal(baseline.flat().filter(arg => arg.endsWith('.mjs')).length, 209);
+  assert.equal(baseline.flat().filter(arg => arg.endsWith('.mjs')).length, 205);
   assert.equal(createHash('sha256').update(JSON.stringify(baseline)).digest('hex'),
-    '550de2a57e6d9d6fb19b36601e19b47fb2ad1ab2b6ec7063e883af7cc9e43443');
+    '53484d5a0aacf1f8759bd0334e390add7f1b36767a08cd6b53ef2cfdff451b2c');
   const command = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts['test:g211-notify'];
   assert.ok(command.length < 8191);
   assert.match(command, /^node scripts\/run-notify-suite\.mjs/);

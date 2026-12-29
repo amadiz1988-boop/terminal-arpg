@@ -44,7 +44,7 @@ const seam = (start, end) => {
   return app.slice(a, b);
 };
 // app.js 的 farmTargetBlockedMessage／teleportBlockedMessage／worldMapRefusalText 與路線表（真的原始碼）
-const notice = vm.runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}
+const notice = vm.runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderWorldMapNodes(')}
 ({ farmTargetBlockedMessage, teleportBlockedMessage, worldMapRefusalText })`,
   { StateDelta, globalThis: { ReasonText, teleportReasonMessage: teleport.teleportReasonMessage, teleportCodeMessage: teleport.teleportCodeMessage } });
 

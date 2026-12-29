@@ -23,7 +23,7 @@ import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback, gachaRowsReached } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -473,7 +473,7 @@ function appHarness(client, liveEntry) {
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
   })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true, recovery: () => null }, page: 'gacha', AbortController, addEventListener() {}, commandAdmissionRefused, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, waitPastDeadline, commandResults: () => null, StateDelta: globalThis.StateDelta,
-    refreshEntry: async () => true, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
+    gachaRowsReached, refreshEntry: async () => true, refreshReadback: async () => true, pushedEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
   native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } });
@@ -588,8 +588,8 @@ test('pending transactions and missing quotes use their own status instead of a 
   page.client.pending = { charId: account.characterId };
   page.renderGacha(); assert.deepEqual(page.hints(), ['']);
   assert.ok(page.buttons().every(b => b.disabled));
-  page.setMessage('原指令收據尚未確認'); page.renderExchange();
-  assert.equal(page.hints().at(-1), '原指令收據尚未確認');
+  page.setMessage('還在確認結果，請稍候'); page.renderExchange();
+  assert.equal(page.hints().at(-1), '還在確認結果，請稍候');
   page.setMessage(''); page.client.pending = null; delete entry.native.machines.refine;
   page.renderGacha(); assert.equal(page.hints()[0], '抽取狀態待同步');
 });
@@ -663,8 +663,8 @@ function batchHarness({ snapshots, outcomes }) {
   const sent = [], reveals = [];
   let snapIdx = 0;
   const ctx = { LIVE: true, machineKeys: () => ['head_top_a'], liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
-    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true, recovery: () => null }, page: 'exchange', AbortController, addEventListener() {},
-    refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; return true; },
+    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true, recovery: () => null }, page: 'exchange', AbortController, addEventListener() {}, gachaRowsReached, readbackEarly: false,
+    refreshReadback: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; return true; },
     gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),
     gachaRedeemPayload: (snap, c, amount) => { if (!snap.rows.includes(c.row) || amount > c.row.amount) throw Error('GACHA_SELECTION_STALE'); return { itemId: c.row.itemId, idx: c.row.idx, amount }; },
     GachaReveal: function (o) { reveals.push(o); this.show = () => {}; }, renderPages() { ctx.renderCount = (ctx.renderCount || 0) + 1; }, el: (tag, cls, text) => ({ tag, text }) };
@@ -706,8 +706,8 @@ test('multi-select exchange stops on the first failed command and on a changed c
 test('multi-select exchange catches a failed slot re-read and reports it instead of rejecting', async () => {
   const rows = [{ source: 'inventory', itemId: 4001, idx: 3, amount: 6, itemIdentity: idA }, { source: 'storage', itemId: 4054, idx: 9, amount: 1, itemIdentity: idB }];
   const h = batchHarness({ snapshots: [{ rows }], outcomes: [{ ok: true, delta: 3 }] });
-  let reads = 0; const realRefresh = h.ctx.refreshEntry;
-  h.ctx.refreshEntry = async () => { if (++reads === 2) throw Error('KAFRA_READ_FAILED'); return realRefresh(); };
+  let reads = 0; const realRefresh = h.ctx.refreshReadback;
+  h.ctx.refreshReadback = async () => { if (++reads === 2) throw Error('KAFRA_READ_FAILED'); return realRefresh(); };
   const r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }, { source: 'storage', itemId: 4054, itemIdentity: idB, amount: 1 }]);
   assert.equal(r.done, 1); assert.equal(r.coins, 3); assert.equal(r.stopped, '讀取卡片失敗，請稍後手動確認');
   assert.match(h.page.message(), /已完成 1／2 筆.*讀取卡片失敗，請稍後手動確認/);

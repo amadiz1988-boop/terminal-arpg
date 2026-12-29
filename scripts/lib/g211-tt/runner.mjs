@@ -235,11 +235,18 @@ export async function checkA4(row, ex, env) {
   let reasons = [];
   try { reasons = row.kind === 'web' && !webOwnControl(row) ? [] : reasonsOf(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
   const refusal = reasons.find(code => kindOf(row, env, code) === 'REJECT'), unknown = reasons.find(code => kindOf(row, env, code) === 'UNCERTAIN');
+  // W-HUNT-a: `hunt` answers twice. The CONFIRMED row is the route receipt (progress); the arrival fields under closedThrough end the command
+  // (state-delta-commands.js decorateCommands). The row belongs to the page's own character: the fixture fills charId.
+  if (actionOf(row) === 'hunt') views.splice(0, 1, ...[['FARM_STARTED', null, 'CONFIRMED'], ['FARM_BLOCKED', 'WORLD_MAP_BUSY', 'REJECTED']].map(([st, rc, finalStatus], i) => {
+    const { charId: _page, ...route } = view(903 + i, 'CONFIRMED', null, { route: 'TRAVEL', map: 'pay_fild01', prevMap: 'prontera' });
+    return { ...route, seq: 41 + i, finalStatus, arrival: { closedThrough: 41 + i, arv: { cmd: route.commandId, st, rc } } };
+  }));
   if (refusal) views.push(view(901, 'REJECTED', refusal));
   if (unknown) views.push(view(902, 'ACCEPTED', unknown));
   const result = await env.commandPage({ path: concretePath(row.path, CID), body: ex.valid[0], views });
   const failures = [];
   if (!mutant('M36') && !result.resultSeen) failures.push(`A4_RESULT:${row.id} the page did not take the pushed result(s): nothing after it can be trusted`);
+  if ((result.receipts ?? []).some(status => status !== 'ACCEPTED')) failures.push(`A4_RESULT:${row.id} the route receipt must stay progress until the arrival: ${result.receipts.join(', ')}`);
   if (!mutant('M11') && result.afterResult.length) failures.push(`A4_REFRESH:${row.id} read after the result: ${result.afterResult.map(call => `${call.method} ${call.path}`).join(', ')}`);
   if (!mutant('M33')) for (const violation of result.violations) failures.push(`A4_REFRESH:${row.id} ${violation.code} ${violation.endpoint ?? violation.label} x${violation.count}`);
   return failures;

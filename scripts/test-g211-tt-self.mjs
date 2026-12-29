@@ -533,3 +533,13 @@ test('A4 verdict logic: each of the two detectors (a read after the result, the 
   await fails(checkA4(ROW, EXAMPLES, stub({ violations: [{ code: 'IDLE_REPEAT_READ', endpoint: 'GET /api/state', count: 2 }] })), 'A4_REFRESH:');
   await fails(checkA4(ROW, EXAMPLES, stub({ resultSeen: false })), 'A4_RESULT:');
 });
+test('A4 on a hunt row: its CONFIRMED row is the route receipt and the arrival ends it; a page that settles on the receipt, or never on the arrival, fails A4_RESULT', async () => {
+  const HUNT = { ...ROW, id: 'sample.hunt', native: 'hunt' }, SPLIT = 'ops/ro-stack/dashboard/state-delta-commands.js';
+  const bad = (from, to) => createRealEnv({ kinds: KINDS, pageFiles: { [SPLIT]: source => mutateText(source, from, to) } });
+  await passes(checkA4(HUNT, EXAMPLES, real));
+  await fails(checkA4(HUNT, EXAMPLES, bad("const routeReceipt = row => row?.status === 'CONFIRMED'", "const routeReceipt = row => false && row?.status === 'CONFIRMED'")), 'A4_RESULT:');
+  await fails(checkA4(HUNT, EXAMPLES, bad('row.seq > state.closedThrough) return;', 'row.seq > 0) return;')), 'A4_RESULT:');
+  const stub = receipts => createRealEnv({ kinds: KINDS, commandPage: async () => ({ resultSeen: true, receipts, afterResult: [], violations: [] }) });
+  await passes(checkA4(HUNT, EXAMPLES, stub(['ACCEPTED', 'ACCEPTED'])));
+  await fails(checkA4(HUNT, EXAMPLES, stub(['ACCEPTED', 'CONFIRMED'])), 'A4_RESULT:');
+});
