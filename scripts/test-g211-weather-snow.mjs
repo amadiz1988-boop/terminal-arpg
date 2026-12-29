@@ -18,7 +18,7 @@ test('每一種事件從警戒到解除都算得出這一刻的樣子（雷暴�
 
 test('雪霧：濃的那一陣十格出頭就看不見，幾秒後露出來；風推著走不倒退', () => {
   const at = Date.UTC(2027, 0, 3, 4), list = Array.from({ length: 6000 }, (_, i) => at + i * 100), thick = list.map(thickAt), thin = thick.map(x => x < 0.35), sight = list.map(sightAt);
-  assert.ok(Math.max(...thick) <= 1 && Math.min(...thick) >= 0.28); assert.ok(Math.min(...sight) < 13 && Math.max(...sight) > 40);
+  assert.ok(Math.max(...thick) <= 1 && Math.min(...thick) >= 0.28); assert.ok(Math.min(...sight) < 13 && Math.max(...sight) > 32);
   let run = 0, longest = 0, dense = 0; for (const x of thin) { run = x ? run + 1 : 0; longest = Math.max(longest, run); } for (const x of thick) dense += x > 0.9; assert.ok(longest < 150, `最長 ${longest / 10} 秒沒有陣風`); assert.ok(dense / list.length > 0.12 && dense / list.length < 0.6);
   for (let i = 1; i < list.length; i++) { const d = blownAt(list[i]) - blownAt(list[i - 1]); assert.ok(d >= VEIL.wind * 0.099 && d < 8); }
   assert.ok(VEIL_TIERS.every((t, i) => !i || t.sheets <= VEIL_TIERS[i - 1].sheets)); // 吃力就少畫

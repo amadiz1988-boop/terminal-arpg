@@ -1,6 +1,6 @@
 // G8L-211 氣象事件：身上積雪、離開後先濕再乾、沙塵與火山灰落在身上（依據 g211-weather-evidence/tables/身上積雪.md）。只有畫面。
 // 不另外畫一次角色：加在原本畫角色那一筆的著色器裡（網址有 ?weatherart=1 才注入；沒有＝著色器一個字都沒變）。
-// 雪：從圖的外輪廓找「朝上」和「迎風側」的邊，往內長一條厚 2～4 點的雪邊；臉在輪廓裡面、腿在下半身，都蓋不到。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
+// 雪：只長在頭頂和肩膀朝上的邊，往內 1～5 點，下緣用雜點咬得斷斷續續、帶一點淡藍；最外一點留原來的輪廓，不會超出人物。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
 // fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
@@ -12,23 +12,23 @@ const COAT_VS = [
   'vec2 g211CoatAt(vec4 at) { if (at.w != -1.0) for (int i = 0; i < uG211CoatN; i++) { vec2 d = abs(uG211Coat[i].xy - at.xy); if (d.x + d.y < 0.35) return uG211Coat[i].zw; } return vec2(0.0); }',
 ].join(NL);
 const COAT_FS = [
-  'flat in vec2 vG211Coat; uniform vec4 uG211CoatC; uniform vec2 uG211CoatW; // 顏色＋種類（0 雪：從邊鋪進來、1 沙與灰：整身蒙一層）、風從畫面哪一邊來（−1 左～1 右）與強弱',
+  'flat in vec2 vG211Coat; uniform vec4 uG211CoatC; // 顏色＋種類（0 雪：從邊鋪進來、1 沙與灰：整身蒙一層）',
   'float g211Grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+  'float g211Lump(vec2 p) { vec2 k = floor(p), f = p - k; f *= f * (3.0 - 2.0 * f); return mix(mix(g211Grain(k), g211Grain(k + vec2(1.0, 0.0)), f.x), mix(g211Grain(k + vec2(0.0, 1.0)), g211Grain(k + 1.0), f.x), f.y); }',
   'vec3 g211Coat(vec3 c, vec2 uv, vec2 up, vec2 right) {',
   '  if (vG211Coat.x <= 0.0 && vG211Coat.y <= 0.0) return c;',
   '  vec2 size = g211FrameSize(), px = floor(uv * size); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
   '  if (uG211CoatC.w > 0.5) return mix(c, uG211CoatC.rgb * (0.38 + 0.72 * l), vG211Coat.x * (0.62 + 0.16 * g211Grain(px)));',
-  '  vec2 u = up * size, w = right * size; u /= max(length(u), 1e-4) * size; w /= max(length(w), 1e-4) * size; w *= sign(uG211CoatW.x);',
+  '  vec2 u = up * size, w = right * size; u /= max(length(u), 1e-4) * size; w /= max(length(w), 1e-4) * size;',
   '  float tall = clamp(size.y / 100.0, 0.5, 1.6), low = 1.0 - smoothstep(0.5, 0.72, uv.y); // 腿不積',
   '  if (vG211Coat.y > 0.0) c = max(mix(vec3(l), c, 1.0 + 0.25 * vG211Coat.y), 0.0) * (1.0 - 0.28 * vG211Coat.y) + vec3(0.2, 0.215, 0.23) * vG211Coat.y * low * (1.0 - g211Alpha(uv + u * tall, size)); // 濕＝變深（實拍 0.72 倍）、顏色濃一點，頭髮和肩膀一條細亮邊',
   '  if (vG211Coat.x <= 0.0 || low <= 0.0) return c;',
-  '  vec2 at = px / vec2(7.0, 9.0) / tall, k = floor(at), f = at - k; f *= f * (3.0 - 2.0 * f); float lump = mix(mix(g211Grain(k), g211Grain(k + vec2(1.0, 0.0)), f.x), mix(g211Grain(k + vec2(0.0, 1.0)), g211Grain(k + 1.0), f.x), f.y);',
-  '  float down = 0.0, in1 = 0.0, run = 1.0; for (int i = 1; i < 7 && run > 0.02; i++) { run *= g211Alpha(uv + u * float(i) * tall, size); down += run; } // 離上緣幾點',
-  '  run = 1.0; for (int i = 1; i < 4 && run > 0.02; i++) { run *= g211Alpha(uv + w * float(i) * tall, size); in1 += run; } // 離迎風那一邊幾點',
-  '  float flat2 = g211Alpha(uv + w * 1.5 * tall, size) * g211Alpha(uv - w * 1.5 * tall, size), cap = min(sqrt(vG211Coat.x) * (1.8 + 5.0 * lump), 4.6) * low * (0.2 + 0.8 * flat2), lee = min(vG211Coat.x * abs(uG211CoatW.x) * (3.6 * lump - 0.9), 2.0) * low, // flat2：陡的邊（手臂、臉側）站不住雪',
-  '    on = max(clamp(cap - down, 0.0, 1.0), clamp(lee - in1, 0.0, 1.0));',
-  '  c *= mix(vec3(1.0), vec3(0.6, 0.7, 0.9), clamp(cap + 1.4 - down, 0.0, 1.0) * clamp(cap - 0.6, 0.0, 1.0) * (1.0 - on)); // 雪蓋底下一條淡藍的影子',
-  '  return mix(c, uG211CoatC.rgb * mix(vec3(0.78, 0.83, 0.9), vec3(1.0), smoothstep(0.4, 1.0, min(down, in1))), on); // 最外一點壓暗，白雪地上才看得出輪廓',
+  '  low = 1.0 - smoothstep(0.16, 0.28, uv.y); float over = (1.0 - g211Alpha(uv + u * 9.0 * tall, size)) * (1.0 - g211Alpha(uv + u * 13.0 * tall, size)); if (low * over <= 0.0) return c; // 只留頭頂和肩膀：上面還有東西擋著的凹處（腋下、腰、兩腿中間）不積',
+  '  float down = 0.0, run = 1.0; for (int i = 1; i < 7 && run > 0.02; i++) { run *= g211Alpha(uv + u * float(i) * tall, size); down += run; } // 離上緣幾點',
+  '  float flat2 = g211Alpha(uv + (w * 1.5 - u * 0.5) * tall, size) * g211Alpha(uv - (w * 1.5 + u * 0.5) * tall, size); vec2 at = uv * size / tall; // 陡的邊站不住雪',
+  '  float deep = pow(vG211Coat.x, 0.7) * (1.2 + 5.2 * g211Lump(at / vec2(6.0, 9.0))) * (0.12 + 0.88 * flat2) * low * over, bite = deep - down;',
+  '  float on = smoothstep(-0.35, 0.35, bite - (g211Lump(at / 1.7 + 31.0) - 0.5) * 3.2) * smoothstep(0.02, 0.5, deep) * g211Alpha(uv + u * 0.6 * tall, size); // 下緣用雜點咬出來；最外一點留原來的輪廓，不會長到身體外面',
+  '  return mix(c, uG211CoatC.rgb * mix(vec3(0.825, 0.885, 0.96), vec3(1.0), smoothstep(-0.2, 1.6, bite)), on); // 越靠下緣越帶淡藍',
   '}',
 ].join(NL);
 // 接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
