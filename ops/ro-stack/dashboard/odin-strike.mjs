@@ -687,19 +687,19 @@ export function installStrike(env) {
   }
   const veil = ms => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); fill([0, 0, 0, 0.3 * clamp(sumMs(ms) / TOTAL.fadeMs) * (1 - sumOut(ms))]); }; // 總傷害背後的畫面暗一點
   // ---- 玩家按跳過（odin-skip.mjs）----
-  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完演總傷害，怪照伺服器的時刻倒。
-  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血），所以數字不用等落刀；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
+  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完世界照走，畫面上什麼都不留；伺服器扣血那一刻（sealAt）總傷害才跳、怪同一格倒，像收刀之後才一起倒（中控 12/29）。死亡通知先到齊就跟通知。
+  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血），所以時候一到就有數字；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
   const skipper = createSkip({ id: 'rift', doc, press: skip, store: env.watched, mount: env.mount, edge: () => { const b = env.size(); return { right: view.innerWidth - b.left - b.w + 10, bottom: view.innerHeight - Math.min(b.top + b.h - 10, call(env.floor) ?? Infinity) }; } });
   const dropShot = () => { if (S?.shot) { gl.deleteTexture(S.shot); S.shot = null; } }, shoot = () => { const q = ownScene(); own = null; grab(q.tex, q.w, q.h); S.shot = q.tex; };
   function skip() {
     const ms = now() - (S?.t0 ?? 0); if (S?.mode !== 'run' || S.skip || S.refused || S.hidden || ms >= sumAt(S.T)) return false;
-    S.at = S.unfreeze ? Math.min(ms, sealAt(S.T) - 1) : Math.max(ms, S.reduced ? 0 : sealAt(S.T) + 180); const due = S.t0 + sumAt(S.T); // 合上那一下的閃光不留進淡出的那一張
-    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => S.refused || S.data !== undefined || now() >= due,
+    S.at = S.unfreeze ? Math.min(ms, sealAt(S.T) - 1) : Math.max(ms, S.reduced ? 0 : sealAt(S.T) + 180); const due = S.t0 + sumAt(S.T), land = S.t0 + sealAt(S.T), fell = () => (S.data?.mobs ?? []).filter(m => m.dead).map(m => m.id); // 合上那一下的閃光不留進淡出的那一張
+    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => S.refused || now() >= due || (S.data !== undefined && (now() >= land || (fell().length > 0 && call(env.fallen) >= fell().length))),
       fade(k) { call(env.duck, k); if (k > 0) { shade(prog.sprite, { uRes: [S.L.W, S.L.H], uBox: [0, 0, S.L.W, S.L.H], uFlip: 1, uNeg: 0, uInv: 0, uK: k, uTex: { unit: 0, tex: S.shot } }); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } else dropShot(); },
-      over() { S.played = true; S.numbers = null; S.text = !S.refused && S.data && !badDamage(S.data) && R?.digits ? totalText(S.data.total) : ''; S.t0 = now() - sumAt(S.T); call(env.onPlay); } });
+      over() { S.played = true; S.numbers = null; S.text = !S.refused && S.data && !badDamage(S.data) && R?.digits ? totalText(S.data.total) : ''; S.t0 = now() - sumAt(S.T); call(env.onPlay, fell()); } });
     call(env.onSkip, SKIP.outMs); return true;
   }
-  function skipped() { if (!S.skip.step()) return; const ms = now() - S.t0; if (S.text && ms < runesAt(S.T)) { gl.disable(gl.DEPTH_TEST); sums(); veil(ms); total(ms); } else { say('heal'); finish(); } }
+  function skipped() { if (!S.skip.step()) { if (call(env.danger)) finish(); return; } /* 還沒跳總傷害主角就倒了：收掉 */ const ms = now() - S.t0; if (S.text && ms < runesAt(S.T)) { gl.disable(gl.DEPTH_TEST); sums(); veil(ms); total(ms); } else { say('heal'); finish(); } }
   const quake = ms => (S.text && sumMs(ms) >= 0 && !S.reduced ? totalShake(S.text.length, sumMs(ms), S.L.S) : { x: 0, y: 0 });
   function warmUp(P, draw = () => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); shade(P, { uRes: [1, 1] }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.deleteVertexArray(vao); }) { // 先在 1×1 的暫存目標各畫一次
     const vp = gl.getParameter(gl.VIEWPORT), fb = gl.createFramebuffer(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTex(gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, 1, 1); gl.bindTexture(gl.TEXTURE_2D, null);

@@ -546,5 +546,5 @@ test('還沒開始數（剛收回負片、要等滿 3 秒）就按＝MISS，不�
 });
 test('奧丁之眼的畫面不看系統有沒有關動畫：斷界、收尾、狩獵沉浸一律整套演（使用者 12/25）；真的頁面上演一遍在 test-g211-odin-strike-page.mjs，這裡擋誰又把它讀回來', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../ops/ro-stack/dashboard/', import.meta.url), files = readdirSync(dir).filter(f => /^odin-.*\.mjs$/.test(f)); assert.ok(files.length > 40);
-  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), []);
+  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), ['odin-strike-stage.mjs'], '只准斷界讀，而且只把劈開那一下的重震減半，整套照演（中控 12/29）');
 });
