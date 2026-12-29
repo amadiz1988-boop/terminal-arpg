@@ -375,20 +375,13 @@ async function swRules(source = SW) {
   await five.request('/', { mode: 'navigate' }); await settle();
   assert.deepEqual([LIST, NEXT, INDEX].map(key => five.caches.stores.get('g8-assets-1').has(key)), [false, true, true], 'the older list of the same map is dropped');
   // 地圖包只留最近去過的 12 張：去第 14 張時最久沒去的兩張整張刪掉（清單也刪），中間又去過的留著；別的素材不動；存滿（put 失敗）照樣給頁面。
-  const packOf = n => `/ro/client/gfx-bake/map${n}.t2-models.bin`, listOf = n => `/ro/client/gfx-bake/m/map${n}.0123abc${(n % 10)}.json`, lightOf = n => `/ro/client/gfx-bake/map${n}.webp`, water = '/ro/client/gfx-bake/water-caustic.bin';
-  contents[water] = 'water';
-  for (let n = 1; n <= 14; n += 1) { contents[packOf(n)] = `pack${n}`; contents[listOf(n)] = `list${n}`; contents[lightOf(n)] = `light${n}`; }
-  const trips = swWorld(fakeServer(contents), source);
-  await trips.request('/', { mode: 'navigate' }); await trips.request('/ro/client/other.png'); await trips.request(water);
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 13, 14]) { for (const file of [listOf(n), packOf(n), lightOf(n)]) await trips.request(file); }
-  const left = trips.caches.stores.get('g8-assets-1');
-  assert.deepEqual(Array.from({ length: 14 }, (_, i) => i + 1).filter(n => [packOf(n), listOf(n), lightOf(n)].every(file => left.has(file))), [1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 'the 12 maps visited last');
-  assert.deepEqual([2, 3].filter(n => [packOf(n), listOf(n), lightOf(n)].some(file => left.has(file))), [], 'the two left longest are gone whole');
-  assert.deepEqual(['/ro/client/other.png', water].map(file => left.has(file)), [true, true], 'other media and the shared water stay');
-  const full = swWorld(fakeServer(contents), source), openStore = full.caches.open;
-  full.caches.open = async name => ({ ...await openStore(name), ...(name === 'g8-asset-versions-1' ? {} : { put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }) });
-  await full.request('/', { mode: 'navigate' });
-  for (const n of [1, 2]) assert.equal(await (await full.request(packOf(n))).text(), `pack${n}`, 'a full device still shows the map');
+  const mapFiles = n => ['m/map#.0123abcd.json', 'map#.webp', 'map#.t2-models.bin'].map(file => `/ro/client/gfx-bake/${file.replace('#', n)}`), other = ['/ro/client/other.png', '/ro/client/gfx-bake/water-caustic.bin'];
+  for (const file of [...other, ...Array.from({ length: 14 }, (_, i) => mapFiles(i + 1)).flat()]) contents[file] ??= file;
+  const trips = swWorld(fakeServer(contents), source); await trips.request('/', { mode: 'navigate' });
+  for (const file of [...other, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 13, 14].flatMap(mapFiles)]) await trips.request(file);
+  assert.deepEqual([...trips.caches.stores.get('g8-assets-1').keys()].toSorted(), [...other, ...[1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(mapFiles)].toSorted(), 'the 12 maps visited last, whole; other media and the shared water stay');
+  const full = swWorld(fakeServer(contents), source), openStore = full.caches.open; full.caches.open = async name => ({ ...await openStore(name), ...(name === 'g8-asset-versions-1' ? {} : { put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }) });
+  await full.request('/', { mode: 'navigate' }); assert.equal(await (await full.request(mapFiles(1)[2])).text(), mapFiles(1)[2], 'a full device still shows the map');
   // 中途的段（bytes=N-）照舊走網路，不存。
   const mid = swWorld(fakeServer(contents), source);
   await mid.request('/', { mode: 'navigate' });
@@ -683,10 +676,8 @@ test('page: the opening preload skips files already in the store (no GET, no HEA
 
 // ── 變異：每個判斷點刪掉或改條件，測試必須轉紅 ─────────────────────────
 const SW_MUTANTS = [
-  ['map packs: light left behind', '|webp|png)$/, PACKS', ')$/, PACKS'],
-  ['map packs never dropped', '.slice(0, -PACKS_MAX)', '.slice(0, 0)'],
-  ['map packs dropped by first visit', 'await order.delete(key); await order.put(key', 'if (!await order.match(key)) await order.put(key'],
-  ['dropped map keeps its files', 'if (gone.has(PACK.exec(', 'if (!gone.has(PACK.exec('],
+  ['map packs: light left behind', '|webp|png)$/, PACKS', ')$/, PACKS'], ['map packs never dropped', '.slice(0, -PACKS_MAX)', '.slice(0, 0)'],
+  ['map packs dropped by first visit', 'await order.delete(key); await order.put(key', 'if (!await order.match(key)) await order.put(key'], ['dropped map keeps its files', 'if (gone.has(PACK.exec(', 'if (!gone.has(PACK.exec('],
   ['same version served without request', "if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);", ''],
   ['version check dropped', "hit.headers.get('x-asset-v') === v)) return await ranged", "true)) return await ranged"],
   ['store without server confirmation', "const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true)", 'const ok = response.status === 200 && !response.redirected && true'],

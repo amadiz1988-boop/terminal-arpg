@@ -210,12 +210,12 @@ export class ServiceEntrySession {
           ...(serviceKind === 'JOB_CHANGE' ? {accountId} : {})};
         if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
-        const post = () => postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
+        const submit = () => postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
           {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
             onDeadline: () => { if (current()) this.emit('CHECKING'); }});
         try {
-          result = await post().catch(async error => {
+          result = await submit().catch(async error => {
             // The pushed revision was not the server's: refused, nothing stored. Ask for it, once, as before, and send a new command.
             if (!pushed || !current() || error.message !== 'stale_revision' || !commandAdmissionRefused(error)) throw error;
             ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
@@ -223,7 +223,7 @@ export class ServiceEntrySession {
             if (ownership?.charId !== charId || ownership.agentMode === 'SERVICE_FAILED' || !owns()) throw error;
             body = {...body, commandId: this.newId(), expectedRevision: ownership.revision}; serviceEntryPayload(body);
             intent = {...intent, ...body}; this.storage.setItem(key(charId), JSON.stringify(intent));
-            return post();
+            return submit();
           });
         } catch (error) {
           // Definitive admission failures have no queued operation. Ambiguous
