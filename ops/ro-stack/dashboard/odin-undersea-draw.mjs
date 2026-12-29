@@ -61,9 +61,15 @@ export function createDrawer({ gl, glState, WebGL, bind, glass, edge }) { // gla
   const camera = (k, v) => { const p = pickProg(k); gl.uniformMatrix4fv(u(p, 'uView'), false, v.view); gl.uniformMatrix4fv(u(p, 'uProj'), false, v.proj); if (u(p, 'uEye')) gl.uniform4f(u(p, 'uEye'), v.eye[0], v.eye[1], v.eye[2], v.px); return p; };
   const lights = (p, L, max) => { gl.uniform4fv(u(p, 'uLp'), L.at); gl.uniform4fv(u(p, 'uLc'), L.color); gl.uniform1i(u(p, 'uLn'), Math.min(L.n, max)); };
   const points = n => { gl.bindVertexArray(none); gl.drawArrays(gl.POINTS, 0, n); };
+  // 長鏡頭離角色幾十格、俯視時又比鯨魚高：會擋在中間的整隻淡掉（影子照樣掃過）。v.hero＝角色 [x, y, z]、v.gap＝鏡頭多退的那一段
+  function clear({ view: m, hero: h, gap }, c) {
+    if (!h) return 1; const side = (k, x, y, z) => m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12], d = -side(2, c.x, c.y, c.z), far = -side(2, ...h); if (d >= far) return 1;
+    const off = Math.hypot(side(0, c.x, c.y, c.z) - side(0, ...h) * d / far, side(1, c.x, c.y, c.z) - side(1, ...h) * d / far), soft = x => { const s = Math.min(1, Math.max(0, x)); return s * s * (3 - 2 * s); };
+    return soft((off - c.K.L * 0.5) / 2) * soft((d - gap) / 3 + 1);
+  }
   function creatures(v, crowd) {
     if (!crowd.length) return; const p = camera('life', v); gl.bindTexture(gl.TEXTURE_2D, tex.life); gl.uniform1i(u(p, 'uLifeT'), 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(none);
-    for (const i of crowd.map((_, k) => k).sort((a, b) => crowd[a].y - crowd[b].y)) { const c = crowd[i], n = c.K.n; if (!(c.a > 0)) continue; gl.uniform3i(u(p, 'uG'), i, n[0], n[1]); gl.uniform4f(u(p, 'uM'), c.a, c.K.near ?? 1, c.ph, c.g); gl.drawArraysInstanced(gl.TRIANGLES, 0, n[0] * n[1] * 6, c.K.many ?? 1); } // 高的（遠的）先畫
+    for (const i of crowd.map((_, k) => k).sort((a, b) => crowd[a].y - crowd[b].y)) { const c = crowd[i], n = c.K.n, a = c.a * clear(v, c); if (!(a > 0)) continue; gl.uniform3i(u(p, 'uG'), i, n[0], n[1]); gl.uniform4f(u(p, 'uM'), a, c.K.near ?? 1, c.ph, c.g); gl.drawArraysInstanced(gl.TRIANGLES, 0, n[0] * n[1] * 6, c.K.many ?? 1); } // 高的（遠的）先畫
   }
   function glows(v, list) { // list：[x, y, z, 半徑, r, g, b, 核心大小]
     const n = Math.min(HALOS, list.length); if (!n) return; for (let i = 0; i < n; i++) halos.set(list[i], i * 8); gl.bindBuffer(gl.ARRAY_BUFFER, haloBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, halos, 0, n * 8); gl.bindBuffer(gl.ARRAY_BUFFER, null);
