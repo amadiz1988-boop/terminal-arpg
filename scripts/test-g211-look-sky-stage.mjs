@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
-const LOOK = 'odin-look-stage.mjs', HUNT = 'odin-hunt-stage.mjs', STAGE = 'odin-rbl-stage.mjs', STRIKE = 'odin-strike.mjs', W = 390, H = 844;
+const LOOK = 'odin-look-stage.mjs', HUNT = 'odin-hunt-stage.mjs', STAGE = 'odin-rbl-stage.mjs', STRIKE = 'odin-strike.mjs', SKY = 'odin-sky.mjs', W = 390, H = 844;
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 
 const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/game-glass.css"><link rel="stylesheet" href="/odin-eye.css"><body style="margin:0">
@@ -33,7 +33,10 @@ try {
     if (window.pane) { PostProcess.prepare(gl); PostProcess.render(gl); } // 只在玻璃那個情境問起手的那幾幀：玻璃跟著原廠的後製鏈走（登記、開不開都在這兩步）；軟體算圖很慢，不用時不畫
     Session.Entity.walkProcess(); Camera.update(tick); const m = Camera.modelView, // walkProcess：Legacy 每幀畫人物時走的那一步（EntityRender.js:120）
       at = i => -(m[i] * m[12] + m[i + 1] * m[13] + m[i + 2] * m[14]), h = Session.Entity.position;
-    let sky = 0; gl.drawArrays = () => { sky++; }; Sky.render(gl, m, Camera.projection, MapRenderer.fog, tick); delete gl.drawArrays; // 只數有沒有畫（軟體算圖畫整片天空很慢）
+    // 平常只數有沒有叫畫（畫整片天空很慢）：天空用網格畫（drawElements），海底與地圖外用長方形（drawArrays），兩種都要攔。window.peek＝這一幀真的畫，看畫面最上面有沒有蓋掉先塗的洋紅色
+    let sky = 0; const peek = window.peek; if (peek) { const c = gl.getParameter(gl.COLOR_CLEAR_VALUE); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(...c); } else gl.drawArrays = gl.drawElements = () => { sky++; };
+    Sky.render(gl, m, Camera.projection, MapRenderer.fog, tick); delete gl.drawArrays; delete gl.drawElements;
+    if (peek) { window.peek = false; window.seen = [0.1, 0.5, 0.9].map(x => { const p = new Uint8Array(4); gl.readPixels(Math.floor(gl.drawingBufferWidth * x), gl.drawingBufferHeight - 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return p.join() !== '255,0,255,255'; }); }
     Damage.render(gl, m, Camera.projection, MapRenderer.fog, tick); window.frames.push({ num, t: tick, eye: [at(0) - 0.5, at(8) - 0.5, -at(4)], yaw: Math.atan2(m[2], -m[10]) * 180 / Math.PI, pitch: 180 + Math.asin(Math.min(1, Math.max(-1, -m[6]))) * 180 / Math.PI, fov: Renderer.vFov, hero: [h[0], h[1], h[2]], hid: Boolean(Session.Entity.hideEntity),
       up: -at(4) - Altitude.getCellHeight(at(0) - 0.5, at(8) - 0.5), leave: stage.diagnostics().immersive.departing, sky: sky > 0, shell: gl.getUniform(window.floor, window.floor.uniform.uG211Void) === 0, focus: [...Camera.focus], lat: Camera.getLatitude(), on: stage.diagnostics().immersive.on, fly: stage.diagnostics().drone.on, dof: stage.diagnostics().aim?.strength ?? 0, uv: window.heroAt?.() ?? null });
   };
@@ -96,7 +99,8 @@ async function run(served, scenario) {
 const mapped = async page => { for (let i = 0; i < 200 && !(await page.evaluate(() => window.stage.diagnostics().drone.ready)); i++) await new Promise(ok => setTimeout(ok, 50)); assert.equal(await page.evaluate(() => window.stage.diagnostics().drone.ready), true, 'Worker 算好地物'); }; // Worker 走真的時間
 const near = (a, b, slack, what) => assert.ok(Math.abs(a - b) <= slack, `${what}：${a}，要 ${b}`), turn = (a, b) => Math.abs((((b - a + 540) % 360) + 360) % 360 - 180);
 const press = async (page, name) => { assert.equal(await page.evaluate(n => { const b = document.querySelector(n); return b.hidden ? null : (b.click(), true); }, name), true, name); await page.clock.runFor(100); };
-const frames = (page, from = 0) => page.evaluate(n => window.frames.slice(n), from), count = page => page.evaluate(() => window.frames.length), last = page => page.evaluate(() => window.frames.at(-1)), legacy = page => page.evaluate(() => window.legacy());
+const frames = (page, from = 0) => page.evaluate(n => window.frames.slice(n), from), count = page => page.evaluate(() => window.frames.length), last = page => page.evaluate(() => window.frames.at(-1)), seen = async page => { await page.evaluate(() => { window.peek = true; window.seen = null; }); await page.clock.runFor(32); return page.evaluate(() => window.seen); }, // 畫面最上面左、中、右三點：天空真的畫上去了嗎
+  legacy = page => page.evaluate(() => window.legacy());
 // 一根手指：每 16 毫秒動一步，總共 (dx, dy)；keep＝先不放開
 async function drag({ page, touch }, x, y, dx, dy, steps = 12, keep = false) { await touch('touchStart', [[x, y]]); await page.clock.runFor(16); for (let i = 1; i <= steps; i++) { await touch('touchMove', [[x + dx * i / steps, y + dy * i / steps]]); await page.clock.runFor(16); } if (!keep) { await touch('touchEnd', []); await page.clock.runFor(16); } }
 // 兩幀之間鏡頭最多變多少（相對角色的位置、左右、俯仰；手動時鐘偶爾少出一幀，換算成每 16 毫秒）
@@ -108,12 +112,13 @@ const plain = async s => {
   const { page } = s; await press(page, '.odin-fs-full'); await page.clock.runFor(3000); const was = await legacy(page), before1 = await last(page); assert.deepEqual([before1.sky, before1.shell, await page.evaluate(() => window.reel.directing())], [false, true, false], '俯視：照原廠');
   const n = await count(page); await drag(s, 300, 600, 0, -190, 48); await page.clock.runFor(1500); const up = await last(page), all = await frames(page, n);
   near(up.pitch, 230 - 178 / H * 300, 4, '往上拖 190 px（頭一兩步是認出拖曳；準確的比例在 camera-drag 驗）'); near(turn(up.yaw, before1.yaw), 0, 0.01, '沒往左右'); assert.deepEqual([up.sky, up.shell, await page.evaluate(() => window.reel.directing())], [true, false, true], '天空有畫、黑地面不畫；斷界數怪改算身邊的（抬著頭也能斬）'); assert.ok(up.fov > 60 && up.eye[2] > 0.7 && up.eye[2] < 6, `壓低到 ${up.eye[2]} 格高、鏡片 ${up.fov}`); calm(all, '拖的時候');
+  assert.deepEqual(await seen(page), [true, true, true], '天空真的在畫面上（不只是叫了畫）');
   assert.deepEqual(up.focus.map(v => +v.toFixed(2)), [150.5, -1.3, 150.5], '遮蔽淡化看的是角色'); assert.ok(all.every(f => f.lat >= 10), `影子的深度推移：經過平視時 ${Math.min(...all.map(f => f.lat))}`);
   await page.clock.runFor(20000); const later = await last(page); assert.deepEqual([later.pitch, later.yaw, later.eye], [up.pitch, up.yaw, up.eye], '放手 20 秒：停在原地');
   await page.evaluate(() => window.say.walk(150, 170)); const m = await count(page); await page.clock.runFor(2500); const walked = await last(page), path = await frames(page, m); assert.ok(walked.hero[1] > 160, `走到 ${walked.hero[1]}`); near(walked.pitch, up.pitch, 1e-6, '走路時角度留著'); calm(path, '走路');
   await page.clock.runFor(3000); const there = await last(page); there.eye.forEach((e, i) => near(e - there.hero[i], up.eye[i] - up.hero[i], 0.02, '走完：鏡頭和角色的相對位置'));
   await drag(s, 300, 300, -60, -120); await page.clock.runFor(1500); const both = await last(page); near(turn(both.yaw, up.yaw), 60 * 10 / 12 / W * 720, 14, '斜著拖：左右'); assert.ok(both.pitch < up.pitch - 15 && both.pitch > 146.9, `同時上下：${both.pitch}`);
-  await drag(s, 300, 200, 60, 500); await page.clock.runFor(3000); const back = await legacy(page), low = await last(page); assert.deepEqual([low.sky, low.shell], [false, true], '回到俯視：天空不畫、黑地面照畫'); near(back.angle[0], 230, 1e-3, '回到俯視'); assert.deepEqual([back.final[0], back.zoom, back.fov, back.pj, back.hero], [230, was.zoom, was.fov, was.pj, true], '原廠的縮放、鏡片、投影');
+  await drag(s, 300, 200, 60, 500); await page.clock.runFor(3000); const back = await legacy(page), low = await last(page); assert.deepEqual([low.sky, low.shell], [false, true], '回到俯視：天空不畫、黑地面照畫'); assert.deepEqual(await seen(page), [false, false, false], '回到俯視：畫面上沒有天空'); near(back.angle[0], 230, 1e-3, '回到俯視'); assert.deepEqual([back.final[0], back.zoom, back.fov, back.pj, back.hero], [230, was.zoom, was.fov, was.pj, true], '原廠的縮放、鏡片、投影');
 };
 // S2 縮放照舊：抬著頭兩指張開，角色變大；原廠的縮放值照原廠的算法變，放回俯視還是那個縮放
 const pinch = async s => {
@@ -217,6 +222,8 @@ const MUTANTS = [
   ['關掉沉浸時還在接', HUNT, 'tilt.reset(); director.set(on, tick);', 'director.set(on, tick);', 'midway'],
   ['抬著頭斷界就不開（只數畫面裡的怪）', HUNT, 'reel.directing = () => directing() || tilt.on();', '', 'plain'],
   ['抬頭看不到天空', HUNT, '(drone.on() ? flyer : tilt.on() ? gazer : director)', '(drone.on() ? flyer : director)', 'plain'],
+  ['天空那一筆不見了', SKY, 'if (wet < top) strip(down ? low : full, at, wet, top);', '', 'plain'],
+  ['天空叫了畫、畫面上沒有', SKY, 'gl.bindVertexArray(net); gl.drawElements(', 'gl.drawElements(', 'plain'],
   ['抬頭時還畫黑地面', HUNT, 'solo: on => setVoid(on) });', 'solo: () => {} });', 'plain'],
   ['回到俯視後黑地面不見了', LOOK, 'if (!owned) project(LOOK.lens); solo(false); }', 'if (!owned) project(LOOK.lens); }', 'plain'],
   ['鏡片沒還', LOOK, 'if (!owned) project(LOOK.lens); solo(false); }', 'solo(false); }', 'plain'],
