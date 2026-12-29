@@ -22,6 +22,7 @@ const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text
 // levelUp never use this substitute: absence is HTTP 404 and the browser checks the received SHA256.
 const incidentalAudio = new Set([
   '/ro/client/bgm/01-title.mp3',
+  '/ro/client/bgm/tw-login_bgm.42813e54e4bff988.mp3', // the World Tree's own first song (player-tables.js)
   '/ro/client/sfx/official/ui_button_original.wav',
   VALKYRIE_BGM.src,
   CARD_ALCHEMIST_BGM.src,
@@ -191,7 +192,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     model: {character: {revision: state.rev, inventoryGeneration: state.gen}, inventory: state.inventory.map(r => ({...r, inventoryGeneration: state.gen}))}});
   const execute = c => {
     if (c.done) return;
-    c.done = true; metrics.executions[c.commandId] = (metrics.executions[c.commandId] ?? 0) + 1;
+    c.done = true;
+    // Walking up to a service spends nothing: only what buys, exchanges or changes a job counts as an execution (metrics.entryPosts has the entries).
+    if (c.action !== 'service_enter') metrics.executions[c.commandId] = (metrics.executions[c.commandId] ?? 0) + 1;
     try {
     if (c.action === 'service_enter') {
       const kind = c.body.serviceKind;
@@ -238,7 +241,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       return;
     }
     if (c.mode === 'INVENTORY_FULL') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; return; }
-    if (c.mode === 'UNKNOWN') { c.status = 'ACCEPTED'; c.reasonCode = 'ITEM_EXCHANGE_RESULT_UNKNOWN'; return; }
+    if (c.mode === 'UNKNOWN') { c.status = 'ACCEPTED'; c.reasonCode = 'RUNTIME_RESTARTED_RESULT_UNKNOWN'; return; } // a reason the page knows (command-outcome.mjs UNCERTAIN_REASONS)
     const before = {zeny: state.zeny, gen: state.gen};
     for (const l of c.body.inputs) { const r = state.inventory.find(x => x.inventoryIndex === l.inventoryIndex); r.amount -= l.quantity; }
     state.inventory = state.inventory.filter(r => r.amount > 0);
