@@ -1,7 +1,7 @@
 // 全服氣象事件（純函式）：輸入伺服器時間，輸出誰在哪裡、什麼階段、要播哪幾則。沒有 DOM、不連線、不存東西；同一毫秒每個人算出來完全一樣。
 // 時鐘、天氣、亂數全部沿用 odin-gfx-sky.mjs（gameHour、weatherAt、hash32；伺服器時間差由呼叫端用它的 serverNow()）。
 // 排法：現實每 4 小時一輪（GAME_EPOCH 起算），一輪 1 個大型＋2 個小型，從預報到解除都落在自己那一輪裡，所以同時最多就是 1＋2。
-//   種類用洗牌：大型 5 種 5 輪（20 小時）、小型 8 種 4 輪（16 小時）一定各輪到一次；那一輪排不進去的（例如雨沒停就沒有彩虹）換別種補。
+//   種類用洗牌：大型幾種就幾輪、小型兩種一輪，一袋裡一定各輪到一次；那一輪排不進去的（例如雨沒停就沒有彩虹）換別種補。
 import { GAME_DAY, GAME_EPOCH, gameDay, gameHour, hash32, weatherAt } from './odin-gfx-sky.mjs';
 import { KINDS, LINES, PLACES, SHOWS, placeName, placesOf } from './odin-weather-spots.mjs';
 
@@ -20,7 +20,7 @@ function shuffled(kinds, bag) {
   return out;
 }
 function dealt(kinds, each, cycle) {
-  const rounds = kinds.length / each, bag = Math.floor(cycle / rounds), at = i => list.slice(i * each, (i + 1) * each), list = shuffled(kinds, bag), last = shuffled(kinds, bag - 1).slice(-each);
+  const rounds = Math.ceil(kinds.length / each), bag = Math.floor(cycle / rounds), at = i => list.slice(i * each, (i + 1) * each), list = shuffled(kinds, bag), last = shuffled(kinds, bag - 1).slice(-each);
   let first = 0; while (first < rounds - 1 && at(first).some(k => last.includes(k))) first++;
   const i = mod(cycle, rounds); return at(i === 0 ? first : i === first ? 0 : i);
 }
@@ -71,7 +71,7 @@ export function cycleEvents(cycle) {
   const out = [], put = (slot, kinds) => { for (const kind of kinds) { const event = plan(cycle, slot, kind, out); if (event) { out.push(event); return kind; } } return null; };
   put(0, dealt(BIG, 1, cycle));
   const pair = dealt(SMALL, 2, cycle), turn = Math.floor(unit('spare', cycle) * SMALL.length), spare = SMALL.map((_, i) => SMALL[(i + turn) % SMALL.length]).filter(k => !pair.includes(k));
-  const first = put(1, [pair[0], ...spare]); put(2, [pair[1], ...spare.filter(k => k !== first)]);
+  const first = put(1, [pair[0], ...spare]); put(2, [...pair.slice(1), ...spare.filter(k => k !== first)]); // 小型種類是單數時，每袋最後一輪只發到一個，另一個用替補
   out.push(...showsIn(cycle, out));
   if (kept.size >= KEEP) kept.delete(kept.keys().next().value);
   kept.set(cycle, Object.freeze(out)); return kept.get(cycle);

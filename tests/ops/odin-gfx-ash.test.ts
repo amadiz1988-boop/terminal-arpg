@@ -121,9 +121,9 @@ describe('火山閃電：一秒最多一次、不連閃', () => {
 
 describe('成本與降級', () => {
   const run = (o: object) => { const gl = fakeGl(), fx = installAsh({gl, glState: state()}), n = fx.frame({...base, event: event(), now: 330000, ...o}); return {n, gl, d: fx.diagnostics(), draws: gl.calls.filter(([c]: Call) => c === 'drawArrays').map((c: Call) => c[3])}; };
-  it('最多 2 次繪製；灰柱每點讀圖 2 次、落灰不讀圖；雜訊圖 0.1 MB 內、不下載', () => {
+  it('最多 2 次繪製；灰柱每點讀圖 3 次（大團、小團、圓蓋）、落灰不讀圖；雜訊圖 0.1 MB 內、不下載', () => {
     expect(run({}).n).toBe(2); const reads = (s: string) => (s.match(/texture(Lod)?\(/g) ?? []).length;
-    expect(reads(ashModule.PLUME_FS)).toBe(2); expect(reads(ashModule.FLAKE_FS) + reads(ashModule.FLAKE_VS)).toBe(0); expect(TABLE_SIZE ** 2 * 4 * 4 / 3).toBeLessThan(0.1 * 1024 * 1024); expect(ashTable().length).toBe(TABLE_SIZE ** 2 * 4);
+    expect(reads(ashModule.PLUME_FS)).toBe(3); expect(reads(ashModule.FLAKE_FS) + reads(ashModule.FLAKE_VS)).toBe(0); expect(TABLE_SIZE ** 2 * 4 * 4 / 3).toBeLessThan(0.1 * 1024 * 1024); expect(ashTable().length).toBe(TABLE_SIZE ** 2 * 4);
   });
   it('網格與灰片逐級變少；效能模式從第三檔起', () => {
     const v = [1, 2, 3, 4].map(level => run({level}).draws); for (let i = 1; i < 4; i++) for (const k of [0, 1]) expect(v[i][k]).toBeLessThan(v[i - 1][k]);

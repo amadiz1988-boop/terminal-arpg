@@ -6,13 +6,14 @@ import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wo
 import { FUNNELS, LIGHT, funnelAt, installFunnel } from './odin-gfx-funnel.mjs';
 import { dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
 import { installSeafog } from './odin-gfx-seafog.mjs';
+import { ashAir, installAsh } from './odin-gfx-ash.mjs';
 import { eventsAt } from './odin-weather-events.mjs';
 
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
 // 事件當地該是什麼天氣（odin-gfx-sky.mjs WEATHER 的種類）＋加強哪幾項。天空奇觀要晴空，雲雪花葉全讓開
 export const LOCAL = Object.freeze({
-  tornado: ['cloudy', { wind: 1, cloud: 0.92 }], waterspout: ['cloudy', { wind: 0.9, cloud: 0.92 }], dustdevil: ['clear', { wind: 0.55 }], sandstorm: ['sand', { wind: 1 }], fog: ['cloudy', { fog: 0, wind: 0.3 }], thunder: ['storm', {}],
+  tornado: ['cloudy', { wind: 1, cloud: 0.92 }], waterspout: ['cloudy', { wind: 0.9, cloud: 0.92 }], dustdevil: ['clear', { wind: 0.55 }], sandstorm: ['sand', { wind: 1 }], fog: ['cloudy', { fog: 0, wind: 0.3 }], thunder: ['storm', {}], ashfall: ['cloudy', { fog: 0, wind: 0.3 }],
   blizzard: ['snow', { fog: 0.6, wind: 1, sunDim: 0.4 }], petals: ['sakura', { wind: 0.7 }], leaves: ['leaves', { wind: 0.8 }], ...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]])),
 });
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
@@ -57,11 +58,13 @@ export function tuned(env, e, ms, at = null) {
   const q = e && !env.indoor ? sway(e, ms) : 0; if (!(q > 0)) return env;
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
   if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); }
+  const ash = e.kind === 'ashfall' ? ashAir(shaped(e, ms, 0), ms, null, env.tod.night) : null; if (ash) target.fog = 0.4 * ash.amount; // 灰濛濛；地面蒙灰（ASH_COAT_GLSL）等真機量過再加進著色器
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
   if (q > 0.5) weather.kind = kind;
   if (kind === 'storm') { weather.wet = Math.max(weather.wet, q); weather.puddle = Math.max(weather.puddle, 0.8 * q); }
   const out = { ...env, weather, wind: gust(weather.wind, ms / 1000) }, by = (c, k) => c.map((v, i) => v * k[i]), { tod } = env;
   if (dust) { const k = dust.sun.color.map(c => c * dust.sun.dim); out.tod = { ...tod, sun: by(tod.sun, k), sky: by(tod.sky, k.map(c => mix(1, c, 0.35))) }; }
+  if (ash) out.tod = { ...tod, sun: by(tod.sun, ash.light.sun.map(c => c * ash.exposure)), sky: by(tod.sky, ash.light.sky.map(c => c * ash.exposure)), sprite: tod.sprite.map(c => c * mix(1, ash.exposure, 0.6)) };
   const w = wonderOf(e, ms, { ...env.sun, night: tod.night, cover: Math.max(0, (weather.cloud - 0.42) / 0.5) }), L = w && wonderLight(w);
   if (L) { out.skyNight = tod.night; out.sunShown = L.sunVisible; out.tod = { ...tod, sun: by(tod.sun, L.sun), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
   return out;
@@ -78,7 +81,7 @@ export function columnSeen(view, proj, [x, z], ground, height, r) {
 
 export function installWeatherArt(P) {
   const { Renderer, Sky, EffectManager, Session, Altitude, GraphicsSettings, gfx, balance } = P;
-  let on = true, wonders = null, funnel = null, wall = null, sea = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
+  let on = true, wonders = null, funnel = null, wall = null, sea = null, dust = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
   const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
@@ -86,7 +89,7 @@ export function installWeatherArt(P) {
     const env = gfx.shadowLight.env; facing = null;
     const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch);
   }
-  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); wall?.dispose(); sea?.dispose(); wonders = funnel = wall = sea = null; }; // 結束：貼圖與程式全部還給顯示卡
+  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); wall?.dispose(); sea?.dispose(); dust?.dispose(); wonders = funnel = wall = sea = dust = null; }; // 結束：貼圖與程式全部還給顯示卡
   // 這張圖現在的事件（一秒查一次；換圖馬上查）。強度每格照時刻算
   function now() {
     const map = clean(P.map()), ms = gfx.clock();
@@ -116,7 +119,7 @@ export function installWeatherArt(P) {
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
     last.draws = 0; const e = on ? now() : null; if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
-    if (e && (kind || e.kind === 'sandstorm' || e.kind === 'fog') && gfx.shadowLight.env) guard(() => {
+    if (e && (kind || ['sandstorm', 'fog', 'ashfall'].includes(e.kind)) && gfx.shadowLight.env) guard(() => {
       const ms = gfx.clock(), ground = -Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])), event = shaped(e, ms, ground), F = FUNNELS[kind], [gl, view, proj, fog] = args; if (!event) return;
       if (F && !columnSeen(view, proj, event.pos, ground, F.height, F.top * 2 + F.span * 0.7)) return;
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, n = env.tod.night, dim = env.weather.sunDim ?? 1, light = { dir: [S[0], Math.max(0.15, -S[1]), S[2]], sun: LIGHT.sun.map((c, i) => c * mix(1, [0.2, 0.26, 0.4][i], n) * mix(0.6, 1, dim)), sky: LIGHT.sky.map((c, i) => c * mix(1, [0.3, 0.36, 0.5][i], n)) };
@@ -124,17 +127,19 @@ export function installWeatherArt(P) {
       const kit = { gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL };
       // 海霧：不給深度＝走霧片（手機要留深度是額外頻寬，等真機量過再開）
       if (e.kind === 'fog') last.draws = (sea ??= installSeafog(kit)).frame({ ...o, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
+      // 火山灰：有台詞的只有艾音布羅克，附近沒有火山，只落灰；朱諾、菲音斯看得到灰柱，等那裡排事件時把 plumeOf(世界地圖那一格) 傳進 plume
+      else if (e.kind === 'ashfall') last.draws = (dust ??= installAsh(kit)).frame({ ...o, night: n, center: heroAt(), plume: null });
       else if (F) last.draws = (funnel ??= installFunnel(kit)).frame(o);
       else { const me = heroAt(); last.draws = (wall ??= installDustWall(kit)).frame({ ...o, center: me, ground: me ? -Altitude.getCellHeight(me[0], me[1]) : ground }); }
     });
     return r;
   };
-  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); wall?.lost(); sea?.lost(); });
+  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); wall?.lost(); sea?.lost(); dust?.lost(); });
   return {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
     stop() { on = false; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
-    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null }),
+    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, ash: dust?.diagnostics() ?? null }),
   };
 }

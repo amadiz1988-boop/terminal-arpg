@@ -1,6 +1,6 @@
 // G8L-211 氣象五：火山灰（只有畫面，不碰數值）。樣貌照 docs/WEATHER_REFERENCE_RESEARCH.md 第 6 節：深灰色、花椰菜狀翻滾的灰柱，頂端被風拉成一側的灰雲；灰像灰色的雪慢慢落；
 // 天色變暗、太陽暗紅；朝上的面慢慢蒙灰，事後褪去；灰柱裡偶爾一道悶在裡面的火山閃電。
-// 做法：灰柱＝一條彎管網格（一次繪製，背對鏡頭的格子在頂點階段就丟掉，每點讀 2 次捲動的雜訊圖：柱身、頂端圓蓋）；落灰＝一次繪製，位置全由編號與時間算出來，不讀圖。共最多 2 次。
+// 做法：灰柱＝一條彎管網格（一次繪製，背對鏡頭的格子在頂點階段就丟掉，每點讀 3 次捲動的雜訊圖：大團、小團、頂端圓蓋）；落灰＝一次繪製，位置全由編號與時間算出來，不讀圖。共最多 2 次。
 //   天色、太陽、蒙灰是一組數字（ashAir）＋一小段著色器（ASH_COAT_GLSL），由舞台混進原本的著色，不另外多畫。
 // 任何時間點進場：樣子＝f(事件, 現在時刻)，沒有累積狀態。座標：x、z 是 Legacy 世界座標（格），高度一律「往上為正」。
 import { HEAD, NL, bakeTable, clamp, eyeOf, fract, kit, mix, outOfSight, progressOf, puff, smooth, tierOf, turns, unit2, value } from './odin-gfx-weather-kit.mjs';
@@ -56,16 +56,16 @@ export function ashFlash(now) {
   return { id: i, power: smooth(0, 0.22, k) * (1 - smooth(0.25, 1, k)) * mix(0.6, 1, dice(i, 3)), s: mix(0.14, 0.36, dice(i, 4)), side: mix(-0.5, 0.5, dice(i, 5)), seed: dice(i, 6) * 50 };
 }
 let table = null;
-export const ashTable = () => (table ??= bakeTable(TABLE_SIZE, (x, y) => 0.62 * puff(x, y, 5, 3) + 0.3 * puff(x, y, 11, 17) + 0.13 * puff(x, y, 23, 31), (x, y) => value(x, y, 6, 61), 3.2)); // 一球一球、球間有縫＝花椰菜
+export const ashTable = () => (table ??= bakeTable(TABLE_SIZE, (x, y) => 0.62 * puff(x, y, 4, 3, 0.16) + 0.26 * puff(x, y, 9, 17, 0.2) + 0.1 * puff(x, y, 21, 31, 0.25) + 0.12 * value(x, y, 5, 47), (x, y) => 0.65 * value(x, y, 4, 61) + 0.35 * value(x, y, 13, 67), 3.2)); // 一球一球的煙：大小混著、縫是糊的（縫太利就像石頭）
 
 // 灰柱：彎管。uO (底 x, 高, z, 縮放)、uW (風 x, z, 高, 拉長)、uS (升到, 散到, 濃淡, 翻滾)、uM (cols, rows, 1＝從尾端畫起)
 export const PLUME_VS = [
   HEAD, 'uniform mat4 uMV; uniform mat4 uP; uniform vec3 uE; uniform sampler2D uN; uniform vec4 uO; uniform vec4 uW; uniform vec4 uS; uniform ivec3 uM; out vec3 vW; out vec3 vN; out vec3 vT; out vec3 vS; out vec3 vC; out vec2 vF;',
   'vec3 path(float s) { float a = min(s / 0.6, 1.0), b = max(s - 0.26, 0.0) / 0.74; return vec3(uW.w * (0.05 * s + pow(b, 1.55)), uW.z * (1.0 - pow(1.0 - a, 1.9)) * (1.0 - 0.1 * b), 0.0); } // (順風, 往上, 側) ',
-  'vec2 wide(float s) { float b = smoothstep(0.3, 0.75, s); return uW.z * vec2(mix(0.045 + 0.3 * s, 0.3, b), mix(0.045 + 0.3 * s, 0.15, b)); } // (側向, 厚度)：上面攤成扁的一片',
+  'vec2 wide(float s) { float b = smoothstep(0.3, 0.75, s); return uW.z * vec2(mix(0.04 + 0.42 * s, 0.34, b), mix(0.04 + 0.42 * s, 0.2, b)) + uW.z * 0.075 * exp(-s * 26.0); } // (側向, 厚度)：上面攤成扁的一片；接地處往外攤一圈塵',
   'vec3 skin(float r, float a) { // 沿管第 r 成、繞第 a 弧度那一點：圓管＋兩層翻滾的起伏（隨時間往上捲）；頂端收成圓頭',
   '  float s = uS.x * r, x = a / 6.2831853, v = 5.0 * log(1.0 + 5.0 * s), cap = max(0.02, sqrt(clamp(1.0 - pow(max(r - 0.8, 0.0) / 0.2, 2.0), 0.0, 1.0)));',
-  '  vec3 t = normalize(path(s + 0.01) - path(s - 0.01)); vec2 w = wide(s) * cap * (0.68 + 0.4 * textureLod(uN, vec2(x * 2.0, v * 0.42 - uS.w), 0.0).r + 0.34 * textureLod(uN, vec2(x, v * 0.19 - uS.w * 0.5), 1.0).r);',
+  '  vec3 t = normalize(path(s + 0.01) - path(s - 0.01)); vec2 w = wide(s) * cap * (0.7 + 0.2 * textureLod(uN, vec2(x * 2.0, v * 0.42 - uS.w), 2.0).r + 0.5 * textureLod(uN, vec2(x, v * 0.19 - uS.w), 2.0).r);',
   '  return path(s) + vec3(-t.y, t.x, 0.0) * cos(a) * w.y + vec3(0.0, 0.0, 1.0) * sin(a) * w.x;',
   '}',
   'vec3 world(vec3 p) { return vec3(uW.x * p.x - uW.y * p.z, p.y, uW.y * p.x + uW.x * p.z); }',
@@ -82,15 +82,17 @@ export const PLUME_FS = [
   HEAD, 'uniform sampler2D uN; uniform vec3 uE; uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSky; uniform vec4 uO; uniform vec4 uW; uniform vec4 uS; uniform vec4 uH; uniform vec4 uF; uniform float uG; in vec3 vW; in vec3 vN; in vec3 vT; in vec3 vS; in vec3 vC; in vec2 vF; out vec4 o; // vF 沒有起伏的圓管（朝鏡頭幾成, 左右哪裡）； vC 頂端圓蓋上的平面座標與第幾成；uH 空氣 (顏色, 幾成)、uF 閃電 (位置, 左右, 亮度, 編號)、uG 夜裡底部的微紅',
   'float zig(float x) { return abs(fract(x) - 0.5) * 2.0 - 0.5; }',
   'void main() {',
-  '  vec4 n = texture(uN, vec2(vS.x * 4.0, vS.y * 0.84 - uS.w * 2.0)); n = mix(n, texture(uN, vC.xy * 0.62 + vec2(0.3, uS.w)), smoothstep(0.8, 0.92, vC.z)); vec3 V = normalize(uE - vW), N0 = normalize(vN), T = normalize(vT), A = normalize(cross(T, N0)); vec2 g = (n.gb - 0.5) * 2.0;',
-  '  vec3 N = normalize(N0 - 0.95 * (A * g.x + T * g.y)); float f = dot(N0, V) + 1.3 * smoothstep(-0.08, 0.26, vF.x), s = vS.z, up = (vW.y - uO.y) / (uO.w * uW.z), thin = smoothstep(0.5, 1.0, s), lit = clamp(dot(N, uL) * 0.62 + 0.38, 0.0, 1.0);',
-  '  float k = uS.z * clamp((s - 1.6 * uS.y) / 0.6 + 1.0, 0.0, 1.0), a = min(1.0, k * 2.2) * smoothstep(0.02, mix(0.4, 0.8, thin), f + 0.5 * (n.r - 0.45)) * smoothstep(0.92 - 1.25 * k, 1.2 - 1.2 * k, 0.4 * n.r + 0.6 * n.a + 0.18 * min(f, 1.0)) * (1.0 - smoothstep(0.6, 1.0, s + 0.22 * (0.5 - n.r)) * 0.97); if (a < 0.004) discard; // 停止噴發：由下往上、從薄的地方先散開',
-  '  vec3 c = mix(vec3(0.2, 0.185, 0.18), vec3(0.5, 0.475, 0.455), clamp(0.12 + 0.55 * up + 0.35 * n.a - 0.1, 0.0, 1.0)); // 底部最黑，越高混進越多空氣越灰',
-  '  c *= (uSky * mix(0.55, 1.05, 0.5 + 0.5 * N.y) + uSun * 1.25 * lit * lit) * mix(0.34, 1.12, smoothstep(0.08, 0.75, n.r)); // 球縫暗、鼓起處亮',
+  '  vec4 L = texture(uN, vec2(vS.x * 2.0, vS.y * 0.42 - uS.w)), n = texture(uN, vec2(vS.x * 5.0 + 0.09 * L.a, vS.y * 1.05 - uS.w * 2.0 + 0.07 * L.r)); float s = vS.z, grain = 0.2 + 0.5 * smoothstep(0.35, 0.7, L.a) * (1.0 - 0.6 * s); // L 大團、n 小團：小團跑得比大團快又被它推歪，所以一直在變形；哪裡碎、哪裡整團由 L.a 決定，越高越整團',
+  '  n = mix(L, n, grain); vec4 C = texture(uN, vC.xy * 0.5 + vec2(0.3, uS.w)); n = mix(n, C, smoothstep(0.8, 0.92, vC.z)); vec3 V = normalize(uE - vW), N0 = normalize(vN), T = normalize(vT), A = normalize(cross(T, N0)); vec2 g = (n.gb - 0.5) * 2.0;',
+  '  vec3 N = normalize(N0 - 0.62 * (A * g.x + T * g.y)); float up = (vW.y - uO.y) / (uO.w * uW.z), low = exp(-up * 16.0), thin = smoothstep(0.35, 0.8, s), lit = clamp(dot(N, uL) * 0.55 + 0.45, 0.0, 1.0), bend = 0.45 * smoothstep(0.16, 0.34, s) * (1.0 - smoothstep(0.5, 0.8, s)), f = mix(min(vF.x + bend, dot(N0, V) * (1.0 + 2.0 * bend) + 0.3 * (1.0 - bend)), dot(N0, V), smoothstep(0.86, 0.98, vC.z)); // 彎過去那一段是從底下看上去，不是邊緣',
+  '  float rag = 0.62 * (n.r - 0.5) + 0.5 * (n.a - 0.5), soft = smoothstep(0.06, mix(0.6, 1.15, max(thin, low)), f + rag * (1.0 - 0.6 * smoothstep(0.4, 0.9, f))); // 邊緣：越靠外越透，被大小團咬成碎煙，不留輪廓線',
+  '  float k = uS.z * clamp((s - 1.6 * uS.y) / 0.6 + 1.0, 0.0, 1.0), a = min(1.0, k * 2.2) * soft * smoothstep(0.92 - 1.25 * k, 1.2 - 1.2 * k, 0.4 * n.r + 0.6 * n.a + 0.18 * min(f, 1.0)) * (1.0 - smoothstep(0.6, 1.0, s + 0.22 * (0.5 - n.r)) * 0.97); if (a < 0.004) discard; // 停止噴發：由下往上、從薄的地方先散開',
+  '  vec3 c = mix(vec3(0.2, 0.185, 0.18), vec3(0.5, 0.475, 0.455), clamp(0.12 + 0.55 * up + 0.35 * n.a - 0.1 + 0.3 * (1.0 - soft) + 0.5 * low, 0.0, 1.0)); // 底部最黑，越高、越薄混進越多空氣越灰；接地是揚起來的塵',
+  '  c *= (uSky * mix(0.6, 1.05, 0.5 + 0.5 * N.y) + uSun * 1.15 * lit * lit) * mix(0.58, 1.1, smoothstep(0.1, 0.8, n.r * 0.6 + L.r * 0.4)); // 縫只是暗一點',
   '  c += vec3(1.0, 0.24, 0.07) * uG * exp(-up * 13.0) * (0.3 + 0.7 * n.r);',
   '  if (uF.z > 0.0) { float x = vF.y, y = (s - uF.x) / 0.17, line = uF.y + 0.3 * zig(y * 1.7 + uF.w) + 0.14 * zig(y * 4.3 + uF.w * 1.7) + 0.05 * zig(y * 11.0), d = abs(x - line), e = 1.0 - smoothstep(0.55, 1.0, abs(y));',
   '    c += uF.z * (vec3(0.62, 0.56, 0.95) * 0.42 * exp(-(x - uF.y) * (x - uF.y) * 3.0 - y * y * 0.9) * (0.35 + 0.9 * (1.0 - n.r)) + vec3(0.92, 0.86, 1.0) * 1.1 * e * exp(-d * d * 1100.0) * (1.0 - 0.6 * n.r)); } // 光從裡面透出來：縫亮、鼓起處擋住',
-  '  c = mix(c, uH.rgb, clamp(uH.a * (0.75 - 0.35 * up), 0.0, 1.0)); a *= smoothstep(0.0, 0.07, up); o = vec4(c * a, a); // 遠方：蒙一層空氣，底部沒進地平線的霾裡，不畫山',
+  '  c = mix(c, uH.rgb, clamp(uH.a * (0.75 - 0.35 * up), 0.0, 1.0)); a *= smoothstep(0.0, 0.05, up) * (1.0 - 0.45 * low); o = vec4(c * a, a); // 遠方：蒙一層空氣，底部沒進地平線的霾裡，不畫山',
   '}',
 ].join(NL);
 // 落灰：每片 6 個頂點，全部由編號算。uB (方框中心 x, 高, z, 地面)、uAsh (風 x, z, 時鐘 0～1, 畫面高的一半×投影)

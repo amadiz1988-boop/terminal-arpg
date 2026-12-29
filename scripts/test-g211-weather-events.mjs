@@ -129,7 +129,7 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
   assert.ok(!ids(p.announce - 1).includes(e.id) && ids(p.announce).includes(e.id) && ids(p.clear - 1, e.map).includes(e.id) && !ids(p.clear).includes(e.id) && !ids(p.peak, 'g8l_hub').length);
   const m = marks.marksAt(p.peak, e.map).find(x => x.id === e.id), went = []; assert.ok(m.pulse && m.color.startsWith('#') && m.label.includes(e.name)); assert.deepEqual(marks.markPoint({ x: 49.5, y: 24.5 }, { width: 100, height: 100 }), { left: 0.5, top: 0.75 });
   assert.equal(marks.pressMark(m, p.peak), false); assert.equal(marks.pressMark(m, p.peak, to => went.push(to)), true); assert.equal(marks.pressMark(m, p.clear, to => went.push(to)), false); assert.deepEqual(went, [{ map: e.map, x: e.view.x, y: e.view.y }]);
-  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
+  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['fireflies', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
   assert.equal(spots.shownText('姜餅城一帶'), '薑餅城一帶'); // 畫面上的城名照遊戲
   for (const kind of Object.keys(spots.KINDS)) assert.match(marks.markIcon(kind), /<path d="M[^"]+"/, kind);
 });

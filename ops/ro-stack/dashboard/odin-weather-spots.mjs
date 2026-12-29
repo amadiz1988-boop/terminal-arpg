@@ -36,7 +36,7 @@ export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）
 export const shownText = text => text.replaceAll('姜餅城', '薑餅城');
 
-// unseen：還沒有畫面、說明原因；有這一欄的不排、不播，免得播了沒東西看。畫面做好就拿掉（小型的總數要保持偶數：一輪發兩個）。
+// unseen：還沒有畫面、說明原因；有這一欄的不排、不播，免得播了沒東西看。畫面做好就拿掉。
 // 現象。size：big 大型災害、small 小型現象；grade：blue 提醒、yellow 注意、orange 警戒、red 警告、wonder 奇觀；radius 幾格；
 // hours：[從, 到] 遊戲時刻，高峰前 10 分鐘到高峰結束都要在裡面（超過 24＝隔天凌晨；深夜 19:20～04:40，odin-gfx-sky.mjs SUN_CLOCK）；
 // after 'rain'：那張圖的雨剛停才排；likes：優先挑這種天氣的時刻，挑不到就不管
@@ -47,7 +47,7 @@ export const KINDS = Object.freeze({
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
   tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
-  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '沒有火山灰的畫面' },
+  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60 },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
   noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '夜光海還沒接上（g211-sea-weather）' },
