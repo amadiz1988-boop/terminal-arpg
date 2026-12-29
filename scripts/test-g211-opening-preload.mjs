@@ -739,7 +739,7 @@ void test('真頁面：彩虹橋——影片在播時 C-1 的 3 秒期限不收�
 void test('變異 capCutsFilm（3 秒期限照收在播的影片）必須紅', { timeout: 240000 }, () =>
   assert.rejects(() => notCut(swap(APP, 'setTimeout(() => { if (!filmPlaying()) releaseWorldMapTravelBlock(); }, 3000);', 'setTimeout(releaseWorldMapTravelBlock, 3000);')), red('capCutsFilm')));
 void test('變異 filmPlayingNever（判不出影片在播）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => notCut(swap(APP, "return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';", 'return false;')), red('filmPlayingNever')));
+  assert.rejects(() => notCut(swap(APP, "return !film.classList.contains('hidden') && ['playing', 'loading'].includes(film.dataset.presentation);", 'return false;')), red('filmPlayingNever')));
 // R5：抵達不收「等地圖的影片」（眼開著）；眼關著照舊收片、放鎖。
 const arrivalRule = async app => {
   const { interest, ...held } = await bridge(app, { playing: true, arrive: true });
