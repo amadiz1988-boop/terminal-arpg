@@ -535,6 +535,7 @@ const browserFiles = [
   "odin-undersea-life.mjs",
   "odin-undersea.mjs",
   "odin-unseen.mjs",
+  "odin-wade.mjs",
   "odin-water-pack.mjs",
   "odin-water.mjs",
   "opening-preload.mjs",

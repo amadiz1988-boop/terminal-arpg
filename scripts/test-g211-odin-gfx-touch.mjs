@@ -237,6 +237,7 @@ void test('地面種類: 只認得沙和雪（照貼圖名，英文大小寫、�
 void test('海邊的淺灘：格子只寫「可以走」，地面低於水位就算踩在水裡（夜光海樣片：在水裡走，腳邊冒出乾沙的塵）；水面以上、沒有水的圖照舊', () => {
   const Altitude = { TYPE: { WALKABLE: 2, WATER: 4 }, getCellType: x => (x === 9 ? 6 : 2), getCellHeight: x => 0.5 - x }, water = { vertCount: 6, level: 1 }, at = (x, w = water) => wading(Altitude, w, x, 3.5); // 地面往外海一格低一格，水位在 −1
   assert.deepEqual([at(1), at(2.5), at(9.5)], [false, true, true]); assert.deepEqual([at(2.5, { vertCount: 0, level: 1 }), at(2.5, null), at(9.5, null)], [false, false, true]);
+  const surf = { ...water, waveHeight: 0.4 }; assert.deepEqual([at(1.5), at(1.5, surf), at(1, surf)], [false, true, false], '浪一直蓋過的濕沙也不揚塵，再高就是乾的');
 });
 
 // ---- 畫的那一半：假 gl 數指令

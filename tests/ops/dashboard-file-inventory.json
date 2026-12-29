@@ -3169,6 +3169,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-wade.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-nature-body.mjs",
     "kind": "前端需要"
   },

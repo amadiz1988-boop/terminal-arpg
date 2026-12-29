@@ -14,8 +14,18 @@ export function codeTexture(vertices, infos) {
   infos.forEach((info, b) => { for (let v = info.keptFrom, end = v + info.kept; v < end; v++) { const k = Math.round(vertices[v * 9 + 8] * 255); if (k < 255) info.thin = true; vertices[v * 9 + 8] = (b + 1) * 256 + k; } });
 }
 
-// 著色器（gen-odin-rbl-bundle.mjs 換進 Models.vs／Models.fs）
-export const STACK_VS = 'vG8lTex = vec2(0.0); vAlpha = aAlpha; if (aAlpha >= 256.0) { float g8lBatch = floor(aAlpha / 256.0), g8lA = aAlpha - g8lBatch * 256.0; vAlpha = g8lA > 254.5 ? 1.0 : g8lA / 255.0; vG8lTex = texelFetch(uG8lTable, ivec2(int(g8lBatch) - 1, 0), 0).rg * 255.0; }';
+// 小東西（odin-map-chunks.mjs smallThings）的頂點：不透明的那個 255 換成「頂端中心離這一點多遠」——整數是左右、前後（各 16 級、一級 0.2 格），小數是往上幾格（一級 1/4 格；1/64～32/64，0＝不是小東西）。
+// 第幾張貼圖不超過 1023 時 float32 放得下、沒有誤差。合併頂點之後才換，合併的結果（光影包照它查）不變；半透明的不換，照原廠一點一點淡
+export function codeSmall(vertices, index, small) {
+  const q = d => Math.min(15, Math.max(0, Math.round(d * 5 + 7.5)));
+  for (const [from, to, x, y, z] of small) for (let v = from; v < to; v++) { const o = index[v] * 9; if (vertices[o + 8] % 256 === 255) vertices[o + 8] += q(x - vertices[o]) * 16 + q(z - vertices[o + 2]) - 255 + (1 + Math.min(31, Math.round((vertices[o + 1] - y) * 4))) / 64; }
+}
+// 整個小東西淡幾成（0.02～0.47，加在「第幾層」後面傳；一個東西的每個角都一樣）：頂端在畫面上蓋到主角身上幾格高——蓋不到 1.1 格（腰以下）就不淡，1.5 格以上照原廠淡；偏旁邊多遠、是不是在主角前面照原廠（Renderer/Effects/Shaders/GLSL/OccluderFade.glsl）。0.8＝頂端的後緣比中心再多蓋一點
+export const WHOLE_VS = 'uniform vec3 uOccluderFadeEye; uniform vec3 uOccluderFadeFocus; uniform float uOccluderFadeRadius; float g8lWhole(vec3 top) { vec3 axis = uOccluderFadeFocus - uOccluderFadeEye, rel = top - uOccluderFadeFocus; float len = length(axis), r = max(uOccluderFadeRadius, 3.5); if (len < 0.01) return 0.02; axis /= len; vec3 up = vec3(0.0, -1.0, 0.0) + axis * axis.y, level = vec3(axis.x, 0.0, axis.z); float tall = max(length(up), 0.1), high = dot(rel, up) / (tall * tall), side = length(rel - axis * dot(rel, axis) - up * high), along = dot(rel, normalize(mix(axis, level / max(length(level), 0.01), smoothstep(0.3, 0.6, length(level))))); return 0.02 + 0.45 * smoothstep(1.1, 1.5, high + 0.8 * abs(axis.y) / tall) * (1.0 - smoothstep(r * 0.5, r, side)) * (1.0 - smoothstep(-0.5, 0.0, along)); }';
+export const WHOLE_FS = 'float g8lOwn = -1.0; void g8lSmall(float y) { y -= floor(y + 0.5); g8lOwn = y > 0.01 ? clamp((y - 0.02) / 0.45, 0.0, 1.0) : -1.0; }';
+
+// 著色器（gen-odin-rbl-bundle.mjs 換進 Models.vs／Models.fs）。vG8lTex：第幾疊、第幾層（小數＝小東西淡幾成，不到 0.5）
+export const STACK_VS = 'vG8lTex = vec2(0.0); vAlpha = aAlpha; if (aAlpha >= 256.0) { float g8lBatch = floor(aAlpha / 256.0), g8lA = aAlpha - g8lBatch * 256.0, g8lF = fract(g8lA); vAlpha = g8lF > 0.0 || g8lA > 254.5 ? 1.0 : g8lA / 255.0; vG8lTex = texelFetch(uG8lTable, ivec2(int(g8lBatch) - 1, 0), 0).rg * 255.0; if (g8lF > 0.0) vG8lTex.y += g8lWhole(aPosition + vec3(floor(g8lA / 16.0) * 0.2 - 1.5, 0.25 - g8lF * 16.0, mod(floor(g8lA), 16.0) * 0.2 - 1.5)); }';
 // 不用 flat 傳：iPhone 的顯示層碰到 flat 會把整份編號重排一次（WebKit bug 246335）。三個角的值一樣，內插完四捨五入就是原值
 const branch = (a, b) => (b - a === 1 ? (a === 0 ? 'return texture(uDiffuse, uv);' : `return texture(uG8lStack[${a - 1}], p);`) : `if (s < ${(a + b) >> 1}) { ${branch(a, (a + b) >> 1)} } ${branch((a + b) >> 1, b)}`);
 export const STACK_FS = `in vec2 vG8lTex; uniform lowp sampler2DArray uG8lStack[${STACK.most}]; vec4 g8lTexture(vec2 uv) { int s = int(vG8lTex.x + 0.5) % ${STACK.soft}; vec3 p = vec3(uv, floor(vG8lTex.y + 0.5)); ${branch(0, STACK.most + 1)} }`;
