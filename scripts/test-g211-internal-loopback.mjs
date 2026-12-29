@@ -125,12 +125,12 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
     assetVersions: { scan: async () => { calls.push(['assets']); } },
     rolloutGate: { reload: async () => { calls.push(['policy']); return { revision: 5 }; } },
     weatherForce: { refresh: () => calls.push(['weather']) },
-    npcChat: { reload: async () => { calls.push(['chat']); return 'on'; } }, npcLore: { refresh: async () => { calls.push(['lore']); } },
+    npcChat: { reload: async () => { calls.push(['chat']); return 'on'; } }, npcStory: { reload: async () => { calls.push(['story']); return { enabled: false }; } }, npcLore: { refresh: async () => { calls.push(['lore']); } },
   });
   assert.equal(reply.status, 200);
   assert.equal(reply.body.stateSse.odinEyeMaintenance, true);
   assert.deepEqual(applied.map((s) => s.odinEyeMaintenance), [true], 'the broker takes the new settings once');
-  assert.equal(calls.filter(([k]) => k === 'weather').length, 1, 'the weather switch follows the reload'); assert.deepEqual(calls.filter(([k]) => k !== 'weather'), [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['lore']]);
+  assert.equal(calls.filter(([k]) => k === 'weather').length, 1, 'the weather switch follows the reload'); assert.deepEqual(calls.filter(([k]) => k !== 'weather'), [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['story'], ['lore']]);
   assert.equal((await stateSseRollout.settings()).odinEyeMaintenance, true, 'kept after the reload');
 });
 

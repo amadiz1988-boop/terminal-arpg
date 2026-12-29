@@ -240,9 +240,11 @@
   {"id":"F184","domain":"Web 內部","name":"中繼監聽重試綁定（net-fixes：Dashboard 直聽 WireGuard 位址取代 portproxy）","mechanism":"位址未就緒或被佔用時每 5 秒重試 listen；0 SQL、不讀 API／DB、關機中不重試","owner":"保留；位址設定在 stack.config.psd1 WebRelayListen"},
   {"id":"F185","domain":"Web→Native","name":"觀看頁面前景／背景轉告（VIEW，0 SQL）","mechanism":"瀏覽器既有的 POST /api/web-presence（切換時各一次）改變 viewer.hidden 時，伺服器在既有 hub 連線寫一行 VIEW <cid> <token> <0|1>；Native 核對節點與擁有者 token 後記住，怪物成群離開前景 30 秒後停生。重新 SUB 時若頁面仍在背景就隨 SUB 再帶一次。眼睛半開／全開（12/23）走同一個 presence 的 eye 欄位（串流網址帶 eye=half），伺服器同一條連線寫 EYE <cid> <token> <0|1>，半開等同關眼；無新瀏覽器訊息種類、無計時器、無 DB","owner":"G8L-211 怪物成群；N=1000 估算：只在切換前景／背景時一行（約 60 bytes），每人每分鐘切一次來回＝33 行/秒；半開／全開同量級"},
   {"id":"F186","domain":"聊天/社交","name":"和世界樹的 NPC 聊天（文字、錄音）","mechanism":"POST /api/social/npc 受理回 202，伺服器問外部 AI，結果用既有 social 推送帶回（同一個 commandId）；不是遊戲指令、不進 Native、0 SQL","owner":"npc-chat.mjs；例外：不進指令表，因為它不改任何遊戲狀態"},
-  {"id":"F187","domain":"世界","name":"天氣推人（自然力）","mechanism":"排程推送：氣象開始時網頁伺服器送遊戲伺服器一次，結束由訊息裡的時刻決定；0 輪詢","owner":"G8L-211 自然力；總開關預設關"}
+  {"id":"F187","domain":"世界","name":"天氣推人（自然力）","mechanism":"排程推送：氣象開始時網頁伺服器送遊戲伺服器一次，結束由訊息裡的時刻決定；0 輪詢","owner":"G8L-211 自然力；總開關預設關"},
+  {"id":"F188","domain":"聊天/社交","name":"NPC 劇情（選項對話、線索、手札、頭上記號）","mechanism":"POST /api/story 受理回 202，由記憶體裡的進度和文本算出結果，用既有 social 推送的 story 欄位帶回（同一個 commandId）；記號只在 look（進地圖、換地圖、重連各一次）給整份，之後只推有變的。不是遊戲指令、不進 Native、0 輪詢、0 計時重讀","owner":"npc-story.mjs；總開關預設關。N=1000 估算（200 人逛城、每 6 秒點一次＝33 指令/秒）：SQL 每人上線後第一次用到讀 1 次，之後只有新線索當下寫 1 次、第一次問到的題寫 1 次（資料庫忙時自動併成一句），最多約每秒 20 次小寫入；流量約 17～33 KB/秒（一般回覆 0.5～1 KB，普隆德拉整份名單約 5 KB）；劇情最多同時佔 4 條資料庫連線；登入、重連不多查；重連後 look 走記憶體 0 SQL"}
  ],
  "entries": [
+  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/story","flow":"F188","note":"G8L-211 NPC 劇情：玩家按一下才發一次，202 後結果由 social 推送的 story 帶回；0 遊戲指令／問舊的 0 SQL"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"POST /api/social/npc","flow":"F186","note":"G8L-211 和 NPC 聊天：玩家送一句才發一次，202 後結果由 social 推送帶回；0 遊戲指令／0 SQL"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/social/npc","flow":"F186","note":"G8L-211 和 NPC 聊天：玩家送一句才發一次，202 後結果由 social 推送帶回；0 遊戲指令／0 SQL"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"api('/api/social/npc'","flow":"F186","note":"G8L-211 和 NPC 聊天：玩家送一句才發一次，202 後結果由 social 推送帶回；0 遊戲指令／0 SQL"},
@@ -1394,6 +1396,7 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"CANCELLED","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"FAILED","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"GACHA","flow":"F093"},
+  {"kind":"server-timer","file":"ops/ro-stack/story-text.mjs","key":"return { due: () => performance.now() - since > ms, rest: async () => { await new Promise(next => { setImmediate(next); }); since = performance.now(); } };","flow":"F188","sql":0,"needsViewer":false,"note":"讀劇情文本時每 4 毫秒讓一次；只在開機和重讀設定時跑"},
   {"kind":"server-timer","file":"ops/ro-stack/weather-force.mjs","key":"alias::export function createWeatherForce({ on, send, now = Date.now, events = eventsAt, setTimer = setTimeout, clearTimer = clearTimeout }) {","flow":"F187","sql":0,"needsViewer":false,"note":"G8L-211 自然力：睡到下一場天氣開始才醒，一場送遊戲伺服器一次；總開關關著不排鐘、不讀 API、不寫 DB"},
   {"kind":"server-timer","file":"ops/ro-stack/weather-force.mjs","key":"timer = setTimer(wake, Math.max(20, Math.min(ms + HORIZON, ...all.map(([at]) => at).filter(at => at > ms)) - ms)); timer?.unref?.();","flow":"F187","sql":0,"needsViewer":false,"note":"G8L-211 自然力：睡到下一場天氣開始才醒，一場送遊戲伺服器一次；總開關關著不排鐘、不讀 API、不寫 DB"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"FORCE","flow":"F187","note":"G8L-211 自然力：伺服器回一行 FORCE 表示收得下推人的天氣；每條連線一次"},
