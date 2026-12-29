@@ -157,6 +157,12 @@ test('素材：每個檔兩種（手機、電腦）各自的內容碼；背景�
   assert.deepEqual(Object.keys(seaMaps()), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps().alberta), ['level', 'depthK', 'surf', 'boat']); assert.ok(SEAS.alberta.boat.test('BG\\al-ship1.bmp')); assert.ok(!SEAS.alberta.boat.test('al-shipyard.bmp'));
 });
 
+test('地形是別名的圖（依斯魯得四個分流、競技場）和本尊用同一包：和素材清單的別名表逐張對，不多不少', async () => {
+  const { RECORD_PATH, payloadOf } = await import('./lib/odin-rbl-assets.mjs'), { mapAlias } = JSON.parse(payloadOf(JSON.parse(readFileSync(RECORD_PATH, 'utf8'))).scope), base = m => mapAlias[`${m}.gnd`]?.slice(0, -4) ?? m;
+  const twins = Object.keys(mapAlias).filter(f => f.endsWith('.gnd')).map(f => f.slice(0, -4)).filter(m => base(m) !== m && Object.hasOwn(SEAS, base(m))); assert.equal(twins.length, 20); for (const m of twins) assert.equal(SEAS[m], SEAS[base(m)], m);
+  assert.deepEqual(Object.keys(SEAS).filter(m => base(m) !== m).toSorted(), twins.toSorted(), '沒有多寫不是別名的');
+});
+
 test('進場前先下載：有海的圖列海面的三個檔、不列原廠的水面；不收壓縮圖的裝置列另一份；退回原廠、畫面增強關著、別的圖照舊', async () => {
   const files = [['data/m.rsw', 2], ['data/texture/%C2%BF%C3%B6/water000.jpg', 5], ['data/texture/a.bmp', 7]], fetch = async () => Response.json({ schema: 'odin-rbl-prefetch/2', files }), old = ['m.rsw', 'a.bmp', 'water-v0.bin'], phone = { getExtension: () => ({}) }, base = { enabled: () => true, able: limit => limit(phone) > 0 };
   const list = async (map, o) => (await openingPreloadList({ map, lobby: null, services: null, bake: null, tex: async () => [], water: async left => (left.some(([f]) => f.includes('/water0')) ? [{ url: '/water-v0.bin', bytes: 9 }] : null), fetch, sea: name => seaMedia(name, { ...base, ...o }) })).map(i => i.url.split('/').pop());

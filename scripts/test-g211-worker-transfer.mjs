@@ -165,6 +165,15 @@ void test('最外圈全黑的地磚不鋪：從邊往內、前面都沒鋪才算
   await rules(body); for (const [from, to] of [['c && bare &&', 'c &&'], ['d < 4', 'd < 1'], ['&& !c[0] ', ''], ['cell.tile_up = cell', 'cell'], ['if (x) surfaces', 'if (false) surfaces'], ['if (y) surfaces', 'if (false) surfaces']]) { assert.equal(body.split(from).length, 2, from); await assert.rejects(rules(body.replace(from, to)), assert.AssertionError, from); }
 });
 
+// 使用者 12/30：不要兩種水。hu_fild04 等 4 張的水面整片埋在地底下，一點都看不到，原廠照樣鋪、照樣抓一套水圖
+test('水面整片埋在地底下的圖不鋪水、地面一個數都不變；有一個角低於水位就和原廠一樣鋪（附變異）', async () => {
+  const fill = (await filler())(GROUND), W = 9, H = 7, ground = (GND, corner) => { const g = synthGround(GND, W, H); g.surfaces.forEach((s, i) => { s.height = [2.2, 2.4, 2.6, 2.8]; if (s.tile_up < 0) s.tile_up = 1; if (i === 31) s.height[corner?.[0] ?? 0] = corner?.[1] ?? 3; }); return g; }; // 水位 3、浪高 1：每一格都在水位和浪高之間
+  const rules = async loads => { const url = dataUrl(`${loads}\n// ${seq++}`), [Vendor, Ours] = await Promise.all([groundClass(GROUND, url), groundClass(fill, url)]), vendor = ground(Vendor).compile(3, 1), got = ground(Ours).compile(3, 1); assert.equal(vendor.waterVertCount, W * H * 6, '原廠照鋪');
+    assert.deepEqual([got.waterVertCount, got.waterMesh.length, got.waterMesh instanceof Float32Array], [0, 0, true]); (await import(url)).clientCut(vendor.mesh); assert.ok(bytes(got.mesh).equals(bytes(vendor.mesh)));
+    for (const k of [0, 1, 2, 3]) { const a = ground(Vendor, [k, 3.1]).compile(3, 1), b = ground(Ours, [k, 3.1]).compile(3, 1); assert.ok(bytes(b.waterMesh).equals(bytes(a.waterMesh)), `第 ${k} 個角`); assert.equal(b.waterVertCount, W * H * 6); } };
+  await rules(LOADS); for (const [from, to] of [['deep ||= Math.max(...h) > WATER_LEVEL', 'deep = true'], ['Math.max(...h) > WATER_LEVEL', 'h[0] > WATER_LEVEL'], ['> WATER_LEVEL; }', '>= WATER_LEVEL; }']]) await assert.rejects(rules(swap(LOADS, from, to)), assert.AssertionError, from);
+});
+
 // 中控 12/30：斐揚南邊近處的水和圖外的水中間一條淺色橫帶。原廠有地磚才鋪水，黑地磚拿掉時上面的水也沒了：同一邊有的鋪到底、有的少幾格
 test('拿掉黑地磚時上面的水補回來：每一邊補到和自己最外面那一片一樣齊，每一片和原廠鋪的一個數都不差；整條邊都停在同一格的、裡面沒有水的、原廠本來就沒鋪的不補（附變異）', async () => {
   const W = 16, H = 14, fill = (await filler())(GROUND), black = (x, y) => (y < 2 && x < 9) || x < 2 || (x > 13 && y > 4) || (y === H - 1 && x > 5), bare = (x, y) => x === 11 && y === 1, dry = (x, y) => x > 9 && x < 14 && y === 7;

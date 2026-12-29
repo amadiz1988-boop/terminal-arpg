@@ -102,16 +102,17 @@ test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會�
   }
 });
 
-test('水鋪到地圖邊：沉浸時跟天空說「圖外接著畫這種水」，靠圖邊的那幾邊淡成它；俯視、退回原廠水、室內、水沒鋪到邊、沒有新的天邊（?sky=old）都不接，也不多送參數', () => {
+test('水鋪到地圖邊：沉浸、城鎮空拍機時跟天空說「圖外接著畫這種水」，靠圖邊的那幾邊淡成它；俯視、退回原廠水、室內、水沒鋪到邊、沒有新的天邊（?sky=old）都不接，也不多送參數', () => {
   const calls = [], gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(String(k)) ? (at, ...v) => { if (typeof at === 'string') calls.push([at, ...v]); } : () => null) }), pool = createFresh({ gl, glState: { on: {} }, aside() {} }), names = Object.fromEntries(['uRim', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarDrift'].map(n => [n, n])), U = new Float32Array(COUNT * 4), fog = { use: true, exist: true, near: 60, far: 200, color: [0.1, 0.2, 0.3] }, e = { p: {}, u: names };
   const map = (o = {}) => ({ mapped: true, width: 400, height: 300, level: 0, box: [4, 70, 396, 290], sheet: () => null, ...o }), m = (look = KINDS.river) => { const o = { at: { look, level: 0 }, mix: 1, wind: 0, rain: 0, seas: {} }; o.still = pool.keep(o, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [400, 300], drift: [1, 0], turn: 0, level: 0 }); return o; };
   const air = [0.5, 0.6, 0.7], go = (one, far, on = true, use = e) => { setFarMap(far); setAir(on); setSkyAir({ rgb: air, top: 0.12 }); calls.length = 0; pool.lit(one, null, fog, null); const rim = farRim(); pool.paint(one, use, U, true, () => {}, () => {}); return { rim, sent: calls.map(c => c[0]), last: calls.filter(c => c[0] === 'uRim').at(-1)?.slice(1) ?? null, haze: calls.find(c => c[0] === 'uFarFog')?.slice(1, 4) }; };
   try {
     const on = go(m(), map()); assert.deepEqual([on.rim, on.last], [[4, -1e6, 396, 290], [4, -1e6, 396, 290]], '南邊離圖邊 70 格：不是圖邊'); assert.deepEqual(on.sent.toSorted(), ['uFarAir', 'uFarDrift', 'uFarFog', 'uFarMap', 'uRim']); assert.equal(farView().land.gust, 22, '圖外的波紋讀風斑那張圖長住的那一格'); assert.deepEqual(on.haze, farHaze(air), '遠處淡成天邊的顏色，和地圖邊的地一樣'); assert.notDeepEqual(on.haze, fog.color);
+    setHorizon(true, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 20, 0, 1]); const drone = go(m(), map(), false); assert.deepEqual([drone.rim, drone.last, drone.sent.length], [on.rim, on.last, 5], '城鎮空拍機也看得到天邊：一樣接'); setHorizon(false);
     const top = go(m(), map(), false); assert.deepEqual([top.rim, top.sent, top.last], [null, ['uRim'], [0, 0, 0, 0]], '離開沉浸：關掉一次'); assert.deepEqual(go(m(), map(), false).sent, [], '之後一個都不送');
     const pier = Object.assign(m(), { vaos: [], buffers: [] }); pier.seas.legs = { p: {}, u: names }; pier.still.sunk = { data: new Float32Array(SUNK_STRIDE / 4), chunks: null }; assert.deepEqual(go(pier, map(), true, pier.seas.legs).last, [4, -1e6, 396, 290], '泡在水裡的柱子也一起淡掉，不會浮在接上去的水面上');
     for (const [why, one, far] of [['原廠水接手中', { ...m(), mix: 0.6 }, map()], ['室內', m(ROOMS.lake), map()], ['水在圖中間', m(), map({ box: [80, 70, 300, 200] })], ['?sky=old', m(), { width: 1e6, height: 1e6, sheet: () => null }]]) { const r = go(one, far); assert.deepEqual([r.rim, r.sent], [null, []], why); }
-  } finally { setAir(false); setSkyAir(null); setFarMap({ width: 1e6, height: 1e6, sheet: () => null }); }
+  } finally { setAir(false); setHorizon(false); setSkyAir(null); setFarMap({ width: 1e6, height: 1e6, sheet: () => null }); }
 });
 
 // ---- 著色器 ----
@@ -144,12 +145,13 @@ test('背景執行緒：地面那一包先記著，模型那一包到了才切�
 const shape = (wetAt, type = 0, N = 100) => { const up = new Uint8Array(N * N).fill(1), wet = Uint8Array.from({ length: N * N }, (_, i) => Number(wetAt(i % N, Math.floor(i / N)))); return { W: N, H: N, up, wet, type }; }, disc = (r, x0 = 50, y0 = 50) => (x, y) => Math.hypot(x - x0, y - y0) < r;
 test('照地形分四類：彎彎穿過圖的＝河、封閉又寬＝湖、小的＝池塘、岸直直的＝人工水道；湖中間的小島不會把湖切成河；海、沼澤、岩漿不收', () => {
   const kind = (w, map = 'x_fild01', base = map) => sortMap(map, w, base).kind; assert.equal(kind(shape((x, y) => Math.abs(x - 50 - 18 * Math.sin(y / 9)) < 4)), 'river'); assert.equal(kind(shape(disc(20))), 'lake'); assert.equal(kind(shape(disc(5))), 'pond'); assert.equal(kind(shape((x, y) => disc(22)(x, y) && !disc(5)(x, y))), 'lake', '湖中島'); assert.equal(kind(shape((x, y) => x > 30 && x < 40 && y > 10 && y < 90)), 'canal'); assert.equal(kind(shape(() => false)), null, '沒有水');
-  for (const [type, name] of [[4, 'lava'], [6, 'lava'], [5, 'swamp'], [8, 'swamp'], [9, 'swamp'], [7, 'magic']]) assert.equal(kind(shape(disc(20), type)), name); assert.equal(kind(shape((x, y) => x < 40), 'alberta'), 'sea'); assert.equal(kind(shape(() => true)), 'sea', '四面都是水的島'); assert.equal(kind(shape((x, y) => Math.abs(x - 50 - 18 * Math.sin(y / 9)) < 4), 'arena_x', 'prontera'), 'canal', '別名的地圖照來源那張');
-  assert.match(textOf([{ map: 'b', kind: 'river' }, { map: 'a', kind: 'river' }, { map: 'c', kind: 'lava' }, { map: 'iz_dun00', kind: 'canal' }]), /river: 'a b',\n {2}lake: '',\n {2}canal: '',/); assert.match(textOf([{ map: 'b', kind: 'pond', shut: true }, { map: 'a', kind: 'lava', shut: true }, { map: 'c', kind: 'pond' }]), /FRESH_SHUT = 'b';/);
+  for (const [type, name] of [[4, 'lava'], [6, 'lava'], [5, 'swamp'], [8, 'swamp'], [9, 'swamp'], [7, 'magic']]) assert.equal(kind(shape(disc(20), type)), name); assert.equal(kind(shape((x, y) => x < 40), 'alberta'), 'sea'); assert.equal(kind(shape(() => true)), 'sea', '四面都是水的島'); assert.equal(kind(shape(() => true), 'x_dun01'), 'lake', '洞裡四面都是水：靜水'); assert.equal(kind(shape((x, y) => Math.abs(x - 50 - 18 * Math.sin(y / 9)) < 4), 'arena_x', 'prontera'), 'canal', '別名的地圖照來源那張');
+  assert.match(textOf([{ map: 'b', kind: 'river' }, { map: 'a', kind: 'river' }, { map: 'c', kind: 'lava' }, { map: 'iz_dun00', kind: 'canal' }]), /river: 'a b',\n {2}lake: '',\n {2}canal: 'iz_dun00',/); assert.match(textOf([{ map: 'b', kind: 'pond', shut: true }, { map: 'a', kind: 'lava', shut: true }, { map: 'c', kind: 'pond' }]), /FRESH_SHUT = 'b';/);
 });
 test('清單：一張圖只在一類；不和海、海底洞窟撞；都是玩家去得到的；室內室外張數；水的顏色特別的圖不在裡面', () => {
   const all = Object.values(FRESH_MAPS).flatMap(v => v.split(' ')), cells = new Set(JSON.parse(readFileSync(new URL('../public/ro/data/odin-map-cells/index.json', import.meta.url), 'utf8')).selection.maps.map(m => (typeof m === 'string' ? m : m.map ?? m.name))); assert.equal(new Set(all).size, all.length); assert.equal(all.length, Object.keys(FRESH).length); assert.deepEqual(all.filter(m => !cells.has(m)), []);
-  for (const m of [...Object.keys(SEAS), 'izlude', 'iz_dun00', 'iz_dun01', 'iz_dun04', 'mag_dun01', 'mag_dun02', 'thor_v01', 'thor_v02']) assert.equal(freshAt(m), null, m); const indoor = all.filter(m => climateOf(m) === 'indoor'); assert.ok(indoor.length > 70 && all.length - indoor.length > 130, `${indoor.length}/${all.length}`); assert.deepEqual(all.filter(m => freshAt(m).look.room && !indoor.includes(m)).toSorted(), FRESH_SHUT.split(' '), '野外裡只有四面高牆、遊戲不畫天空的那幾張用室內版');
+  for (const m of [...Object.keys(SEAS), 'izlude', 'iz_dun03', 'iz_dun04', 'iz_dun05', 'hu_fild04', 'mag_dun01', 'mag_dun02', 'thor_v01', 'thor_v02']) assert.equal(freshAt(m), null, m); const indoor = all.filter(m => climateOf(m) === 'indoor'); assert.ok(indoor.length > 70 && all.length - indoor.length > 130, `${indoor.length}/${all.length}`); assert.deepEqual(all.filter(m => freshAt(m).look.room && !indoor.includes(m)).toSorted(), FRESH_SHUT.split(' '), '野外裡只有四面高牆、遊戲不畫天空的那幾張用室內版');
+  for (const m of ['iz_dun00', 'iz_dun01', 'iz_dun02', 'dew_dun01']) assert.ok(freshAt(m)?.look.room, `${m}：使用者 12/30 不要兩種水，洞窟用室內水`);
 });
 
 // ---- 每格的參數 ----
