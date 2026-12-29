@@ -87,13 +87,18 @@ const notTaps = async page => {
 const noReset = async page => { // 連點同一個人兩下，鏡頭不能當成「點兩下轉正」
   const [x, y] = at(UP); await page.evaluate(p => { w.person = p; w.looks = []; }, [x, y]); await finger(page, x, y); await finger(page, x, y); assert.deepEqual(await page.evaluate(() => w.looks.filter(a => a[0] !== null)), [], '點人不交給鏡頭');
   await page.evaluate(() => { w.person = null; w.looks = []; }); await finger(page, 300, 250); assert.equal(await page.evaluate(() => w.looks.filter(a => a[0] !== null).length), 1, '點地板：鏡頭照舊收到');
-  await page.evaluate(p => { w.person = p; w.looks = []; w.greeter.enter(); w.q.guest = null; }, [120, 520]); await finger(page, 120, 520); assert.deepEqual(await page.evaluate(() => w.looks.filter(a => a[0] !== null)), [], '搖桿那一區點到人也一樣');
 };
-const CASES = { 直式: [UP, talks(UP)], 橫式: [SIDE, talks(SIDE)], '轉鏡頭、擦玻璃、點地板不算點人': [UP, notTaps], 連點同一個人不會把鏡頭轉正: [UP, noReset] };
+const stickArea = async page => { // 搖桿那一區也一樣。乾淨的頁面：前面點出來的橫幅名牌會蓋住這一點，手指按在名牌上，什麼都沒驗到
+  const [x, y] = [120, 520], looks = () => page.evaluate(() => [w.asked, w.looks.filter(a => a[0] !== null).length]);
+  assert.equal(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.odin-greet, .hero-card')), [x, y]), false, '這一點沒被橫幅擋住');
+  await finger(page, x, y); assert.deepEqual(await looks(), [1, 1], '點地板：問過有沒有人，鏡頭收到'); await page.waitForTimeout(400);
+  await page.evaluate(p => { w.person = p; }, [x, y]); await finger(page, x, y); assert.deepEqual(await looks(), [2, 1], '點人：問到了人，不交給鏡頭');
+};
+const CASES = { 直式: [UP, talks(UP)], 橫式: [SIDE, talks(SIDE)], '轉鏡頭、擦玻璃、點地板不算點人': [UP, notTaps], 連點同一個人不會把鏡頭轉正: [UP, noReset], 搖桿那一區點人也不交給鏡頭: [UP, stickArea] };
 for (const [name, [view, script]] of Object.entries(CASES)) test(`全螢幕點居民 ${name}`, { timeout: 60000 }, () => open({}, view, script));
 
 // 故意改回舊寫法：每一種都要紅
 const old = (path, from, to) => { const s = read(path); assert.equal(s.split(from).length, 2, `改壞的錨點：${from}`); return { [path]: s.replace(from, () => to) }; }, E = 'odin-explore.mjs';
-const MUTANTS = { '滑 12 點還算點人': [old(E, 'if (tapper?.id === looker) tapper = null;', ''), notTaps], 點人也交給鏡頭: [old(E, "lookEnd(type === 'pointerup' && !met)", "lookEnd(type === 'pointerup')"), noReset], 搖桿區點人也交給鏡頭: [old(E, "if (!met && type === 'pointerup' && press", "if (type === 'pointerup' && press"), noReset],
+const MUTANTS = { '滑 12 點還算點人': [old(E, 'if (tapper?.id === looker) tapper = null;', ''), notTaps], 點人也交給鏡頭: [old(E, "lookEnd(type === 'pointerup' && !met)", "lookEnd(type === 'pointerup')"), noReset], 搖桿區點人也交給鏡頭: [old(E, "if (!met && type === 'pointerup' && press", "if (type === 'pointerup' && press"), stickArea],
   橫幅壓住搖桿: [old('hero-card.css', '--bottom-reserve, 0px) + 164px); /* 搖桿正上方', '--bottom-reserve, 0px) + 40px); /* 搖桿正上方'), talks(UP)] };
 for (const [name, [served, script]] of Object.entries(MUTANTS)) test(`故意改壞要紅：${name}`, { timeout: 60000 }, () => assert.rejects(open(served, UP, script), e => e?.code === 'ERR_ASSERTION'));
