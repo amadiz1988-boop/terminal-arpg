@@ -545,6 +545,7 @@ const browserFiles = [
   "phone-lab.html",
   "phone-lab.mjs",
   "player-audio.js",
+  "player-character.js",
   "player-combat-event.mjs",
   "player-combat-log.js",
   "player-items.js",

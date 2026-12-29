@@ -28,7 +28,7 @@ const MUTANTS = [
   ['a tap beside the skills does not close the text', 'app.js', "if (!event.target.closest('.skill-tree-node, .cs-detail, button')) closeSkillDetail();", ''],
   ['the text pushes its own skill out of sight', 'app.js', "tile.scrollIntoView({ block: 'nearest' });", ''],
   ['a long text is not cut to four lines', 'character-sheet.css', ' -webkit-line-clamp: 4;', ''],
-  ['met requirements are listed', 'app.js', '.filter(required => required.owned < required.level);', ';'],
+  ['met requirements are listed', 'player-character.js', '.filter(required => required.owned < required.level);', ';'],
   ['points and reset stay when every skill is full', 'character-sheet.css', '  & #skills.is-complete :is(.cs-top, .cs-reset) { display: none; }', ''],
   ['overlay stays open after logout', 'app.js', "if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();", ''],
 ];

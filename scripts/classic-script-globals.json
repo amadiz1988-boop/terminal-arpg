@@ -929,7 +929,7 @@
       "name": "noviceFallbackAllowed",
       "files": ["ops/ro-stack/dashboard/player-showcase.js"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
     },
     {
       "name": "paperdollAsset",
@@ -2154,6 +2154,360 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "equipmentSlotBits",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "observeVisibleChange",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "firstJobs",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "hasInventoryIdentity",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "attachItemDetailData",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "characterBaseStatKeys",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "reportInvalidCharacterStatPayload",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "statPlanFor",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "show",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "showcaseLayersFor",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "renderCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "preloadCharacterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "inventoryIdentityOf",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "statCost",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "currentCharacterName",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "markExperienceRequest",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "skillCommandProjections",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "equipmentTooltip",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "renderSkillTree",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "markExperienceResponse",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "statDisplayDerived",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shownSkill",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "bindItemName",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "gearMarks",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "stateStreamSession",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "statPlanWords",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "statCap",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "statNames",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "finiteNumber",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillTextWhole",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "jobNames",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "markExperienceAuthoritative",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "settleExperienceTrace",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-telemetry.js"
+    },
+    {
+      "name": "skillTreeData",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "characterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "inventoryItems",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "appCommandLaneFull",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "paperdollAsset",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "setCharacterHeader",
+      "files": ["ops/ro-stack/dashboard/player-character.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "canRequestSkillPoint",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "expProgressDetail",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "unmetSkills",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "setCharacter",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "fillSkillDetail",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "expProgressText",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "setLoot",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillResourceState",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "jobChangeAction",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillFull",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillLayoutSections",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "closeSkillDetail",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "setServices",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "setEquipment",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillsComplete",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
     }
   ]
 }
