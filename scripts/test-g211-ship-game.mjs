@@ -57,7 +57,7 @@ test('岸上看哪一班：快到的、剛到的（留 3 秒）、下一班；�
 test('素材：檔名和記錄一致、不進公開 Git；開關關著時甲板地圖照原樣', async () => {
   for (const [name, url] of [['ship-v1', PACK], ['ship-voice-v1', VOICES]]) { const l = list(name); assert.equal(url, `/${l.relativeRoot}/${l.pack}`); assert.ok(read('.gitignore').split('\n').includes(`/public/${l.relativeRoot}/`)); assert.ok(l.files.some(f => f.path === l.pack)); }
   for (const n of ['ein', 'yuno', 'lhz', 'izl']) for (const k of ['city', 'top', 'wall']) assert.ok(list('ship-v1').files.some(f => f.path.startsWith(`${n}-${k}.`)), `四站都要有城：${n}-${k}`); for (const n of ['ein-yuno', 'lhz', 'izl']) assert.ok(list('ship-v1').files.some(f => f.path.startsWith(`land-${n}.`)), `四站都要有大地：${n}`);
-  const { FLIGHTS_ON } = await import('../ops/ro-stack/dashboard/odin-ship-on.mjs'); assert.equal(FLIGHTS_ON, false);
+  const { BUMPS_ON, shipsSetting } = await import('../ops/ro-stack/dashboard/odin-ship-on.mjs'); assert.equal(BUMPS_ON, false); assert.deepEqual([true, 'try', false, undefined, 1, 'yes'].map(shipsSetting), [{ ships: true }, { ships: 'try' }, {}, {}, {}, {}]);
   // 地面兩格：一格在甲板範圍裡、一格在外面；船：泊位旁的拿掉，遠處同款的留著
   const quad = x => [0, 1, 2, 3, 4, 5].flatMap(i => [x + (i > 2 ? 2 : 0), 0, 50 + (i > 2 ? 2 : 0), ...Array(9).fill(0)]), run = (on, map, list) => { class L { loadGroundTextures(world, ground) { return [world.models.length, ground.mesh.length / 72, ground.index.length]; } } bareShips(L, on); return new L().loadGroundTextures({ files: { gnd: `data\\${map}.gnd` }, models: list.map(([filename, x, y]) => ({ filename, position: [x - 100, 0, y - 100] })) }, { width: 100, height: 100, mesh: new Float32Array([...quad(230), ...quad(80)]), index: Uint32Array.from({ length: 12 }, (_, i) => i) }); };
   const deck = [['\xba\xf1\xb0\xf8\xc1\xa4\xba\xbb\xc3\xbc.rsm', 230, 50], ['\xc3\xb6\xc6\xc702.rsm', 230, 50], ['stairs.rsm', 230, 50], ['cabin.rsm', 80, 50]], port = [['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 92, 288], ['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 200, 288], ['a\\house.rsm', 92, 288]];
@@ -70,4 +70,7 @@ test('停止登船只有一個時刻：廣播的「最後登艇」剛好在那�
     assert.ok(flightView(`${f.id}:last`, f.from, shut - 1)); assert.equal(flightView(`${f.id}:last`, f.from, shut), null); assert.equal(flightView(`${f.id}:open`, f.from, shut), null);
     assert.equal(gangway(f, shut - 1).gang, 0); assert.ok(gangway(f, f.departAt).gang === 1 && gangway(f, f.departAt).rail === 1, '起飛前收好');
   }
+});
+test('船的疊圖不佔海面長住的格子（依斯魯得空港看得到海）', async () => {
+  const unit = Number(/stack: (\d+)/.exec(read('ops/ro-stack/dashboard/odin-ship-draw.mjs'))[1]), { CAUSTIC } = await import('../ops/ro-stack/dashboard/odin-water-pack.mjs'); assert.ok(![7, 8, 9, CAUSTIC.unit, 16, 17].includes(unit) && unit < 18, `第 ${unit} 格`);
 });
