@@ -245,6 +245,7 @@
     "scripts/test-g211-sprite-uploads.mjs",
     "scripts/test-g211-storage-free.mjs",
     "scripts/test-g211-storage-reason-text.mjs",
+    "scripts/test-g211-story-journal.mjs",
     "scripts/test-g211-story-text.mjs",
     "scripts/test-g211-story-ui.mjs",
     "scripts/test-g211-sub-storm.mjs",

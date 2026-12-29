@@ -38,7 +38,7 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
   }
   function tell(text) { said.textContent = text; said.hidden = !text; }
   function pick(id) { if (!thinking || trying) return; const at = picks.indexOf(id); if (at >= 0) picks.splice(at, 1); else if (picks.length >= THINK.most) { tell(`一次最多放 ${THINK.most} 頁`); return; } else picks.push(id); tell(picks.length ? '' : '挑幾頁你覺得有關的'); mark(); }
-  function ponder(on) { thinking = on; picks.length = 0; tell(on ? '挑幾頁你覺得有關的' : ''); mark(); }
+  function ponder(on) { thinking = on; picks.length = 0; tell(on ? '挑幾頁你覺得有關的' : ''); mark(); pages?.fit(); }
   async function attempt() {
     if (trying || picks.length < THINK.least) return; trying = true; go.disabled = true; body.dataset.busy = '1'; tell('');
     try { const r = await send('solve', { clues: [...picks] }); trying = false; if (!open) return; ponder(false); found(r); }
@@ -56,8 +56,8 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
       marks.replaceChildren(); marks.hidden = !(kind === 'main' && main.length > 1); if (kind === 'main' && main.length > 1) { const row = el('nav', 'story-chapters'); row.setAttribute('aria-label', '章'); row.append(...main.map(c => { const b = key('story-chapter', c.name ?? `第 ${c.chapter} 章`); if (c.done) b.dataset.done = '1'; if (c.chapter === r.chapter) b.setAttribute('aria-current', 'page'); b.addEventListener('click', () => void load(c.chapter)); return b; })); marks.append(row); row.querySelector('[aria-current]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }
       if (kind === 'main' && r.chapter > 0 && (r.name || r.puzzles?.length)) { /* 還沒拿到任何一頁的章，伺服器不給章名 */ const h = el('div', 'story-title'); h.append(el('h3', '', r.name ?? `第 ${r.chapter} 章`)); const d = daysText(r.daysLeft); if (d) h.append(el('small', '', d)); body.append(h); }
       if (r.puzzles?.length) { const q = el('ul', 'story-questions'); q.append(...r.puzzles.map(p => { const li = el('li', '', p.question); if (p.solved) { li.dataset.solved = '1'; li.append(el('span', 'story-sr', '（想通了）')); } return li; })); body.append(q); }
-      if ((r.page ?? 1) === 1) body.append(...(r.scenes ?? []).slice(0, 1).flatMap(photo));
-      const box = el('div', 'story-clues'); box.append(...(r.clues ?? []).map(clue)); body.append(box); if ((r.page ?? 1) === 1) body.append(...(r.scenes ?? []).slice(1).flatMap(photo)); /* 第一張貼在章名下面，其他的貼在線索後面 */ if (!r.clues?.length) body.append(el('p', 'story-empty', EMPTY[kind])); body.scrollTop = 0;
+      const photos = (r.page ?? 1) === 1 ? (r.scenes ?? []).flatMap(photo) : []; body.append(...photos.slice(0, 1));
+      const box = el('div', 'story-clues'); box.append(...(r.clues ?? []).map(clue)); body.append(box); body.append(...photos.slice(1)); /* 第一張貼在章名下面，其他的貼在線索後面 */ if (!r.clues?.length) body.append(el('p', 'story-empty', EMPTY[kind])); body.scrollTop = 0;
     }
     body.querySelector('.story-soon')?.remove(); if (r.soon === true) body.append(el('p', 'story-soon', SOON)); // 主線接下來的還沒開放
     if (r.more) { const b = key('story-more', '更早的幾頁'); b.addEventListener('click', () => void load(r.chapter, (r.page ?? 1) + 1)); body.append(b); }

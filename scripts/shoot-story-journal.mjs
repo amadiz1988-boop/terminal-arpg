@@ -10,6 +10,6 @@ async function shot(name, options, act = async () => {}) { const j = await openJ
 const play = async page => { await page.click('.story-play'); await page.waitForSelector('.story-show-words p'); await page.waitForTimeout(1200); };
 try {
   await shot('1-主線', { view: UP }); await shot('2-支線', { view: UP, args: { kind: 'side' } }); await shot('3-重看過場', { view: UP }, play);
-  await shot('4-主線第二頁', { view: UP }, page => page.click('.story-corner-next')); await shot('5-橫式', { view: SIDE }); await shot('6-橫式重看', { view: SIDE }, play);
+  await shot('4-主線第二頁', { view: UP }, page => page.click('.story-corner-next')); await shot('5-橫式', { view: SIDE }); await shot('5b-橫式第二攤', { view: SIDE }, page => page.click('.story-corner-next')); await shot('6-橫式重看', { view: SIDE }, play);
   await shot('7-放在一起想', { view: UP }, async page => { await page.click('.story-corner-next'); await page.waitForTimeout(600); await page.click('.story-book-think'); await page.click('.story-clue[data-id="C002"]'); });
 } finally { await browser.close(); }

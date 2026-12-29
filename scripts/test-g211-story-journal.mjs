@@ -1,0 +1,107 @@
+// G8L-211 鬼島手札（一本旅人手札）：真的 Chromium、真的 odin-story-book.mjs 和樣式；伺服器是假的，故事只用 fixtures，圖是占位圖。
+// 期望值來自需求：直式一頁、橫式兩頁、滑／書角／方向鍵翻頁、圖翻到才載關掉就放、重看不送進度、沒給的東西完全不出現、字至少 15px、按鈕至少 44 點。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test, { after, before } from 'node:test';
+import { chromium } from 'playwright';
+import { BOOKS, SIDE, UP, openJournal } from './lib/story-journal-page.mjs';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8').replaceAll('\r\n', '\n'), TIME = { timeout: 90000 };
+let browser; before(async () => { browser = await chromium.launch(); }); after(async () => { await browser?.close(); });
+async function run(options, script) { const j = await openJournal(browser, options); try { await script(j.page, j); assert.deepEqual(j.errors, []); } finally { await j.close(); } }
+const at = page => page.evaluate(() => Number(document.querySelector('.story-book-number').textContent) || 1), quiet = page => page.waitForFunction(() => !document.querySelector('.story-leaf')), art = gets => gets.filter(p => p.startsWith('/art/')), sent = page => page.evaluate(() => w.sent.map(([op]) => op));
+// 現在看得到的（在紙張範圍裡的）東西；cut：被切掉一截的（一頁放得下卻被拆成兩頁也算；比一頁還高的才能接到下一頁）
+const seen = page => page.evaluate(() => { const box = document.querySelector('.story-book-sheet').getBoundingClientRect(), all = [...document.querySelectorAll('.story-book-body :is(.story-title, .story-questions, .story-scene, .story-clue, .story-empty, .story-soon, .story-more)')].map(e => [e, e.getClientRects()]); const inside = r => r.left < box.right - 4 && r.right > box.left + 4; return { names: all.filter(([, r]) => [...r].some(inside)).map(([e]) => e.querySelector('h3, h4, figcaption')?.textContent ?? e.textContent), cut: all.filter(([, r]) => (r.length > 1 && [...r].reduce((n, x) => n + x.height, 0) < box.height * 0.95) || [...r].some(x => inside(x) && (x.left < box.left - 4 || x.right > box.right + 4 || x.top < box.top - 4 || x.bottom > box.bottom + 4))).map(([e]) => e.className) }; });
+async function swipe(page, dx, dy = 0) { const cdp = await page.context().newCDPSession(page), go = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }), x = 200 - dx / 2; await go('touchStart', x, 420); for (let i = 1; i <= 5; i++) await go('touchMove', x + dx * i / 5, 420 + dy * i / 5); await go('touchEnd'); await quiet(page); }
+async function through(page) { const pages = []; for (let n = 1; n < 20; n++) { const s = await seen(page); assert.deepEqual(s.cut, [], `第 ${n} 頁沒有東西被切掉`); pages.push(s.names); if (!await page.isVisible('.story-corner-next')) break; await page.click('.story-corner-next'); await quiet(page); assert.equal(await at(page), n + 1); } return pages; }
+const shown = pages => new Set(pages.flat());
+
+const turns = async overrides => {
+  await run({ overrides }, async page => {
+    assert.equal(await page.isVisible('.story-corner-prev'), false, '第一頁沒有上一頁'); const pages = await through(page); assert.ok(pages.length >= 2); assert.deepEqual(['湯匙彎掉的早上', '空空的廚房', '彎掉的湯匙', '告示牌的新字', '磁鐵路過廚房', '沒有旁白的一張', '更早的幾頁'].filter(n => !shown(pages).has(n)), [], '每一樣都翻得到');
+    const last = pages.length; await swipe(page, 160); assert.equal(await at(page), last - 1, '往右滑：上一頁'); await swipe(page, -160); assert.equal(await at(page), last, '往左滑：下一頁'); await swipe(page, 20); await swipe(page, 60, 200); assert.equal(await at(page), last, '一點點、直的不算');
+    for (const [key, n] of [['Home', 1], ['ArrowRight', 2], ['ArrowLeft', 1], ['ArrowLeft', 1], ['PageDown', 2], ['PageUp', 1], ['End', last]]) { await page.keyboard.press(key); await quiet(page); assert.equal(await at(page), n, key); }
+  });
+};
+test('直式：書角、滑、方向鍵都能翻；每一樣都翻得到、沒有被切掉', TIME, () => turns());
+test('翻頁看得到紙在動、動完不留東西；減少動態就直接換頁', TIME, async () => {
+  const count = page => page.evaluate(() => { document.querySelector('.story-corner-next').click(); return [document.querySelectorAll('.story-leaf').length, document.getAnimations().filter(a => a.effect.target?.className === 'story-leaf').length]; });
+  await Promise.all([run({}, async page => { const [leaf, moving] = await count(page); assert.ok(leaf >= 1 && moving === 1); await quiet(page); }), run({ view: SIDE }, async page => { const [leaf, moving] = await count(page); assert.ok(leaf >= 2 && moving === 2); await quiet(page); }), run({ still: true }, async page => { assert.deepEqual(await count(page), [0, 0]); assert.equal(await at(page), 2); })]);
+});
+test('橫式：攤開兩頁，都翻得到；轉直再轉橫，留在同一段', TIME, () => run({ view: SIDE }, async page => {
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.story-book-body')).columnCount), '2'); const pages = await through(page); assert.ok(shown(pages).has('磁鐵路過廚房') && shown(pages).has('更早的幾頁'));
+  await page.keyboard.press('Home'); await quiet(page); await page.click('.story-corner-next'); await quiet(page); const [name] = (await seen(page)).names; await page.setViewportSize(UP); await page.waitForTimeout(150); assert.ok((await seen(page)).names.includes(name), `轉直還看得到 ${name}`); await page.setViewportSize(SIDE); await page.waitForTimeout(150); assert.ok((await seen(page)).names.includes(name));
+}));
+const pictures = async overrides => {
+  await run({ overrides, start: false }, async (page, { gets }) => {
+    assert.deepEqual(gets.filter(p => /story-(pages|replay)|\/art\//.test(p)), [], '關著：不多載任何檔'); await page.click('#was'); await page.waitForFunction(() => document.querySelector('.story-photo img')?.naturalWidth > 0); assert.deepEqual([...new Set(art(gets))].toSorted((a, b) => a.localeCompare(b)), ['/art/f1.svg', '/art/s1.svg'], '只載這一頁的圖'); assert.ok(!gets.some(p => p.includes('replay')));
+    await page.keyboard.press('End'); await quiet(page); await page.waitForFunction(() => [...document.querySelectorAll('.story-photo img')].at(-1).naturalWidth > 0); assert.ok(art(gets).includes('/art/s2.svg'));
+    const kept = await page.evaluateHandle(() => [...document.querySelectorAll('.story-book img')]); assert.ok(await kept.evaluate(list => list.length >= 4)); await page.click('.story-book-back'); assert.deepEqual(await kept.evaluate(list => list.filter(i => i.getAttribute('src'))), [], '關掉就放掉');
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.story-book, .story-show, .story-leaf').length, w.done, document.activeElement.id]), [0, 1, 'was']); const n = gets.length; await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); assert.equal(gets.length, n);
+  });
+};
+test('圖翻到才載；關著不多載任何檔；關掉就放掉，焦點回原處', TIME, () => pictures());
+const replays = async overrides => {
+  await run({ overrides }, async (page, { gets }) => {
+    await page.keyboard.press('End'); await quiet(page); await page.keyboard.press('Home'); await quiet(page); await page.click('.story-play'); await page.waitForSelector('.story-show-words p'); assert.match(await page.textContent('.story-show-words'), /彎成一個圈/); assert.equal(await page.evaluate(() => document.querySelector('.story-book').inert), true);
+    await page.keyboard.press('ArrowRight'); const tap = () => page.mouse.click(195, 400); await page.waitForTimeout(100); await tap(); assert.match(await page.textContent('.story-show-words'), /彎成一個圈/, '第一下：字先出齊'); await tap(); assert.match(await page.textContent('.story-show-words'), /月光/); assert.equal(await page.getAttribute('.story-show-img', 'src'), '/art/s1b.svg', '這一句換圖'); assert.equal(await page.locator('.story-show button').count(), 1, '只有返回，沒有抉擇');
+    await tap(); await tap(); assert.match(await page.textContent('.story-show-words'), /同一塊磁鐵/); await tap(); await tap(); assert.equal(await page.locator('.story-show').count(), 0, '播完回手札'); assert.equal(await at(page), 1, '回到原來那頁'); assert.equal(await page.evaluate(() => document.activeElement.className), 'story-play'); assert.deepEqual(await sent(page), ['book', 'scene'], '只問台詞，不送進度');
+    await page.click('.story-play'); await page.waitForSelector('.story-show'); await page.keyboard.press('Escape'); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.story-show').length, w.book.state().open, document.querySelector('.story-book')?.inert]), [0, true, false], 'Esc 只關這一層');
+    await page.click('.story-photo'); await page.waitForSelector('.story-show-photo img'); await page.mouse.click(195, 400); assert.equal(await page.locator('.story-show').count(), 0); await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => w.done), 1); assert.ok(gets.includes('/art/s1b.svg'));
+  });
+};
+test('重看過場：從頭播、點一下快一點、播完回原來那頁；不送進度、沒有抉擇；點圖放大', TIME, () => replays());
+const CLIP = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`;
+test('重看過場：有旁白就跟著旁白換句；旁白載不到、沒有旁白就自己算時間；播放中關手札不出錯', TIME, () => Promise.all([
+  run({ lines: [{ text: '第一句有旁白。', audioUrl: CLIP }, { text: '第二句。', audioUrl: CLIP }] }, async page => {
+    await page.route(`**${CLIP}`, route => route.fulfill({ contentType: 'audio/ogg', body: 'x' })); await page.evaluate(() => { w.plays = 0; window.Audio = class extends EventTarget { paused = true; ended = false; currentTime = 0; duration = 0.2; canPlayType() { return 'probably'; } removeAttribute() {} pause() { this.paused = true; } async play() { w.plays++; this.paused = false; this.dispatchEvent(new Event('playing')); setTimeout(() => { this.ended = true; this.dispatchEvent(new Event('ended')); }, 200); } }; });
+    const t = Date.now(); await page.click('.story-play'); await page.waitForFunction(() => /第二句/.test(document.querySelector('.story-show-words')?.textContent ?? '')); assert.ok(Date.now() - t < 2300, '旁白說完就換，不等讀字的時間'); await page.waitForFunction(() => !document.querySelector('.story-show')); assert.equal(await page.evaluate(() => w.plays), 2);
+  }),
+  run({ lines: [{ text: '載不到。', audioUrl: CLIP }, { text: '沒有旁白。' }] }, async page => { const t = Date.now(); await page.click('.story-play'); await page.waitForFunction(() => /沒有旁白/.test(document.querySelector('.story-show-words')?.textContent ?? '')); assert.ok(Date.now() - t >= 2300); await page.waitForFunction(() => !document.querySelector('.story-show')); }),
+  run({}, async page => { await page.click('.story-play'); await page.waitForSelector('.story-show'); await page.evaluate(() => w.book.close()); await page.waitForTimeout(2800); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.story-show, .story-book').length, w.done]), [0, 1]); }),
+  run({ lines: [] }, async page => { await page.click('.story-play'); await page.waitForFunction(() => /現在放不出來/.test(document.querySelector('.story-book-said').textContent)); assert.equal(await page.locator('.story-show').count(), 0); await page.click('.story-photo'); await page.waitForSelector('.story-show'); }),
+]));
+const spoils = async overrides => {
+  const bare = structuredClone(BOOKS); delete bare[1].scenes; for (const c of bare[1].clues) { delete c.people; delete c.fresh; }
+  const bad = structuredClone(BOOKS); bad[1].scenes = [{ id: 'X1', name: '別人的圖', src: 'https://evil.test/a.png' }, { id: 'X2', name: '別人的圖', src: '//evil.test/a.png', replay: true }, { id: 'X3', name: '壞掉的圖', src: '/art/none.svg' }, { id: 'X4', name: '沒有網址' }]; bad[1].clues[0].people = [{ said: '沒有名字' }, { name: '阿湯', face: '/art/none2.svg' }];
+  await Promise.all([run({ books: bare, overrides }, async page => { assert.equal(await page.locator('.story-scene, .story-people, .story-person, .story-play, .story-book-body img, [data-fresh]').count(), 0, '沒給：完全不出現'); assert.doesNotMatch(await page.textContent('.story-book'), /還有幾|未解鎖|尚未|\?\?\?|undefined|null/); }),
+    run({ books: bad, overrides }, async (page, { gets }) => { await page.waitForFunction(() => !document.querySelector('.story-scene, .story-clue[data-id="C001"] .story-face')); assert.equal(await page.locator('.story-person').count(), 2); assert.ok(gets.every(p => !p.includes('evil'))); assert.deepEqual((await seen(page)).cut, []); })]);
+};
+test('不劇透：沒給的欄位完全不出現；不是自己網站的圖不載；載不到的圖整塊拿掉', TIME, () => spoils());
+const reads = async overrides => { await Promise.all([UP, SIDE].flatMap(view => ['main', 'side'].map(kind => run({ view, overrides, args: { kind } }, async page => {
+  await page.click('.story-book-way'); await page.waitForFunction(() => document.querySelector('.story-book-said').textContent);
+  const bad = await page.evaluate(() => { const out = []; for (const e of document.querySelectorAll('.story-book *')) { if (e.closest('.story-sr') || !e.getClientRects().length) continue; if ([...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15) out.push(`字太小 ${e.className} ${getComputedStyle(e).fontSize}`); if (e.tagName === 'BUTTON' && (e.offsetWidth < 44 || e.offsetHeight < 44)) out.push(`按鈕太小 ${e.className} ${e.offsetWidth}x${e.offsetHeight}`); } return out; }); assert.deepEqual(bad, []);
+  const hit = await page.evaluate(() => ['.story-book-back', '.story-book-think', '.story-book-tab[data-kind="main"]', '.story-book-tab[data-kind="side"]', '.story-book-way', ...(document.querySelector('.story-corner-next').hidden ? [] : ['.story-corner-next'])].filter(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = document.elementFromPoint(r.x + r.width * 0.7, r.y + r.height * 0.7); return !(x === e || e.contains(x)) || r.right > innerWidth || r.bottom > innerHeight || r.x < 0 || r.y < 0; })); assert.deepEqual(hit, [], '都在畫面裡、沒被蓋住');
+})))); };
+test('好讀好按：字至少 15px，按鈕至少 44 點，直的橫的都不出界', TIME, () => reads());
+const find = async (page, id) => { await page.keyboard.press('Home'); await quiet(page); const on = () => page.evaluate(id => { const r = document.querySelector(`.story-clue[data-id="${id}"]`).getClientRects()[0], b = document.querySelector('.story-book-sheet').getBoundingClientRect(); return r.left >= b.left - 12 && r.right <= b.right + 12; }, id); while (!await on()) { await page.click('.story-corner-next'); await quiet(page); } return at(page); };
+const thinks = async overrides => {
+  await run({ overrides, args: { kind: 'side' } }, async page => { await page.click('.story-book-think'); const c = await page.locator('.story-clue h4').first().boundingBox(); await page.mouse.move(80, c.y + 10); await page.mouse.down(); await page.mouse.move(260, c.y + 10, { steps: 4 }); await page.mouse.up(); assert.deepEqual(await page.evaluate(() => w.book.state().picks), [], '滑過去不算挑'); await page.mouse.click(80, c.y + 10); assert.deepEqual(await page.evaluate(() => w.book.state().picks), ['C801'], '點才算'); });
+  await run({ overrides }, async page => {
+    await page.click('.story-book-think'); const p = await find(page, 'C003'); await page.click('.story-clue[data-id="C003"] h4'); assert.notEqual(await find(page, 'C001'), p); await page.click('.story-clue[data-id="C001"] h4'); assert.deepEqual(await page.evaluate(() => w.book.state().picks), ['C003', 'C001'], '可以跨頁挑'); await page.keyboard.press('Home'); await quiet(page);
+    await page.click('.story-photo'); assert.equal(await page.locator('.story-show').count(), 0, '挑的時候點圖不放大'); await page.click('.story-book-go'); await page.waitForSelector('.story-found-key'); await page.keyboard.press('ArrowRight'); assert.equal(await at(page), 1); await page.click('.story-found-key'); await page.waitForFunction(() => document.querySelector('.story-book-number').textContent === '2'); assert.ok((await seen(page)).names.includes('磁鐵路過廚房'), '翻到新的那一頁');
+  });
+};
+test('放在一起想：跨頁挑、滑動不誤選；想通了翻到新的那一頁', TIME, () => thinks());
+test('沒有章名寫第幾章；支線、更早的幾頁、翻不開再試；鍵盤走到別頁會跟著翻', TIME, async () => {
+  await run({}, async page => {
+    await page.click('.story-chapter >> text=第 2 章'); await page.waitForFunction(() => document.querySelector('.story-title h3')?.textContent === '第 2 章'); await page.click('.story-book-tab[data-kind="side"]'); await page.waitForSelector('text=今天的湯'); assert.equal(await page.isVisible('.story-book-chapters'), false); assert.deepEqual((await seen(page)).cut, []);
+    await page.evaluate(() => { w.fail = true; }); await page.click('.story-book-tab[data-kind="main"]'); await page.waitForSelector('text=再打開一次'); await page.evaluate(() => { w.fail = false; }); await page.click('text=再打開一次'); await page.waitForFunction(() => document.querySelector('.story-title h3')?.textContent === '第 2 章');
+  });
+  await run({}, async page => { await page.focus('.story-play'); for (let i = 0; i < 8 && !await page.evaluate(() => document.activeElement.classList.contains('story-more')); i++) await page.keyboard.press('Tab'); assert.ok((await seen(page)).names.includes('更早的幾頁'), '跟著焦點翻過去'); assert.equal(await page.evaluate(() => document.querySelector('.story-book-sheet').scrollLeft), 0); await page.keyboard.press('Enter'); await page.waitForSelector('text=一對老朋友'); assert.ok(await at(page) > 1, '接在後面，不跳回第一頁'); });
+});
+test('翻頁的檔載不到：退回一長頁，照樣讀得到、圖照樣在', TIME, async () => {
+  const j = await openJournal(browser, { overrides: { 'odin-story-pages.mjs': 'throw new Error("no")' }, start: false }); await j.page.click('#was'); await j.page.waitForSelector('.story-book[data-flat] .story-clue'); await j.page.waitForFunction(() => document.querySelector('.story-photo img').naturalWidth > 0); assert.ok(await j.page.evaluate(() => { const s = document.querySelector('.story-book-sheet'); return s.scrollHeight > s.clientHeight && getComputedStyle(s).overflowY === 'auto'; })); await j.page.click('.story-book-back'); await j.close();
+});
+test('★故意改壞要紅', TIME, async () => {
+  const swap = (file, from, to) => { const s = read(file); assert.equal(s.split(from).length, 2, `變異的錨點不是剛好一處：${from}`); return { [file]: s.replace(from, () => to) }; }, P = 'odin-story-pages.mjs', B = 'odin-story-book.mjs', R = 'odin-story-replay.mjs', C = 'odin-story.css';
+  const bad = /** @type {[string, Record<string, string>, (o: any) => Promise<void>][]} */ ([
+    ['沒在這頁的圖也先載', swap(P, 'if (at === now) loadImage(img);', 'loadImage(img); if (at === now) {}'), pictures], ['關掉不放圖', swap(P, "for (const img of body.querySelectorAll('img')) dropImage(img);", ''), pictures],
+    ['滑過去也算點', swap(P, 'swiped = true; by(', 'by('), thinks], ['方向反了', swap(P, 'by(dx < 0 ? 1 : -1)', 'by(dx < 0 ? -1 : 1)'), turns], ['紙片會被切成兩半', swap(C, 'padding: 13px 0 15px; color: var(--ink); break-inside: avoid;', 'padding: 13px 0 15px; margin-right: -40px;'), turns],
+    ['Esc 連手札一起關', swap(B, 'if (over) over(); else close();', 'close();'), replays], ['重看送進度', swap(R, 'v.back.addEventListener', "w.sent.push(['ask']); v.back.addEventListener"), replays], ['關掉重看，焦點沒回到播放鈕', swap(R, 'was?.focus?.({ preventScroll: true });', ''), replays],
+    ['別人網站的圖也收', swap(B, "if (typeof src !== 'string' || !/^\\/(?![/\\\\])/.test(src)) return null;", ''), spoils], ['字太小', swap(C, '.story-clue-from { display: block; margin-top: 2px; color: var(--ink-soft); font-size: 15px; }', '.story-clue-from { font-size: 13px; }'), reads], ['按鈕太小', swap(C, '.story-chapter { flex: none; min-width: 44px; height: 44px;', '.story-chapter { flex: none; min-width: 44px; height: 30px;'), reads],
+    ['想通了不翻過去', swap(B, 'for (const c of r.gained ?? []) news.add(c.id);', ''), thinks],
+  ]);
+  for (let i = 0; i < bad.length; i += 3) await Promise.all(bad.slice(i, i + 3).map(([why, files, check]) => assert.rejects(() => check(files), e => { assert.ok(e.name === 'AssertionError' || e.name === 'TimeoutError', `${why}：${e.message}`); return true; }, `沒抓到：${why}`)));
+});

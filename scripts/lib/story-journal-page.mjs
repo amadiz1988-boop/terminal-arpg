@@ -27,7 +27,7 @@ const CSS = ['liquid-glass', 'game-glass', 'hero-card', 'odin-story'], PAGE = `<
 
 // overrides：改壞用的檔；books：換掉整份假手札；still：減少動態。回 { page, gets 載過的網址, errors, close }
 export async function openJournal(browser, { view = UP, books = BOOKS, lines = LINES, overrides = {}, still = false, scale = 1, args = {}, start = true } = {}) {
-  const ctx = await browser.newContext({ viewport: view, hasTouch: true, deviceScaleFactor: scale, reducedMotion: still ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), gets = [], errors = []; page.on('pageerror', e => errors.push(e.message));
+  const ctx = await browser.newContext({ viewport: view, hasTouch: true, deviceScaleFactor: scale, reducedMotion: still ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), gets = [], errors = []; page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route => {
     const path = new URL(route.request().url()).pathname; gets.push(path); if (path === '/') return route.fulfill({ contentType: 'text/html', body: PAGE }); if (PICTURES[path]) return route.fulfill({ contentType: 'image/svg+xml', body: PICTURES[path] });
     const name = path.slice(1); try { return route.fulfill({ contentType: TYPES[extname(name)] ?? 'application/octet-stream', body: overrides[name] ?? readFileSync(join(DASH, name)) }); } catch { return route.fulfill({ status: 404, body: '' }); }
