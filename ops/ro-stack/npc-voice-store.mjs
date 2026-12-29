@@ -32,6 +32,6 @@ export function createVoiceStore({ dir, max = 2 * GB, spare = 10 * GB, now = Dat
         await writeFile(file(key) + '.tmp', data); await rename(file(key) + '.tmp', file(key)); map.set(key, { size: data.length, at: now() }); total += data.length;
       }).catch(error => warn('npc voice store not written', error?.code));
     },
-    idle: () => line,
+    idle: () => Promise.all([line, book]).catch(() => {}), // 關機、測試：等目錄讀完、寫完
   };
 }
