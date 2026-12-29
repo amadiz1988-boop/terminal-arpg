@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>氣象測試頁｜火山灰</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#1b1f24;color:#eef1f4;font:14px/1.4 system-ui,"Noto Sans TC","PingFang TC",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ui{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#14181ccc;display:grid;gap:8px}
+#ui.off{display:none}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row>span{width:36px;opacity:.75}
+button{min-height:34px;padding:0 11px;border:1px solid #ffffff2e;border-radius:6px;background:#ffffff14;color:inherit;font:inherit}button[aria-pressed=true]{background:#e2b169;color:#1b1f24;border-color:#e2b169}
+input[type=range]{flex:1;min-width:90px;accent-color:#e2b169}#info{font-size:12px;opacity:.85;min-height:17px;font-variant-numeric:tabular-nums}
+</style></head><body><canvas id="c"></canvas><div id="ui"></div><script type="module" src="ash.mjs"></script></body></html>

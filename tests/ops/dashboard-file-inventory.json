@@ -804,11 +804,19 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-ash.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-glsl.mjs",
     "kind": "前端需要"
   },
   {
     "path": "odin-gfx-light.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-seafog.mjs",
     "kind": "前端需要"
   },
   {
@@ -985,6 +993,10 @@
   },
   {
     "path": "odin-tour-director.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-weather-kit.mjs",
     "kind": "前端需要"
   },
   {
