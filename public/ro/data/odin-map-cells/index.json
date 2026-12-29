@@ -6126,8 +6126,8 @@
     },
     {
       "path": "db/re/map_cache.dat",
-      "pin": "file",
-      "sha256": "e871cb73bae86d4be6e32d35ed34cc0456920203f3ffa4687bdba8eedaf627fd"
+      "pin": "decoded",
+      "sha256": "2fe94edb75ee5e5248159e4afca7d95444e49a5167f99fcbb771fb8740530265"
     },
     {
       "path": "db/map_cache.dat",
