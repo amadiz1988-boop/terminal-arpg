@@ -194,7 +194,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   // G8L-211 聊天室 P1：POST /api/social 指令（開房／加入／離開／房內發言，使用者動作），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/chat-room.mjs": 1,
   "ops/ro-stack/dashboard/config-editor.js": 2,
-  "ops/ro-stack/dashboard/gacha-shell.mjs": 1,
+  // +1 G8L-211 等服務頁：按下轉蛋那一次，先抓第一頁的靜態素材（/api/gacha/assets/ 的三份清單與海報），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/gacha-shell.mjs": 2,
   // 世界樹首頁（12/24）：轉蛋、拍賣場卡片小圖的私有素材路徑（img src），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/service-rotation.mjs": 1,
   "ops/ro-stack/dashboard/job-change-session.mjs": 3,
