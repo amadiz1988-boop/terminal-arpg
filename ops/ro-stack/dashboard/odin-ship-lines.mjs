@@ -12,6 +12,7 @@ const LINE = Object.freeze({ air: 1, ship: 2 });
 export const shipWarpId = kind => 900000 + LINE[kind];
 export const inGate = (kind, map, x, y) => { const g = GATES[kind][map]?.gate; return Boolean(g) && x >= g[0] && x <= g[2] && y >= g[1] && y <= g[3]; };
 // 起飛前幾秒停止登船（下船可以到起飛那一刻）。全專案只有這一個數字：頁面直接讀，遊戲伺服器收到的班次表也帶著它。
-export const BOARD_CLOSE = 60;
+export const BOARD_CLOSE = 60, LAST = 60; // LAST：截止前這麼多秒顯示「最後登艇」
+export const shutAt = f => f.departAt - BOARD_CLOSE * 1000;
 export const lineOf = (kind, epoch) => ({ id: LINE[kind], epoch, dockSec: DOCK, closeSec: BOARD_CLOSE, travelSec: TRAVEL[kind],
   stops: Object.keys(GATES[kind]).map((_, n) => { const { from } = flight(kind, n, epoch); return { map: from, ...GATES[kind][from] }; }) });
