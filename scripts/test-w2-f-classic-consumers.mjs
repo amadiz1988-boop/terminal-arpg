@@ -19,7 +19,7 @@ function mapFixture(fetch) {
     globalThis: {roWorldTreeMinimap: null}, ensureOriginalMinimapManager: () => null,
     mapFieldRequestId: 0, mapFieldName: '', mapField: null, mapFieldError: '', minimapTerrain: null, minimapTerrainKey: '',
     minimapLive: {map: 'B'}, minimapFrame: 1, parseFld2: bytes => bytes[0]});
-  const asset = app.includes('async function readClassicAsset(') ? section('async function readClassicAsset(', '\nasync function loadItemIconManifest') : '';
+  const asset = app.includes('async function readClassicAsset(') ? section('async function readClassicAsset(', '\n') : '';
   vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8')
     .replace("import('/http-read.mjs?v=g211-w2-f-http')", 'Promise.resolve(http)'), c);
   vm.runInContext(asset + section('async function ensureMap(', '\nfunction sampleMinimapTrack') + ';globalThis.ensureMap = ensureMap;', c);

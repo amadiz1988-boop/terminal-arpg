@@ -82,7 +82,7 @@ const MUTANTS = [
   ['pace-probe-counted', D, 'rest() { from = null; }', 'rest() {}'],
   ['report-too-big', D, "if (!out || JSON.stringify(out).length <= MOST) break;", 'break;'], // 使用者 12/23：正常離開也要拿得到平衡器的升降
   ['level-washed-away', D, '[...own.slice(0, first), ...own.slice(first).slice(-late)]', '[]'],
-  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, bake: s.bake, astc: s.astc, keys: s.keys, dry: s.dry, cut: s.cut, ...step', '...step'],
+  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, bake: s.bake, astc: s.astc, keys: s.keys, dry: s.dry, cut: s.cut, sizeBad: s.sizeBad, gone: s.gone, ...step', '...step'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
 const HOOK = `import { registerHooks } from 'node:module';

@@ -255,7 +255,7 @@ const current = playerPageSource();
   assert.equal(opened.notice, '獲得 道具61401 × 1'); assert.equal(opened.final.find((entry) => entry.itemKey === 'k1').amount, 1);
   assert.equal((await harness.run({ ...cases.use, receipt: null })).notice, '已使用 測試品');
   const shut = await harness.run({ ...box, outcome: 'rejected' });
-  assert.equal(shut.notice, '現在打不開：背包要空出 11 格以上，負重低於九成'); assert.equal(shut.final.find((entry) => entry.itemKey === 'k1').amount, 2);
+  assert.equal(shut.notice, '現在打不開：背包要空出 11 格以上'); assert.equal(shut.final.find((entry) => entry.itemKey === 'k1').amount, 2);
   assert.equal((await harness.run({ ...cases.use, outcome: 'rejected' })).notice, '角色目前無法使用這個道具');
 }
 

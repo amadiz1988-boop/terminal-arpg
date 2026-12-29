@@ -65,7 +65,7 @@ function appRig() {
     return nodes.get(selector);
   };
   const c = vm.createContext({
-    console: { error() {}, warn() {} }, setTimeout: time.setTimer, clearTimeout: time.clearTimer, setInterval: () => 1, clearInterval() {},
+    console: { error() {}, warn() {} }, performance, setTimeout: time.setTimer, clearTimeout: time.clearTimer, setInterval: () => 1, clearInterval() {},
     location: { assign: (url) => pages.push(url) }, $: node, window: { dispatchEvent() {} }, CustomEvent: class {},
     document: { visibilityState: 'visible', hidden: false, body: { children: [] }, addEventListener() {} },
     StateDelta: D, authenticated: true, inventoryLoading: false, webViewerId: 'fixture', interest: 'COMBAT_PAGE',

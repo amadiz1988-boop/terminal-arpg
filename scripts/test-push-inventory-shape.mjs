@@ -248,7 +248,7 @@ test('pushed equip list fills the paper doll with unequip identity (real setEqui
   const slots = new Map(names.map((name) => [name, {
     dataset: {}, classList: { add() { this.on = true; }, remove() {} }, label: {},
     querySelector(selector) { return selector === 'b' ? this.label : null; },
-    removeAttribute() {}, prepend() {},
+    querySelectorAll: () => [], removeAttribute() {}, prepend() {},
   }]));
   const labels = new Map();
   const context = vm.createContext({
@@ -257,7 +257,7 @@ test('pushed equip list fills the paper doll with unequip identity (real setEqui
     $: (key) => { if (!labels.has(key)) labels.set(key, {}); return labels.get(key); },
     document: { querySelectorAll: () => [...slots.values()],
       querySelector: (selector) => slots.get(selector.match(/data-slot="([^"]+)"/)[1]), createElement: () => ({}) },
-    equipmentTooltip: () => '裝備資訊',
+    equipmentTooltip: () => '裝備資訊', localizedItemDisplayName: (item) => item?.name ?? '', bindItemName: (node, _item, text) => { node.textContent = typeof text === 'function' ? text(_item?.name ?? '') : _item?.name ?? ''; },
     inventoryIdentityOf: (entry) => entry ?? {}, hasInventoryIdentity: (entry) => Number.isInteger(entry.inventoryIndex),
   });
   vm.runInContext(constant(client, 'equipmentSlotBits') + '\n' +
