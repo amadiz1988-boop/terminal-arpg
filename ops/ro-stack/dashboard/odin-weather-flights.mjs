@@ -4,19 +4,18 @@
 //   人在別處（含掛機中）：不出聲，只在開放搭乘時跳一次條，30 分鐘最多一次，飛空艇和海船輪流。每天第一次遇到的那一班例外：播一句。
 //   大型天氣正在發生：航班全部讓位，之後也不補。
 import { GAME_EPOCH } from './odin-gfx-sky.mjs';
-import { BOARD_CLOSE } from './odin-ship-lines.mjs';
+import { BOARD_CLOSE, LAST } from './odin-ship-lines.mjs';
 import { DOCK, flight, flightAt } from './odin-ship-motion.mjs';
 import { FLIGHT_LINES } from './odin-flight-lines.mjs';
 import { eventsAt, nextNotice, noticesNow } from './odin-weather-events.mjs';
 
-export const FLIGHTS_ON = false; // 航程（上得了船、到得了下一站）和停靠畫面看過才打開；頁面和伺服器讀同一個
 // board：登船口旁（傳過來站的地方）；view：岸上看進站的地方，沒有＝進站那一則不能點
 export const PORTS = Object.freeze({
   air: Object.freeze({ einbroch: { name: '艾音布羅克', key: 'ein', board: [92, 278], view: [119, 226] }, yuno: { name: '朱諾', key: 'yuno', board: [52, 207] }, lighthalzen: { name: '里希塔樂', key: 'lhz', board: [265, 76] }, izlude: { name: '依斯魯得', key: 'izl', board: [200, 73] } }),
   ship: Object.freeze({ alberta: { name: '艾爾貝塔', key: 'alb', board: [243, 82], view: [243, 119] }, izlude: { name: '依斯魯得', key: 'izl', board: [197, 210] } }),
 });
-const CLOSE = DOCK - BOARD_CLOSE; // 停止登船那一刻：最後一分鐘在它之前播，播完還來得及走上去
-export const STEPS = Object.freeze({ pre: [-180, 0], open: [3, CLOSE - 60], last: [CLOSE - 60, CLOSE], go: [548, 568] }); // 秒，從停妥那一刻算；[開始, 結束]
+const SHUT = DOCK - BOARD_CLOSE;
+export const STEPS = Object.freeze({ pre: [-180, 0], open: [3, SHUT - LAST], last: [SHUT - LAST, SHUT], go: [DOCK + 8, DOCK + 28] }); // 秒，從停妥那一刻算；[開始, 結束]。截止後就不再叫人來
 const FRESH = 12e3, NEAR = 40, REST = 30 * 60e3, SEEN = 'g8l-flight-seen', LEGS = { air: 4, ship: 2 }, BAR = { pre: 'soon', open: 'open', last: 'last', go: 'gone' };
 const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }, day = ms => new Date(ms).toDateString();
 const numberOf = f => Number(f.id.slice(f.kind.length + 1));
@@ -39,20 +38,21 @@ function placeAt(f, step) { const p = PORTS[f.kind][f.from], at = step === 'pre'
 // 伺服器端：頁面送來的事件編號（'air-12:open'）現在真的有嗎、站哪裡
 export function flightView(id, map, ms) {
   const [, kind, n, step] = /^(air|ship)-(\d+):(pre|open|last)$/.exec(id) ?? []; if (!kind) return null;
-  const f = flight(kind, Number(n), GAME_EPOCH), to = placeAt(f, step), [from, until] = STEPS[step]; if (!to || to.map !== map || ms < f.openAt + from * 1e3 || ms >= f.openAt + until * 1e3 + (step === 'open' ? 60e3 : 0)) return null;
+  const f = flight(kind, Number(n), GAME_EPOCH), to = placeAt(f, step), [from, until] = STEPS[step]; if (!to || to.map !== map || ms < f.openAt + from * 1e3 || ms >= f.openAt + until * 1e3 + (step === 'open' ? LAST * 1e3 : 0)) return null;
   return { x: to.at[0], y: to.at[1] };
 }
 const bigNow = ms => eventsAt(ms, 0).current.some(e => e.size === 'big' && ms >= e.phases.warn);
 
 // 給播報條的 source：天氣照舊，航班接在後面。place() → { map, x, y }；播了哪一則由 took 記在這支手機上
-export function withFlights({ place, store = null, busy = bigNow }) {
+// events：天氣有沒有開；沒開就只有航班
+export function withFlights({ place, store = null, events = true, busy = events ? bigNow : () => false }) {
   let seen = {}; try { seen = JSON.parse(store?.getItem(SEEN) ?? '{}') ?? {}; } catch { /* 壞掉當第一次 */ }
   const near = ms => ['air', 'ship'].flatMap(kind => { const n = numberOf(flightAt(kind, ms, GAME_EPOCH)); return Array.from({ length: LEGS[kind] + 2 }, (_, i) => flight(kind, n + i, GAME_EPOCH)); });
   const at = (ms, list) => { const who = { ...place(), seen }; return list.flatMap(f => Object.keys(STEPS).map(step => flightNotice(f, step, ms, who)).filter(Boolean)).sort((a, b) => (b.event.map === who.map) - (a.event.map === who.map) || b.event.phases.clear - a.event.phases.clear); };
   return {
-    now: ms => [...noticesNow(ms), ...(busy(ms) ? [] : at(ms, near(ms)))],
+    now: ms => [...(events ? noticesNow(ms) : []), ...(busy(ms) ? [] : at(ms, near(ms)))],
     next(ms) {
-      const weather = nextNotice(ms), list = near(ms), starts = list.flatMap(f => Object.values(STEPS).map(([s]) => f.openAt + s * 1e3)).filter(t => t > ms && t < (weather?.at ?? Infinity)).sort((a, b) => a - b);
+      const weather = events ? nextNotice(ms) : null, list = near(ms), starts = list.flatMap(f => Object.values(STEPS).map(([s]) => f.openAt + s * 1e3)).filter(t => t > ms && t < (weather?.at ?? Infinity)).sort((a, b) => a - b);
       for (const t of starts) { const n = busy(t) ? null : at(t, list).find(x => x.at === t); if (n) return n; } return weather;
     },
     took(n) { if (!n.flight) return; const [kind] = n.id.split('-'); seen = { at: n.flight.step === 'open' ? n.at : seen.at, kind: n.flight.step === 'open' ? kind : seen.kind, day: day(n.at), spoke: n.words[0].voice && n.id.endsWith(':pre') ? n.id : seen.spoke }; try { store?.setItem(SEEN, JSON.stringify(seen)); } catch { /* 無痕：只記在這一頁 */ } },
