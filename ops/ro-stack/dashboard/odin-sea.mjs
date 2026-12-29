@@ -102,7 +102,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     try {
       if (m.blow && m.data) { for (const [sheet, unit] of Object.entries(GALES)) m.queue.push([m.blow, sheet, unit]); m.blow = null; m.fury = createFury(m.data, { me, quiet, ground: (x, z) => Altitude.getCellHeight(x, z) - m.at.level, splash: (from, few, soon) => soak({ from, few, soon, sheet: m.sheet }) }); m.pending.push(m.crash, m.cards); if (m.data.walls?.length) { const code = seaCode({ surf: m.at.surf, rain: 1, gale: 1, hero: 1 }); m.pending.push(m.seas.hero = link(code), m.seas.lay = link(layCode(code, AT, COUNT))); } return true; }
       const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'marble' || next[1] === 'slap') m[next[1] === 'slap' ? 'foamy' : 'marble'] = t; if (next[1] in GALES) (m.sheet ??= {})[next[1]] = t; return true; }
-      if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); return true; }
+      if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); else e.u.uRideW = null; return true; } // 倒影小圖不收雲飄的參數：那一段讀的方向是天空自己的頂點程式算的，這裡沒有，收了整張變黑（海和泡沫跟著黑）
       if (!m.ready && m.queue && (!m.at.look || m.still)) { (m.at.look ? pool.build : shapes)(m); m.ready = true; } if (m.gale === 1 && m.fury && !m.cold.length) m.gale = 2;
     } catch (error) { fail(m, error); } return false;
   }
