@@ -855,6 +855,8 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/config-editor.js","key":"fetch('/api/config'","n":2,"flow":"F109"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/gacha-shell.mjs","key":"/api/gacha","flow":"F092"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/gacha-shell.mjs","key":"fetch('/api/gacha'","flow":"F092"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/gacha-shell.mjs","key":"/api/gacha/assets/","flow":"F094","note":"按下轉蛋、傳送途中先抓第一頁的靜態素材（三份清單、海報），每次按最多一次，不輪詢。"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/gacha-shell.mjs","key":"fetch(MEDIA + file","flow":"F094","note":"同上。"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/job-change-session.mjs","key":"/api/ro/agents/:param/ownership/commands","flow":"F089"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/job-change-session.mjs","key":"/api/ro/agents/:param/ownership/commands/:param","flow":"F089"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-film.mjs","key":"fetch(url","flow":"F131"},

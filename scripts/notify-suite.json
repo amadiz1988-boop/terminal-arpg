@@ -218,6 +218,7 @@
     "scripts/test-g211-refusal-text.mjs",
     "scripts/test-g211-review6.mjs",
     "scripts/test-g211-safety-inflight.mjs",
+    "scripts/test-g211-service-wait.mjs",
     "scripts/test-g211-sight-gap.mjs",
     "scripts/test-g211-sight-mutations.mjs",
     "scripts/test-g211-sight-relay.mjs",
