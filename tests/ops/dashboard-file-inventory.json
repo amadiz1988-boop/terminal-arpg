@@ -712,6 +712,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-nature-force.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-npc-chat.mjs",
     "kind": "前端需要"
   },
@@ -729,6 +733,10 @@
   },
   {
     "path": "odin-rbl-context.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-stand-talk.mjs",
     "kind": "前端需要"
   },
   {
