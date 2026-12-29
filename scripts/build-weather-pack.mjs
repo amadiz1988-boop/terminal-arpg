@@ -1,9 +1,9 @@
 // G8L-211 全服氣象事件的私有素材：主播臉部圖集＋語音＋一份索引 → public/ro/client/weather/（不進公開庫）。檔名都帶內容雜湊，伺服器給一年快取（static-content.mjs hashedClientFile）。
-// node scripts/build-weather-pack.mjs --voice "<語音資料夾>" [--voice "<另一夾>"…] --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>] [--mobs <龍捲風捲的怪物拼圖 mobs.webp>]
+// node scripts/build-weather-pack.mjs --voice "<語音資料夾或索引檔>" [--voice "<另一夾>"…] --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>] [--mobs <龍捲風捲的怪物拼圖 mobs.webp>]
 // 記錄檔 docs/project-control/weather-live-v1-private-assets.json；索引檔名要和 odin-weather-live.mjs 的 PACK 一樣（測試比對）。
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -13,7 +13,7 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = 'ro/c
 const json = p => JSON.parse(readFileSync(p, 'utf8')), sha = b => createHash('sha256').update(b).digest('hex');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 function put(name, ext, bytes) { const h = sha(bytes), path = `${name}.${h.slice(0, 16)}.${ext}`; writeFileSync(join(OUT, path), bytes); files.push({ path, bytes: bytes.length, sha256: h }); return path; }
-const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), dirs = o.voice.map(dir => ({ dir, index: json(join(dir, readdirSync(dir).find(f => f.endsWith('-voice-index.json')))) })), index = dirs[0].index; // 第一夾是氣象，主播順序照它；其他夾（觀賞事件）的主播要是同一批
+const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), dirs = o.voice.map(from => { const found = from.endsWith('.json') ? [basename(from)] : readdirSync(from).filter(f => f.endsWith('-voice-index.json')), dir = from.endsWith('.json') ? dirname(from) : from; if (found.length !== 1) throw new Error(`${from} 有 ${found.length} 份語音索引，請直接指定索引檔`); return { dir, index: json(join(dir, found[0])) }; }), index = dirs[0].index; // 第一夾是氣象，主播順序照它；其他夾（觀賞事件）的主播要是同一批
 // 主播順序＝語音索引裡 voice_id 第一次出現的先後（odin-weather-news.mjs variantOf 同一條規則）
 const order = [...new Set(index.lines.flatMap(l => l.variants.map(v => v.voice_id)))], people = json(join(o.anchors, 'anchors.json')).anchors;
 const hosts = order.map(id => {

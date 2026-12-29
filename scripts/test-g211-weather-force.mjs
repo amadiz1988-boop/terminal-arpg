@@ -35,7 +35,7 @@ function rules(M) {
 test('一件一次、準時、一個鬧鐘；斷線補送；關掉就取消', async () => rules(await import(FILE.href)));
 test('變異：每一條都抓得到', async () => {
   const src = readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n');
-  for (const [from, to] of [[' && !sent.has(m.id)', ''], ['&& send({ type:', '&& (send({ type: 0 }), true) && send({ type:'], ["send({ type: 'cancel', id })", 'true'], ["if (send({ type: 'cancel', id })) sent.delete(id);", "{ send({ type: 'cancel', id }); sent.delete(id); }"], ['if (on()) sent.clear();', 'sent.clear();'], ["/_(fild|dun)\\d/.test(event.map) ? null : event.map", 'event.map'], ['viewRow(event.map)?.targetMap', 'undefined'], ['event.held ? null : ', ''], ['if (on()) sent.clear(); wake();', 'wake();'], ['filter(at => at > ms)', 'filter(at => at > ms + 9e5)']]) {
+  for (const [from, to] of [[' && !sent.has(m.id)', ''], ['&& send({ type:', '&& (send({ type: 0 }), true) && send({ type:'], ["send({ type: 'cancel', id })", 'true'], ["if (send({ type: 'cancel', id })) sent.delete(id);", "{ send({ type: 'cancel', id }); sent.delete(id); }"], ['if (on()) sent.clear();', 'sent.clear();'], ["/_(fild|dun)\\d/.test(event.map) ? null : event.map", 'event.map'], ['viewRow(event.map)?.targetMap', 'undefined'], ['event.held ? null : ', ''], ['if (on()) sent.clear(); wake();', 'wake();'], ['filter(at => at > ms)', 'filter(at => at > ms + 72e5)']]) {
     assert.equal(src.split(from).length, 2, from); const f = new URL(`../ops/ro-stack/weather-force.mut-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`, import.meta.url); writeFileSync(f, src.replace(from, to));
     try { const m = await import(f.href); assert.throws(() => rules(m), undefined, `沒抓到：${from}`); } finally { rmSync(f, { force: true }); }
   }

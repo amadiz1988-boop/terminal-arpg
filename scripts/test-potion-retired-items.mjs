@@ -44,7 +44,7 @@ test('every retired drop of the item index is one the Rainbow Bridge knows', () 
   assert.ok(drops.length > 0); assert.deepEqual(known, drops);
 });
 test('the skill page leaves out what only makes old potions, while they are off for good', () => {
-  const app = read('ops/ro-stack/dashboard/app.js'), from = app.indexOf('const POTION_MAKING_SKILLS'), end = app.indexOf('\n  const liveSkills', from);
+  const app = read('ops/ro-stack/dashboard/player-skills.js'), from = app.indexOf('const POTION_MAKING_SKILLS'), end = app.indexOf('\n  const liveSkills', from);
   assert.ok(from > 0 && end > from);
   const shown = potion => {
     const context = createContext({ skillTreeData: { jobs: { 4019: { skills: [{ id: 228 }, { id: 496 }, { id: 497 }, { id: 407 }] } } } });

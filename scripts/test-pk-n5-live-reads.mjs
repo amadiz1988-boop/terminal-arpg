@@ -17,7 +17,7 @@ import {FakeTransport} from './g211-notify-fixtures.mjs';
 import {createAdminLive} from '../ops/ro-stack/persistent-agent/admin-live.mjs';
 
 const STACK = new URL('../ops/ro-stack/', import.meta.url);
-const source = readFileSync(new URL('dashboard.mjs', STACK), 'utf8').replaceAll('\r\n', '\n');
+const source = ['dashboard.mjs', 'admin-roster.mjs'].map(f => readFileSync(new URL(f, STACK), 'utf8').replaceAll('\r\n', '\n')).join('\n');
 function fn(name) {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   assert.ok(start >= 0, `dashboard.mjs function ${name}`);
@@ -150,7 +150,7 @@ test('admin roster: saved values from char/state, pushed values only for a chara
     'SERVER_AGENT', 'SERVER_AGENT', 'ACTIVE', 'PERSISTENT_IDLE', '', '', '', 'NULL', 'NULL', '', '', 0, 0].join('\t');
   const {listAdminCharacters} = load(['listAdminCharacters', 'adminFreshness'], {stateSseBroker: r.broker,
     sql: async (q) => { r.sql.push(q); return [row(CID), row(8)].join('\n'); },
-    resolveJobName: () => 'Novice', JOB_MAPPING_SOURCE: 'x', parseAdminFarmTargetSource: () => null,
+    resolveJobName: () => 'Novice', sceneOf: map => map, JOB_MAPPING_SOURCE: 'x', parseAdminFarmTargetSource: () => null,
     readAdminCharacterActivity: async () => ({available: false, byChar: new Map()})});
   const [pushed, saved] = await listAdminCharacters(10);
   assert.doesNotMatch(r.sql[0], /persistent_agent_live_/);

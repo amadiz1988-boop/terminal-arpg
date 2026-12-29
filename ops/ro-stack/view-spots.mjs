@@ -11,7 +11,7 @@ export const VIEW_SPOTS = Object.freeze({
 // 船的甲板：只能從登船口上去（ship-lines.mjs），不是「去看看」的地方，所以不在上面那張表。海船等地圖做好再加
 export const DECKS = Object.freeze({ air: Object.freeze({ targetMap: 'g8lv_air', scene: 'airplane2' }) });
 const SCENES = new Map([...Object.entries(VIEW_SPOTS).map(([scene, view]) => [view.targetMap, scene]), ...Object.values(DECKS).map(deck => [deck.targetMap, deck.scene])]);
-// 指令要的那一列（command-admission.mjs mapRow('town', …)）；不是觀賞區的圖回 null
+// 指令要的那一列（command-admission.mjs mapRow('view', …)，請求要帶 view: true）；不是觀賞區的圖回 null
 export const viewRow = map => (Object.hasOwn(VIEW_SPOTS, map)
   ? { map, targetMap: VIEW_SPOTS[map].targetMap, landing: VIEW_SPOTS[map].spots[0], townTeleportAvailable: true } : null);
 export const sceneOf = map => SCENES.get(map) ?? map;

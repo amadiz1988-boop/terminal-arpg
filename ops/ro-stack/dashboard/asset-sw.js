@@ -13,7 +13,7 @@ const ROOT = '/ro/asset-versions.json';
 // 它的檔名都帶雜湊、伺服器回一年 immutable，瀏覽器自己的 HTTP 快取就夠。
 const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/|api\/(?:auction|gacha)\/assets\/)/;
 const PRIVATE = /^\/api\/(auction|gacha)\/assets\//;
-const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
+const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$|^\/ro\/client\/gfx-bake\/(?:index\.[0-9a-f]{12}|m\/[^/]+\.[0-9a-f]{8})\.json$/; // 光影清單也帶內容雜湊（gen-gfx-bake-index.mjs）：預載、舞台、背景執行緒同時要也只抓一次
 const RBL = '/ro/client/rbl/';
 const WITH_V = /^\?v=([0-9a-f]{12,16})$/; // 頁面自己帶內容版本的（光影圖、天空、傷害數字）：和版本表相同才由這裡給
 // 帶內容版本的程式與樣式（封版首頁的 ?v=）：只代抓，不另存。不接手的話 iPhone 每次開頁整批重抓（同上，204 個檔 1.29 MB）；代抓就會用它自己的 HTTP 快取（伺服器回一年 immutable）。
@@ -224,7 +224,7 @@ async function sweep(before, after) {
   for (const request of await cache.keys()) {
     const pathname = new URL(request.url).pathname;
     if (HASHED.test(pathname)) {
-      const name = pathname.replace(/\.[0-9a-f]{16}(\.[a-z0-9.]+)$/, '$1');
+      const name = pathname.replace(/\.[0-9a-f]{16}(\.[a-z0-9.]+)$|\.[0-9a-f]{8,12}(\.json)$/, '$1$2');
       if (latest.has(name)) await cache.delete(latest.get(name));
       latest.set(name, request);
       continue;

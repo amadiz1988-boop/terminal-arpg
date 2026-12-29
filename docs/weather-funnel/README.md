@@ -6,6 +6,9 @@
 |---|---|
 | `ops/ro-stack/dashboard/odin-gfx-funnel.mjs` | 龍捲風、水龍捲、塵捲風；也放兩支共用的小工具（雜訊表、深度縮圖、狀態還原） |
 | `ops/ro-stack/dashboard/odin-gfx-dustwall.mjs` | 沙塵暴牆，以及霧色／能見度／曝光／太陽的建議值 |
+| `ops/ro-stack/dashboard/odin-gfx-vortex.mjs` | 被捲進去之後的漩渦裡面（獨立小場景，演的時候外面的地圖不用畫） |
+| `ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs` | 會走的路線、吸力、給伺服器的那一筆、藍青電弧的時刻（純算式） |
+| `ops/ro-stack/dashboard/odin-wild-mobs.mjs`、`odin-wild-spawns.mjs` | 當地的野外怪；出怪表由 `scripts/build-wild-spawns.mjs` 產生 |
 | `ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs` | 被捲進去的怪物與東西（配合龍捲風、水龍捲、塵捲風），以及真怪物的 `lift` |
 | `tools/weather-funnel/` | 測試頁、截圖、面積量測 |
 | `tests/ops/odin-gfx-funnel.test.ts` | 31 個測試（含真的 WebGL2 編譯與畫圖） |
@@ -135,6 +138,8 @@ const d = lift.lift({ id, x, z, ground, boss, owner, hitAt }, serverNowMs, event
 - `mobs` 沒給或是空的＝這張圖沒有怪物，改捲大件小物。`list` 的順序要固定（例如照怪物編號排），不然每個人看到的種類會不同。
 - `lift` 給場上真的怪物：靠近的被捲走一圈再平順放回原位；頭目（`boss`）、有主人（`owner`）、剛被打（`hitAt`，伺服器毫秒）不捲，捲到一半被打半秒內放回。換地圖或事件結束呼叫 `lift.clear()`。
 - 海面上 `ground` 與 `groundAt` 都給**水面**高度，不是海底。
+- `groundAt` 加上這一刻的浪高，水龍捲底部的噴霧與白沫就會跟著浪起伏（取中心與四邊 6 格共五點）；只給平的水面也能用，只是不會起伏。新海面直接用 `sea.height(x, z, 迎浪幾成)`（`odin-sea.mjs`；外海 1、碼頭邊約 0.58；沒有新海面＝null，當成平的）。
+- 著色器裡「是不是水面」（`uC.w`）不要寫進地面盤比深度的那個 `if`：Arc A750 的驅動會讓整個顯示環境中斷，用乘的就沒事（12/29 逐項二分過）。
 - 預報期先呼叫 `debris.prepare(theme, kind)`。
 
 ### 2.6 天色壓暗與雲底高度（一定要接）
@@ -215,3 +220,91 @@ node scripts/generate-dashboard-static-files.mjs --write
 - 國家地理 水龍捲五階段：https://education.nationalgeographic.org/resource/waterspout/
 - NOAA 天氣現象分類：https://www.noaa.gov/jetstream/synoptic/types-of-weather-phenomena
 - NASA 鳳凰城沙塵暴衛星圖：https://science.nasa.gov/earth/earth-observatory/dust-storm-in-phoenix-51285/
+
+## 真實量測（2026-12-29，只看不下載；畫面裡用尺格量）
+
+| 影片 | 時間點 | 量到的 |
+|---|---|---|
+| 坎坡 2010-05-31（ChaseTheSky）<https://www.youtube.com/watch?v=E_xAP9dL0_E> 全程 14 分鐘 | 62～143 秒 | 成形：底寬 1～3、腰 6、頂 13（畫面寬的 %）＝頂是底的 4 倍以上；整根往一邊斜 30～45 度，下段彎回來近乎垂直 |
+| 同上 | 197／251／278 秒 | 變粗：底 5→2→8、腰 13→14→14、頂 22→20→19；塵土底盤寬 22＝漏斗底的 2.7 倍，高約看得見的五分之一 |
+| 同上 | 305～332 秒 | 成熟、煙囪管：底 10～12、腰 13～17、頂 15～16；左側鼓一個包，8 秒往上爬約看得見高度的兩成 |
+| 同上 | 311～322 秒（每秒一格、程式抓左右邊緣） | 同一高度的寬度 8.8→13.8→9.7，約 10 秒一個來回（±22%）；較低一點的高度晚 1～2 秒，底部只動 ±10% |
+| 同上 | 548～695 秒 | 消散：下半截先不見，剩雲底一根錐越來越淡，約 150 秒 |
+| 拉勒米 2018-06-06（James Hammett，車頂鏡頭）<https://www.youtube.com/watch?v=S_N-mnINp1Q> | 11～31 秒 | 從雲底垂到地面約 20 秒 |
+| 同上 | 35～67 秒 | 底 3、腰 5、雲底處 11～14＝1：4～5；上面偏一側約 18 度 |
+| 同上 | 121～125 秒 | 塵柱兩頭寬中間細（腰約是底的六成） |
+| 錫姆拉 2015-06-04（captivemotionfilmtv）<https://www.youtube.com/watch?v=hiSqbIlm8vQ> | 36～54 秒 | 鼓包從三成高爬到看不見，約 12 秒；鼓處比上面的腰寬 1.3 倍，底部收成尖 |
+| 同上 | 205～230 秒 | 塵土底盤寬是漏斗底的 4～4.5 倍，偏在走過來的那一側 |
+| 凱蒂 2016-05-09（Weather Beat）<https://www.youtube.com/watch?v=c30fzfrEWdQ> | 33～159 秒 | 錐型：雲底處是底的 5～7 倍 |
+| 同上 | 229～383 秒 | 變繩約 150 秒：中段先細、折彎、斷成兩截，底下還留一團塵 |
+| 凱蒂多渦（Oklahoma Weather Couple）<https://www.youtube.com/watch?v=T5Et2iIzdgI> | 27～59 秒 → 63 秒 | 剛成形是 2～3 根細的互相繞，約 35 秒後合成一根粗楔 |
+
+文字資料：[NWS 觀測手冊](https://www.weather.gov/spotterguide/tor_life)（塵捲先出現、成熟期近乎垂直、消散期傾斜成繩）、[NWS 路易維爾問答](https://www.weather.gov/lmk/tornadoesfaq)（移動由幾乎不動到每小時 100 公里、路徑寬常見約 50 公尺、2 個以上小渦幾秒內生滅、持續 5～10 分鐘）、[2013 埃爾里諾](https://en.wikipedia.org/wiki/2013_El_Reno_tornado)（繞一整圈、幾分鐘內時速 32→89 公里、轉向東北）。消散前往左轉是照追風者通則，沒有找到有數字的出處。
+
+| | 真實 | 我們 |
+|---|---|---|
+| 頂寬÷底寬 | 錐 4～7、煙囪管 1.3～2 | 錐 8.8（看得見的下半截約 4～5）、管 3、繩 9.7、楔 3.9 |
+| 脹縮 | 約 10 秒 ±22%，上下不同步 | 9 秒 ±13%＋6.7 秒與 4.1 秒 ±12% |
+| 鼓包 | 一側 1.3 倍，約 10 秒往上爬兩成 | 一側最多 1.4 倍，10 秒爬兩成 |
+| 塵土底盤÷漏斗底 | 2.7～4.5 | 2～6 |
+| 走多快 | 每秒 0～27 公尺 | 每秒 0.1～2.2 格（1 格約 13 公尺），平均 1～1.2 |
+| 成形→消散 | 5～10 分鐘 | 170 秒（濃縮 3 倍） |
+
+## 會走的路線（`odin-gfx-funnel-path.mjs`）
+
+`funnelTrips(event)` 回這場會來的 1～3 趟，每一筆直接當 `installFunnel` 的 `event` 用（再加 `groundAt`）。`tornadoForce(event)` 是給伺服器的那一格；`funnelGap(event, 毫秒, x, y)` 問某格離中心多遠（落點要 ≥14）。頁面和伺服器吃同一份，不必傳路線。
+
+## 吸力（`pullAt(離中心幾格, 這一刻的吸力半徑)`）
+
+數字的總表在 `g211-nature-force/DESIGN.md`「龍捲風怎麼吸人」，畫面與伺服器同一組：範圍外完全正常；範圍內沒在操作就慢慢走過去（每格 1000→600 毫秒）；自己走一定走得開（時間變 1→1.8 倍）；3 格內才捲走，2.4 秒一次到底。角色在範圍內只用平常的走路動作，**不播受擊動作**；捲走時固定同一格圖，位置與角度由 `carryAt(t, 腳下, 漏斗腳)` 給，轉、近、高都只往一個方向變。
+
+## 漩渦裡面的依據（`odin-gfx-vortex.mjs`）
+
+| 畫面 | 依據 |
+|---|---|
+| 中間是空的，像一口往上通的井 | 有。凱勒 1928：圓形開口直徑約 50～100 呎、往上至少半哩。霍爾 1948：高 1000 呎以上，中間幾乎是空的 |
+| 牆是轉動的雲，內面平滑、看不穿 | 有。兩人都這樣說；霍爾：壁厚不到 10 呎，內面像上釉的管子 |
+| 整根慢慢擺、上段往一邊傾 | 有。霍爾：輕輕擺動、往東南傾 |
+| 井口一團亮光 | 有。霍爾：上半部中間有像日光燈的亮雲、淡藍光 |
+| 閃電在牆上左右曲折、照亮裡面 | 有。凱勒：不斷有曲折的閃電。我們兩次強閃隔 3 秒以上，是為了不刺眼 |
+| 進到裡面突然變安靜 | 有。凱勒：正上方時幾乎沒有聲音 |
+| 下緣一直生出小漩渦 | 有依據但沒做（凱勒、霍爾都看到） |
+| 塵帶斜著往上捲、角度約 40 度 | 推測。霍爾說的是一圈圈疊起來的環；使用者不喜歡一圈一圈，所以改成斜帶 |
+| 低頭看得到地面越來越遠、塵土整片掃過鏡頭 | 推測、遊戲化 |
+| 人與怪物、木板在裡面一直轉 | 推測、遊戲化。凱勒、霍爾都站在下面看，沒有被捲起來 |
+| 灰白、淡黑、在別的地方醒來 | 遊戲需要 |
+
+出處：[凱勒](https://www.kansashistory.gov/kansapedia/tornado-eyewitness-accounts/15170)、霍爾（[整理一](https://science-frontiers.com/sf052/sf052g18.htm)、[整理二](https://www.kxan.com/weather/everything-was-as-still-as-death-what-survivors-saw-in-the-eye-of-a-tornado/amp/)）。儀器只找到文字：[2003 年南達科他那次氣壓降 100 毫巴](https://www.nbcnews.com/news/amp/wbna3131307)、2004 年愛荷華的探測器鏡頭；**影片本身打不開、沒看到**，上面沒有一項是照影片做的。
+
+## 接線（會走、吸人、漩渦）
+
+1. 路線：`funnelTrips(event)` 每一筆就是 `installFunnel`、`installDebris` 吃的事件，不用再包。第一趟在開始前 3 分鐘雲盤先轉（`lead`），所以要提早載模組。
+2. 落點：到場前用 `funnelGap(event, now, x, y)` 挑離中心 14 格以上的站位。
+3. 電弧：只在晚上而且附近有城鎮才把 `funnelSpark(event, now)` 傳進 `funnel.frame({ spark })`；`pos` 是地面光要打的位置。相鄰兩次至少隔 3 秒。
+4. 伺服器：`tornadoForce(event)`。
+5. 被吸的時候每格呼叫一次 `vortex.warm([漏斗腳 x, z], [畫地面, 畫模型])`，把漩渦要用的東西一步一步備好；回 `false` 就是好了，不用再叫。
+6. 捲走（收到 `carry`）：前 `VORTEX.lift` 秒不畫原本的角色，改用 `carryAt` ＋ `vortex.fly()`；第 `VORTEX.lift − 0.5` 秒起呼叫 `vortex.frame({ t })`（t 從 −0.5 開始，塵土先蓋住鏡頭），t ≥ 0 只畫漩渦，外面的地圖可以停畫。
+7. 醒來的地圖與那句話讀 `CARRY_TO`，這裡沒有寫死任何地圖。
+
+## 水龍捲（12/29 改）
+
+噴霧高約 1.5 格；後面拖一條 13 格的彎曲白沫，每一點 5 秒散掉。下面四成平常是半透明的，成熟那段才整根接上。最後 25 秒由下往上縮回雲裡；之後 1～2 分鐘的雨由天氣那邊下。
+
+## 當地的野外怪（`odin-wild-mobs.mjs`，火山、沙塵暴、暴風雪也用）
+
+`createHerd({ map, area: { x, z, r }, free })` → 每格 `step(now, 威脅)` → `installHerd().draw()` 一次畫完。種類照伺服器的出怪表（`node scripts/build-wild-spawns.mjs <伺服器原始碼>` 重產），取數量最多的四種；王、不會走的不要，大型怪與鳥只在湊不滿三種時補。最多 9 隻。
+
+| 原圖 | 地點 | 當地的怪 |
+|---|---|---|
+| `prt_fild08` | 普隆德拉南門外 | 波利、綠棉蟲、瘋兔、寶貝波利 |
+| `prt_fild05` | 普隆德拉西門外 | 盜蟲、蜂兵 |
+| `pay_fild08` | 斐揚郊外 | 魔菇、森靈、青蛇 |
+| `pay_fild01` | 斐揚森林 | 樹精、波利、綠棉蟲 |
+| `moc_fild07` | 夢羅克郊外 | 土波利、蛋殼小雞、小雞 |
+| `moc_fild11` | 夢羅克沙漠 | 沙漠幼狼、蠍子、禿鷹 |
+| `moc_fild12` | 夢羅克沙漠 | 小雞、蛋殼小雞、土波利 |
+| `gef_fild00` | 吉芬郊外 | 波利、綠棉蟲、蒼蠅 |
+| `gef_fild07` | 吉芬郊外 | 波利、綠棉蟲、蒼蠅 |
+| `ein_fild08` | 艾音布羅克郊外 | 金屬波利、三葉鐵甲蟲 |
+| `xmas_fild01` | 薑餅城郊外 | 冰波利、卡崙寶寶、雪熊 |
+| `um_fild01` | 汶巴拉溪邊 | 森林妖姬、石砲火樹、伍坦彈弓手、伍坦戰士 |

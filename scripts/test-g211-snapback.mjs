@@ -52,7 +52,7 @@ function rig({ clock = Date.now } = {}) {
     write(chunk) {
       response.writes.push(String(chunk));
       const type = eventOf(String(chunk));
-      if (['full', 'delta', 'gone', 'patch'].includes(type)) view.client.handle(type, dataOf(String(chunk)));
+      if (['full', 'delta', 'gone'].includes(type)) view.client.handle(type, dataOf(String(chunk)));
       return true;
     },
   };

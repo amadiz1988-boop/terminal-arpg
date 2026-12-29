@@ -42,7 +42,7 @@ import { EARLY } from './odin-early-programs.mjs'; import { contextOptions, same
 import { installSoundGuard, shareAudioContext } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
-import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import { createDyes, palettePicture } from './odin-town-dye.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
+import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { indoorMap } from './odin-look.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import { createDyes, palettePicture } from './odin-town-dye.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { BAKE_INDEX, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { texNow } from './odin-map-textures.mjs'; import { MAP } from './odin-map-chunks.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { createDots, dotsChoice, noteLevel } from './odin-balance-feed.mjs'; import Events from './vendor/rbl/Core/Events.js'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
@@ -625,7 +625,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
+      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), show = one => { if (gfx.bodies.take(one)) return true; const shown = packets.feed(one); heroMoves.after(one); return shown; }, draw = event => { if (potionFx.take(event)) return true; const one = heroMoves.before(event); return heroField ? heroField.draw(one, show) : show(one); }, give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
       const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); if (life?.take(event)) return true; const out = crowd.pass(event).flatMap(one => gate.pass(one)); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
@@ -744,9 +744,9 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     exploreMark(cell) { marked = Number.isInteger(cell?.x) && Number.isInteger(cell?.y) ? { x: cell.x, y: cell.y } : null; },
     cameraDirection: () => Camera.direction,
-    // G8L-211 搖桿帶動鏡頭（odin-explore.mjs follow）：鏡頭現在的左右角（室內原廠不讓轉、還沒有地圖、鏡頭在導演手上＝null）；走的世界方向
-    cameraYaw: () => (map === null || parked || !ready || !Camera.target || DB.isIndoor(Camera.currentMap) ? null : immersive.heading()),
-    cameraFollow: (dir, held) => immersive.follow(dir, held),
+    // G8L-211 搖桿帶動鏡頭（odin-explore.mjs follow）：鏡頭的左右角（室內原廠不讓轉、還沒有地圖、鏡頭在導演手上＝null）；拇指的角度
+    cameraYaw: () => (map === null || parked || !ready || !Camera.target || indoorMap(map) ? null : immersive.heading()),
+    cameraFollow: (deg, held) => immersive.follow(deg, held),
     // 諸神黃昏斷界：另一支檔（不在打包檔裡），要用的 Legacy 物件就是這一份；一頁裝一次。
     strike(install) {
       boot(mapAlias);

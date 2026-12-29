@@ -177,8 +177,14 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   // G8L-211 M2: 4 of app.js's literals moved verbatim to player-telemetry.js (66 = 62 + 4).
   // G8L-211 M5: 1 moved verbatim to player-ranking.js (62 = 61 + 1).
   // G8L-211 M8: 1 moved verbatim into chat-channels.js (61 = 60 + 1).
-  "ops/ro-stack/dashboard/app.js": 60,
+  // G8L-211 M10: 1 moved verbatim to player-character.js (60 = 59 + 1).
+  // G8L-211 M12: 1 moved verbatim to player-map-info.js (59 = 58 + 1).
+  // G8L-211 M14: 4 moved verbatim to player-account.js (58 = 54 + 4).
+  "ops/ro-stack/dashboard/app.js": 54,
   "ops/ro-stack/dashboard/chat-channels.js": 1,
+  "ops/ro-stack/dashboard/player-character.js": 1,
+  "ops/ro-stack/dashboard/player-map-info.js": 1,
+  "ops/ro-stack/dashboard/player-account.js": 4,
   "ops/ro-stack/dashboard/player-ranking.js": 1,
   "ops/ro-stack/dashboard/player-telemetry.js": 4,
   "ops/ro-stack/dashboard/auction-client.mjs": 5,
@@ -188,7 +194,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   // G8L-211 聊天室 P1：POST /api/social 指令（開房／加入／離開／房內發言，使用者動作），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/chat-room.mjs": 1,
   "ops/ro-stack/dashboard/config-editor.js": 2,
-  "ops/ro-stack/dashboard/gacha-shell.mjs": 1,
+  // +1 G8L-211 等服務頁：按下轉蛋那一次，先抓第一頁的靜態素材（/api/gacha/assets/ 的三份清單與海報），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/gacha-shell.mjs": 2,
   // 世界樹首頁（12/24）：轉蛋、拍賣場卡片小圖的私有素材路徑（img src），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/service-rotation.mjs": 1,
   "ops/ro-stack/dashboard/job-change-session.mjs": 3,
@@ -271,7 +278,9 @@ export function findRemovedReads(text, file) {
 // live table in these files is red.
 export const LIVE_EXPORT_READ = /\b(?:FROM|JOIN)\s+`?persistent_agent_live_/; // SQL keywords are upper case here; prose "from" is not a read
 // PK-N5 1c #11: the admin unload / reload and quarantine-recovery transports take resident / revision from the push (adminLive).
-export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/social-chat.mjs',
+export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs',
+  'ops/ro-stack/admin-fixture-routes.mjs', 'ops/ro-stack/admin-roster.mjs', 'ops/ro-stack/player-preferences.mjs', 'ops/ro-stack/player-stats-read.mjs', 'ops/ro-stack/dashboard-read-routes.mjs',
+  'ops/ro-stack/social-chat.mjs',
   'ops/ro-stack/dashboard/admin-character-lifecycle.mjs', 'ops/ro-stack/dashboard/admin-quarantine-recovery.mjs']);
 export const LIVE_EXPORT_READERS = Object.freeze(['readPersistentAgentLiveStatusRow', 'readServerAgentReadModel',
   'readMerchantSnapshot', 'readKafraSnapshot', 'readStateSseFingerprints']);

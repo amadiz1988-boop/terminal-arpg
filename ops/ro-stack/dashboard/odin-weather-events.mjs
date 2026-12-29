@@ -33,6 +33,8 @@ function fits(kind, map, peak, fade) {
   if (K.after !== 'rain') return true;
   const w = weatherAt(map, soon); return w.blend === 1 && w.rain === 0 && weatherAt(map, w.startsAt - 1).rain > 0 && fade <= w.endsAt; // 播「雨勢停歇」時雨已經停透，整段高峰都沒再下
 }
+// 颱風眼經過的那 60～90 秒：排在瘋狗浪（最晚在高峰的六成）之後，過完高峰至少還剩一分鐘，看得到風雨吹回來。這是唯一定時間的地方：風雨、浪讀這一格（odin-sea-event.mjs eyeAt），雲和天色讀算好的 weather.eye
+const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0.68 + 0.04 * unit('eye', id)) / 1000) * 1000; return Object.freeze({ from, until: from + Math.round(60 + 30 * unit('eye-long', id)) * 1000 }); };
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
@@ -49,7 +51,7 @@ function plan(cycle, slot, kind, others) {
     return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
       focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
       phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
-      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null }); // 瘋狗浪什麼時候打上來：畫面和播報用同一個時刻
+      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
   }
   return null;
 }
@@ -83,7 +85,16 @@ export function phaseAt(event, ms) {
 }
 // 這一刻畫多強（0～1，已乘 strength）：警戒一開始就看得到（高峰前 10 分鐘那則說「出現」時是真的），高峰全滿，減弱期退到 0。颱風預報期先有長浪
 const ease = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+// 日蝕照實錄（g211-weather-evidence/tables/日蝕.md）：全食只有 3 分鐘，最後 45 秒才忽然黑、結束 15 秒就亮回來，其餘時間停在細月牙
+const TOTAL = 3 * MIN, CRESCENT = 0.9;
+export const totalUntil = event => Math.min(event.phases.fade, event.phases.peak + TOTAL);
+function eclipsed({ phases: p, ...event }, ms) {
+  const end = totalUntil({ phases: p }), at = (a, b, from, to) => from + (to - from) * Math.min(1, Math.max(0, (ms - a) / (b - a)));
+  const v = ms < p.warn || ms >= p.clear ? 0 : ms < p.peak - 45e3 ? at(p.warn, p.peak - 45e3, 0, CRESCENT) : ms < p.peak ? at(p.peak - 45e3, p.peak, CRESCENT, 1) : ms < end ? 1 : ms < end + 15e3 ? at(end, end + 15e3, 1, CRESCENT) : ms < p.fade ? at(end + 15e3, p.fade, CRESCENT, 0.7) : at(p.fade, p.clear, 0.7, 0);
+  return v * event.strength;
+}
 export function intensityAt(event, ms) {
+  if (event.kind === 'eclipse') return eclipsed(event, ms);
   const p = event.phases, phase = phaseAt(event, ms), swell = event.kind === 'typhoon' ? 0.15 : 0; let v = 0;
   if (phase === 'forecast') v = swell * ease((ms - p.announce) / (5 * MIN));
   else if (phase === 'warn') v = swell + (1 - swell) * (0.4 * ease((ms - p.warn) / (4 * MIN)) + 0.6 * ease((ms - p.warn) / (p.peak - p.warn)));
@@ -106,7 +117,7 @@ export function lineFits(line, event, ms) {
   if (line.when === 'tonight') return evening(ms) === evening(peak) && inHours(peak, KINDS.noctiluca.hours);
   if (line.when === 'eight') { const eight = GAME_EPOCH + gameDay(ms) * GAME_DAY + 20 * GAME_DAY / 24; return ms < eight && peak <= eight && eight < fade; }
   if (line.when === 'before') return ms < peak;
-  if (line.when === 'total') return ms >= peak && ms < fade;
+  if (line.when === 'total') return ms >= peak && ms < totalUntil(event);
   if (line.when === 'rogue') return event.rogueAt !== null && ms >= event.rogueAt && ms < fade;
   return true;
 }
@@ -121,15 +132,21 @@ const spoken = (event, moment, ms) => {
   const own = fit(event.kind), list = own.length ? own : moment === 'ahead' ? fit('opener') : [];
   return list.length ? pickOf(list, 'line', event.id, moment) : null;
 };
+// 現在到哪一步、還有多久：播報的字、展開那一行、大地圖小卡都用這一句，才不會互相矛盾
+export function stateText(event, ms) {
+  const p = event.phases, phase = event.show && ms >= p.warn && ms < p.clear ? 'peak' : phaseAt(event, ms), left = `約再持續${minutes(p.clear - ms)}分鐘`;
+  if (event.held) return '這一趟取消';
+  return phase === 'forecast' ? (event.show ? `約${minutes(p.warn - ms)}分鐘後開始` : `預計約${minutes(p.peak - ms)}分鐘後達到高峰`) : phase === 'warn' ? `正在形成，約${minutes(p.peak - ms)}分鐘後最強` : phase === 'peak' ? `正在進行，${left}` : phase === 'fade' ? `正在減弱，${left}` : '已結束';
+}
 // 一則播報的字，分段：voice: true 的是錄好的原句（有語音就同播），其餘是現算的時間與地點，只有字。錄好的排在一起念，中間不空白
 export function wordsOf(event, moment, ms) {
-  const { placeName: where, name, phases: p, show } = event, said = text => ({ text, voice: true }), more = text => ({ text, voice: false }), left = `約再持續${minutes(p.clear - ms)}分鐘`;
+  const { placeName: where, name, phases: p, show } = event, said = text => ({ text, voice: true }), more = text => ({ text, voice: false }), state = stateText(event, ms);
   if (show) {
-    const step = moment !== 'now' ? moment : ms < p.peak ? 'come' : ms < p.fade ? 'stay' : 'leave', list = show.says[step], out = [list.length ? said(pickOf(list, 'line', event.id, step)) : more(`${where}的${name}正在進行，${left}。`)];
-    return moment === 'held' || step === 'leave' ? out : [...out, said(pickOf(show.end, 'end', event.id, moment)), ...(moment === 'ahead' ? [more(`約${minutes(p.warn - ms)}分鐘後開始。`)] : [])];
+    const step = moment !== 'now' ? moment : ms < p.peak ? 'come' : ms < p.fade ? 'stay' : 'leave', list = show.says[step], out = [list.length ? said(pickOf(list, 'line', event.id, step)) : more(`${where}的${name}${state}。`)];
+    return moment === 'held' || step === 'leave' ? out : [...out, said(pickOf(show.end, 'end', event.id, moment)), ...(moment === 'ahead' ? [more(`${state}。`)] : [])];
   }
   const line = spoken(event, moment, ms), closer = said(pickOf(LINES.filter(l => l.kind === 'closer'), 'end', event.id, moment).text), peak = `預計約${minutes(p.peak - ms)}分鐘後`;
-  const tail = moment === 'ahead' ? (line && line.kind !== 'opener' ? `${peak}達到高峰。` : `${where}${peak}出現${name}高峰，${TAKE_CARE[event.grade]}。`) : line ? `目前正在發生，${left}。` : `${where}正在發生${name}，${left}，${TAKE_CARE[event.grade]}。`;
+  const tail = moment === 'ahead' ? (line && line.kind !== 'opener' ? `${state}。` : `${where}${peak}出現${name}高峰，${TAKE_CARE[event.grade]}。`) : line ? `目前${state}。` : `${where}的${name}${state}，${TAKE_CARE[event.grade]}。`;
   return line ? [said(line.text), closer, more(tail)] : [more(tail), closer];
 }
 const momentsOf = event => (event.held ? [['held', event.phases.announce]] : [['ahead', event.phases.announce], ['now', nowFrom(event)]]);

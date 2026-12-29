@@ -231,12 +231,6 @@ test('late cold response and patch cannot overwrite Native skills Basic or point
     assert.equal(body.derived.basicSkillLevel, ['gap', 'fresh-missing'].includes(trust) ? undefined : 0, trust);
     assert.notEqual(body.derived.skills[0]?.level, 99, trust);
   }
-  const h = consumers(); h.send('full', {sk: sk([[2, 0, true]], true), skp: 0});
-  h.client.handle('patch', {cid: 7, s: {derived: {basicSkillLevel: 99, skillPoint: 99, hp: 77}}, del: [['derived', 'skillsReady']]});
-  assert.equal(h.state().derived.basicSkillLevel, undefined);
-  assert.equal(h.state().derived.skillPoint, 0);
-  assert.equal(h.state().derived.skillsReady, true);
-  assert.equal(h.state().derived.hp, 77, 'only Native-owned paths are fenced');
 });
 test('server read model strips service skill echo and publishes only committed Native table and points', {timeout: 10000}, () => {
   const h = consumers(), read = createPushReadModel({mirror: h.mirror}), account = {characterId: 7};

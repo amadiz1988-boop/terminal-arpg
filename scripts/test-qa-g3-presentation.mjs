@@ -177,11 +177,11 @@ test('Q06 ranking remainder reflects actual entries and uses the existing Taiwan
 test('mutations: all G3 presentation regressions are killed by behavior assertions', {timeout: 120_000}, () => {
   const mutants = [
     ['job-id', 'player-tables.js', "21: '十字軍'", "21: '跆拳'"],
-    ['empty-map', 'app.js', '${displayName} 尚無', '${mapId} 尚無'],
+    ['empty-map', 'player-map-info.js', '${displayName} 尚無', '${mapId} 尚無'],
     ['canonical-map', 'player-combat-log.js', 'window.roAssetResolver?.resolveMapAsset?.(id)?.name', 'window.roAssetResolver?.resolveMapDisplayName?.(id)'],
-    ['map-title', 'app.js', "hasHan(map?.name) ? map.name : '未命名地圖'", "map?.name ?? mapId"],
-    ['npc-map', 'app.js', "${mapDisplayName(npc.map, '未命名地圖')}", '${npc.map}'],
-    ['loading-map', 'app.js', "`正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`", '`正在讀取 ${targetMap} 地圖資料`'],
+    ['map-title', 'player-map-info.js', "hasHan(map?.name) ? map.name : '未命名地圖'", "map?.name ?? mapId"],
+    ['npc-map', 'player-map-info.js', "${mapDisplayName(npc.map, '未命名地圖')}", '${npc.map}'],
+    ['loading-map', 'player-map-info.js', "`正在讀取 ${mapDisplayName(targetMap, '未命名地圖')} 地圖資料`", '`正在讀取 ${targetMap} 地圖資料`'],
     ['damage-success', 'app.js', '傷害數字與暴擊特效已啟用', '숫자.spr／msg.spr／EF_HIT2 已啟用'],
     ['damage-fallback', 'app.js', '傷害特效暫時無法顯示，目前使用基本數字', '原廠傷害素材尚未匯入，目前保留相容顯示'],
     ['damage-help', 'index.html', '暴擊時會顯示底圖與白色放射特效。', '暴擊使用 EF_HIT2 Sprite。'],
