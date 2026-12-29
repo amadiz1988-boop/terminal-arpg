@@ -108,3 +108,9 @@ test('自言自語：同一時間最多一個人出聲，只挑那時候有話�
   play(town, f.openAt, f.arriveAt, 500, (p, o, t, st) => { const c = o?.cue; if (c?.stage && st?.f.id === f.id) said.set(`${p}:${c.t}`, [c.t, s.murmur(data.riders[p].id, f, c)?.text]); });
   const L = [...said.values()].sort((a, b) => a[0] - b[0]); assert.ok(L.length >= 3 && L.length <= 12 && L.every(v => v[1])); for (let k = 1; k < L.length; k++) assert.ok(L[k][0] - L[k - 1][0] > 2000); assert.ok(L.filter(v => v[1] === '亂流中').length >= 1);
 });
+test('岸上的自言自語：只有有話說的本地人出聲（照「城:編號:位子」查），不會白白抽到沒台詞的乘客', () => {
+  const base = createTown(json('alberta')), key = c => `alberta:${c.id}:${c.at}`, say2 = Object.fromEntries(base.data.cast.filter(c => c.local).map(c => [key(c), [{ n: 'x', on: '船到了', by: 'me', t: '假的一句' }]])), s = make({ book: { moods, kinds: {}, say: say2 } }), town = s.town('alberta', base, readCells('alberta'));
+  let berths = 0, spoke = 0; for (const f of flights('ship', 12).filter(v => v.from === 'alberta')) { const cues = new Map(), here = new Set(); play(town, f.openAt - 70000, f.departAt, 1000, (p, o, t, st) => { const c = town.data.cast[p]; if (st?.stage === '船到了') here.add(p); if (o?.cue?.stage) cues.set(`${p}:${o.cue.t}`, s.murmur(c.local ? key(c) : c.id, st.f, o.cue)?.text); });
+    if (here.size) { berths++; if (cues.size) spoke++; } assert.ok([...cues.values()].every(Boolean), '抽到的人都真的有話'); }
+  assert.ok(berths >= 4 && spoke >= berths - 1, `${spoke}/${berths} 班有人出聲`);
+});

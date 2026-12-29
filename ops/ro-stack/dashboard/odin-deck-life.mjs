@@ -35,11 +35,12 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   // ---- 時間表 → 一個人一份 { key, from, to, segs, cues, jolts }
   const script = (p, key, extra = {}) => { const cues = extra.cues ?? []; for (const a of p.acts) { const A = ACTS[a.act]; if (A?.emo !== undefined) cues.push({ t: a.t0 + 500, emo: A.emo }); if (A?.hop) cues.push({ t: a.t0 + 500, hop: A.hop }); if (a.brace) cues.push({ t: a.brace + 900 + hash32('sigh', p.id, a.brace) % 2500, emo: [4, 9, 33][hash32('relief', p.id, a.brace) % 3] }); } return { key, who: p.id, acts: p.acts, segs: p.segs, from: p.segs[0].t0, to: p.segs.at(-1).t1, ...extra, cues: cues.toSorted((a, b) => a.t - b.t) }; };
   const talk = (list, ps, lines) => { const said = new Set(); for (const m of lines.toSorted((a, b) => a.t - b.t)) { const k = `${m.p.id}:${m.stage}`; if (said.has(k)) continue; said.add(k); /* 同一趟、同一個時候的話只說一次 */ list.find(s => s.who === m.p.id)?.cues.push({ t: m.t, stage: m.stage, act: ACTS[m.act]?.say ?? { 扶: '踉蹌扶欄', 排: '去出口排隊' }[m.act] ?? '' }); } for (const s of list) s.cues.sort((a, b) => a.t - b.t); return list; };
+  const mutters = (who, on) => Boolean(book?.say?.[who]?.some(v => v.by === 'me' && v.on === on)); // 這個時候他有沒有話可以自言自語：沒有的不抽，才不會抽到了卻沒聲音
   function deck(f, map, walkable) {
     const area = keep(areas, map, () => { const s = spots(walkable, f.kind); return createArea({ ...s, keep: (x, y) => Math.abs(x - s.from[0]) < 3 && Math.abs(y - s.from[1]) < 3 }); }), b = ships.bump(f), ps = deckCrowd({ f, people: people(f), area, bump: b, near: ships.NEAR[f.kind] }), jolts = [...(b?.jolts.length ? b.jolts : []), { at: 0, k: 0.45 }, { at: (f.arriveAt - f.departAt) / 1000, k: 0.45 }];
     const at = s => f.departAt + s * 1000, stage = t => (t < f.departAt ? '登船' : t < at(75) ? (f.kind === 'air' ? '剛起飛' : '剛開船') : b && t >= at(b.from) && t < at(b.to) ? (f.kind === 'air' ? '亂流中' : '大浪中') : b && t >= at(b.to) && t < at(b.to + 45) ? (f.kind === 'air' ? '亂流後' : '大浪後') : t > f.arriveAt - ships.NEAR[f.kind] * 1000 ? '快到站' : '航行中');
     const list = ps.map(p => script(p, `r${p.id}`, { f, stage, jolts, cues: b?.jolts.length ? [{ t: f.departAt + (b.jolts[0].at + 0.35) * 1000 + p.j * 260, emo: [0, 4, 0, 23][p.j % 4] }] : [] }));
-    const has = (p, t) => Boolean(book?.say?.[p.id]?.some(v => v.by === 'me' && v.on === stage(t))), lines = murmurs(ps, f.openAt + 40000, f.arriveAt - 8000, f.id, [...quiet(f), ...(b ? [[at(b.from), at(b.to)]] : [])], has).map(m => ({ ...m, stage: stage(m.t) }));
+    const has = (p, t) => mutters(p.id, stage(t)), lines = murmurs(ps, f.openAt + 40000, f.arriveAt - 8000, f.id, [...quiet(f), ...(b ? [[at(b.from), at(b.to)]] : [])], has).map(m => ({ ...m, stage: stage(m.t) }));
     if (b) draw(`gasp-${f.id}`, ps.filter(p => has(p, at(b.from + 1))).map(p => p.id), 2).forEach((id, k) => lines.push({ t: at(b.from + 1.6 + k * 2.6), p: ps.find(p => p.id === id), act: '扶', stage: stage(at(b.from + 1)) })); // 搖起來那幾秒：最多兩個人先後叫一聲
     return talk(list, ps, lines);
   }
@@ -91,7 +92,8 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
       return false;
     }
     const good = list.filter(p => p.rider || p.landed || p.done), out = good.map(p => script(p, p.lap ? `c${p.i}` : `r${p.id}`, { f: p.landed ? g : f, stage: t => (p.landed ? '下船後' : p.rider ? '等候' : t < f.openAt - 5000 ? '船來之前' : t < f.departAt ? '船到了' : '看完了'), jolts: [], cues: p.back ? [{ t: wind + 700, emo: 0 }, { t: f.openAt + 7000 + r(p.id, 'yay') % 5000, emo: 18, hop: p.lap ? 2 : 0 }] : [] }));
-    return talk(out, good, murmurs(good.filter(p => !p.landed), f.openAt - 70000, f.departAt + 40000, `shore-${f.id}`, []).map(m => ({ ...m, stage: m.p.rider ? '等候' : m.t < f.openAt - 5000 ? '船來之前' : m.t < f.departAt ? '船到了' : '看完了' })));
+    const stageOf = (p, t) => (p.rider ? '等候' : t < f.openAt - 5000 ? '船來之前' : t < f.departAt ? '船到了' : '看完了'), whoOf = p => { const c = p.lap && base.data.cast[p.i]; return c?.local ? `${map}:${c.id}:${c.at}` : c?.id ?? p.id; }; // 本地人的台詞照「城:編號:位子」收
+    return talk(out, good, murmurs(good.filter(p => !p.landed), f.openAt - 70000, f.departAt + 40000, `shore-${f.id}`, [], (p, t) => mutters(whoOf(p), stageOf(p, t))).map(m => ({ ...m, stage: stageOf(m.p, m.t) })));
   }
   function setOut(base, lap, port, c, want, walkable) { // 從行程裡哪一刻、哪個位子出發，剛好在 want 前後走到。inside：走進最近的門、穿過空港，從月台那個門出來
     const o = {}; for (let t = want - 10000; t > want - 330000; t -= 2500) {
