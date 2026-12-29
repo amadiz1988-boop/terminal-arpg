@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
+import './lib/weather-all-on.mjs';
 import { eventsAt } from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { CARRY_TO, CELL, FORCES, OFF, WALL, dirOf, natureOf } from '../ops/ro-stack/dashboard/odin-nature-force.mjs';
 import { readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';

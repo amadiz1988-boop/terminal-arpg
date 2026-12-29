@@ -756,6 +756,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-view-camera.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-view-volcano.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-town-path.mjs",
     "kind": "前端需要"
   },
@@ -3592,6 +3600,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-finger-strike.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "phone-lab-finger.mjs",
     "kind": "前端需要"
   },
@@ -3733,6 +3745,10 @@
   },
   {
     "path": "odin-flight-lines.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-lines.mjs",
     "kind": "前端需要"
   },
   {

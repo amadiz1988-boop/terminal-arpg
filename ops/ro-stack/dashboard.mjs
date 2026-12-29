@@ -71,6 +71,7 @@ import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
 import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
+import { shipMessage } from './ship-lines.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
@@ -465,6 +466,8 @@ const stateSseBroker = new StateSseBroker({
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
+const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
+stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -2738,9 +2741,9 @@ async function queueOwnershipCommand(
     }
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
-  const strike = action === 'odin_strike';
+  const strike = action === 'odin_strike', land = action === 'odin_strike_land';
   const portable = action === 'portable_open' || action === 'portable_transact';
-  const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
+  const viewSwitch = action === 'odin_eye' || strike || land; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -2764,10 +2767,10 @@ async function queueOwnershipCommand(
   let payloadObject = {};
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
-    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO).
-    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO). strikeId: the commandId of the strike whose picture the player skips.
+    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
-    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
+    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
     // No revision and no bag generation: a hunting character's change with every kill. Native checks each slot named.
     const kind = body.operation === 'SELL' ? 'MERCHANT' : 'KAFRA';
@@ -5784,7 +5787,7 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse); weatherForce.refresh();
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh(); tellShips();
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();

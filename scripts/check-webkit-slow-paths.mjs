@@ -57,6 +57,7 @@ export const ONCE = Object.freeze({
   'odin-rbl-post-lazy.mjs': { '問顯示晶片 isTexture': [1, '放掉備用畫布、改大小時'], '問顯示晶片 isRenderbuffer': [1, '放掉備用畫布、改大小時'], '問顯示晶片 isFramebuffer': [2, '放掉備用畫布、改大小時'] },
   'odin-rbl-textures.mjs': { '解圖 getImageData': [1, '載入模型圖時一張一次'], '拿畫布上傳貼圖': [1, '載入模型圖時一張一次；特效圖用解好的點陣，不走這行'], '問顯示晶片 getParameter 的狀態': [1, '特效圖第一次綁到時一張一次：問的是上傳設定（UNPACK_…），瀏覽器自己記得'] },
   'odin-rbl-uploads.mjs': { '解圖 getImageData': [1, '傷害數字的 0～9 各讀一次，之後沿用'] },
+  'odin-view-volcano.mjs': { '拿畫布上傳貼圖': [1, '岩壁貼圖載好時一次'] },
   'odin-ridge.mjs': { '拿畫布上傳貼圖': [1, '遠山圖載好時一次'], '問顯示晶片 getParameter 的狀態': [1, '暖機一次'] },
   'odin-sea-wash.mjs': { '問顯示晶片 isEnabled': [2, `浪打上鏡頭時；${KEPT}`], '問顯示晶片 getParameter 的狀態': [1, '著色器編好時暖機一次'] },
   'odin-sky.mjs': { '問顯示晶片 getParameter 的狀態': [1, '暖機一次'] },

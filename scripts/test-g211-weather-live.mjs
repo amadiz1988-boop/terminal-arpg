@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import './lib/weather-all-on.mjs';
 import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as V from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
@@ -62,10 +63,10 @@ void test('沒有接上的時候：environment 逐字相同；接了又拿掉也
   const maps = [...new Set(events.map(e => e.map))].slice(0, 30), all = () => maps.map(m => [0, 7, 13].map(h => flat(Sky.environment(m, FROM + h * 3600e3)))).flat(), was = all();
   Sky.tuneEnvironment(env => ({ ...env, wind: 99 })); assert.notDeepEqual(all(), was); Sky.tuneEnvironment(null); assert.deepEqual(all(), was);
 });
-void test('頁面：開關缺一個就不載任何氣象檔；打包檔與首頁也沒有它們', () => {
+void test('頁面：伺服器開著就載、關著（或網址自己關）就一個氣象檔都不載；打包檔與首頁也沒有它們', () => {
   const app = read('ops/ro-stack/dashboard/app.js'), at = app.indexOf('let odinWeather = null'), code = app.slice(at, app.indexOf('function showWeatherInEye()', at)); let loads = 0;
   const run = (capabilities, search) => { loads = 0; vm.runInNewContext(`${code.replace("import('./odin-weather-live.mjs')", 'load()')}; applyWeather();`, { chatCapabilities: capabilities, location: { search }, load: () => { loads++; return new Promise(() => {}); }, odinSightWanted: false, weatherPage: {}, console }); return loads; };
-  assert.deepEqual([[null, '?weatherart=1'], [{}, '?weatherart=1'], [{ weather: { on: true } }, ''], [{ weather: { on: true } }, '?weatherart=0'], [{ weather: { on: 1 } }, '?weatherart=1'], [{ weather: { on: true } }, '?a=1&weatherart=1']].map(a => run(...a)), [0, 0, 0, 0, 0, 1]);
+  assert.deepEqual([[null, ''], [{}, '?weatherart=1'], [{ weather: { on: true } }, ''], [{ weather: { on: true } }, '?weatherart=0'], [{ weather: { on: 1 } }, '?weatherart=1'], [{ weather: { on: true } }, '?a=1']].map(a => run(...a)), [0, 0, 1, 0, 0, 1]);
   const html = read('ops/ro-stack/dashboard/index.html'), preload = read('ops/ro-stack/dashboard/opening-preload.mjs'), stage = read('ops/ro-stack/dashboard/odin-rbl-stage.mjs');
   for (const f of ['odin-weather-live', 'odin-weather-stage', 'odin-weather-news', 'odin-weather-talk', 'odin-sky-wonders', 'odin-gfx-funnel', 'odin-gfx-dustwall']) { assert.ok(!html.includes(f), `首頁載了 ${f}`); assert.ok(!preload.includes(f), `預先下載了 ${f}`); assert.ok(!new RegExp(`^import .*${f}`, 'm').test(stage), `舞台直接載了 ${f}`); }
 });

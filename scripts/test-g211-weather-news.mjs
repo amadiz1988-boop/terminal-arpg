@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
+import { allOn } from './lib/weather-all-on.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { LINES, shownText } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { charsAt, flightText, timingFits, variantOf, voiceFor, weatherSetting } from '../ops/ro-stack/dashboard/odin-weather-news.mjs';
@@ -27,6 +28,7 @@ const sharp = browser => ({ newPage: o => browser.newPage({ ...o, deviceScaleFac
 async function stage(size, at, script, { missing = () => false, tap = true, setting = { on: true, index: '/weather-voice/index.json' }, before: prepare = null, hosts = false, visit = null, solo = null } = {}) {
   const page = await openPage(SHOTS ? sharp(fixture.browser) : fixture.browser, fixture.server, size), asked = [], all = [];
   page.on('request', r => all.push(new URL(r.url()).pathname));
+  await page.route('**/odin-weather-spots.mjs*', async route => { const r = await route.fetch(); await route.fulfill({ response: r, body: allOn(await r.text()) }); }); // 頁面和這裡用同一份排程
   await page.route('**/weather-voice/**', route => {
     const path = new URL(route.request().url()).pathname.replace('/weather-voice/', ''); asked.push(path); if (missing(path)) return route.fulfill({ status: 404, body: '' });
     if (path === 'index.json') return route.fulfill({ json: hosts ? { hosts: HOSTS.toReversed(), lines: INDEX.lines.map(l => ({ ...l, variants: l.variants.filter(v => solo?.text !== l.text || v.voice_id === solo.voice).map(v => ({ voice_id: v.voice_id, audio: v.audio, ready: true, starts: Array.from({ length: [...l.text].length }, (_, i) => i * PER) })) })) } : INDEX });
@@ -71,7 +73,7 @@ void test('純函式：設定預設關、索引只收自己網站；字數照時
 });
 void test('航班：開放時刻、起飛時刻與倒數照時鐘算；時間到了不會出現負數', () => {
   const at = new Date(2026, 11, 30, 14, 25).getTime(), open = { step: 'open', at, ship: false, from: '艾音布羅克', to: '朱諾', arrive: at + 250e3 };
-  assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.equal(flightText({ ...open, step: 'last' }, at - 8e3).left, '剩 0:08');
+  assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.deepEqual(flightText({ ...open, step: 'last' }, at - 8e3), { when: '14:25 停止登艇', left: '剩 0:08' });
   assert.deepEqual(flightText({ ...open, step: 'soon', ship: true }, at - 60e3), { when: '14:25 開放登船', left: '剩 1:00' }); assert.deepEqual(flightText(open, at + 5e3), { when: '飛往朱諾', left: '約 4 分後抵達' });
   assert.deepEqual(flightText({ ...open, step: 'gone', next: '下一班 朱諾 14:50' }, at + 8e3), { when: '飛往朱諾', left: '約 4 分後抵達' }); assert.deepEqual(flightText({ ...open, step: 'gone', next: '朱諾 → 里希塔樂 14:50' }, at + 15e3), { when: '下一班', left: '朱諾 → 里希塔樂 14:50' }); assert.deepEqual(flightText({ ...open, step: 'gone', ship: true, to: '依斯魯得' }, at + 270e3), { when: '航向依斯魯得', left: '已抵達' });
 });

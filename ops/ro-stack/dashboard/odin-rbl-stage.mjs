@@ -41,7 +41,7 @@ import { EARLY } from './odin-early-programs.mjs'; import { contextOptions, same
 import { installSoundGuard, shareAudioContext } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
-import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { indoorMap } from './odin-look.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import { createDyes, palettePicture } from './odin-town-dye.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
+import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { indoorMap } from './odin-look.mjs'; import { createViewAim } from './odin-view-camera.mjs'; import { installViewVolcano, VOLCANO } from './odin-view-volcano.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import { createDyes, palettePicture } from './odin-town-dye.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { BAKE_INDEX, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { texNow } from './odin-map-textures.mjs'; import { MAP } from './odin-map-chunks.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { createDots, dotsChoice, noteLevel } from './odin-balance-feed.mjs'; import Events from './vendor/rbl/Core/Events.js'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import ShadowTable from './vendor/rbl/DB/Monsters/ShadowTable.js'; import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
@@ -240,7 +240,7 @@ function dressHero(entity, tuple) {
 // 畫質平衡器：整個舞台唯一的「現在第幾級」（odin-balance.mjs）。手機（觸控、兩倍密度以上）在重頭戲前先讓位，電腦只看實際快慢。
 const PHONE = globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches === true, balance = createBalance({ phone: PHONE, onLevel: (level, why, now, ms) => { noteLevel(level, why, now, ms, work); gfxLevel(level); } });
 let busy = 0, work = 0; // 主程式自己花幾毫秒：上一格、最近二十格左右的平均（只看自己的時鐘，不問顯示卡）。日記分「畫面太重」還是「主程式忙」用
-let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, loading = () => false, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
+let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, viewHill = null, viewOn = () => false, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, loading = () => false, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
 let strike = null, heroField = null, heroMoves = null, potionFx = null, weatherArt = null; // heroMoves：天翼主角放的招（odin-hero-moves.mjs）。heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
@@ -327,7 +327,7 @@ function boot(aliases) {
   const drawn = texOn(), most = drawn ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, maps: navigator.connection?.saveData ? [] : drawn, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說；省流量模式照舊用原本的小圖（水面的包比 32 張 JPG 小，照用）
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
-  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k), balance)); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k), balance)); viewHill = installViewVolcano({ gl: Renderer.gl, Ground, Sky, on: () => viewOn(), env: () => gfx.shadowLight.env, steam: () => balance.level < 4 && !GraphicsSettings.performanceMode }); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   hunt?.warm(Renderer.gl); warmEffects(Renderer.gl, lookIdle); // FPS-1（12/23）：天空與技能特效的著色器也在 logo 期間編好，第一次抬頭、第一次放技能不再當場編
   scopeOverlays();
   EntityEngine();
@@ -349,7 +349,7 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
-  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt, strike], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
+  watchContext({ Renderer, getContext, parts: () => [gfx, viewHill, glass, twDamage, hunt, strike], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 
@@ -364,7 +364,7 @@ function boot(aliases) {
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS); g8l_hub is a copy of splendide (G8L-211 hub-splendide), same size and cells.
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153, MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, rebase = null, onDead = null, enhance = null, glassStrength = null, glassCovered = null, onGfxLevel = null, exploring = () => false }) {
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, rebase = null, onDead = null, enhance = null, glassStrength = null, glassCovered = null, onGfxLevel = null, exploring = () => false, viewing = () => false }) {
   missing.report = diagnose; if (enhance) gfxOn = enhance; if (glassStrength) glassOn = glassStrength; if (glassCovered) glassAway = glassCovered; if (onGfxLevel) gfxLevel = onGfxLevel; // 畫面增強／擋風玻璃 settings; onGfxLevel: 標準 stepped down (the settings line)
   if (audioContext) shareAudioContext(SoundManager, audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
@@ -384,7 +384,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity, cap: () => balance.effects(), self: () => Session.AID }); installEffectKeep({ EffectManager }); heroMoves = createHeroMoves({ EntityManager, EffectManager, gl: () => Renderer.gl, tick: () => Renderer.tick, takesAstc: () => texLimit(Renderer.gl) >= 2048 });
     potionFx = createPotionFx({ EntityManager, EffectManager, gl: () => Renderer.gl, tick: () => Renderer.tick, takesAstc: () => texLimit(Renderer.gl) >= 2048, self: () => Session.AID, level: () => balance.level, light: who => placeLight(gfx?.shadowLight, who.position), audio: audioContext, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0) }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ balance, layered: () => gfx.layered() || glass.on(), storm: () => glass?.storm() === true, cast: () => strike?.busy() === true, loading: () => loading(), busy: () => busy, away: () => away, lens: fov => lens(fov), panel: () => fitted, exploring, where: () => { const g = gfx?.diagnostics?.(); return { map, gfx: g?.level, bake: Number(g?.bake?.world === true), astc: texNow.on, dry: Number(glass?.diagnostics().plan === 'direct'), cut: Object.values(MAP).filter(Boolean).length }; }, scene: gl => lazyPost.scene(gl), unseen, light: () => (gfx?.actorShadow ? gfx.shadowLight : null) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
   // G8L-211 會生活的城鎮：名單上的天翼 NPC 照劇本走，只畫鏡頭附近的（odin-town-life.mjs）。關著＝null，下面每一處都和以前一樣。走動的人不參加站著的人的隨機表情（那一段動作對他們是走路）
-  const dyes = createDyes({ memory: MemoryManager, kept: unwornLooks, texture: palette => palettePicture(Renderer.getContext(), palette), remove: name => MemoryManager.remove(Renderer.getContext(), name) }), lookPath = cls => DB.getBodyPath(cls, 0), holdLook = (cls, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](lookPath(cls) + ext); }, dropLook = cls => { freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => lookPath(cls) + ext), MemoryManager); SpriteAtlas.g8lTidy?.(); }, lookReady = cls => lookDecoded(MemoryManager, lookPath(cls)), decodeLook = (cls, done) => lookIdle(() => preloadLooks({ rows: [[cls, 0, 0, lookPath(cls)]], at: [0, 0], client: Client, pack: packLook, idle: lookIdle, done })), life = lifeChoice() ? createTownLife({ map: HUB_NPCS.map, clock: () => serverNow(), hero: () => Session.Entity, view: () => Camera, others: () => { const L = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_PC && e !== Session.Entity) L.push(e.position); }); return L; }, tired: () => balance.level >= 3, unseen: townSight, keep: holdLook, free: dropLook, walkable: (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0, get: id => EntityManager.get(id), drop: id => EntityManager.remove(id), emit: event => feed?.local(event), evict: id => feed?.evict(id), restore: event => feed?.restore(event),
+  const dyes = createDyes({ memory: MemoryManager, kept: unwornLooks, texture: palette => palettePicture(Renderer.getContext(), palette), remove: name => MemoryManager.remove(Renderer.getContext(), name) }), lookPath = cls => DB.getBodyPath(cls, 0), holdLook = (cls, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](lookPath(cls) + ext); }, dropLook = cls => { freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => lookPath(cls) + ext), MemoryManager); SpriteAtlas.g8lTidy?.(); }, lookReady = cls => lookDecoded(MemoryManager, lookPath(cls)), decodeLook = (cls, done) => lookIdle(() => preloadLooks({ rows: [[cls, 0, 0, lookPath(cls)]], at: [0, 0], client: Client, pack: packLook, idle: lookIdle, done })), life = lifeChoice() ? createTownLife({ map: HUB_NPCS.map, clock: () => serverNow(), hero: () => Session.Entity, view: () => Camera, others: () => { const L = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_PC && e !== Session.Entity) L.push(e.position); }); return L; }, things: () => { const L = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB) L.push([e.position]); else if (e.objecttype === Entity.TYPE_ITEM) L.push([e.position, 0.6]); }); return L; }, tired: () => balance.level >= 3, unseen: townSight, keep: holdLook, free: dropLook, walkable: (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0, get: id => EntityManager.get(id), drop: id => EntityManager.remove(id), emit: event => feed?.local(event), evict: id => feed?.evict(id), restore: event => feed?.restore(event),
     height: (x, y) => Altitude.getCellHeight(x, y), path: lookPath, loaded: lookReady, decode: decodeLook, picture: (cls, who) => { if (!lookReady(cls)) return null; const [spr, act] = ['.spr', '.act'].map(ext => MemoryManager.get(lookPath(cls) + ext)); return lookPicture(dyes.wear(who, spr), act); }, dye: (cls, who) => (lookReady(cls) ? dyes.file(who, MemoryManager.get(lookPath(cls) + '.spr')) : null), undye: () => dyes.clear(), seats: () => feed?.room?.('mob') ?? Infinity, warn: (...a) => globalThis.console?.warn?.(...a) }) : null;
   const hubRows = (name, at) => { const own = name === HUB_NPCS.map ? HUB_NPCS.npcs : []; return life?.rows(name, own, at) ?? own; };
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(life ? one => { if (!life.owns(one)) cb(one); } : cb), hero: () => (life?.loud() ? null : Session.Entity), emit: event => { life?.heard(); return feed?.local(event); }, release: dropLook, hold: holdLook }); // G8L-211 R4/R6 odin-tw-chatter.mjs
@@ -522,7 +522,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       MapRenderer.currentMap = '';
     }
     holdLobby(false);
-  }
+  } const view = createViewAim({ Camera, prefs: CameraPreferences, viewing, settled: () => import('./vendor/rbl/Renderer/MapRenderer.js'), place: () => { const at = Session.Entity?.position; return ready && at && Camera.target ? [map, at[0], at[1]] : null; } }); viewOn = () => map === VOLCANO.map && viewing(); // 觀賞點進場的鏡頭（odin-view-camera.mjs）、平時的火山（odin-view-volcano.mjs）
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
@@ -552,7 +552,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     GraphicsSettings.occluderFade = 'dither';
     if (followerLook) installGuardianNames(guardians.names);
     fit();
-    const at = frame.self;
+    const at = frame.self; view.enter(teleport, at);
     self = at;
     Session.AID = Session.GID = at.id;
     Session.Entity = new Entity();
@@ -571,7 +571,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       Camera.state = Camera.states.isometric;
       // Camera.init writes its zoom (indoors its angles too) late, from its own import of MapRenderer (Camera.js:296-305): the director's cut comes
       // after that write (the same module asked for later settles later), or Legacy would ease the cut's zoom back towards its own.
-      void import('./vendor/rbl/Renderer/MapRenderer.js').then(() => immersive.map(Renderer.tick, teleport));
+      void import('./vendor/rbl/Renderer/MapRenderer.js').then(() => { immersive.map(Renderer.tick, teleport); view.aim(); });
       dots.enter(); Renderer.render(minimapFrame); // every map load: Renderer.stop (MapRenderer.js:172) has dropped the last map's callbacks
       drain(); // the map is there: now the units that came while it loaded, in order
       onLoading?.(false); // MapEngine.js:719 JoystickUI.append
@@ -746,7 +746,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     cameraDirection: () => Camera.direction,
     // G8L-211 搖桿帶動鏡頭（odin-explore.mjs follow）：鏡頭的左右角（室內原廠不讓轉、還沒有地圖、鏡頭在導演手上＝null）；拇指的角度
     cameraYaw: () => (map === null || parked || !ready || !Camera.target || indoorMap(map) ? null : immersive.heading()),
-    cameraFollow: (deg, held) => immersive.follow(deg, held),
+    cameraFollow: (deg, held) => { if (held) view.touch(); immersive.follow(deg, held); }, viewCamera: view.flag,
     // 諸神黃昏斷界：另一支檔（不在打包檔裡），要用的 Legacy 物件就是這一份；一頁裝一次。
     strike(install) {
       boot(mapAlias);
@@ -763,7 +763,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // afterwards Mouse.screen is the shell again, as it was. A drag turns and tilts at once (user 12/23, in place of 12/06 §7-1's turn only: odin-look-stage.mjs), never zooms (KEYS.CTRL false).
     cameraLook(x, y) { if (immersive.look(x, y)) return; // G8L-211 空拍機：拖曳是它的偏航／俯仰（g211-drone-cam PLAN §5.1），不轉 Legacy 的鏡頭
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
-      lookHeld ??= { intersect: Mouse.intersect };
+      view.touch(); lookHeld ??= { intersect: Mouse.intersect };
       immersive.hold(Renderer.tick); // the player's finger: the director lets go
       Mouse.screen = lookScreen; Mouse.intersect = false; KEYS.SHIFT = true; KEYS.CTRL = false; // SHIFT 只給下面那次按下：原廠連點兩下連俯仰一起回正（Camera.js:330-346）
       lookScreen.x = x; lookScreen.y = y; lookScreen.width = Renderer.width; lookScreen.height = Renderer.height;
@@ -776,14 +776,14 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       immersive.set(false, Renderer.tick, true);
       this.cameraLook(null);
       if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
-      if (Camera.target) Camera.init(); // no map yet: nothing turned
+      if (Camera.target) view.home(); // no map yet: nothing turned
     },
     // 2nd package (12/06 user: full screen only, odin-explore.mjs zoom): two fingers spread by px (closer: negative) zoom Legacy's camera in by
     // Camera.setZoom (Camera.js:421-434: its bounds, altitude range x MIN_ZOOM .. MAX_ZOOM or MAX_ZOOM_INDOOR, and its save), at the rate of its
     // drag zoom (Camera.js:373: zoomStep / 10 per px). Legacy's phone pinch is Mobile.js:355-363. The save is taken back by cameraReset.
     cameraZoom(px) { if (immersive.zoom(px)) return; // G8L-211 空拍機：雙指是沿視線推拉（PLAN §5.1），不改 Legacy 的 zoom
       if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
-      zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
+      view.touch(); zoomHome ??= { zoom: view.zoomBefore, indoorZoom: CameraPreferences.indoorZoom };
       immersive.hold(Renderer.tick);
       Camera.setZoom(-px / 10);
     },
@@ -791,7 +791,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     immersive(on) { const flew = immersive.flying() || immersive.landed(); // G8L-211 空拍機（odin-hunt-stage.mjs）結束時已把鏡頭還原成進入前的樣子（PLAN 驗收 16），不重設
       immersive.set(on, Renderer.tick);
       if (flew) return;
-      if (!on && Camera.target) Camera.init();
+      if (!on && Camera.target) view.home();
     },
     greet: make => life?.greet(make), elsewhere: (id, out) => life?.elsewhere(id, out), drawn: fn => immersive.drawn(fn), drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, glassRub: (id, x, y) => glass?.rub(id, x, y), // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），擦的手指移動（rub）
     diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, unseen: unseen.diagnostics(), balance: balance.diagnostics(), dpr: fitted.dpr, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
