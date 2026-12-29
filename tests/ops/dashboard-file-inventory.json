@@ -648,6 +648,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-first-words.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-flight-board.css",
     "kind": "前端需要"
   },
@@ -781,6 +785,34 @@
   },
   {
     "path": "odin-stand-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-marks.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-book.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-choice.mjs",
     "kind": "前端需要"
   },
   {
