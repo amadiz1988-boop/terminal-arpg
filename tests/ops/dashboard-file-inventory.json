@@ -3664,6 +3664,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-nature-force.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-whiteout.mjs",
     "kind": "前端需要"
   },
