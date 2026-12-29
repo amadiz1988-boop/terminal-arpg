@@ -49,6 +49,6 @@ test('甲板代號不外露，也不能從世界地圖過去', () => {
   for (const f of ['odin-ship-lines.mjs', 'odin-ship-motion.mjs']) assert.doesNotMatch(read(`dashboard/${f}`), /g8lv_/);
 });
 test('接線：連上就送、改設定就送、沒寫 ships 就是不營運', () => {
-  const src = read('dashboard.mjs'); assert.match(src, /sendForce\(shipMessage\(stateSseBroker\.settings\.ships === true\)\)/); assert.match(src, /onForce\(tellShips\)/); assert.match(src, /weatherForce\.refresh\(\); tellShips\(\);/);
-  for (const f of ['state-sse.mjs', 'state-sse-rollout.mjs']) assert.match(read(f), /ships === true \? \{ ships: true \}/);
+  const src = read('dashboard.mjs'); assert.match(src, /sendForce\(shipMessage\(Boolean\(stateSseBroker\.settings\.ships\)\)\)/); assert.match(src, /onForce\(tellShips\)/); assert.match(src, /weatherForce\.refresh\(\); tellShips\(\);/);
+  for (const f of ['state-sse.mjs', 'state-sse-rollout.mjs']) assert.match(read(f), /\.\.\.shipsSetting\(\w+\??\.ships\)/);
 });
