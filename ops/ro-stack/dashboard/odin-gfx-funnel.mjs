@@ -418,7 +418,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
     lost() { made = null; broken = null; }, // WebGL 環境換新：舊的物件都不算數
     dispose() { if (made) { gl.deleteProgram(made.mesh); gl.deleteProgram(made.bits); gl.deleteTexture(made.noise); gl.deleteVertexArray(made.vao); } made = null; },
     diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    // o：{ event: { kind, pos: [x, z], ground, strength, start, end, wind: [x, z] } 或 funnelTrips() 給的一趟（可再加 groundAt）, groundAt?(x, z)（水龍捲：海面加上這一刻的浪有多高，底部才跟著浪起伏）, now（伺服器毫秒）, level, performanceMode, view, proj, light?, fog?, depth?, height?（畫布高，像素）, theme?（'desert'＝沙色柱子）, spark?（funnelSpark 的 power：夜裡碰到電線的藍青光） }。回畫了幾次。
+    // o：{ event: { kind, pos: [x, z], ground, strength, start, end, wind: [x, z] } 或 funnelTrips() 給的一趟（可再加 groundAt）, groundAt?(x, z)（水龍捲：海面加上這一刻的浪有多高，底部才跟著浪起伏）, now（伺服器毫秒）, level, performanceMode, view, proj, light?, fog?, depth?, height?（畫布高，像素）, wrap?（carryAt() 給的：有人正被捲著往上，身邊多畫一圈塵土）, theme?（'desert'＝沙色柱子）, spark?（funnelSpark 的 power：夜裡碰到電線的藍青光） }。回畫了幾次。
     frame(o) {
       last = { particles: 0, vertices: 0, draws: 0 };
       const tier = funnelLevel(o?.level, o?.performanceMode), T = FUNNEL_TIERS[tier], ev = o?.event, G = T ? funnelShape(ev, o.now) : null;
@@ -443,6 +443,10 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
         gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform2f(U('uV'), ...drag); gl.uniform4f(U('uQ'), G.wind * (water ? 0.75 : 1.15), F.puff[3] * size, look.dust * look.alpha, F.spin); gl.uniform4f(U('uZ'), small, big, water, o.proj[5] * (o.height ?? 844) / 2);
         gl.uniform1f(U('uSoft'), devil ? 1 : 0); gl.uniform1f(U('uCount'), puffBudget(puffs, T.cover, o.proj, Math.hypot(c.eye[0] - at.pos[0], c.eye[1] - ground, c.eye[2] - at.pos[1]), small, big, G.wind * 3 + big)); gl.uniform2i(U('uM'), puffs, all); gl.uniform3f(U('uDust'), ...dust.map(v => v * (1 + clamp((land.look[0] - 0.6) / 0.4) * 0.4))); gl.uniform3f(U('uBit'), ...(water ? F.dust : devil ? [0.42, 0.34, 0.2] : [0.2, 0.15, 0.1]));
         gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all, vertices: vertices + all * 6, draws: 2 };
+        const w = o.wrap, k = w ? smooth(0.4, 3, w.height) : 0; if (k > 0) { // 有人正被捲著往上（只有那兩秒）：同一批塵團和碎屑在他那個高度再畫一圈，跟著柱子轉，前面的蓋過他
+          gl.uniform1f(U('uLow'), 0); gl.uniform3f(U('uW'), 0, 0, 0); gl.uniform2f(U('uV'), 0, 0); gl.uniform4f(U('uO'), w.mid[0], w.mid[1], ground + w.height - 1.6, H); gl.uniform4f(U('uQ'), w.ring * 0.62, 4.2, k * look.alpha, F.spin * 1.6);
+          gl.uniform4f(U('uZ'), small * 0.6, big * 0.6, 0, o.proj[5] * (o.height ?? 844) / 2); gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all * 2, vertices: vertices + all * 12, draws: 3 };
+        }
       }
       K.restore(s);
       return last.draws;

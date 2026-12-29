@@ -3,7 +3,7 @@
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
-import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
+import { FUNNELS, LIGHT, funnelAt, funnelShape, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { carryAt, funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { createVortexShow, heroPixels } from './odin-gfx-vortex-show.mjs';
 import { CARRY_TO } from './odin-nature-force.mjs';
@@ -186,7 +186,7 @@ export function installWeatherArt(P) {
     });
     try { return people.apply(this, args); } finally { for (const [m, own] of moved) m.renderEntity = own; }
   };
-  if (gfx.bodies) gfx.bodies.swirl = (t, from) => { const e = on && live && FUNNEL_OF[live.kind] ? live : null, at = e && funnelAt(shaped(e, gfx.clock(), 0), gfx.clock())?.pos; return at ? carryAt(t, from, at) : null; }; // 有人被捲走：繞著現在這根柱子轉
+  let borne = null; if (gfx.bodies) gfx.bodies.swirl = (t, from) => { const ms = gfx.clock(), e = on && live && FUNNEL_OF[live.kind] ? live : null, G = e && funnelShape(shaped(e, ms, 0), ms); if (!G) return null; borne = { ...carryAt(t, from, G.at.pos, G), ms }; return borne; }; // 有人被捲走：繞著現在這根柱子轉
   // 主角自己被捲走：接著演漩渦裡面（自己一張畫布，換圖也不斷）
   const show = createVortexShow({ eye: () => Renderer.canvas, text: CARRY_TO.text });
   if (gfx.bodies) gfx.bodies.taken = (e, ms) => { if (e !== Session.Entity) return; const from = clean(P.map()); guard(() => show.start({ lift: ms, hero: heroPixels(Renderer.gl, gfx.actorShadow?.outline(e), 175 / (e.xSize || 5)), mobs: mobs?.image ? mobs : null, left: () => clean(P.map()) !== from, level, saving: () => GraphicsSettings.performanceMode })); };
@@ -241,7 +241,7 @@ export function installWeatherArt(P) {
       // 海霧：不給深度＝走霧片（手機要留深度是額外頻寬，等真機量過再開）
       if (e.kind === 'fog') last.draws = (sea ??= installFogTouch(kit)).frame({ ...o, people: foggers(), outline: id => { const m = EntityManager.get(id) ?? (id === Session.Entity?.GID ? Session.Entity : null); return m ? gfx.actorShadow?.outline(m) ?? null : null; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
       else if (kind === 'devil') { const me = heroAt(); last.draws = (funnel ??= installFunnel(kit)).frame(o); if (me) last.draws += (act ??= installAct(kit)).frame({ ...o, jobs: devilJobs({ devil: devilOf(e, ms), now: ms, hero: { x: me[0], z: me[1], ground: high(...me) }, people: folk(), shed: fresh(ms), calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) }); } // 塵捲風只帶得動紙屑和葉子，木桶柵欄是龍捲風的
-      else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, hero: heroAt(), mobs: sheetOf(gl, e), groundAt: e.focus ? null : kind === 'spout' ? (x, z) => Math.max(high(x, z), waterTop()) : high }, () => { n = (funnel ??= installFunnel(kit)).frame(o); }); last.draws = n + more; }
+      else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, hero: heroAt(), mobs: sheetOf(gl, e), groundAt: e.focus ? null : kind === 'spout' ? (x, z) => Math.max(high(x, z), waterTop()) : high }, () => { n = (funnel ??= installFunnel(kit)).frame(borne && Math.abs(ms - borne.ms) < 100 ? { ...o, wrap: borne } : o); }); last.draws = n + more; }
       else {
         const T = Altitude.TYPE, me = heroAt();
         last.draws = (wall ??= installSand(kit)).frame({ e, place: placeOf(e), o, night: n, groundAt: high, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hero: me && { x: me[0], z: me[1], ground: high(...me) }, people: folk(), shed: fresh(ms),

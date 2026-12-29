@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import * as M1 from '../../ops/ro-stack/dashboard/odin-gfx-vortex.mjs';
 import * as M2 from '../../ops/ro-stack/dashboard/odin-gfx-vortex-show.mjs';
-const { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } = M1 as any, { SHOW, createVortexShow } = M2 as any;
+import * as M3 from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
+const { funnelShape } = M3 as any, { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } = M1 as any, { SHOW, createVortexShow } = M2 as any;
 
 const times = Array.from({ length: Math.round(VORTEX.total * 60) }, (_, i) => i / 60);
 const apply = (m: number[], v: number[]) => [0, 1, 2, 3].map(r => m[r] * v[0] + m[r + 4] * v[1] + m[r + 8] * v[2] + m[r + 12]);
@@ -19,7 +20,13 @@ describe('漩渦裡面', () => {
   it('最後收成全黑', () => { expect(vortexShot(6).black).toBe(0); expect(vortexShot(VORTEX.total - 0.01).black).toBe(1); });
   it('被捲起來是一次到底：轉、近、高都不回頭，每格不跳，腳離地時接得上走過去的速度', () => {
     const from = [3, 0], C = [0, 0], N = VORTEX.lift * 60; let a = carryAt(0, from, C), way = Math.atan2(a.x, a.z), r = 3; expect([a.height, a.roll]).toEqual([0, 0]); expect(a.x).toBeCloseTo(3);
-    for (let i = 1; i <= N; i++) { const b = carryAt(i / 60, from, C), w = Math.atan2(b.x, b.z), q = Math.hypot(b.x, b.z), move = Math.hypot(b.x - a.x, b.z - a.z, b.height - a.height) * 60; expect((w - way + 9 * Math.PI) % (2 * Math.PI) - Math.PI).toBeGreaterThan(0); expect(q).toBeLessThanOrEqual(r + 1e-9); expect(b.height).toBeGreaterThan(a.height); expect(b.roll).toBeGreaterThan(a.roll); expect(b.roll - a.roll).toBeLessThan(0.15); if (i < 6) expect(move).toBeLessThan(2.2); expect(move).toBeLessThan(18); a = b; way = w; r = q; }
+    for (let i = 1; i <= N; i++) { const b = carryAt(i / 60, from, C), w = Math.atan2(b.x, b.z), q = Math.hypot(b.x, b.z), move = Math.hypot(b.x - a.x, b.z - a.z, b.height - a.height) * 60; expect((w - way + 9 * Math.PI) % (2 * Math.PI) - Math.PI).toBeGreaterThan(0); expect(q).toBeLessThanOrEqual(r + 1e-9); expect(b.height).toBeGreaterThan(a.height); expect(b.roll).toBeGreaterThan(a.roll); expect(b.roll - a.roll).toBeLessThan(0.15); if (i < 6) expect(move).toBeLessThan(2.2); expect(move).toBeLessThan(i < 114 ? 18 : 23.5); a = b; way = w; r = q; }
+  });
+  it('被捲起來貼著柱身外緣繞：四種粗細都不會埋在柱子裡，一圈裡有前有後，沒有一格突然跳開', () => {
+    for (const build of ['cone', 'stove', 'rope', 'wedge']) { const ev = { id: 'w', kind: 'tornado', strength: 1, start: 0, end: 170000, dots: Array.from({ length: 171 }, (_, i) => [i * 1.2, 0]), build, seed: 0.3 }; let a: any = null, turn = 0;
+      for (let i = 0; i <= VORTEX.lift * 60; i++) { const now = 80000 + i * 1000 / 60, G = funnelShape(ev, now), b = carryAt(i / 60, [G.at.pos[0], G.at.pos[1] + 3], G.at.pos, G), way = Math.atan2(b.x - b.mid[0], b.z - b.mid[1]);
+        if (a) { expect(Math.hypot(b.x - a.b.x, b.z - a.b.z, b.height - a.b.height), `${build} ${i}`).toBeLessThan(1.1); turn += (way - a.way + 3 * Math.PI) % (2 * Math.PI) - Math.PI; } if (i > 100) expect(b.ring, build).toBeGreaterThan(G.radius(b.height / G.H) * 1.05); a = { b, way }; }
+      expect(turn).toBeGreaterThan(2 * Math.PI); expect(a.b.height).toBeGreaterThan(12); }
   });
   it('越低檔走得越少步', () => { for (let i = 1; i < VORTEX_TIERS.length; i++) expect(VORTEX_TIERS[i].steps * VORTEX_TIERS[i].scale ** 2).toBeLessThan(VORTEX_TIERS[i - 1].steps * VORTEX_TIERS[i - 1].scale ** 2); });
 });

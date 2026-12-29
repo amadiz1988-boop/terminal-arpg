@@ -17,6 +17,7 @@ export function poseAt({ fall, ms, up = Infinity }, t) {
 }
 export const tintAt = (t, k) => 1 - 0.24 * k * smooth(0, 120, t) * (1 - smooth(BODY.wet * 0.45, BODY.wet, t)); // 濕了：暗一點，慢慢乾
 const MID = -40; // 身體中間在腳底上面幾個像素
+const BACK = 13; // 自己被捲起來時鏡頭最少離柱子幾格：再近柱子會因為貼著鏡頭而淡掉
 const MUTE = Object.freeze({ play() {}, free() {}, freeOnAnimationEnd() {}, playEX() {}, setGID() {}, emit() {} }); // 倒地圖自己帶聲音（那是死掉的叫聲）：不出聲
 // blowing()：這張圖現在有自然力在作用嗎；deep(x, y)：那一格的水現在多深（格；沒有水＝0）；fx(哪一種, 人, 往哪邊 [x, y], 多大)：這種天氣自己的水花、塵土（skid 滑的時候腳邊、fall 倒下、drip 滴水）；tick：現在幾毫秒
 export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude, tick = () => Date.now(), blowing = () => false, deep = () => 0, fx = () => {} }) {
@@ -35,11 +36,14 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
   // 被龍捲風捲起來：繞著漩渦中心越轉越快、越來越高；ms 到了伺服器把人送走（換圖或離場＝這一筆自動收掉）。過了 3 秒人還在，就放回原地
   function carry(event) {
     const e = EntityManager.get(event.id); if (!e?.position || !swirl?.(0, [e.position[0] + 0.5, e.position[1] + 0.5])) return false; const b = body(e), [x, y, z] = e.position; e.resetRoute(); if (e.action === e.ACTION.WALK) e.setAction({ action: e.ACTION.IDLE, frame: 0, repeat: true, play: true });
-    b.glide = null; b.carry = { at: tick(), ms: event.ms || 2000, x, y, z, turn: 0 }; b.pose = { fall: false, at: b.carry.at, ms: b.carry.ms + 3000, was: null, anim: null }; taken?.(e, b.carry.ms); return true;
+    const m = Camera.modelView, far = Math.hypot(m[0] * m[12] + m[1] * m[13] + m[2] * m[14] + x + 0.5, m[8] * m[12] + m[9] * m[13] + m[10] * m[14] + y + 0.5); // 鏡頭現在離人幾格（水平）
+    b.glide = null; b.carry = { at: tick(), ms: event.ms || 2000, x, y, z, turn: 0, off: null, back: Math.max(0, BACK - far) }; b.pose = { fall: false, at: b.carry.at, ms: b.carry.ms + 3000, was: null, anim: null }; taken?.(e, b.carry.ms); return true;
   }
   function rise(b, now) {
     const { e, carry: c } = b, t = (now - c.at) / 1000, p = t * 1000 < c.ms + 3000 && swirl?.(t, [c.x + 0.5, c.y + 0.5]); if (!p) { place(e, c.x, c.y); b.carry = b.pose = null; return; }
-    place(e, p.x - 0.5, p.z - 0.5); e.position[2] = Math.max(e.position[2], c.z) + p.height; c.turn = p.roll * 180 / Math.PI;
+    place(e, p.x - 0.5, p.z - 0.5); e.position[2] = Math.max(e.position[2], c.z) + p.height; c.turn = p.roll * 180 / Math.PI; c.off = null; if (Camera.target !== e || !p.mid) return;
+    // 鏡頭跟的是這個人：位置改放「鏡頭該看的地方」（滑到柱子前面、退開、跟著往上但慢一點），人畫在真的位置（dress）。所以看得到人繞著柱子轉、越高越遠
+    const m = Camera.modelView, n = Math.hypot(m[2], m[10]) || 1, q = smooth(0, 1.2, t), [x, y, z] = e.position; e.position[0] = mix(c.x, p.mid[0] - 0.5 + m[2] / n * c.back, q); e.position[1] = mix(c.y, p.mid[1] - 0.5 + m[10] / n * c.back, q); e.position[2] = c.z + 0.72 * p.height; c.off = [x, y, z];
   }
   function step(b, now) { // 每格一次；回傳還要不要演
     const { e, glide: g, pose: p } = b; if (!e.position || EntityManager.get(e.GID) !== e) return false; // 離場、換圖（每次進圖人都是新的）：收掉
@@ -57,7 +61,8 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
     const { e, pose } = b, p = pose && poseAt(pose, now - pose.at), m = Camera.modelView, { action, animation, sound } = e, was = SpriteRenderer.render, side = m[0] * b.dir[0] + m[8] * b.dir[1], near = m[2] * b.dir[0] + m[10] * b.dir[1]; // 被推的方向在畫面上往右幾成、朝鏡頭幾成：往旁邊推看得到斜，朝鏡頭推看到的是變矮
     if (p?.act && e.ACTION[p.act] >= 0) { if (pose.was !== p.act) { pose.was = p.act; pose.anim = { tick: now - 6e4, frame: p.act === 'HURT' ? 1 : 0, repeat: false, play: p.act === 'DIE', next: false, delay: 0, save: false }; } e.action = e.ACTION[p.act]; e.animation = pose.anim; e.sound = MUTE; }
     const l = b.carry ? 0 : p?.lean ?? 0; tilt = { mid: b.carry ? MID : 0, turn: b.carry?.turn ?? -l * side, tall: (p?.tall ?? 1) * (1 - 0.008 * Math.abs(l) * Math.abs(near)), dim: tintAt(now - b.wet, b.soak) }; draw = was; SpriteRenderer.render = lean;
-    try { return own.apply(e, args); } finally { SpriteRenderer.render = was; tilt = null; e.action = action; e.animation = animation; e.sound = sound; }
+    const at = b.carry?.off, seat = at && [...e.position]; if (at) [e.position[0], e.position[1], e.position[2]] = at;
+    try { return own.apply(e, args); } finally { if (at) [e.position[0], e.position[1], e.position[2]] = seat; SpriteRenderer.render = was; tilt = null; e.action = action; e.animation = animation; e.sound = sound; }
   }
   const people = EntityManager.render;
   EntityManager.render = function (...args) { // 要裝在人物影子、海面之前：它們包在外面，影子跟著斜、泡在水裡那一層也對

@@ -74,8 +74,9 @@ export function funnelSpark(event, now) {
   const s = (now - t.start) / 1000, k = Math.floor(s / 7), at = hash32('funnel', event.id, 'spark', t.id, k) / 4294967296, x = s - k * 7 - at * 1; if (hash32('funnel', event.id, 'spark?', t.id, k) / 4294967296 > 0.4 || x < 0 || x > 1) return null;
   return { power: smooth(0, 0.12, x) * smooth(1, 0.45, x) * (0.88 + 0.12 * Math.sin(x * 40)), pos: walkAt(t, now), rgb: [0.3, 0.95, 1] };
 }
-// 還在外面、被捲起來的那一下：from 腳下、center 漏斗腳下（都是 [x, z]），t 0～2.4 → 身體在哪（height＝離地幾格）、轉幾度。先貼地被掃一圈，再繞著越轉越快往上
-export function carryAt(t, from, center) { // 每一項都只往一個方向變：越轉越快、越轉越近、越來越高，不回頭
-  const k = clamp(t / (PULL.lift / 1000)), dx = from[0] - center[0], dz = from[1] - center[1], r0 = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + 0.25 * t + 1.25 * t * t, r = mix(r0, Math.min(r0, 1.8), 1 - (1 - k) ** 2); // 轉的方向和漏斗一樣；開頭的速度接得上原本走過去的速度
-  return { x: center[0] + Math.sin(a) * r, z: center[1] + Math.cos(a) * r, height: 10 * k ** 2.4, roll: 1.35 * t * t };
+// 還在外面、被捲起來的那一下：from 腳下、center 漏斗腳下（都是 [x, z]），t 0～2.4 → 身體在哪（height＝離地幾格）、轉幾度、mid 這個高度的柱子中心、ring 繞多大圈。先貼地被掃一圈，再繞著越轉越快往上
+// shape＝funnelShape()：貼著柱身外緣繞（柱子多粗、往哪歪照畫出來的那一根），轉到前面看得到人、轉到後面被柱子擋住；沒給就當成直的
+export function carryAt(t, from, center, shape = null) { // 轉、高、翻都只往一個方向變，不回頭
+  const k = clamp(t / (PULL.lift / 1000)), dx = from[0] - center[0], dz = from[1] - center[1], a = Math.atan2(dx, dz) + 0.25 * t + 1.45 * t * t, height = 14 * k ** 2.2, h = shape ? height / shape.H : 0, mid = shape?.axis(h) ?? center, ring = mix(Math.hypot(dx, dz), (shape?.radius(h) ?? 1.6) * 1.15 + 0.8, smooth(0, 0.7, k)); // 轉的方向和漏斗一樣；開頭的速度接得上原本走過去的速度
+  return { x: mid[0] + Math.sin(a) * ring, z: mid[1] + Math.cos(a) * ring, height, roll: 1.35 * t * t, mid, ring };
 }
