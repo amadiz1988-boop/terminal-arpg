@@ -93,8 +93,9 @@ for (const [name, mutate, why] of [
 // FPS-1（使用者 12/23：忽然卡）：地圖出來之後，第一次抬頭、第一次打怪、停打再打、第一次打雷、第一次進沉浸、換一張圖，都不再當場編著色器（擋風玻璃自己的那幾支歸玻璃的工作單，不算）
 const surprises = async () => {
   const { run, swarm, stage, enter } = window.__page.do, seen = {}; let gfx = null; stage.probe(({ parts }) => { gfx = parts().gfx; });
-  const during = async (name, act, ms = 1500) => { const n = window.__compiled.length; await act(); await run(ms); seen[name] = window.__compiled.slice(n).filter(file => !file.startsWith('odin-glass')); };
+  const during = async (name, act, ms = 1500) => { const n = window.__compiled.length; await act(); await run(ms); seen[name] = window.__compiled.slice(n).filter(file => !file.startsWith('odin-glass') && file !== 'odin-gfx.mjs<odin-gfx-touch.mjs'); }; // odin-gfx-touch：設計成背景編、沒好就先不畫（buildLater；test-g211-entry-stall.mjs 守著）
   await during('第一次抬頭', async () => { for (let y = 190; y > 60; y -= 10) { stage.cameraLook(80, y); await run(17); } stage.cameraLook(null); });
+  for (let y = 60; y < 200; y += 10) { stage.cameraLook(80, y); await run(17); } stage.cameraLook(null); await run(1500); // 放手後鏡頭留在天空（設計如此）：拉回來，不然怪與特效在畫面外不畫，後面幾步什麼都量不到
   await during('第一次打怪', () => swarm(8), 3000);
   await during('停打 12 秒再打', async () => { swarm(0); await run(12000); swarm(8); }, 3000);
   await during('第一次打雷', async () => { gfx.forceWeather('storm'); await run(500); gfx.forceThunder(); });
