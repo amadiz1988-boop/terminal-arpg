@@ -5,6 +5,8 @@ import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
 import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { carryAt, funnelTrips } from './odin-gfx-funnel-path.mjs';
+import { createVortexShow, heroPixels } from './odin-gfx-vortex-show.mjs';
+import { CARRY_TO } from './odin-nature-force.mjs';
 import { soilOf } from './odin-gfx-funnel-soil.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { WALL, dustAir } from './odin-gfx-dustwall.mjs';
@@ -166,7 +168,7 @@ export function installWeatherArt(P) {
     if (e.kind !== 'tornado') return null;
     if (!mobs) { const mine = mobs = { tex: null, list: mobList(e.map) }, img = new Image(); if (!mine.list.length) return null;
       img.src = MOB_SHEET.url; img.decode().then(() => { if (mobs !== mine) return; const was = gl.getParameter(gl.TEXTURE_BINDING_2D), tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, was); mine.tex = tex; }, () => {}); }
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, was); mine.tex = tex; mine.image = img; }, () => {}); }
     return mobs.tex ? mobs : null;
   }
   // 場上真的怪物：離漏斗夠近的被捲走一圈再放回原位。只改「畫的時候」的位置，畫完馬上還原——打牠、點牠、伺服器的位置都不變
@@ -185,6 +187,9 @@ export function installWeatherArt(P) {
     try { return people.apply(this, args); } finally { for (const [m, own] of moved) m.renderEntity = own; }
   };
   if (gfx.bodies) gfx.bodies.swirl = (t, from) => { const e = on && live && FUNNEL_OF[live.kind] ? live : null, at = e && funnelAt(shaped(e, gfx.clock(), 0), gfx.clock())?.pos; return at ? carryAt(t, from, at) : null; }; // 有人被捲走：繞著現在這根柱子轉
+  // 主角自己被捲走：接著演漩渦裡面（自己一張畫布，換圖也不斷）
+  const show = createVortexShow({ eye: () => Renderer.canvas, text: CARRY_TO.text });
+  if (gfx.bodies) gfx.bodies.taken = (e, ms) => { if (e !== Session.Entity) return; const from = clean(P.map()); guard(() => show.start({ lift: ms, hero: heroPixels(Renderer.gl, gfx.actorShadow?.outline(e), 175 / (e.xSize || 5)), mobs: mobs?.image ? mobs : null, left: () => clean(P.map()) !== from, level, saving: () => GraphicsSettings.performanceMode })); };
   gfx.seaEvents?.((map, ms) => (on ? seaEvents(map, ms) : []));
   P.tuneEnvironment((env, map, ms) => {
     if (!on || clean(map) === '') return env;
@@ -217,7 +222,7 @@ export function installWeatherArt(P) {
   gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.dusted = false; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
-    const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
+    const r = effects.apply(this, args); if (args[5]) return r; if (show.playing && clean(P.map()) === CARRY_TO.map) show.landed(); // 角色之後那一次；醒來的地圖畫出來了
     last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e?.kind === 'typhoon' && e.eye && gfx.shadowLight.env) guard(() => { // 警戒期就編好；眼外不畫
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, me = heroAt(), [gl, view, proj] = args; ring ??= installEyewall(kitOf(gl)); ring.prepare();
@@ -252,6 +257,6 @@ export function installWeatherArt(P) {
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
     stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
-    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null, act: act?.diagnostics() ?? null }),
+    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null, vortex: show.diagnostics(), act: act?.diagnostics() ?? null }),
   };
 }

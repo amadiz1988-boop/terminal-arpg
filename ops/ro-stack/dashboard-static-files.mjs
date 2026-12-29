@@ -418,6 +418,7 @@ const browserFiles = [
   "odin-gfx-thunder.mjs",
   "odin-gfx-touch-glsl.mjs",
   "odin-gfx-touch.mjs",
+  "odin-gfx-vortex-show.mjs",
   "odin-gfx-vortex.mjs",
   "odin-gfx-weather-act.mjs",
   "odin-gfx-weather-kit.mjs",

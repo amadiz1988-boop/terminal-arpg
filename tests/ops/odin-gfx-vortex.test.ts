@@ -1,7 +1,8 @@
 /* oxlint-disable typescript/no-explicit-any -- 受測的是純 JS 模組，沒有型別可用 */
 import { describe, expect, it } from 'vitest';
 import * as M1 from '../../ops/ro-stack/dashboard/odin-gfx-vortex.mjs';
-const { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } = M1 as any;
+import * as M2 from '../../ops/ro-stack/dashboard/odin-gfx-vortex-show.mjs';
+const { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } = M1 as any, { SHOW, createVortexShow } = M2 as any;
 
 const times = Array.from({ length: Math.round(VORTEX.total * 60) }, (_, i) => i / 60);
 const apply = (m: number[], v: number[]) => [0, 1, 2, 3].map(r => m[r] * v[0] + m[r + 4] * v[1] + m[r + 8] * v[2] + m[r + 12]);
@@ -21,4 +22,26 @@ describe('漩渦裡面', () => {
     for (let i = 1; i <= N; i++) { const b = carryAt(i / 60, from, C), w = Math.atan2(b.x, b.z), q = Math.hypot(b.x, b.z), move = Math.hypot(b.x - a.x, b.z - a.z, b.height - a.height) * 60; expect((w - way + 9 * Math.PI) % (2 * Math.PI) - Math.PI).toBeGreaterThan(0); expect(q).toBeLessThanOrEqual(r + 1e-9); expect(b.height).toBeGreaterThan(a.height); expect(b.roll).toBeGreaterThan(a.roll); expect(b.roll - a.roll).toBeLessThan(0.15); if (i < 6) expect(move).toBeLessThan(2.2); expect(move).toBeLessThan(18); a = b; way = w; r = q; }
   });
   it('越低檔走得越少步', () => { for (let i = 1; i < VORTEX_TIERS.length; i++) expect(VORTEX_TIERS[i].steps * VORTEX_TIERS[i].scale ** 2).toBeLessThan(VORTEX_TIERS[i - 1].steps * VORTEX_TIERS[i - 1].scale ** 2); });
+});
+
+describe('漩渦裡面的演出層（odin-gfx-vortex-show.mjs）', () => {
+  function stage(over: any = {}) { // 假的頁面：只記做了什麼
+    let T = 0; let next: any = null; const made: any = { boxes: 0, removed: 0, disposed: 0, lost: 0, frames: [] as number[] };
+    const node = (tag: string): any => { const on: any = {}; return { tag, style: {}, dataset: {}, kids: [] as any[], clientWidth: 400, clientHeight: 800, isConnected: true, setAttribute() {}, append(...k: any[]) { this.kids.push(...k); }, addEventListener(n: string, f: any) { on[n] = f; }, fire(n: string) { on[n]?.({ stopPropagation() {}, preventDefault() {} }); }, remove() { made.removed++; this.isConnected = false; }, getContext: () => (over.gl === null ? null : new Proxy({}, { get: (_, k) => (k === 'getExtension' ? () => ({ loseContext() { made.lost++; } }) : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({})) })) }; };
+    const parent = node('div'), eye: any = { parentNode: parent, style: { left: '1px', top: '2px', width: '400px', height: '800px', clipPath: '' } }; let gone = false;
+    const vortex = { warm() {}, frame: (o: any) => { made.frames.push(o.t); return over.draws ?? 4; }, dispose() { made.disposed++; }, diagnostics: () => ({}) };
+    const show = createVortexShow({ eye: () => eye, text: '醒來', doc: { createElement: node }, now: () => T, frame: (f: any) => { next = f; }, make: () => vortex, calm: () => over.calm ?? false });
+    const run = (ms: number) => { for (let i = 0; i < ms; i += 50) { T += 50; const f = next; next = null; f?.(); } };
+    return { show, run, made, parent, eye, leave: () => { gone = true; }, start: () => show.start({ lift: 2400, left: () => gone }), get box() { return parent.kids.at(-1); } };
+  }
+  it('捲起來時不蓋畫面，塵土蓋住後才進去；換圖的瞬間畫布不在也不斷；演完全黑等世界樹，畫好才淡掉，資源還乾淨', () => {
+    const s = stage(); s.start(); s.run(1800); expect(s.made.frames).toHaveLength(0); expect(s.box.style.pointerEvents ?? 'none').toBe('none'); s.run(1000); expect(s.made.frames[0]).toBeLessThan(0); s.leave(); s.eye.parentNode = null; s.run(3000); expect(s.show.playing).toBe(true); expect(s.box.style.width).toBe('400px'); s.run(7000);
+    const box = s.box; expect(box.style.background).toBe('#000'); s.run(5000); expect(s.show.playing).toBe(true); expect(box.style.opacity).not.toBe('0'); s.show.landed(); s.run(100); expect(box.style.opacity).toBe('0'); s.run(1000); expect(s.show.playing).toBe(false); expect([s.made.removed, s.made.disposed, s.made.lost]).toEqual([1, 1, 1]); s.run(500); expect(s.made.disposed).toBe(1);
+  });
+  it('點一下就跳到黑畫面，但世界樹沒好之前不放行；一直沒好最多等 20 秒', () => { const s = stage(); s.start(); s.leave(); s.run(4000); const n = s.made.frames.length; s.box.fire('pointerdown'); s.run(3000); expect(s.made.frames).toHaveLength(n); expect(s.box.style.opacity).not.toBe('0'); s.run(SHOW.give); expect(s.show.playing).toBe(false); });
+  it('伺服器沒把人送走：三秒後自己收掉；頁面關掉也收掉；拿不到顯示卡或不要動畫就直接黑畫面', () => {
+    const a = stage(); a.start(); a.run(2400 + SHOW.stay + 200); expect(a.show.playing).toBe(false); expect(a.made.disposed).toBe(1);
+    const b = stage(); b.start(); b.run(3000); b.box.isConnected = false; b.run(100); expect(b.show.playing).toBe(false);
+    for (const o of [{ gl: null }, { calm: true }, { draws: 0 }]) { const c = stage(o); c.start(); c.leave(); c.run(2700); expect(c.box.style.background, JSON.stringify(o)).toBe('#000'); c.show.landed(); c.run(3000); expect(c.show.playing).toBe(false); }
+  });
 });

@@ -20,7 +20,7 @@ const MID = -40; // 身體中間在腳底上面幾個像素
 const MUTE = Object.freeze({ play() {}, free() {}, freeOnAnimationEnd() {}, playEX() {}, setGID() {}, emit() {} }); // 倒地圖自己帶聲音（那是死掉的叫聲）：不出聲
 // blowing()：這張圖現在有自然力在作用嗎；deep(x, y)：那一格的水現在多深（格；沒有水＝0）；fx(哪一種, 人, 往哪邊 [x, y], 多大)：這種天氣自己的水花、塵土（skid 滑的時候腳邊、fall 倒下、drip 滴水）；tick：現在幾毫秒
 export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude, tick = () => Date.now(), blowing = () => false, deep = () => 0, fx = () => {} }) {
-  const bodies = new Map(), way = [0, 0]; let tilt = null, draw = null, swirl = null; // 一個人一筆；tilt：正在畫的這個人怎麼斜
+  const bodies = new Map(), way = [0, 0]; let tilt = null, draw = null, swirl = null, taken = null; // 一個人一筆；tilt：正在畫的這個人怎麼斜
   const body = e => { let b = bodies.get(e); if (!b) bodies.set(e, b = { e, glide: null, pose: null, carry: null, wet: -Infinity, soak: 0, next: 0, drop: 0, dir: [0, 0] }); return b; };
   const place = (e, x, y) => { e.position[0] = x; e.position[1] = y; e.position[2] = Altitude.getCellHeight(x, y); };
   function slide(e, x, y) { // 從現在站的地方滑過去
@@ -35,7 +35,7 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
   // 被龍捲風捲起來：繞著漩渦中心越轉越快、越來越高；ms 到了伺服器把人送走（換圖或離場＝這一筆自動收掉）。過了 3 秒人還在，就放回原地
   function carry(event) {
     const e = EntityManager.get(event.id); if (!e?.position || !swirl?.(0, [e.position[0] + 0.5, e.position[1] + 0.5])) return false; const b = body(e), [x, y, z] = e.position; e.resetRoute(); if (e.action === e.ACTION.WALK) e.setAction({ action: e.ACTION.IDLE, frame: 0, repeat: true, play: true });
-    b.glide = null; b.carry = { at: tick(), ms: event.ms || 2000, x, y, z, turn: 0 }; b.pose = { fall: false, at: b.carry.at, ms: b.carry.ms + 3000, was: null, anim: null }; return true;
+    b.glide = null; b.carry = { at: tick(), ms: event.ms || 2000, x, y, z, turn: 0 }; b.pose = { fall: false, at: b.carry.at, ms: b.carry.ms + 3000, was: null, anim: null }; taken?.(e, b.carry.ms); return true;
   }
   function rise(b, now) {
     const { e, carry: c } = b, t = (now - c.at) / 1000, p = t * 1000 < c.ms + 3000 && swirl?.(t, [c.x + 0.5, c.y + 0.5]); if (!p) { place(e, c.x, c.y); b.carry = b.pose = null; return; }
@@ -75,7 +75,7 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
       if (b) b.glide = null; return false; // 開始走路：從現在的位置走；重新進來：位置照新的
     },
     // 漩渦給的：(捲起來幾秒, 從哪裡 [x, z]) → { x, z, height, roll }；沒有漩渦＝null（odin-weather-stage.mjs 裝上）
-    set swirl(f) { swirl = f; },
+    set swirl(f) { swirl = f; }, set taken(f) { taken = f; }, // taken(誰, 幾毫秒後被送走)：開始被捲
     wet(e, k = 0.5) { const b = body(e), now = tick(); if (now - b.wet > 2500 || k > b.soak) { b.wet = now; b.soak = k; b.drop = now + 700; } }, // 被潑到：不推，只濕
     way: e => { const b = bodies.get(e); way[0] = b?.dir[0] ?? 0; way[1] = b?.dir[1] ?? 0; return way; },
     clear() { bodies.clear(); }, get size() { return bodies.size; }, diagnostics: () => [...bodies.values()].map(b => ({ id: b.e.GID, glide: Boolean(b.glide), pose: b.pose && (b.pose.fall ? 'fall' : 'skid'), up: b.pose?.up })),
