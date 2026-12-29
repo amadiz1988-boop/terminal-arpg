@@ -13,7 +13,7 @@
 // 零卡頓（12/09 使用者）：程式都在 stage boot（logo 期間的 warm，odin-rbl-stage.mjs boot）建立並各畫一次（瀏覽器第一次畫才真正編譯，odin-dof R16 的教訓）。
 import { gfxMode } from './odin-dof.mjs';
 import { WEATHER, boundary, environment, hash32, segmentAt, sunVector, weatherOfSegment } from './odin-gfx-sky.mjs';
-import { COMP_FS, COMP_VS, DIRT_FS, GLASS_VS, LAYER_FS, LITE_FS, MOTE_FS, OVER_FS, OVER_MIX_FS, OVER_MOTE_FS, OVER_OUT_FS, RIM_FS } from './odin-glass-glsl.mjs';
+import { COMP_FS, COMP_VS, DIRT_FS, GLASS_VS, LAYER_FS, LITE_FS, MOTE_FS, OVER_FS, OVER_MIX_FS, OVER_MOTE_FS, OVER_OUT_FS, OVER_RIM_FS, RIM_FS } from './odin-glass-glsl.mjs';
 import { WATER, createWater, fromMiddle, rim } from './odin-glass-water.mjs';
 import { createWaterLayer } from './odin-glass-water-gl.mjs';
 
@@ -51,7 +51,8 @@ export function leanChoice(search = globalThis.location?.search ?? '', store = n
 // 疊上去版（FPS-L1 第九階段，12/24）：網址加 ?glass=over 打開；?glass=wet＝只在濕或有霧時用、乾玻璃照舊（乾的舊畫法本來就只有兩筆）。和省力玻璃記在同一格，?glass=old／new 取消。回 'over'／'wet'／null
 // ?glass=dry（12/25 手機變熱；使用者 12/25 起沒選過就是它，?glass=old 關）：這一格沒有人要場景的貼圖時，場景直接畫到畫布，玻璃疊上去；濕的照舊畫法。
 // ?glass=damp（12/29）：濕的也這樣畫，有人要貼圖的那一格讀貼圖疊上去（over）。電腦省，預設用它；手機實測（12/29，雨夜）整格 3.1 → 8.1 毫秒，手機退回 dry。手機的畫布這時才帶深度（odin-rbl-context.mjs），所以要重開頁
-const PLANS = new Set(['over', 'wet', 'dry', 'damp']);
+// ?glass=once（12/29，預設關，等手機量）：場景一律先畫進後製那一張，最後一趟把景、玻璃、最外圈的彎折一起畫到畫布。畫布不用深度，也不會畫到一半被抄走
+const PLANS = new Set(['over', 'wet', 'dry', 'damp', 'once']);
 export const laid = plan => plan === 'dry' || plan === 'damp'; // 場景直接畫在畫布上的那兩種
 export function planChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('glass'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
@@ -362,7 +363,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   // 一趟版（FPS-L1 R7，12/24；預設不開，先給樣品頁在手機上量）：plan() 回 'one'＝場景畫完直接在最後那張畫布上一趟畫完（合成＋水珠），中間不換畫布、不上傳；
   // 縮圖（連縮圖鏈）、模糊、光暈圖、乾玻璃的光圖用上一格的，等這一格全部畫完（傷害數字也畫完）才更新給下一格；鏡頭硬切、還沒有圖的那一格照舊當格先畫。
   // 每格上傳的水滴資料提到開始畫最後那一趟之前（路徑圖本來就在前面）。回 'early'＝只有上傳提前那一樣（量原因用）。算式一行沒動；執行中 lean(false) 一樣退回舊玻璃
-  const mode = () => { const m = leanOff ? null : pick === null ? plan() : PLANS.has(pick) ? pick : null; return m === 'wet' ? (dampNow ? 'over' : null) : m === 'dry' ? (direct && !dampNow ? 'direct' : null) : m === 'damp' ? (direct ? 'direct' : dampNow ? 'over' : null) : m; }, early = () => { const m = mode(); return m === 'one' || m === 'early'; }; // 'wet'：只在濕或有霧的那幾格當成 'over'，乾的照舊
+  const mode = () => { const m = leanOff ? null : pick === null ? plan() : PLANS.has(pick) ? pick : null; return m === 'wet' ? (dampNow ? 'over' : null) : m === 'dry' ? (direct && !dampNow ? 'direct' : null) : m === 'damp' ? (direct ? 'direct' : dampNow ? 'over' : null) : m === 'once' ? 'over' : m; }, early = () => { const m = mode(); return m === 'one' || m === 'early'; }; // 'wet'：只在濕或有霧的那幾格當成 'over'，乾的照舊
   let after = null; // 一趟版：這一格畫完才做的事（PostProcess.render 的最後）
   // 疊上去版（FPS-L1 R7b～R7e，12/24；預設不開）：plan() 回 'over'＝玻璃不讀當下畫面——水珠、霧光讀主程式拼好送來的小圖（scenery），霧與反光先在 1/4 大小算成「留下幾成＋加多少光」，
   // 全畫面只剩一筆；上傳與小圖都在場景開始畫之前做完（isActive），場景畫完才疊上去。回 'direct'＝連「先把場景畫到別張」都不要：這個模組不算後製（isActive 回 false），
@@ -372,12 +373,13 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const overFor = (g, W, H) => { const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4)); if (Ot && (Ot.w !== w || Ot.h !== h)) freeLayer(); if (!Ot) { const a = target(w, h), b = target(w, h); g.bindFramebuffer(g.FRAMEBUFFER, a.fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT1, g.TEXTURE_2D, b.tex, 0); g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]); g.deleteFramebuffer(b.fb); Ot = { w, h, fb: a.fb, tex: [a.tex, b.tex] }; } return Ot; };
   // 最外圈的彎折（RIM_FS）：四條邊抄出來、彎好畫回去。彎最多往裡讀 0.014 × 1.2 × 半個畫面，所以多抄這麼寬
   let edge = null; const freeEdge = () => { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = null; } };
+  const strips = (W, H, n) => [[0, 0, W, n], [0, H - n, W, n], [0, n, n, H - 2 * n], [W - n, n, n, H - 2 * n]], ring = H => Math.ceil(0.05 * H) + 1; // 最外圈彎折的四條邊
   function bend(g, feed) {
-    P.rim ??= createProgram(gl, GLASS_VS, RIM_FS); const W = g.drawingBufferWidth, H = g.drawingBufferHeight, n = Math.ceil(0.05 * H) + 1, m = n + Math.ceil(0.0084 * Math.max(W, H)) + 2; if (edge && (edge.w !== W || edge.h !== H)) freeEdge();
+    P.rim ??= createProgram(gl, GLASS_VS, RIM_FS); const W = g.drawingBufferWidth, H = g.drawingBufferHeight, n = ring(H), m = n + Math.ceil(0.0084 * Math.max(W, H)) + 2; if (edge && (edge.w !== W || edge.h !== H)) freeEdge();
     g.activeTexture(g.TEXTURE0); if (!edge) { const tex = gl.createTexture(), fb = gl.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, tex); g.texStorage2D(g.TEXTURE_2D, 1, g.RGB8, W, H); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); edge = { tex, fb, w: W, h: H }; }
     g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, edge.fb); for (const [x0, y0, x1, y1] of [[0, 0, W, m], [0, H - m, W, H], [0, m, m, H - m], [W - m, m, W, H - m]]) g.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, g.COLOR_BUFFER_BIT, g.NEAREST);
     g.bindFramebuffer(g.FRAMEBUFFER, null); feed(P.rim); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, edge.tex); g.enable(g.SCISSOR_TEST);
-    for (const [x, y, w, h] of [[0, 0, W, n], [0, H - n, W, n], [0, n, n, H - 2 * n], [W - n, n, n, H - 2 * n]]) { g.scissor(x, y, w, h); draw(P.rim); } g.disable(g.SCISSOR_TEST);
+    for (const [x, y, w, h] of strips(W, H, n)) { g.scissor(x, y, w, h); draw(P.rim); } g.disable(g.SCISSOR_TEST);
   }
   const drops = createWaterLayer({ gl, createProgram, fill: draw, toss, send });
   // 髒污貼圖：安裝時（logo 期間）畫一次，一直留著（256×448 RGBA8，約 450 KB）
@@ -482,7 +484,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const fogOn = fog + film + p.mist + (glow ? GLOW_MAX : 0) > 0.001, lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null : !fogOn ? 'dry' : glow || dry || p.flare * (1 - p.wet) > 0 ? 'all' : 'wet';
     if (ovm) { // 疊上去：場景在貼圖裡（input）＝讀場景＋疊合圖直接出結果；場景已經在畫布上＝混色疊上去（一筆、只讀疊合圖）。浮塵那幾個小三角形也用混色
       liteWas = null; ovWas = true; const mixOn = () => { g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); }; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]);
-      if (input) { const u = P.overOut.uniform; PostProcess.beforeRenderPass(g, out); g.useProgram(P.overOut); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uScene, 0); g.uniform1i(u.uOver, 1); draw(P.overOut); }
+      if (input) { const u = P.overOut.uniform; PostProcess.beforeRenderPass(g, out); g.useProgram(P.overOut); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uScene, 0); g.uniform1i(u.uOver, 1);
+        if (p.pane > 0.001 && (pick ?? plan()) === 'once') { const W2 = g.drawingBufferWidth, H2 = g.drawingBufferHeight, n = ring(H2); P.overRim ??= createProgram(gl, GLASS_VS, OVER_RIM_FS); g.enable(g.SCISSOR_TEST); g.scissor(n, n, W2 - 2 * n, H2 - 2 * n); draw(P.overOut); feed(P.overRim); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); g.uniform1i(P.overRim.uniform.uOver, 1); for (const [x, y, w, h] of strips(W2, H2, n)) { g.scissor(x, y, w, h); draw(P.overRim); } g.disable(g.SCISSOR_TEST); }
+        else draw(P.overOut); }
       else { under?.(); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); if (p.pane > 0.001 && laid(pick ?? plan())) bend(g, feed); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
       if (motes && held) { const m = P.overMote.uniform; mixOn(); g.useProgram(P.overMote); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, held); g.uniform1i(m.uScene, 0); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, Ot.tex[1]); g.uniform1i(m.uAirMap, 2);
         g.uniform1f(m.uAspect, asp); g.uniform2f(m.uDust, t / 1000 % 3600, 1 / H); g.uniform4f(m.uAir, ...float4); g.bindBuffer(g.ARRAY_BUFFER, quad); g.drawArrays(g.TRIANGLES, 6, 3 * motes); }
