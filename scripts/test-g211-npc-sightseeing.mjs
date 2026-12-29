@@ -128,3 +128,7 @@ test('★接上真的船班：總開關關著什麼都不載；開著時甲板�
 void test('航班沒開時沒有人搭；頁面開著時才開航，同一班馬上有人（沒開的結果不記住）', () => {
   let on = false; const s = make({ runs: () => (on ? ['air', 'ship'] : []) }), [f] = flights('air', 1); assert.deepEqual(s.crew(f), []); on = true; assert.ok(s.crew(f).length >= 2); on = false; assert.deepEqual(s.crew(f), []);
 });
+void test('人在甲板上時航班關了：5 秒後對時間表，場上的乘客就離開', () => {
+  let on2 = true; const s = make({ runs: () => (on2 ? ['air', 'ship'] : []) }), town = s.town('deck', null, on), f = busyFlight, here = t => town.agents.filter(a => { const g = town.now(a, t), o = {}; if (!g) return false; town.where(g, t, o); return o.on; }).length;
+  assert.ok(here(f.departAt + 60000) >= 2); on2 = false; assert.equal(here(f.departAt + 66000), 0);
+});
