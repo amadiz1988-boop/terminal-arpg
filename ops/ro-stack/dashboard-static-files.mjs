@@ -363,6 +363,7 @@ const browserFiles = [
   "odin-balance-feed.mjs",
   "odin-balance.mjs",
   "odin-cinema-stage.mjs",
+  "odin-clouds.mjs",
   "odin-crowd-gate.mjs",
   "odin-dof.mjs",
   "odin-drone-auto.mjs",
