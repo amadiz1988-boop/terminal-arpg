@@ -92,6 +92,17 @@
       "uniformBlocks": 13,
       "width": 300
     },
+    "airplane2": {
+      "blocksX": 5,
+      "blocksY": 5,
+      "bytes": 2729,
+      "height": 300,
+      "sha256": "7cc1bf5a65881261d4d30541878299c4c052a9b5d3238840523d588f64a44663",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 12,
+      "uniformBlocks": 13,
+      "width": 300
+    },
     "airplane_01": {
       "blocksX": 5,
       "blocksY": 5,
@@ -5835,6 +5846,7 @@
       "abyss_02",
       "abyss_03",
       "airplane",
+      "airplane2",
       "airplane_01",
       "airport",
       "alberta",
