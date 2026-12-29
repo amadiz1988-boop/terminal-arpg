@@ -2671,7 +2671,9 @@
         "mapIds": [
           "spl_fild01"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "spl_fild01"
+        ],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -2683,10 +2685,10 @@
           "min": 113,
           "max": 120
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-105",
@@ -3401,7 +3403,9 @@
         "mapIds": [
           "spl_fild02"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "spl_fild02"
+        ],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -3413,10 +3417,10 @@
           "min": 105,
           "max": 109
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-133",
@@ -3446,7 +3450,9 @@
         "mapIds": [
           "man_fild01"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild01"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 661,
@@ -3458,10 +3464,10 @@
           "min": 114,
           "max": 118
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-135",
@@ -3470,7 +3476,9 @@
         "mapIds": [
           "man_fild02"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild02"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 752,
@@ -3482,10 +3490,10 @@
           "min": 125,
           "max": 133
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-136",
@@ -3853,7 +3861,9 @@
         "mapIds": [
           "spl_fild03"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "spl_fild03"
+        ],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -3865,10 +3875,10 @@
           "min": 109,
           "max": 120
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-152",
@@ -3903,7 +3913,9 @@
         "mapIds": [
           "man_fild03"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild03"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 661,
@@ -3915,10 +3927,10 @@
           "min": 123,
           "max": 128
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-154",
@@ -18533,13 +18545,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild01",
         "x1": 661,
@@ -18607,13 +18619,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild02",
         "x1": 752,
@@ -18681,13 +18693,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild03",
         "x1": 661,
@@ -25490,13 +25502,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild01",
         "x1": 482,
@@ -25558,13 +25570,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild02",
         "x1": 482,
@@ -25632,13 +25644,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild03",
         "x1": 482,

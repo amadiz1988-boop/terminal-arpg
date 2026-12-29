@@ -29,9 +29,9 @@ assert.deepEqual(webDestinations, nativeDestinations);
 assert.equal(projection.savedPoints.size, 26);
 assert.equal(webDestinations.length, 39);
 assert.equal(projection.townRows.size, 28); // 26 Native-authored + Izlude + World Tree.
-assert.equal(projection.farmRows.size, 281);
+assert.equal(projection.farmRows.size, 287);
 assert.equal(projection.destinationList.towns.length, 28);
-assert.equal(projection.destinationList.wild.length, 128);
+assert.equal(projection.destinationList.wild.length, 134);
 assert.equal(projection.destinationList.caves.length, 153);
 for (const map of ['ver_eju', 'ver_tunn', 'verus03', 'niflheim', 'tur_dun05'])
   assert.ok(projection.farmRows.has(map), map);

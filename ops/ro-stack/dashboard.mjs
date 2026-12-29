@@ -251,7 +251,7 @@ import { supplyWeightCommandEnabled, migratePotionWeights, validatePotionWeights
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
 import {
   buildWorldMapTeleportCatalog,
-  parseBlockedWorldMapFlags,
+  readBlockedWorldMaps,
   parseTownMapFlags,
 } from './persistent-agent/world-map-teleport-catalog.mjs';
 import {
@@ -607,13 +607,7 @@ worldMapTeleportCatalog = await buildWorldMapTeleportCatalog({
   graph: await serverAgentWarpGraph(),
   publicRoot,
   townFlagMaps: worldMapTownFlagMaps,
-  blockedFlagMaps: new Set((await Promise.all([
-    'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
-    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
-    'npc/mapflag/battleground.txt',
-  ].map(async (path) => [...parseBlockedWorldMapFlags(
-    await readFile(join(rAthenaRuntimeRoot, path), 'utf8').catch(() => ''),
-  )]))).flat()),
+  blockedFlagMaps: await readBlockedWorldMaps(rAthenaRuntimeRoot),
   mapNames: worldMapNames,
 });
 playerWorldMapProjection = buildPlayerWorldMapProjection({
