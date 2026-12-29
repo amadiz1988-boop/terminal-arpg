@@ -17,7 +17,7 @@ import {FakeTransport} from './g211-notify-fixtures.mjs';
 import {createAdminLive} from '../ops/ro-stack/persistent-agent/admin-live.mjs';
 
 const STACK = new URL('../ops/ro-stack/', import.meta.url);
-const source = readFileSync(new URL('dashboard.mjs', STACK), 'utf8').replaceAll('\r\n', '\n');
+const source = ['dashboard.mjs', 'admin-roster.mjs'].map(f => readFileSync(new URL(f, STACK), 'utf8').replaceAll('\r\n', '\n')).join('\n');
 function fn(name) {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   assert.ok(start >= 0, `dashboard.mjs function ${name}`);

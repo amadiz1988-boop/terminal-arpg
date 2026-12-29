@@ -102,15 +102,15 @@ for (const [id, before, after, failure] of [
 // FPS-1（使用者 12/23：第一次抬頭會卡）：logo 期間只送出去編、不等；第一格在畫面外先畫一筆；真的抬頭時一支都不編、不多問一次結果。換了新環境程式由殼重放，不重編。
 function firstLook({ createSky }) {
   const n = { link: 0, asked: 0, texture: 0 }, drawn = [], mixed = []; let view = [0, 0, 1290, 2796], blend = true;
-  const gl = new Proxy({ getParameter: k => (k === 'VIEWPORT' ? view : 8192), getProgramParameter: () => { n.asked++; return true; }, linkProgram: () => { n.link++; }, createTexture: () => { n.texture++; return {}; }, viewport: (...v) => { view = v; }, enable: () => { blend = true; }, disable: () => { blend = false; }, drawArrays: () => { drawn.push(view); mixed.push(blend); } }, // 這裡只有混色一種開關
+  const gl = new Proxy({ getParameter: k => (k === 'VIEWPORT' ? view : 8192), getProgramParameter: () => { n.asked++; return true; }, linkProgram: () => { n.link++; }, createTexture: () => { n.texture++; return {}; }, viewport: (...v) => { view = v; }, enable: () => { blend = true; }, disable: () => { blend = false; }, drawArrays: () => { drawn.push(view); mixed.push(blend); }, drawElements: () => { drawn.push(view); mixed.push(blend); } }, // 這裡只有混色一種開關
     { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) });
   const sky = createSky({ load: () => new Promise(() => {}) }), m = new Float32Array(16).fill(1), full = [0, 0, 1290, 2796];
-  sky.start(gl); sky.start(gl); assert.deepEqual([n.link, n.asked, drawn.length], [4, 0, 0], 'logo 期間：四支（整片、往下看、水底、水外）送出去編一次，不等結果');
+  sky.start(gl); sky.start(gl); assert.deepEqual([n.link, n.asked, drawn.length], [5, 0, 0], 'logo 期間：五支（整片、整片精簡、往下看、水底、水外）送出去編一次，不等結果');
   for (let i = 0; i < 5; i++) sky.warm(gl);
-  assert.equal(drawn.length, 4, '暖機只畫一次（四支各一筆）'); for (const [x, y, w, h] of drawn) assert.ok(x + w <= 0 && y + h <= 0, `畫在畫面外：${drawn[0]}`); assert.deepEqual([view, n.texture], [full, 0], '視埠還回去、不載照片');
-  const asked = n.asked; assert.ok(blend, '暖機後混色還回去'); sky.draw(gl, m, m, 1); assert.deepEqual(mixed, Array(5).fill(false), '暖機和真的畫同一套狀態：都不混色'); assert.deepEqual([drawn.length, drawn[4], n.link, n.asked], [5, full, 4, asked], '真的抬頭：整片天空照畫，不編、不問');
-  sky.contextRestored(); sky.warm(gl); assert.deepEqual([n.link, drawn.length], [4, 9], '換了新環境：再暖一次，不重編');
-  sky.contextRestored(); sky.draw(gl, m, m, 2); sky.warm(gl); assert.equal(drawn.length, 10, '真的畫過（洞穴走出來）就不再暖');
+  assert.equal(drawn.length, 5, '暖機只畫一次（五支各一筆）'); for (const [x, y, w, h] of drawn) assert.ok(x + w <= 0 && y + h <= 0, `畫在畫面外：${drawn[0]}`); assert.deepEqual([view, n.texture], [full, 0], '視埠還回去、不載照片');
+  const asked = n.asked; assert.ok(blend, '暖機後混色還回去'); sky.draw(gl, m, m, 1); assert.deepEqual(mixed, Array(6).fill(false), '暖機和真的畫同一套狀態：都不混色'); assert.deepEqual([drawn.length, drawn[5], n.link, n.asked], [6, full, 5, asked], '真的抬頭：整片天空照畫，不編、不問');
+  sky.contextRestored(); sky.warm(gl); assert.deepEqual([n.link, drawn.length], [5, 11], '換了新環境：再暖一次，不重編');
+  sky.contextRestored(); sky.draw(gl, m, m, 2); sky.warm(gl); assert.equal(drawn.length, 12, '真的畫過（洞穴走出來）就不再暖');
 }
 test('天空的著色器：logo 期間編、第一格暖機，第一次抬頭不編', () => firstLook(skyModule));
 for (const [id, from, to, why] of [
@@ -127,7 +127,7 @@ function unblended(sky, install) {
   const seen = { ground: [], sky: [] }, r = gfxRig({ install: o => { o.Ground.render = () => seen.ground.push(r.on.has('BLEND')); return install(o); } }), m = new Float32Array(16).fill(1);
   r.gl.enable('BLEND'); r.frame(); seen.ground.length = 0; /* 先來一格俯視：混色那一套就不用再暖（groundPass） */ for (const air of [true, false]) { skyModule.setAir(air); r.frame(); assert.ok(r.on.has('BLEND'), '地面畫完混色還回去'); } skyModule.setAir(false);
   assert.deepEqual(seen.ground, [false, true], '沉浸時地面不混、俯視照舊');
-  const gl = new Proxy({ getProgramParameter: () => true, getParameter: () => 8192, enable: k => { r.on.add(k); }, disable: k => { r.on.delete(k); }, drawArrays: () => seen.sky.push(r.on.has('BLEND')) }, { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) }), dome = sky.createSky({ load: () => new Promise(() => {}) });
+  const gl = new Proxy({ getProgramParameter: () => true, getParameter: () => 8192, enable: k => { r.on.add(k); }, disable: k => { r.on.delete(k); }, drawArrays: () => seen.sky.push(r.on.has('BLEND')), drawElements: () => seen.sky.push(r.on.has('BLEND')) }, { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) }), dome = sky.createSky({ load: () => new Promise(() => {}) });
   dome.start(gl); for (let i = 1; i < 3; i++) { dome.draw(gl, m, m, i); assert.ok(r.on.has('BLEND'), '天空畫完混色還回去'); } assert.deepEqual(seen.sky, [false, false], '天空不混');
 }
 // 第二步：完全沒洞的房子在地面之前畫（gen-odin-rbl-bundle 接在 Models.js 的 g8lSolids）；地面改成「更近才畫」：剛好同一個深度時還是房子贏，同原本地面先、房子後

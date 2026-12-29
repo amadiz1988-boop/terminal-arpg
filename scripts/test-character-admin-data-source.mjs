@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolveJobName, JOB_MAPPING_SOURCE } from '../ops/ro-stack/job-name-resolver.mjs';
 import {freshnessLabel, labelStatus} from '../ops/ro-stack/dashboard/admin/server-ops-display.mjs';
 
-const dashboard = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8');
+const dashboard = readFileSync('ops/ro-stack/admin-roster.mjs', 'utf8');
 const admin = readFileSync('ops/ro-stack/dashboard/admin/server-ops.js', 'utf8');
 const matrix = readFileSync('docs/CHARACTER_ADMIN_FIELD_MATRIX.md', 'utf8');
 
@@ -22,7 +22,7 @@ for (const eventType of ['MAP_CHANGED', 'MONSTER_TARGET', 'MONSTER_ATTACK', 'MON
 assert.match(dashboard, /persistent_life_event/);
 assert.match(dashboard, /activitySourceStatus/);
 assert.match(dashboard, /adminFreshness/);
-assert.doesNotMatch(dashboard.slice(dashboard.indexOf('async function listAdminCharacters'), dashboard.indexOf('// --- ADMIN character agent controls')), /status\.json|worker\.running/);
+assert.doesNotMatch(dashboard.slice(dashboard.indexOf('async function listAdminCharacters'), dashboard.indexOf('return { setCharacterMeta, listAdminCharacters }')), /status\.json|worker\.running/);
 assert.match(admin, /c\.freshness === 'STALE'/);
 
 for (const marker of ['data-filter="job"', 'data-filter="freshness"', 'data-filter="farmSource"', 'data-filter="activity"', 'data-clear-character-filters', "'lastMovement'", "'lastCombat'", "'updatedAt'"])
