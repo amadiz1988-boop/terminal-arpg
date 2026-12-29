@@ -294,6 +294,15 @@ test('★手指比滑鼠粗（12/30）：誰都沒點中才找旁邊最近的居
   // 按下時點到、放開時交給 tap；按下時沒點到，放開時有人也不算
   assert.equal(g.tap(...C, BOX, null), false); assert.equal(g.tap(5, 5, BOX, g.aim(...C, BOX)), true); w.life.take({ e: 'out', id: g.aim(...A, BOX)?.q.gid }); assert.equal(who(...A), null);
 });
+test('★按下到放開之間人不見了（站著的服務人員離開視野、換圖；走動的人收掉）：照舊走路，不報錯，不跳橫幅', async () => {
+  const BOX = { left: 0, top: 0, width: 390, height: 844 }, [mx, my] = HUB_NPCS.arrival, row = [90, mx - 2, my + 2], bars = [], id = `g8l_hub:90:${mx - 2},${my + 2}`;
+  for (const gone of ['離開視野，圖還在淡出', '換圖', '圖收掉了', '關眼']) {
+    const w = world({ list: [row], mine: () => false, load: () => ({ ...file(), cast: file().cast.map(c => ({ ...c, at: null })) }) }); w.server = at(3); await settle(); w.base(); let g; const p = [(1 + (row[1] - w.me[0]) / 3.8) / 2 * 390, (1 - (row[2] - w.me[1] - 1) * 0.1) / 2 * 844 - 30];
+    w.life.greet(h => (g = createGreeter({ ...h, lines: () => ({ hi: ['你好。'], bye: ['走。'], re: Array(5).fill([[3, 'flee', '好。'], [3, 'flee', '好。']]) }), words: async () => ({ hi: ['你好。'] }), knows: v => v === id, allowed: () => true, say() {}, bar: { open: v => bars.push(v), close() {} }, roll: () => 0.99 }))); w.run(3); for (let k = 0; k < 80 && w.shown().length; k++) w.run(3);
+    const aimed = g.aim(...p, BOX); assert.equal(aimed?.q.p.who, id, '按下時點到'); if (gone === '換圖') w.life.enter('prt_fild08'); else if (gone === '關眼') w.life.clear(); else if (gone === '圖收掉了') w.ents.delete(aimed.q.gid); else w.life.take({ e: 'out', id: aimed.q.gid });
+    assert.equal(g.tap(...p, BOX, aimed), false, gone); await settle(); assert.equal(g.diagnostics().name, null, gone); assert.deepEqual([bars, w.warned], [[], []], gone);
+  }
+});
 test('★走動的居民連點 10 次：手指按 0.12～0.3 秒才放開、偏一點，按下那一刻算', async () => {
   const BOX = { left: 0, top: 0, width: 390, height: 844 }, px = (w, x, y) => [(1 + (x - w.me[0]) / 3.8) / 2 * 390, (1 - (y - w.me[1] - 1) * 0.1) / 2 * 844 - 30]; let tries = 0, now = 0, was = 0;
   for (const hour of [7, 9, 11, 13, 15, 17, 19, 21]) {

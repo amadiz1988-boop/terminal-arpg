@@ -194,7 +194,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   // ---- NPC 主動打招呼（odin-town-greet.mjs，頁面可以探索時才載入）：這裡只告訴它誰在哪、接下來會在哪
   const ahead = (q, after, out) => { const ms = last + after; return town.where(q.a, town.time(ms), out); };
   const guests = {
-    at: touched, mind, here: ({ q }) => { const e = q.on && !q.leaving ? get(q.gid) : null; return e ? { q, x: e.position[0], y: e.position[1], d: q.shown ?? q.at.d } : null; }, // here：按下時點到的那位，放開時走到哪了
+    at: touched, mind, here: ({ q }) => { const e = q.on && !q.leaving && (!q.stand || stands.get(q.gid) === q) ? get(q.gid) : null; return e ? { q, x: e.position[0], y: e.position[1], d: q.shown ?? q.at.d } : null; }, // here：按下時點到的那位，放開時走到哪了；離開視野、換圖了就是空的
     pause(q) { if (q.at.go && q.lag < LIFE.halt * 1.5) { q.halt = now() + LIFE.halt; q.lag ||= 1; whereIs(q, town.time(last), q.at); } glance(q, [mx, my], now(), LIFE.halt); }, // 停一下、看玩家
     foot(q, box) { const e = q?.on && !q.out && get(q.gid); return e ? spot(e.position[0], e.position[1], box) : null; },
     look: q => picture(q.p.c.walk, q.p.who), // 沒有人像的人，橫幅用他自己的走路圖
