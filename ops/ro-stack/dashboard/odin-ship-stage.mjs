@@ -24,7 +24,7 @@ export function installShip(P, { fetch, now = null } = {}) {
   const clock = () => now?.() ?? gfx.clock(), high = (x, y) => Altitude.getCellHeight(x - 0.5, y - 0.5) || 0;
   const guard = fn => { try { return fn(); } catch (error) { if (++faults === 1) console.warn('Odin ship unavailable', error); on = false; return null; } }; // 出錯＝整個退場，畫面照舊
   const art = () => (draw ??= createShipDraw({ gl: Renderer.gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL, ...fetch && { fetch } })), drop = () => { draw?.dispose(); draw = null; };
-  let spots = null; const walkable = (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0, me = () => Session.Entity?.position ?? null;
+  let spots = null; const walkable = (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0, me = () => Session.Entity?.position ?? null, seen = eye => { const p = me(); return p ? [p[0], p[1], p[2] + 1.5, ss(11, 17, eye[2] - p[2])] : null; }; // 鏡頭比主角高很多＝平常的俯視：船讓開
   const crew = createCrew({ make: (who, x, y) => P.figure(`${who}:v1`, 'SHIP_CREW', x, y), drop: e => EntityManager.remove(e.GID), alive: e => EntityManager.get(e.GID) === e, me, walkable, high: (x, y) => Altitude.getCellHeight(x, y), spots: () => (spots ??= deckSpots(walkable)), taken: (x, y) => { let hit = false; EntityManager.forEach(e => { if (e.GID !== 'SHIP_CREW' && Math.round(e.position[0]) === x && Math.round(e.position[1]) === y) hit = true; }); return hit; } });
   // 這一刻：人在哪一種地方、船在哪
   function scene() {
@@ -40,7 +40,7 @@ export function installShip(P, { fetch, now = null } = {}) {
     if (!s.l) return; const p = shipPose(s.l.leg, s.l.t, s.map, 'air'), b = BERTH.air[s.map], d = art(), env = gfx.shadowLight.env, sun = sunNow(), V = worldView(mv), eye = eyeOf(V), VP = project(V, proj, ...planes(proj)), fromSky = shadowOn(s.map, s.ms, GAME_EPOCH, gfx.shadowLight.sun, high(b.x, b.y)), dark = 0.34 * (1 - 0.75 * env.tod.night) * (env.weather.sunDim ?? 1), see = columnSeen(mv, proj, [p.x, p.y], p.z - 6 * b.scale, 58 * b.scale, 40 * b.scale);
     if (!see && !fromSky) return; d.begin(base(VP, eye, sun));
     if (fromSky && columnSeen(mv, proj, [fromSky.x, fromSky.y], high(b.x, b.y) - 8, 30, fromSky.a)) d.blot({ VP }, fromSky, high, dark);
-    if (see && Math.hypot(p.x - eye[0], p.y - eye[1]) < 1400) d.ship({ VP, pos: [p.x, p.y, p.z], R: tilt(p), scl: [b.scale, b.scale, b.scale], spin: spinOf(s.f, s.ms), sun, sunAz: Math.atan2(sun[1], sun[0]), focus: [p.x, p.y, p.z + 20 * b.scale], radius: 62 * b.scale });
+    if (see && Math.hypot(p.x - eye[0], p.y - eye[1]) < 1400) d.ship({ VP, pos: [p.x, p.y, p.z], R: tilt(p), scl: [b.scale, b.scale, b.scale], spin: spinOf(s.f, s.ms), sun, sunAz: Math.atan2(sun[1], sun[0]), focus: [p.x, p.y, p.z + 20 * b.scale], radius: 62 * b.scale, seen: seen(eye) });
     last.draws += d.end();
   }
   const planes = P0 => { const a = P0[10], b = P0[14]; return [b / (a - 1), b / (a + 1)]; }; // 投影矩陣 → 近、遠裁面
@@ -65,7 +65,7 @@ export function installShip(P, { fetch, now = null } = {}) {
     d.wipeDepth(); last.draws += d.end();
     // 自己的船：畫在甲板地圖的座標裡，光跟著船頭轉
     const back = tr(R), here = mul(back, sun), W = worldView(mv), near = project(W, proj, ...planes(proj)), plates = d.assets.plates();
-    d.begin(base(near, eyeOf(W), here, { haze: 4000 })); d.ship({ VP: near, pos: [...SEAT.at], R: rot(-90, 0, 0), scl: [...SEAT.scl], spin: spinOf(s.f, s.ms), sun: here, sunAz: Math.atan2(sun[1], sun[0]), focus: [...SEAT.focus], radius: 60, plates: plates && { a: plates, gang, rail } }); last.draws += d.end();
+    d.begin(base(near, eyeOf(W), here, { haze: 4000 })); d.ship({ VP: near, pos: [...SEAT.at], R: rot(-90, 0, 0), scl: [...SEAT.scl], spin: spinOf(s.f, s.ms), sun: here, sunAz: Math.atan2(sun[1], sun[0]), focus: [...SEAT.focus], radius: 60, seen: seen(eyeOf(W)), roof: 13, plates: plates && { a: plates, gang, rail } }); last.draws += d.end();
   }
   const white = z => Math.max(...WHITE.map(([c, w, a]) => a * Math.exp(-(((z - c) / w) ** 2))));
 

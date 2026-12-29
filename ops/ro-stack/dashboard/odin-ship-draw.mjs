@@ -35,9 +35,11 @@ void main() { vec3 q = P.xyz / 640., m = N.xyz, t = Tt; float hand = sign(B.w); 
 const SHADE = `uniform mat4 SM; uniform sampler2DShadow shadow; float shade(vec3 p) { vec3 c = (SM * vec4(p, 1.)).xyz * .5 + .5; if (any(lessThan(c.xy, vec2(0))) || any(greaterThan(c.xy, vec2(1)))) return 1.; float e = .75 / ${SHADOW}.; c.z -= .003; return .25 * (texture(shadow, c + vec3(-e, -e, 0)) + texture(shadow, c + vec3(e, -e, 0)) + texture(shadow, c + vec3(-e, e, 0)) + texture(shadow, c + vec3(e, e, 0))); }`;
 const SHIP_FS = `${HEAD}
 ${LIT} ${SHADE}
-in vec3 p, n, b, tt, bt, Q; in vec2 uv, dc; in float oc, kk; uniform sampler2D tex, nr, decal, env; uniform sampler2DArray stack; uniform float sunAz, night; out vec4 o;
+in vec3 p, n, b, tt, bt, Q; in vec2 uv, dc; in float oc, kk; uniform sampler2D tex, nr, decal, env; uniform sampler2DArray stack; uniform float sunAz, night, roof; uniform vec4 seen; out vec4 o;
+// 俯視時不擋主角：高過 roof 的（甲板上的氣囊）整片收掉，鏡頭和主角之間的一圈打網點（同原廠遮蔽物淡化）。seen＝主角在哪、收幾成
+bool aside() { vec3 r = seen.xyz - eye, e = p - eye; float t = dot(e, r) / dot(r, r), k = max(ss(roof - 1., roof + 1., Q.z), .8 * ss(9., 6., length(e - r * t)) * step(t, .93)) * seen.w; return k > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); }
 vec3 mirror(vec3 d, float lod) { return textureLod(env, vec2(.595 - (atan(d.y, d.x) - sunAz) / 6.2831853, 1. - asin(clamp(d.z, 0., 1.)) / 1.5707963), lod).rgb; }
-void main() { vec4 t = texture(tex, uv); if (t.a < .45) discard; vec3 v = normalize(eye - p), g = normalize(cross(dFdx(p), dFdy(p))), N = normalize(n); if (dot(N, g) < 0.) g = -g; if (dot(g, v) < 0.) N = -N; float sh = shade(p + N * .05);
+void main() { vec4 t = texture(tex, uv); if (t.a < .45 || (seen.w > 0. && aside())) discard; vec3 v = normalize(eye - p), g = normalize(cross(dFdx(p), dFdy(p))), N = normalize(n); if (dot(N, g) < 0.) g = -g; if (dot(g, v) < 0.) N = -N; float sh = shade(p + N * .05);
   vec3 al = pow(t.rgb, vec3(2.2)); vec4 m = texture(nr, uv); float rough = m.b; int cls = int(m.a * 3. + .5); bool cloth = cls == 3; float tile = cloth ? 2.2 : 3.2; vec4 d = texture(stack, vec3(uv * 2048. / kk / tile, float(cls))); vec2 nx = (m.rg - .5) * 2. + (d.rg - .5) * .85; float dcv = (d.b - .502) * 2., metal = cls == 0 ? .75 : 0., oo = oc, streak = fb(vec2(Q.x * 2.4 + Q.y * 2.4, Q.z * .16)), blot = fb(vec2(Q.x * .35 + 9., Q.z * .35 + Q.y * .35));
   al *= 1. + dcv * .5; rough = clamp(rough + (d.a - .502) * 1.2, .12, 1.);
   if (dc.x >= -.001) { vec4 q = texture(decal, dc); float wear = ss(.62, .84, blot * .6 + streak * .5 + dcv * .9 + .12) * .34, da = q.a * (1. - wear), lum = dot(al, vec3(.3, .59, .11)) / .28; vec3 dd = pow(q.rgb, vec3(2.2)) * min(.62 + .38 * lum, 1.25) * (1. + dcv * .4) * .92; al = mix(al, dd, da); rough = mix(rough, rough * .5 + .25, da); if (cls == 0) metal *= 1. - da; }
@@ -164,7 +166,7 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
   return {
     assets, drop, begin, end, get draws() { return draws; }, ready: name => things.get(name)?.state === 'ok',
     // 船（岸上看用 1.5 倍；甲板用 2.9／2.7／2.7 倍）。plates：甲板的登船板與欄杆
-    ship(o) { const a = assets.air(); if (!a) return false; const boat = boatOf(o), SM = castShadow(a, boat, o.sun, o.focus, o.radius, o.plates); solid(); use('ship', SHIP_VS, SHIP_FS, boat, { VP: o.VP, SM, sun: o.sun, sunAz: o.sunAz }); bind('nr', a.nr); bind('decal', a.decal); bind('env', a.env); bind('stack', a.detail); hull(a, boat); if (o.plates) props(o.plates, o.VP); return true; },
+    ship(o) { const a = assets.air(); if (!a) return false; const boat = boatOf(o), SM = castShadow(a, boat, o.sun, o.focus, o.radius, o.plates); solid(); use('ship', SHIP_VS, SHIP_FS, boat, { VP: o.VP, SM, sun: o.sun, sunAz: o.sunAz, seen: o.seen ?? [0, 0, 0, 0], roof: o.roof ?? 1e6 }); bind('nr', a.nr); bind('decal', a.decal); bind('env', a.env); bind('stack', a.detail); hull(a, boat); if (o.plates) props(o.plates, o.VP); return true; },
     // 城外：大地 → 城市 → 登艇塔。gz＜0＝城浮在空中，大地在很下面
     land(o) { const l = assets.land(o.map), c = assets.city(o.map); if (!l || !c) return false; solid(); const at = l.none ? [0, 0, 0] : l.maps[o.map], e = o.eye, sheet = l.tex ?? noise; gl.depthMask(false); bind('tex', sheet); bind('decal', c.top ?? sheet);
       use('plane', PLANE_VS, PLANE_FS, { VP: o.VP, kind: 0, rect: [e[0], e[1], 7000, 7000], z: at[2], box: l.none ? [1e6, 1e6, 1, 0] : [l.box[0] + at[0], l.box[1] + at[1], l.box[2], 0], home: c.none || c.floating ? 0 : c.size }); go(4, 1, gl.TRIANGLE_STRIP); gl.depthMask(true); return true; },
