@@ -13,6 +13,6 @@ export function createStandTalk({ maps, ask, looks = async () => ({}), turns = (
   }
   return { enter, look: key => (faces && Object.hasOwn(faces, key) ? faces[key] : null), get: id => {
     const t = enter(String(id).split(':')[0]), P = t?.people; if (!P) return null; if (Object.hasOwn(P, id)) return P[id]; if (!t.shift.has(id)) return null;
-    for (const who of turns()) if (Object.hasOwn(P, `${id}:${who}`)) return { ...P[`${id}:${who}`], npc: `${id}:${who}` }; return null;
+    const npc = turns().map(who => [id, who].join(':')).find(k => Object.hasOwn(P, k)); return npc ? { ...P[npc], npc } : null;
   } };
 }
