@@ -261,7 +261,7 @@ addEventListener('pageshow', event => {
   if (!pools || !gods || !exchange || (LIVE && (!liveEntry || !cardCatalog || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot)))) unavailablePage();
   else renderPages();
 });
-let entryRead = null, readbackFailed = false, readbackEarly = false, catalogReadFailed = false;
+let entryRead = null, readbackFailed = false, readbackEarly = false, rowNotices = 0, catalogReadFailed = false;
 // The page never goes back to an older Native snapshot: a read or push below the revision in hand is a late answer.
 const olderEntry = next => next?.charId === liveEntry?.charId && Number.isSafeInteger(next?.native?.revision) &&
   Number.isSafeInteger(liveEntry?.native?.revision) && next.native.revision < liveEntry.native.revision;
@@ -291,7 +291,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
         // coming: one read. Native's bare notice reads nothing (the content comes by itself); it also says the rows are written, so an
         // exchange readback that came too early is read once more.
         if (data.lost === true) { contentLosses += 1; gachaHub.hinted(data.reason); contentWake?.(); return; }
-        if (data.snapshot == null) { if (readbackFailed && readbackEarly) pushedReadback(); return; }
+        if (data.snapshot == null) { rowNotices += 1; if (readbackEarly) pushedReadback(); return; }
         if (data.snapshot.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
         const shown = sameEntry(data.snapshot, liveEntry), heldStorage = redeemSnapshot, wasFailed = readbackFailed;
         liveEntry = data.snapshot;
@@ -306,7 +306,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
         if (!redeemSnapshot && !readbackFailed && readbackNeeded()) pushedReadback(); // drawn once the storage is here
         else if (pools && !(shown && heldStorage === redeemSnapshot && wasFailed === readbackFailed)) renderPages();
       }});
-    redeemSnapshot = null;
+    redeemSnapshot = null; readbackEarly = false;
     if (readbackNeeded()) { readingReadback = true; return await readReadback(scope); }
     return true;
   }).catch(error => {
@@ -321,13 +321,14 @@ const sameEntry = (a, b) => { const bare = e => JSON.stringify({...e, native: e?
 const readbackNeeded = () => liveEntry?.onHub === true && (page === 'exchange' || client.pending?.operation === 'redeem');
 const readbackCurrent = () => redeemSnapshot?.consistent === true && Number.isSafeInteger(liveEntry?.native?.revision) &&
   redeemSnapshot.revision === liveEntry.native.revision && redeemSnapshot.inventoryGeneration === liveEntry.native.inventoryGeneration;
-async function readReadback(scope) {
+async function readReadback(scope, notices = rowNotices) {
   const snapshot = await readJson(fetch, '/api/kafra', {signal: scope.signal});
   if (!currentLiveScope(scope)) return false;
-  // Not consistent = the rows are not written yet: Native's notice after the write reads it once more. A timeout stays manual.
-  readbackEarly = snapshot?.consistent === false && snapshot.charId === liveEntry.charId;
+  // Not consistent, or older than the entry in hand = the rows are not written yet: Native's notice after the write reads it once more (at once if it came during this read). A timeout stays manual.
+  readbackEarly = snapshot?.charId === liveEntry.charId && (snapshot.consistent === false || snapshot.revision < liveEntry.native?.revision);
+  if (readbackEarly && notices !== rowNotices) return readReadback(scope);
   if (!snapshot?.consistent || snapshot.accountId !== liveEntry.accountId || snapshot.charId !== liveEntry.charId) throw new Error('READ_UNAVAILABLE');
-  redeemSnapshot = snapshot; readbackFailed = false;
+  redeemSnapshot = snapshot; readbackFailed = false; contentWake?.();
   return true;
 }
 let readbackRead = null;
@@ -347,16 +348,16 @@ function pushedReadback() { refreshReadback().then(ready => { if (ready && pools
 // After CONFIRMED: until the pushed entry of that revision is here, or the server says none is coming, or the time is up (then one read).
 const CONTENT_WAIT_MS = 6000; // past the server's own 5 s deadline for a promised content (gacha-push.mjs NOT_DELIVERED)
 let contentLosses = 0, contentWake = null;
-async function pushedEntry(command, scope) {
+async function pushedEntry(command, scope, written = null, onDeadline = null) { // `written`: an exchange's rows are awaited; past the deadline the page is free again, a late notice still ends the wait
   const results = commandResults(), losses = contentLosses;
-  const settled = () => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses;
-  if (!servicePush || !results?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || entryRead || settled()) return;
+  const settled = written ?? (() => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses);
+  if (!servicePush || !results?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || (!written && entryRead) || settled()) return;
   const wait = new AbortController(), end = () => wait.abort();
   scope.signal.addEventListener('abort', end, {once: true}); contentWake = () => { if (settled()) end(); };
-  try { await waitJoinPastDeadline(results, command.commandId, settled, {charId: command.charId, timeoutMs: CONTENT_WAIT_MS, onDeadline: end, signal: wait.signal}); }
+  try { await waitJoinPastDeadline(results, command.commandId, settled, {charId: command.charId, timeoutMs: CONTENT_WAIT_MS, onDeadline: onDeadline ?? end, signal: wait.signal}); }
   finally { contentWake = null; scope.signal.removeEventListener('abort', end); }
 }
-async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
+async function settleLive(command, {scope = captureLiveScope(), late = false, onDeadline} = {}) {
   if (!currentLiveScope(scope)) return '';
   // A late terminal row closes only from its validated Native receipt; an expired intent cannot read back or reveal.
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
@@ -369,11 +370,14 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
     await pushedEntry(command, scope);
     if (!currentLiveScope(scope)) return '';
     settledEarly = settleHeld();
-    if (!settledEarly && !await (!draw && entryReached() ? refreshReadback(scope) : refreshEntry(scope))) return '';
+    const written = () => redeemSnapshot?.consistent === true && redeemSnapshot.revision >= command.resultingRevision;
+    if (!settledEarly && !await (!draw && entryReached() ? refreshReadback(scope) : refreshEntry(scope)).catch(error => { if (draw || !readbackEarly) throw error; return true; })) return '';
+    if (!draw && !written()) await pushedEntry(command, scope, written, onDeadline); // read too early: the page reads again on the notice, this same command settles then
   }
   if (!currentLiveScope(scope)) return '';
   if (!settledEarly && client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
-  if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
+  // Rows of a later change cannot show this exchange's own amounts any more: its validated receipt closes it, as for a late one.
+  if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late || (confirmed && !draw && redeemSnapshot?.revision > command.resultingRevision)})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
   if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
   if (!draw) return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta;
   wallet();
@@ -402,6 +406,7 @@ async function liveTransaction(operation, payload) {
   const post = new AbortController(), observer = new AbortController(), cancelPost = () => {post.abort(); observer.abort();};
   scope.signal.addEventListener('abort', cancelPost, {once: true});
   let following = true, refused = false, acceptanceUnknown = false;
+  const onDeadline = () => { late = true; busy = false; client.expirePending?.(); transactionMessage = waitingText(); renderPages(); };
   const waitingText = () => acceptanceUnknown ? '結果未定，繼續等候伺服器推送' : COMMAND_OUTCOME_TEXT.CHECKING;
   try {
     // submit persists the original ID synchronously. Observe it before yielding to
@@ -411,8 +416,7 @@ async function liveTransaction(operation, payload) {
     if (!intent) { await submitted; return outcome; }
     const pendingResult = waitPastDeadline(commandResults(), intent.body.commandId, {timeoutMs: 15000,
       until: row => isTerminalOutcome(commandOutcome(row)), charId: intent.charId,
-      signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
-      onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = waitingText(); renderPages(); }});
+      signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update, onDeadline});
     void submitted.then(result => {
       if (!following || !currentLiveScope(scope)) return;
       // Both HTTP and push use the same monotone command bus, never two settlers.
@@ -422,15 +426,13 @@ async function liveTransaction(operation, payload) {
       if (commandAdmissionRefused(error)) {
         refused = true; observer.abort(); return;
       }
-      acceptanceUnknown = error.acceptanceUnknown === true;
-      late = true; busy = false; client.expirePending?.();
-      transactionMessage = waitingText(); renderPages();
+      acceptanceUnknown = error.acceptanceUnknown === true; onDeadline();
     });
     const command = await pendingResult;
     following = false; post.abort();
     if (!currentLiveScope(scope)) return outcome;
     if (!command) { transactionMessage = refused ? '交易未受理，可查詢或手動重試原指令' : '原指令結果待確認，請查詢收據'; return outcome; }
-    transactionMessage = await settleLive(command, {scope, late});
+    transactionMessage = await settleLive(command, {scope, late, onDeadline});
     outcome = {ok: !late && currentLiveScope(scope) && command.status === 'CONFIRMED' && !client.pending, late, delta: Number(command.receipt?.currencyDelta) || 0};
   } catch {
     if (currentLiveScope(scope)) transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';

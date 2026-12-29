@@ -37,12 +37,12 @@ export const nativeModel = (rev, gen = 3) => ({available: true, charId: 7, accou
 // svc false: a Native without the content channel (no svcsnap): the server answers each hint with `lost` and the page reads once.
 // svc true: h.content(body) / h.contentLost() send what Native's svcsnap frame carries. post(url, body) answers the page's commands.
 // The page as in fix7 (real app.js in a vm, DOM stubbed) but wired to the real push chain and the real server-side entry reader.
-export function chain({enabled = true, page = 'gacha', failRead = null, svc = false, f = {}, post = null, kafra = null, clock = Date.now, live = {map: 'pay_dun00', revision: 5}, native = null} = {}) {
+export function chain({enabled = true, page = 'gacha', failRead = null, svc = false, f = {}, post = null, kafra = null, catalog = {}, readCommand = null, busTimers = {}, clock = Date.now, live = {map: 'pay_dun00', revision: 5}, native = null} = {}) {
   const hub = new FakeHub({f: {map: 'pay_dun00', phase: 'AUTO_FARM', mode: 'PERSISTENT_AUTO_FARM', rev: 5, hp: [10, 10], ...f}});
   const transport = hub.connect(), relayTimers = new Map(), relay = new PaNotifyRelay({transport, setTimer: (fn, ms) => { const t = {fn, ms}; relayTimers.set(t, t); return t; }, clearTimer: (t) => relayTimers.delete(t)});
   if (svc) transport.svc = true;
   transport.up();
-  const logs = [], bus = globalThis.StateDelta.createCommandBus(), all = [];
+  const logs = [], bus = globalThis.StateDelta.createCommandBus(busTimers), all = [];
   const broker = new StateSseBroker({relay, heartbeatMs: 600000, changeCheckMs: 600000,
     loadState: async () => { throw Error('the broker must not read state'); }, log() {}});
   broker.applySettings({delta: true, safetyNetMs: 5000});
@@ -76,6 +76,8 @@ export function chain({enabled = true, page = 'gacha', failRead = null, svc = fa
     if (url.endsWith('/gods/manifest-r2.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
     if (url.endsWith('/exchange/manifest.json')) return {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
     if (url === '/api/kafra') return kafra ? kafra() : {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
+    if (url === '/card-synthesis-pools.json') return catalog;
+    if (readCommand && url.startsWith('/api/gacha/commands/')) return readCommand();
     return {};
   };
   const getNode = (s) => { if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s); };
@@ -107,7 +109,7 @@ export function chain({enabled = true, page = 'gacha', failRead = null, svc = fa
       return reply(data(url));
     },
     addEventListener: (name, fn) => listeners.set(name, fn), requestAnimationFrame() {},
-    window: {addEventListener() {}, roAssetResolver: {load: async () => {}, resolveItemAsset: () => ({name: '卡片'})}},
+    window: {addEventListener() {}, roAssetResolver: {load: async () => {}, resolveItemAsset: () => ({name: '卡片'}), createItemIconImage: () => node('img')}},
     connectServicePush: (options) => connectServicePush({...(pushOptions = options), EventSourceImpl: SseToBroker, documentImpl: doc, windowImpl: win,
       newToken: (() => { let n = 0; return () => 'gacha-tab-' + (++n); })(),
       setTimer: (fn, ms) => { const t = {fn, ms}; pushTimers.add(t); return t; }, clearTimer: (t) => pushTimers.delete(t), readCommand: async () => null,
