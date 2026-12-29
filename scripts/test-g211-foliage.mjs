@@ -14,11 +14,11 @@ function check(glsl) {
   const pick = pickOf(glsl), air = rates(pick, true, false), low = rates(pick, true, true), petal = rates(pick, false, false), fallen = rates(pick, false, true);
   for (let i = 0; i < 24; i++) { assert.equal(air[i] > 0, AIR.has(i), `空中的葉 ${i}`); assert.ok(low[i] > 0.02, `地上 24 種都用到：${i}`); } assert.ok(low[4] <= 0.0301, '近黑的楓 3%');
   for (let i = 0; i < 24; i++) assert.equal(petal[i] + fallen[i], 0, '花瓣不會挑到葉子'); for (let i = 24; i < CELLS; i++) assert.equal(air[i] + low[i], 0);
-  const clean = i => (i >= 24 && i <= 30) || i >= 36, up = i => (clean(i) ? 1 : { 34: 0.2, 35: 0.2 }[i] ?? 0), down = i => (clean(i) ? 1 : { 31: 1.5, 32: 0.5, 33: 0.4, 34: 0.3, 35: 0.3 }[i]); // 圖集交付時定的權重
-  for (let i = 24; i < CELLS; i++) { assert.ok(Math.abs(petal[i] - up(i) / 21.4) < 1e-3, `空中 ${i} ${petal[i]}`); assert.ok(Math.abs(fallen[i] - down(i) / 24) < 1e-3, `地上 ${i} ${fallen[i]}`); }
+  const clean = i => (i >= 24 && i <= 30) || i >= 36, up = i => (clean(i) ? 1 : { 34: 0.2, 35: 0.2 }[i] ?? 0), down = i => (clean(i) ? 1 : { 34: 0.3, 35: 0.3 }[i] ?? 0); // 泡水、枯黃、花萼（31～33）一片都不出現
+  for (let i = 24; i < CELLS; i++) { assert.ok(Math.abs(petal[i] - up(i) / 21.4) < 1e-3, `空中 ${i} ${petal[i]}`); assert.ok(Math.abs(fallen[i] - down(i) / 21.6) < 1e-3, `地上 ${i} ${fallen[i]}`); }
 }
 void test('每一種都用得到、出現率照格子表；改壞任何一個數字都會變紅', () => {
-  check(FOLIAGE_GLSL); for (const [from, to] of [['r < 0.03 ? 4', 'r < 0.06 ? 4'], ['int(r * 12.99)', 'int(r * 9.0)'], ['v < 23.4 ? 33', 'v < 23.6 ? 33'], ['29 + i', '28 + i'], ['21.4', '22.0'], ['5, 9, 13', '5, 8, 13']]) { assert.equal(FOLIAGE_GLSL.split(from).length, 2, from); assert.throws(() => check(FOLIAGE_GLSL.replace(from, to)), from); }
+  check(FOLIAGE_GLSL); for (const [from, to] of [['r < 0.03 ? 4', 'r < 0.06 ? 4'], ['int(r * 12.99)', 'int(r * 9.0)'], ['21.3 : 21.2', '21.5 : 21.2'], ['29 + i', '28 + i'], ['21.4', '22.0'], ['5, 9, 13', '5, 8, 13']]) { assert.equal(FOLIAGE_GLSL.split(from).length, 2, from); assert.throws(() => check(FOLIAGE_GLSL.replace(from, to)), from); }
 });
 void test('取樣框在自己那格裡面，不會沾到隔壁', () => { const t = cellTable([[128, 0, 128, 0.1], [0, 384, 64, 0.015]]); assert.ok(t[0] * 1024 > 128 + 3 && (t[0] + t[2]) * 1024 < 256 - 3 && t[1] * 512 > 3); assert.ok((t[5] + t[6] * 2) * 512 < 448 - 1); });
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { angleTo, skyDir } from '../ops/ro-stack/dashboard/odin-sky-touch.mjs';
-import { RADIANT } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
+import { BEND, RADIANT } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 import { cameraOf, event, openLab, withMutant } from './sky-interact-lab/test-kit.mjs';
 
 const FILE = 'odin-meteor-touch.mjs', load = () => import(`../ops/ro-stack/dashboard/${FILE}`), people = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, x: i, z: 0 })), DOWN = cameraOf(0, -50), UP = cameraOf(0, 30);
@@ -25,7 +25,8 @@ const CHECKS = {
   頭熄了線才慢慢淡(m) { const left = ms => Math.max(...Array.from({ length: 50 }, (_, i) => m.wakeAt(1 + ms / m.FIREBALL.lifeMs, i / 49))); assert.ok(left(0) > 0.15, `剛熄 ${left(0)}`); assert.ok(left(400) < left(0) * 0.6 && left(400) > 0.02, `0.4 秒後 ${left(400)}`); assert.ok(left(m.FIREBALL.wakeMs) < 0.01, '收掉那一刻看不出跳一下'); },
   居民往火流星看(m) { const e = event(), f = m.fireballs(e)[2], { o } = play(m, e, f.at, f.at + 600, DOWN), d = m.pathAt(f, 0.8); assert.ok((o.look[0] * d[0] + o.look[1] * d[2]) / Math.hypot(...o.look) / Math.hypot(d[0], d[2]) > 0.99); assert.equal(play(m, e, f.at + 9e3, f.at + 10e3, DOWN).o.look, null); },
   燈柱影子跟著光收(m) { const e = event(), f = m.fireballs(e)[2], posts = [[1, 0], [6, 3], [40, 0]].map(([x, z]) => ({ x, z, high: 3, wide: new Float32Array(8) })), run = (t, more) => play(m, e, f.at, f.at + t, DOWN, { posts, ...more }).o.posts.length; assert.equal(run(1200), 2, '只畫近的'); assert.equal(run(2400), 0, '光沒了就沒有影子'); assert.equal(run(1200, { level: 4 }), 0); },
-  每顆都留下亮痕再慢慢淡(m) { const e = event(), all = m.fireballs(e), f = all[2], at = ms => play(m, e, f.at + ms - 40, f.at + ms, UP).o.trail; assert.equal(at(600), null, '還沒爆亮就沒有'); assert.ok(at(3500)?.age > 1.5); assert.equal(at(m.FIREBALL.lifeMs + 12.1e3), null, '最久 12 秒'); for (const q of all) assert.ok(play(m, e, q.at + 5000, q.at + 5040, UP).o.trail, '普通的也有'); },
+  每顆都留下亮痕再慢慢淡(m) { const e = event(), all = m.fireballs(e), f = all[2], at = ms => play(m, e, f.at + ms - 40, f.at + ms, UP).o.trail; assert.equal(at(600), null, '還沒爆亮就沒有'); assert.ok(at(3000)?.age > 1.2); assert.equal(at(m.FIREBALL.lifeMs + 3040), null, '最久 3 秒'); for (const q of all) assert.ok(play(m, e, q.at + 3000, q.at + 3040, UP).o.trail, '普通的也有'); },
+  一條淺弧只彎一次(m) { for (const e of EVENTS) for (const f of m.fireballs(e)) { const p = Array.from({ length: 41 }, (_, i) => m.pathAt(f, i / 40)), x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], n = x(p[0], p[40]), l = Math.hypot(...n), low = n[1] < 0 ? -1 : 1, off = p.map(v => (v[0] * n[0] + v[1] * n[1] + v[2] * n[2]) / l * low), high = -Math.min(...off) / (angleTo(p[0], p[40]) * Math.PI / 180); assert.ok(high > 0.02 && high < 0.04, `弧高 ${high}`); for (let i = 1; i < 40; i++) assert.ok(off[i] < 1e-9 && off[i + 1] - 2 * off[i] + off[i - 1] > 0, '從頭到尾往同一側彎'); } assert.equal(BEND, 0.12); },
   沒有事件回空(m) { const e = event(), s = m.createMeteor(); assert.equal(s.step(input(null, 1, DOWN)), null); assert.equal(s.step(input(e, e.phases.clear, DOWN)), null); },
 };
 for (const [name, check] of Object.entries(CHECKS)) test(name, async () => check(await load()));
@@ -34,6 +35,7 @@ const MUTANTS = [
   ['影子不掃', FILE, 'const t = f.arc * u,', 'const t = f.arc,', '人影跟著火流星轉'], ['只劃一小段就沒了', FILE, 'sweep: Object.freeze([32, 42])', 'sweep: Object.freeze([4, 6])', '人影跟著火流星轉'], ['連閃', FILE, '* smooth(1, FIREBALL.peak, u)', '* smooth(1, FIREBALL.peak, u) * (0.6 + 0.4 * Math.cos(u * 40))', '只亮一次不連閃'], ['各飛各的', FILE, 'R.map((v, i) => v - end[i] * c)', '[0, -1, 0].map((v, i) => v + end[i] * end[1])', '和小流星同一個輻射點'], ['沒有尾巴', FILE, 'tailMs: Object.freeze([140, 560])', 'tailMs: Object.freeze([20, 20])', '尾巴長而漸細'], ['頭熄了線馬上沒', FILE, 'tailMs: Object.freeze([140, 560])', 'tailMs: Object.freeze([110, 60])', '頭熄了線才慢慢淡'], ['遠的燈柱也畫', FILE, '< FIREBALL.post.near', '< 99', '燈柱影子跟著光收'], ['聲音和光同時', FILE, 'boomMs: 90e3', 'boomMs: 0', '悶響晚九十秒'],
   ['馬上適應', FILE, 'eyeS: 8', 'eyeS: 0.5', '抬頭八秒才看得到暗星'], ['低頭也算', FILE, '-facing(i.view)[1] > FIREBALL.up', 'true', '抬頭八秒才看得到暗星'], ['燈旁也算', 'odin-sky-touch.mjs', 'lamp > 0.15 ?', 'false ?', '抬頭八秒才看得到暗星'],
   ['減少動態沒作用', FILE, 'i.reduced ? 0.5 : u', 'u', '減少動態影子不掃'], ['第四級還在畫', FILE, 'k > 0 && i.level < 4', 'k > 0', '第四級不畫'], ['每人不同顆', FILE, "unit(event.id, k, 'at')", 'Math.random()', '全服同一批'], ['每顆都留很久', FILE, 'trailIn: 3', 'trailIn: 1', '三顆約一顆有餘跡'], ['只有少數有亮痕', FILE, 'all.find(f => ms >= f.at + FIREBALL.lifeMs * FIREBALL.peak', 'all.find(f => f.trail && ms >= f.at + FIREBALL.lifeMs * FIREBALL.peak', '每顆都留下亮痕再慢慢淡'],
+  ['筆直', FILE, 'sag = BEND * t * u', 'sag = 0', '一條淺弧只彎一次'], ['彎兩次', FILE, 'sag = BEND * t * u', 'sag = BEND * t * Math.sin(u * 6)', '一條淺弧只彎一次'],
 ];
 for (const [name, file, from, to, red] of MUTANTS) test(`改壞會紅：${name}`, () => withMutant(FILE, [file, from, to], async m => { if (red === '全服同一批') { const a = m.fireballs(event()).map(f => f.at); m.fireballs(event({ id: '別場' })); assert.notDeepEqual(m.fireballs(event()).map(f => f.at), a); } assert.throws(() => CHECKS[red](m), { name: 'AssertionError' }); }));
 

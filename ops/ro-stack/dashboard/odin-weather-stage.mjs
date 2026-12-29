@@ -21,7 +21,7 @@ import { JOB, installAct } from './odin-gfx-weather-act.mjs';
 import { devilJobs, dustRate } from './odin-weather-dustdevil.mjs';
 import { installSand } from './odin-weather-sandstorm.mjs';
 import { installWhiteout, sightAt, thickAt } from './odin-gfx-whiteout.mjs';
-import { cycleAt, cycleEvents, eventsAt, totalUntil } from './odin-weather-events.mjs';
+import { cycleAt, cycleEvents, eventsAt } from './odin-weather-events.mjs';
 import { SKY_TOUCH, bodyLit, createSkyTouches, skyClock } from './odin-sky-events.mjs';
 import { heading } from './odin-town-path.mjs';
 

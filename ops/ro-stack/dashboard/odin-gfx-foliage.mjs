@@ -1,4 +1,4 @@
-// G8L-211 真的落葉與櫻花：一張圖集 50 格（24 種葉、24 種花瓣與花萼、2 種整朵花），全部是真實照片去背；平常的落葉櫻花（odin-gfx-weather.mjs）和氣象事件的（odin-gfx-drift.mjs）共用同一份，遊戲裡沒有第二種畫法。
+// G8L-211 真的落葉與櫻花：一張圖集 50 格（24 種葉、21 種花瓣、2 種整朵花；泡水、枯黃、花萼那 3 格不用），全部是真實照片去背；平常的落葉櫻花（odin-gfx-weather.mjs）和氣象事件的（odin-gfx-drift.mjs）共用同一份，遊戲裡沒有第二種畫法。
 // 每一片用自己的編號挑一格，大小、明暗小幅變化。圖集是私有素材（作者與授權見交付資料夾），裝法照水的貼圖包（odin-water-pack.mjs：手機 ASTC、桌機 -pc 同一份內容）。用到才抓；還沒到或抓不到＝那幾片先不畫。
 import { LIGHT } from './odin-gfx-glsl.mjs';
 import { fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
@@ -6,13 +6,13 @@ import { fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
 export const LEAF_PACK = Object.freeze({ file: 'leaf-petal', sha: Object.freeze(['0e5ea308559efe9dcab62ff09744eeaf19dd6cf72a1d23fa9f0b61c6cc3e72fc', '48b40bbb3185973802bbc8a2a8cd5f3ca060e0c841d7acc0d83fabb9f92e1b7a']), bytes: Object.freeze([160881, 699306]) });
 export const CELLS = 50, SHEET = Object.freeze([1024, 512]), INSET = 1 / 32; // 每格四邊往內縮一點：縮小版才不會沾到隔壁那格
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
-// 頂點、片段兩邊共用。uCell：（左, 上, 寬, 真實半寬幾格）；leafPick 用 0～1 的亂數挑一格：葉 0～23；乾淨的花瓣 24～30、36～49，泡水 31、枯黃 32、花萼 33、整朵 34～35
+// 頂點、片段兩邊共用。uCell：（左, 上, 寬, 真實半寬幾格）；leafPick 用 0～1 的亂數挑一格：葉 0～23；花瓣 24～30、36～49，整朵 34～35；泡水 31、枯黃 32、花萼 33 不挑（使用者那一輪退回：黑紋、暗紅，散在草地上像髒掉）
 export const FOLIAGE_GLSL = [
   `uniform vec4 uCell[${CELLS}];`,
-  // 照格子表的建議用途：空中只用平整、鮮豔的；捲的、破的、乾的留在地上。近黑的楓 3%；花瓣照圖集的權重（空中 乾淨各 1、整朵各 0.2；貼地 乾淨各 1、泡水 1.5、枯黃 0.5、花萼 0.4、整朵各 0.3）
+  // 照格子表的建議用途：空中只用平整、鮮豔的；捲的、破的、乾的留在地上。近黑的楓 3%；花瓣照圖集的權重（花瓣各 1；整朵 空中各 0.2、貼地各 0.3）
   'const int LEAF_AIR[13] = int[13](0, 1, 2, 3, 5, 9, 13, 14, 17, 18, 19, 20, 23);',
   'int leafPick(float r, bool leaf, bool low) { if (leaf) { if (!low) return LEAF_AIR[int(r * 12.99)]; int i = r < 0.03 ? 4 : int((r - 0.03) * 23.7); return r < 0.03 || i < 4 ? i : i + 1; }',
-  '  float v = r * (low ? 24.0 : 21.4); if (v < 21.0) { int i = int(v); return i < 7 ? 24 + i : 29 + i; } if (!low) return v < 21.2 ? 34 : 35; return v < 22.5 ? 31 : v < 23.0 ? 32 : v < 23.4 ? 33 : v < 23.7 ? 34 : 35; }',
+  '  float v = r * (low ? 21.6 : 21.4); if (v < 21.0) { int i = int(v); return i < 7 ? 24 + i : 29 + i; } return v < (low ? 21.3 : 21.2) ? 34 : 35; }',
   'float leafHalf(int i, float r) { return i < 24 ? uCell[i].w * 1.5 * (0.85 + 0.3 * r) : (0.077 + 0.032 * r) * (i == 34 || i == 35 ? 2.0 : 1.0); } // 葉子：照片量到的真實大小 ×1.5；花瓣：使用者 12/10 定的大小不變（舊的畫法只占七成寬）',
   'vec3 leafTone(float r) { return vec3(0.95 + 0.1 * r); } // 只有明暗差一點，顏色一律照照片、不染',
 ].join(NL);
@@ -24,7 +24,9 @@ export const FOLIAGE_FS = 'uniform sampler2D uLeaf; vec4 leafAt(vec4 cell, vec2 
 export const LIT_VS = 'out vec3 vG211Pos; uniform vec2 uSunWay; uniform float uG211World; void litAt(vec3 w, float g) { if (uG211World > 0.5) { vG211Pos = vec3(w.x, -w.y, w.z); return; } vec2 p = w.xz + uSunWay * max(w.y - g, 0.0); vG211Pos = vec3(p.x, -g, p.y); }';
 export const LIT_FS = ['precision highp sampler2D; in vec3 vG211Pos;', LIGHT,
   'vec3 leafLit() { if (uG211On < 0.5) return vec3(1.0); float cl = g211Cloud(vG211Pos.xz); if (uG211HasBake < 0.5) return vec3(mix(1.0, cl, 0.6));',
-  '  vec3 s = g211Bake(vG211Pos.xz); return clamp((uG211Sun * s.r * cl + uG211Sky * s.g) / max(uG211Sun + uG211Sky, vec3(0.01)), 0.35, 1.0); }'].join(NL);
+  '  vec3 s = g211Bake(vG211Pos.xz); return clamp((uG211Sun * s.r * cl + uG211Sky * s.g) / max(uG211Sun + uG211Sky, vec3(0.01)), 0.35, 1.0); }',
+  // c＝照片的顏色、k＝翻面與明暗。花瓣薄，光會透過去：翻面加上樹影最暗也有正面的六成、偏粉，不會疊乘成黑的；偏藍的灰調回近白
+  'vec3 foliageLit(vec3 c, vec3 k, bool leaf) { k *= leafLit(); if (leaf) return c * k; float blue = max(c.b - c.r, 0.0); return min((c + vec3(blue, 0.7 * blue, 0.0)) * 1.1, 1.0) * max(k, vec3(0.64, 0.58, 0.60)); }'].join(NL);
 export const sunWay = d => { if (!d) return [0, 0]; const up = Math.max(0.25, Math.abs(d[1])); return [-d[0] / up, -d[2] / up]; }; // d：往太陽的方向（y 往上為負）
 export function cellTable(cells, out = new Float32Array(CELLS * 4)) { // 檔裡的 [x, y, 邊長, 真實半寬] → uCell
   cells.forEach(([x, y, size, half], i) => { const cut = size * INSET; out.set([(x + cut) / SHEET[0], (y + cut) / SHEET[1], (size - 2 * cut) / SHEET[0], half * (1 - 2 * INSET)], i * 4); }); return out;

@@ -64,8 +64,8 @@ const VS = [
 ].join(NL);
 const FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in float vA; in vec3 vCol; flat in vec4 vCell; out vec4 o; uniform vec3 uTint;', FOLIAGE_FS, LIT_FS,
-  'void main() { vec4 c = leafAt(vCell, vQ, max(length(dFdx(vQ)), length(dFdy(vQ)))); float a = c.a * vA; if (a < 0.02) discard; o = vec4(c.rgb * vCol * leafLit() * uTint * a, a); }',
+  'precision highp float; in vec2 vQ; in float vA; in vec3 vCol; flat in vec4 vCell; out vec4 o; uniform vec3 uTint; uniform float uKind;', FOLIAGE_FS, LIT_FS,
+  'void main() { vec4 c = leafAt(vCell, vQ, max(length(dFdx(vQ)), length(dFdy(vQ)))); float a = c.a * vA; if (a < 0.02) discard; o = vec4(foliageLit(c.rgb, vCol, uKind > 0.5) * uTint * a, a); }',
 ].join(NL);
 
 // gl、glState（odin-gfx.mjs trackGlState）、WebGL（Legacy Utils/WebGL.js）；light：gfx.shadowLight，和地面同一份光；heightAt(x, z)：世界座標的地面高度（往上為正）

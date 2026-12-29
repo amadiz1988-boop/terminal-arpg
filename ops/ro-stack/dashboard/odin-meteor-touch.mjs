@@ -1,30 +1,30 @@
 // G8L-211 流星雨互動：火流星飛過，整座城被照亮一秒、人影跟著它轉；抬頭停 8 秒、離開燈光，暗的星星才浮出來。
 // 只有畫面，不推人、不請求、沒有計時器。每一顆的時刻、方位都由事件編號與 phases 算，全服同一顆、同一刻。依據見 docs/g211/sky-interact/meteors.md。
-import { MAX_PEOPLE, clamp01, createEye, createPainter, createPatches, createStars, createTick, dot, facing, facingUp, mix, reactions, skyDir, smooth, unit, unitOf } from './odin-sky-touch.mjs';
-import { RADIANT } from './odin-sky-wonders.mjs';
+import { MAX_PEOPLE, createEye, createPainter, createPatches, createStars, createTick, dot, facing, facingUp, mix, reactions, skyDir, smooth, unit, unitOf } from './odin-sky-touch.mjs';
+import { BEND, RADIANT } from './odin-sky-wonders.mjs';
 
 export const FIREBALL = Object.freeze({
   everyMs: 150e3, jitterMs: 50e3, firstMs: 60e3, // 每 150 秒一顆，前後晃 50 秒 → 兩顆至少隔 100 秒
-  lifeMs: 2100, sweep: Object.freeze([32, 42]), end: Object.freeze([24, 34]), side: Object.freeze([-28, 2]), // 飛多久、劃過幾度、最後多高、最後落在觀賞方位的左邊幾度（輻射點在右上，所以往左下劃，影子才掃得開）。實錄雙子座 2022 0:26.5～0:27.6：每秒約 16 度、筆直
+  lifeMs: 2100, sweep: Object.freeze([32, 42]), end: Object.freeze([28, 38]), side: Object.freeze([-28, 2]), // 飛多久、劃過幾度、最後多高、最後落在觀賞方位的左邊幾度（輻射點在右上，所以往左下劃，影子才掃得開）。實錄雙子座 2022 0:26.5～0:27.6：每秒約 16 度
   peak: 0.78, tailMs: Object.freeze([140, 560]), wakeMs: 2000, // 在路程的哪裡最亮、尾巴亮的那一段與暗的那一段各多快淡掉、頭熄了以後線還看得到多久（實錄 0:27.6～0:28.0：約 0.4 秒淡掉）
   parts: 3, spread: 0.03, // 最亮時碎成幾塊、往兩旁散開多遠（弧度）
-  boomMs: 90e3, trailMs: Object.freeze([4500, 12e3]), trailIn: 3, trailFade: 3, trailAt: Object.freeze([0.60, 0.99]), // 聲音晚多久、餘跡平常留多久與特別久的那種、幾顆裡一顆特別久、幾秒淡成三分之一、在路程哪一段（實錄櫻島 2022-10-24 0:15～0:22：爆亮那一段留下白色紡錘形的亮痕，7 秒後還在、被風吹彎）
+  boomMs: 90e3, trailMs: Object.freeze([1200, 3000]), trailIn: 3, trailFade: 1.2, trailAt: Object.freeze([0.60, 0.99]), // 聲音晚多久、餘跡平常留多久與特別久的那種、幾顆裡一顆特別久、幾秒淡成三分之一、在路程哪一段（實錄櫻島 2022-10-24 0:15～0:22：爆亮那一段留下白色、兩頭尖的亮痕，熄滅後 1 秒還是直的；之後會彎，我們在那之前就淡完）
   light: 0.8, eyeS: 8, up: 0.12, // 照亮地面最多多亮、眼睛適應幾秒、鏡頭朝上到多少才算抬頭（正弦）
   post: Object.freeze({ near: 13, most: 6, r: 3.5, reach: Object.freeze([0.45, 2.2]), dark: 0.6 }), // 燈柱的影子：主角幾格內、最多幾根、一塊多大、長度是高度的幾倍（最短、最長，同人影 odin-actor-shadow.mjs）、多濃
 });
 const cache = { key: null, list: [] }, RAD = Math.PI / 180;
-// 這一場的每一顆：{ id, at, a, b, arc, trail }。和小流星同一個輻射點（odin-sky-wonders.mjs RADIANT）：a＝起點方向、b＝和 a 垂直、往外走的方向，沿大圓走 arc 弧度
+// 這一場的每一顆：{ id, at, a, b, c, arc, trail }。和小流星同一個輻射點（odin-sky-wonders.mjs RADIANT）：a＝起點方向、b＝和 a 垂直、往外走的方向，沿大圓走 arc 弧度；c＝和兩個都垂直、朝地面那一側（淺弧往這邊偏）
 export function fireballs(event) {
   const { warn, clear } = event.phases, key = `${event.id}|${warn}|${clear}|${event.toward ?? 0}`; if (cache.key === key) return cache.list;
   const out = [], from = event.toward ?? 0, R = skyDir(RADIANT.elev, from + RADIANT.turn); for (let k = 0; ; k++) {
     const at = warn + FIREBALL.firstMs + k * FIREBALL.everyMs + Math.floor(unit(event.id, k, 'at') * FIREBALL.jitterMs); if (at + FIREBALL.boomMs + 4000 > clear) break; // 悶響也要在這一場裡
     const end = skyDir(mix(...FIREBALL.end, unit(event.id, k, 'low')), from + mix(...FIREBALL.side, unit(event.id, k, 'az'))), c = dot(R, end), arc = Math.min(mix(...FIREBALL.sweep, unit(event.id, k, 'far')) * RAD, Math.acos(c) - 2 * RAD); // 不會從輻射點後面冒出來
-    const back = unitOf(R.map((v, i) => v - end[i] * c)), a = end.map((v, i) => v * Math.cos(arc) + back[i] * Math.sin(arc)), q = dot(a, end); // 從終點往輻射點退 arc
-    out.push({ id: `${event.id}f${k}`, at, a, b: unitOf(end.map((v, i) => v - a[i] * q)), arc, trail: Math.floor(unit(event.id, k, 'trail') * FIREBALL.trailIn) === 0 });
+    const back = unitOf(R.map((v, i) => v - end[i] * c)), a = end.map((v, i) => v * Math.cos(arc) + back[i] * Math.sin(arc)), q = dot(a, end), b = unitOf(end.map((v, i) => v - a[i] * q)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; // 從終點往輻射點退 arc
+    out.push({ id: `${event.id}f${k}`, at, a, b, c: n[1] < 0 ? n.map(v => -v) : n, arc, trail: Math.floor(unit(event.id, k, 'trail') * FIREBALL.trailIn) === 0 });
   }
   cache.key = key; cache.list = out; return out;
 }
-export const pathAt = (f, u) => { const t = f.arc * u, c = Math.cos(t), s = Math.sin(t); return [f.a[0] * c + f.b[0] * s, f.a[1] * c + f.b[1] * s, f.a[2] * c + f.b[2] * s]; }; // u：飛到哪裡 0～1
+export const pathAt = (f, u) => { const t = f.arc * u, sag = BEND * t * u, w = Math.sin(sag), c = Math.cos(t) * Math.cos(sag), s = Math.sin(t) * Math.cos(sag); return [f.a[0] * c + f.b[0] * s + f.c[0] * w, f.a[1] * c + f.b[1] * s + f.c[1] * w, f.a[2] * c + f.b[2] * s + f.c[2] * w]; }; // u：飛到哪裡 0～1；一條淺弧，餘跡、碎塊也走這一條
 // 多亮：前半段是一條細線、差不多亮，最後半秒急亮到最亮，然後暗下去（一次亮、一次暗，不連閃）。實錄櫻島 0:13.0～0:14.4
 export const shineAt = u => (u <= 0 || u >= 1 ? 0 : smooth(0, 0.15, u) * (0.28 + 0.72 * smooth(0.45, FIREBALL.peak, u) ** 2) * smooth(1, FIREBALL.peak, u));
 // 路上那一點現在多亮：u＝頭在哪（可以超過 1：頭熄了，線還在淡）、s＝那一點在哪。剛燒過的亮，之後先快後慢淡掉
@@ -74,14 +74,14 @@ export function installMeteor(kit) {
     },
     sky(o, view, proj) { // 角色畫完之後（有深度測試，地形和房子擋得住）；鏡頭朝下看不到天空＝不畫
       if (!o || facingUp(view, proj) <= 0) return 0; let n = stars.draw(view, proj, 0.75 * o.eye, 0, o.level > 2 ? 0.5 : 1);
-      if (o.trail) { const { of: f, age, k: last } = o.trail, [a, b] = FIREBALL.trailAt, k = 0.85 * smooth(0, 0.35, age) * Math.exp(-age / FIREBALL.trailFade) * last; // 餘跡：白色紡錘形，慢慢被高空的風吹彎、散開、淡掉
-        for (let i = 0; i <= SEG; i++) { const u = i / SEG, d = pathAt(f, Math.min(o.u, mix(a, b, u))), t = smooth(0, 8, i & 7), w = (mix(unit(f.id, 'wind', i >> 3), unit(f.id, 'wind', (i >> 3) + 1), t) - 0.5) * Math.min(age, 12) * 0.007; put(i, unitOf([d[0] + w * f.b[2], d[1] + w * 0.4, d[2] - w * f.b[0]]), k * Math.sin(Math.PI * u) ** 0.8); } n += line(view, proj, 0.011 + 0.0022 * age, [0.72, 0.86, 0.92], 0.8 * Math.exp(-age / 1.5), 1); }
+      if (o.trail) { const { of: f, age, k: last } = o.trail, [a, b] = FIREBALL.trailAt, k = 0.85 * smooth(0, 0.35, age) * Math.exp(-age / FIREBALL.trailFade) * last; // 餘跡：疊在飛過的那條弧上，中間亮、兩頭細而淡，原地淡掉
+        for (let i = 0; i <= SEG; i++) { const u = i / SEG; put(i, pathAt(f, Math.min(o.u, mix(a, b, u))), k * Math.sin(Math.PI * u) ** 0.8); } n += line(view, proj, 0.011 + 0.0008 * age, [0.72, 0.86, 0.92], 0.8 * Math.exp(-age / 1.5), 1); }
       const f = o.level < 4 ? o.fireball : null; if (f) {
         const u = o.u, tip = Math.min(1, u), back = Math.min(tip, FIREBALL.wakeMs / FIREBALL.lifeMs * 0.8), P = FIREBALL.peak; // 前面的點排得密：尖端才利
         for (let i = 0; i <= SEG; i++) { const s = tip - back * (1 - i / SEG) ** 1.7; put(i, pathAt(f, s), wakeAt(u, s) * 1.5); } n += line(view, proj, 0.018, [0.28, 1.0, 0.48], 1.3);
         const flash = shineAt(u) ** 3; if (flash > 0.05) n += head.draw([gl.ONE, gl.ONE], true, loc => { gl.uniformMatrix4fv(loc.uView, false, view); gl.uniformMatrix4fv(loc.uProj, false, proj); gl.uniform4f(loc.uAt, ...pathAt(f, u), gl.drawingBufferHeight * 0.3); gl.uniform3f(loc.uTint, 0.17 * flash, 0.36 * flash, 0.39 * flash); gl.drawArrays(gl.POINTS, 0, 1); });
         const t = (u - P) / (1.12 - P); if (t > 0 && t < 1) for (let j = 0; j < FIREBALL.parts; j++) { // 碎塊：順著原路往前、比頭慢、往兩旁散，各拖一小截
-          const r = unit(f.id, 'part', j), fly = 0.45 + 0.75 * r, side = ((j + 0.5) / FIREBALL.parts - 0.5 + (r - 0.5) * 0.3) * 2 * FIREBALL.spread, c = [f.a[1] * f.b[2] - f.a[2] * f.b[1], f.a[2] * f.b[0] - f.a[0] * f.b[2], f.a[0] * f.b[1] - f.a[1] * f.b[0]], glow = (1 - t) ** 1.5 * smooth(0, 0.12, t) * (0.7 + 0.3 * r);
+          const r = unit(f.id, 'part', j), fly = 0.45 + 0.75 * r, side = ((j + 0.5) / FIREBALL.parts - 0.5 + (r - 0.5) * 0.3) * 2 * FIREBALL.spread, c = f.c, glow = (1 - t) ** 1.5 * smooth(0, 0.12, t) * (0.7 + 0.3 * r);
           for (let i = 0; i <= SEG; i++) { const q = Math.max(0, t - 0.3 * (1 - i / SEG)), d = pathAt(f, P + (1.12 - P) * fly * q); put(i, unitOf([d[0] + c[0] * side * q, d[1] + c[1] * side * q, d[2] + c[2] * side * q]), glow * (i / SEG) ** 1.5); } n += line(view, proj, 0.009, [0.95, 0.80, 0.55], 1.1); }
       }
       return n;
