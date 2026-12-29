@@ -19,7 +19,7 @@ const click = (page, selector) => page.evaluate(s => document.querySelector(s).c
 test('★聊到一半開七項服務，每一項都開得起來、聊天好好結束，角色沒有多收到任何指令', { timeout: 300000 }, async () => {
   const seen = {}, sent = []; let on = false;
   await runServiceExitChecks({
-    before: async (page, service) => {
+    beforeOpen: async (page, service) => {
       if (!on) { on = true; page.on('request', r => { if (r.method() === 'POST') sent.push([new URL(r.url()).pathname, r.postDataJSON()?.action ?? null]); }); await click(page, '#game .tabs > button[data-tab="hunt"]'); await page.evaluate(() => { const win = document.querySelector('#hunt .combat-window'); win.classList.add('odin-eye-full'); win.dataset.odinEye = 'open'; }); await page.evaluate(mount); }
       else await click(page, '#game .tabs > button[data-tab="hunt"]');
       await page.waitForFunction(() => window.npcTalk.bar.tap(200, 300) === true); await page.waitForFunction(() => document.querySelector('.odin-greet:not([hidden])')); await page.waitForTimeout(400);
@@ -27,7 +27,7 @@ test('★聊到一半開七項服務，每一項都開得起來、聊天好好�
       await page.evaluate(() => { [...document.querySelectorAll('.odin-greet button')].find(b => /聊/.test(b.textContent)).click(); }); await page.waitForFunction(() => window.npcTalk.chat?.state().open === true && window.npcTalk.q.guest); sent.length = 0;
       await click(page, '#game .tabs > button[data-tab="quests"]');
     },
-    after: async (page, service) => {
+    afterOpen: async (page, service) => {
       assert.deepEqual(await page.evaluate(() => ({ open: window.npcTalk.chat.state().open, box: document.querySelectorAll('.odin-chat').length, guest: window.npcTalk.q.guest, under: Boolean(document.elementFromPoint(200, 300)?.closest('.odin-explore')) })), { open: false, box: 0, guest: null, under: false }, service); // under：手指點下去碰不碰得到走動層
       seen[service] = sent.map(([path, action]) => action ?? path).filter(x => !/npc|telemetry|client-log/.test(x)); if (process.env.NPC_STAND_SHOTS && service === 'kafra') await page.screenshot({ path: `${process.env.NPC_STAND_SHOTS}/service-kafra.png` });
     },
