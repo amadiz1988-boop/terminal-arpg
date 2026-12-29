@@ -55,7 +55,7 @@ export const INTENT_SCENARIOS = [
     assert.deepEqual(view.ids.filter(id => id === 100), [], 'nothing of the closed scene survives');
     assert.ok(view.ids.includes(101));
     assert.equal(s.posts.length, 2);
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await stored(s), '0');
     await s.waitPosts(3);
     assert.equal(s.posts[2].on, false);
@@ -232,7 +232,7 @@ export const INTENT_SCENARIOS = [
     s.eye(false);
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await stored(s), '0');
     await runFor(s, 500);
     await s.waitPosts(3);
@@ -250,8 +250,8 @@ export const INTENT_SCENARIOS = [
     await clockAhead(s);
     await s.click();
     await s.waitPosts(1);
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(500);
     await s.waitPosts(2);
     await s.settled();
@@ -354,8 +354,8 @@ export const INTENT_SCENARIOS = [
   }},
   ...[
     ['a new intent starts a re-ask window of its own', async s => {
-      await s.click();
-      await s.click();
+      await s.toggleBehindLock();
+      await s.toggleBehindLock();
       await runFor(s, 500);
       await answerLast(s, 3);
     }],

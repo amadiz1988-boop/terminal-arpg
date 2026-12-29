@@ -12,7 +12,7 @@ import ts from 'typescript';
 import { relative, resolve } from 'node:path';
 import { analysisKey, readAnalysis, writeAnalysis } from './lib/handler-native-wait-cache.mjs';
 import { createInertHolderCheck } from './handler-native-wait-holder.mjs';
-import { createOverlayProgram, createIdentityTools, createInvocationTools, createUseTools, createReceiverTools, createReceiverWaitTools, memoizeContextEdges, unwrap, literal, nameText, isFn, isHolder, isAssignOp, squash }
+import { createOverlayProgram, createIdentityTools, createInvocationTools, createUseTools, createReceiverTools, createReceiverWaitTools, createMemberIndex, memoizeContextEdges, unwrap, literal, nameText, isFn, isHolder, isAssignOp, squash }
   from './handler-native-wait-ast.mjs';
 
 export const WAIT_NAMES = Object.freeze(['waitForResetCommand', 'awaitLiveRevision', 'waitForCommandResult']);
@@ -31,8 +31,10 @@ export const CODE_MODULES = Object.freeze(['vm', 'node:vm']);
 export const REQUIRE_MODULES = Object.freeze(['module', 'node:module']);
 export const ROUTER_MIN_ROUTES = 3;
 export const ROOT_EVENTS = Object.freeze(['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
-// Text a file needs to register a handler at all (`createServer(`, `new Server(`, `.on('request', …)`).
-export const ROOT_TEXT = new RegExp(`createServer|\\bServer\\b|\\.(?:on|once|addListener|prependListener)\\(\\s*['"\`](?:${ROOT_EVENTS.join('|')})['"\`]`);
+// Text a file needs to register a handler at all (`createServer(`, `new Server(`, `.on('request', …)`). `Server` directly
+// followed by an ordinary word on the same line ("Server returned HTML …") is prose: no valid JS puts two identifiers
+// side by side, only the operators/keywords listed here. One such message used to pull a 3.6 MB browser bundle in.
+export const ROOT_TEXT = new RegExp(`createServer|\\bServer\\b(?![ \\t]+(?!(?:as|extends|from|in|instanceof|of|satisfies)\\b)[A-Za-z])|\\.(?:on|once|addListener|prependListener)\\(\\s*['"\`](?:${ROOT_EVENTS.join('|')})['"\`]`);
 export const COMPILER_OPTIONS = Object.freeze({
   allowJs: true, checkJs: false, noEmit: true, noLib: true, types: [], skipLibCheck: true,
   module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.Latest,
@@ -48,6 +50,9 @@ const ANY_KEY = '[?]'; // a computed key that is not a constant
 const CODE_GLOBALS = new Set(['eval', 'Function']);
 const GLOBAL_NAMES = new Set(['globalThis', 'global']);
 const EMPTY = new Set();
+const ONLY_UNKNOWN = new Set([UNKNOWN]);
+// Most answers are "nothing" or "unknown": keep one shared set for each instead of a hundred thousand equal ones.
+const compact = set => set.size === 0 ? EMPTY : set.size === 1 && set.has(UNKNOWN) ? ONLY_UNKNOWN : set;
 export const buildProgram = (root, files, oldProgram) => createOverlayProgram(root, files, oldProgram, ROOT_TEXT, COMPILER_OPTIONS);
 
 export function analyzeProgram(program, root) {
@@ -80,6 +85,8 @@ export function analyzeProgram(program, root) {
   const methodReceivers = new Map(); // exact function -> identity-bearing receivers of its invocations
   const contextStores = new Map(); // allocation -> key -> projected constructor values
   const refs = new Map();
+  const memberRefs = new Map(); // one string per reference path, not a new equal one for every read
+  const memberRef = (ref, name) => { const path = `${ref}/${name}`; if (!memberRefs.has(path)) memberRefs.set(path, path); return memberRefs.get(path); };
   const refOf = (key) => { if (!refs.has(key)) refs.set(key, `ref:${refs.size}`); return refs.get(key); };
   for (const sf of files) (function collect(node) {
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) calls.push(node);
@@ -138,7 +145,7 @@ export function analyzeProgram(program, root) {
     map.set(key, out);
     return out;
   }
-  const valuesOf = (expr) => { expr = unwrap(expr); return expr ? memo(memoExpr, expr, () => computeValues(expr)) : EMPTY; };
+  const valuesOf = (expr) => { expr = unwrap(expr); return expr ? memo(memoExpr, expr, () => compact(computeValues(expr))) : EMPTY; };
   function computeValues(e) {
     if (ts.isFunctionExpression(e) || ts.isArrowFunction(e) || ts.isClassExpression(e) || ts.isObjectLiteralExpression(e)) return new Set([e]);
     if (ts.isIdentifier(e)) {
@@ -192,7 +199,8 @@ export function analyzeProgram(program, root) {
     const decl = s?.valueDeclaration ?? s?.declarations?.[0];
     return decl && ts.isSourceFile(decl) ? new Set([decl]) : new Set([UNKNOWN]);
   }
-  const symValues = (sym) => memo(memoSym, sym, () => {
+  const symValues = (sym) => memo(memoSym, sym, () => compact(computeSymbol(sym)));
+  const computeSymbol = (sym) => {
     if (sym.flags & ts.SymbolFlags.Alias) { let target = null; try { target = checker.getAliasedSymbol(sym); } catch { /* unresolved */ } return target && target !== sym ? symValues(target) : new Set([UNKNOWN]); }
     const out = new Set();
     const decls = sym.declarations ?? [];
@@ -218,7 +226,7 @@ export function analyzeProgram(program, root) {
     }
     for (const right of assigns.get(sym) ?? []) add(out, valuesOf(right));
     return out;
-  });
+  };
   function bindingValues(el) {
     const pattern = el.parent;
     const key = el.propertyName ? keyOf(el.propertyName) : nameText(el.name);
@@ -242,6 +250,12 @@ export function analyzeProgram(program, root) {
   const memoProp = new Map(); // value node -> Map(name -> values)
   const memoNames = new Map();
   function propValues(values, name) {
+    // One plain receiver without stores: hand out its memoized answer instead of a copy (value sets are never edited by readers).
+    if (values.size === 1 || values.length === 1) {
+      const [v] = values;
+      if (v === UNKNOWN && name !== 'constructor' && !contextStores.has(v) && !storedMembers.has(v)) return ONLY_UNKNOWN;
+      if (typeof v !== 'string' && !contextStores.get(v)?.has(name) && !storedMembers.get(v)?.has(name)) return memberOf(v, name);
+    }
     const out = new Set();
     for (const v of values) {
       add(out, contextStores.get(v)?.get(name) ?? EMPTY);
@@ -251,27 +265,28 @@ export function analyzeProgram(program, root) {
         if (v === MODULE_NS && name === 'createRequire') { out.add(MAKE_REQUIRE); continue; }
         if (name === 'constructor') out.add(CODE); // unresolved code execution belongs to runtime
         out.add(UNKNOWN);
-        if ((v.startsWith('ref:') || v === GLOBAL) && v.split('/').length < 8) out.add(`${v}/${name}`);
+        if ((v.startsWith('ref:') || v === GLOBAL) && v.split('/').length < 8) out.add(memberRef(v, name));
         continue;
       }
-      if (!memoProp.has(v)) memoProp.set(v, new Map());
-      add(out, memo(memoProp.get(v), name, () => memberValues(v, name)));
+      add(out, memberOf(v, name));
     }
     return out;
   }
+  function memberOf(v, name) {
+    if (!memoProp.has(v)) memoProp.set(v, new Map());
+    return memo(memoProp.get(v), name, () => compact(memberValues(v, name)));
+  }
   // An unresolved property declaration is not evidence for every possible spelling.
-  const keyMatches = (key, name) => key !== ANY_KEY && key === name;
+  const membersNamed = createMemberIndex(keyOf, ANY_KEY);
   function memberValues(v, name) {
     const out = new Set();
     if (ts.isNewExpression(v)) {
       for (const { target } of invocationEdges(v)) if (typeof target !== 'string' && ts.isClassLike(target)) add(out, propValues([target], name));
     } else if (ts.isObjectLiteralExpression(v)) {
         let found = false;
-        for (const p of v.properties) {
+        for (const p of membersNamed(v, name)) {
           if (ts.isSpreadAssignment(p)) { const sub = propValues(valuesOf(p.expression), name); if (sub.size) { found = true; add(out, sub); } continue; }
-          const key = keyOf(p.name);
-          if (!keyMatches(key, name)) continue;
-          if (key === name) found = true;
+          found = true;
           if (ts.isPropertyAssignment(p)) add(out, valuesOf(p.initializer));
           else if (ts.isShorthandPropertyAssignment(p)) { const s = checker.getShorthandAssignmentValueSymbol(p); add(out, s ? symValues(s) : [UNKNOWN]); }
           else if (ts.isMethodDeclaration(p)) out.add(p);
@@ -280,10 +295,8 @@ export function analyzeProgram(program, root) {
         if (!found) out.add(UNKNOWN); // later stores are looked up on this receiver, not on a global property name
       } else if (ts.isClassLike(v)) {
         let found = false;
-        for (const m of v.members) {
-          const key = keyOf(m.name);
-          if (!keyMatches(key, name)) continue;
-          if (key === name) found = true;
+        for (const m of membersNamed(v, name)) {
+          found = true;
           if (ts.isMethodDeclaration(m)) out.add(m);
           else if (ts.isPropertyDeclaration(m)) add(out, m.initializer ? valuesOf(m.initializer) : [UNKNOWN]);
           else if (ts.isGetAccessor(m)) add(out, returnValues(m));
@@ -313,7 +326,7 @@ export function analyzeProgram(program, root) {
     while (f && !(isFn(f) && !ts.isArrowFunction(f)) && !ts.isClassLike(f) && !ts.isSourceFile(f)) f = f.parent;
     if (!f || ts.isSourceFile(f)) return new Set([UNKNOWN]);
     if (ts.isClassLike(f)) return new Set([f]);
-    if (methodReceivers.has(f)) return methodReceivers.get(f);
+    if (methodReceivers.has(f)) return new Set(methodReceivers.get(f)); // a value, not the live set the flow still grows
     const holder = ts.isPropertyAssignment(f.parent) ? f.parent.parent : f.parent;
     if (ts.isClassLike(holder) || ts.isObjectLiteralExpression(holder)) return new Set([holder]);
     return new Set([UNKNOWN]);
@@ -342,10 +355,11 @@ export function analyzeProgram(program, root) {
     const callback = unwrap(call.arguments[3]);
     return callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) ? callback : null;
   }
+  let settledEdges = null; // after the fixed point below every call is resolved once and shared
   function callTargets(call) {
     const callee = calleeOf(call);
     const values = new Set();
-    for (const edge of invocationEdges(call)) { values.add(edge.target); add(values, edge.bindings); }
+    for (const edge of settledEdges ? settledEdges(call, null) : invocationEdges(call)) { values.add(edge.target); add(values, edge.bindings); }
     if (ts.isNewExpression(call) && ts.isIdentifier(callee) && callee.text === 'Promise' && !symbolOf(callee)?.declarations?.length
       && [...valuesOf(call.arguments?.[0])].some((v) => typeof v !== 'string' && isFn(v) && listens(v))) return add(new Set(values), [LISTENED]);
     return values;
@@ -427,6 +441,7 @@ export function analyzeProgram(program, root) {
   }
 
   const stableEdges = memoizeContextEdges(receiverTools.contextEdges);
+  settledEdges = stableEdges;
   const contextEdges = (call, receiver) => stableEdges(call, instance(receiver) ? receiver : null);
 
   // ---- one walk per file: calls, value uses (pass / escape / inline), roots ----
@@ -501,9 +516,10 @@ export function analyzeProgram(program, root) {
         const use = usePosition(node);
         if (use.kind === 'arg') {
           const inline = isFn(unwrap(node));
-          push({ type: inline ? 'inline' : 'pass', owner, node, sf, values: valuesOf(node), call: use.call,
-            callback: callbackArgument(use.call, use.index), known: knownCall(use.call),
-            root: rootArgs.has(unwrap(node)), text: `${calleeText(use.call, sf)}#${use.index}` });
+          const values = valuesOf(node), callback = callbackArgument(use.call, use.index), known = knownCall(use.call);
+          // Every reader below asks for `callback` or `known`; an argument of an unresolved call is not kept.
+          if (callback || known) push({ type: inline ? 'inline' : 'pass', owner, node, sf, values, call: use.call, callback, known,
+            root: rootArgs.has(unwrap(node)), index: use.index }); // its text is built only for a row, see eventText
         } else if (use.kind === 'escape') push({ type: 'escape', owner, node, sf, values: valuesOf(node), prop: use.prop ?? null, text: use.text });
   }
   for (const sf of files) {
@@ -528,7 +544,7 @@ export function analyzeProgram(program, root) {
       if (ts.isCallExpression(node) || ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node)) {
         const targets = callTargets(node);
         const text = calleeText(node, sf);
-        push({ type: 'call', owner, node, sf, targets, text, plumbing: callbackPlumbing(node) });
+        push({ type: 'call', owner, node, sf, listened: targets.has(LISTENED), plumbing: callbackPlumbing(node) });
         // No dynamic row: only the targets actually resolved above can prove a static Native wait.
         const args = ts.isTaggedTemplateExpression(node) ? [] : node.arguments ?? [];
         const handlerArgs = /(?:^|\.)createServer$/.test(text) || /^new .*\bServer$/.test(text) ? args
@@ -653,7 +669,7 @@ export function analyzeProgram(program, root) {
   }
   const anyCarries = (set) => { for (const v of set) if (carries(v)) return true; return false; };
   const { eventWaits } = createReceiverWaitTools({ contextValues, contextEdges, instance, ownerEvents, isSeed, routers,
-    waits, introducesCarry, anyWaits, parameterCallsWait, terminalWait: event => event.targets.has(LISTENED) });
+    waits, introducesCarry, anyWaits, parameterCallsWait, terminalWait: event => event.listened === true });
   for (let changed = true; changed;) {
     changed = false;
     cache = new Map(); carryCache = new Map();
@@ -739,11 +755,12 @@ export function analyzeProgram(program, root) {
   const injectsInertHolder = createInertHolderCheck({ checker, valuesOf, propValues, memberNames, carries, anyCarries, introducesCarry, keyOf, constKey,
     callTargets, symValues, usePosition, isValueNode, isBound, isSeed, inputs, add, ANY_KEY, EMPTY, UNKNOWN });
 
+  const eventText = ev => ev.text ?? (ev.type === 'call' ? calleeText(ev.node, ev.sf) : `${calleeText(ev.call, ev.sf)}#${ev.index}`);
   const sites = [];
   const site = (ev, kind) => {
     const args = kind === 'call' && !ts.isTaggedTemplateExpression(ev.node) ? `(${squash((ev.node.arguments ?? []).map((a) => a.getText(ev.sf)).join(','), 60)})` : '';
     const path = branchPath(ev.node, ev.sf);
-    sites.push({ site: `${relOf(ev.sf)}::${scopeOf(ev.node)}::${kind}:${ev.text}`, at: `${args}${path ? ` @${path}` : ''}`,
+    sites.push({ site: `${relOf(ev.sf)}::${scopeOf(ev.node)}::${kind}:${eventText(ev)}`, at: `${args}${path ? ` @${path}` : ''}`,
       line: ev.sf.getLineAndCharacterOfPosition(ev.node.getStart(ev.sf)).line + 1, kind, pos: ev.node.getStart(ev.sf) });
   };
   for (const ev of events) {

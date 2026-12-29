@@ -54,7 +54,7 @@ export const GUARD_SCENARIOS = [
     s.ev(2, ...crowd(4000, 2100));
     await s.settled();
     assert.equal((await s.diag()).lossy, true);
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal((await s.diag()).lossy, false);
   }},
   {name: 'hold byte limit is inclusive: a frame of exactly 512 KiB stays, one more byte does not', deps: 'base:pressure exact', async run(s) {
@@ -153,7 +153,7 @@ export const GUARD_SCENARIOS = [
     s.dropStream();
     await s.until('new stream full', async () => { await s.page.clock.runFor(50); return s.streams() >= 2 && (await s.diag()).nativeEye === true; });
     if (s.posts.length > 1) return assert.fail('the new stream must still be inside the send gap');
-    await s.click();
+    await s.toggleBehindLock();
     await runFor(s, 500);
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, false);
@@ -163,13 +163,13 @@ export const GUARD_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     s.receipt(s.posts[1]);
     s.eye(false);
     await s.settled();
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await runFor(s, 2000);
     assert.equal(s.posts.length, 2);
   }},
