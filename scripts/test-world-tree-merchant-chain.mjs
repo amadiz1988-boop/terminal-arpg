@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {NATIVE_HOW, nativeRoot as findNativeRoot, skipMissing} from './lib/native-root.mjs';
 import {SERVICE_HUB_MAP, SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 
 // World Tree merchant chain (offline). Proves the repo-local chain from the Web
@@ -27,7 +28,8 @@ const arg = (name) => {
   return index > 0 ? process.argv[index + 1] : undefined;
 };
 const repo = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const nativeRoot = arg('--native-root') ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
+const nativeRoot = findNativeRoot();
+if (!nativeRoot) skipMissing('Native 原始碼', NATIVE_HOW);
 const effectiveConfigPath = arg('--effective-config');
 const baseUrl = arg('--base-url'), cookie = arg('--cookie');
 const refuseProduction = (p) => assert.ok(!/production/i.test(path.resolve(p)), `PRODUCTION_PATH_REFUSED:${p}`);

@@ -151,7 +151,9 @@ try {
         await shot('result-a');
         await page.evaluate(() => window.ServiceEntryContext.close());
         assert.equal(await page.locator('.world-tree-scene').count(), 0);
-        await page.locator('.service-entry-retry').click(); await page.locator('.world-tree-result-body').waitFor();
+        // User, 12/24: leaving any service lands on the World Tree page; its card opens the service again.
+        assert.equal(await page.locator('#quests').evaluate(n => n.classList.contains('active')), true);
+        await enter('exchange_test_a'); await page.locator('.world-tree-result-body').waitFor();
         assert.equal(await page.locator('.world-tree-result-body').textContent(), result);
         assert.equal(fixture.metrics.posts, 1); step('modal closes and reopens with the same kept receipt');
         await page.locator('.world-tree-acknowledge').click();
@@ -174,15 +176,17 @@ try {
         await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'PENDING_VERIFICATION');
         const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('world-tree-pending-exchange_test_a-9')));
         const posts = fixture.metrics.posts;
-        assert.ok(saved.mutationUnknown); assert.ok(saved.commandId);
+        assert.ok(saved.commandId); // kept under its id: what the refresh below asks for again
         await page.reload(); await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
         await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'PENDING_VERIFICATION');
         const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('world-tree-pending-exchange_test_a-9')));
         assert.equal(kept.commandId, saved.commandId); assert.equal(fixture.metrics.posts, posts);
         assert.equal(await page.locator('.world-tree-submit').isDisabled(), true);
-        assert.ok(fixture.metrics.pollIds.filter(id => id === saved.commandId).length >= 2);
+        // The POST answer already said UNKNOWN and the result is pushed: the reopened page asks for that same id, and besides it only for its own way in.
+        const asked = fixture.metrics.pollIds, entries = fixture.metrics.entryPosts.map(p => p.commandId);
+        assert.ok(asked.includes(saved.commandId) && asked.every(id => id === saved.commandId || entries.includes(id)), JSON.stringify({asked, saved: saved.commandId, entries}));
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        step('pending verification survives refresh; same request polled; no resend; no overflow');
+        step('pending verification survives refresh; same request asked; no resend; no overflow');
         await shot('pending-verification');
         fixture.metrics.missingAssets.forEach(p => missingAssets.add(p));
       } catch (error) { await shot('failure'); errors.push({phase, width: viewport.width, error: error.stack,

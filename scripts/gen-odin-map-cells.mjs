@@ -109,7 +109,7 @@ const sortedJson = (value) => JSON.stringify(value, (key, v) => v && typeof v ==
 // explore view reaches without a fight (scripts/lib/explore-maps.mjs: towns, the monster-free maps their warps lead to, interiors).
 export async function selectMaps(nativeRoot, merged) {
   const agent = (name) => import(pathToFileURL(join(repo, 'ops/ro-stack/persistent-agent', name)).href);
-  const [{ buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFlags }, { buildPlayerWorldMapProjection }, { loadWarpGraph }] =
+  const [{ buildWorldMapTeleportCatalog, parseTownMapFlags, readBlockedWorldMaps }, { buildPlayerWorldMapProjection }, { loadWarpGraph }] =
     await Promise.all([agent('world-map-teleport-catalog.mjs'), agent('player-world-map-projection.mjs'), agent('map-route.mjs')]);
   const readJson = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8').replace(/^﻿/, ''));
   const publicRoot = join(repo, 'public'), mapInfo = readJson('public/ro/data/map-info.json');
@@ -119,8 +119,7 @@ export async function selectMaps(nativeRoot, merged) {
   const nativeText = (name) => readFile(join(nativeRoot, name), 'utf8');
   const flags = async (files, parse) => new Set((await Promise.all(files.map(async (f) => [...parse(await nativeText(f))]))).flat());
   const townFlagMaps = await flags(['npc/mapflag/town.txt', 'npc/re/mapflag/town.txt'], parseTownMapFlags);
-  const blockedFlagMaps = await flags(['npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt', 'npc/mapflag/gvg.txt',
-    'npc/re/mapflag/gvg.txt', 'npc/mapflag/battleground.txt'], parseBlockedWorldMapFlags);
+  const blockedFlagMaps = await readBlockedWorldMaps(nativeRoot);
   const graph = await loadWarpGraph(nativeRoot);
   const catalog = await buildWorldMapTeleportCatalog({ mapInfo, mapCache, graph, publicRoot, townFlagMaps, blockedFlagMaps, mapNames, sourceIndex });
   const savedPointSources = await Promise.all(['npc/kafras/kafras.txt', 'npc/re/kafras/kafras.txt']
