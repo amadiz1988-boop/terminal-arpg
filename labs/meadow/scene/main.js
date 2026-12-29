@@ -249,7 +249,7 @@ function shadows(cam, time) {
 /* ---------- 畫一格 ---------- */
 let S = null; function sizes() {
   const w = innerWidth, h = innerHeight, dpr = devicePixelRatio, out = min(lite ? 1.6 : 2, dpr), W0 = Math.round(w * out), H0 = Math.round(h * out); if (S && S.w === W0 && S.h === H0) return; for (const k of ['scene', 'veil', 'tone']) L.drop(S?.[k]); for (const g of S?.glow ?? []) g.forEach(L.drop);
-  canvas.width = W0; canvas.height = H0; const fine = K.fine && max(K.fine, out), fw = K.fine ? Math.round(w * fine) : W0, fh = K.fine ? Math.round(h * fine) : H0; S = { w: W0, h: H0, scene: L.target(fw, fh, { depth: true, samples: K.samples }), glow: [] }; if (!lite) { S.veil = L.target(fw, fh); S.tone = L.target(fw, fh, { kind: L.BYTE }); }
+  canvas.width = W0; canvas.height = H0; const fine = K.fine && max(K.fine, out), fw = K.fine ? Math.round(w * fine) : W0, fh = K.fine ? Math.round(h * fine) : H0; S = { w: W0, h: H0, scene: L.target(fw, fh, { kind: lite ? L.SLIM : L.HALF, depth: true, samples: K.samples }), glow: [] }; if (!lite) { S.veil = L.target(fw, fh); S.tone = L.target(fw, fh, { kind: L.BYTE }); }
   let x = Math.round(fw / (lite ? 4 : 2)), y = Math.round(fh / (lite ? 4 : 2)); for (let i = 0; i < (lite ? 1 : 5); i++) { S.glow.push([L.target(x, y), L.target(x, y)]); x = max(1, Math.round(x / 2)); y = max(1, Math.round(y / 2)); }
 }
 const vec = { uEye: 1, uRight: 1, uUp: 1, uAhead: 1 };
