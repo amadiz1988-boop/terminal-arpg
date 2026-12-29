@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { createLiveProjection } from './pa-live-projection.mjs';
+import { shipsSetting } from './dashboard/odin-ship-on.mjs';
 import {
   heartbeatFrame, validToken, freshestPosition, parseEventId, showViewer, holdsFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
@@ -341,7 +342,7 @@ export class StateSseBroker {
       enabled: settings?.enabled !== false && settings?.delta !== false,
       delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
-      odinEyeMaintenance: settings?.odinEyeMaintenance === true, ...(settings?.weatherArt === true ? { weatherArt: true } : {}), ...(settings?.weatherForce === true ? { weatherForce: true } : {}), ...(settings?.ships === true ? { ships: true } : {}),
+      odinEyeMaintenance: settings?.odinEyeMaintenance === true, ...(settings?.weatherArt === true ? { weatherArt: true } : {}), ...(settings?.weatherForce === true ? { weatherForce: true } : {}), ...shipsSetting(settings?.ships),
     };
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);

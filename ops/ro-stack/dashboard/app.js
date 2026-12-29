@@ -1497,7 +1497,7 @@ function loadOdinExplore() {
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
       follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設開）
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
-      aim: (x, y) => odinGreetBar?.aim(x, y), person: (x, y, aimed) => odinGreetBar?.tap(x, y, aimed) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
+      aim: (x, y) => odinGreetBar?.aim(x, y), person: (x, y, aimed) => odinWeather?.tap?.(x, y) || (odinGreetBar?.tap(x, y, aimed) ?? false), // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
       wipe: (x, y) => odinRblStage?.glassClaims?.(x, y) ?? false, rub: (id, x, y) => odinRblStage?.glassRub?.(id, x, y), // G8L-211 鏡頭玻璃層：起點在霧／水上＝擦、不轉鏡頭；擦的手指移到哪
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
@@ -1512,17 +1512,18 @@ function loadOdinExplore() {
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
-// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）和網址 ?weatherart=1 都要；缺一個就什麼都不載。
+// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有，網址 ?weatherart=0 可以自己關。航班（capabilities.ships）走同一支；兩個都沒開就什麼都不載。
 let odinWeather = null, odinWeatherLoad = null;
-const weatherWanted = () => chatCapabilities?.weather?.on === true && /[?&]weatherart=1(&|$)/.test(location.search);
+const weatherWanted = () => { const events = chatCapabilities?.weather?.on === true && !/[?&]weatherart=0(&|$)/.test(location.search), ships = chatCapabilities?.ships?.on, flights = ships === true || (ships === 'try' && /[?&]ships=1(&|$)/.test(location.search)); return events || flights ? { events, flights } : null; };
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
-  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage }); });
-  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted()); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
+  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, ...weatherWanted() }); });
+  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted() !== null); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
 }
 function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
 const weatherPage = {
   state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
+  shown: () => odinExplore?.shown() === true, idle: () => odinExplore?.idle() === true, through: (warpId, name) => odinExplore?.through(warpId, name) === true, walk: (x, y) => odinExplore?.walk(x, y) === true, // 飛空艇（odin-ship-desk.mjs）
   stage: () => loadOdinRblStage(), pan: (dx, dy) => worldMapZoom?.pan(dx, dy),
   town: async (to, scene) => { if (await weatherBridge()) selectTownWorldMap(to.map, scene); },
   // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等
