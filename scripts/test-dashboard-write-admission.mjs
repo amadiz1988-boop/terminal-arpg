@@ -83,7 +83,7 @@ async function health(queue, metrics) {
   const handler = vm.runInNewContext(`(async () => { ${branch} })`, {
     url: new URL('http://fixture/api/internal/health'), request: {}, response: {},
     loopbackRequest: () => true, json: (_response, status, body) => ({ status, body }),
-    serviceHealth: async () => [], notifyPersistentAgentCommand: { enabled: false }, process,
+    serviceHealth: async () => [], notifyPersistentAgentCommand: { enabled: false }, serviceSnapshots: { summary: () => ({}) }, process,
     eventLoopLagSummary: summary, gcMetrics: { count: 0, durationMs: 0 }, requestMetricsSummary: summary,
     databaseMetrics: metrics, databaseWriteAdmission: queue, summarizeRate: summary, percentile: () => 0,
     databasePool: { config: {} }, webActivityWriter: { stats: summary }, moveDirect: { stats: summary }, productionMetricsStartedAt: 0,
