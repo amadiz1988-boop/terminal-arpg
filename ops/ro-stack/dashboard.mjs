@@ -4885,7 +4885,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account),
   };
 }
 async function readPublicChatCapability(account) {
@@ -5821,7 +5821,7 @@ async function serveFile(pathname, response, request) {
     // Audio and unverified films share the byte-range delivery path.
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
     // Only films whose bytes matched their manifest hash at startup leave the plain Range path.
-    if (extname(target).toLowerCase() === '.mp3' || (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname))) return await serveMediaRange(target, response, request);
+    if (/^\/ro\/audio\/npc-fixed\/[0-9a-f]{64}\.ogg$/.test(cachePathname) || extname(target).toLowerCase() === '.mp3' || (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname))) return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
@@ -5834,16 +5834,19 @@ async function serveFile(pathname, response, request) {
 }
 async function serveMediaRange(target, response, request) {
   const { size, mtimeMs } = await stat(target);
-  const audio = target.toLowerCase().endsWith('.mp3');
+  const extension = extname(target).toLowerCase();
+  const audio = extension === '.mp3' || extension === '.ogg';
   const pathname = audio ? (target.startsWith(webRoot) ? target.slice(webRoot.length) : '/' + relative(publicRoot, target)).replaceAll('\\', '/') : '';
   const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;
   // tw-bgm R2: a client mp3 named by its content (name.<16 hex of sha256>.mp3) is immutable (staticCacheControl) and its name is its ETag, as nginx and
   // Caddy validate any file by its time: Chromium keeps and resumes a cached media range only under a validator (12/08: no ETag reached play.g8land.com).
   const named = audio && staticCacheControl(pathname).endsWith('immutable') ? /\.([0-9a-f]{16})\.mp3$/.exec(pathname) : null;
-  const etag = immutable?.etag ?? (named ? `"${named[1]}"` : undefined);
+  const fixedVoice = /^\/ro\/audio\/npc-fixed\/([0-9a-f]{64})\.ogg$/.exec(pathname);
+  const hash = fixedVoice?.[1] ?? named?.[1];
+  const etag = immutable?.etag ?? (hash ? `"${hash}"` : undefined);
   const modified = new Date(Math.floor(mtimeMs / 1000) * 1000);
   const headers = {
-    'content-type': mime[target.toLowerCase().endsWith('.mp3') ? '.mp3' : '.mp4'],
+    'content-type': mime[extension],
     'accept-ranges': 'bytes',
     'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',
     'last-modified': modified.toUTCString(),
@@ -7335,7 +7338,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(),
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account),
         },
       });
     }

@@ -32,6 +32,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
   seam: { scene: { map: FIELD, weather: 'clear', hour: 15, look: false }, use: fresh => seam(fresh) }, // 南門地磚接縫（odin-ground-seams.mjs）；真手機新的比舊的多超過 0.3 毫秒就關掉（中控 12/25）
+  ridge: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'ridge' }, use: fresh => ridge(fresh) }, // 遠山（odin-ridge.mjs）：站在南門外平視城牆和後面的妙勒尼
   // 雨、沙、雪碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
   touch: { scene: { map: FIELD, weather: 'storm', hour: NIGHT, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) },
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
@@ -42,7 +43,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併
   bakerain: { scene: SETUP.rain, reload: BAKE }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: BAKE }, bakemobs: { scene: SETUP.mobs, reload: BAKE },
   // 手機變熱（12/25）：乾玻璃時場景直接畫在畫面上（odin-glass.mjs PLANS dry；畫布帶不帶深度是開頁時定的）。heat 再加地圖三刀
-  dry: { scene: SETUP.mobs, reload: DRY }, wet: { scene: SETUP.rain, reload: DRY }, // wet（12/29）：下雨的城裡，濕玻璃也直接畫
+  dry: { scene: SETUP.mobs, reload: DRY }, wet: { scene: SETUP.rain, reload: { ...DRY, values: ['old', 'damp'] } }, // wet（12/29）：下雨的城裡，濕玻璃也直接畫
   heat: { scene: SETUP.mobs, reload: DRY, use: fresh => knives(fresh, fresh, fresh) },
   look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: LOOK }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
@@ -60,10 +61,12 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 if (NAME === 'seam') AT[FIELD] = [203, 178]; // 南門接縫最多的地方（窄條占螢幕 14%；平常的位置只有 1%，量不出來）
 let seamed = false; const seam = fresh => { const { seams } = P.parts().gfx; if (seamed && !seams.strips) throw Error('地面接縫的窄條沒有畫出來，這次不算'); seams.on = seamed = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
+let hills = 0; const ridge = fresh => { const r = P.parts().ridge, { drawn } = r.diagnostics(); if (hills && drawn === hills - 1) throw Error('遠山沒有畫出來，這次不算'); hills = fresh ? drawn + 1 : 0; r.on = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
   sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]),
+  ridge: () => show => { const [x, y] = AT[FIELD], z = show.main.aim[2] + 6; return still([x, y - 8, z], [x, y + 2, z])(show); },
   river: () => show => { const u = Math.abs((t / F / 30 + 1) % 2 - 1) * 3.3; return still([346 + u / 2, 281 + 0.866 * u, -5], [351 + u / 2, 289.66 + 0.866 * u, -6.6])(show); } }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
 const swell = S => P.parts().gfx.water?.now?.force?.(S), gale = (fresh, hit = false) => { P.balance.pin(fresh ? {} : { sea: 0.99 }); swell(1); if (fresh && hit && !P.parts().gfx.water.now.strike()) throw Error('大浪沒有叫起來，這次不算'); }; // sea 0.99：海一樣大，浪花收掉（odin-sea.mjs rage）

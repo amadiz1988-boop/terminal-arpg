@@ -31,12 +31,15 @@ void test('開關預設開；退回舊的（?bake=old）時整段畫面（白天
   const text = JSON.stringify(off); for (const word of ['uG211World', 'uG211Atlas', 'uG211Vw', 'uG211Sh', 'uG211Near', 'TEXTURE5', 'TEXTURE13', 'DEPTH_COMPONENT16']) assert.ok(!text.includes(word), `關著不該碰 ${word}`);
   assert.ok(JSON.stringify(gfxCallLog(o => installGfx({ ...o, packs: true })).log).includes('uG211World'), '開著才有（這條測試真的量得到）');
 });
+// 12/29 遷移：以前比對「有光影包時雲影當成 1」那段字；現在那個判斷提早（後面沒有光影包才要的兩個判斷不必走），改成看先後
+const endsFirst = fs => { const at = fs.indexOf('vec3 g211Shade(float a) {'), rows = fs.slice(at, fs.indexOf('\n}', at)).split('\n'), stop = rows.findIndex(r => /^ *if \(uG211World > 0\.5\) \{.* return [^}]*; \}$/.test(r)), read = rows.findIndex(r => r.includes('g211Cloud(')); return stop > 0 && stop < read && rows.slice(0, read).filter((r, i) => i !== stop && r.includes('return ')).join() === '  if (uG211On < 0.5) return vec3(a);'; };
 void test('著色器：原文與打包替換後的原文都接得上；地面不再讀光照圖、舊烘焙圖、雲影；房屋的小面不讀光影圖；霧搬到頂點', async () => {
   const swapped = { gVs: await bundled('Map/Ground.vs.raw.js', groundVsFill), mVs: await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mFs: await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)) };
   for (const [vs, mv, mf] of [[gVs, mVs, mFs], [swapped.gVs, swapped.mVs, swapped.mFs]]) {
     const ground = worldGround(injectGround(vs, gFs)), models = worldModels({ vs: injectModelsVs(mv), fs: injectModels(mf) }), anim = worldAnimated({ vs: aVs, fs: injectAnimated(aFs) }); assert.ok(ground && models && anim, '錨點都在');
     for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('? g211GradeW(fragColor.rgb) : g211Grade(fragColor.rgb)') && s.fs.indexOf('vec3 g211GradeW') > s.fs.indexOf('uniform float uG211Gray;'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.equal(s.fs.split('uniform float uG211World;').length, 2, `${name}：開關只宣告一次`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
-    assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(ground.fs.includes('uG211World > 0.5 ? 1.0 : g211Cloud('), '雲影');
+    assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(endsFirst(ground.fs), '雲影：有光影包的，在第一次讀它之前就算完結束；沒有的照樣往下讀');
+    const late = ground.fs.replace(/\n( *if \(uG211World > 0\.5\) \{ vec2 k[^\n]*)\n( *float cl = g211Cloud[^\n]*)/, '\n$2\n$1'), always = ground.fs.replace('  if (uG211World > 0.5) { vec2 k', '  { vec2 k'); assert.ok(late !== ground.fs && always !== ground.fs && !endsFirst(late) && !endsFirst(always), '故意改壞：結束點搬到讀雲影之後、不管有沒有光影包都結束，這一句都看得出來');
     assert.ok(/if \(vG211A\.x >= 0\.0\) \{ vec3 q = textureLod\(uG211Atlas/.test(models.fs), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
   }
   assert.notEqual(worldRead(SHADOW_FS), SHADOW_FS, '影子讀烘焙圖的那一行換了'); assert.ok(worldRead('void main() {}') === 'void main() {}', '沒有那一行就原樣');

@@ -9,7 +9,7 @@ import {readFile, stat} from 'node:fs/promises';
 import {createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {Writable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {dirname, join, resolve} from 'node:path';
+import {dirname, extname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -192,7 +192,7 @@ test('the existing presentation caller of serveMediaRange(file, res, req) still 
   const end = source.indexOf('\nfunction ', start);
   assert.ok(start > 0 && end > start);
   assert.ok(source.slice(start, start + 60).includes('serveMediaRange(target, response, request)'));
-  const context = vm.createContext({readFile, stat, createReadStream, pipeline, mime: {'.mp4': 'video/mp4'}, securityHeaders: {}});
+  const context = vm.createContext({readFile, stat, extname, createReadStream, pipeline, mime: {'.mp4': 'video/mp4'}, securityHeaders: {}});
   vm.runInContext(source.slice(start, end) + ';this.media=serveMediaRange;', context);
   const dir = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? resolve(root, '..'), 'service-media-range-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -201,4 +201,31 @@ test('the existing presentation caller of serveMediaRange(file, res, req) still 
   await context.media(join(dir, 'f.mp4'), out, {headers: {range: 'bytes=0-3'}});
   assert.equal(out.status, 206);
   assert.equal(out.body.toString(), '0123');
+});
+
+
+test('NPC Ogg content-addressed clips use the dashboard Range handler', async t => {
+  const { staticCacheControl } = await import('../ops/ro-stack/dashboard/static-content.mjs');
+  const source = readFileSync(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
+  const start = source.indexOf('async function serveMediaRange(');
+  const dir = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? resolve(root, '..'), 'npc-voice-range-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const pathname = '/ro/audio/npc-fixed/' + sha(film) + '.ogg';
+  const target = join(dir, pathname);
+  mkdirSync(dirname(target), {recursive: true});
+  writeFileSync(target, film);
+  const ctx = vm.createContext({
+    stat, extname, relative, createReadStream, pipeline, staticCacheControl,
+    verifiedServiceMediaHeaders: () => null,
+    publicRoot: dir, webRoot: join(dir, 'dashboard'), mime: {'.ogg': 'audio/ogg'}, securityHeaders: {},
+  });
+  vm.runInContext(source.slice(start, source.indexOf('\nfunction ', start)) + ';this.media=serveMediaRange;', ctx);
+  const out = response();
+  await ctx.media(target, out, {headers: {range: 'bytes=0-1'}});
+  assert.equal(out.status, 206);
+  assert.equal(out.headers['content-type'], 'audio/ogg');
+  assert.equal(out.headers['accept-ranges'], 'bytes');
+  assert.equal(out.headers['cache-control'], IMMUTABLE);
+  assert.equal(out.headers.etag, '"' + sha(film) + '"');
+  assert.equal(out.body.toString(), '01');
 });

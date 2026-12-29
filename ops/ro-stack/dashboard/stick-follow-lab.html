@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="robots" content="noindex" />
+    <title>搖桿帶動鏡頭試玩</title>
+    <!-- G8L-211：免登入、沒有遊戲素材；遊戲用的同一支搖桿與同一套轉鏡頭計算（stick-follow-lab.mjs）。 -->
+    <link rel="stylesheet" href="/game-glass.css" />
+    <link rel="stylesheet" href="/stick-follow-lab.css" />
+  </head>
+  <body class="stick-follow-lab">
+    <section class="window combat-window odin-eye-full" id="win" data-odin-eye="open">
+      <div class="console" id="view"><canvas id="floor" role="img" aria-label="棋盤地面與會走的人偶"></canvas></div>
+    </section>
+    <header>
+      <fieldset id="speed">
+        <legend>鏡頭跟著搖桿轉</legend>
+        <label><input type="radio" name="speed" value="off" /><span>不跟轉</span></label>
+        <label><input type="radio" name="speed" value="slow" /><span>慢</span></label>
+        <label><input type="radio" name="speed" value="mid" checked /><span>中</span></label>
+        <label><input type="radio" name="speed" value="fast" /><span>快</span></label>
+      </fieldset>
+      <dl>
+        <div><dt>人物走向</dt><dd id="going">停</dd></div>
+        <div><dt>畫面上方</dt><dd id="facing">北</dd></div>
+        <div><dt>送出指令</dt><dd id="count">0</dd></div>
+      </dl>
+    </header>
+    <script type="module" src="/stick-follow-lab.mjs"></script>
+  </body>
+</html>
