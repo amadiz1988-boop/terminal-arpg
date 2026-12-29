@@ -414,6 +414,16 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     for (const type of ['playing', 'canplay']) video.addEventListener(type, () => setStuck(false));
     video.addEventListener('seeked', () => { filmStuck = false; read(); });
     video.addEventListener('loadedmetadata', () => { read(); placeFocus(); });
+    // The poster is shown before the film says its size: framed like the film's first (idle) picture, or it would jump there.
+    if (focus && typeof Image === 'function') {
+      const poster = new Image();
+      poster.onload = () => {
+        if (disposed || video.videoWidth) return;
+        const box = {w: video.clientWidth, h: video.clientHeight}, size = {w: poster.naturalWidth, h: poster.naturalHeight};
+        setPosition(focusMode === 'subject' && size.h > size.w ? portraitPosition(framing, T, 0, 0, box, size, idlePan) : coverFocusPosition(subjectOn ? subject.idle.point : focus.idle, box, size));
+      };
+      poster.src = film.poster;
+    }
     if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); if (focusMode === 'subject') resizeWatch.observe(scene); }
     read();
   }

@@ -1,6 +1,6 @@
 import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {isNotDelivered} from './command-outcome.mjs';
-import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
+import {SERVICE_KINDS, SERVICE_HUB_MAP, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 import {requestResponseJson} from './http-read.mjs';
@@ -9,7 +9,7 @@ import {settledTravelRow} from './manual-travel-settled.mjs';
 import {jobChangeSnapshot, jobChangePayload} from './job-change-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
 // Only a settled window's explicit reopen reads its service context here; new entries use the receipt.
-const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
+export const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
   const {command, ...request} = options;
@@ -63,6 +63,20 @@ export async function postServiceCommand(request, path, options, {charId, comman
   });
   try { return await Promise.race([posted, joined]); }
   finally { scope.abort(); }
+}
+// G8L-211 (user 12/29: the press goes out at once): what the ownership read answers, when Native has already pushed it. The server judges owner, revision and
+// cooldown again. Null: ask (no push yet, a failed service to release first, a job change without its account).
+function pushedOwnership(charId, serviceKind) {
+  const live = commandResults()?.live?.(charId), accountId = Number(globalThis.stateWriter?.recoveryScope?.()?.accountId);
+  if (live?.owner !== 'SERVER_AGENT' || live.own !== 'SERVER_AGENT' || live.resident === false || !live.mode || live.mode === 'SERVICE_FAILED' ||
+      !Number.isSafeInteger(live.rev) || (serviceKind === 'JOB_CHANGE' && !(accountId > 0))) return null;
+  return {charId, accountId, owner: live.owner, ownershipState: live.own, agentEnabled: true, agentMode: live.mode, revision: live.rev};
+}
+// The controllerHint of a character that Native already pushed as standing on the World Tree: its service opens with the press. Anywhere else null: the film decides.
+export function standingAtHub(charId) {
+  const own = pushedOwnership(charId), map = own && commandResults().live(charId).map;
+  return map === SERVICE_HUB_MAP ? {charId, available: true, controller: own.owner, ownershipState: own.ownershipState, agentEnabled: true, revision: own.revision,
+    liveStatus: {fresh: true, resident: true, revision: own.revision, map}} : null;
 }
 // Closing the view invalidates callbacks only. It never cancels a Native command.
 export class ServiceEntrySession {
@@ -139,7 +153,8 @@ export class ServiceEntrySession {
         presentation = savedPresentation ?? 'FULL';
         if (presentation === 'FULL' && !settled) startMedia();
       } else {
-        let {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+        const pushed = pushedOwnership(charId, serviceKind);
+        let ownership = pushed ?? (await this.request(`/api/ro/agents/${charId}/ownership`)).ownership;
         const accountId = ownership?.accountId; // retain the original account even when releasing SERVICE_FAILED
         let controller = controllerHint;
         if (!current()) return false;
@@ -191,7 +206,7 @@ export class ServiceEntrySession {
         // Submit that one intent immediately; stale supply readback cannot gate it.
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
-        const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
+        let body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
         presentation = serviceEntryPresentation(controller, charId);
         if(presentation === 'LOCAL')this.emit('LOCAL_PENDING');
         else {this.localCharId=null;this.emit('TRANSITION');}
@@ -201,11 +216,21 @@ export class ServiceEntrySession {
           ...(serviceKind === 'JOB_CHANGE' ? {accountId} : {})};
         if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
+        const submit = () => postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
+          {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
+            onDeadline: () => { if (current()) this.emit('CHECKING'); }});
         try {
-          result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
-            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
-            {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
-              onDeadline: () => { if (current()) this.emit('CHECKING'); }});
+          result = await submit().catch(async error => {
+            // The pushed revision was not the server's: refused, nothing stored. Ask for it, once, as before, and send a new command.
+            if (!pushed || !current() || error.message !== 'stale_revision' || !commandAdmissionRefused(error)) throw error;
+            ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
+            if (!current()) return null;
+            if (ownership?.charId !== charId || ownership.agentMode === 'SERVICE_FAILED' || !owns()) throw error;
+            body = {...body, commandId: this.newId(), expectedRevision: ownership.revision}; serviceEntryPayload(body);
+            intent = {...intent, ...body}; this.storage.setItem(key(charId), JSON.stringify(intent));
+            return submit();
+          });
         } catch (error) {
           // Definitive admission failures have no queued operation. Ambiguous
           // transport failures retain the ID and are reconciled by GET on retry.
@@ -216,7 +241,6 @@ export class ServiceEntrySession {
         }
       }
       if (current()) {
-        if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         // A resumed intent gets one lookup. A new intent consumes its POST result.
         // A missing admission on an explicit retry may replay the same ID once;
         // its POST response is consumed directly, without a second lookup.
@@ -309,8 +333,7 @@ export class ServiceEntrySession {
             if (!mediaResult) this.emit('WAITING_MEDIA');
             await media;
             if (!current() || mediaResult === 'cancelled') return false;
-            if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
-              throw Error('SERVICE_ANIMATION_INCOMPLETE');
+            // Any other result opens: a film that could not play is no reason to refuse a service the character already stands at (user 12/29).
             // Playback can outlive the fields that admitted it. Rejoin the same ID before opening the menu.
             live = bus?.live?.(charId) ?? live;
             if (!decided(command, live)) {
@@ -372,10 +395,8 @@ export class ServiceEntrySession {
       }
     } catch (error) {
       // Once started, let the one film finish even when admission fails early.
-      // Failed playback is never an alternate path into a service UI.
       if(current() && media)await media;
-      if(current())this.emit('ERROR',media && mediaResult && !['ended','cancelled'].includes(mediaResult)
-        ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
+      if(current())this.emit('ERROR',error.message);
     }
     finally { signal?.removeEventListener('abort', cancel); if (ticket === this.generation) this.busy = false; lifecycle.abort(); abort.abort(); }
     return false;

@@ -37,6 +37,7 @@ const TOKEN_HASH = ${JSON.stringify(createHash('sha256').update(TOKEN).digest('h
 const row = (...values) => values.join('\\t');
 export function formatMysqlResult() { return ''; }
 export function isRetryableDatabaseError() { return false; }
+export async function ensureDashboardSchema() {}
 export function createDashboardDatabase() {
   const pool = new Proxy({}, { get: () => async () => [[], []] });
   return {
@@ -138,12 +139,14 @@ try {
   assert.equal(bogus.status, 401);
   assert.equal((await get('/api/config', 'ro_session=not-a-session')).status, 401);
 
+  // A session enters the cache only on connect (web-auth-session.mjs): the page's own first read. The fake has no cooldown rows, so that read itself answers 503.
+  await get('/api/session?view=entry', session);
   // Authenticated player: normal availability payload.
   const ok = await get('/api/farm-map-availability?accountId=1&characterId=2', session);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(ok.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(Object.keys(ok.body).sort(),
-    ['cooldownSeconds', 'destinationList', 'maps', 'player', 'towns', 'worldMap']);
+    ['cooldownSeconds', 'destinationList', 'maps', 'player', 'towns', 'viewSpots', 'worldMap']);
   assert.ok(Array.isArray(ok.body.maps) && ok.body.maps.length > 0,
     `farm maps listed: ${JSON.stringify({ player: ok.body.player,
       regions: ok.body.worldMap?.regions?.length, maps: ok.body.maps?.length })}`);
@@ -154,13 +157,13 @@ try {
   const farmIds = new Set(ok.body.maps.map((row) => row.map));
   const townIds = new Set(ok.body.towns.map((row) => row.map));
   // Accepted b926868c Native-aligned catalog; same counts as test-player-world-map-projection.mjs.
-  assert.equal(ok.body.maps.length, 281);
+  assert.equal(ok.body.maps.length, 301);
   assert.equal(ok.body.towns.length, 28);
   assert.equal(ok.body.destinationList.towns.length, 28);
-  assert.equal(ok.body.destinationList.wild.length, 128);
-  assert.equal(ok.body.destinationList.caves.length, 153);
-  assert.equal(visibleIds.size, 302);
-  assert.equal(Object.keys(ok.body.worldMap.maps).length, 306);
+  assert.equal(ok.body.destinationList.wild.length, 134);
+  assert.equal(ok.body.destinationList.caves.length, 167);
+  assert.equal(visibleIds.size, 322);
+  assert.equal(Object.keys(ok.body.worldMap.maps).length, 326);
   assert.ok(ok.body.maps.every((row) => visibleIds.has(row.map)));
   assert.ok(ok.body.towns.every((row) => ok.body.worldMap.maps[row.map] &&
     row.savedPoint?.x > 0 && row.savedPoint?.y > 0));

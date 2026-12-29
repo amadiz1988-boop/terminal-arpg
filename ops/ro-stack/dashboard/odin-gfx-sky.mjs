@@ -209,15 +209,21 @@ export function weatherAt(map, ms) {
 // 陣風：底風 × (0.55～1.15)，幾個不同週期的正弦疊起來（8～40 秒一陣）；t 秒。
 export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53 + 1.7) + 0.08 * Math.sin(t * 1.37 + 0.4));
 
+let events = null; // 全服氣象事件（odin-sea-event.mjs withEvents）：(地圖, 時刻, 原本的天氣) → 疊上事件的天氣。沒接＝沒有事件，一切照舊
+export const setWeatherEvents = fn => { events = fn; };
 // 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
+// 全服氣象事件（odin-weather-stage.mjs，預設不裝）在這裡把當地的天氣與光照換成事件的樣子：地面、天空、玻璃、雨雪都讀同一份，不會各說各話。沒裝＝原值原樣。
+let tuner = null;
+export function tuneEnvironment(fn) { tuner = typeof fn === 'function' ? fn : null; }
 export function environment(map, ms, forcedKind = null, cave = false) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）；cave：isCave 的結果（洞穴沒有天氣）
   const climate = climateOf(map);
   if (climate === 'indoor' || cave === true) return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
   const sun = gameSun(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
-  let weather = weatherAt(map, ms);
+  let weather = weatherAt(map, ms); if (events) weather = events(mapKey(map), ms, weather);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
   // R10：拿掉 R6「夜裡天氣遮光拉回」（為 65% 底線而設，雨夜只比雨天白天暗 9%）；雨夜照樣被雲雨再壓暗（中控 12/10）
-  return { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
+  const out = { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };
+  return tuner ? tuner(out, map, ms) : out;
 }
 // 夜裡亮窗的比例（使用者 12/08：黃昏漸亮、深夜部分熄燈、清晨漸熄）：遊戲時刻的小時（0～24）＋時段的 night。
 export function windowsLit(ms, night) {
@@ -236,7 +242,7 @@ export const nightSeed = ms => nightOf(ms) % 997 / 997;
 export const isCave = (map, { building = false, enclosed = false } = {}) => (climateOf(map) === 'indoor' && building !== true) || enclosed === true;
 // 洞穴的星雲只看地圖名（永久固定）：怪物最高等級 ≥120 的洞穴（public/ro/data/map-info.json fullLevelRange；test-g211-cave-nebula.mjs 逐張比對）用 tarantula，其餘三張平均分。
 export const HIGH_CAVES = new Set(('abbey01 abbey02 abbey03 abyss_01 abyss_02 abyss_03 dic_dun01 dic_dun02 dic_dun03 ecl_tdun01 ecl_tdun02 ecl_tdun03 ein_dun03 gefenia01 gefenia02 gefenia03 ' +
-  'gefenia04 gl_cas02 gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 mag_dun03 moro_vol nameless_n odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
+  'gefenia04 gl_cas02 gl_cas02_ gl_chyard_ gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 lhz_dun04 mag_dun03 moc_prydn1 moc_prydn2 moro_vol nameless_n nyd_dun01 odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
   'oz_dun02 pay_dun04 prt_maze03 ra_san01 ra_san02 ra_san03 ra_san04 ra_san05 tha_t07 tha_t08 tha_t09 tha_t10 tha_t11 tha_t12 thor_v01 thor_v02 thor_v03 ver_tunn').split(' '));
 // 這張圖是不是洞穴（odin-hunt-stage 換圖時（Models.init）用 isCave＋enclosed＋DB.isIndoor 算好放這裡）；還沒算到這張圖時照地圖名的規則（isCave 不含 enclosed）。
 let cavePlace = { map: '', cave: false };

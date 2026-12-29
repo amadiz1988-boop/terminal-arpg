@@ -82,7 +82,7 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
   };
   const paintFoot=()=>{
     const all=sums(),space=bag(),known=lastSnapshot?.consistent;
-    money.textContent=known?`${all.count?'買完剩':'持有'} ${zeny(lastSnapshot.zeny-all.price)}`:'讀取中';
+    money.textContent=known?`${all.count?'買完剩':'持有'} ${zeny(lastSnapshot.zeny-all.price)}`:'\u00a0'; // the note above says 讀取中, once a page
     room.textContent=space?`背包 ${all.slots?`${space.used} → ${space.used+all.slots}`:space.used}／${space.max}`:'';
     pieces.textContent=all.count?`${count(all.count)} 件`:'還沒選';total.textContent=all.count?zeny(all.price):'';
     picked.disabled=!all.count&&!chosen;picked.setAttribute('aria-pressed',String(Boolean(chosen)));picked.setAttribute('aria-label',chosen?'回到商品清單':`只看選好的 ${count(all.count)} 件，合計 ${zeny(all.price)}`);
@@ -91,9 +91,9 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
   const paintNotice=()=>{
     notice.textContent=buying.running?(buying.total>buying.sending?`正在買 ${buying.done+1}／${buying.total}`:'正在買'):told||labels[scene.dataset.state]||'';
     if(!buying.running&&!told&&typeof controller.detail==='string')notice.textContent+=`：${controller.detail}`;
-    if(controller.categoryLoading)notice.textContent='讀取商品分類中';
+    if(controller.categoryLoading)notice.textContent='讀取中';
     if(controller.categoryError)notice.textContent=`商品分類讀取失敗：${controller.categoryError}`;
-    if(!lastSnapshot?.consistent)notice.textContent=lastSnapshot?.reason||'等待商店資料';
+    if(!lastSnapshot?.consistent)notice.textContent=lastSnapshot?.reason||'讀取中';
     else if(!shop)notice.textContent=lastSnapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
     // The list tells a sale's progress and result itself.
     notice.hidden=mode==='sell'&&(sale.running||controller.state==='CONFIRMED');

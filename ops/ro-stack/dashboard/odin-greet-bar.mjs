@@ -25,10 +25,12 @@ const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 // chat：{ about(編號) → 名字，不能聊就回 null；hi(編號) → 今天的 { hi, bye, re } 或 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
 // card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列；不借同外觀別人的臉；沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
 // polite：誰今天別再來、誰會纏人（odin-manners.mjs）
-// box()：畫布在螢幕的位置；mayTap()：開了「點居民搭話」（伺服器設定）、不是全螢幕；words(編號)：被搭話時的台詞
+// box()：畫布在螢幕的位置；mayTap()：開了「點居民搭話」（伺服器設定）；words(編號)：被搭話時的台詞
+// stand：站著不動、可以聊的 NPC（odin-stand-talk.mjs）：{ get(編號), enter(城) }；人像借同外觀的，底色換成那座城的
 // attach(make)：舞台收下做打招呼的人（odin-town-life.mjs greet）；allowed()：現在可以探索、沒開頁面；send('e:編號')：送玩家的表情
-export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, turn, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines(), words = tapWords(), box = () => null, mayTap = () => false, store = null }) {
-  const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
+export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, turn, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines(), words = tapWords(), stand = null, box = () => null, mayTap = () => false, store = null }) {
+  const met = new Map(), person = id => met.get(id) ?? stand?.get(id); // met：開始打招呼時是哪一位，就一直是他到聊完；輪班的位子聊到一半過了午夜也不換人，下次打招呼再重認
+  const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => person(id)?.name ?? (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
   let bar = null, greeter = null, talk = null, who = 0, window = null, shown = false, shoo = null, scene = null, tip = null;
   const outside = event => { if (mayTap() && greeter?.on(event.clientX, event.clientY, box())) return; if (!bar.contains(event.target) && !event.target.closest?.('.hero-card')) greeter?.dismiss(); }; // 點橫幅本身不算點旁邊
   function build() {
@@ -45,7 +47,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
     for (const b of [bar, shoo]) for (const type of ['pointerdown', 'mousedown']) b.addEventListener(type, event => event.stopPropagation());
   }
   async function begin() { // 先留住他，再開小窗；開不起來就讓他走
-    const npc = { id: who, name: nameOf(who) }; if (window || !npc.name || !greeter?.hold(20000)) return;
+    const npc = { id: person(who)?.npc ?? who, name: nameOf(who) }; if (window || !npc.name || !greeter?.hold(20000)) return;
     hide(); const mine = window = { close() { mine.gone = true; } };
     try { const opened = await chat.open({ npc, scene, card: shown ? card : null, act: (...a) => greeter?.act(...a), stay: ms => greeter?.hold(ms), done: ({ why, low } = {}) => { const on = window !== null; fold(); window = null; if (on) greeter?.part(why, low); } }); if (mine.gone) opened.close(); else if (window === mine) window = opened; }
     catch (error) { fold(); window = null; greeter?.hold(0); console.warn('NPC chat unavailable', error); }
@@ -55,7 +57,8 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   const view = {
     spoke: () => greeter?.spoke() ?? -Infinity,
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
-    tap(x, y) { const b = mayTap() ? box() : null; return b !== null && greeter?.tap(x, y, b) === true; }, // 玩家點畫面：點到居民回 true
+    aim(x, y) { const b = mayTap() ? box() : null; return b === null ? null : greeter?.aim(x, y, b) ?? null; }, // 手指按下去：那一刻點到誰；放開時交給 tap
+    tap(x, y, aimed) { const b = mayTap() ? box() : null; return b !== null && greeter?.tap(x, y, b, aimed) === true; }, // 玩家點畫面：點到居民回 true
     wantsHint: () => { if (!mayTap()) return false; try { return Number(store?.getItem(TIP) ?? 0) < 3; } catch { return false; } },
     hint(at, done = false) { // 他腳下一圈柔光；null＝收掉，done＝會點了，以後不再提示
       try { if (done) store?.setItem(TIP, '9'); else if (at && !tip) store?.setItem(TIP, String(Number(store.getItem(TIP) ?? 0) + 1)); } catch { /* 不給存（無痕）：這次照樣亮 */ }
@@ -63,13 +66,14 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
       if (!tip) { tip = doc.createElement('div'); tip.className = 'odin-tap-hint'; tip.setAttribute('aria-hidden', 'true'); tip.textContent = '點他聊聊'; }
       const home = layer(); if (home && tip.parentNode !== home) home.append(tip); const o = home?.getBoundingClientRect(); if (o) tip.style.transform = `translate(${(p.x - o.left).toFixed(1)}px, ${(p.y - o.top).toFixed(1)}px)`;
     },
-    open(id, text, look = () => null, from = null) { if (!bar) build(); who = id; scene = from; if (talk) talk.hidden = !nameOf(id); const home = layer(); if (!home) return; bar.hidden = false; const face = card && local(id) ? card.faces?.[id] : null, doll = card && local(id) && !face ? look() : null, sheet = face ? { ...face, name: nameOf(id) ?? '' } : doll && { name: nameOf(id) ?? '', color: doll.color, faces: { calm: doll.url }, big: { calm: doll.url } }; shown = card?.show({ id, name: nameOf(id) ?? '', text, actions: bar, ...(sheet && { who: sheet }) }) ?? false; if (shown) for (const type of ['pointerdown', 'mousedown']) bar.parentNode.addEventListener(type, event => event.stopPropagation()); else if (bar.parentNode !== home) home.append(bar); doc.addEventListener('pointerdown', outside, true); },
+    open(id, text, look = () => null, from = null) { if (!bar) build(); who = id; scene = from; if (talk) talk.hidden = !nameOf(id); const home = layer(); if (!home) return; bar.hidden = false; const own = person(id)?.face, lent = card && own ? own.faces ? own : card.faces?.[own.from] ?? stand.look?.(own.from) : null, face = lent ? { ...lent, ...own } : card && local(id) ? card.faces?.[id] : null, doll = card && local(id) && !face ? look() : null, sheet = face ? { ...face, name: nameOf(id) ?? '' } : doll && { name: nameOf(id) ?? '', color: doll.color, faces: { calm: doll.url }, big: { calm: doll.url } }; shown = card?.show({ id, name: nameOf(id) ?? '', text, actions: bar, ...(sheet && { who: sheet }) }) ?? false; if (shown) for (const type of ['pointerdown', 'mousedown']) bar.parentNode.addEventListener(type, event => event.stopPropagation()); else if (bar.parentNode !== home) home.append(bar); doc.addEventListener('pointerdown', outside, true); },
+    end: () => greeter?.end(), // 玩家開了服務（app.js roNpcTalkEnd）
     hold: ms => greeter?.hold(ms) ?? false, // 他在等的時候，再留幾毫秒（可以一直續；0＝可以走了）
     shoo(on) { if (on) layer()?.append(shoo); else shoo?.remove?.(); },
     close() { const w = window, low = w?.state?.().low === true; window = null; w?.close(); fold(); view.shoo(false); if (bar && !bar.hidden) hide(); return low; }, // 他走了（時間到、玩家走開、換圖）：小窗也收；回傳玩家剛才是不是在難過
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words, nameOf, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(id, text); } }); return greeter; });
+  attach(host => { const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), knows: id => Boolean(stand?.get(id)), hushed: id => { const s = stand?.get(id); return s?.quiet ? s : null; }, arrived: map => { if (map) stand?.enter(map); }, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text); } }); return greeter; });
   return view;
 }

@@ -10,12 +10,14 @@ export const COPY = ['#version 300 es', 'precision highp float; uniform sampler2
 // 每一支著色器共用的一塊參數（一格只送一次，448 位元組）＋水的算法
 export const BLOCK = [
   'layout(std140) uniform UW { highp vec4 uwA, uwK, uwC, uwZ, uwB, uwV, uwU, uwS, uwI, uwG, uwF, uwL, uwQ, uwX, uwY, uwR, uwO[12]; };',
-  // uwA＝(水裡幾成：0 原廠、1 水裡、中間＝淡進淡出, 秒, 光紋強度, 人物吃幾成水)；uwK＝(紅, 綠, 藍 每格吸收, 每格散射)；uwC 平視的水色、w＝自己的燈在水裡的霧光；uwZ 往上看；uwB 往下看；uwV＝(2/寬, 2/高, tanX, tanY)
+  // uwA＝(水裡幾成：0 原廠、1 水裡、中間＝淡進淡出, 秒, 光紋強度, 鏡頭多退的幾格：不算水)；uwK＝(紅, 綠, 藍 每格吸收, 每格散射)；uwC 平視的水色、w＝自己的燈在水裡的霧光；uwZ 往上看；uwB 往下看；uwV＝(2/寬, 2/高, tanX, tanY)
   // uwU、uwX、uwY＝世界的「上、東、北」在眼睛座標；uwS＝人物染色；uwI＝光紋（第幾張（.r 這張、.a 下一張）, 糊幾級, 比例, 縮放）；uwG＝地面烘好的燈光改成什麼顏色、w＝珊瑚
   // uwF＝同一股水流（位移 x, 位移 z, 速度 x, 速度 z）；uwL＝潛水艇自己的燈（顏色, 幾格減半）；uwQ＝(泥沙, 珊瑚厚度, 遠處變糊, 水的濃淡不均)；uwR＝(影子剩幾成, 頭頂有沒有生物（沒有就整段不算）, 貼地那一圈, 越深海雪落得越明顯)
   // uwU、uwX、uwY 的 w＝眼睛在世界哪裡（y、x、z）；uwZ.w、uwB.w＝影子往哪邊斜（高 1 格偏幾格）
   // uwO＝頭頂的生物，最多三隻，每隻四格，天上那隻和地上的影子讀同一份：(x, z, 頭的方向 cos、sin ÷ 身長)、(世界 y, 影子多濃, 邊多軟, 每高一格再軟多少)、(身體彎多少, 尾巴甩多少, 甩到哪, 哪一種)、(拍翼多大, 拍到哪, ±1/cos(傾斜)，正負＝往哪邊傾, 翅膀從離中線多遠開始)
   // 身體座標：x 頭 +0.5～尾 −0.5，y 左右。下面兩個算式：天上拿來彎身體、地上反過來算，所以影子的拍翼、甩尾、轉向一定和頭上那隻一樣
+  'float uwGap(float d) { return max(d - uwA.w, 0.0); }', // 離鏡頭 d 格的東西隔著幾格水
+  'float uwWet(float d) { float x = uwGap(d), y = min(x, 9.0); return max(x, min(uwA.w * 0.1111, 1.0) * (6.0 + y * y * 0.037)); }', // 同上，給地面、房子、人物：長鏡頭往下看時，比角色高的牆頂離鏡頭很近，也至少隔 6 格水，不然一塊特別亮；貼近看（uwA.w＝0）不變
   'float uwTurn(float x, vec4 c) { float s = 0.5 - x; return c.x * x * x + c.y * s * s * sin(c.z + x * 5.0); }',
   'vec2 uwFlap(float w, vec4 e) { float p = e.y - 2.4 * w; return e.x * vec2(sin(p), 0.14 * cos(p)); }', // (翹多高, 前後划多少)；2.4：翼尖比身體慢半拍
   'vec2 uwSpot(vec2 u) { return (0.5 + clamp(u, 0.0, 1.0) * vec2(47.0, 95.0)) / vec2(180.0, 132.0); }', // 水色小圖在 uwSee 的左上 48x96；右邊 128x128 是剪影（給影子用，建築才不必多佔一張圖）；最下面 4 行＝隔著幾格水剩幾成（SEE）
@@ -103,12 +105,12 @@ export const MOTE = [
   'void main() {',
   '  float i = float(gl_VertexID); vec3 s = vec3(hh(i * 1.13 + 0.7), hh(i * 2.71 + 3.1), hh(i * 3.97 + 5.3)); float w = hh(i * 5.17 + 9.1), t = uwA.y;',
   '  vec3 dr = vec3(uwF.x, (0.022 + uwR.w) * t * (0.4 + w), uwF.y) + 0.07 * sin(t * (0.25 + 0.3 * w) + s.yzx * 6.283);', // 一起漂、慢慢沉，各自只有一點點不同
-  '  vec3 p = fract(s + (dr - uEye.xyz) / uBox.xyz) * uBox.xyz - 0.5 * uBox.xyz + uEye.xyz; vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05);',
+  '  vec3 p = fract(s + (dr - uEye.xyz) / uBox.xyz) * uBox.xyz - 0.5 * uBox.xyz + uEye.xyz; vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05), g = uwGap(d);',
   '  float r = mix(0.005, 0.026, w * w * w * w) * (1.0 + 2.6 * (1.0 - smoothstep(0.4, 1.8, d))), px = 2.0 * r * uEye.w / d;',
-  '  vec3 L = vec3(0.10, 0.17, 0.19) + uwL.rgb * vec3(0.30, 0.42, 0.44) / (1.0 + d * d * 0.09); for (int k = 0; k < uLn; k++) { vec3 q = uLp[k].xyz - p; float a = clamp(1.0 - dot(q, q) / (uLp[k].w * uLp[k].w), 0.0, 1.0); L += uLc[k].rgb * a * a * 1.5; }',
+  '  vec3 L = vec3(0.10, 0.17, 0.19) + uwL.rgb * vec3(0.30, 0.42, 0.44) / (1.0 + g * g * 0.09); for (int k = 0; k < uLn; k++) { vec3 q = uLp[k].xyz - p; float a = clamp(1.0 - dot(q, q) / (uLp[k].w * uLp[k].w), 0.0, 1.0); L += uLc[k].rgb * a * a * 1.5; }',
   '  float sk = 0.0; if (w > 0.35) for (int k = 0; k < 8; k++) { vec3 q = uSp[k].xyz - p; float age = t - uSp[k].w - hh(i * 9.1) * 0.5; if (age > 0.0 && age < 2.2) sk = max(sk, exp(-age * 1.9) * (1.0 - smoothstep(0.6, 2.4, length(q))) * step(0.50, hh(i * 3.3 + uSp[k].w))); } L += vec3(0.08, 0.70, 1.60) * 9.0 * sk;', // 發光小生物：被碰到才閃，約一兩秒
-  '  px *= 1.0 + 1.4 * sk; float a = min(1.0, px * px / 4.0) * smoothstep(0.25, 0.9, d) * (1.0 - smoothstep(0.3 * uBox.x, 0.5 * uBox.x, d)) * (0.6 + 0.4 * sin(t * (0.5 + w) + i)) / (1.0 + 4.0 * (1.0 - smoothstep(0.4, 1.8, d)));',
-  '  vC = vec4(L * (1.0 + 9.0 * uwR.w) * exp(-uwK.rgb * d) * a, (1.0 - smoothstep(0.8, 1.8, d))); vR = px; gl_Position = uProj * v; gl_PointSize = clamp(px, 2.2, 52.0);',
+  '  px *= 1.0 + 1.4 * sk; float a = min(1.0, px * px / 4.0) * smoothstep(0.25, 0.9, d) * (1.0 - smoothstep(0.3 * uBox.x, 0.5 * uBox.x, abs(d - uwA.w))) * (0.6 + 0.4 * sin(t * (0.5 + w) + i)) / (1.0 + 4.0 * (1.0 - smoothstep(0.4, 1.8, d)));',
+  '  vC = vec4(L * (1.0 + 9.0 * uwR.w) * exp(-uwK.rgb * g) * a, (1.0 - smoothstep(0.8, 1.8, d))); vR = px; gl_Position = uProj * v; gl_PointSize = clamp(px, 2.2, 52.0);',
   '}',
 ].join(NL);
 export const DOT = [
@@ -131,7 +133,7 @@ export const BUB = [
   '  float R = mix(0.012, 0.095, c * c * c), age = u * T, rise = max(0.30, 2.0 * sqrt(2.0 * R)); if (uKind.y > 0.5) R *= 0.75; R *= 1.0 + 0.55 * u;', // 上升越快的越大；越往上水壓越小、泡越大
   '  float sp = uKind.y > 0.5 ? 0.42 : 0.16; vec2 o = (vec2(hh(s * 6.1), hh(s * 7.9)) - 0.5) * sp * (1.0 + (uKind.y > 0.5 ? 1.6 : 0.6) * sqrt(max(u, 0.0))) + smoothstep(0.014, 0.04, R) * 0.07 * vec2(sin(age * (6.0 + 3.0 * a) + s), cos(age * (6.0 + 3.0 * a) + s)) * min(1.0, age * 1.5);', // 小的直直上，大的繞圈
   '  vec3 p = E.xyz + vec3(o.x + uwF.z * age, -rise * age, o.y + uwF.w * age); vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05), px = 2.0 * R * uEye.w / d;',
-  '  vC = vec4(exp(-uwK.rgb * d), on * smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.86, 1.0, u)) * min(1.0, px / 3.0) * smoothstep(0.35, 0.9, d)); vB = vec3(px, smoothstep(0.02, 0.07, R) * 0.16 * sin(age * 13.0 + s), c);',
+  '  vC = vec4(exp(-uwK.rgb * uwGap(d)), on * smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.86, 1.0, u)) * min(1.0, px / 3.0) * smoothstep(0.35, 0.9, d)); vB = vec3(px, smoothstep(0.02, 0.07, R) * 0.16 * sin(age * 13.0 + s), c);',
   '  gl_Position = vC.a <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * v; gl_PointSize = clamp(px * 1.15, 2.5, 120.0);',
   '}',
 ].join(NL);
@@ -155,7 +157,7 @@ export const HALO = [
   BLOCK,
   'uniform mat4 uView, uProj; layout(location = 0) in vec4 aP; layout(location = 1) in vec4 aC; out vec2 vQ; out vec3 vL;', // aP＝(xyz, 半徑)；aC＝(rgb, 核心大小)
   'out vec2 vK;',
-  'void main() { float g = 0.7853982 * (float((gl_VertexID & 1) == 0 ? gl_VertexID >> 1 : 7 - (gl_VertexID >> 1)) + 0.5); vec2 q = vec2(cos(g), sin(g)) * 1.0823922; vec4 v = uView * vec4(aP.xyz, 1.0); float d = max(-v.z, 0.05); vQ = q; vK = vec2(aC.w, aP.x * 1.7 + aP.z); vL = aC.rgb * exp(-uwK.rgb * d * 0.8) * smoothstep(0.4, 2.4, d) * (0.96 + 0.04 * sin(uwA.y * 0.45 + aP.x)); ',
+  'void main() { float g = 0.7853982 * (float((gl_VertexID & 1) == 0 ? gl_VertexID >> 1 : 7 - (gl_VertexID >> 1)) + 0.5); vec2 q = vec2(cos(g), sin(g)) * 1.0823922; vec4 v = uView * vec4(aP.xyz, 1.0); float d = max(-v.z, 0.05); vQ = q; vK = vec2(aC.w, aP.x * 1.7 + aP.z); vL = aC.rgb * exp(-uwK.rgb * uwGap(d) * 0.8) * smoothstep(0.4, 2.4, d) * (0.96 + 0.04 * sin(uwA.y * 0.45 + aP.x)); ',
   '  float z = 0.0015 / max(max(vL.r, max(vL.g, vL.b)), 1e-5), m = aC.w > 0.0 ? 0.38 : 0.07, k = sqrt(z / (m + 0.3 * min(1.0, sqrt(z / m)))); q *= max(0.0, 1.0 - k); vQ = q; v.xy += q * aP.w; v.xyz *= max(0.2, (d - 1.1) / d); gl_Position = uProj * v; }', // k：外圍暗到不滿半階（1/510）的那一圈不畫，畫面一樣、少畫一大片
 ].join(NL);
 export const GLOWS = ['#version 300 es', 'precision highp float; in vec2 vN; out vec4 o;', // 光暈的形狀（128×128，進圖畫一次，開根號存）：r＝一般的燈，g＝火把架（多一圈亮的、往上散的光錐）
@@ -170,14 +172,14 @@ export const HALOF = [
 ].join(NL);
 // 房子：不讀光紋（iPhone 一支著色器最多讀 16 張圖，房子本來就用了 15 張）
 const STONE = [TONE, 'vec3 uwBed(vec3 c, vec3 p, float k, float sand) { mediump float l; return uwTone(c, l); }'].join(NL);
-// 水色小圖（48x96，一秒 10 次）＋隔著幾格水剩幾成的表（最下面 4 行，進圖畫一次：0～96 格；上兩行給地面房子、下兩行給人物）。表裡＝(吸收剩幾成、連自己的燈照到的 ÷1.75, 水色蓋上來幾成)
+// 水色小圖（48x96，一秒 10 次）＋隔著幾格水剩幾成的表（最下面 4 行，進圖畫一次：0～96 格；上兩行給地面房子、下兩行給人物：只吃一半的水，臉和衣服的顏色才認得出來）。表裡＝(吸收剩幾成、連自己的燈照到的 ÷1.75, 水色蓋上來幾成)
 export const SEE = [
   '#version 300 es',
   'precision highp float;',
   BLOCK,
   GLOW,
   'in vec2 vN; out vec4 o;',
-  'void main() { if (gl_FragCoord.y > 128.0) { bool who = gl_FragCoord.y > 130.0; float x = (gl_FragCoord.x - 0.5) * 0.5363128; vec4 E = exp(-x * vec4(uwK.rgb * (who ? uwA.w : 1.0), uwK.a)); o = vec4((1.0 + uwL.rgb * (who ? vec3(0.10, 0.30, 0.36) : vec3(1.0)) * E.rgb / (1.0 + x * x / (uwL.w * uwL.w))) * E.rgb / 1.75, 1.0 - E.a); return; }',
+  'void main() { if (gl_FragCoord.y > 128.0) { bool who = gl_FragCoord.y > 130.0; float x = (gl_FragCoord.x - 0.5) * 0.5363128; vec4 E = exp(-x * uwK * (who ? 0.5 : 1.0)); o = vec4((1.0 + uwL.rgb * (who ? vec3(0.10, 0.30, 0.36) : vec3(1.0)) * E.rgb / (1.0 + x * x / (uwL.w * uwL.w))) * E.rgb / 1.75, 1.0 - E.a); return; }',
   '  vec3 r = normalize(vec3(vN * vec2(48.0 / 47.0, 96.0 / 95.0) * uwV.zw, -1.0)), w = vec3(dot(r, uwX.xyz), dot(r, uwU.xyz), dot(r, uwY.xyz)); float k = uwMurk(w); o = sqrt(vec4((uwBack(w.y) + uwGlow(w)) * (0.72 + 0.28 * k * k), uwC.w * (0.55 + 0.75 * (1.0 - smoothstep(-0.55, 0.25, w.y))))); }',
 ].join(NL);
 // 揚起的泥沙：腳步、被打中時貼著地面一團，慢慢漲大、跟著水流漂走、幾秒後散掉
@@ -190,8 +192,8 @@ export const SILT = [
   'void main() {',
   '  int per = int(uKind.x), e = gl_VertexID / per, k = gl_VertexID - e * per; vec4 E = uEm[e]; float s = float(k) * 1.7 + E.x * 3.1 + E.w, a = hh(s), b = hh(s * 1.9 + 4.1), c = hh(s * 2.3 + 7.7), T = 3.6 + 3.0 * b, age = max(uwA.y - E.w, 0.0), u = age / T, g = 1.0 - exp(-3.2 * u);',
   '  float R = mix(0.10, 0.62, g) * (0.65 + 0.7 * a), th = 6.283 * c; vec3 p = E.xyz + vec3(cos(th) * (0.12 + 0.75 * g * b) + uwF.z * age * 0.8, -(0.05 + R * 0.45 + 0.30 * g * a), sin(th) * (0.12 + 0.75 * g * b) + uwF.w * age * 0.8);',
-  '  vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05), px = 2.0 * R * uEye.w / d; vec3 L = vec3(0.10, 0.17, 0.185) + uwL.rgb * 0.62 / (1.0 + d * d / (uwL.w * uwL.w)); for (int i = 0; i < min(uLn, 6); i++) { vec3 q = uLp[i].xyz - p; float w = clamp(1.0 - dot(q, q) / (uLp[i].w * uLp[i].w), 0.0, 1.0); L += uLc[i].rgb * w * w * 0.38; }',
-  '  vC = vec4(L * vec3(1.18, 1.02, 0.92) * exp(-uwK.rgb * d * vec3(0.6, 1.0, 1.0)), step(u, 1.0) * smoothstep(0.0, 0.10, u) * pow(1.0 - min(u, 1.0), 1.4) * uKind.y * smoothstep(0.6, 1.8, d)); vS = vec2(s, u);',
+  '  vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05), w0 = uwGap(d), px = 2.0 * R * uEye.w / d; vec3 L = vec3(0.10, 0.17, 0.185) + uwL.rgb * 0.62 / (1.0 + w0 * w0 / (uwL.w * uwL.w)); for (int i = 0; i < min(uLn, 6); i++) { vec3 q = uLp[i].xyz - p; float w = clamp(1.0 - dot(q, q) / (uLp[i].w * uLp[i].w), 0.0, 1.0); L += uLc[i].rgb * w * w * 0.38; }',
+  '  vC = vec4(L * vec3(1.18, 1.02, 0.92) * exp(-uwK.rgb * w0 * vec3(0.6, 1.0, 1.0)), step(u, 1.0) * smoothstep(0.0, 0.10, u) * pow(1.0 - min(u, 1.0), 1.4) * uKind.y * smoothstep(0.6, 1.8, d)); vS = vec2(s, u);',
   '  v.xyz *= max(0.2, (d - 0.55 * R - 0.15) / d); gl_Position = vC.a <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * v; gl_PointSize = clamp(px, 2.0, 420.0);',
   '}',
 ].join(NL);
@@ -224,7 +226,7 @@ export const LIFE = [
   '  gl_Position = uProj * uView * vec4(vP, 1.0);',
   '}',
 ].join(NL);
-// 剪影背著光：近的暗、遠的化進水色（和建築同一條水的算式）；薄的地方透一點光
+// 剪影背著光：近的暗、遠的化進水色（和建築同一條水的算式）；薄的地方透一點光。長鏡頭從上往下看（top）：背脊受一點上面來的光，不顯出折線
 export const LIFEF = [
   '#version 300 es',
   'precision highp float;',
@@ -234,11 +236,11 @@ export const LIFEF = [
   'float beads(vec2 p, float gap, float row, float a, float b) { float i = floor(p.x / gap + 0.5), n = fract(sin(i * 12.9 + row * 78.0) * 437.5), r = max(0.014, 0.8 * fwidth(p.x)), k = 0.014 / r; vec2 q = vec2(p.x - gap * (i + 0.45 * (n - 0.5)), p.y - row - 0.022 * (fract(n * 7.3) - 0.5)); return (0.15 + 0.85 * n) * k * k * exp(-dot(q, q) / (r * r)) * smoothstep(a, a + 0.06, p.x) * (1.0 - smoothstep(b - 0.06, b, p.x)); }', // 一排發光點：間隔、高低、明暗都不齊；離遠了點變大變淡，總亮度不變，才不會一格一格閃
   'in vec2 vL; in vec3 vP; in vec3 vK; out vec4 o;',
   'void main() {',
-  '  float d = gl_FragCoord.z / gl_FragCoord.w; if (vK.x == 8.0) {', // 鮟鱇魚：釣竿頂端一點藍綠光，只隱約照出嘴和臉
+  '  float d = uwGap(gl_FragCoord.z / gl_FragCoord.w); if (vK.x == 8.0) {', // 鮟鱇魚：釣竿頂端一點藍綠光，只隱約照出嘴和臉
   '    vec2 p = vL, n = vec2(0.30, 0.17); p.y += 0.05 * (1.0 - smoothstep(-0.45, -0.1, p.x)) * sin(uwA.y * 0.9); float z = length(vL - n), body = (1.0 - smoothstep(-0.05, 0.05, length((p - vec2(0.0, -0.05)) / vec2(0.25, 0.18)) - 1.0)), tail = (1.0 - smoothstep(0.0, 0.02, abs(p.y + 0.05) - 0.03 - 0.45 * max(-0.27 - p.x, 0.0))) * step(-0.42, p.x) * step(p.x, -0.2), gape = (1.0 - smoothstep(0.0, 0.022, abs(p.y + 0.06 + 1.3 * (p.x - 0.12) * (p.x - 0.26)) - 0.012)) * smoothstep(0.05, 0.12, p.x), rod = (1.0 - smoothstep(0.0, 0.012, abs(p.y - 0.10 - 0.075 * sin((p.x - 0.08) / 0.23 * 1.9)))) * step(0.08, p.x) * step(p.x, 0.31);',
   '    float lit = exp(-z * 5.5), m = max(max(body, tail), rod * 0.7); vec3 g = vec3(0.10, 0.80, 0.86) * (exp(-z * z / 0.0007) * 1.3 + 0.34 * exp(-z / 0.045) * (1.0 - smoothstep(0.05, 0.19, z))) + vec3(0.10, 0.42, 0.46) * lit * m * (1.0 - 0.9 * gape * body) * 1.5; o = vec4(g * exp(-uwK.rgb * d) * uM.w, 0.35 * m) * uM.x; return; }',
   '  vec2 h = vK.x > 3.5 ? vec2(vK.x - 4.0, 1.0) : vec2(vK.x, 0.0), g = clamp(vL + 0.5, 0.01, 0.99); vec4 t = texture(uLifeT, (vec2(mod(h.x, 2.0), floor(h.x * 0.5)) + g) * 0.5); float v = mix(t.r, t.a, h.y), e = 0.018 + 0.0012 * d + fwidth(v) * 0.7, a = smoothstep(0.5 - e, 0.5 + e, v); if (a < 0.004 && uM.w <= 0.0) discard;',
-  '  vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); float thin = 1.0 - smoothstep(0.50, 0.66, v); vec3 sky = uwBack(0.8), c = (uwBack(-0.3) * (0.45 + 0.65 * abs(n.y)) + sky * 0.35 * thin) * vK.z;',
+  '  vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); float thin = 1.0 - smoothstep(0.50, 0.66, v), top = clamp(-1.6 * uwRay().y, 0.0, 1.0); vec3 sky = uwBack(0.8), c = (uwBack(-0.3) * (0.45 + 0.65 * mix(abs(n.y), 1.0, top) + vec3(1.9, 1.0, 0.57) * (top * exp(-20.0 * vL.y * vL.y))) + sky * 0.35 * thin) * vK.z;',
   '  if (vK.x == 5.0) { float r = length(vL), rim = smoothstep(0.12, 0.235, r) * step(r, 0.245), q = length(abs(vL) - 0.052), gon = (1.0 - smoothstep(0.0, 0.022, abs(q - 0.026))); vec4 b = texture(uwSee, uwSpot(gl_FragCoord.xy * uwV.xy * 0.5)); o = vec4(b.rgb * b.rgb * (0.74 + 0.46 * rim + 0.26 * gon) + (vec3(0.020, 0.060, 0.080) + 0.10 * uwBack(0.5)) * (0.7 + 1.3 * rim + 0.7 * gon) * exp(-0.03 * d), 1.0); float ring = (r - 0.228) / 0.010, th = atan(vL.y, vL.x); if (uM.w > 0.0) o.rgb += BLUE * uM.w * exp(-uwK.rgb * d) * (exp(-ring * ring) * (0.75 + 0.25 * cos(th * 32.0)) + 0.12 * exp(-abs(r - 0.228) / 0.03) + 0.16 * gon + (r < 0.23 ? 0.06 + 0.10 * r * r / 0.053 : 0.16 * exp((0.23 - r) * 7.0) * a)) / max(a, 0.05) * step(r, 0.36); a *= r < 0.245 ? 0.36 + 0.26 * rim + 0.20 * gon : 0.55 * (1.0 - smoothstep(0.26, 0.50, r)); o = vec4(o.rgb * a, a) * uM.x; return; }', // 水母半透明：吃到背後的光：傘緣亮一圈、中間四個環
   '  if (uM.w > 0.0) { a *= vK.x > 6.5 ? 0.85 : 0.62; c += uwBack(0.0) * 0.8; }', // 深海的魚和魷魚半透明，只比背景暗一點
   '  o = vec4(uwWater(c, d * uM.y, 1.0) * a, a); if (uM.w > 0.0) { vec2 y = vL - vec2(-0.045, 0.022); float n = vK.x > 6.5 ? 0.9 * beads(vL, 0.058, 0.034, -0.36, 0.42) + 0.7 * beads(vL, 0.079, -0.006, -0.30, 0.40) + 0.5 * beads(vL, 0.067, -0.040, -0.05, 0.36) + 0.8 * exp(-dot(y, y) / 0.0004) + (0.07 + 0.22 * (1.0 - smoothstep(0.50, 0.62, v))) * a : 1.3 * beads(vL, 0.078, 0.052, -0.30, 0.34) + 0.8 * beads(vL, 0.190, 0.004, -0.34, 0.40) + 0.09 * exp(-pow((vL.y - 0.03) / 0.06, 2.0)) * (1.0 - smoothstep(0.1, 0.42, abs(vL.x))); o.rgb += (BLUE * n + vec3(0.22, 0.24, 0.0) * n * n) * uM.w * vK.z * exp(-uwK.rgb * d); }',
@@ -261,14 +263,14 @@ export const GBUB = [
   'uniform vec4 uGb[14]; uniform vec2 uPx; out vec4 vB;', // uGb＝(x, y, 半徑像素, 種子)
   'void main() { vec4 g = uGb[gl_VertexID]; vB = vec4(g.xy * 0.5 + 0.5, g.z, g.w); gl_Position = vec4(g.xy, 0.0, 1.0); gl_PointSize = g.z * 2.0; }',
 ].join(NL);
-// 氣泡在水裡是「縮小鏡」：裡面看得到縮小的四周，外圈全反射成亮邊，貼玻璃那一塊透明
+// 氣泡在水裡是「縮小鏡」：靠外圈看得到縮小的四周、再外面全反射成亮邊；中間透明（不然壓在亮的地面、角色上會變成一顆顆灰黑珠子）
 export const GBUBF = [
   '#version 300 es',
   'precision highp float;',
   'uniform sampler2D uTex; uniform vec2 uPx, uCut; in vec4 vB; out vec4 o;',
   'void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; float a = 0.09 * sin(vB.w * 7.0); q *= vec2(1.04 + a, 1.12 - a); float r = length(q); if (r > 1.0) discard;',
   '  vec2 u = vB.xy + q * vB.z / uPx * (1.0 + 7.0 * r * r); vec3 c = texture(uTex, clamp(u, 0.012, 0.988) * uCut).rgb * (1.12 - 0.35 * r); float ring = smoothstep(0.66, 0.86, r) * (1.0 - smoothstep(0.94, 1.0, r)), up = 0.5 + 0.5 * q.y / max(r, 1e-3);',
-  '  c = mix(c, vec3(0.42, 0.74, 0.78) * (0.10 + 0.95 * up * up), ring * 0.85); c += vec3(0.85, 0.98, 1.0) * (1.0 - smoothstep(0.03, 0.20, length(q - vec2(-0.34, 0.42)))) * 0.8 + vec3(0.25, 0.5, 0.52) * (1.0 - smoothstep(0.0, 0.30, length((q - vec2(0.25, -0.55)) * vec2(1.0, 1.8)))) * 0.35; o = vec4(c, 1.0) * ((1.0 - smoothstep(0.95, 1.0, r)) * 0.95); }',
+  '  float k = mix(0.2, 1.0, smoothstep(0.35, 0.85, r)); c = mix(c, vec3(0.42, 0.74, 0.78) * (0.10 + 0.95 * up * up), ring * 0.85) * k; c += vec3(0.85, 0.98, 1.0) * (1.0 - smoothstep(0.03, 0.20, length(q - vec2(-0.34, 0.42)))) * 0.8 + vec3(0.25, 0.5, 0.52) * (1.0 - smoothstep(0.0, 0.30, length((q - vec2(0.25, -0.55)) * vec2(1.0, 1.8)))) * 0.35; o = vec4(c, k) * ((1.0 - smoothstep(0.95, 1.0, r)) * 0.95); }',
 ].join(NL);
 
 // ---- 遊戲自己的著色器 → 水裡的樣子 ----
@@ -282,25 +284,25 @@ const LAY = 'o = vec4(mix(vec3(1.0), left, uK), 1.0);', SOFT = 'left = mix(left,
 const water = inner => m => `if (uwA.x > 0.0) { vec4 uwIn = fragColor; if (uwA.x < 1.0) ${m} vec3 uwOut = fragColor.rgb; fragColor = uwIn; fragColor.rgb = mix(uwOut, ${inner}, uwA.x); } else ${m}`; // 人物與特效：淡進淡出時兩種都算，平常只算一種
 // 地面、房子、會動的模型：水裡那一套整個接在最後面。全在水裡時，前面原廠的調色和霧（算完會被蓋掉）整段不算
 function sea(s, inner) { s = swap(s, GRADE, m => `vec3 uwIn = fragColor.rgb; if (uwA.x < 1.0) { ${m} }`); s = swap(s, /if\s*\(\s*uFogUse\s*\)/, 'if (uFogUse && uwA.x < 1.0)'); return s && MIX.test(s) ? swap(s, /\}\s*$/, `${NL}  if (uwA.x > 0.0) { ${inner} fragColor.rgb = mix(fragColor.rgb, uwIn, uwA.x); }${NL}}${NL}`) : null; }
-const far = s => s.replace(/textureSample\s*=\s*texture\(\s*uDiffuse\s*,\s*(vTextureCoord(?:\.st)?)\s*\)/, (_, uv) => `textureSample = texture(uDiffuse, ${uv}, uwA.x * clamp((${D} - 6.0) * uwQ.z, 0.0, 2.5))`); // 遠處糊一點（讀小張的圖，不多花）
+const far = s => s.replace(/textureSample\s*=\s*texture\(\s*uDiffuse\s*,\s*(vTextureCoord(?:\.st)?)\s*\)/, (_, uv) => `textureSample = texture(uDiffuse, ${uv}, uwA.x * clamp((${D} - uwA.w - 6.0) * uwQ.z, 0.0, 2.5))`); // 遠處糊一點（讀小張的圖，不多花）
 const slab = (s, cls) => s.replace(/(vec4\s+textureSample\s*=\s*texture\(\s*uDiffuse\s*,\s*(vTextureCoord(?:\.st)?)\s*\);)/, (_, line, uv) => `${line} float uwSide; textureSample = uwSlab(uDiffuse, ${uv}, textureSample, vWorldPos, ${cls}, uwSide);`);
 
 const DRY = [['uniform vec4 uG211Pud;', 'const vec4 uG211Pud = vec4(0.0);'], ['uniform float uG211Wet;', 'const float uG211Wet = 0.0;'], ['textureSample.rgb = g211Knee(textureSample.rgb);', 'if (uG211Ln > 0) textureSample.rgb = g211Knee(textureSample.rgb);'], ['textureSample.rgb += g211Sheen;', '']]; // 洞裡不下雨：積水、雨圈、水光整段拿掉（數字本來就一直是 0）；沒有燈照到不用收亮部
 // 地面、房子、會動的模型：水吃掉多少、加上多少水色、即時燈照到多少，都在頂點算好（面都很小，平均一格寬），片段只剩一次乘加，少讀兩張圖、少跑一圈燈
 const SEA_VS = ['uniform highp sampler2D uwSee; uniform mediump int uG211Ln; uniform highp vec4 uG211Lp[12], uG211Lc[12]; out vec3 uwMul, uwAdd, uwLamp;',
-  '#ifdef FLOOR', 'uniform highp sampler2DArray uwCau; out float uwSand; // 泥沙大塊的那一層（一塊好幾格）也在頂點讀', '#endif', 'void uwSoak(vec3 p, bool tall) { float d = 0.5 * (gl_Position.z + gl_Position.w); vec4 w = textureLod(uwSee, (clamp(gl_Position.xy / max(gl_Position.w, 0.01), -1.0, 1.0) * 0.5 + 0.5) * vec2(0.2611111, 0.7196970) + vec2(0.0027778, 0.0037879), 0.0), m = textureLod(uwSee, vec2(d * 0.0103588 + 0.0027778, 0.9772727), 0.0); float e = 1.0 - m.a; e *= e; w *= w;',
+  '#ifdef FLOOR', 'uniform highp sampler2DArray uwCau; uniform highp sampler2D uwSoft; out float uwSand; out float uwShade; // 泥沙大塊的那一層（一塊好幾格）也在頂點讀；uwShade＝柔過的影子（softShade），側牆沒有（-1：照原廠）', '#endif', 'void uwSoak(vec3 p, bool tall) { float d = uwWet(0.5 * (gl_Position.z + gl_Position.w)); vec4 w = textureLod(uwSee, (clamp(gl_Position.xy / max(gl_Position.w, 0.01), -1.0, 1.0) * 0.5 + 0.5) * vec2(0.2611111, 0.7196970) + vec2(0.0027778, 0.0037879), 0.0), m = textureLod(uwSee, vec2(d * 0.0103588 + 0.0027778, 0.9772727), 0.0); float e = 1.0 - m.a; e *= e; w *= w;',
   '  uwMul = m.rgb * 1.75; uwAdd = w.rgb * m.a + uwL.rgb * vec3(0.10, 0.40, 0.46) * (w.a * (1.0 - e * e)); if (tall) uwAdd = vec3(m.a, 1.0 - e * e, 0.0); uwLamp = vec3(0.0); for (int i = 0; i < 12; i++) { if (i >= uG211Ln) break; vec3 q = p - uG211Lp[i].xyz; float a = clamp(1.0 - dot(q, q) / (uG211Lp[i].w * uG211Lp[i].w), 0.0, 1.0); uwLamp += uG211Lc[i].rgb * a * a; } uwLamp = min(uwLamp, 0.9);', '#ifdef FLOOR', '  uwSand = uwQ.x > 0.0 ? textureLod(uwCau, vec3(p.xz * 0.043, 2.0), 3.0).r : 0.0;', '#endif', '}'].join(NL), SEA_FS = 'in vec3 uwMul, uwAdd, uwLamp;', TALL_FS = `${SEA_FS} vec3 uwVeil() { mediump vec4 w = texture(uwSee, gl_FragCoord.xy * uwV.xy * vec2(0.1305556, 0.3598485) + vec2(0.0027778, 0.0037879)); w *= w; return w.rgb * uwAdd.x + uwL.rgb * vec3(0.10, 0.40, 0.46) * (w.a * uwAdd.y); }`; // 房子有整面的高牆：水色跟著看的方向變，逐點讀一次，不然鏡頭轉的時候牆的顏色會浮動
-const soak = (v, p, tall) => swap(head(v, [tall ? '' : '#define FLOOR', BLOCK, SEA_VS].join(NL)), /\}\s*$/, `  if (uwA.x > 0.0) uwSoak(${p}, ${tall}); else { uwMul = vec3(1.0); uwAdd = uwLamp = vec3(0.0);${tall ? '' : ' uwSand = 0.0;'} }${NL}}${NL}`), lamps = s => s && s.replace(/g211Lights\((vG211Pos|vWorldPos)\)/g, '(uwA.x > 0.0 ? uwLamp : $&)');
+const soak = (v, p, tall, more = '') => swap(head(v, [tall ? '' : '#define FLOOR', BLOCK, SEA_VS].join(NL)), /\}\s*$/, `  if (uwA.x > 0.0) uwSoak(${p}, ${tall}); else { uwMul = vec3(1.0); uwAdd = uwLamp = vec3(0.0);${tall ? '' : ' uwSand = 0.0;'} }${more}${NL}}${NL}`), lamps = s => s && s.replace(/g211Lights\((vG211Pos|vWorldPos)\)/g, '(uwA.x > 0.0 ? uwLamp : $&)');
 function ground(v, f) {
-  let s = head(f, [BLOCK, FRAG, SEA_FS, 'in float uwSand;', BED].join(NL)); s = swap(s, CLOUD, `(uwA.x >= 1.0 ? ${CALM} : mix(${CLOUD}, ${CALM}, uwA.x))`); for (const [from, to] of DRY) s = swap(s, from, to);
+  let s = head(f, [BLOCK, FRAG, SEA_FS, 'in float uwSand; in float uwShade;', BED].join(NL)); s = swap(s, CLOUD, `(uwA.x >= 1.0 ? ${CALM} : mix(${CLOUD}, ${CALM}, uwA.x))`); for (const [from, to] of DRY) s = swap(s, from, to);
   s = sea(s, `uwIn = uwBed(uwIn, vG211Pos, 1.0, uwSand) * uwOver(vG211Pos) * uwMul + uwAdd;`); s = swap(s, /if\s*\(\s*uPosterize\s*\)/, 'if (uPosterize && uwA.x < 0.5)');
-  s = swap(s, /vec4 lightmap = [^;]+;/, m => `${m} { float uwl = dot(lightmap.rgb, vec3(0.34)); lightmap.rgb = mix(lightmap.rgb, uwG.rgb * mix(vec3(uwl), lightmap.rgb, 0.16), uwA.x); }`); const w = soak(v, 'aPosition', false); return s && w ? [w, lamps(packed(far(s), 'ground'))] : null;
+  s = swap(s, /vec4 lightmap = [^;]+;/, m => `${m} { float uwl = dot(lightmap.rgb, vec3(0.34)); lightmap.rgb = mix(lightmap.rgb, uwG.rgb * mix(vec3(uwl), lightmap.rgb, 0.16), uwA.x); if (uwShade >= 0.0${m.includes('uG211World') ? ' && uG211World < 0.5' : ''}) lightmap.a = mix(lightmap.a, uwShade, uwA.x); }`); const w = soak(v, 'aPosition', false, ' uwShade = uwA.x > 0.0 && vTileColorCoord != vec2(0.0) ? textureLod(uwSoft, vTileColorCoord, 0.0).r : -1.0;'); return s && w ? [w, lamps(packed(far(s), 'ground'))] : null;
 }
-function models(v, f) {
+function models(v, f) { // 長鏡頭補的光（odin-undersea.mjs LOOK.far）只給地面：地面有自己的暗部、石頭沒有，一起補的話牆角和平台會是附近最亮的一塊。0.286＝1 − 1 / 1.4；珊瑚不減
   const stacked = f.includes('uG8lStack'); let s = head(f, [BLOCK, FRAG, TALL_FS, stacked ? STONE : BED, CORAL].join(NL)); s = swap(s, CLOUD, CALM); s = swap(s, 'texelFetch(uG211Win, ivec2(k, row), 0)', 'vec4(0.0)'); // 沒有貼圖疊的那份（原廠一張一筆）圖用得少，才讀光紋
   s = swap(s, 'if (uG211Night.x <= 0.0) return lit;', 'if (uG211Night.x <= 0.0 || vG211Cls.x < 1.5) return lit;'); // 石頭、珊瑚不發光：不用先算夜裡要補多亮
   s = sea(s, `uwIn = uwBed(uwIn, vWorldPos, 0.8, 0.0); vec2 uwG0 = uwRise(g211Base); if (abs(vG211Cls.x - 1.0) < 0.5) uwIn = uwBump(uwIn, g211Base, uwG0) + uwCoral(g211Base, vWorldPos, 1.0); uwIn = uwIn * uwOver(vWorldPos) * uwMul + uwVeil();`);
-  const w = soak(swap(v, SWAY, WEED), 'vWorldPos', true); return s && w ? [w, lamps(slab(packed(far(s), 'models'), 'step(abs(vG211Cls.x - 1.0), 0.5)'))] : null;
+  const w = soak(swap(v, SWAY, WEED), 'vWorldPos', true, ' if (abs(vG211Cls.x - 1.0) > 0.5) uwMul *= 1.0 - 0.286 * uwA.x * min(uwA.w * 0.1111, 1.0);'); return s && w ? [w, lamps(slab(packed(far(s), 'models'), 'step(abs(vG211Cls.x - 1.0), 0.5)'))] : null;
 }
 function anim(v, f) { // 會動的模型＝紅珊瑚
   let s = head(f, [BLOCK, FRAG, TALL_FS, BED, CORAL].join(NL)); s = swap(s, 'vec3 color = (vLightWeighting', 'vec3 uwBase = textureSample.rgb; vec3 color = (vLightWeighting'); if (!s) return null; const thick = slab(packed(far(s), 'anim'), '1.0'), side = thick.includes('float uwSide;');
@@ -313,6 +315,6 @@ export function underseaShaders(what, v, f) {
   if (what === 'anim') return anim(v, f) ?? [v, f];
   if (f.includes('uniform') && /uMask;/.test(f) && f.includes(LAY)) return [v, swap(head(f, BLOCK), LAY, SOFT + LAY) ?? f];
   if (!MIX.test(f)) return [v, f];
-  if (what === 'sprite' || /uUsePal|vSource|uIndexAtlas/.test(f)) return [v, swap(head(f, [BLOCK, FRAG, BODY].join(NL)), MIX, water(`uwWater(uwBody(fragColor.rgb, ${D}) * (uwR.y > 0.0 ? uwOver(uwHere(${D})) * uwGleam(uwHere(${D})) : vec3(1.0)), ${D}, 0.0)`)) ?? f];
-  return [v, swap(head(f, [BLOCK, 'vec3 uwFade(vec3 c, float d) { return c * exp(-uwK.rgb * d); }'].join(NL)), MIX, water(`uwFade(fragColor.rgb, ${D} * 0.3)`)) ?? f];
+  if (what === 'sprite' || /uUsePal|vSource|uIndexAtlas/.test(f)) return [v, swap(head(f, [BLOCK, FRAG, BODY].join(NL)), MIX, water(`uwWater(uwBody(fragColor.rgb, ${D}) * (uwR.y > 0.0 ? mix(vec3(1.0), uwOver(uwHere(${D})), 0.2) * uwGleam(uwHere(${D})) : vec3(1.0)), uwWet(${D}), 0.0)`)) ?? f];
+  return [v, swap(head(f, [BLOCK, 'vec3 uwFade(vec3 c, float d) { return c * exp(-uwK.rgb * d); }'].join(NL)), MIX, water(`uwFade(fragColor.rgb, uwWet(${D}) * 0.3)`)) ?? f];
 }

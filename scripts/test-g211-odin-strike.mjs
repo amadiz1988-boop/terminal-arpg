@@ -295,6 +295,11 @@ test('打擊聲：用角色目前武器的檔、換武器跟著換；同時最�
   { const n = played.length, k = DRUM.layers.length; assert.equal(await a.drum(0), true); assert.equal(await a.drum(5), true); const d = played.slice(n); assert.equal(d.length, 2 * k); assert.equal(d[0].buffer, d[k].buffer, '六下同一顆鼓（R22）'); assert.equal(d[0].playbackRate.value, d[k].playbackRate.value); assert.ok(low.length === 2 * k && low.every(f => f.type === 'lowpass' && f.frequency.value === DRUM.low)); assert.equal(DRUM.gain.length, 6); }
   assert.equal(await a.play('cut', 1400), true); const cut = played.at(-1); assert.equal(await a.play('heal', 2000), false); assert.equal(cut.stopped, true, '癒合一開始就收掉上一拍'); assert.equal(await a.play('still'), false); e.vol = 0; assert.equal(await a.play('seal', 900), false); assert.equal(await a.hit(true), false);
 });
+test('玩家按跳過：正在響的每一聲都在 0.4 秒內淡掉並停掉，還沒載到的那一拍不再補響；之後總傷害的鼓照響（使用者 12/29「聲音一起淡出」）', async () => {
+  const wait = [], e = ears(), { a, played } = e; await a.play('cut', 1400); await a.drum(5); await a.hit(true, 0.5); const now = played.slice(); a.hush(400); for (const v of now.filter(x => x.at !== undefined)) { assert.equal(v.stopped, true); }
+  assert.ok(now.length >= 5); const n = played.length; assert.equal(await a.drum(0, 'digit'), true); assert.ok(played.length > n && played.slice(n).every(v => !v.stopped), '總傷害的鼓不受影響'); a.hush(400); a.hush(400);
+  const slow = ears({ get: () => new Promise(ok => { wait.push(() => ok(new ArrayBuffer(8))); }) }), late = slow.a.play('shatter', 2400); await new Promise(ok => { setImmediate(ok); }); slow.a.hush(400); for (const go of wait.splice(0)) go(); assert.equal(await late, false); assert.equal(slow.played.length, 0);
+});
 test('鼓在手機喇叭上聽得到：每一種都疊了中頻的那層、沒有把它濾掉；全是 RO 原音；鼓的本體不變、還是悶的（R42-2、R22）', () => {
   for (const kit of [DRUM, DIGIT_DRUM, BIG_DRUM, STEP_DRUM, STEP_BACK, LUB_DRUM, COUNT_DRUM]) { assert.equal(kit.layers[0].file, 'golem_attack2.wav', '同一顆鼓'); assert.ok(kit.layers.some(l => l.file === 'nightmare_step2.wav' && l.gain >= kit.layers[0].gain), '中頻那層不能比本體小聲'); assert.ok(kit.low >= 1500 && kit.low <= 2800, '300～1500 Hz 要留著、再高就不悶了'); for (const l of kit.layers) assert.ok(l.take * 1000 / l.rate <= 600, '短'); }
   assert.deepEqual([DRUM, DIGIT_DRUM].map(k => k.layers.some(l => l.file === '_attack_mace.wav')), [true, true]);
@@ -541,5 +546,9 @@ test('還沒開始數（剛收回負片、要等滿 3 秒）就按＝MISS，不�
 });
 test('奧丁之眼的畫面不看系統有沒有關動畫：斷界、收尾、狩獵沉浸一律整套演（使用者 12/25）；真的頁面上演一遍在 test-g211-odin-strike-page.mjs，這裡擋誰又把它讀回來', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../ops/ro-stack/dashboard/', import.meta.url), files = readdirSync(dir).filter(f => /^odin-.*\.mjs$/.test(f)); assert.ok(files.length > 40);
-  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), []);
+  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), ['odin-strike-stage.mjs'], '只准斷界讀，而且只把劈開那一下的重震減半，整套照演（中控 12/29）');
+});
+test('從沒跑過收圈就被伺服器拒絕（連點、劃線那幾種玩法）：收回負片的每一格都是正常的數字，不會算成 NaN 變成整片白', () => {
+  const heart = createHeart(); heart.fill(900); heart.drop(5000); const size = () => ({ short: 393, full: 900, goal: 80 }); let n = 0;
+  for (let t = 5000; heart.mode() !== 'off' && t < 6000; t += 16) { const c = heart.at(t, size); if (!c) break; n++; for (const k of ['r', 'k', 'glow', 'zoom', 'seed']) assert.ok(Number.isFinite(c[k]), `${k} ${c[k]}`); } assert.ok(n > 5);
 });

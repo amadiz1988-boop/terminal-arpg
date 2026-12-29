@@ -115,10 +115,10 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
 // follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭的左右角，null＝鏡頭不是玩家的；turn(deg, held)：拇指的角度給鏡頭；on()：試玩頁自己決定開關 }。
-// 只在全螢幕；關著時（預設）下面每一條都照原本的。
+// 只在全螢幕；關著時下面每一條都照原本的。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), aim = () => undefined, person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -141,7 +141,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
   let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
   // explore touch: press, a finger down that is not yet the stick ({id, x, y, t, el}: el holds its capture); tapper, a finger on the picture that may
-  // be a tap ({id, x, y, t}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
+  // be a tap ({id, x, y, t, aimed}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
   let press = null, tapper = null, capture = zone, tapId = null, to = '', walkTo = null;
   const keys = new Set();
   let leading = false, followed = follow !== null && followOn(view); const grip = createGrip(stickDir);
@@ -231,10 +231,10 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function tapFailed(id, code) {
     if (id === tapId && code && !QUIET.has(code)) notify(code);
   }
-  function tap(x, y) {
+  function tap(x, y, aimed) { // aimed：按下那一刻點到的人（走動的人放開時已經走開了）
     if (pad()) return; // 空拍機：點地不叫人物走
     if (!shown || pointer !== null || keys.size) return;
-    if (person(x, y)) return; // 點到居民：跟他說話，不走過去
+    if (person(x, y, aimed)) return true; // 點到居民：跟他說話，不走過去，也不算鏡頭的一下（連點他兩下不會把鏡頭轉正）
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
     tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
@@ -300,7 +300,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     pincher = event.pointerId; bx = event.clientX; by = event.clientY;
     win.setPointerCapture?.(pincher);
     look(null);
-    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
+    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by); tapper = null;
   }
   function pinchEnd(id) {
     if (win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
@@ -370,7 +370,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function pressStart(event, el) {
     event.preventDefault(); event.stopPropagation();
     press = { id: event.pointerId, x: (ax = event.clientX), y: (ay = event.clientY), t: now(), el };
-    tapper = { id: press.id, x: press.x, y: press.y, t: press.t };
+    tapper = { id: press.id, x: press.x, y: press.y, t: press.t, aimed: aim(press.x, press.y) };
     try { el.setPointerCapture?.(press.id); } catch { /* the finger is gone already: its press stays unowned till the beat or a new finger */ }
     hint.hidden = true;
   }
@@ -390,16 +390,17 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }
   // A finger lifts: the stick lets go, or a press / picture finger that never dragged is a tap (let go in time; a cancel is not one). A tap
   // in the stick's area is the camera's tap too, as one elsewhere on the picture is (lookEnd: two of them turn it back, full screen only).
-  function pressEnd(event, type) {
-    if (tapper !== null && event.pointerId === tapper.id) {
+  function pressEnd(event, type) { // 回 true＝這一下點到居民
+    let met = false; if (tapper !== null && event.pointerId === tapper.id) {
       const t = tapper; tapper = null;
-      if (type === 'pointerup' && now() - t.t < TAP_MS) tap(t.x, t.y);
-      if (type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
+      if (type === 'pointerup' && now() - t.t < TAP_MS) met = tap(t.x, t.y, t.aimed) === true;
+      if (!met && type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
     }
     if (press !== null && event.pointerId === press.id) {
       if (press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
       press = null;
     } else if (event.pointerId === pointer) release();
+    return met;
   }
   zone.addEventListener('pointerdown', event => {
     if (!shown || room) return;
@@ -446,7 +447,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     // in a chat room rAthena refuses the walk (pc_cant_act, #803's locked ring): no float and no tap either
     if (shown && !room && picture?.parentElement === win && pointer === null && press === null && looker === null) {
       if (!piloted() && stickArea(event.clientX, event.clientY, view.innerWidth, view.innerHeight)) { pressStart(event, win); return; }
-      if (tapper === null && keys.size === 0) tapper = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now() };
+      if (tapper === null && keys.size === 0) tapper = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now(), aimed: aim(event.clientX, event.clientY) };
     }
     if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
@@ -469,13 +470,13 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     }
     if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
-    turning = true; // the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
+    turning = true; if (tapper?.id === looker) tapper = null; // 轉鏡頭、擦玻璃：滑過 10 點就不是點人、點地板。the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
     if (!rubber) look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
-    pressEnd(event, type);
+    const met = pressEnd(event, type);
     if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
-    else if (event.pointerId === looker) lookEnd(type === 'pointerup');
+    else if (event.pointerId === looker) lookEnd(type === 'pointerup' && !met);
   });
   // G3 the glass's wipe (PLAN §6, the user's 12/09 ①): a finger that starts on fog / water on the picture (not the stick's area while it shows) wipes
   // where it goes. Every listener is passive and never prevents or stops anything: the stick, a tap, the camera, a pinch and the window's page scroll
@@ -505,13 +506,14 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }, { passive: false });
   enter.addEventListener('pointerdown', () => enter.classList.add('is-pressed'));
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) enter.addEventListener(type, () => enter.classList.remove('is-pressed'));
-  enter.addEventListener('click', () => {
-    const offer = near[0];
-    if (!shown || !offer || enterId !== null) return;
-    armed = true; arm(ENTER_ARM_MS, label.textContent); // the loading bar says where to
-    enterId = post1({ action: 'explore_enter', warpId: offer.id }, enterFailed);
+  const through = (warpId, name) => {
+    if (!shown || enterId !== null) return false;
+    armed = true; arm(ENTER_ARM_MS, name); // the loading bar says where to
+    enterId = post1({ action: 'explore_enter', warpId }, enterFailed);
     if (enterId === null) enterFailed(null, null);
-  });
+    return true;
+  };
+  enter.addEventListener('click', () => { if (near[0]) through(near[0].id, label.textContent); });
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   function onKey(event) {
     const p = pad();
@@ -561,6 +563,9 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (room) { keys.clear(); unlead(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
       render();
     },
+    // G8L-211 飛空艇（odin-ship-desk.mjs）：登艇、下艇走同一個 enter；角色自己走幾步走同一個 tap。shown：眼睛全開、可以探索；idle：玩家沒在推搖桿，角色也沒在走
+    through, shown: () => shown, idle: () => shown && !room && pointer === null && keys.size === 0 && want === null && walkTo === null && !pad(),
+    walk(x, y) { if (!shown || room || pad()) return false; return post1({ action: 'explore_move', x, y }, () => {}) !== null; }, // 自己走的那幾步走不成就算了，不出提示
     mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
     diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {

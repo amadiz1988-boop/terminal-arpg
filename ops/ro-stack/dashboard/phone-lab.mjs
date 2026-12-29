@@ -5,7 +5,6 @@
 import { GROUPS, NAMES, WALKERS, encode, PANE_TURNS, isHot, judge, sentence, took } from './phone-lab-result.mjs';
 import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
-import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
 const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', DEEP = 'iz_dun04', AT = { [DEEP]: [45, 217], [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
@@ -58,8 +57,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   water: { scene: { map: FIELD, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'river' }, reload: RIVER, spot: [348, 286] }, // 河（odin-fresh.mjs，預設開）：站在岸上看河，鏡頭照走路的速度來回移三格（倒影要跟著重畫＝最貴的時候），水邊 30 隻怪、一直放技能；舊＝原廠的水
   // 暴風時浪花撞碼頭、海水打上玻璃（odin-sea-crash.mjs）：同一片海，舊＝沒有浪花，新＝有。後兩段叫一道大浪來打：4.5 秒、5.5 秒後開始量，「整格」剛好落在撲到眼前那一秒、水蓋上玻璃那一秒。?ab=spray 一次比完
   spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
-  // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
-  rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
+  // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 也是這一項
+  rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, PANES = NAME === 'pane',
   // ROUND：要重新載入的，每一次開頁用哪個值（key＝網址的名字），頭尾對稱。pane（12/29 手機上直接疊反而慢）：擋風玻璃四種畫法、下雨和晴天，一次比完（PANE_TURNS）
@@ -84,7 +83,7 @@ async function posed(name) {
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
   P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });
 }
-let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains ??= { now: rain.frame, old: oldRain(rain.kit, rain), none: () => 0 }; rain.frame = rains[kind]; };
+let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains ??= { now: rain.frame, none: () => 0 }; rain.frame = rains[kind]; };
 const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
@@ -224,7 +223,28 @@ function decide(list) {
 }
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, one, i) => { const ids = PANES ? PANE_TURNS[i].ids : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
+// ?ab=finger：大招影片照真的時間播（phone-lab-finger.mjs），約 3 分鐘；最後順便比擋風玻璃裂痕開／關（同一頁，不另外開網址）
+async function finger() {
+  $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+  try {
+    if (!stage) { say('載入中，約 10～30 秒'); await open(); } await setup(SETUP.mobs); const F1 = await import('./phone-lab-finger.mjs'), { gl } = P.parts();
+    const r = await F1.runFinger({ L: stage.strike(x => ({ ...x, busy: () => false })), gl, step, beat, now, tell: say, hide: on => { $('panel').hidden = on; }, quiet: on => { swinging = on ? false : hits; }, burst: async each => { const was = swinging; if (each) swinging = each; try { return await burst(); } finally { swinging = was; } } });
+    r.crack = await F1.runCrack({ glass: P.parts().glass, steps, burst, tell: say, even: async () => { seed = 7; swing = 0; await steps(12); } });
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', text = F1.line(r, version, `${stage.canvas.width}x${stage.canvas.height}`), sent = await send(text);
+    $('rows').replaceChildren(...Object.entries(r.rows).map(([id, x]) => { const tr = document.createElement('tr'); for (const v of [F1.NAMES[id], `${x.fps} 格`, x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+    if (!$('replay')) { const b = Object.assign(document.createElement('button'), { id: 'replay', type: 'button', textContent: '再看三次切換的那一下（看有沒有閃）' }); $('result').prepend(b); } $('replay').onclick = () => void r.replay().catch(fail);
+    say(F1.say(r), 'done'); $('line').value = text; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false; lab.done = { line: text, sent, r };
+  } catch (error) { held = false; $('panel').hidden = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }
+}
+// ?ab=fingershow：單獨看一遍指滅的遊戲版，不量東西
+let sound = null; async function show() {
+  $('go').disabled = true; try {
+    sound ??= new AudioContext(); void sound.resume(); if (!stage) { say('載入中，約 10～30 秒'); VIEW.splice(0, 2, innerWidth, innerHeight); await open(); } await setup({ ...SETUP.mobs, calm: true }); held = false; const { runShow } = await import('./phone-lab-finger.mjs');
+    await runShow({ stage, sound, ids: () => Array.from({ length: herd }, (_, i) => HERD + i), local: e => P.local(e), beat, now, tell: say, hide: on => { $('panel').hidden = on; } }); herd = 0; say('演完了。再按一次可以重看', 'done'); $('go').textContent = '再看一次'; $('go').disabled = false; lab.done = { show: true };
+  } catch (error) { fail(error); lab.error = String(error?.stack ?? error); }
+}
 async function start() {
+  if (NAME === 'fingershow') return show(); if (NAME === 'finger') return finger();
   if (ROUND.length && (lab.done || ask.get(KEY) !== ROUND[so.length])) { if (lab.done || !began) { began = clock(); log.length = was.length = 0; } return lab.done ? turn([], false) : turn(so); } // 還沒載對版本，或整輪再來一次
   began ||= clock(); let waited = 0; $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
@@ -250,4 +270,5 @@ $('copy').addEventListener('click', async () => { $('line').select(); try { awai
 const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
 if (PAIR?.reload && ask.get('auto') !== '1') say(`${NAMES[`${NAME}-old`].slice(0, -2)}：按「開始」後網頁會自己重新整理 ${TURNS.length} 次，約 2～3 分鐘量完。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
 if (PANES && ask.get('auto') !== '1') say(`擋風玻璃四種畫法一次比完：按「開始」後網頁會自己重新整理 ${ROUND.length} 次，約 4 分鐘；手機變熱會自動再量一輪，全部最多 6 分鐘左右。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
+if (NAME === 'fingershow') say('按「開始」看一遍大招「神王天威指滅」（約 22 秒，有聲音）。手機直的拿、先關掉低耗電模式。');
 if (ask.get('auto') === '1') void start();

@@ -5,7 +5,7 @@ import { resolve, dirname, parse } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const DIRECT = new Set(('char inventory cart_inventory memo skill hotkey char_reg_num char_reg_str global_reg_value sc_data bonus_script quest achievement skillcooldown mercenary_owner mercenary homunculus elemental friends web_character_grants web_quest_runtime web_quest_commit').split(' '));
+const DIRECT = new Set(('char inventory cart_inventory memo skill hotkey char_reg_num char_reg_str global_reg_value sc_data bonus_script quest achievement skillcooldown mercenary_owner mercenary homunculus elemental friends web_character_grants web_quest_runtime web_quest_commit web_story_progress web_story_asked').split(' '));
 const PA = new Set(('persistent_agent_state persistent_agent_save_ledger persistent_agent_live_character persistent_agent_live_dialog persistent_agent_live_entity persistent_agent_live_gacha persistent_agent_live_inventory persistent_agent_live_quest persistent_agent_live_quest_sequence persistent_agent_live_refine persistent_agent_live_shop persistent_agent_live_skill persistent_agent_live_status persistent_agent_quest_checkpoint persistent_agent_resident').split(' '));
 // rAthena char_delete appends charlog; saving character state never rewinds logs or admin policy.
 const AUDIT = new Set(('persistent_agent_command persistent_agent_combat_event persistent_agent_rollout_event persistent_life_event persistent_life_session').split(' '));

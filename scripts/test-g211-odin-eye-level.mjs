@@ -193,7 +193,7 @@ function explorePage(appSource = playerPageSource().replaceAll('\r\n', '\n')) {
   const at = appSource.indexOf('function odinExploreState('), to = appSource.indexOf('function odinSightIntent(', at);
   assert.ok(at >= 0 && to > at, 'app.js odinExploreState anchors');
   const calls = [];
-  const c = vm.createContext({ odinExploreField: null, odinExplore: { update() {} }, odinDamageView: { lockFull: on => calls.push(on) } });
+  const c = vm.createContext({ odinExploreField: null, odinRblStage: null, odinExplore: { update() {} }, odinDamageView: { lockFull: on => calls.push(on) } });
   vm.runInContext(appSource.slice(at, to), c);
   return { calls, state: fields => c.odinExploreState(fields) };
 }
@@ -228,9 +228,9 @@ const MUTANTS = {
   lockDoesNothing: [() => eyeMutant(`        restore(2);\n      } else {`, `      } else {`), 'lock0'],
   unlockKeepsOpen: [() => eyeMutant(`if (level === 0) { if (shown) close(); }`, `if (level === 0) {}`), 'townOtherTab'],
   unlockKeepsFull: [() => eyeMutant(`else if (level !== shown) { if (st.opened) finishClose(); restore(level); }`, ''), 'townNativeClosed'],
-  clickWhileLocked: [() => eyeMutant(`function cycle() { if (locked) return; `, `function cycle() { `), 'lock1'],
+  clickWhileLocked: [() => eyeMutant(`if (locked) return; const t = now()`, `const t = now()`), 'lock1'],
   mountAlwaysHalf: [() => eyeMutant(`restore(readStored(storage)); // 上次開著`, `open(false); // 上次開著`), 'fullReload'],
-  keepIntentHalf: [() => eyeMutant(`const kept = readStored(storage); close(); remember(kept);`, `close(); remember(1);`), 'keepIntent'],
+  keepIntentHalf: [() => eyeMutant(`closeKeepingIntent: () => { const kept = readStored(storage); close(); remember(kept); }`, `closeKeepingIntent: () => { close(); remember(1); }`), 'keepIntent'],
 };
 void test('變異（odin-eye.js）必須紅', { timeout: 900000 }, async () => {
   for (const [name, [sources, scenario]] of Object.entries(MUTANTS)) await assert.rejects(() => SCENARIOS[scenario](sources()), red(name));

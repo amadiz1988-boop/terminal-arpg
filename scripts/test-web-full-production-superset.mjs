@@ -5,10 +5,12 @@ import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-ver
 import { resolve, dirname, relative } from 'node:path';
 import { dashboardAssetUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
+import { skipMissing } from './lib/native-root.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const web = 'ops/ro-stack/dashboard';
+if (!existsSync(`${web}/skill-ui-assets.json`)) skipMissing(`${web}/skill-ui-assets.json`, '不進版控的私有技能圖，先用私有素材流程產生');
 const app = playerPageSource();
 const html = read(`${web}/index.html`);
 const css = read(`${web}/styles.css`);

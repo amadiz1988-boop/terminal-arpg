@@ -28,6 +28,8 @@
   "teleport": ["teleport","serviceEntry","standby"],
   "serviceEntry": ["serviceEntry","cardSynthesis","base","standby"],
   "hubReturn": ["hubReturn"],
+  "chat": ["chat"],
+  "huntAvoid": ["huntAvoid","base","standby"],
   "jobChange": ["jobChange"],
   "cardSynthesis": ["cardSynthesis"],
   "kafra": ["kafra"],
@@ -79,6 +81,8 @@
   "EXPLORE_NOT_STANDBY": "只有待機中才能探索",
   "EXPLORE_MAP_NOT_ALLOWED": "這張地圖不能探索",
   "EXPLORE_WARP_TOO_FAR": "再靠近一點",
+  "EXPLORE_SHIP_AWAY": "船還沒到，請等下一班",
+  "EXPLORE_SHIP_CLOSED": "已截止登船，請等下一班",
   "EXPLORE_EYE_CLOSED": "請先全開奧丁之眼再探索",
   "EXPLORE_RATE_LIMITED": "移動太頻繁，請稍候",
   "MOVE_HUB_BUSY": "移動指令太多，請稍候再試",
@@ -86,6 +90,7 @@
   "WORLD_MAP_TELEPORT_COOLDOWN": "傳送冷卻中，請稍候幾秒再重試。",
   "WORLD_MAP_BUSY": "角色正在進行其他傳送或行動，請等目前動作結束後再重試。",
   "WORLD_MAP_DESTINATION_UNAVAILABLE": "這個地點目前無法前往",
+  "WEATHER_EVENT_OVER": "這場氣象已經結束了，請看下一場。",
   "SERVER_AGENT_REQUIRED": "角色自主尚未接管此角色，無法傳送",
   "LEVEL_TOO_LOW": "等級不足，無法前往這個地圖",
   "INSUFFICIENT_ZENY": "Zeny 不足，無法支付傳送費",
@@ -666,7 +671,7 @@
   "DEATH_RESPAWN_IDLE": "角色已在存檔點復活，沒有自動返回，請再開始掛機",
   "DEATH_RETURN_BLOCKED": "死亡後無法返回掛機地圖，請核對位置與設定後再開始",
   "INVENTORY_MAJOR_OVERWEIGHT": "背包空間受限，已暫停攻擊，請整理背包，空間足夠後會自動繼續",
-  "INVENTORY_STOP_PICKUP_SLOTS": "背包空格已滿，暫停撿取物品，請先整理背包",
+  "INVENTORY_STOP_PICKUP_SLOTS": "背包滿了，東西撿不起來",
   "INVENTORY_STOP_PICKUP_WEIGHT": "背包空間受限，暫停撿取物品，請先整理背包",
   "AUTO_FARM_RESTORE_INVALID": "重啟後掛機設定無法還原，請重新設定後再開始",
   "FARM_RESTORE_INVALID": "保存的掛機設定無法讀取，請重新設定後再開始",
@@ -916,7 +921,6 @@
    "SERVICE_PRESENTATION_INVALID": "服務畫面紀錄無效，請重新整理頁面後再重試。",
    "SERVICE_OWNER_UNAVAILABLE": "角色自主尚未接管此角色，請先確認角色自主狀態。",
    "SERVICE_CONTROLLER_UNAVAILABLE": "角色即時狀態尚未就緒，請重試。",
-   "SERVICE_ANIMATION_INCOMPLETE": "傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。",
    "SERVICE_RECEIPT_MISMATCH": "伺服器回應與這次請求不符，請重試核對。",
    "SERVICE_STATUS_UNKNOWN": "伺服器回應狀態無法辨識，請重試核對。",
    "SERVICE_CONTEXT_UNAVAILABLE": "服務畫面尚未就緒，請重新整理頁面。",
@@ -1058,6 +1062,40 @@
   },
   "fieldSupply": {
    "STORAGE_FULL": "9 個倉庫都滿了，請整理倉庫"
+  },
+  "chat": {
+   "CHAT_EMOJI_NOT_OPEN": "這個表情符號要等伺服器更新後才能送出",
+   "GLOBAL_CHAT_RATE_LIMITED": "全服頻道發言太快，請稍候再送"
+  },
+  "emote": {
+   "CAPABILITY_NOT_NATIVE": "此功能尚未開放",
+   "EMOTION_NOT_ALLOWED": "此表情無法使用",
+   "MOTION_NOT_ALLOWED": "此動作無法使用",
+   "EMOTION_SKILL_REQUIRED": "需要基本技能 Lv.2 才能使用表情",
+   "EMOTION_BLOCKED": "角色目前無法使用表情",
+   "EMOTION_RATE_LIMITED": "表情使用過快，請稍候再送",
+   "ACTION_RATE_LIMITED": "動作太快，請稍候再試",
+   "ACTION_BLOCKED_WHILE_HUNTING": "掛機中無法做動作",
+   "ACTION_ALREADY_SITTING": "已經坐著了",
+   "ACTION_ALREADY_STANDING": "已經站著了",
+   "ACTION_NOT_ALLOWED": "此動作無法使用",
+   "ACTION_REJECTED_BY_NATIVE": "角色目前無法做這個動作",
+   "CHAT_NOT_CONNECTED": "對話尚未連線"
+  },
+  "chatRoom": {
+   "CHATROOM_TITLE_EMPTY": "請輸入聊天室的名稱",
+   "CHATROOM_TITLE_TOO_LONG": "聊天室名稱太長（最多 36 位元組，中文約 12 字）",
+   "CHATROOM_PASSWORD_TOO_LONG": "密碼太長（最多 8 位元組）",
+   "CHATROOM_TEXT_CONTROL_CHARACTER": "包含不允許的字元",
+   "CHATROOM_LIMIT_INVALID": "人數上限不正確",
+   "CHATROOM_REQUEST_INVALID": "聊天室資料不正確",
+   "CHATROOM_NOT_ALLOWED_HERE": "待機中、在可探索的城鎮打開奧丁之眼，才能開聊天室"
+  },
+  "huntAvoid": {
+   "STALE_REVISION": "角色狀態剛更新，避開清單尚未套用，請再儲存一次",
+   "stale_revision": "角色狀態剛更新，避開清單尚未套用，請再儲存一次",
+   "INVALID_TRANSITION": "角色目前不在掛機中，避開清單會在下次開始掛機時生效",
+   "invalid_transition": "角色目前不在掛機中，避開清單會在下次開始掛機時生效"
   }
  }
 }

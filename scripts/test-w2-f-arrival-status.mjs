@@ -19,15 +19,17 @@ async function fixture(t) {
     return nodes.get(id);
   };
   let endFilm;
-  const media = {play: () => new Promise(resolve => {endFilm = resolve;}), stop: () => endFilm?.(), showFallback() {}};
+  // The real film shows #worldMapTravelCinematic while it plays; an arrival never cuts a film on screen (使用者 12/15).
+  const film = node('#worldMapTravelCinematic').classList;
+  const media = {play: () => new Promise(resolve => {film.remove('hidden'); endFilm = () => {film.add('hidden'); resolve();};}), stop: () => endFilm?.(), showFallback() {}};
   const c = vm.createContext({setTimeout, clearTimeout, $: node,
     document: {body: node('body')}, worldMapTravelPresentation: null,
     worldMapTravelModulePromise: Promise.resolve({createWorldMapTeleportPresentation}),
     worldMapTravelWaiting: false, worldMapTravelBlockTimer: null, worldMapTravelFilmTarget: '',
     ensureHeimdallMedia: async () => media, showWorldMapTravelFilm: visible => {if (!visible) media.stop();},
-    setMusicContext() {}, farmMapAvailabilityData: null, lastState: null, primeWorldMapTravelFilm() {},
+    setMusicContext() {}, musicMapContext: () => '', farmMapAvailabilityData: null, lastState: null, primeWorldMapTravelFilm() {},
     closeWorldMap: () => completed.push('closed'), showWorldMapArrival: name => completed.push(name), refresh: async () => {},
-    teleportBlockedMessage: message => message,
+    teleportBlockedMessage: message => message, odinEyeSeen: false, heimdallMedia: null, travelFilmHeld: false, travelInterestEarly: false, travelHold: () => null, switchInterestBehindFilm() {},
   });
   const start = app.indexOf('async function ensureWorldMapTravelPresentation()'), end = app.indexOf('// The retained media controller', start);
   assert.ok(start >= 0 && end > start); vm.runInContext(app.slice(start, end), c);

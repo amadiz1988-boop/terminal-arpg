@@ -29,14 +29,15 @@ assert.deepEqual(webDestinations, nativeDestinations);
 assert.equal(projection.savedPoints.size, 26);
 assert.equal(webDestinations.length, 39);
 assert.equal(projection.townRows.size, 28); // 26 Native-authored + Izlude + World Tree.
-assert.equal(projection.farmRows.size, 281);
+assert.equal(projection.farmRows.size, 301);
 assert.equal(projection.destinationList.towns.length, 28);
-assert.equal(projection.destinationList.wild.length, 128);
-assert.equal(projection.destinationList.caves.length, 153);
+assert.equal(projection.destinationList.wild.length, 134);
+assert.equal(projection.destinationList.caves.length, 167);
 for (const map of ['ver_eju', 'ver_tunn', 'verus03', 'niflheim', 'tur_dun05'])
   assert.ok(projection.farmRows.has(map), map);
-for (const map of ['mag_dun03', 'lhz_dun03', 'ein_dun03', 'thor_v03'])
-  assert.ok(!projection.farmRows.has(map), map);
+for (const map of ['mag_dun03', 'lhz_dun03', 'ein_dun03', 'lhz_dun04'])
+  assert.ok(projection.farmRows.has(map), map);
+assert.ok(!projection.farmRows.has('thor_v03'));
 assert.deepEqual(projection.destinationList.towns.filter((row) =>
   row.averageLevel === null).map((row) => row.map).sort(), ['g8l_hub', 'harboro1', 'moscovia']);
 for (const rows of Object.values(projection.destinationList))

@@ -1,0 +1,1048 @@
+{
+  "id": "gl_cas02_",
+  "name": "幻象迴廊 2樓",
+  "category": "SCRIPT_GATED",
+  "dungeon": null,
+  "totalMonsters": 195,
+  "normalMonsterCount": 192,
+  "levelRange": {
+    "min": 151,
+    "max": 151
+  },
+  "fullLevelRange": {
+    "min": 34,
+    "max": 151
+  },
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [
+    {
+      "id": 2477,
+      "name": "孤魂怨靈",
+      "level": 151,
+      "count": 60
+    },
+    {
+      "id": 21792,
+      "name": "光斑",
+      "level": 151,
+      "count": 45
+    },
+    {
+      "id": 21794,
+      "name": "廢柴殭屍",
+      "level": 151,
+      "count": 44
+    }
+  ],
+  "resourceMonsters": [],
+  "bossMonsters": [
+    {
+      "id": 1203,
+      "name": "弒神者",
+      "level": 130,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2485,
+      "name": "凱美拉-夢魘",
+      "level": 140,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2483,
+      "name": "巴風特-夢魘",
+      "level": 154,
+      "count": 1,
+      "isMvp": true
+    }
+  ],
+  "monsters": [
+    {
+      "id": 1185,
+      "aegisName": "WHISPER_",
+      "name": "白幽靈",
+      "count": 1,
+      "respawnMinMs": 900000,
+      "respawnMaxMs": 1800000,
+      "level": 34,
+      "hp": 1796,
+      "baseExp": 241,
+      "jobExp": 368,
+      "attackMin": 198,
+      "attackMax": 41,
+      "defense": 0,
+      "magicDefense": 45,
+      "size": "小型",
+      "race": "不死",
+      "element": "念 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2333,
+          "aegisName": "Silver_Robe_",
+          "name": "秘銀之衣",
+          "ratePerTenThousand": 1,
+          "type": "防具",
+          "weight": 70,
+          "attack": 0,
+          "defense": 23,
+          "slots": 1,
+          "description": "以價值不斐的銀絲所編製成的衣服。\n系列: 鎧甲  防禦: 23\n重量: 70\n裝備: 魔法師系列/悟靈士"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 153,
+          "ratePerTenThousand": 50
+        }
+      ]
+    },
+    {
+      "id": 1275,
+      "aegisName": "ALICE",
+      "name": "愛麗絲女僕",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 100,
+      "hp": 9233,
+      "baseExp": 1387,
+      "jobExp": 1316,
+      "attackMin": 451,
+      "attackMax": 98,
+      "defense": 93,
+      "magicDefense": 73,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2407,
+          "aegisName": "Chrystal_Pumps",
+          "name": "玻璃鞋",
+          "ratePerTenThousand": 2,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 5,
+          "slots": 0,
+          "description": "用玻璃製作的玻璃鞋,不考慮實用性,只考慮美觀性的鞋子。\nLUK+5 , MDEF+10。\n系列: 鞋類  防禦: 5\n重量: 10\n裝備: 初學者以外的全職業"
+        },
+        {
+          "itemId": 2148,
+          "aegisName": "Rotha_Shield",
+          "name": "薔薇鋼盾",
+          "ratePerTenThousand": 1,
+          "type": "防具",
+          "weight": 130,
+          "attack": 0,
+          "defense": 130,
+          "slots": 1,
+          "description": "使用異界的金屬加工而成的盾牌, 外觀猶如開花的玫瑰。\n系列: 盾牌 防禦: 130\n重量: 130\n要求等級: 100\n裝備: 3轉劍士系列"
+        },
+        {
+          "itemId": 5085,
+          "aegisName": "Pair_Of_Red_Ribbon",
+          "name": "紅色小髮帶",
+          "ratePerTenThousand": 1,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 2,
+          "slots": 0,
+          "description": "以紅色為重點的一對小髮帶,可以讓女孩子裝扮的更可愛。\n系列: 頭具 防禦: 2\n位置: 頭中 重量: 10\n要求等級: 45\n裝備: 所有職業(女性專用)"
+        },
+        {
+          "itemId": 4253,
+          "aegisName": "Alice_Card",
+          "name": "愛麗絲女僕卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "從Boss級怪物受到的傷害,-40%。\n從一般怪物受到的傷害+40%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1212,
+          "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 2500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
+        }
+      ]
+    },
+    {
+      "id": 1203,
+      "aegisName": "MYSTELTAINN",
+      "name": "弒神者",
+      "count": 1,
+      "respawnMinMs": 3600000,
+      "respawnMaxMs": 7200000,
+      "level": 130,
+      "hp": 70000,
+      "baseExp": 5147,
+      "jobExp": 2742,
+      "attackMin": 1079,
+      "attackMax": 567,
+      "defense": 73,
+      "magicDefense": 61,
+      "size": "大型",
+      "race": "無形",
+      "element": "暗 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 28705,
+          "aegisName": "Scarlet_Dagger",
+          "name": "緋紅色大駒短劍",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 55,
+          "attack": 55,
+          "defense": 0,
+          "slots": 2,
+          "description": "劍身上散發著紅光的短劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 短劍 攻擊: 55\n重量: 55\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/魔法師系列/弓箭手系列/商人系列/盜賊系列/忍者系列/悟靈士"
+        },
+        {
+          "itemId": 13454,
+          "aegisName": "Scarlet_Saber",
+          "name": "緋紅色騎兵之劍",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 85,
+          "attack": 85,
+          "defense": 0,
+          "slots": 2,
+          "description": "劍身上散發著紅光的單手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 劍 攻擊: 85\n重量: 85\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/商人系列/盜賊系列"
+        },
+        {
+          "itemId": 21015,
+          "aegisName": "Scarlet_Twohand_Sword",
+          "name": "緋紅色雙手巨劍",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 170,
+          "attack": 170,
+          "defense": 0,
+          "slots": 2,
+          "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
+        },
+        {
+          "itemId": 4207,
+          "aegisName": "Mysteltainn_Card",
+          "name": "弒神者卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到小型怪物的物理/魔法傷害-25%,DEF+1。\nDEF+1。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 122
+        }
+      ]
+    },
+    {
+      "id": 2480,
+      "aegisName": "NG_EVIL_DRUID",
+      "name": "墮落神父",
+      "count": 4,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 134,
+      "hp": 72837,
+      "baseExp": 3370,
+      "jobExp": 3237,
+      "attackMin": 1409,
+      "attackMax": 143,
+      "defense": 160,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2217,
+          "aegisName": "Biretta_",
+          "name": "聖職之帽",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 8,
+          "slots": 1,
+          "description": "戴上去會有權威感,象徵聖職者的帽子。\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 服事系列"
+        },
+        {
+          "itemId": 1624,
+          "aegisName": "Lich_Bone_Wand",
+          "name": "里奇的骷髏魔杖",
+          "ratePerTenThousand": 1,
+          "type": "武器",
+          "weight": 80,
+          "attack": 60,
+          "defense": 0,
+          "slots": 2,
+          "description": "用強壯的里奇的骷髏所做成的杖,從杖裡不斷湧出的詛咒的氣息, 對威脅杖的主人下達詛咒\nMatk+170,Int+1, Dex+1。\n當受到物理攻擊時, 以較低的機率對畫面裡的所有敵人施展詛咒,\n依據精煉值的不同得到詛咒的機率更高,\n當精煉值9以上時, 額外增加 Matk+3%, MSP+300\n不死型屬性\n系列: 杖  攻擊: 60\n重量: 80\n武器等級: 3\n要求等級: 70\n裝備: 進階魔法師/服事 系列"
+        },
+        {
+          "itemId": 2508,
+          "aegisName": "Ragamuffin_Cape",
+          "name": "抗魔斗篷",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 50,
+          "attack": 0,
+          "defense": 4,
+          "slots": 0,
+          "description": "對魔法有優秀的防禦力斗篷。\n不可破壞, MDEF+10。\n系列: 披挂用  防禦: 4\n重量: 50\n裝備: 初學者以外的全職業"
+        },
+        {
+          "itemId": 1557,
+          "aegisName": "Book_Of_The_Apocalypse",
+          "name": "預言錄",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 80,
+          "attack": 120,
+          "defense": 0,
+          "slots": 0,
+          "description": "預言世界末日的書籍。\n暗屬性\n對地 水 火 風屬性的傷害+7%。\n對聖屬性怪物會多得到,5%的追加傷害。\n系列: 書籍 攻擊力: 120\n重量: 80      屬性: 暗\n武器等級: 4\n要求等級: 40\n裝備: 祭司/賢者/拳聖"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 2000
+        }
+      ]
+    },
+    {
+      "id": 21719,
+      "aegisName": "TW_2100598_21719",
+      "name": "廢柴殭屍",
+      "count": 6,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 1800000,
+      "level": 134,
+      "hp": 72837,
+      "baseExp": 3370,
+      "jobExp": 3237,
+      "attackMin": 1409,
+      "attackMax": 143,
+      "defense": 160,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2485,
+      "aegisName": "NG_CHIMERA",
+      "name": "凱美拉-夢魘",
+      "count": 1,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 140,
+      "hp": 528120,
+      "baseExp": 54260,
+      "jobExp": 51678,
+      "attackMin": 2058,
+      "attackMax": 296,
+      "defense": 159,
+      "magicDefense": 20,
+      "size": "大型",
+      "race": "動物",
+      "element": "火 3",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 1306,
+          "aegisName": "War_Axe",
+          "name": "血腥戰斧",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 420,
+          "attack": 140,
+          "defense": 0,
+          "slots": 1,
+          "description": "在戰場上揮舞著斧沾滿了血,呈現出可怕的殺氣 \n用這殘忍的斧刃對著敵人時, 敵人會陷入死亡的恐懼中,是可怕的斧。\nDEX+2。\nLUK+2。\n系列: 斧    攻擊: 140\n重量: 420\n武器等級: 3\n要求等級: 76\n裝載: 鐵匠/鍊金術師"
+        },
+        {
+          "itemId": 1364,
+          "aegisName": "Great_Axe",
+          "name": "克萊伊特斧",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 180,
+          "attack": 187,
+          "defense": 0,
+          "slots": 0,
+          "description": "有相當大的鋒刃,會讓敵人看到時心存畏懼巨大雙手斧。\n暈眩+15%。\n使用[金錢攻擊]時, 敵人會退後5格。\n系列: 斧  攻擊: 187\n重量: 180\n武器等級: 4\n要求等級: 44\n裝備: 劍士系列/商人系列"
+        },
+        {
+          "itemId": 4300,
+          "aegisName": "Chimera_Card",
+          "name": "凱美拉卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到物理傷害時,有機率讓敵人中毒。\n當刺客或是十字刺客裝備時,有較高機率讓敵人中毒。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 373,
+          "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 400,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 30,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2479,
+      "aegisName": "NG_MIMIC",
+      "name": "受詛咒寶箱",
+      "count": 19,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 143,
+      "hp": 24958,
+      "baseExp": 1384,
+      "jobExp": 1294,
+      "attackMin": 1787,
+      "attackMax": 159,
+      "defense": 139,
+      "magicDefense": 46,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        },
+        {
+          "itemId": 603,
+          "aegisName": "Old_Blue_Box",
+          "name": "神秘箱子",
+          "ratePerTenThousand": 50,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
+        },
+        {
+          "itemId": 7940,
+          "aegisName": "Special_Alloy_Trap",
+          "name": "特殊合金陷阱",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0.2,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "專為獵人們而改良的輕便又牢靠的陷阱。\n\n重量 : 0.1"
+        },
+        {
+          "itemId": 2626,
+          "aegisName": "Rosary_",
+          "name": "幸運珠鏈",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 270
+        }
+      ]
+    },
+    {
+      "id": 2478,
+      "aegisName": "NG_RIDEWORD",
+      "name": "受詛咒書籍",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 146,
+      "hp": 103220,
+      "baseExp": 5250,
+      "jobExp": 8712,
+      "attackMin": 2321,
+      "attackMax": 165,
+      "defense": 140,
+      "magicDefense": 59,
+      "size": "小型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 1568,
+          "aegisName": "Book_Of_Billows_",
+          "name": "水靈之書",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 75,
+          "attack": 90,
+          "defense": 0,
+          "slots": 3,
+          "description": "夾帶波浪的海之書。\n系列: 書籍        攻擊力 :90\n重量: 75        屬性 :水\n武器等級: 3\n要求等級: 27\n裝備 :祭司/賢者/拳聖"
+        },
+        {
+          "itemId": 1569,
+          "aegisName": "Book_Of_Mother_Earth_",
+          "name": "地靈之書",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 75,
+          "attack": 90,
+          "defense": 0,
+          "slots": 3,
+          "description": "燃燒太陽的熱氣之書。\n系列: 書籍 攻擊力: 90\n重量: 75      屬性: 地\n武器等級: 3\n要求等級: 27\n裝備: 祭司/賢者/拳聖"
+        },
+        {
+          "itemId": 1570,
+          "aegisName": "Book_Of_Blazing_Sun_",
+          "name": "火靈之書",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 75,
+          "attack": 90,
+          "defense": 0,
+          "slots": 3,
+          "description": "燃燒的太陽之書。\n系列: 書籍 攻擊力: 90\n重量: 75      屬性: 火\n武器等級: 3\n要求等級: 27\n裝備: 祭司/賢者/拳聖"
+        },
+        {
+          "itemId": 1571,
+          "aegisName": "Book_Of_Gust_Of_Wind_",
+          "name": "風靈之書",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 75,
+          "attack": 90,
+          "defense": 0,
+          "slots": 3,
+          "description": "貧瘠的風之書。\n系列: 書籍 攻擊力: 90\n重量: 75      屬性: 風\n武器等級: 3\n要求等級: 27\n裝備: 祭司/賢者/拳聖"
+        },
+        {
+          "itemId": 18752,
+          "aegisName": "Cursed_Book",
+          "name": "受詛咒的書",
+          "ratePerTenThousand": 1,
+          "type": "防具",
+          "weight": 30,
+          "attack": 0,
+          "defense": 3,
+          "slots": 1,
+          "description": "利用受詛咒的魔法書吸收對象的生命力和精神力。\n物理攻擊時, 以4%的機率將傷害的4%吸收為HP。(精煉每+2時, HP吸收量+1%)\n物理攻擊時, 以1%的機率將傷害的1%吸收為SP。(精煉每+3時, SP吸收量+1%)\n裝備後每5秒, 消耗等同精煉值的HP。\n系列: 頭具 防禦: 3\n位置: 頭上 重量: 30\n要求等級: 99\n職業: 初學者之外的全部進階職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 474,
+          "ratePerTenThousand": 4850
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2477,
+      "aegisName": "NG_WANDER_MAN",
+      "name": "孤魂怨靈",
+      "count": 60,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 151,
+      "hp": 130682,
+      "baseExp": 9907,
+      "jobExp": 9475,
+      "attackMin": 2827,
+      "attackMax": 218,
+      "defense": 129,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 13015,
+          "aegisName": "Hakujin_",
+          "name": "白骨劍",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 80,
+          "attack": 120,
+          "defense": 0,
+          "slots": 1,
+          "description": "刀刃是耀眼的白色, 刀的材質是以骨骼做成的做刺殺比砍劈來的適用\n近距離物理攻擊時, 以較低的機率給自己使用治癒術 1技能\n系列: 短劍 攻擊: 120\n重量: 80\n武器等級: 3\n要求等級: 42\n裝備: 忍者"
+        },
+        {
+          "itemId": 2270,
+          "aegisName": "Centimental_Leaf",
+          "name": "草葉",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        },
+        {
+          "itemId": 21003,
+          "aegisName": "Muramasa_",
+          "name": "名刀不知火",
+          "ratePerTenThousand": 1,
+          "type": "武器",
+          "weight": 100,
+          "attack": 155,
+          "defense": 0,
+          "slots": 2,
+          "description": "以東方著名的陶匠名字來命名的劍。雖稱為妖劍, 但不能小看其威力。\n暴擊率+30%。\n攻擊速度增加(攻擊後延遲 -8% )\n罕見的使自己陷入詛咒。\n系列: 雙手劍 攻擊: 155\n位置: 100\n武器等級: 4\n要求等級: 48\n職業: 劍士系列"
+        },
+        {
+          "itemId": 1164,
+          "aegisName": "Muramasa",
+          "name": "名刀 不知火",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 100,
+          "attack": 155,
+          "defense": 0,
+          "slots": 0,
+          "description": "蘊含著邪惡氣息,被稱之為妖道的刀 ,不過他的威力不可被忽視。\n必殺攻擊+30\n攻擊後延遲時間-8%。\n很罕見的會對自己詛咒。\n系列: 雙手劍  攻擊: 155\n重量: 100\n武器等級: 4\n要求等級: 48\n裝備: 劍士系列"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 522,
+          "ratePerTenThousand": 4850
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 110
+        }
+      ]
+    },
+    {
+      "id": 2734,
+      "aegisName": "C1_NG_WANDER_MAN",
+      "name": "迅捷孤魂怨靈",
+      "count": 2,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 180000,
+      "level": 151,
+      "hp": 653410,
+      "baseExp": 49535,
+      "jobExp": 142131,
+      "attackMin": 3392,
+      "attackMax": 218,
+      "defense": 129,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/championmobs.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 13015,
+          "aegisName": "Hakujin_",
+          "name": "白骨劍",
+          "ratePerTenThousand": 25,
+          "type": "武器",
+          "weight": 80,
+          "attack": 120,
+          "defense": 0,
+          "slots": 1,
+          "description": "刀刃是耀眼的白色, 刀的材質是以骨骼做成的做刺殺比砍劈來的適用\n近距離物理攻擊時, 以較低的機率給自己使用治癒術 1技能\n系列: 短劍 攻擊: 120\n重量: 80\n武器等級: 3\n要求等級: 42\n裝備: 忍者"
+        },
+        {
+          "itemId": 2270,
+          "aegisName": "Centimental_Leaf",
+          "name": "草葉",
+          "ratePerTenThousand": 25,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
+        },
+        {
+          "itemId": 21003,
+          "aegisName": "Muramasa_",
+          "name": "名刀不知火",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 100,
+          "attack": 155,
+          "defense": 0,
+          "slots": 2,
+          "description": "以東方著名的陶匠名字來命名的劍。雖稱為妖劍, 但不能小看其威力。\n暴擊率+30%。\n攻擊速度增加(攻擊後延遲 -8% )\n罕見的使自己陷入詛咒。\n系列: 雙手劍 攻擊: 155\n位置: 100\n武器等級: 4\n要求等級: 48\n職業: 劍士系列"
+        },
+        {
+          "itemId": 1164,
+          "aegisName": "Muramasa",
+          "name": "名刀 不知火",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 100,
+          "attack": 155,
+          "defense": 0,
+          "slots": 0,
+          "description": "蘊含著邪惡氣息,被稱之為妖道的刀 ,不過他的威力不可被忽視。\n必殺攻擊+30\n攻擊後延遲時間-8%。\n很罕見的會對自己詛咒。\n系列: 雙手劍  攻擊: 155\n重量: 100\n武器等級: 4\n要求等級: 48\n裝備: 劍士系列"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 522,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 550
+        }
+      ]
+    },
+    {
+      "id": 21792,
+      "aegisName": "TW_2106804_21792",
+      "name": "光斑",
+      "count": 45,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 151,
+      "hp": 130682,
+      "baseExp": 9907,
+      "jobExp": 9475,
+      "attackMin": 2827,
+      "attackMax": 218,
+      "defense": 129,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61247,
+          "aegisName": "TW_Card_C247",
+          "name": "光斑卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由光斑掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 310,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21794,
+      "aegisName": "TW_2100598_21794",
+      "name": "廢柴殭屍",
+      "count": 44,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 151,
+      "hp": 130682,
+      "baseExp": 9907,
+      "jobExp": 9475,
+      "attackMin": 2827,
+      "attackMax": 218,
+      "defense": 129,
+      "magicDefense": 16,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "風 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 310,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2483,
+      "aegisName": "NG_BAPHOMET",
+      "name": "巴風特-夢魘",
+      "count": 1,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 7200000,
+      "level": 154,
+      "hp": 4008000,
+      "baseExp": 1308534,
+      "jobExp": 1102549,
+      "attackMin": 3150,
+      "attackMax": 1984,
+      "defense": 379,
+      "magicDefense": 45,
+      "size": "大型",
+      "race": "惡魔",
+      "element": "暗 3",
+      "isBoss": true,
+      "isMvp": true,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 1476,
+          "aegisName": "Crescent_Scythe_",
+          "name": "死神之鐮",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 250,
+          "attack": 180,
+          "defense": 0,
+          "slots": 1,
+          "description": "就如他名字般有著上弦月彎曲模樣刃的鐮刀, 只要被他打到的話很難必免會有致命的傷口\n暴擊率+30%。\n命中率+10。\n系列: 矛 攻擊: 180\n重量: 250\n武器等級: 4\n要求等級: 48\n裝備: 劍士系列"
+        },
+        {
+          "itemId": 5160,
+          "aegisName": "Magestic_Goat_",
+          "name": "山羊頭盔",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 80,
+          "attack": 0,
+          "defense": 9,
+          "slots": 1,
+          "description": "有點像似山羊角的頭具, 當戴上時會受到很多視線集中的效果同時有點驕傲氣息的帽子, 擁有著強烈宗教性的意義\nSTR+1。\n系列: 頭具 防禦: 9\n位置: 頭上 重量: 80\n裝備: 劍士系列/商人系列/跆拳/拳聖"
+        },
+        {
+          "itemId": 4147,
+          "aegisName": "Baphomet_Card",
+          "name": "巴風特卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "技能除外的一般物理攻擊擴散9格\n命中率 -10\n系列: 卡片\n裝置: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 10,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 4100
+        }
+      ]
+    }
+  ]
+}
