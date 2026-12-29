@@ -1,6 +1,9 @@
 // IDs and request encoders come from discovery; scenarios describe the expected
 // authority and client state. No Web version or fixed character slots are used.
 import { randomUUID } from 'node:crypto';
+import { PLAYER_PAGE_FILES } from '../../../../../scripts/lib/player-page-source.mjs';
+// The player page is every PLAYER_PAGE_FILES script, not app.js alone: a request keeps its scenario when its function moves between them.
+const onPlayerPage = file => PLAYER_PAGE_FILES.some(name => file.endsWith(`/dashboard/${name}`));
 export const classicCommandDeclarations = ['appCommandScope', 'resetAppCommandScope', 'statCommandQueue',
   'skillCommandProjections', 'itemCommandObservers', 'pendingItemCommands', 'optimisticItemActions', 'settleStatIntent'];
 export function commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }) {
@@ -142,7 +145,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
           { expression: 'inventoryItems[0].inventoryGeneration', equals: 8 }, { expression: 'pushApplyFailed', equals: false }]));
   }
   for (const action of inventory.actions) {
-    if (action.kind !== 'request' || !action.file.endsWith('/app.js')) continue;
+    if (action.kind !== 'request' || !onPlayerPage(action.file)) continue;
     if (['enter', 'readLoginHealth', 'hydrateCharacterSelectionEquipment'].includes(action.owner)) definitions.push(entry(action));
     if (action.endpoint === '/api/account' && action.method === 'POST') {
       const callback = inventory.actions.find(a => a.kind === 'interaction' && a.target === "$('#loginForm')" && a.event === 'submit');

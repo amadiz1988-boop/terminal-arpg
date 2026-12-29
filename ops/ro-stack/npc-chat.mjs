@@ -284,6 +284,12 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     }
     return { heard: text, ...(resting() ? { voice: false } : {}) };
   }
+  // 話題鈕按下去的回答若是存好的、又有錄音：把那幾檔的網址先給手機（只有雜湊，最多 3 個）。現場想的、要付費產生的不先做
+  function foresee(account, p, chat, out) {
+    if (!out.chips?.length || out.end || !chat || chat.cold || p.mute || !spare(p) || chat.nth + 1 >= config.turns) return [];
+    const plain = !rich() || Boolean(resting(p)), c = { last: false, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: news(p, chat), account: account.accountId };
+    const urls = out.chips.map(msg => { const line = backup.ahead(p, chat, { ...c, msg }, plain), clip = line && lookupVoice(p.id, traditional(line.text)); return typeof clip === 'string' ? clip : clip?.audioUrl; }); return [...new Set(urls.filter(Boolean))].slice(0, 3);
+  }
   // 受理就回 202，結果用推送送回（同一個 commandId）。同一個人一次只處理一句
   function accept(account, commandId, job, npc, listening = false) { // listening：手機現在聽得到（沒靜音、放得出來），才現場產生語音
     const id = account.accountId;
@@ -292,12 +298,12 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     busy.add(id); void job.reply().then(out => {
       busy.delete(id);
       if (!out) return;
-      let fixedClip;
+      let fixedClip, next = [];
       if ((hears(account) || lives(account)) && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
-        try { fixedClip = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
+        try { fixedClip = lookupVoice(npc, out.text); next = foresee(account, byId.get(npc), chats.get(id), out); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
       }
       const model = listening && voice.ready() && !fixedClip && !out.help && typeof out.text === 'string' && lives(account) && !byId.get(npc)?.mute ? lookupVoice.voice(npc) : null; // 有錄音的照舊播錄音
-      send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}), ...(model && { live: true }) });
+      send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}), ...(model && { live: true }), ...(next.length && { next }) });
       if (model) void voice.say(id, { voice: model, text: out.text, name: account.characterName }, live => send(account, { commandId, live })).catch(error => warn('npc live voice failed', error?.name));
     }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };

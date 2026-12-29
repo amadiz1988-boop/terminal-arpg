@@ -4,9 +4,9 @@
 // unchanged). Everything here runs the real dashboard.mjs readers on a real relay + mirror; the clock is this file's own. The
 // database side is what Native 2a leaves: live_status at the last transition, the refine / gacha / storage rows of a watched
 // character rewritten every 10 s (kLiveWatchedServiceMs), nothing else refreshed.
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
@@ -30,7 +30,7 @@ const account = { characterId: CID, accountId: AID };
 let now = OPENED;
 Date.now = () => now;
 
-const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const dashboard = dashboardSourceWithReadRoutes();
 const cut = (from, to) => {
   const start = dashboard.indexOf(from), end = dashboard.indexOf(to, start);
   assert.ok(start >= 0 && end > start, from);
@@ -44,7 +44,7 @@ const SOURCE = [
     'async function readCardSynthesisSnapshot(', 'async function readMerchantSnapshot(', 'async function readKafraSnapshot('].map(name => cut(name, '\n}\n')),
   cut('const jobChangeReaders = {', '\n};\n'),
   `const auction = { ${cut('character: (account) => readAuctionCharacter(', ' });').slice(0, -' });'.length)} };`,
-  '({ windowReaders, readRefineSnapshot, readCardSynthesisSnapshot, readMerchantSnapshot, readKafraSnapshot, gachaNativeReaders, auction })',
+  '({ serviceSnapshots, windowReaders, readRefineSnapshot, readCardSynthesisSnapshot, readMerchantSnapshot, readKafraSnapshot, gachaNativeReaders, auction })',
 ].join('\n');
 
 const hex = value => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('hex');
@@ -87,7 +87,9 @@ function rig(kind) {
   let written = null; // live_status as last written, and when
   const transition = () => { written = { ...game, at: now }; };
   const laneAt = () => Math.max(written.at, OPENED + Math.floor((now - OPENED) / LANE_MS) * LANE_MS);
+  const liveReads = []; // every statement that names a persistent_agent_live_* table
   const sql = async query => {
+    if (/persistent_agent_live_/.test(query)) liveReads.push(query);
     const w = written;
     if (query.includes("JOIN persistent_agent_live_status l")) {
       statusReads.push(query);
@@ -132,7 +134,7 @@ function rig(kind) {
     transport.emit({ v: 1, t: seq === 1 || relay.position(CID) === null ? 'full' : 'delta', cid: CID, epoch: EPOCH, seq, f });
   };
   // Native push_service_snapshot: the window's body as service_snapshot_json builds it, in 5,880-byte parts.
-  const snapshot = () => {
+  const snapshot = ({ lost = null, edit = body => body } = {}) => {
     const status = { resident: true, hp: 500, maxHp: 900, sp: 40, maxSp: 80, zeny: game.zeny, map: game.map, x: 150, y: 180, runtimePhase: 'IDLE', supplyItemId: 501,
       supplyItemAmount: 2, inventorySlots: 3, inventoryMaxSlots: 100, weight: game.weight, maxWeight: 2400, supplyRequired: false, supplyReason: '',
       controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', runtimeState: 'ACTIVE', agentMode: 'PERSISTENT_IDLE' };
@@ -140,8 +142,9 @@ function rig(kind) {
       jobLevelMaxed: false, str: 10, agi: 11, vit: 12, int: 13, dex: 14, luk: 15, statusPoint: 3, skillPoint: 1 };
     const extra = { MERCHANT: { shop: shop(game) }, REFINE: { refine: refine(game) }, GACHA: { gacha: gacha(game, now) },
       KAFRA: { storages: [{ storId: 0, revision: game.rev, storageGeneration: 41, available: true, activeCommandId: '', updatedAt: now, snapshot: storage }] } }[kind] ?? {};
-    const raw = Buffer.from(JSON.stringify({ schemaVersion: 1, serviceKind: kind, charId: CID, accountId: AID, revision: game.rev, inventoryGeneration: game.gen,
-      status, character, inventory: inventory(game), skills: [], quests: [], ...extra }));
+    if (lost !== null) { sid += 1; transport.emit({ v: 1, t: 'svcsnap', cid: CID, epoch: EPOCH, serviceKind: kind, sid, rev: game.rev, gen: game.gen, ts: 1, part: 0, parts: 0, lost }); return; }
+    const raw = Buffer.from(JSON.stringify(edit({ schemaVersion: 1, serviceKind: kind, charId: CID, accountId: AID, revision: game.rev, inventoryGeneration: game.gen,
+      status, character, inventory: inventory(game), skills: [], quests: [], ...extra })));
     const parts = Math.ceil(raw.length / 5880);
     sid += 1;
     for (let i = 0; i < parts; i++) transport.emit({ v: 1, t: 'svcsnap', cid: CID, epoch: EPOCH, serviceKind: kind, sid, rev: game.rev, gen: game.gen, ts: 1,
@@ -171,7 +174,8 @@ function rig(kind) {
   const operate = () => { Object.assign(game, { rev: game.rev + 1, gen: game.gen + 1, zeny: game.zeny - 50, weight: game.weight - 1, etc: game.etc - 1 }); push(); transition(); };
   relay.subscribe(CID, 'page');
   transition(); push();
-  return { game, transport, relay, live, server, statusReads, push, snapshot, act, operate, transition, sql };
+  const fallbacks = () => JSON.parse(JSON.stringify(server.serviceSnapshots.summary().fallbacks[kind] ?? {}));
+  return { game, transport, relay, live, server, statusReads, liveReads, fallbacks, push, snapshot, act, operate, transition, sql };
 }
 
 for (const kind of KINDS) {
@@ -281,4 +285,102 @@ test('mirrorConfirms: every field must be the mirror\'s own; missing values conf
   for (const id of [8, 0, null, undefined, '', 'toString', '__proto__', 'constructor']) assert.equal(mirrorConfirms(live(f), id, row), false, `cid ${id}`);
   assert.equal(mirrorConfirms(null, CID, row), false);
   assert.equal(mirrorConfirms(live(null), CID, row), false);
+});
+
+// ---- PK-N5 2b: which windows still need the export tables, and why (service-snapshots.mjs FALLBACK_REASONS; health serviceSnapshots) ----
+for (const kind of KINDS) {
+  test(`2b ${kind}: content pushed = no persistent_agent_live_* statement at all, and nothing counted`, async () => {
+    const r = rig(kind);
+    r.snapshot();
+    for (const at of [0, MINUTE, 60 * MINUTE]) { now = OPENED + at; assert.equal(await r.act(), true); }
+    assert.deepEqual(r.liveReads, []);
+    assert.deepEqual(r.fallbacks(), {});
+  });
+
+  test(`2b ${kind}: after a buy / store / listing the window needs Native's new content; with it no table, without it one counted export read`, async () => {
+    for (const again of [true, false]) {
+      const r = rig(kind);
+      r.snapshot();
+      now += MINUTE; r.operate();
+      if (again) r.snapshot();
+      assert.equal(await r.act(), true, `pushed again ${again}: never blank`);
+      assert.equal(r.liveReads.length > 0, !again, `pushed again ${again}`);
+      assert.deepEqual(r.fallbacks(), again ? {} : { MOVED: 1 });
+    }
+  });
+
+  test(`2b ${kind}: content lost, too large, or never sent: the export opens the window, counted by reason`, async () => {
+    for (const [reason, send] of [['LOST', r => r.snapshot({ lost: 1 })], ['TOO_LARGE', r => r.snapshot({ lost: 32 * 5880 + 1 })], ['NOT_PUSHED', () => {}],
+      ['NO_CHANNEL', r => { r.snapshot(); r.transport.svc = false; }]]) {
+      const r = rig(kind);
+      send(r);
+      assert.equal(await r.act(), true, `${String(reason)}: never blank`);
+      assert.ok(r.liveReads.length > 0, reason);
+      assert.deepEqual(r.fallbacks(), { [reason]: 1 });
+    }
+  });
+
+  test(`2b ${kind}: content of another version than the mirror is not used, whichever is ahead`, async () => {
+    const r = rig(kind);
+    Object.assign(r.game, { rev: 21, gen: 11 });
+    r.snapshot(); // Native sends the content first; the revision push follows it
+    r.server.windowReaders(CID, kind);
+    assert.deepEqual(r.fallbacks(), { AHEAD: 1 });
+    r.push();
+    assert.ok(r.server.windowReaders(CID, kind).snapshot, 'the push it waited for');
+    r.game.zeny += 1; r.push();
+    r.server.windowReaders(CID, kind);
+    assert.deepEqual(r.fallbacks(), { AHEAD: 1, DIFFERS: 1 });
+  });
+
+  test(`2b ${kind}: another character never gets it; another device gets it after its own full; it goes with the last page`, async () => {
+    const r = rig(kind);
+    r.snapshot();
+    assert.equal(r.server.windowReaders(CID + 1, kind).snapshot, null, 'the character switched to');
+    assert.deepEqual(r.fallbacks(), { NOT_PUSHED: 1 });
+    r.relay.subscribe(CID, 'phone'); // the device that takes over: nothing is trusted until its own first full
+    r.relay.unsubscribe(CID, 'page');
+    assert.equal(r.server.windowReaders(CID, kind).snapshot, null);
+    assert.deepEqual(r.fallbacks(), { NOT_PUSHED: 1, NO_MIRROR: 1 });
+    r.push();
+    assert.equal(await r.act(), true);
+    assert.deepEqual(r.liveReads, [], 'after its full: the content the character still has');
+    r.relay.unsubscribe(CID, 'phone');
+    assert.equal(r.server.windowReaders(CID, kind).snapshot, null);
+    assert.deepEqual(r.fallbacks(), { NOT_PUSHED: 2, NO_MIRROR: 1 }, 'released with the last page');
+  });
+}
+
+test('2b kafra: the storage row Native could not write at that moment: the export opens the storage, counted', async () => {
+  for (const edit of [({ storages: _none, ...body }) => body, body => ({ ...body, storages: [{ ...body.storages[0], snapshot: null }] })]) {
+    const r = rig('KAFRA');
+    r.snapshot({ edit });
+    assert.equal(await r.act(), true);
+    assert.ok(r.liveReads.some(q => q.includes('persistent_agent_live_storage')));
+    assert.deepEqual(r.fallbacks(), { NO_STORAGE_ROW: 1 });
+  }
+});
+
+test('2b gacha: content of another week, or without its gacha part, is counted as such', async () => {
+  const r = rig('GACHA');
+  r.snapshot({ edit: ({ gacha: _none, ...body }) => body });
+  assert.equal(await r.act(), true);
+  assert.deepEqual(r.fallbacks(), { NO_GACHA_ROW: 1 });
+});
+
+test('2b auction: the pieces to list carry the pushed uniqueId, with no live table read; the bag push alone has none', async () => {
+  const r = rig('AUCTION');
+  r.snapshot();
+  const s = await r.server.auction.character(account);
+  assert.deepEqual([...s.inventory].map(v => v.itemIdentity.uniqueId), ['900', '901', '903']);
+  assert.deepEqual(r.liveReads, []);
+});
+
+test('2b: the counts name kinds and reasons only, and only known reasons', async () => {
+  const r = rig('MERCHANT');
+  await r.act();
+  const summary = JSON.parse(JSON.stringify(r.server.serviceSnapshots.summary()));
+  assert.deepEqual(summary, { stored: 0, lost: 0, served: 0, missed: 1, held: 0, fallbacks: { MERCHANT: { NOT_PUSHED: 1 } } });
+  for (const reason of Object.keys(summary.fallbacks.MERCHANT)) assert.ok(reason in serviceSnapshots.FALLBACK_REASONS);
+  assert.match(dashboard, /serviceSnapshots: serviceSnapshots\.summary\(\)/, 'the loopback health answer');
 });

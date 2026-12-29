@@ -129,7 +129,7 @@ assert.equal(teleportReasonMessage('Failed to fetch'), 'Failed to fetch'); // no
 // 3. The World Map notice path (app.js teleportBlockedMessage) uses the same table.
 const app = appSource;
 const start = app.indexOf('const farmTargetRouteBlockerMessages = {');
-const end = app.indexOf('function renderMapInfo(');
+const end = app.indexOf('function renderWorldMapNodes(');
 assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND teleportBlockedMessage');
 const context = vm.createContext({ globalThis: { ReasonText } });
 vm.runInContext(`${app.slice(start, end)}\nglobalThis.teleportBlockedMessage = teleportBlockedMessage;`, context);

@@ -44,6 +44,12 @@ for (const [event, packet, expected] of rows) test(`${event.e} (${event.id ?? ev
   assert.deepEqual(received, [expected]);
 });
 
+test('force（天氣推人）不是原廠封包：認得、不送給原廠，也不算漏接', () => {
+  const feed = createRblFeed({ hooks: new Map(), PACKET: { ZC: {} }, selfId: () => 10, hasEntity: () => true });
+  assert.equal(feed.feed({ e: 'force', at, id: 20, act: 'gust', fall: true, ms: 1500, x: 1, y: 1, ev: 'w1-0' }), false);
+  assert.equal(feed.diagnostics().unrouted, 0);
+});
+
 test('move-only rows cannot spawn an entity missing its entry', () => {
   const hooks = new Map([['NOTIFY_MOVE', () => assert.fail('unexpected entity entry')]]);
   const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_MOVE: 'NOTIFY_MOVE' } }, selfId: () => 10, hasEntity: () => false });

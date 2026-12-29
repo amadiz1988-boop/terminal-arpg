@@ -73,10 +73,11 @@ test('preference route refuses pet-only writes, preserves pet data on mixed audi
   // Execute the existing persistence functions with the filtered mixed request.
   // Omitting pet keys must preserve the stored preference values.
   const stored = { musicVolume: 80, petCompanionEnabled: true, petActivityLevel: 'quiet' };
-  const preferenceStart = server.indexOf('const defaultPreferences =');
-  const preferenceEnd = server.indexOf('\nfunction safeTarget(', preferenceStart);
+  const preferences = read('ops/ro-stack/player-preferences.mjs');
+  const preferenceStart = preferences.indexOf('const defaultPreferences =');
+  const preferenceEnd = preferences.indexOf('\nreturn { queryPreferences, savePreferences }', preferenceStart);
   assert.ok(preferenceStart > 0 && preferenceEnd > preferenceStart, 'exact preference section boundaries');
-  const code = server.slice(preferenceStart, preferenceEnd);
+  const code = preferences.slice(preferenceStart, preferenceEnd);
   let write;
   const context = vm.createContext({ preferenceCache: new Map(),
     Date, Set, Map, sql: async q => { write = q; return ''; },

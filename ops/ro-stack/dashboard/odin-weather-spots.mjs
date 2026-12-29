@@ -7,9 +7,8 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
-  艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）
-    spot('alberta', [205, 171], [194, 171], { focus: Object.freeze([240, 171]) }),
-    spot('alberta', [205, 222], [194, 222], { focus: Object.freeze([240, 222]) }),
+  艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]) }),
     spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
@@ -47,14 +46,14 @@ export const shownText = text => text.replaceAll('姜餅城', '薑餅城');
 const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
-  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '大浪還沒接上（g211-sea-weather 做好後拿掉這一行就會排）' },
+  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
   tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
-  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '夜光海還沒接上（g211-sea-weather）' },
+  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry },
   fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5 },
   dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry },
   hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },

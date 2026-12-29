@@ -94,7 +94,7 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
       const view = body?.weatherEvent === undefined ? null : weatherView(String(body.weatherEvent), mapId);
       if (view === null && body?.weatherEvent !== undefined) throw refuse(409, 'WEATHER_EVENT_OVER', 'refused');
       const landing = view ?? town.landing;
-      payload = { targetMap: mapId, kind: 'town', anchorX: Number(landing?.x ?? 0), anchorY: Number(landing?.y ?? 0),
+      payload = { targetMap: town.targetMap ?? mapId, kind: 'town', anchorX: Number(landing?.x ?? 0), anchorY: Number(landing?.y ?? 0),
         intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
     }
     const expectedRevision = row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION;

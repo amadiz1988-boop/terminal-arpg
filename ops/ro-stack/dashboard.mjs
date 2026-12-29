@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, percentile, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric, requestMetricsSummary, summarizeRate} from './dashboard-query-monitor.mjs';
+import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability, mirrorLiveRow} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -63,33 +63,39 @@ import { merchantBuyInputs, merchantSellInputs, merchantSnapshot, parseMerchantR
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, parseRefineTenReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
 import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
+import { createWeatherForce } from './weather-force.mjs';
+import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
-import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {createChatroomSubmit} from './dashboard/chat-room-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
-import {readGachaEntry, gachaHubLive, runtimeDocUrl} from './gacha-media.mjs';
+import {readGachaEntry, gachaHubLive} from './gacha-media.mjs';
 import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
-import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createStateRoutes } from './state-route.mjs';
+import { createDashboardReadRoutes } from './dashboard-read-routes.mjs';
+import { createPlayerStatsRead } from './player-stats-read.mjs';
+import { createPlayerPreferences } from './player-preferences.mjs';
+import { createAdminRoster } from './admin-roster.mjs';
+import { createAdminFixtureRoutes } from './admin-fixture-routes.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
@@ -137,7 +143,7 @@ import {
   parseFirstJobContent,
   resolveDefaultFarmTarget,
 } from './persistent-agent/first-job-content.mjs';
-import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
+import { resolveJobName } from './job-name-resolver.mjs';
 import { createLoginFailureGate, adminTokenGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
 import {
@@ -161,14 +167,12 @@ import {
   configureSocialChat,
   enforceSocialRateLimit,
   submitPublicChat,
-  readPublicChatFeed,
   queueJobChangeAction,
 } from './social-chat.mjs';
 import {
   configureCharacterQuery,
   catalogEntry,
   queryEquipment,
-  queryEquipmentForCharacters,
   findInventoryEntry,
   inventoryRequestMatches,
 } from './character-query.mjs';
@@ -192,7 +196,6 @@ import {
 import { httpErrorStatus } from './http-error-status.mjs';
 import {
   createRolloutGate,
-  readPersistentAgentRollout,
   readRolloutTelemetry,
   recordRolloutEvent,
 } from './persistent-agent/rollout-gate.mjs';
@@ -225,11 +228,8 @@ import { buildPlayerWorldMapProjection, createPlayerWorldMapAvailability } from 
 import {LOCAL_ADMIN_CLI, localAdminPlayerActor} from './local-admin-player-session.mjs';
 import { ACCESS_EDGE, createAdminAuth, createCloudflareAccessVerifier } from './admin-access-auth.mjs';
 import {
-  SUPPORT_SESSION_CREATED_FROM,
-  SUPPORT_SESSION_MODE,
   classifySupportMutation,
   normalizeSupportActor,
-  normalizeSupportSessionInput,
   supportContextView,
 } from './support-session.mjs';
 import {
@@ -239,7 +239,6 @@ import {
   buildTerminalRoute,
   loadWarpGraph,
   planFarmMapChange,
-  planWebRelocation,
 } from './persistent-agent/map-route.mjs';
 import {
   loadCanonicalStandardFarmGraph,
@@ -293,7 +292,6 @@ import {
   OBSERVATION_POLICY,
   ObservationInterest,
   legacyObservationMode,
-  parseLifeEventFacts,
   publicObservationPolicy,
 } from './web-observation.mjs';
 import {
@@ -307,13 +305,11 @@ import {
 import { StateSseBroker, StateSseRollout, safetyMissLine } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
-  CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
   deploymentIdentity,
 } from './web-experience/production-telemetry.mjs';
 import { createExperienceHealth } from './web-experience/experience-health.mjs';
 import {
-  buildObservatoryReport,
   createPlayerWebObservatory,
 } from './web-experience/player-web-observatory.mjs';
 import {
@@ -327,7 +323,6 @@ import {
 import {
   getRoAssetIndexVersion,
   reloadRoAssetIndexes,
-  getRoAssetPublicSnapshot,
   getItemNames,
   getItemDescriptions,
   getItemIconFiles,
@@ -336,11 +331,6 @@ import {
 } from './ro-asset-resolver.mjs';
 
 const execFileAsync = promisify(execFile);
-import {
-  buildAdminFixtureNavigationRoute,
-  navigationCommandIsPending,
-  parseAdminFixtureNavigationInput,
-} from './persistent-agent/admin-fixture-navigation.mjs';
 const scryptAsync = promisify(scrypt);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Production runtime stays next to the checkout. An isolated test names its own
@@ -441,7 +431,6 @@ const loginClientAttempts = new Map();
 const loginFailures = createLoginFailureGate();
 const sessionCache = new Map();
 const socialRateLimits = new Map();
-const preferenceCache = new Map();
 const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
@@ -449,7 +438,6 @@ const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
 const mapFieldResponseCache = new Map();
-const rankingCache = new Map();
 const webViewerRegistry = new SseViewerRegistry(() => stateSseBroker);
 const domainRevisionTracker = new DomainRevisionTracker();
 const characterProjectionCache = new CharacterProjectionCache();
@@ -474,6 +462,9 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
 });
+// G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
+const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
+stateSseBroker.relay?.onForce(() => weatherForce.resend());
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -482,6 +473,8 @@ const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLiv
 const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
 // G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
 attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
+// G8L-211 W-C-19~22: the gacha window goes to the page that has the gacha open (gacha-push.mjs).
+const gachaPush = attachGachaPush({relay: stateSseBroker.relay, broker: stateSseBroker, live: stateSseBroker.live, snapshots: serviceSnapshots, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -526,7 +519,6 @@ const rankingClassIds = new Set([
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4046, 4047, 4049, 4054, 4055, 4056, 4057, 4058, 4059, 4060, 4061, 4062, 4063, 4064, 4065, 4066, 4067, 4068, 4069, 4070, 4071, 4072, 4073, 4074, 4075, 4076, 4077, 4078, 4079,
   // job-table:end ranking
 ]);
-const rankingCacheDurationMs = 60000;
 const MAX_INVENTORY = 200; // rAthena mmo.hpp; a bag goes past 100 with the items that take no slot
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
@@ -974,7 +966,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
+  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });
@@ -1277,110 +1269,6 @@ function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
     String(error?.message ?? error),
   );
-}
-
-// Farm Statistics PA projection source (Farm Stats PA Migration). A
-// SERVER_AGENT-owned character has no OpenKore worker text log, so the legacy
-// logProjectionSummary() is always empty for it. This reads the authoritative
-// farm session (FARM_SESSION_STARTED / FARM_SESSION_STOPPED, boundary =
-// start_farm -> stop_farm), the authoritative Event Ledger aggregates and the
-// persisted EXP baseline. It never parses a text log, never starts OpenKore and
-// creates no second statistics engine.
-const farmStatsLootItemName = (itemId) => {
-  const name = localizedItemName(Number(itemId));
-  return name || `Item #${Number(itemId) || 0}`;
-};
-
-async function readNativeFarmStats(characterId) {
-  const charId = Number(characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return { available: false };
-  let startRow;
-  let stopRow;
-  let killsRaw;
-  let deathsRaw;
-  let lootRaw;
-  try {
-    startRow = await sql(
-      `SELECT e.event_id,ROUND(UNIX_TIMESTAMP(e.occurred_at)*1000),e.facts,s.status,` +
-        `ROUND(UNIX_TIMESTAMP(s.ended_at)*1000),e.session_id FROM persistent_life_event e ` +
-        `JOIN persistent_life_session s ON s.session_id=e.session_id ` +
-        `WHERE e.char_id=${charId} AND e.event_type='FARM_SESSION_STARTED' ` +
-        `ORDER BY e.event_id DESC LIMIT 1;`,
-    );
-    const start = (startRow ? startRow.split(/\r?\n/) : []).filter(Boolean)[0];
-    if (!start) return { available: false };
-    const startColumns = start.split('\t');
-    const startId = Number(startColumns[0]);
-    if (!Number.isSafeInteger(startId) || startId <= 0) return { available: false };
-    const startedAt = Number(startColumns[1]);
-    const startFacts = parseLifeEventFacts(startColumns[2]);
-    const sessionStatus = startColumns[3] || '';
-    const sessionEndedAt =
-      startColumns[4] && startColumns[4] !== 'NULL' ? Number(startColumns[4]) : null;
-    stopRow = await sql(
-      `SELECT event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),facts FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='FARM_SESSION_STOPPED' AND event_id > ${startId} ` +
-        `ORDER BY event_id ASC LIMIT 1;`,
-    );
-    const stop = (stopRow ? stopRow.split(/\r?\n/) : []).filter(Boolean)[0];
-    let stopId = 0;
-    let stopMs = null;
-    let stopFacts = {};
-    if (stop) {
-      const stopColumns = stop.split('\t');
-      stopId = Number(stopColumns[0]) || 0;
-      stopMs = stopColumns[1] && stopColumns[1] !== 'NULL' ? Number(stopColumns[1]) : null;
-      stopFacts = parseLifeEventFacts(stopColumns[2]);
-    }
-    const upperBound = stopId ? ` AND event_id <= ${stopId}` : '';
-    killsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='MONSTER_KILL' AND event_id >= ${startId}${upperBound};`,
-    );
-    deathsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='PLAYER_DEATH' AND event_id >= ${startId}${upperBound};`,
-    );
-    lootRaw = await sql(
-      `SELECT CAST(JSON_EXTRACT(facts,'$.itemId') AS UNSIGNED),` +
-        `SUM(CAST(JSON_EXTRACT(facts,'$.amount') AS UNSIGNED)) FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='LOOT_ACQUIRED' ` +
-        `AND event_id >= ${startId}${upperBound} GROUP BY 1;`,
-    );
-    const active = sessionStatus === 'ACTIVE' && !stopId;
-    const endedAt = stopMs ?? (sessionStatus === 'ACTIVE' ? null : sessionEndedAt);
-    const items = (lootRaw ? lootRaw.split(/\r?\n/) : [])
-      .filter(Boolean)
-      .map((line) => {
-        const columns = line.split('\t');
-        return {
-          name: farmStatsLootItemName(columns[0]),
-          amount: Number(columns[1]) || 0,
-        };
-      })
-      .filter((item) => item.amount > 0)
-      .sort((left, right) => right.amount - left.amount);
-    return {
-      available: true,
-      active,
-      sessionId: startColumns[5] || null,
-      sessionStatus,
-      startId,
-      stopId: stopId || null,
-      startedAt: Number.isFinite(startedAt) ? startedAt : null,
-      endedAt: Number.isFinite(endedAt) ? endedAt : null,
-      baseExp: Number(startFacts.baseExp ?? 0),
-      jobExp: Number(startFacts.jobExp ?? 0),
-      endBaseExp: Number.isFinite(Number(stopFacts.baseExp)) ? Number(stopFacts.baseExp) : null,
-      endJobExp: Number.isFinite(Number(stopFacts.jobExp)) ? Number(stopFacts.jobExp) : null,
-      kills: Math.max(0, Number(String(killsRaw).trim()) || 0),
-      deaths: Math.max(0, Number(String(deathsRaw).trim()) || 0),
-      items,
-    };
-  } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error)) return { available: false };
-    throw error;
-  }
 }
 
 // --- SERVER_AGENT authoritative read model (P2F) ---------------------------
@@ -1903,12 +1791,13 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+const countedReadLive = (id) => { serviceSnapshots.fellBack('GACHA_PLACE', 'NO_MIRROR'); return jobChangeReaders.readLive(id); }; // PK-N5 2b
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), countedReadLive, (id) => stateSseBroker.live.released(id) ?? null);
 // G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
 function gachaNativeReaders(account) {
   const readers = windowReaders(account?.characterId, 'GACHA');
   const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
-  if (!pushedRow) return jobChangeReaders;
+  if (!pushedRow) { if (readers.snapshot) readers.fellBack?.('NO_GACHA_ROW'); return jobChangeReaders; }
   return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
     readLive: async (charId) => {
       const row = await readers.readLive(charId);
@@ -1991,6 +1880,7 @@ async function readKafraSnapshot(account) {
     const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
     return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
   }
+  if (readers.snapshot) readers.fellBack?.('NO_STORAGE_ROW');
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -4025,227 +3915,10 @@ async function readCharacterMeta(charId) {
 const CHARACTER_ORIGINS = new Set(['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN']);
 const CHARACTER_ROLES = new Set(['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN']);
 
-// ADMIN-only mutation of character_meta. Validated enums only (no free-text
-// interpolation). Writes character_meta + character_meta_audit in one MariaDB
-// session (START TRANSACTION … COMMIT). Never touches the rAthena char table.
-// Operator identity is owned by the outer security boundary, which does not
-// pass an app-level operator id. A fixed sentinel is recorded until the columns
-// are widened (separate migration) to hold a human-readable operator source.
-const SERVER_OPS_OPERATOR_ID = 0;
-async function setCharacterMeta(charId, input) {
-  const id = Number(charId);
-  if (!Number.isFinite(id) || id <= 0) throw new HttpError(400, 'char_id 不合法');
-  const origin = input?.characterOrigin;
-  const role = input?.characterRole;
-  if (origin !== undefined && !CHARACTER_ORIGINS.has(origin))
-    throw new HttpError(400, 'character_origin 不合法');
-  if (role !== undefined && !CHARACTER_ROLES.has(role))
-    throw new HttpError(400, 'character_role 不合法');
-  if (origin === undefined && role === undefined)
-    throw new HttpError(400, '沒有要修改的欄位');
-  const current = await readCharacterMeta(id);
-  const nextOrigin = origin ?? current.characterOrigin;
-  const nextRole = role ?? current.characterRole;
-  const now = Date.now();
-  const by = SERVER_OPS_OPERATOR_ID;
-  const statements = [
-    `INSERT INTO character_meta (char_id,character_origin,character_role,updated_at,updated_by) VALUES (${id},'${nextOrigin}','${nextRole}',${now},${by}) ON DUPLICATE KEY UPDATE character_origin=VALUES(character_origin),character_role=VALUES(character_role),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by);`,
-  ];
-  if (origin !== undefined && origin !== current.characterOrigin) {
-    statements.push(
-      `INSERT INTO character_meta_audit (char_id,field,old_value,new_value,changed_at,changed_by) VALUES (${id},'character_origin','${current.characterOrigin}','${origin}',${now},${by});`,
-    );
-  }
-  if (role !== undefined && role !== current.characterRole) {
-    statements.push(
-      `INSERT INTO character_meta_audit (char_id,field,old_value,new_value,changed_at,changed_by) VALUES (${id},'character_role','${current.characterRole}','${role}',${now},${by});`,
-    );
-  }
-  await sql(`START TRANSACTION;\n${statements.join('\n')}\nCOMMIT;`);
-  return {
-    charId: id,
-    characterOrigin: nextOrigin,
-    characterRole: nextRole,
-    updatedAt: now,
-    updatedBy: by,
-  };
-}
-
-function parseAdminFarmTargetSource(targetRules) {
-  try {
-    const parsed = JSON.parse(String(targetRules ?? ''));
-    const source = String(parsed?.source ?? parsed?.targetSource ?? '').toUpperCase();
-    return ['DEFAULT_POLICY', 'PLAYER_OVERRIDE'].includes(source) ? source : 'UNCLASSIFIED';
-  } catch {
-    return 'UNCLASSIFIED';
-  }
-}
-
-function adminFreshness({ resident, online, liveAgeMs }) {
-  if (!online && !resident) return 'OFFLINE';
-  if (Number.isFinite(liveAgeMs)) {
-    if (liveAgeMs <= LIVE_STATUS_MAX_AGE_MS && resident) return 'LIVE';
-    if (liveAgeMs > LIVE_STATUS_MAX_AGE_MS) return 'STALE';
-  }
-  return 'UNKNOWN';
-}
-
-const adminActivityEventTypes = Object.freeze([
-  'MAP_CHANGED', 'MONSTER_TARGET', 'MONSTER_ATTACK', 'MONSTER_HIT',
-  'MONSTER_KILL', 'LOOT_ACQUIRED', 'PLAYER_DEATH',
-]);
-
-function adminActivityEvent(row) {
-  const columns = String(row).split('\t');
-  return {
-    charId: Number(columns[0]),
-    eventId: Number(columns[1]),
-    occurredAt: Number(columns[2]) || null,
-    eventType: columns[3] || '',
-    map: columns[4] && columns[4] !== 'NULL' ? columns[4] : null,
-    facts: persistentLifeFactsFromHex(columns[5]),
-    source: columns[6] || null,
-  };
-}
-
-function buildAdminActivity(events) {
-  const byChar = new Map();
-  for (const event of events) {
-    if (!Number.isSafeInteger(event.charId)) continue;
-    const current = byChar.get(event.charId) ?? { events: [] };
-    current.events.push(event);
-    byChar.set(event.charId, current);
-  }
-  for (const entry of byChar.values()) {
-    entry.events.sort((left, right) => right.occurredAt - left.occurredAt || right.eventId - left.eventId);
-    const latest = (type) => entry.events.find((event) => event.eventType === type) ?? null;
-    const movement = latest('MAP_CHANGED');
-    const combat = entry.events.find((event) => ['MONSTER_TARGET', 'MONSTER_ATTACK', 'MONSTER_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED'].includes(event.eventType)) ?? null;
-    const toMap = movement?.map ?? movement?.facts?.to ?? null;
-    entry.lastMovement = movement ? {
-      at: movement.occurredAt,
-      type: movement.eventType,
-      fromMap: movement.facts?.from ?? null,
-      fromX: movement.facts?.fromX ?? null,
-      fromY: movement.facts?.fromY ?? null,
-      toMap,
-      toX: movement.facts?.toX ?? null,
-      toY: movement.facts?.toY ?? null,
-      source: movement.source,
-      gap: movement.facts?.fromX === undefined,
-    } : null;
-    entry.lastCombat = combat ? {
-      at: combat.occurredAt,
-      eventType: combat.eventType,
-      targetId: combat.facts?.entityId ?? combat.facts?.targetId ?? null,
-      targetMobId: combat.facts?.mobId ?? null,
-      targetName: Number.isSafeInteger(Number(combat.facts?.mobId)) && Number(combat.facts?.mobId) > 0
-        ? resolveMonsterDisplayName({ mobId: Number(combat.facts.mobId) }) ?? null
-        : null,
-      damage: combat.facts?.damage ?? null,
-      map: combat.map ?? combat.facts?.map ?? null,
-      x: combat.facts?.x ?? null,
-      y: combat.facts?.y ?? null,
-      source: combat.source,
-    } : null;
-    entry.lastAttack = latest('MONSTER_ATTACK');
-    entry.lastHit = latest('MONSTER_HIT');
-    entry.lastKill = latest('MONSTER_KILL');
-    entry.lastLoot = latest('LOOT_ACQUIRED');
-    entry.lastDeath = latest('PLAYER_DEATH');
-    entry.lastRecovery = null;
-  }
-  return byChar;
-}
-
-async function readAdminCharacterActivity(charIds) {
-  const ids = [...new Set(charIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
-  if (!ids.length) return { available: true, byChar: new Map() };
-  try {
-    const types = adminActivityEventTypes.map((type) => `'${type}'`).join(',');
-    const output = await sql(
-      `SELECT char_id,event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),event_type,COALESCE(map,''),HEX(COALESCE(facts,'')),source FROM persistent_life_event WHERE char_id IN (${ids.join(',')}) AND event_type IN (${types}) ORDER BY occurred_at DESC,event_id DESC LIMIT ${Math.max(100, ids.length * 16)};`,
-    );
-    const events = (output ? output.split(/\r?\n/) : []).filter(Boolean).map(adminActivityEvent);
-    return { available: true, byChar: buildAdminActivity(events) };
-  } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error)) return { available: false, byChar: new Map() };
-    throw error;
-  }
-}
-
-// ADMIN character roster for the Server Ops surface. Read-only; joins the
-// existing char table with PA state/live projections and the factual Event Ledger.
-async function listAdminCharacters(limit = 200) {
-  const out = await sql(
-    `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(c.last_map,''),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),c.online,c.hp,c.max_hp,c.sp,c.max_sp,c.zeny,c.last_x,c.last_y,COALESCE(c.save_map,''),COALESCE(c.save_x,0),COALESCE(c.save_y,0),'',COALESCE(st.control_owner,''),COALESCE(st.ownership_state,''),COALESCE(st.runtime_state,''),COALESCE(st.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),NULL,NULL,COALESCE(st.target_map,''),COALESCE(st.target_rules,''),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
-  );
-  if (!out) return [];
-  const rows = String(out)
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => {
-      const r = line.split('\t');
-      // PK-N5 1a: saved values from `char`/state; a character this server receives pushes for (someone views it) shows the
-      // pushed values instead. Without a push the resident flag is char.online and the age is unknown (never a live-table read).
-      const pushed = mirrorLiveRow(stateSseBroker, Number(r[0]), 0);
-      if (pushed) Object.assign(r, { 7: pushed.map ?? r[7], 11: pushed.resident ? '1' : '0', 12: pushed.hp, 13: pushed.maxHp,
-        14: pushed.sp, 15: pushed.maxSp, 16: pushed.zeny, 17: pushed.x, 18: pushed.y, 22: pushed.runtimePhase,
-        23: pushed.controlOwner ?? r[23], 24: pushed.ownershipState ?? r[24], 26: pushed.agentMode ?? r[26], 30: '0' });
-      const liveAge = r[30] && r[30] !== 'NULL' ? Number(r[30]) : null;
-      const resident = r[11] === '1';
-      const online = r[8] === '1';
-      const classId = Number(r[4]);
-      return {
-        charId: Number(r[0]),
-        accountId: Number(r[1]),
-        accountName: r[2] || '',
-        name: r[3],
-        classId,
-        jobName: resolveJobName(classId),
-        jobMappingSource: JOB_MAPPING_SOURCE,
-        baseLevel: Number(r[5]),
-        jobLevel: Number(r[6]),
-        map: r[7],
-        online,
-        characterOrigin: r[9] || 'UNKNOWN',
-        characterRole: r[10] || 'UNKNOWN',
-        resident,
-        hp: Number(r[12]),
-        maxHp: Number(r[13]),
-        sp: Number(r[14]),
-        maxSp: Number(r[15]),
-        zeny: Number(r[16]),
-        x: Number(r[17]),
-        y: Number(r[18]),
-        saveMap: r[19] || '',
-        saveX: Number(r[20]),
-        saveY: Number(r[21]),
-        runtimePhase: r[22] || '',
-        controlOwner: r[23] || '',
-        ownershipState: r[24] || '',
-        runtimeState: r[25] || '',
-        agentMode: r[26] || '',
-        taskType: r[27] || '',
-        taskPhase: r[28] || '',
-        lastErrorCode: r[29] || '',
-        liveAgeMs: Number.isFinite(liveAge) ? liveAge : null,
-        updatedAt: Number(r[31]) || null,
-        farmTarget: r[32] || '',
-        farmTargetSource: parseAdminFarmTargetSource(r[33]),
-        lastWebActivityAt: Number(r[34]) || 0,
-        lastWebLoginAt: Number(r[35]) || 0,
-        freshness: adminFreshness({ resident, online, liveAgeMs: liveAge }),
-      };
-    });
-  const activity = await readAdminCharacterActivity(rows.map((row) => row.charId));
-  return rows.map((row) => ({
-    ...row,
-    activitySourceStatus: activity.available ? 'AVAILABLE' : 'UNAVAILABLE',
-    lastRecovery: null,
-    ...((activity.byChar.get(row.charId) ?? {})),
-  }));
-}
+const { setCharacterMeta, listAdminCharacters } = createAdminRoster({
+  CHARACTER_ORIGINS, CHARACTER_ROLES, HttpError, persistentLifeEventSchemaUnavailable, persistentLifeFactsFromHex,
+  readCharacterMeta, sql, stateSseBroker,
+});
 
 // --- ADMIN character agent controls (啟動角色自主 / 啟動掛機) ---------------
 // Reuses the existing SERVER_AGENT claim_agent activation and start_farm
@@ -4527,7 +4200,7 @@ async function queryCharacter(accountId, charId = null) {
     maxSp: n(20),
     statusPoint: n(21),
     skillPoint: n(22),
-    map: row[23],
+    map: sceneOf(row[23]),
     x: n(24),
     y: n(25),
     online: row[26] === '1',
@@ -4540,62 +4213,9 @@ async function queryCharacter(accountId, charId = null) {
   };
 }
 
-async function queryClassRanking(classId) {
-  const normalizedClassId = Number(classId);
-  if (!rankingClassIds.has(normalizedClassId))
-    throw new HttpError(400, '尚未開放此職業排行榜');
-  const now = Date.now();
-  const cached = rankingCache.get(normalizedClassId);
-  if (cached && now - cached.generatedAt < rankingCacheDurationMs)
-    return cached;
-  const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.base_level,c.job_level,c.sex,c.hair,c.hair_color,c.clothes_color,c.body,
-      c.weapon,c.shield,c.head_top,c.head_mid,c.head_bottom,c.robe
-    FROM \`char\` c
-    JOIN login l ON l.account_id=c.account_id
-    JOIN web_accounts w ON w.account_id=c.account_id
-    LEFT JOIN web_account_flags f ON f.account_id=c.account_id
-    WHERE c.class=${normalizedClassId}
-      AND c.delete_date=0
-      AND l.state=0
-      AND l.group_id=0
-      AND COALESCE(f.is_test,0)=0
-    ORDER BY c.base_level DESC,c.job_level DESC,c.base_exp DESC,c.job_exp DESC,c.char_id ASC
-    LIMIT 100;`,
-  );
-  const rows = output ? output.split(/\r?\n/) : [];
-  const equipmentByCharacter = await queryEquipmentForCharacters(
-    rows.map((line) => Number(line.split('\t')[0])),
-  );
-  const entries = rows.length
-    ? rows.map((line, index) => {
-        const row = line.split('\t');
-        const charId = Number(row[0]);
-        return {
-          rank: index + 1,
-          name: row[1],
-          classId: Number(row[2]),
-          baseLevel: Number(row[3]),
-          jobLevel: Number(row[4]),
-          appearance: {
-            sex: row[5] === 'F' ? 'F' : 'M',
-            hair: Number(row[6] ?? 1),
-            hairColor: Number(row[7] ?? 0),
-            clothesColor: Number(row[8] ?? 0),
-            body: Number(row[9] ?? 0),
-            look: charLookFromColumns({job: Number(row[2]), hair: Number(row[6] ?? 1), weapon: Number(row[10] ?? 0),
-              shield: Number(row[11] ?? 0), headTop: Number(row[12] ?? 0), headMid: Number(row[13] ?? 0),
-              headBottom: Number(row[14] ?? 0), hairColor: Number(row[7] ?? 0), clothesColor: Number(row[8] ?? 0),
-              robe: Number(row[15] ?? 0), sex: row[5], body: Number(row[9] ?? 0)}),
-          },
-          equipment: equipmentByCharacter.get(charId) ?? [],
-        };
-      })
-    : [];
-  const result = { classId: normalizedClassId, generatedAt: now, entries };
-  rankingCache.set(normalizedClassId, result);
-  return result;
-}
+const { queryClassRanking, readNativeFarmStats } = createPlayerStatsRead({
+  HttpError, charLookFromColumns, localizedItemName, persistentLifeEventSchemaUnavailable, rankingClassIds, sql,
+});
 
 configureCharacterQuery({ localizedItemName, sql, equipmentRestriction });
 // G8L-211 P-INVHYDRATE: catalog facts of one item id (not job dependent), the one rule for /api/state rows
@@ -5506,189 +5126,9 @@ async function setAutomationIntent(accountId, desired) {
     `INSERT INTO web_automation (account_id,desired_running,updated_at) VALUES (${Number(accountId)},${desired ? 1 : 0},${Date.now()}) ON DUPLICATE KEY UPDATE desired_running=VALUES(desired_running),updated_at=VALUES(updated_at);`,
   );
 }
-const defaultPreferences = Object.freeze({
-  musicEnabled: true,
-  soundEnabled: true,
-  musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5; an account with a stored row keeps its own
-  soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5
-  masterVolume: 100,
-  damageFloatsEnabled: true,
-  damageFloatSize: 14,
-  damageFloatScale: 500,
-  damageFloatOpacity: 100,
-  damageFloatWeight: 800,
-  damageFloatFont: 'classic',
-  damageFloatPositionX: 72,
-  damageFloatPositionY: 72,
-  damageFloatArc: 100,
-  petCompanionEnabled: true,
-  petCompanionSpecies: 'bulbasaur',
-  petCompanionSize: 72,
-  petActivityLevel: 'normal',
-  petIdleSleepEnabled: true,
-  petReduceActivityInLog: true,
-  showPetInProfile: false,
-  showPetInRanking: false,
+const { queryPreferences, savePreferences } = createPlayerPreferences({
+  sql,
 });
-const preferenceVolume = (value, fallback) =>
-  Number.isFinite(Number(value))
-    ? Math.max(0, Math.min(100, Math.round(Number(value))))
-    : fallback;
-const preferenceDamageSize = (value, fallback) =>
-  Number.isFinite(Number(value))
-    ? Math.max(10, Math.min(28, Math.round(Number(value))))
-    : fallback;
-const preferenceRange = (value, fallback, minimum, maximum) =>
-  Number.isFinite(Number(value))
-    ? Math.max(minimum, Math.min(maximum, Math.round(Number(value))))
-    : fallback;
-const damageFloatFonts = new Set([
-  'classic',
-  'traditional',
-  'arial',
-  'consolas',
-  'system',
-]);
-const petActivityLevels = new Set(['quiet', 'normal', 'lively']);
-const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight', 'tamadora']);
-async function queryPreferences(accountId) {
-  const cached = preferenceCache.get(Number(accountId));
-  if (cached && Date.now() - cached.at < 60000) return { ...cached.value };
-  const output = await sql(
-    `SELECT music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume FROM web_preferences WHERE account_id=${Number(accountId)} LIMIT 1;`,
-  );
-  if (!output) {
-    const value = { ...defaultPreferences };
-    preferenceCache.set(Number(accountId), { at: Date.now(), value });
-    return value;
-  }
-  const row = output.split('\t');
-  const value = {
-    musicEnabled: row[0] === '1',
-    soundEnabled: row[1] === '1',
-    musicVolume: Number(row[2]),
-    soundVolume: Number(row[3]),
-    damageFloatsEnabled: row[4] === '1',
-    damageFloatSize: Number(row[5]),
-    damageFloatScale: Number(row[6]),
-    damageFloatOpacity: Number(row[7]),
-    damageFloatWeight: Number(row[8]),
-    damageFloatFont: damageFloatFonts.has(row[9]) ? row[9] : 'classic',
-    damageFloatPositionX: Number(row[10]),
-    damageFloatPositionY: Number(row[11]),
-    damageFloatArc: Number(row[12]),
-    petCompanionEnabled: row[13] === '1',
-    petCompanionSpecies: petCompanionSpecies.has(row[14]) ? row[14] : 'bulbasaur',
-    petCompanionSize: preferenceRange(row[15], 72, 48, 1200),
-    petActivityLevel: petActivityLevels.has(row[16]) ? row[16] : 'normal',
-    petIdleSleepEnabled: row[17] === '1',
-    petReduceActivityInLog: row[18] === '1',
-    showPetInProfile: row[19] === '1',
-    showPetInRanking: row[20] === '1',
-    masterVolume: preferenceVolume(row[21], 100),
-  };
-  preferenceCache.set(Number(accountId), { at: Date.now(), value });
-  return { ...value };
-}
-async function savePreferences(accountId, input) {
-  const current = await queryPreferences(accountId),
-    next = {
-      musicEnabled:
-        typeof input.musicEnabled === 'boolean'
-          ? input.musicEnabled
-          : current.musicEnabled,
-      soundEnabled:
-        typeof input.soundEnabled === 'boolean'
-          ? input.soundEnabled
-          : current.soundEnabled,
-      musicVolume: preferenceVolume(input.musicVolume, current.musicVolume),
-      soundVolume: preferenceVolume(input.soundVolume, current.soundVolume),
-      masterVolume: preferenceVolume(input.masterVolume, current.masterVolume),
-      damageFloatsEnabled:
-        typeof input.damageFloatsEnabled === 'boolean'
-          ? input.damageFloatsEnabled
-          : current.damageFloatsEnabled,
-      damageFloatSize: preferenceDamageSize(
-        input.damageFloatSize,
-        current.damageFloatSize,
-      ),
-      damageFloatScale: preferenceRange(
-        input.damageFloatScale,
-        current.damageFloatScale,
-        10,
-        1000,
-      ),
-      damageFloatOpacity: preferenceRange(
-        input.damageFloatOpacity,
-        current.damageFloatOpacity,
-        10,
-        100,
-      ),
-      damageFloatWeight: [400, 500, 600, 700, 800, 900].includes(
-        Number(input.damageFloatWeight),
-      )
-        ? Number(input.damageFloatWeight)
-        : current.damageFloatWeight,
-      damageFloatFont: damageFloatFonts.has(String(input.damageFloatFont))
-        ? String(input.damageFloatFont)
-        : current.damageFloatFont,
-      damageFloatPositionX: preferenceRange(
-        input.damageFloatPositionX,
-        current.damageFloatPositionX,
-        0,
-        100,
-      ),
-      damageFloatPositionY: preferenceRange(
-        input.damageFloatPositionY,
-        current.damageFloatPositionY,
-        0,
-        100,
-      ),
-      damageFloatArc: preferenceRange(
-        input.damageFloatArc,
-        current.damageFloatArc,
-        0,
-        200,
-      ),
-      petCompanionEnabled:
-        typeof input.petCompanionEnabled === 'boolean'
-          ? input.petCompanionEnabled
-          : current.petCompanionEnabled,
-      petCompanionSpecies: petCompanionSpecies.has(String(input.petCompanionSpecies))
-        ? String(input.petCompanionSpecies)
-        : current.petCompanionSpecies,
-      petCompanionSize: preferenceRange(
-        input.petCompanionSize,
-        current.petCompanionSize,
-        48,
-        1200,
-      ),
-      petActivityLevel: petActivityLevels.has(String(input.petActivityLevel))
-        ? String(input.petActivityLevel)
-        : current.petActivityLevel,
-      petIdleSleepEnabled:
-        typeof input.petIdleSleepEnabled === 'boolean'
-          ? input.petIdleSleepEnabled
-          : current.petIdleSleepEnabled,
-      petReduceActivityInLog:
-        typeof input.petReduceActivityInLog === 'boolean'
-          ? input.petReduceActivityInLog
-          : current.petReduceActivityInLog,
-      showPetInProfile:
-        typeof input.showPetInProfile === 'boolean'
-          ? input.showPetInProfile
-          : current.showPetInProfile,
-      showPetInRanking:
-        typeof input.showPetInRanking === 'boolean'
-          ? input.showPetInRanking
-          : current.showPetInRanking,
-    };
-  await sql(
-    `INSERT INTO web_preferences (account_id,music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume,updated_at) VALUES (${Number(accountId)},${next.musicEnabled ? 1 : 0},${next.soundEnabled ? 1 : 0},${next.musicVolume},${next.soundVolume},${next.damageFloatsEnabled ? 1 : 0},${next.damageFloatSize},${next.damageFloatScale},${next.damageFloatOpacity},${next.damageFloatWeight},'${next.damageFloatFont}',${next.damageFloatPositionX},${next.damageFloatPositionY},${next.damageFloatArc},${next.petCompanionEnabled ? 1 : 0},'${next.petCompanionSpecies}',${next.petCompanionSize},'${next.petActivityLevel}',${next.petIdleSleepEnabled ? 1 : 0},${next.petReduceActivityInLog ? 1 : 0},${next.showPetInProfile ? 1 : 0},${next.showPetInRanking ? 1 : 0},${next.masterVolume},${Date.now()}) ON DUPLICATE KEY UPDATE music_enabled=VALUES(music_enabled),sound_enabled=VALUES(sound_enabled),music_volume=VALUES(music_volume),sound_volume=VALUES(sound_volume),damage_floats_enabled=VALUES(damage_floats_enabled),damage_float_size=VALUES(damage_float_size),damage_float_scale=VALUES(damage_float_scale),damage_float_opacity=VALUES(damage_float_opacity),damage_float_weight=VALUES(damage_float_weight),damage_float_font=VALUES(damage_float_font),damage_float_position_x=VALUES(damage_float_position_x),damage_float_position_y=VALUES(damage_float_position_y),damage_float_arc=VALUES(damage_float_arc),pet_companion_enabled=VALUES(pet_companion_enabled),pet_companion_species=VALUES(pet_companion_species),pet_companion_size=VALUES(pet_companion_size),pet_activity_level=VALUES(pet_activity_level),pet_idle_sleep_enabled=VALUES(pet_idle_sleep_enabled),pet_reduce_activity_in_log=VALUES(pet_reduce_activity_in_log),show_pet_in_profile=VALUES(show_pet_in_profile),show_pet_in_ranking=VALUES(show_pet_in_ranking),master_volume=VALUES(master_volume),updated_at=VALUES(updated_at);`,
-  );
-  preferenceCache.set(Number(accountId), { at: Date.now(), value: next });
-  return next;
-}
 
 function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));
@@ -5901,85 +5341,6 @@ function sessionCookie(token, request, maxAgeSeconds = 604800) {
   return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${boundedMaxAge}${secure ? '; Secure' : ''}`;
 }
 
-// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER: the Admin surface may submit a
-// bounded fixture movement intent for an already-authorized test character.
-// The route is resolved here and delivered through the existing ownership
-// command contract. No player session, projection write, Social dispatch or
-// second navigation executor is introduced.
-async function runAdminFixtureNavigation(charId, input) {
-  const id = Number(charId);
-  const identity = await readAdminCharacterIdentity(id);
-  const parsed = parseAdminFixtureNavigationInput(input);
-  if (!parsed.ok) throw new HttpError(422, parsed.reason);
-  if (!mapRoutingIndex.maps?.[parsed.targetMap])
-    throw new HttpError(409, 'target_map_unresolved');
-
-  const rollout = await readPersistentAgentRollout(
-    sql,
-    identity.accountId,
-    id,
-  );
-  if (!rollout.allowed) throw new HttpError(403, rollout.reason);
-
-  const snapshot = await readAdminAgentSnapshot(id);
-  const stateRow = snapshot.stateRow;
-  const live = snapshot.live;
-  if (
-    !stateRow ||
-    stateRow.controlOwner !== SERVER_AGENT_OWNER ||
-    stateRow.ownershipState !== SERVER_AGENT_OWNER ||
-    !stateRow.agentEnabled
-  )
-    throw new HttpError(409, 'agent_not_owner');
-  if (!live?.resident || !live.fresh || !live.map)
-    throw new HttpError(409, 'agent_position_unavailable');
-
-  const latestNavigation = await readLatestNoviceCommand(id, 'start_navigation');
-  if (navigationCommandIsPending(latestNavigation?.status))
-    throw new HttpError(409, 'navigation_already_pending');
-
-  const plan = live.map === parsed.targetMap
-    ? { route: null, reason: 'already_at_destination' }
-    : planWebRelocation(
-      await serverAgentWarpGraph(),
-      live.map,
-      parsed.targetMap,
-    );
-  const route = buildAdminFixtureNavigationRoute({
-    currentMap: live.map,
-    targetMap: parsed.targetMap,
-    targetX: parsed.targetX,
-    targetY: parsed.targetY,
-    resolvedRoute: plan.route,
-  });
-  if (!route) throw new HttpError(409, 'route_failed');
-
-  const account = { accountId: identity.accountId, characterId: id };
-  const command = await queueOwnershipCommand(
-    account,
-    id,
-    { action: 'start_navigation', expectedRevision: Number(stateRow.revision) },
-    { route },
-  );
-  await recordRolloutEvent(sql, {
-    accountId: identity.accountId,
-    charId: id,
-    eventType: 'ADMIN_FIXTURE_NAVIGATION_QUEUED',
-    commandId: command.commandId,
-  }).catch(() => {});
-  return {
-    ok: true,
-    charId: id,
-    executor: SERVER_AGENT_OWNER,
-    target: {
-      map: parsed.targetMap,
-      x: parsed.targetX,
-      y: parsed.targetY,
-    },
-    command,
-  };
-}
-
 async function readCharacterBaseLevel(account) {
   const output = await sql(
     `SELECT base_level FROM \`char\` WHERE char_id=${Number(account.characterId)} AND account_id=${Number(account.accountId)} LIMIT 1;`,
@@ -6034,63 +5395,6 @@ async function ensureDefaultGrindTarget(account, existingTarget) {
   return committed.written ? target : normalizeGrindTarget(committed.raw);
 }
 
-async function handleAdminFixtureNavigationRequest(url, request, response) {
-  const match = url.pathname.match(
-    /^\/api\/admin\/characters\/(\d{1,10})\/agent\/fixture-navigation$/,
-  );
-  if (!match) return false;
-  const requestedCharId = Number(match[1]);
-  // Admin identity is enforced by the /api/admin entry gate (local token or Access JWT).
-  if (request.method !== 'POST') {
-    json(response, 405, { error: 'method_not_allowed' });
-    return true;
-  }
-  if (adminAgentOperationLocks.has(requestedCharId)) {
-    json(response, 409, {
-      ok: false,
-      charId: requestedCharId,
-      action: 'fixture_navigation',
-      phase: 'failed',
-      error: 'operation_in_progress',
-      blocker: 'operation_in_progress',
-    });
-    return true;
-  }
-  adminAgentOperationLocks.set(requestedCharId, 'fixture_navigation');
-  try {
-    const result = await runAdminFixtureNavigation(
-      requestedCharId,
-      await requestBody(request),
-    );
-    json(response, 202, result);
-  } catch (error) {
-    if (error?.databaseWriteNotStarted === true) throw error;
-    const blocker =
-      error instanceof HttpError ? error.message : 'fixture_navigation_failed';
-    await recordRolloutEvent(sql, {
-      accountId: 0,
-      charId: requestedCharId,
-      eventType: 'ADMIN_FIXTURE_NAVIGATION_REJECTED',
-      errorCode: blocker,
-    }).catch(() => {});
-    console.error(
-      `Admin fixture navigation failed char=${requestedCharId}:`,
-      error,
-    );
-    json(response, error instanceof HttpError ? error.statusCode : 500, {
-      ok: false,
-      charId: requestedCharId,
-      action: 'fixture_navigation',
-      phase: 'failed',
-      error: blocker,
-      blocker,
-    });
-  } finally {
-    adminAgentOperationLocks.delete(requestedCharId);
-  }
-  return true;
-}
-
 // The edge branch takes the verified Access identity, never the Host header.
 const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest,
   isAdminSurfaceHost: accessVerifiedRequest });
@@ -6101,124 +5405,11 @@ const handleCrSupplyConfigTest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   readCommand: (account, id) => readOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
   resolveAdminContext: adminTestFixtureTransportContext, requestBody, json }));
 
-async function grantNativeTestFixtureCommand(normalized) {
-  // One short-lived command grant satisfies Native's existing session check.
-  // It is never a Browser credential or a Player Web session.
-  await sql(`CREATE TABLE IF NOT EXISTS web_admin_sessions (
-    session_hash CHAR(64) NOT NULL PRIMARY KEY,
-    session_id CHAR(36) NOT NULL UNIQUE,
-    actor_admin_id VARCHAR(128) NOT NULL,
-    auth_method VARCHAR(48) NOT NULL,
-    created_from VARCHAR(64) NOT NULL,
-    created_at BIGINT UNSIGNED NOT NULL,
-    expires_at BIGINT UNSIGNED NOT NULL,
-    revoked_at BIGINT UNSIGNED NULL,
-    INDEX admin_session_actor_idx (actor_admin_id),
-    INDEX admin_session_expiry_idx (expires_at)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-  const createdAt = Date.now();
-  const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
-  const createdFrom = ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1',
-    'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1', 'M1_REFINE_SETUP_V1',
-    'M1_REFINE_CLEANUP_V1'].includes(normalized.createdFrom)
-    ? normalized.createdFrom : 'TEST_FIXTURE_COMMAND';
-  await sql(`INSERT INTO web_admin_sessions
-    (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
-    VALUES ('${sessionHash}','${escapeSql(normalized.adminSessionId)}',
-    '${escapeSql(normalized.adminActorId)}','${escapeSql(normalized.adminAuthMethod)}',
-    '${createdFrom}',${createdAt},${createdAt + 300000},NULL);`);
-}
-
-async function handleAdminTestFixtureCommand(url, request, response) {
-  const isSubmit = url.pathname === '/api/admin/test-fixture/command';
-  const resultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/command\/([0-9a-f-]{36})$/i);
-  const isM1Submit = url.pathname === '/api/admin/test-fixture/m1-acceptance';
-  const m1ResultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/m1-acceptance\/([0-9a-f-]{36})$/i);
-  if (!isSubmit && !resultMatch && !isM1Submit && !m1ResultMatch) return false;
-  const adminContext = adminTestFixtureTransportContext(request);
-  if (!adminContext || ((isM1Submit || m1ResultMatch) && adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')) {
-    json(response, 403, { error: 'admin_auth_required' });
-    return true;
-  }
-  if (((isSubmit || isM1Submit) && request.method !== 'POST') ||
-      ((resultMatch || m1ResultMatch) && request.method !== 'GET')) {
-    json(response, 405, { error: 'method_not_allowed' });
-    return true;
-  }
-  if (!fixtureTransportEnabled((isM1Submit || m1ResultMatch) ? 'M1_ACCEPTANCE' : 'GENERIC')) {
-    json(response, 503, { error: 'fixture_transport_disabled' });
-    return true;
-  }
-  try {
-    const registry = JSON.parse(await readFile(
-      runtimeDocUrl('testFixtures'), 'utf8'));
-    const transport = (isM1Submit || m1ResultMatch
-      ? createM1AcceptanceFixtureTransport : createTestFixtureCommandTransport)({
-      sql, escapeSql, registry,
-      audit: (event) => recordRolloutEvent(sql, event),
-      nativeGrant: grantNativeTestFixtureCommand,
-      wake: notifyPersistentAgentCommand,
-    });
-    const result = (isSubmit || isM1Submit)
-      ? await transport.submit(await requestBody(request),
-        { ...adminContext, sessionId: randomUUID() })
-      : m1ResultMatch
-        ? await transport.result(m1ResultMatch[1], adminContext)
-        : await transport.result(resultMatch[1], url.searchParams.get('fixtureRole'), adminContext);
-    json(response, result.status, result.body);
-  } catch {
-    console.error('Admin test fixture command unavailable.');
-    json(response, 503, { error: 'fixture_command_unavailable' });
-  }
-  return true;
-}
-
-async function createSupportSession(request, body, createdFrom = SUPPORT_SESSION_CREATED_FROM) {
-  const local = createdFrom === LOCAL_ADMIN_CLI;
-  const actorAdminId = local
-    ? localAdminPlayerActor(request, normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID),
-      process.env.RO_LOCAL_ADMIN_TOKEN, clientAddress(request))
-    : adminActorFromRequest(request);
-  if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
-  const normalized = normalizeSupportSessionInput(local ? {...body, mode: SUPPORT_SESSION_MODE.PLAYER_ACTIONS} : body);
-  if (!normalized.ok) throw new HttpError(422, normalized.error);
-  const charOutput = await sql(`SELECT c.char_id,c.account_id,l.userid,c.name
-    FROM \`char\` c JOIN login l ON l.account_id=c.account_id
-    WHERE c.char_id=${normalized.effectiveCharId} LIMIT 1;`);
-  if (!charOutput) throw new HttpError(404, 'character_not_found');
-  const [charId, accountId, username, characterName] = charOutput.split('\t');
-  if (body.effectiveAccountId != null && Number(body.effectiveAccountId) !== Number(accountId))
-    throw new HttpError(403, 'support_effective_account_mismatch');
-  const supportSessionId = randomUUID();
-  const token = randomBytes(32).toString('hex');
-  const now = normalized.createdAt;
-  await sql(`DELETE FROM web_sessions WHERE expires_at<=${now};
-    INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at,support_session_id,actor_admin_id,effective_char_id,support_reason,support_mode,created_from,support_revoked_at)
-    VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${createdFrom}',NULL);`);
-  const context = {
-    supportSessionId, actorAdminId, accountId: Number(accountId), characterId: Number(charId),
-    reason: normalized.reason, mode: normalized.mode, createdFrom,
-    createdAt: now, expiresAt: normalized.expiresAt,
-  };
-  await recordSupportSessionEvent({
-    ...context,
-    effectiveAccountId: Number(accountId),
-    effectiveCharId: Number(charId),
-    eventType: 'SUPPORT_SESSION_CREATED',
-    traceId: request.headers['x-scenario-trace-id'] ?? null,
-    occurredAt: now,
-  });
-  return {
-    supportSession: {
-      ...supportContextView(context),
-      effectiveAccountId: Number(accountId),
-      effectiveCharId: Number(charId),
-      effectiveUsername: username,
-      effectiveCharacterName: characterName,
-    },
-    token,
-  };
-}
+const { handleAdminFixtureNavigationRequest, handleAdminTestFixtureCommand, createSupportSession } = createAdminFixtureRoutes({
+  HttpError, adminActorFromRequest, adminAgentOperationLocks, adminTestFixtureTransportContext, escapeSql, json,
+  mapRoutingIndex, notifyPersistentAgentCommand, queueOwnershipCommand, readAdminAgentSnapshot,
+  readAdminCharacterIdentity, readLatestNoviceCommand, requestBody, serverAgentWarpGraph, sql,
+});
 
 async function listSupportSessions(request) {
   if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
@@ -6377,6 +5568,14 @@ async function readStateSseFingerprints(charIds) {
   }
   return fingerprints;
 }
+
+const dashboardReadRoutes = createDashboardReadRoutes({
+  characterProjectionCache, combatSseBroker, databaseMetrics, databasePool, databaseWriteAdmission, decodeHexText,
+  domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
+  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
+  productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
+  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+});
 
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
@@ -6556,19 +5755,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/health')
       return json(response, 200, { ok: (await publicWorldHealth()).online });
     if (url.pathname === '/api/ro-assets' && request.method === 'GET') {
-      const assets = getRoAssetPublicSnapshot();
-      if (request.headers['if-none-match'] === `"${assets.version}"`) {
-        response.writeHead(304, {
-          etag: `"${assets.version}"`,
-          'cache-control': 'private, max-age=60, must-revalidate',
-          ...securityHeaders,
-        });
-        return response.end();
-      }
-      return json(response, 200, assets, {
-        etag: `"${assets.version}"`,
-        'cache-control': 'private, max-age=60, must-revalidate',
-      });
+      return await dashboardReadRoutes.serveRoAssets(request, response);
     }
     // G8L-211 U6: item names by ID on demand (Legacy DBManager.js:2895-2900 looks one ID up; the table is not shipped whole).
     if (url.pathname === '/api/ro-item-names' && request.method === 'GET') {
@@ -6602,7 +5789,7 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse);
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh();
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
@@ -6610,125 +5797,32 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
-      if (!loopbackRequest(request))
-        return json(response, 404, { error: 'not_found' });
-      return json(response, 200, {
-        services: await serviceHealth(),
-        commandWakeEnabled: notifyPersistentAgentCommand.enabled,
-        runtime: {
-          pid: process.pid,
-          uptimeSeconds: process.uptime(),
-          memory: process.memoryUsage(),
-          cpuUsage: process.cpuUsage(),
-          eventLoopLag: eventLoopLagSummary({ reset: true }),
-          gc: {
-            count: gcMetrics.count,
-            durationMs: gcMetrics.durationMs,
-          },
-          requests: requestMetricsSummary(),
-          database: {
-            total: databaseMetrics.total,
-            errors: databaseMetrics.errors,
-            writeAdmission: databaseWriteAdmission.stats(),
-            moveDirect: moveDirect.stats(),
-            ...summarizeRate(databaseMetrics.rates),
-            p50Ms: percentile(databaseMetrics.latencies, 0.5),
-            p95Ms: percentile(databaseMetrics.latencies, 0.95),
-            p99Ms: percentile(databaseMetrics.latencies, 0.99),
-            pool: databasePool.config,
-            webActivityWrites: webActivityWriter.stats(),
-          },
-          metricsStartedAt: productionMetricsStartedAt,
-        },
-        monitoring: {
-          workerRecovery: {
-            intervalMs: 30_000,
-            signal: 'state.json + pid',
-          },
-          logProjection: {
-            bytesRead: 0,
-            fullScans: 0,
-            incrementalReads: 0,
-            cachedWorkers: 0,
-            lineLimit: logProjectionLineLimit,
-          },
-          webPresence: webPresenceSummary(),
-          projectionCache: characterProjectionCache.summary(),
-          combatSse: combatSseBroker.summary(),
-          observationPolicy: publicObservationPolicy(),
-
-          webExperienceTelemetry: {
-            ...webExperienceTelemetry.status(),
-            actions: WEB_EXPERIENCE_CANARY_ACTIONS,
-          },
-          webExperienceRum: webExperienceHealth.status(),
-        },
-      });
+      return await dashboardReadRoutes.serveInternalHealth(request, response);
     }
 
     if (url.pathname === '/api/admin/web-experience/summary') {
-      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '1h';
-      return json(response, 200, {
-        ...(await webExperienceTelemetry.snapshot({ window })),
-        telemetryStatus: webExperienceTelemetry.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceSummary(url, response);
     }
     if (url.pathname === '/api/admin/web-experience/observatory') {
-      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
-        return json(response, 404, { error: 'not_found' });
-      const snapshot = playerWebObservatory.snapshot({ windowMs: 15 * 60_000 });
-      const activeSessions = webPresenceSummary().viewers;
-      const production = process.env.WEB_DEPLOYMENT_GIT_SHA ?? process.env.GIT_SHA ?? 'CURRENT';
-      return json(response, 200, {
-        ...snapshot,
-        activeSessions,
-        production,
-        report: buildObservatoryReport(snapshot, {
-          production,
-          activeSessions,
-        }),
-      }, { 'cache-control': 'private, no-store' });
+      return await dashboardReadRoutes.serveWebExperienceObservatory(request, response);
     }
     const webExperienceActionMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceActionMatch) {
-      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '1h';
-      return json(response, 200, {
-        ...(await webExperienceTelemetry.actionDetail(
-          webExperienceActionMatch[1],
-          { window },
-        )),
-        telemetryStatus: webExperienceTelemetry.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceAction(url, webExperienceActionMatch, response);
     }
     // WEB_REAL_USER_EXPERIENCE_V1: player-perceived latency health read model.
     // Same admin boundary as the observatory endpoints above (outer Cloudflare
     // Access owns authorization).
     if (url.pathname === '/api/admin/web-experience/health') {
-      const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '5m';
-      return json(response, 200, {
-        ...webExperienceHealth.snapshot({ window }),
-        status: webExperienceHealth.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceHealth(url, response);
     }
     const webExperienceHealthMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/health\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceHealthMatch) {
-      const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '5m';
-      return json(response, 200, {
-        ...webExperienceHealth.actionDetail(webExperienceHealthMatch[1], { window }),
-        status: webExperienceHealth.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceHealthDetail(url, webExperienceHealthMatch, response);
     }
     // --- Server Ops (C3): ADMIN-only, authorization enforced before mutation ---
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
@@ -6851,6 +5945,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
+    if (account && url.pathname === '/api/gacha' && request.method === 'GET') gachaPush.opened(account); // memory only: whom to push to
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
@@ -7319,34 +6414,7 @@ async function handleDashboardRequest(request, response) {
       return await stateRoutes.serveEvents(url, account, response);
     }
     if (url.pathname === '/api/social' && request.method === 'GET') {
-      // G8L-71: text chat comes only from Native-confirmed public chat
-      // receipts addressed to this viewer. The legacy social.jsonl file is no
-      // longer a text-chat source. Both directions must be ready for chat.
-      if (!account.characterId)
-        return json(response, 409, { error: '請先建立角色' });
-      const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe; G8L-211 chat p2: emotes are never chat lines
-        readPublicChatCapability(account),
-      ]);
-      const socialRevision = domainRevisionTracker.observe(account.characterId, {
-        social: feed.cursor,
-      }).social;
-      return json(response, 200, {
-        cursor: feed.cursor,
-        reset: feed.reset,
-        events: feed.events,
-        socialRevision,
-        capabilities: {
-          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
-          systemText: feed.systemText,
-          partyText: capability.party,
-          privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
-          emotion: emotionCapability(capability), // G8L-239
-          voice: voiceMessages.outbound(capability),
-          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account), ...weatherCapability(),
-        },
-      });
+      return await dashboardReadRoutes.serveSocialFeed(url, account, response, json);
     }
     if (url.pathname === '/api/social' && request.method === 'POST') {
       if (!account.characterId)
