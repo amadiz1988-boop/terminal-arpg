@@ -53,7 +53,7 @@ test('中途取消：玻璃馬上收、貼圖都還；跳過：玻璃還給遊�
 test('主角不在正中：爆炸搬到他腳邊、影片放大到不露邊', () => { const { F, last } = rig(); F.paint(17, () => {}); const [x, y, z] = last().uMove; for (const at of [0, 1]) { assert.ok((at - x) / z >= -1e-9 && (at - x) / z <= 1 + 1e-9); assert.ok((at - y) / z >= -1e-9 && (at - y) / z <= 1 + 1e-9); } });
 test('整支聲音：發動那一刻放、跟著遊戲音量、跳過時淡掉；沒有音效環境或載不到＝照演', async () => {
   const log = [], gain = { gain: { value: 0 }, connect: x => x, disconnect: () => log.push('off') }, ctx = { state: 'running', destination: {}, decodeAudioData: async () => 'pcm', createGain: () => gain, createBufferSource: () => ({ connect: x => x, start: () => log.push('start'), stop: () => log.push('stop') }) }, t = createTrack({ context: () => ctx, volume: () => 0.5, get: async () => new ArrayBuffer(1) });
-  t.load(); assert.equal(t.ready, false); await settle(); assert.equal(t.ready, true); assert.equal(t.start(), true); assert.equal(gain.gain.value, 0.5); t.level(0.4); assert.equal(gain.gain.value, 0.2); t.stop(); assert.deepEqual(log, ['start', 'stop', 'off']); assert.match(SOUND.url, /^\/ro\/client\/sky\/finger-sound\.m4a\?v=[0-9a-f]{12}$/);
+  t.load(); assert.equal(t.ready, false); await settle(); assert.equal(t.ready, true); assert.equal(t.start(), true); assert.equal(gain.gain.value, 0.5); t.level(0.4); assert.equal(gain.gain.value, 0.2); t.stop(); assert.deepEqual(log, ['start', 'stop', 'off']); assert.match(SOUND.url, /^\/ro\/client\/sky\/finger-sound-([0-9a-f]{12})\.m4a\?v=\1$/);
   const none = createTrack({ context: () => null, volume: () => 1 }); none.load(); assert.equal(none.ready, true); assert.equal(none.start(), false);
 });
 test('玻璃借出去的時候，玻璃那一層不畫也不走；還回來才接著', () => {

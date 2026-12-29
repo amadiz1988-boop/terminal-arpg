@@ -17,7 +17,7 @@ async function ready(o) { const r = rig(o); r.film.warm(); r.film.load(); for (l
 
 test('one shared clip and only tonight\'s nebula are downloaded, together at most 10 MB', async () => {
   const { film, fetched } = await ready(); assert.deepEqual(fetched, [OPEN.url, BLASTS.cathead.url]); assert.equal(film.ready, true);
-  for (const b of Object.values(BLASTS)) { assert.ok(OPEN.bytes + b.bytes < 9.5e6); assert.equal(b.to, 643); assert.ok(b.from <= OPEN.to && b.from > OPEN.from, '兩支有重疊，換片時不會空一格'); } assert.match(OPEN.url, /^\/ro\/client\/sky\/finger-open\.mp4\?v=[0-9a-f]{12}$/);
+  for (const b of Object.values(BLASTS)) { assert.ok(OPEN.bytes + b.bytes < 9.5e6); assert.equal(b.to, 643); assert.ok(b.from <= OPEN.to && b.from > OPEN.from, '兩支有重疊，換片時不會空一格'); } assert.match(OPEN.url, /^\/ro\/client\/sky\/finger-open\.mp4\?v=[0-9a-f]{12}$/); assert.match(BLASTS.cathead.url, /^\/ro\/client\/sky\/finger-cathead-([0-9a-f]{12})\.mp4\?v=\1$/, '換過內容的用新檔名');
 });
 test('a phone that refuses to play, or a missing file: never ready, says why, nothing thrown', async () => {
   const a = await ready({ refuse: true }); assert.equal(a.film.ready, false); assert.equal(a.film.diagnostics().why, 'NotAllowedError'); a.film.sync(3); a.film.draw();

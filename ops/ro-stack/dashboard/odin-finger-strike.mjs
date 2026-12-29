@@ -9,7 +9,7 @@ const f = n => n / 30;
 export const AT = Object.freeze({ lift: f(22), join: f(36), sky: f(56), ground: f(372), dark: f(461), white: f(478), man: f(481), touch: f(475), wave: f(493), sum: f(535), open: f(588), ring: f(589), shut: f(628.6), end: f(659) });
 // 接進斷界的時間表：sealAt＝觸地、sumAt＝總傷害、totalOf＝演完；open 什麼時候世界重新動起來（光環開始收的前一格，那時底片還蓋滿）；stun、pops、small 傷害數字晚多久開始、分散多久、縮成幾成
 export const FINGER = Object.freeze({ still: 733, word: 0, hold: 0, cut: 1, shatter: 1, join: Math.round(AT.touch * 1000) - 735, roll: Math.round((AT.sum - AT.touch) * 1000), sum: 2000, heal: Math.round((AT.end - AT.sum) * 1000) - 2000, open: AT.open * 1000, shut: AT.shut * 1000, stun: 560, pops: 1350, small: 0.6 });
-export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound.m4a?v=71b9b0da9e10', bytes: 302614 });
+export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound-71b9b0da9e10.m4a?v=71b9b0da9e10', bytes: 302614 });
 export const fits = (w, h) => w > 0 && w / h < 0.75; // 影片是直的
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };

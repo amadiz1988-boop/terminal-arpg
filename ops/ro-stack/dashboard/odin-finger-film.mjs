@@ -1,10 +1,10 @@
 // G8L-294 大招「神王天威指滅」的底片：兩支預先算好的影片（和玩家無關的畫面全在裡面），角色、數字、玩家的地圖、玻璃由遊戲即時畫。
-// 影片不進公開庫，部署時和斷界的星雲放在一起（/ro/client/sky/）。前段共用；後段跟著當晚的星雲，手機只下載那一支。
+// 影片不進公開庫，部署時和斷界的星雲放在一起（/ro/client/sky/）；換內容就換檔名，不蓋掉線上那支。前段共用；後段跟著當晚的星雲，手機只下載那一支。
 // 兩種放法：over＝直接蓋在畫布上（遊戲停畫，最省）；不然 upload＋draw 把影片當貼圖畫進畫面（玻璃裂痕要折射它、收束要露出玩家的地圖時才需要）。
-const NL = String.fromCharCode(10), clip = (name, from, to, bytes, v) => Object.freeze({ name, from, to, bytes, url: `/ro/client/sky/finger-${name}.mp4?v=${v}` });
+const NL = String.fromCharCode(10), clip = (name, from, to, bytes, v, file = name) => Object.freeze({ name, from, to, bytes, url: `/ro/client/sky/finger-${file}.mp4?v=${v}` });
 export const FPS = 30, SIZE = Object.freeze([720, 1560]);
 export const OPEN = clip('open', 22, 233, 2651259, '3e3b28128e11'); // from、to：整招的第幾格。前段多留 6 格和後段重疊：後段真的有畫面了才換過去
-export const BLASTS = Object.freeze({ cathead: clip('cathead', 228, 643, 6207503, '365b875eda5c') });
+export const BLASTS = Object.freeze({ cathead: clip('cathead', 228, 643, 6207503, '365b875eda5c', 'cathead-365b875eda5c') });
 // 影片該播到第幾秒（q＝大招開始後第幾秒）
 export const clipTime = (c, q) => Math.min(Math.max(q * FPS - c.from, 0), c.to - c.from + 0.5) / FPS;
 // 差多少就怎麼追：差太多直接跳，差一點用快慢播 8% 追，看不出來
