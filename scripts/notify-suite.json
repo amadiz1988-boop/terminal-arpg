@@ -121,6 +121,7 @@
     "scripts/test-g211-native-events-pins.mjs",
     "scripts/test-g211-no-select-browser.mjs",
     "scripts/test-g211-npc-lore.mjs",
+    "scripts/test-g211-npc-stand-service.mjs",
     "scripts/test-g211-npc-tap-fullscreen.mjs",
     "scripts/test-g211-number-queue.mjs",
     "scripts/test-g211-odin-actor-shadow-browser.mjs",
@@ -740,6 +741,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-ios-volume-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-q4-audio-mutations.mjs"
   ],
   [
@@ -854,6 +860,7 @@
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-npc-chat.mjs",
     "scripts/test-g211-npc-manners.mjs",
+    "scripts/test-g211-npc-stand.mjs",
     "scripts/test-g211-npc-tap.mjs",
     "scripts/test-g211-odin-actor-relief.mjs",
     "scripts/test-g211-odin-actor-shadow.mjs",
