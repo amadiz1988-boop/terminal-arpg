@@ -48,7 +48,7 @@ async function check(kind, change) {
     assert.equal(await page.locator('#' + kind).getAttribute('data-service-error'), null, 'the page opens');
     if (kind === 'job_change') { // its page is as high as its choices need: the room is there from the first picture on
       await page.locator('#job_change button.job-change-choice').first().waitFor();
-      const high = await page.locator('#job_change .svc-board').evaluate(board => Math.round(board.getBoundingClientRect().height));
+      const high = await page.locator('#job_change .service-entry-host .svc-board').evaluate(board => Math.round(board.getBoundingClientRect().height));
       assert.ok(Math.abs(early.at(-1).high - high) <= 4, `the page does not grow when its choices come: ${early.at(-1).high} -> ${high}`);
     }
     assert.equal(posts.filter(a => a === 'service_enter').length, 1); assert.deepEqual(phone.errors, []);
