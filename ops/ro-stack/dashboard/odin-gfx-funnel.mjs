@@ -444,7 +444,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
         gl.uniform1f(U('uSoft'), devil ? 1 : 0); gl.uniform1f(U('uCount'), puffBudget(puffs, T.cover, o.proj, Math.hypot(c.eye[0] - at.pos[0], c.eye[1] - ground, c.eye[2] - at.pos[1]), small, big, G.wind * 3 + big)); gl.uniform2i(U('uM'), puffs, all); gl.uniform3f(U('uDust'), ...dust.map(v => v * (1 + clamp((land.look[0] - 0.6) / 0.4) * 0.4))); gl.uniform3f(U('uBit'), ...(water ? F.dust : devil ? [0.42, 0.34, 0.2] : [0.2, 0.15, 0.1]));
         gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all, vertices: vertices + all * 6, draws: 2 };
         const w = o.wrap, k = w ? smooth(0.4, 3, w.height) : 0; if (k > 0) { // 有人正被捲著往上（只有那兩秒）：同一批塵團和碎屑在他那個高度再畫一圈，跟著柱子轉，前面的蓋過他
-          gl.uniform1f(U('uLow'), 0); gl.uniform3f(U('uW'), 0, 0, 0); gl.uniform2f(U('uV'), 0, 0); gl.uniform4f(U('uO'), w.mid[0], w.mid[1], ground + w.height - 1.6, H); gl.uniform4f(U('uQ'), w.ring * 0.62, 4.2, k * look.alpha, F.spin * 1.6);
+          gl.uniform1f(U('uLow'), 0); gl.uniform3f(U('uW'), 0, 0, 0); gl.uniform2f(U('uV'), 0, 0); gl.uniform4f(U('uO'), w.mid[0], w.mid[1], ground + w.height - 1.6, H); gl.uniform4f(U('uQ'), w.ring * 0.48, 4.2, 0.8 * k * look.alpha, F.spin * 1.6);
           gl.uniform4f(U('uZ'), small * 0.6, big * 0.6, 0, o.proj[5] * (o.height ?? 844) / 2); gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all * 2, vertices: vertices + all * 12, draws: 3 };
         }
       }
