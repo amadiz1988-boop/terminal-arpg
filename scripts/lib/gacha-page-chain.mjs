@@ -14,7 +14,6 @@ import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../../ops
 import {itemNameOf} from '../../ops/ro-stack/dashboard/item-name.mjs';
 import {waitPastDeadline, waitJoinPastDeadline} from '../../ops/ro-stack/dashboard/command-wait.mjs';
 import {createServiceSnapshots} from '../../ops/ro-stack/persistent-agent/service-snapshots.mjs';
-import '../../ops/ro-stack/dashboard/state-delta.js';
 import {gachaScript, pageShell} from './service-page-source.mjs';
 const {StateSseBroker} = await import(process.env.G211_STATE_SSE ?? '../../ops/ro-stack/state-sse.mjs');
 const {attachGachaPush} = await import(process.env.G211_GACHA_PUSH ?? '../../ops/ro-stack/persistent-agent/gacha-push.mjs');

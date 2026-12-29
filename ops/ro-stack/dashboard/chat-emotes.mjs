@@ -7,6 +7,7 @@
 // Text emoji (the old 😊 key) insert into the field and are not limited.
 import { EMOTION_CATALOG, MOTIONS, emotionById } from './emotion-contract.mjs';
 import {commandAdmissionRefused} from './command-post.mjs';
+import { ReasonText } from './reason-text.generated.mjs';
 import { CHAT_ASTRAL_NATIVE, PUBLIC_CHAT_MAX_BYTES, chatTextRefusal } from './public-chat-contract.mjs';
 
 // G8L-211 chat p1 inline emoji (text inside the message, unlike the RO emotes above the head). roBrowserLegacy has
@@ -29,22 +30,7 @@ export function insertEmoji(input, emoji, encoder = new TextEncoder()) {
   return next;
 }
 
-export const emoteErrorTexts = Object.freeze({
-  CAPABILITY_NOT_NATIVE: '此功能尚未開放',
-  EMOTION_NOT_ALLOWED: '此表情無法使用',
-  MOTION_NOT_ALLOWED: '此動作無法使用',
-  // Native: basic_skill_check needs NV_BASIC Lv.2 (same text as the legacy plugin).
-  EMOTION_SKILL_REQUIRED: '需要基本技能 Lv.2 才能使用表情',
-  EMOTION_BLOCKED: '角色目前無法使用表情',
-  EMOTION_RATE_LIMITED: '表情使用過快，請稍候再送',
-  ACTION_RATE_LIMITED: '動作太快，請稍候再試',
-  ACTION_BLOCKED_WHILE_HUNTING: '掛機中無法做動作',
-  ACTION_ALREADY_SITTING: '已經坐著了',
-  ACTION_ALREADY_STANDING: '已經站著了',
-  ACTION_NOT_ALLOWED: '此動作無法使用',
-  ACTION_REJECTED_BY_NATIVE: '角色目前無法做這個動作',
-  CHAT_NOT_CONNECTED: '對話尚未連線',
-});
+export const emoteErrorTexts = ReasonText.scope('emote'); // reason-text.json scope emote
 export function emoteErrorText(code, fallback = (value) => value) {
   return emoteErrorTexts[code] ?? fallback(code);
 }

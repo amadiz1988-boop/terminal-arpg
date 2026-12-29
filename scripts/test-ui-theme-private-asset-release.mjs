@@ -81,5 +81,6 @@ test('Production pin stays on v1.1.0 and licensed images stay out of public Git'
   assert.equal(json('web-runtime-private-release-v1.json').release_tag, 'web-runtime-assets-v1.1.0');
   assert.equal(json('web-runtime-asset-package-lock-v1.json').package_version, '1.1.0');
   const cwd = new URL('..', import.meta.url);
-  assert.equal(execFileSync('git', ['ls-files', 'ops/ro-stack/dashboard/assets/ui-themes'], { cwd, encoding: 'utf8' }), '');
+  // The one public file: idle-splash's opening sound (#645, moved here by #647 because deploy lists service media only under this folder). Any other file is red.
+  assert.equal(execFileSync('git', ['ls-files', 'ops/ro-stack/dashboard/assets/ui-themes'], { cwd, encoding: 'utf8' }), 'ops/ro-stack/dashboard/assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3\n');
 });

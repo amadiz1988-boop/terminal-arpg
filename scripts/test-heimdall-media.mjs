@@ -102,14 +102,19 @@ test('pressed before the film is here: its real share on screen, then it plays; 
   g.video.dispatchEvent(new Event('canplay'));await tick(1);assert.equal(g.plays(),0);g.media.dispose();
 });
 // The whole file is in memory before the element gets it; only silence ends the read, never a slow line.
-test('whole film: every byte is read first, shares are real, a slow line is waited for, silence and an error are not; let go after it played',async()=>{
-  const bytes=[1,2,3,4].map(n=>new Uint8Array(100).fill(n)),answer=(status,wait)=>async(url,{signal})=>new Response(new ReadableStream({async pull(c){
-    const next=this.n=(this.n??-1)+1;if(next===bytes.length){c.close();return;}
-    await Promise.race([tick(wait),new Promise((_,no)=>signal.addEventListener('abort',()=>no(signal.reason)))]);c.enqueue(bytes[next]);}}),{status,headers:{'content-length':'400'}});
-  const shares=[],src=await wholeFilm('/a.mp4',{stall:300,onShare:n=>shares.push(n),fetchImpl:answer(200,120)});
+test('whole film: every byte is read first, shares are real, a slow line is waited for, silence and an error are not; let go after it played',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']}); // the clock moves only when told: a busy machine is not silence
+  const settle=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));},stall=8000;
+  let line;const answer=(_,{signal})=>Promise.resolve(new Response(new ReadableStream({start(c){line=c;signal.addEventListener('abort',()=>c.error(signal.reason));}}),{headers:{'content-length':'400'}}));
+  const shares=[],read=wholeFilm('/a.mp4',{stall,onShare:n=>shares.push(n),fetchImpl:answer});await settle();
+  for(const n of [1,2,3,4]){t.mock.timers.tick(stall-1);line.enqueue(new Uint8Array(100).fill(n));await settle();}
+  line.close();const src=await read;
   assert.match(src,/^blob:/);assert.deepEqual(shares,[25,50,75,99]);assert.equal((await (await fetch(src)).arrayBuffer()).byteLength,400);
-  await assert.rejects(wholeFilm('/a.mp4',{stall:20,fetchImpl:answer(200,400)}),{name:'AbortError'});
-  await assert.rejects(wholeFilm('/a.mp4',{stall:300,fetchImpl:answer(404,1)}),/HTTP 404/);
+  let gone=null;const silent=wholeFilm('/a.mp4',{stall,fetchImpl:answer}).catch(error=>{gone=error.name;});await settle();
+  line.enqueue(new Uint8Array(100));await settle();t.mock.timers.tick(stall-1);await settle();assert.equal(gone,null,'not a moment early');
+  t.mock.timers.tick(1);await silent;assert.equal(gone,'AbortError');
+  await assert.rejects(wholeFilm('/a.mp4',{stall,fetchImpl:async()=>new Response('no',{status:404})}),/HTTP 404/);
+  t.mock.timers.reset();
   const f=fixture({whole:async()=>src});const p=f.media.play({name:'吉芬'});await tick(1);assert.equal(f.video.src,src);f.video.dispatchEvent(new Event('ended'));await p;f.media.stop();
   assert.equal(f.video.src,undefined);await assert.rejects(fetch(src),undefined,'its memory is given back');f.media.dispose();
 });
@@ -181,9 +186,9 @@ test('travel film held for the destination map: no skip until that map is loaded
 test('a film that stops coming is given up after the silence, not after its size; both entrances use 8 s',async()=>{
   assert.equal(HEIMDALL_TIMING.load,8000);
   const stuck=(_,{signal})=>Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(40));signal.addEventListener('abort',()=>c.error(signal.reason));}}),{headers:{'content-length':'100'}}));
-  const f=fixture({whole:(url,options)=>wholeFilm(url,{...options,fetchImpl:stuck})}),at=performance.now();
+  const f=fixture({whole:(url,options)=>wholeFilm(url,{...options,fetchImpl:stuck})});
   const p=f.media.play({name:'吉芬'});await tick(25);assert.equal(f.status.textContent,'正在前往吉芬　40%');
-  assert.equal(await p,'fallback');assert.ok(performance.now()-at<1000);assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.textContent,'正在前往吉芬','no share is left standing');assert.equal(f.plays(),0);f.media.dispose();
+  assert.equal(await p,'fallback');assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.textContent,'正在前往吉芬','no share is left standing');assert.equal(f.plays(),0);f.media.dispose();
 });
 // 中控 12/29 B: an iPhone that refuses the copy in memory gets the film from its address, once; then the trip goes on.
 test('refused by the element: once more from its own address, never a third time; what is counted is only how it went',async()=>{

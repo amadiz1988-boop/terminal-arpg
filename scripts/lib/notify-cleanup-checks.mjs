@@ -49,7 +49,7 @@ export function registerNotifyCleanupChecks(test) {
     test(`cleanup: ${name} still closes the real listener`, {timeout: 10000}, () => {
       childCheck(`
         import {registerHooks} from 'node:module';
-        const target = new URL('./scripts/${file}.mjs', 'file:///' + process.cwd().replaceAll('\\\\', '/') + '/').href;
+        const target = new URL('./scripts/${file}.mjs', (process.cwd().startsWith('/') ? 'file://' : 'file:///') + process.cwd().replaceAll('\\\\', '/') + '/').href;
         registerHooks({load(url, context, next) {
           const loaded = next(url, context);
           if (url !== target) return loaded;
@@ -71,7 +71,7 @@ export function registerNotifyCleanupChecks(test) {
       test(`cleanup: ${name} releases its listener after ${failure} rejects`, {timeout: 10000}, () => {
         childCheck(`
           import {registerHooks} from 'node:module';
-          const target = new URL('./scripts/lib/${name}.mjs', 'file:///' + process.cwd().replaceAll('\\\\', '/') + '/').href;
+          const target = new URL('./scripts/lib/${name}.mjs', (process.cwd().startsWith('/') ? 'file://' : 'file:///') + process.cwd().replaceAll('\\\\', '/') + '/').href;
           globalThis.__cleanupLaunch = async () => {
             if (${JSON.stringify(failure)} === 'launch') throw new Error('injected launch');
             return {
@@ -117,7 +117,7 @@ export function registerNotifyCleanupChecks(test) {
     test(`cleanup: latency rig releases partial ${boundary} setup`, {timeout: 10000}, () => {
       childCheck(`
         import {registerHooks} from 'node:module';
-        const target = new URL('./scripts/g211-latency-harness.mjs', 'file:///' + process.cwd().replaceAll('\\\\', '/') + '/').href;
+        const target = new URL('./scripts/g211-latency-harness.mjs', (process.cwd().startsWith('/') ? 'file://' : 'file:///') + process.cwd().replaceAll('\\\\', '/') + '/').href;
         registerHooks({load(url, context, next) {
           const loaded = next(url, context);
           if (url !== target) return loaded;

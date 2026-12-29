@@ -19,6 +19,8 @@
       "equipMask": 34,
       "translationStatus": "english-fallback",
       "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
       "provenance": [
         {
           "tier": 2,
@@ -43,6 +45,8 @@
       "equipMask": 64,
       "translationStatus": "english-fallback",
       "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
       "provenance": [
         {
           "tier": 2,
@@ -67,6 +71,8 @@
       "equipMask": 4,
       "translationStatus": "english-fallback",
       "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
       "provenance": [
         {
           "tier": 2,
@@ -91,6 +97,8 @@
       "equipMask": 136,
       "translationStatus": "english-fallback",
       "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
       "provenance": [
         {
           "tier": 2,
@@ -115,6 +123,8 @@
       "equipMask": 16,
       "translationStatus": "english-fallback",
       "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
       "provenance": [
         {
           "tier": 2,

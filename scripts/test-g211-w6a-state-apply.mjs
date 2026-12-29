@@ -306,7 +306,7 @@ const NATIVE_CASES = [
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
   ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
-  ['cycles', {cycles: {supply: 1}}, ['afk']],
+  ['cycles', {cycles: {supply: 1}}, ['afk', 'counters']],
   ['current standby reason (W1 hotfix part2: Native state, not arv history)', {standbyReason: 'STORAGE_FULL'}, ['automation']],
   ['arv is history, not current standby state', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, []],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
@@ -322,6 +322,7 @@ const stamp = derived => ({character: {charId: 7}, derived, partial: true});
 // F119 (near), N-SKILL (sk), N-STATS2 (stats.d), W-A (notice), #262 (*Maxed), patch and service frames write.
 const BODY_CASES = [
   ['mode (W6-B projection)', 'mode', stamp({agentMode: 'MANUAL'}), ['afk', 'automation']],
+  ['three endless potions (hunt settings page reads them)', 'potion', stamp({potion: {hp: [20, 1000]}}), []],
   ['slots (W6-B projection, F038)', 'slots', stamp({inventorySlots: [5, 100], inventoryMaxSlots: [100, 100]}), []],
   ['near monsters (F119)', 'near', stamp({monsters: [{id: 1, x: 2, y: 3}]}), ['minimap']],
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],

@@ -157,7 +157,7 @@ for (const item of cases) {
   // A slow machine stretches one mutant, not the file: 90 s is well above a healthy run (about 15 s for the longest FX target).
   test(item.name + ' is killed from a public entry', { timeout: 120_000 }, async () => {
     const target = fileURLToPath(new URL('../' + item.file, import.meta.url));
-    const mutation = { file: item.file, href: new URL('../' + item.file, import.meta.url).href, target: target.toLowerCase(), edits: item.edits };
+    const mutation = { file: item.file, href: new URL('../' + item.file, import.meta.url).href, target: target.toLowerCase().replaceAll('\\', '/'), edits: item.edits };
     const hook = `import {registerHooks, syncBuiltinESMExports} from 'node:module';
       import fs from 'node:fs';
       const m = ${JSON.stringify(mutation)};
@@ -179,14 +179,14 @@ for (const item of cases) {
       fs.readFileSync = function (file, ...rest) {
         const out = read.call(this, file, ...rest);
         const name = file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file);
-        return name.replaceAll('/', '\\\\').toLowerCase() === m.target && typeof out === 'string' ? mutate(out) : out;
+        return name.replaceAll('\\\\', '/').toLowerCase() === m.target && typeof out === 'string' ? mutate(out) : out;
       };
       // The shipped-page fixture serves dashboard files through fs/promises readFile (world-tree-browser-fixture.mjs).
       const readAsync = fs.promises.readFile;
       fs.promises.readFile = async function (file, ...rest) {
         const out = await readAsync.call(this, file, ...rest);
         const name = file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file);
-        if (name.replaceAll('/', '\\\\').toLowerCase() !== m.target) return out;
+        if (name.replaceAll('\\\\', '/').toLowerCase() !== m.target) return out;
         return typeof out === 'string' ? mutate(out) : Buffer.from(mutate(out.toString('utf8')));
       };
       syncBuiltinESMExports();`;
