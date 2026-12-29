@@ -77,7 +77,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   vm.runInContext('globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);', browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);
   // Keep the receipt renderer real; only feed-node creation/filter layout are DOM seams.
-  vm.runInContext('applyChatFilter = () => {}; applyWeather = () => {}; applyStory = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);
+  vm.runInContext('applyChatFilter = () => {}; applyWeather = () => {}; applyStory = () => {}; primeNpcVoices = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);
   browser.applyPushed = partial => {
     browser.partial = partial;
     vm.runInContext('lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};', browser);
