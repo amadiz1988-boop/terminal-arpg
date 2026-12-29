@@ -16,10 +16,10 @@ export const blownAt = ms => { const t = ms / 1000; return VEIL.wind * t + 3 * g
 
 export const VEIL_VS = [
   HEAD, VS_COMMON,
-  'uniform vec4 uS[3]; out vec3 vW; flat out float vK; // 每片（深度, 濃度, 0, 0）',
+  'uniform vec4 uS[3]; out vec3 vW; flat out vec2 vK; // 每片（深度, 濃度, 底霧, 0）',
   'void main() {',
   '  vec4 s = uS[gl_VertexID / 6]; vec2 q = corner(gl_VertexID % 6); vec3 v = vec3(q * s.x / vec2(uP[0][0], uP[1][1]) * 1.02, -s.x), p = transpose(mat3(uMV)) * (v - uMV[3].xyz);',
-  '  vW = vec3(p.x, -p.y, p.z); vK = s.y; gl_Position = uP * vec4(v, 1.0);',
+  '  vW = vec3(p.x, -p.y, p.z); vK = s.yz; gl_Position = uP * vec4(v, 1.0);',
   '}',
 ].join(NL);
 const NOISE = [
@@ -29,26 +29,31 @@ const NOISE = [
   'float puff(vec2 at) { return texture(uN, vec2(at.x * 0.0625 - uB.w * 2.0, at.y * 0.125)).g; } // 小渦：把長條打散成一團一團的煙',
 ].join(NL);
 export const VEIL_FS = [
-  HEAD, NOISE, 'in vec3 vW; flat in float vK; out vec4 o;',
+  HEAD, NOISE, 'in vec3 vW; flat in vec2 vK; out vec4 o;',
   'void main() {',
   '  vec2 r = vW.xz - uC.xy, w = uB.xy, c = vec2(-w.y, w.x); float up = vW.y - uC.z, side = dot(vW.xz, c), n = drift(vec2(dot(vW.xz, w) + side * 0.35, up * 1.15 + side * 0.22), vec2(1.0));',
-  '  float a = smoothstep(0.62 - 0.38 * uC.w, 0.98 - 0.26 * uC.w, n) * (0.35 + 0.65 * uC.w) * vK; // 濃的那一陣：縫變小、整片變實',
+  '  float a = smoothstep(0.62 - 0.38 * uC.w, 0.98 - 0.26 * uC.w, n) * (0.35 + 0.65 * uC.w) * vK.x; a = max(a, vK.y * (0.5 + uC.w)); // 濃的那一陣：縫變小、整片變實；主角前面那片永遠有一層薄底，人和樹的對比才降得下來',
   '  a *= smoothstep(0.1, 3.2, up + 1.6 * n) * mix(1.0, 0.75, smoothstep(6.0, 26.0, up)); if (a < 0.004) discard;',
   '  o = vec4(uCol * a, a);',
   '}',
 ].join(NL);
 export const FLOW_VS = [
-  HEAD, VS_COMMON, 'layout(location = 0) in vec3 aAt; out vec3 vW; out float vF; uniform vec4 uC;',
-  `void main() { vec2 r = abs(aAt.xz - uC.xy) / ${VEIL.flow.toFixed(1)}; vF = 1.0 - smoothstep(0.55, 0.98, length(r)); vW = aAt; gl_Position = uP * eyeSpace(aAt + vec3(0.0, 0.22, 0.0)); }`,
+  HEAD, VS_COMMON, 'layout(location = 0) in vec3 aAt; out vec3 vW; out vec3 vE; out float vF; uniform vec4 uC;',
+  `void main() { vec2 r = abs(aAt.xz - uC.xy) / ${VEIL.flow.toFixed(1)}; vF = 1.0 - smoothstep(0.55, 0.98, length(r)); vW = aAt; vec4 v = eyeSpace(aAt + vec3(0.0, 0.22, 0.0)); vE = v.xyz; gl_Position = uP * v; }`,
 ].join(NL);
 export const FLOW_FS = [
-  HEAD, NOISE, 'in vec3 vW; in float vF; out vec4 o; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 0）',
+  HEAD, NOISE, 'in vec3 vW; in vec3 vE; in float vF; out vec4 o; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 0）',
+  '// 一縷縷順風的帶子：兩層拉長 7 倍左右、快慢不同的雜訊相乘，只留最濃的三成，其餘是空隙',
+  'float wisp(float along, float side) { return texture(uN, vec2(along * 0.0156 - uB.z, side * 0.11 + along * 0.012)).r * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.25 + 0.37)).b; }',
   'void main() {',
-  '  vec2 w = uB.xy, c = vec2(-w.y, w.x); float along = dot(vW.xz, w), side = dot(vW.xz, c), clear = 1.0, heap = 0.0;',
+  '  vec2 w = uB.xy, c = vec2(-w.y, w.x); float along = dot(vW.xz, w), side = dot(vW.xz, c), ring = 1.0, lee = 0.0, heap = 0.0;',
   '  for (int i = 0; i < 4; i++) { vec4 m = uMen[i]; if (m.z <= 0.0) break; vec2 d = vW.xz - m.xy; float q = max(dot(d, d), 0.04), R = m.z * m.z, s = dot(d, c), l = dot(d, w);',
-  '    side -= s * min(R / q, 1.0) * 0.55; clear *= smoothstep(0.35, 1.3, q / R); heap += exp(-abs(q / R - 1.7) * 1.6) * (1.0 - smoothstep(-0.6, 0.4, l / m.z)); } // 圓柱繞流的流線：從兩邊分開、迎風那面堆高一點',
-  '  float p = puff(vec2(along * 1.4, side * 2.2)), n = drift(vec2(along * 1.5, side + (p - 0.5) * 1.6), vec2(1.0, 3.4)) * 0.62 + p * 0.38, a = smoothstep(0.34 - 0.12 * uC.w, 0.78 - 0.14 * uC.w, n) * (0.5 + 0.42 * uC.w) * vF * clear + 0.3 * heap * vF * uC.w * n; if (a < 0.004) discard;',
-  '  a = min(a, 0.92); o = vec4(uCol * a, a);',
+  '    side -= s * min(R / q, 1.0) * 0.55; heap += exp(-abs(q / R - 1.7) * 1.6) * (1.0 - smoothstep(-0.6, 0.4, l / m.z)); // 圓柱繞流的流線：從兩邊分開、迎風那面堆高一點',
+  '    ring *= 0.35 + 0.65 * smoothstep(0.1, 0.45, q); lee += (1.0 - smoothstep(0.0, 0.38, abs(s))) * smoothstep(0.15, 0.5, l) * (1.0 - smoothstep(0.6, 2.4, l)); } // 腳邊一小圈變淡、背風側拖一條短短的積雪',
+  '  float cut = 0.04 * uC.w, a = max(smoothstep(0.33 - cut, 0.6 - cut, wisp(along, side)), 0.5 * smoothstep(0.33 - cut, 0.6 - cut, wisp(along + 1.6, side))); // 第二筆往上風錯開：頭尖、尾巴淡淡散掉',
+  '  vec3 flat3 = normalize(cross(dFdx(vE), dFdy(vE))); float graze = smoothstep(0.03, 0.2, abs(dot(normalize(vE), flat3))); // 坡頂那一截是側著看的薄片，不淡掉會變成一條白線',
+  '  a = max(a * (0.75 + 0.5 * puff(vec2(along * 0.75, side * 6.0))) * (0.6 + 0.35 * uC.w) * ring + 0.12 * heap * uC.w, 0.7 * min(lee, 1.0)) * vF * graze; if (a < 0.004) discard;',
+  '  a = min(a, 0.9); o = vec4(uCol * a, a);',
   '}',
 ].join(NL);
 
@@ -86,7 +91,7 @@ export function installWhiteout({ gl, glState = null, WebGL = null }) {
         gl.uniform4f(U('uB'), o.wind[0] / n, o.wind[1] / n, fract(far * 0.0156), fract(far * 1.35 * 0.0469)); gl.uniform4f(U('uC'), x, z, ground, thick); gl.uniform3f(U('uCol'), ...VEIL.color.map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); draw(U); last.draws++; };
       K.begin(made.vao, made.noise, null);
       if (T.flow) { lay(o.center, o.groundAt); paint(made.flow, U => { men.fill(0); o.people.slice(0, 4).forEach(([a, b], i) => men.set([a, b, 0.62, 0], i * 4)); gl.uniform4fv(U('uMen'), men); gl.drawElements(gl.TRIANGLES, made.n, gl.UNSIGNED_SHORT, 0); }); }
-      const list = VEIL.sheets.slice(0, T.sheets).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
+      const list = VEIL.sheets.slice(0, T.sheets).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k, d > 0 ? 0 : 0.2 * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
       paint(made.veil, U => { gl.uniform4fv(U('uS'), sheets); gl.drawArrays(gl.TRIANGLES, 0, list.length * 6); });
       K.restore(s);
       return last.draws;

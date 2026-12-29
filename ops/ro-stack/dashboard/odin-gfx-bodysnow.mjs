@@ -1,10 +1,10 @@
 // G8L-211 氣象事件：身上積雪、離開後先濕再乾、沙塵與火山灰落在身上（依據 g211-weather-evidence/tables/身上積雪.md）。只有畫面。
 // 不另外畫一次角色：加在原本畫角色那一筆的著色器裡（網址有 ?weatherart=1 才注入；沒有＝著色器一個字都沒變）。
-// 雪：從圖的外輪廓找「朝上」和「迎風側」的邊，往內鋪一層碎的白；臉在輪廓裡面、腿在下半身，都蓋不到。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
+// 雪：從圖的外輪廓找「朝上」和「迎風側」的邊，往內長一條厚 2～4 點的雪邊；臉在輪廓裡面、腿在下半身，都蓋不到。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
 // fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
-export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.9, 0.925, 0.96]), sand: Object.freeze([0.87, 0.79, 0.63]) });
+export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.97, 0.985, 1]), sand: Object.freeze([0.87, 0.79, 0.63]) });
 export const coatWanted = (search = globalThis.location?.search ?? '') => /[?&]weatherart=1(&|$)/.test(search);
 
 const COAT_VS = [
@@ -13,17 +13,21 @@ const COAT_VS = [
 ].join(NL);
 const COAT_FS = [
   'flat in vec2 vG211Coat; uniform vec4 uG211CoatC; uniform vec2 uG211CoatW; // 顏色＋種類（0 雪：從邊鋪進來、1 沙與灰：整身蒙一層）、風從畫面哪一邊來（−1 左～1 右）與強弱',
+  'float g211Grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
   'vec3 g211Coat(vec3 c, vec2 uv, vec2 up, vec2 right) {',
-  '  if (vG211Coat.y > 0.0) c = mix(c, c * c, 0.3 * vG211Coat.y) * (1.0 - 0.16 * vG211Coat.y); // 濕＝變深（實拍量到 0.72 倍），不發亮',
-  '  if (vG211Coat.x <= 0.0) return c;',
-  '  vec2 size = g211FrameSize(), px = floor(uv * size * 2.0); float r = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453), lump = fract(sin(dot(floor(px / 5.0), vec2(39.346, 11.135))) * 24634.6345), l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
-  '  if (uG211CoatC.w > 0.5) return mix(c, uG211CoatC.rgb * (0.38 + 0.72 * l), vG211Coat.x * (0.62 + 0.16 * r));',
+  '  if (vG211Coat.x <= 0.0 && vG211Coat.y <= 0.0) return c;',
+  '  vec2 size = g211FrameSize(), px = floor(uv * size); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+  '  if (uG211CoatC.w > 0.5) return mix(c, uG211CoatC.rgb * (0.38 + 0.72 * l), vG211Coat.x * (0.62 + 0.16 * g211Grain(px)));',
   '  vec2 u = up * size, w = right * size; u /= max(length(u), 1e-4) * size; w /= max(length(w), 1e-4) * size; w *= sign(uG211CoatW.x);',
-  '  float tall = clamp(size.y / 100.0, 0.5, 1.6), top = max(max(1.0 - g211Alpha(uv + u * 2.5 * tall, size), 0.78 * (1.0 - g211Alpha(uv + u * 5.5 * tall, size))), 0.5 * (1.0 - g211Alpha(uv + u * 9.0 * tall, size)));',
-  '  float side = max(1.0 - g211Alpha(uv + w * 2.0 * tall, size), 0.55 * (1.0 - g211Alpha(uv + w * 5.0 * tall, size))) * abs(uG211CoatW.x) * 0.85;',
-  '  float low = 1.0 - smoothstep(0.5, 0.72, uv.y), k = max(top, side) * low + 0.1 * low * uG211CoatW.y; // 腿不積；胸口只有零星細點',
-  '  float on = smoothstep(0.0, 0.16, k * vG211Coat.x * 1.25 - 0.16 - 0.42 * r - 0.3 * lump);',
-  '  return mix(c, uG211CoatC.rgb * (0.86 + 0.14 * r) * (0.8 + 0.25 * l), 0.94 * on);',
+  '  float tall = clamp(size.y / 100.0, 0.5, 1.6), low = 1.0 - smoothstep(0.5, 0.72, uv.y); // 腿不積',
+  '  if (vG211Coat.y > 0.0) c = max(mix(vec3(l), c, 1.0 + 0.25 * vG211Coat.y), 0.0) * (1.0 - 0.28 * vG211Coat.y) + vec3(0.2, 0.215, 0.23) * vG211Coat.y * low * (1.0 - g211Alpha(uv + u * tall, size)); // 濕＝變深（實拍 0.72 倍）、顏色濃一點，頭髮和肩膀一條細亮邊',
+  '  if (vG211Coat.x <= 0.0 || low <= 0.0) return c;',
+  '  vec2 at = px / vec2(7.0, 9.0) / tall, k = floor(at), f = at - k; f *= f * (3.0 - 2.0 * f); float lump = mix(mix(g211Grain(k), g211Grain(k + vec2(1.0, 0.0)), f.x), mix(g211Grain(k + vec2(0.0, 1.0)), g211Grain(k + 1.0), f.x), f.y);',
+  '  float down = 0.0, in1 = 0.0, run = 1.0; for (int i = 1; i < 7 && run > 0.02; i++) { run *= g211Alpha(uv + u * float(i) * tall, size); down += run; } // 離上緣幾點',
+  '  run = 1.0; for (int i = 1; i < 4 && run > 0.02; i++) { run *= g211Alpha(uv + w * float(i) * tall, size); in1 += run; } // 離迎風那一邊幾點',
+  '  float cap = min(vG211Coat.x * (1.2 + 4.6 * lump), 4.6) * low, lee = min(vG211Coat.x * abs(uG211CoatW.x) * (3.6 * lump - 0.5), 2.4) * low, on = max(clamp(cap - down, 0.0, 1.0), clamp(lee - in1, 0.0, 1.0));',
+  '  c *= mix(vec3(1.0), vec3(0.6, 0.7, 0.9), clamp(cap + 1.4 - down, 0.0, 1.0) * (1.0 - on)); // 雪蓋底下一條淡藍的影子',
+  '  return mix(c, uG211CoatC.rgb * mix(vec3(0.78, 0.83, 0.9), vec3(1.0), smoothstep(0.4, 1.0, min(down, in1))), on); // 最外一點壓暗，白雪地上才看得出輪廓',
   '}',
 ].join(NL);
 // 接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
