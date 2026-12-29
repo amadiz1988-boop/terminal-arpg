@@ -20,9 +20,9 @@ export async function loadNpcFixedVoice(dir, warn = console.warn) {
       byNpc.get(id).set(text, { audioUrl: `/ro/audio/npc-fixed/${sha256}.ogg`,
         ...(validCaptionStarts(text, captionStarts) ? { captionStarts } : {}) });
     }
-    return (id, text) => {
-      return byNpc.get(String(id))?.get(text);
-    };
+    return Object.assign((id, text) => byNpc.get(String(id))?.get(text), {
+      voice: id => (Object.hasOwn(voices, id) && /^[a-f0-9]{32}$/.test(voices[id]) ? voices[id] : null), // 這位配到的模型：現場想的話也用同一個聲音（npc-live-voice.mjs）
+    });
   } catch (error) {
     warn('npc fixed voice manifest unavailable', error?.code ?? error?.name);
     return undefined;

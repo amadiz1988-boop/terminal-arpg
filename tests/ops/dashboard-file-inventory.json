@@ -588,6 +588,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-stick-follow.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "side-rail.css",
     "kind": "前端需要"
   },
@@ -808,6 +812,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-seafog.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-stage.mjs",
     "kind": "前端需要"
   },
@@ -984,6 +992,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-weather-kit.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx.mjs",
     "kind": "前端需要"
   },
@@ -1001,6 +1013,18 @@
   },
   {
     "path": "odin-ridge-maps.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "stick-follow-lab.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "stick-follow-lab.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "stick-follow-lab.mjs",
     "kind": "前端需要"
   },
   {
@@ -3368,6 +3392,19 @@
     "path": "phone-lab.mjs",
     "kind": "前端需要"
   },
+  { "path": "odin-gfx-dustwall.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-funnel.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-funnel-debris.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-wonders-glsl.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-wonders.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-live.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-stage.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-talk.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-events.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-marks.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-news.css", "kind": "前端需要" },
+  { "path": "odin-weather-news.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-spots.mjs", "kind": "前端需要" },
   { "path": "service-shell.mjs", "kind": "前端需要" },
   { "path": "service-back.mjs", "kind": "前端需要" },
   { "path": "service-link.mjs", "kind": "前端需要" },

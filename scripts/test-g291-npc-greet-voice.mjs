@@ -1,5 +1,6 @@
 // G8L-291 居民打招呼出聲、換一份清單就換聲音：行為測試（不連外、不用真的音檔）。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { createNpcVoice } from '../ops/ro-stack/dashboard/odin-npc-voice.mjs';
 import { GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
 import { clipKey, planVoices, readVoiceList } from './plan-npc-voice.mjs';
 import { recordAll } from './record-npc-voice.mjs';
+import { gainOf, readLoudness } from './level-npc-voice.mjs';
 
 const URL_A = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`, tick = () => new Promise(done => setTimeout(done, 0));
 class Audio extends EventTarget {
@@ -23,11 +25,11 @@ class Audio extends EventTarget {
 }
 function page({ on = true, ask, prefs = {} } = {}) {
   Audio.made = []; Audio.opus = true; Audio.block = false;
-  const w = { asked: [], others: [], on, prefs: { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: 50, masterVolume: 100, ...prefs } };
-  const win = Object.assign(new EventTarget(), { Audio, setTimeout, clearTimeout, roAudio: { get: () => w.prefs } }), doc = Object.assign(new EventTarget(), { hidden: false, querySelectorAll: () => w.others });
+  const w = { asked: [], got: [], others: [], on, prefs: { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: 50, masterVolume: 100, ...prefs } };
+  const byBlob = new Map(); let last; const win = Object.assign(new EventTarget(), { fetch: async url => { w.got.push(url); last = url; return { ok: true, headers: new Headers(), arrayBuffer: async () => new ArrayBuffer(9) }; }, Blob, URL: { createObjectURL: () => { byBlob.set('blob:' + last, last); return 'blob:' + last; }, revokeObjectURL() {} }, Audio, setTimeout, clearTimeout, roAudio: { get: () => w.prefs } }), doc = Object.assign(new EventTarget(), { hidden: false, querySelectorAll: () => w.others });
   globalThis.window = win;
   Object.assign(w, { win, doc, voice: createNpcVoice({ win, doc, silence: () => 'blob:silence', on: () => w.on, rules: { late: 30, load: 60 }, ask: (...a) => { w.asked.push(a); return ask ? ask(...a) : Promise.resolve({ audioUrl: URL_A }); } }),
-    touch: async () => { doc.dispatchEvent(new Event('pointerup')); await tick(); }, heard: () => Audio.made.flatMap(a => a.log).filter(src => src !== 'blob:silence') });
+    touch: async () => { doc.dispatchEvent(new Event('pointerup')); await tick(); }, heard: () => Audio.made.flatMap(a => a.log).filter(src => src !== 'blob:silence').map(src => byBlob.get(src) ?? src) });
   return w;
 }
 
@@ -50,7 +52,7 @@ test('關著、靜音、背景、聊天中、別的影音在播、不能播 opus
 
 test('一次一個人；同一位說新的一句就換；伺服器太慢、沒有錄音、網址不對就只出字', async () => {
   const w = page(); await w.touch(); await w.voice.speak(1, '一'); await w.voice.speak(2, '二'); assert.equal(w.heard().length, 1, '別人正在說');
-  await w.voice.speak(1, '三'); assert.equal(w.heard().length, 2); Audio.made[0].ended = true; await w.voice.speak(2, '二'); assert.equal(w.heard().length, 3, '說完了就輪到別人');
+  await w.voice.speak(1, '三'); assert.equal(w.heard().length, 2); Audio.made[0].ended = true; await w.voice.speak(2, '二'); assert.equal(w.heard().length, 3, '說完了就輪到別人'); assert.equal(w.got.length, 1, '同一個檔只下載一次');
   for (const ask of [() => new Promise(done => setTimeout(done, 60, { audioUrl: URL_A })), async () => ({}), async () => ({ audioUrl: 'https://x/y.ogg' }), async () => { throw new Error('503'); }]) {
     const v = page({ ask }); await v.touch(); await v.voice.speak(1, '你好'); assert.deepEqual(v.heard(), []); await v.voice.speak(2, '你好'); assert.equal(v.asked.length, 2, '沒播成不會卡住下一位');
   }
@@ -111,5 +113,8 @@ test('換清單到上線包一條龍：換了模型的人舊聲音不進包、�
   const plan = run('./plan-npc-voice.mjs', dir, join(dir, 'new.tsv')); assert.deepEqual([plan.lines, plan.record, plan.chars], [2, 1, 1]); assert.match(await readFile(join(dir, '補錄.tsv'), 'utf8'), new RegExp(`5\\t${B}\\t嗨`));
   const pack = run('./pack-npc-fixed-voice.mjs', dir, join(dir, 'npc-voices.json'), out); assert.deepEqual([pack.missing, pack.staged, pack.files], [1, 1, 1]);
   const index = JSON.parse(await readFile(join(out, '.local/ro-stack/npc-chat/fixed-voice.json'), 'utf8')), inventory = JSON.parse(await readFile(join(out, 'inventory.json'), 'utf8')); assert.deepEqual(index.clips.map(c => [c.npc_id, c.reference_id]), [['6', A]]);
+  await mkdir(join(dir, 'loud')); assert.equal(run('./pack-npc-fixed-voice.mjs', dir, join(dir, 'npc-voices.json'), join(dir, 'out2')).staged, 0, '有 loud/ 就不拿沒調過的'); const louder = Buffer.concat([ogg, Buffer.from('x')]); await writeFile(join(dir, `loud/${clipKey(A, '嗨')}.ogg`), louder); await writeFile(join(dir, `clips/${clipKey(A, '嗨')}.ogg.timing.json`), JSON.stringify({ text: '嗨', reference_id: A, sha256: createHash('sha256').update(ogg).digest('hex'), starts: [0] }));
+  run('./pack-npc-fixed-voice.mjs', dir, join(dir, 'npc-voices.json'), join(dir, 'out3')); const [clip] = JSON.parse(await readFile(join(dir, 'out3/.local/ro-stack/npc-chat/fixed-voice.json'), 'utf8')).clips; assert.deepEqual([clip.sha256, clip.captionStarts], [createHash('sha256').update(louder).digest('hex'), [0]]);
+  assert.deepEqual([gainOf(-38), gainOf(-12), gainOf(-60)], [20, -6, 24]); assert.deepEqual(readLoudness('x\nSummary:\n  I:   -21.4 LUFS\n    Peak:   -3.2 dBFS\n'), { lufs: -21.4, peak: -3.2 }); assert.equal(readLoudness('Summary:\n I: -70.0 LUFS\n Peak: -inf dBFS'), null);
   assert.deepEqual([inventory.audio_files, inventory.caption_lines, inventory.audio_bytes], [1, 1, ogg.length]); for (const file of Object.keys(inventory.audio_manifest)) assert.ok(existsSync(join(out, file)));
 });

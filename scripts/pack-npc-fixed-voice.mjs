@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { validCaptionStarts } from '../ops/ro-stack/dashboard/npc-caption-timing.mjs';
 import { decodeCaptionPcm, estimateCaptionStarts } from './lib/npc-caption-silence.mjs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 
 // Run into a separate release staging directory. The live dashboard never runs this script.
 const [indexDir, voiceFile, output, ffmpeg = process.env.NPC_CAPTION_FFMPEG] = process.argv.slice(2);
@@ -14,6 +15,7 @@ const manifest = join(stage, '.local', 'ro-stack', 'npc-chat');
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
 const { jobs } = await json(join(source, '索引.json'));
 const voices = await json(voiceFile);
+const loud = existsSync(join(source, 'loud')); // 調過響度的（level-npc-voice.mjs）：有這個資料夾就只用調好的
 const clips = [];
 const missing = [];
 const written = new Map();
@@ -31,6 +33,8 @@ for (const { npc_id, text, reference_id, file } of jobs) {
   let bytes;
   try { bytes = await readFile(path); } catch (error) { if (error.code === 'ENOENT') { missing.push(file); continue; } throw error; }
   if (bytes.length < 128 || bytes.toString('ascii', 0, 4) !== 'OggS' || !bytes.subarray(0, 64).includes('OpusHead')) throw new Error('Invalid Opus clip: ' + file);
+  const recorded = createHash('sha256').update(bytes).digest('hex'); // 時間資料綁的是原錄音；調響度不改長短
+  if (loud) { try { bytes = await readFile(join(source, 'loud', basename(path))); } catch (error) { if (error.code === 'ENOENT') { missing.push(file); continue; } throw error; } }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (!written.has(sha256)) {
     await writeFile(join(audio, sha256 + '.ogg'), bytes);
@@ -39,7 +43,7 @@ for (const { npc_id, text, reference_id, file } of jobs) {
   let starts, from;
   try {
     const sidecar = await json(path + '.timing.json');
-    if (sidecar.sha256 === sha256 && sidecar.text === text && sidecar.reference_id === reference_id &&
+    if (sidecar.sha256 === recorded && sidecar.text === text && sidecar.reference_id === reference_id &&
         validCaptionStarts(text, sidecar.starts)) { starts = sidecar.starts; from = sidecar.source ?? 'fish'; }
   } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
   const clip = { npc_id, text, reference_id, sha256 };

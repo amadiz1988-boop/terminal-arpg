@@ -68,11 +68,15 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
+import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { createWeatherForce } from './weather-force.mjs';
+import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
@@ -472,6 +476,9 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
 });
+// G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
+const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
+stateSseBroker.relay?.onForce(() => weatherForce.resend());
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -480,6 +487,8 @@ const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLiv
 const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
 // G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
 attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
+// G8L-211 W-C-19~22: the gacha window goes to the page that has the gacha open (gacha-push.mjs).
+const gachaPush = attachGachaPush({relay: stateSseBroker.relay, broker: stateSseBroker, live: stateSseBroker.live, snapshots: serviceSnapshots, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -972,7 +981,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
+  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });
@@ -984,6 +993,8 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
+  // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? null : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -1899,12 +1910,13 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+const countedReadLive = (id) => { serviceSnapshots.fellBack('GACHA_PLACE', 'NO_MIRROR'); return jobChangeReaders.readLive(id); }; // PK-N5 2b
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), countedReadLive, (id) => stateSseBroker.live.released(id) ?? null);
 // G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
 function gachaNativeReaders(account) {
   const readers = windowReaders(account?.characterId, 'GACHA');
   const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
-  if (!pushedRow) return jobChangeReaders;
+  if (!pushedRow) { if (readers.snapshot) readers.fellBack?.('NO_GACHA_ROW'); return jobChangeReaders; }
   return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
     readLive: async (charId) => {
       const row = await readers.readLive(charId);
@@ -1987,6 +1999,7 @@ async function readKafraSnapshot(account) {
     const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
     return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
   }
+  if (readers.snapshot) readers.fellBack?.('NO_STORAGE_ROW');
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -4182,6 +4195,7 @@ async function listAdminCharacters(limit = 200) {
     .filter(Boolean)
     .map((line) => {
       const r = line.split('\t');
+      r[7] = sceneOf(r[7]);
       // PK-N5 1a: saved values from `char`/state; a character this server receives pushes for (someone views it) shows the
       // pushed values instead. Without a push the resident flag is char.online and the age is unknown (never a live-table read).
       const pushed = mirrorLiveRow(stateSseBroker, Number(r[0]), 0);
@@ -4523,7 +4537,7 @@ async function queryCharacter(accountId, charId = null) {
     maxSp: n(20),
     statusPoint: n(21),
     skillPoint: n(22),
-    map: row[23],
+    map: sceneOf(row[23]),
     x: n(24),
     y: n(25),
     online: row[26] === '1',
@@ -4877,6 +4891,8 @@ const connectionChatCache = createConnectionChatCache({
       guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
   },
 });
+// G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）
+const weatherCapability = () => (stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {});
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
@@ -4885,7 +4901,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...weatherCapability(),
   };
 }
 async function readPublicChatCapability(account) {
@@ -6596,7 +6612,7 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse);
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh();
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
@@ -6609,6 +6625,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         services: await serviceHealth(),
         commandWakeEnabled: notifyPersistentAgentCommand.enabled,
+        serviceSnapshots: serviceSnapshots.summary(), // PK-N5 2b: windows that still read the export tables, by kind and reason
         runtime: {
           pid: process.pid,
           uptimeSeconds: process.uptime(),
@@ -6845,6 +6862,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
+    if (account && url.pathname === '/api/gacha' && request.method === 'GET') gachaPush.opened(account); // memory only: whom to push to
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
@@ -7338,7 +7356,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account),
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account), ...weatherCapability(),
         },
       });
     }
