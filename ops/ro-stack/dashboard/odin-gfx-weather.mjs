@@ -134,7 +134,7 @@ export const FLAKE_VS = [
   '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, 1.0)) * size;',
   '  if (gale) { vec2 d = (uMV * vec4(wind.x, v, wind.y, 0.0)).xy; float n = length(d); d = n > 0.001 ? d / n : vec2(1.0, 0.0); qr = r5 > 0.975 ? q * size : d * q.x * (size + 0.014 * n) + vec2(-d.y, d.x) * q.y * size; a *= r5 > 0.975 ? 1.0 : smoothstep(3.0, 8.0, -(uMV * vec4(w.x, -w.y, w.z, 1.0)).z); } // 又短又細又淡的一劃，順著飛的方向；貼到鏡頭前的只留幾顆失焦的糊點',
   '  if (onGround > 0.5) { gl_Position = uP * uMV * vec4(w.x + qr.x, -(w.y + 0.02), w.z + qr.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; } // 平躺在地面（往鏡頭推一點深度，同 SHADOW_VS）',
-  '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); }',
+  '  else { float up = k == 1 || k == 2 ? smoothstep(0.0, 0.25, tau) : 1.0; if (k == 1 || k == 2) w.y += size * up; vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(mix((uMV * vec4(qr.x, 0.0, qr.y, 0.0)).xyz, vec3(qr, 0.0), up), 0.0)); } // 花葉快落地時順勢躺平，下緣不會被地面切成直線',
   '  float shade = k == 1 || k == 2 ? (cos(spin) > 0.0 || onGround > 0.5 ? 1.0 : 0.78) : 1.0; // 翻到背面暗一點',
   '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 3 ? vec3(1.0) : leafTone(r4) * shade;',
   '  vQ = q; vKind = k; vA = a * op; vSoft = soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5); vCell = cell;',
