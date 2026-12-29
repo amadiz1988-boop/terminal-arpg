@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {ServiceEntrySession, standingAtHub} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
@@ -72,9 +72,8 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   const pushResult=body=>{const other=push?.(body);if(other!==null)bus.deliver(other??confirmed(body));};
   const confirmed=body=>({command:{...queued(body),status:'CONFIRMED',resultingRevision:21,receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:body.commandId,serviceKind:body.serviceKind,npcName:'Tool Dealer',targetMap:'prt_in',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21}},snapshot,controller});
   class Session extends ServiceEntrySession{
-    // service-entry.mjs passes no controllerHint (see the KNOWN GAP test below); tests that exercise the preview or a fresh
-    // restore must hand one over explicitly, the way the page is meant to.
-    enter(kind,charId,play,options={}){return super.enter(kind,charId,play,{...(controllerHint?{controllerHint}:{}),...options});}
+    // The page hands over where Native last pushed the character (standingAtHub); a test without such a push gives its own.
+    enter(kind,charId,play,options={}){return super.enter(kind,charId,play,{...options,...(controllerHint?{controllerHint}:{})});}
     constructor({update}){super({update,storage,newId:()=> `123e4567-e89b-42d3-a456-${String(426614174000+nextId++)}`,request:async(p,o)=>{
       if(requestOverride){const value=await requestOverride(p,o);if(value!==undefined)return value;}
       // Dashboard answers POST and GET /commands/:id with the bare command row; the result is pushed.
@@ -86,7 +85,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,standingAtHub,picture:async()=>{},stillBehind(){},createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -464,14 +463,43 @@ test('G8L-211: Merchant stays unmounted until the Native result is pushed; no re
   assert.equal(f.mounts,1);assert.equal(f.panels.merchant.dataset.serviceState,'READY');assert.equal(f.posts.length,1);
 });
 
-// KNOWN GAP (reported, not fixed here): service-entry.mjs never hands session.enter a controllerHint, so the page's own
-// restore of a view that has neither a pending nor a settled intent refuses (presentation stays DEFERRED) and the LOCAL
-// preview frame is unreachable. Tests above that need either pass a hint explicitly. When the view starts passing one,
-// this test fails and should be replaced by the restore/preview expectations above without the explicit hint.
-test('KNOWN GAP: the view supplies no controller, so a fresh restore refuses with SERVICE_CONTROLLER_UNAVAILABLE and posts nothing',async()=>{
+test('no pushed position yet: a fresh restore refuses with SERVICE_CONTROLLER_UNAVAILABLE and posts nothing',async()=>{
   const f=setup({view:'MERCHANT'});f.window.ServiceEntryContext.restore(7);await tick();
   assert.equal(f.posts.length,0);assert.equal(f.mounts,0);
   assert.equal(f.panels.merchant.dataset.serviceError,'SERVICE_CONTROLLER_UNAVAILABLE');
+});
+// G8L-211（使用者 12/29）：人已在世界樹，按下就是服務頁自己的外框，中間沒有遮罩；伺服器確認前整頁鎖住。
+const HUB_LIVE={map:'g8l_hub',mode:'PERSISTENT_IDLE',rev:20,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true};
+function atHub(){
+  const f=setup({push:()=>null}),seen={mounts:[],activated:0};f.bus.observe(7,'full',HUB_LIVE);
+  f.register('REFINE',{preview:true,close(){},mount:({host,snapshot,pending})=>{seen.mounts.push({snapshot,pending,inert:host.inert});const page=new Element('page');host.append(page);seen.page=page;
+    return ()=>{seen.activated++;};}});
+  f.host=()=>f.document.querySelector('.service-entry-host');f.cover=()=>f.document.querySelector('.service-entry-transition');
+  f.confirm=()=>{f.bus.observe(7,'full',{...HUB_LIVE,rev:21});const row=f.confirmed(f.posts[0]).command;
+    f.bus.deliver({command:{...row,receipt:{...row.receipt,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'}}});};
+  return {f,seen};
+}
+test('on the World Tree the press opens the page itself, locked until Native confirms; nothing covers it and nothing but the entry goes out',async()=>{
+  const {f,seen}=atHub();f.tabs.refine.click();
+  assert.equal(f.host().inert,true,'locked in the same turn as the press');
+  for(let i=0;i<8;i++)await Promise.resolve(); // microtasks only: the browser has drawn nothing yet
+  assert.equal(f.cover().hidden,true,'no cover');
+  assert.deepEqual(seen.mounts,[{snapshot:null,pending:true,inert:true}],'mounted before the next frame, already locked');
+  for(let i=0;i<4;i++)await tick();
+  assert.equal(f.host().inert,true);assert.equal(f.host()['aria-busy'],'true');assert.equal(seen.activated,0);
+  assert.deepEqual(f.posts.map(p=>p.action),['service_enter']);assert.equal(f.document.querySelector('video').hidden,true,'no film');
+  assert.equal(f.window.ServiceEntryContext.navigate('quests'),false,'an entry on its way is not left');
+  f.confirm();for(let i=0;i<4;i++)await tick();
+  assert.equal(seen.activated,1);assert.equal(seen.mounts.length,1,'the same page fills in');assert.equal(seen.page.isConnected,true);
+  assert.equal(f.host().inert,false);assert.equal(f.host()['aria-busy'],'false');assert.equal(f.cover().hidden,true);assert.equal(f.posts.length,1);
+});
+test('refused on the World Tree: the page stays locked under the same frame, which says why and has 重試、返回、×',async()=>{
+  const {f}=atHub();f.tabs.refine.click();for(let i=0;i<3;i++)await tick();
+  f.bus.deliver({command:{charId:7,commandId:f.posts[0].commandId,action:'service_enter',status:'REJECTED',reasonCode:'SERVICE_ENTRY_COMBAT_RESTRICTED',receipt:null}});for(let i=0;i<4;i++)await tick();
+  assert.equal(f.cover().hidden,false);assert.equal(f.host().inert,true,'what is behind cannot be pressed');
+  assert.ok(f.cover().classList.contains('svc'));assert.equal(f.cover().querySelector('h2').textContent,'精煉');
+  assert.equal(f.cover().querySelector('.service-entry-back').hidden,false);const shut=f.cover().querySelector('.svc-x');assert.equal(shut.disabled,false);
+  shut.click();assert.equal(f.cover(),null,'× goes back to the World Tree');assert.equal(f.posts.length,1);
 });
 
 // G8L-211（使用者 12/29）：去服務頁這一趟，影片演的時候就把服務頁準備好；3D 世界樹（被服務頁蓋住）不管載多久都不擋「跳過」，影片也不會因此被切掉。

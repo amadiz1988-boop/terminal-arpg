@@ -93,7 +93,7 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
     if(!buying.running&&!told&&typeof controller.detail==='string')notice.textContent+=`：${controller.detail}`;
     if(controller.categoryLoading)notice.textContent='讀取商品分類中';
     if(controller.categoryError)notice.textContent=`商品分類讀取失敗：${controller.categoryError}`;
-    if(!lastSnapshot?.consistent)notice.textContent=lastSnapshot?.reason||'等待商店資料';
+    if(!lastSnapshot?.consistent)notice.textContent=lastSnapshot?.reason||'讀取中';
     else if(!shop)notice.textContent=lastSnapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
     // The list tells a sale's progress and result itself.
     notice.hidden=mode==='sell'&&(sale.running||controller.state==='CONFIRMED');

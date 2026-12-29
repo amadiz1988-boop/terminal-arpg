@@ -94,7 +94,7 @@ export function refineSurface(controller){
     if(!picked&&controller.snapshot?.consistent&&!selected()){const first=items().find(i=>i.options.length&&worn(i))??items().find(i=>i.options.length);if(first)selectedIndex=first.inventoryIndex;picked=true;}
     const item=selected(),view=item&&displayItem(item,'裝備'),option=optionOf(item),snapshot=controller.snapshot,busy=locked(),low=item&&!item.options.length&&view.refine<LEVEL;
     const showing=view?`${view.inventoryIndex}:${view.itemId}`:'';if(showing!==shown){shown=showing;slot.replaceChildren(...(view?[bigArt(view)]:[]));}
-    name.textContent=view?view.name:'選一件裝備';
+    name.textContent=view?view.name:snapshot?.consistent?'選一件裝備':'';
     step.replaceChildren(...(!view?[]:low?[`+${view.refine}`]:!option?[`+${view.refine}　已經最高`]:[`+${view.refine}`,create('i','','→'),`+${view.refine+1}`]));
     const risk=option&&refineRisk(option,false),mayBreak=risk?.mayBreak===true;
     facts.classList.toggle('low',Boolean(low));
@@ -111,7 +111,7 @@ export function refineSurface(controller){
       cell.addEventListener('click',()=>{selectedIndex=entry.inventoryIndex;armed=null;controller.selection=null;notice.textContent='';clearShow();paint();});return cell;
     }));
     list.scrollLeft=at;
-    if(!list.children.length)list.append(create('p','svc-note town-service-empty',!controller.snapshot&&controller.state!=='UNCERTAIN'?'讀取中':'沒有可以精煉的裝備'));
+    if(!list.children.length)list.append(create('p','svc-note town-service-empty',!controller.snapshot?.consistent&&controller.state!=='UNCERTAIN'?'讀取中':'沒有可以精煉的裝備'));
     paintTen();askNames(items());
   };
   scene.render=(state,snapshot,detail)=>{
@@ -121,7 +121,7 @@ export function refineSurface(controller){
     if(state==='CONFIRMED'&&detail)showResult(detail);
     if(state==='REJECTED'||state==='CLOSED')clearShow();
     notice.textContent=state==='REJECTED'||state==='CLOSED'?said(detail):state==='CHECKING'?'結果確認中':state==='UNCERTAIN'?'結果待確認，點這裡再查一次':state==='RECONCILING'?'等待資料更新，點這裡再查一次':
-      !snapshot?.consistent?'正在讀取裝備':snapshot.services?.length!==1?'鐵匠不在，請重新打開':'';
+      !snapshot?.consistent?'':snapshot.services?.length!==1?'鐵匠不在，請重新打開':'';
     paint();
   };
   const press=()=>{primeServiceSounds(SOUND.success,SOUND.fail);clearShow();playServiceSound(SOUND.strike);forgeQuake(stage);}; // inside the tap, so iOS lets the result sound play later

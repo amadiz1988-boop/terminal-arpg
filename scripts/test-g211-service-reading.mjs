@@ -73,8 +73,8 @@ test('精煉、轉職：資料還沒到寫「讀取中」，不寫「沒有裝�
   const read = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
   const empty = /'svc-note town-service-empty',(.*?)\)\);/.exec(read('refine-frozen-ui.mjs'))[1];
   const said = controller => Function('controller', `return ${empty}`)(controller);
-  assert.deepEqual([said({ snapshot: undefined, state: 'IDLE' }), said({ snapshot: undefined, state: 'UNCERTAIN' }), said({ snapshot: {}, state: 'IDLE' })],
-    ['讀取中', '沒有可以精煉的裝備', '沒有可以精煉的裝備']);
+  assert.deepEqual([said({ snapshot: undefined, state: 'IDLE' }), said({ snapshot: undefined, state: 'UNCERTAIN' }), said({ snapshot: {}, state: 'IDLE' }), said({ snapshot: { consistent: true }, state: 'IDLE' })],
+    ['讀取中', '沒有可以精煉的裝備', '讀取中', '沒有可以精煉的裝備']);
   const job = read('job-change-ui.mjs'), paint = /const paintChoices = \(\) => \{([\s\S]*?)\n    if \(!snapshot\.available\)/.exec(job)[1];
   const jobSaid = snapshot => { let text = ''; Function('snapshot', 'body', 'footer', 'confirm', 'create', paint)(snapshot, { replaceChildren() {}, append(n) { text = n; } }, {}, {}, (_t, _c, words) => words); return text; };
   assert.equal(jobSaid(null), '讀取中'); assert.match(jobSaid({ consistent: false }), /請重新開啟/);

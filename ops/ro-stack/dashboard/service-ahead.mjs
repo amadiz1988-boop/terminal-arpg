@@ -5,18 +5,26 @@ import {commandResults} from './command-wait.mjs';
 import {readAhead, dropAhead} from './http-read.mjs';
 import {serviceSnapshotPath} from './service-entry-session.mjs';
 import {stateFetch} from './state-write.mjs';
+import {thumbOf} from './service-thumbs.mjs';
 const LISTED = new Set(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS']); // a job menu is in the receipt; the auction page asks with its own filter
-async function picture(kind) {
+// The picture of whoever is on duty next. Pressing a service asks for it at once (service-entry.mjs); its page then finds it on the device.
+export async function picture(kind) {
   const [{nextOf}, {kafraManifest}] = await Promise.all([import('./service-next.mjs'), import('./kafra-surface.mjs')]);
   const next = nextOf(kind.toLowerCase(), kind === 'KAFRA' ? {kafraManifest: await kafraManifest()} : {});
   if (next?.poster) await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = next.poster; });
 }
-export function serviceAhead(kind, charId, program = () => null) {
+// The film's first picture is not here yet: the small one of its World Tree card, which the device has, stands there instead of the scene behind.
+export function stillBehind(root, poster = root.querySelector('.svc-film video')?.poster) {
+  const film = poster && root.querySelector('.svc-film');
+  if (film) film.style.backgroundImage = `url("${thumbOf(poster)}")`;
+}
+// opened: the page is already on screen and drew the one on duty itself; asking again would fetch the next one's.
+export function serviceAhead(kind, charId, program = () => null, opened = false) {
   const rev = () => commandResults()?.live?.(charId)?.rev;
   let ready = false, asked = false, askedRev;
   dropAhead();
   const loaded = Promise.resolve().then(program).catch(() => {}); // the page asks again and reports it
-  const shown = picture(kind).catch(() => {});
+  const shown = opened ? null : picture(kind).catch(() => {});
   return {
     files: Promise.all([loaded, shown]), // the 3D World Tree starts after them (app.js roWorldTreeAhead)
     pending: () => (ready ? 0 : 1),

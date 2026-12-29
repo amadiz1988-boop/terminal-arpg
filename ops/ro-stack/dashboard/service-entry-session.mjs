@@ -1,6 +1,6 @@
 import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {isNotDelivered} from './command-outcome.mjs';
-import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
+import {SERVICE_KINDS, SERVICE_HUB_MAP, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 import {requestResponseJson} from './http-read.mjs';
@@ -71,6 +71,12 @@ function pushedOwnership(charId, serviceKind) {
   if (live?.owner !== 'SERVER_AGENT' || live.own !== 'SERVER_AGENT' || live.resident === false || !live.mode || live.mode === 'SERVICE_FAILED' ||
       !Number.isSafeInteger(live.rev) || (serviceKind === 'JOB_CHANGE' && !(accountId > 0))) return null;
   return {charId, accountId, owner: live.owner, ownershipState: live.own, agentEnabled: true, agentMode: live.mode, revision: live.rev};
+}
+// The controllerHint of a character that Native already pushed as standing on the World Tree: its service opens with the press. Anywhere else null: the film decides.
+export function standingAtHub(charId) {
+  const own = pushedOwnership(charId), map = own && commandResults().live(charId).map;
+  return map === SERVICE_HUB_MAP ? {charId, available: true, controller: own.owner, ownershipState: own.ownershipState, agentEnabled: true, revision: own.revision,
+    liveStatus: {fresh: true, resident: true, revision: own.revision, map}} : null;
 }
 // Closing the view invalidates callbacks only. It never cancels a Native command.
 export class ServiceEntrySession {
