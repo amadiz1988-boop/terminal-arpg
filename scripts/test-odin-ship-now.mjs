@@ -7,6 +7,8 @@ import { status } from '../ops/ro-stack/dashboard/odin-flight-board.mjs';
 import { TYPE, readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { sunVector } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { flight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
+import { setBumps } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
+setBumps(true); // 顛簸、湧浪擱置中：時刻表照測
 
 const E = Date.UTC(2026, 11, 29), S = 1000, ORDER = 'arrive board last closed depart cruise warn bump calm cruise near';
 test('船上的階段：照順序、每段起訖接得起來；有亂流的班次才有 warn／bump／calm', () => {
