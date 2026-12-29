@@ -165,14 +165,15 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far =
     assert.ok(lap >= 2, `圖裡靠邊那一帶也看得到風斑：${lap}`);
     const away = [24, 30, 36, 45, 52].map(d => [gap(blown.sky[row(d)], on.sky[row(d)]), gap(blown.sky[row(d)], later.sky[row(d)])]);
     assert.ok(Math.max(...away.slice(0, 3).map(v => v[0])) > 4 && Math.max(...away.slice(3).map(v => v[0])) > 2, `圖外一塊深一塊淺，遠處也還在：${away}`); assert.ok(Math.max(...away.map(v => v[1])) > 4, `而且會漂：${away}`);
+    const dark = (await shot({ body: [0.02, 0.02, 0.02] })).sky[row(24)]; assert.ok(dark[2] > 100 && dark[2] < 140, `看得越斜越映天：水色幾乎是黑的，斜看還有天空的六成亮 ${dark}`);
   }
   const sea = { body: null, sheet: { texture: null, opacity: 1, wave: [0, 0, 0] }, ...narrow }, flat = swapOnce(swapOnce(SKY_SRC, SOFT, 'near = 0.0'), 'own = step(2.5, uFarSea.z)', 'own = 0.0'); assert.ok(!flat.includes('step(2.5')); assert.deepEqual((await shot(sea)).sky, (await shot({ ...sea, src: flat })).sky, '海（新海面）的圖外照舊');
 }
 void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同色，一路漸變；遠的那條邊只動最後 16 格，站在圖邊附近腳前的水不動（附變異）', { timeout: 600000 }, async () => {
   const [vs, fs] = freshCode(KINDS.lake, 0), near = { high: 4, far: 20, keep: 10 }; await rimRules(SKY_SRC); await rimRules(SKY_SRC, [vs, fs], near);
   const own = 'w = g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z)), ', sky = conf => (from, to) => rimRules(swapOnce(SKY_SRC, from, to), [vs, fs], conf), water = conf => (from, to) => rimRules(SKY_SRC, vs.includes(from) ? [swapOnce(vs, from, to), fs] : [vs, swapOnce(fs, from, to)], conf);
-  assert.deepEqual(await survivors([['圖外看得多斜都一樣亮', own, 'w = g8lOwn(uFarBody, 1.0, '], ['圖外直接畫風斑那張圖', `if (own > 0.5) ${own}`, `if (false) ${own}`], ['每一邊都當成圖邊', '(v < 16 ? v : -1e6)', 'v'], ['海也跟著改', 'own = step(2.5, uFarSea.z)', 'own = step(1.5, uFarSea.z)'], ['海也去讀圖', 'if (uFarSea.z != 2.0) w', 'if (true) w'], ['窄河口照抹柔的', 'step(2.5, uFarSea.z) * (1.0 - g8lCalm(p))', '0.0'], ['海也不抹柔', 'step(2.5, uFarSea.z) * ', '']], sky()), [], '天空那一半：變異全被抓到');
-  assert.deepEqual(await survivors([['圖外沒有風斑', '1.0 + ${GUST.lap}', '1.0'], ['風斑一遠就糊掉', 'mix(20.0, 2.0, own)', '20.0'], ['風斑不會漂', 'own ? tick * GUST.speed % 1 : 0', '0'], ['一路都不抹柔', ' * (1.0 - g8lCalm(p))', '']], sky(near)), [], '天空那一半，站近才看得出來的（遠處霧濃）：變異全被抓到');
+  assert.deepEqual(await survivors([['圖外直接畫風斑那張圖', `if (own > 0.5) ${own}`, `if (false) ${own}`], ['每一邊都當成圖邊', '(v < 16 ? v : -1e6)', 'v'], ['海也跟著改', 'own = step(2.5, uFarSea.z)', 'own = step(1.5, uFarSea.z)'], ['海也去讀圖', 'if (uFarSea.z != 2.0) w', 'if (true) w'], ['窄河口照抹柔的', 'step(2.5, uFarSea.z) * (1.0 - g8lCalm(p))', '0.0'], ['海也不抹柔', 'step(2.5, uFarSea.z) * ', '']], sky()), [], '天空那一半：變異全被抓到');
+  assert.deepEqual(await survivors([['圖外看得多斜都一樣亮', own, 'w = g8lOwn(uFarBody, 1.0, '], ['圖外沒有風斑', '1.0 + ${GUST.lap}', '1.0'], ['風斑一遠就糊掉', 'mix(20.0, 2.0, own)', '20.0'], ['風斑不會漂', 'own ? tick * GUST.speed % 1 : 0', '0'], ['一路都不抹柔', ' * (1.0 - g8lCalm(p))', '']], sky(near)), [], '天空那一半，站近才看得出來的（遠處霧濃）：變異全被抓到');
   assert.deepEqual(await survivors([['圖裡少一層霧', 'c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return', 'return'], ['一下子就換', 'clamp(0.1 * far, 4.0, 15.0)', '3.0'], ['淡到圖中間去', 'clamp(0.1 * far, 4.0, 15.0)', '37.0']], water()), [], '水那一半：變異全被抓到');
   assert.deepEqual(await survivors([['站在圖邊附近，腳前的清水也被蓋掉', 'clamp(0.1 * far, 4.0, 15.0)', '15.0'], ['波紋到圖邊還在', '4.8 * k * (1.0 - k)', '1.2 * k'], ['圖邊那一帶一片平', 'if (vN.z > 0.0)', 'if (false)'], ['風斑和圖外漂得不一樣', ' + uFarDrift, 0.0)', ', 0.0)'], ['風斑和圖外不一樣深', 'k * 2.0 * (', 'k * 4.0 * ('], ['風斑和圖外不一樣大', 'p * 0.1111111111111111', 'p * 0.1']], water(near)), [], '近的那條邊：變異全被抓到');
 });
@@ -188,7 +189,7 @@ async function sideRules(src) {
 }
 // 電腦的畫布有多重取樣：圖邊那一列的水面只蓋到一部分，露出來的地方要是圖外的水。這個站位那一列剛好蓋到四分之三，水底又比水面暗很多，露出來就是一條線（比上下兩列都亮或都暗）
 async function lineRules(src) {
-  const { shot, row } = rimScene(src, freshCode(KINDS.lake, 0), { high: 9, far: 36 }), { all, error } = await shot({ many: true }), edge = row(36); assert.equal(error, 0);
+  const { shot, row } = rimScene(src, freshCode(KINDS.lake, 0), { high: 4, far: 16 }), { all, error } = await shot({ many: true }), edge = row(16); assert.equal(error, 0);
   for (let y = edge - 2; y <= edge + 2; y++) assert.ok(all[y].every((v, j) => Math.max(v - Math.max(all[y - 1][j], all[y + 1][j]), Math.min(all[y - 1][j], all[y + 1][j]) - v) <= 2), `圖邊沒有一條細線：第 ${y} 列 ${all[y - 1]}／${all[y]}／${all[y + 1]}`);
 }
 void test('自己的水在圖外：兩岸直直伸出去、越遠越散，不是兩條直立的線；多重取樣的畫布在圖邊也沒有細線（附變異）', { timeout: 300000 }, async () => {
