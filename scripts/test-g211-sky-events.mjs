@@ -80,7 +80,7 @@ test('天上只有一顆月亮：血月時不用有月亮的夜景照片；平�
   const { photoOf } = await import('../ops/ro-stack/dashboard/odin-sky.mjs'), { skyLookOf } = await import('../ops/ro-stack/dashboard/odin-gfx-weather.mjs'), W = await stage(), e = EVENTS.bloodmoon, base = Sky.environment(e.map, mid(e));
   for (const nebula of [null, 'lion', 'yso']) for (const cover of [0, 0.4, 0.6]) assert.notEqual(photoOf({ night: 1, cover, nebula, moonless: true }), 'night', `${nebula} ${cover}`);
   assert.equal(photoOf({ night: 1, cover: 0.4 }), 'night'); assert.equal(photoOf({ night: 1, cover: 0, nebula: 'lion' }), 'lion'); assert.equal(photoOf({ night: 0.2, cover: 0, moonless: true }), 'clear');
-  const place = { map: e.map, cave: false, night: 3 }, look = env => skyLookOf(env, [0.5, -0.4, 0.6], place); assert.equal(look(W.tuned(base, e, mid(e))).moonless, true); assert.ok(!('moonless' in look(base)), '沒有事件，天空那一份逐字相同'); assert.ok(!('moonless' in W.tuned(base, EVENTS.meteors, mid(EVENTS.meteors))));
+  const place = { map: e.map, cave: false, night: 3 }, look = env => skyLookOf(env, [0.5, -0.4, 0.6], place); assert.equal(look(W.tuned(base, e, mid(e))).moonless, 1); assert.ok(!('moonless' in look(base)), '沒有事件，天空那一份逐字相同'); assert.ok(!('moonless' in W.tuned(base, EVENTS.meteors, mid(EVENTS.meteors))));
   const src = read('odin-weather-stage.mjs'); assert.match(src, /e\.kind === 'bloodmoon' && P\.photoSun\(\)\.moon > 0\.02\) return;/, '照片那顆還沒退掉，紅月先等');
 });
 test('主幹：沒有事件、別種事件都不會叫到天象互動；事件結束一起收掉', () => {

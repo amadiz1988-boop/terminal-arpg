@@ -411,6 +411,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   return {
     // 這個人現在的輪廓（玩家的合成圖那一張）：{ tex, uv: [左, 上, 右, 下], w, h }；怪物、分層的、還沒畫過＝null。給霧裡的巨人影子用（odin-gfx-seafog-touch.mjs）
     outline(e) { const w = people.get(e); if (!w || w.to - w.from !== 1 || !layTex[w.from]) return null; const j = w.from * 12; return { tex: layTex[w.from], uv: [lay[j + 4], lay[j + 5], lay[j + 6], lay[j + 7]], w: Math.abs(lay[j + 2]), h: Math.abs(lay[j + 3]) }; },
+    drew: e => !active() || people.get(e)?.round === round, // 上一輪真的畫出來了（隱身的、看不見的觸發點不算）
     force(v) { forced = v === false ? false : null; light.take(forced !== false); }, // 診斷／改前改後對照用：false＝當場回舊影子
     contextRestored() { tex = fb = null; forget(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs）：開機後才建的遮罩不會重放，下一幀重建
     diagnostics: () => ({ active: active(), actors: drawn.length, paints, rows, shared, tiles, bytes: { texture: tex ? A.res * A.res * 2 : 0, buffers: inst.byteLength + ground.byteLength, js: 2 * inst.byteLength + ground.byteLength + lay.byteLength + seen.byteLength + floor.length * 4 } }),

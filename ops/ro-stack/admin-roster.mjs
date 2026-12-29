@@ -4,7 +4,6 @@ import { mirrorLiveRow } from './dashboard-push-read-model.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { LIVE_STATUS_MAX_AGE_MS } from './persistent-agent/web-canary.mjs';
 import { resolveMonsterDisplayName } from './ro-asset-resolver.mjs';
-import { sceneOf } from './view-spots.mjs';
 
 export function createAdminRoster({
   CHARACTER_ORIGINS, CHARACTER_ROLES, HttpError, persistentLifeEventSchemaUnavailable, persistentLifeFactsFromHex,

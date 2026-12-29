@@ -355,5 +355,5 @@ export function skyLookOf(env, sun, place = null) {
   zenith = mix3(zenith, gray, cover * 0.85); horizon = mix3(horizon, gray.map(c => c * 1.12), cover * 0.85);
   if (env.weather.smog > 0) { const s = [0.47, 0.43, 0.39].map(c => c * (1 - 0.7 * night)); zenith = mix3(zenith, s, 0.85 * env.weather.smog); horizon = mix3(horizon, s, 0.9 * env.weather.smog); } // 原廠 cloud3 灰褐
   const r = x => Math.round(x * 1000) / 1000; // cloud：雲的亮度，夜裡與黃昏變暗（黃昏不再純白，天邊橘光由 uGlow 染）
-  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null, ...env.wash && { wash: env.wash }, ...env.moonless && { moonless: true } };
+  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null, ...env.wash && { wash: env.wash }, ...env.moonless && { moonless: r(env.moonless) } };
 }

@@ -3225,6 +3225,7 @@
     "kind": "前端需要"
   },
   { "path": "odin-gfx-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-foliage.mjs", "kind": "前端需要" },
   { "path": "odin-weather-drift.mjs", "kind": "前端需要" },
   {
     "path": "odin-gfx-smoke.mjs",
@@ -3447,6 +3448,7 @@
   { "path": "odin-weather-live.mjs", "kind": "前端需要" },
   { "path": "odin-weather-flights.mjs", "kind": "前端需要" },
   { "path": "odin-flight-lines.mjs", "kind": "前端需要" },
+  { "path": "odin-ship-motion.mjs", "kind": "前端需要" },
   { "path": "odin-gfx-bodysnow.mjs", "kind": "前端需要" },
   { "path": "odin-gfx-bolt.mjs", "kind": "前端需要" },
   { "path": "odin-gfx-eyewall.mjs", "kind": "前端需要" },

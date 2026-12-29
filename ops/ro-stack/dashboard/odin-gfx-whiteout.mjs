@@ -44,16 +44,17 @@ export const FLOW_VS = [
 export const FLOW_FS = [
   HEAD, NOISE, 'in vec3 vW; in vec3 vE; in float vF; out vec4 o; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 0）',
   '// 一縷縷順風的帶子：兩層拉長 7 倍左右、快慢不同的雜訊相乘，只留最濃的三成，其餘是空隙',
-  'float wisp(float along, float side) { return texture(uN, vec2(along * 0.0156 - uB.z, side * 0.11 + along * 0.012)).r * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.25 + 0.37)).b; }',
+  'float wisp(float along, float side) { return texture(uN, vec2(along * 0.0156 - uB.z, side * 0.13 + along * 0.012)).r * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.41 + 0.37)).b; }',
   'void main() {',
   '  vec2 w = uB.xy, c = vec2(-w.y, w.x); float along = dot(vW.xz, w), side = dot(vW.xz, c), ring = 1.0, lee = 0.0, heap = 0.0;',
   '  for (int i = 0; i < 4; i++) { vec4 m = uMen[i]; if (m.z <= 0.0) break; vec2 d = vW.xz - m.xy; float q = max(dot(d, d), 0.04), R = m.z * m.z, s = dot(d, c), l = dot(d, w);',
   '    side -= s * min(R / q, 1.0) * 0.55; heap += exp(-abs(q / R - 1.7) * 1.6) * (1.0 - smoothstep(-0.6, 0.4, l / m.z)); // 圓柱繞流的流線：從兩邊分開、迎風那面堆高一點',
   '    ring *= 0.35 + 0.65 * smoothstep(0.1, 0.45, q); lee += (1.0 - smoothstep(0.0, 0.38, abs(s))) * smoothstep(0.15, 0.5, l) * (1.0 - smoothstep(0.6, 2.4, l)); } // 腳邊一小圈變淡、背風側拖一條短短的積雪',
-  '  float cut = 0.04 * uC.w, a = max(smoothstep(0.33 - cut, 0.6 - cut, wisp(along, side)), 0.5 * smoothstep(0.33 - cut, 0.6 - cut, wisp(along + 1.6, side))); // 第二筆往上風錯開：頭尖、尾巴淡淡散掉',
+  '  float cut = 0.05 * uC.w, a = max(smoothstep(0.33 - cut, 0.66 - cut, wisp(along, side)), 0.5 * smoothstep(0.33 - cut, 0.66 - cut, wisp(along + 1.6, side))); // 第二筆往上風錯開：頭尖、尾巴淡淡散掉',
   '  vec3 flat3 = normalize(cross(dFdx(vE), dFdy(vE))); float graze = smoothstep(0.03, 0.2, abs(dot(normalize(vE), flat3))); // 坡頂那一截是側著看的薄片，不淡掉會變成一條白線',
-  '  a = max(a * (0.75 + 0.5 * puff(vec2(along * 0.75, side * 6.0))) * (0.6 + 0.35 * uC.w) * ring + 0.12 * heap * uC.w, 0.7 * min(lee, 1.0)) * vF * graze; if (a < 0.004) discard;',
-  '  a = min(a, 0.9); o = vec4(uCol * a, a);',
+  '  float haze = (0.16 + 0.5 * uC.w) * smoothstep(0.42 - 0.3 * uC.w, 0.8 - 0.2 * uC.w, 0.6 * texture(uN, vec2(along * 0.0156 - uB.z, side * 0.05 + 0.2)).b + 0.4 * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.09)).g); // 帶子底下一層薄薄的雪煙：陣風來時地面整片變白',
+  '  a *= (0.75 + 0.5 * puff(vec2(along * 0.75, side * 6.0))) * (0.6 + 0.35 * uC.w) * ring; a = 1.0 - (1.0 - 0.8 * a) * (1.0 - haze); a = max(a + 0.12 * heap * uC.w, 0.75 * min(lee, 1.0)) * vF * graze; if (a < 0.004) discard;',
+  '  a = min(a, 0.94); o = vec4(uCol * a, a);',
   '}',
 ].join(NL);
 
@@ -91,7 +92,7 @@ export function installWhiteout({ gl, glState = null, WebGL = null }) {
         gl.uniform4f(U('uB'), o.wind[0] / n, o.wind[1] / n, fract(far * 0.0156), fract(far * 1.35 * 0.0469)); gl.uniform4f(U('uC'), x, z, ground, thick); gl.uniform3f(U('uCol'), ...VEIL.color.map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); draw(U); last.draws++; };
       K.begin(made.vao, made.noise, null);
       if (T.flow) { lay(o.center, o.groundAt); paint(made.flow, U => { men.fill(0); o.people.slice(0, 4).forEach(([a, b], i) => men.set([a, b, 0.62, 0], i * 4)); gl.uniform4fv(U('uMen'), men); gl.drawElements(gl.TRIANGLES, made.n, gl.UNSIGNED_SHORT, 0); }); }
-      const list = VEIL.sheets.slice(0, T.sheets).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k, d > 0 ? 0 : 0.2 * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
+      const list = VEIL.sheets.slice(0, T.sheets).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k, d > 0 ? 0 : 0.28 * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
       paint(made.veil, U => { gl.uniform4fv(U('uS'), sheets); gl.drawArrays(gl.TRIANGLES, 0, list.length * 6); });
       K.restore(s);
       return last.draws;
