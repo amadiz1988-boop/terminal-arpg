@@ -89,7 +89,7 @@ function page() {
   const element = () => { const classes = new Set(['hidden']); return { textContent: '', focus() {}, classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } }; };
   const elements = new Map(), arrived = [], posted = [], waiters = new Set();
   const $ = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
-  const context = vm.createContext({ $, console, waiters, posted, player: { currentMap: 'prt_fild08' }, odinExplore: null, odinDamageView: null, odinExploreField: null,
+  const context = vm.createContext({ $, console, waiters, posted, player: { currentMap: 'prt_fild08' }, odinExplore: null, odinDamageView: null, odinRblStage: null, odinExploreField: null,
     settlePushedStateWaiters: () => { for (const check of [...waiters]) check(); },
     document: { activeElement: null }, crypto: { randomUUID: () => 'u1' }, clearInterval() {}, worldMapCooldownTimer: null,
     lastState: { character: { charId: 2 }, derived: {} }, supplyTravelRefused: () => false, prepareWorldMapTravelFilm() {}, showWorldMapNotice() {},
@@ -139,4 +139,15 @@ test('頁面：同時是城鎮又是觀賞圖（普隆德拉西門外），去�
     await settle();
     assert.deepEqual(h.posted, [['/api/world-map-teleport', 'prt_fild05', visit]]);
   }
+});
+test('觀賞點的遠近不帶去別張圖：原廠拖完幾秒才存檔，存在重連、換圖的半路上也一樣', async () => {
+  const { createViewAim } = await import('../ops/ro-stack/dashboard/odin-view-camera.mjs'), prefs = { zoom: 125, indoorZoom: 90 }, late = Promise.resolve(), world = { view: true, at: ['yuno_fild03', 74, 268], indoor: false };
+  const Camera = { angle: [230, 0], angleFinal: [230, 0], zoom: 125, zoomFinal: 125, init() { this.angleFinal = [230, 0]; void late.then(() => { this.zoomFinal = world.indoor ? prefs.indoorZoom : prefs.zoom; }); } };
+  const aim = createViewAim({ Camera, prefs, viewing: () => world.view, settled: () => late, place: () => world.at }), save = () => { prefs[world.indoor ? 'indoorZoom' : 'zoom'] = Camera.zoomFinal; }, load = async () => { Camera.init(); await late.then(aim.aim); };
+  const go = async (view, at, indoor = false) => { aim.enter(false, { x: at[1], y: at[2] }); save(); Object.assign(world, { view, at, indoor }); await load(); };
+  await go(true, ['yuno_fild03', 74, 268]); assert.equal(Camera.zoomFinal, 165); aim.touch(); aim.enter(true, { x: 74, y: 268 }); save(); await load(); save(); assert.equal(Camera.zoomFinal, 165, '重連照玩家的'); assert.equal(aim.zoomBefore, 125);
+  world.view = false; aim.flag(); await late; await late; assert.deepEqual([Camera.zoomFinal, prefs.zoom], [125, 125], '離開回原本的遠近');
+  world.view = true; aim.flag(); save(); await go(false, ['prontera', 150, 150]); assert.deepEqual([Camera.zoomFinal, prefs.zoom], [125, 125], '換圖');
+  await go(true, ['yuno_fild03', 74, 268]); save(); await go(false, ['geffen_in', 50, 50], true); assert.deepEqual([Camera.zoomFinal, prefs.zoom], [90, 125], '室內用室內的遠近');
+  await go(true, ['yuno_fild03', 74, 268]); save(); await go(true, ['prontera', 150, 150]); world.view = false; aim.flag(); assert.deepEqual([Camera.zoomFinal, prefs.zoom], [125, 125], '旗標比地圖晚到');
 });
