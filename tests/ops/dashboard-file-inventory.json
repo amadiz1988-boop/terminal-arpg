@@ -804,10 +804,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-gfx-ash.mjs",
-    "kind": "前端需要"
-  },
-  {
     "path": "odin-gfx-glsl.mjs",
     "kind": "前端需要"
   },

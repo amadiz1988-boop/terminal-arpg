@@ -1,29 +1,29 @@
 // G8L-211 全服氣象事件的私有素材：主播臉部圖集＋語音＋一份索引 → public/ro/client/weather/（不進公開庫）。檔名都帶內容雜湊，伺服器給一年快取（static-content.mjs hashedClientFile）。
-// node scripts/build-weather-pack.mjs --voice "<語音資料夾>" --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>]
+// node scripts/build-weather-pack.mjs --voice "<語音資料夾>" [--voice "<另一夾>"…] --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>]
 // 記錄檔 docs/project-control/weather-live-v1-private-assets.json；索引檔名要和 odin-weather-live.mjs 的 PACK 一樣（測試比對）。
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { values: o } = parseArgs({ options: { voice: { type: 'string' }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' } } });
-if (!o.voice || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
+const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' } } });
+if (!o.voice?.length || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = 'ro/client/weather', OUT = join(ROOT, 'public', REL), files = [];
 const json = p => JSON.parse(readFileSync(p, 'utf8')), sha = b => createHash('sha256').update(b).digest('hex');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 function put(name, ext, bytes) { const h = sha(bytes), path = `${name}.${h.slice(0, 16)}.${ext}`; writeFileSync(join(OUT, path), bytes); files.push({ path, bytes: bytes.length, sha256: h }); return path; }
-const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), index = json(join(o.voice, 'weather-voice-index.json'));
+const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), dirs = o.voice.map(dir => ({ dir, index: json(join(dir, readdirSync(dir).find(f => f.endsWith('-voice-index.json')))) })), index = dirs[0].index; // 第一夾是氣象，主播順序照它；其他夾（觀賞事件）的主播要是同一批
 // 主播順序＝語音索引裡 voice_id 第一次出現的先後（odin-weather-news.mjs variantOf 同一條規則）
 const order = [...new Set(index.lines.flatMap(l => l.variants.map(v => v.voice_id)))], people = json(join(o.anchors, 'anchors.json')).anchors;
 const hosts = order.map(id => {
   const p = people.find(x => x.voice_id === id), t = talk[p.key];
   return { voice_id: id, name: p.name, color: p.color, img: put(`face-${p.key}`, 'webp', readFileSync(join(talkDir, 'out/talk', t.img))), size: t.size, face: t.face, patch: t.patch };
 });
-const lines = index.lines.map(l => ({ id: l.id, text: l.text, variants: l.variants.filter(v => v.ready).map(v => {
-  const timing = json(join(o.voice, v.timing)); if (timing.text !== l.text || timing.starts.length !== [...l.text].length) throw new Error(`時間表對不上：${l.id} ${v.voice_id}`);
-  return { voice_id: v.voice_id, audio: put(`${l.id}-${order.indexOf(v.voice_id) + 1}`, 'ogg', readFileSync(join(o.voice, v.audio))), starts: timing.starts, quiet: quiet[v.audio] ?? [], ready: true };
-}) }));
+const lines = dirs.flatMap(({ dir, index: { lines } }) => lines.map(l => ({ id: l.id, text: l.text, variants: l.variants.filter(v => v.ready).map(v => {
+  if (!order.includes(v.voice_id)) throw new Error(`沒有這位主播：${l.id} ${v.voice_id}`); const timing = json(join(dir, v.timing)); if (timing.text !== l.text || timing.starts.length !== [...l.text].length) throw new Error(`時間表對不上：${l.id} ${v.voice_id}`);
+  return { voice_id: v.voice_id, audio: put(`${l.id}-${order.indexOf(v.voice_id) + 1}`, 'ogg', readFileSync(join(dir, v.audio))), starts: timing.starts, quiet: quiet[v.audio] ?? [], ready: true };
+}) })));
 const pack = put('pack', 'json', Buffer.from(JSON.stringify({ schema: 'weather-pack/1', hosts, lines })));
 writeFileSync(join(ROOT, 'docs/project-control/weather-live-v1-private-assets.json'), `${JSON.stringify({ schema: 'weather-live-private-assets/1', source: '主播臉部圖集與播報語音（使用者自有素材）；私有，不進公開 Git。語音正本：ghost-island-assets chore/weather-broadcast-voice',
   generators: ['scripts/build-weather-pack.mjs'], publicRoot: 'public', relativeRoot: REL, pack, totalBytes: files.reduce((n, f) => n + f.bytes, 0), files: files.sort((a, b) => (a.path < b.path ? -1 : 1)) }, null, 1)}\n`);

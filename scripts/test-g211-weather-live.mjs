@@ -18,7 +18,7 @@ const flat = v => JSON.stringify(v), mid = e => (e.phases.peak + e.phases.fade) 
 
 async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live（變異會換成改過的）
   assert.ok(events.length > 200);
-  const scheduled = new Set(events.map(e => e.kind)); for (const kind of scheduled) assert.ok(S.LOCAL[kind] && (WONDERS.includes(kind) || S.FUNNEL_OF[kind] || kind === 'sandstorm' || ['fog', 'ashfall', 'thunder', 'blizzard', 'petals', 'leaves'].includes(kind)), `${kind} 排了卻沒有畫面`);
+  const scheduled = new Set(events.map(e => e.kind)); for (const kind of scheduled) assert.ok(S.LOCAL[kind] && (WONDERS.includes(kind) || S.FUNNEL_OF[kind] || kind === 'sandstorm' || ['fog', 'thunder', 'blizzard', 'petals', 'leaves'].includes(kind)), `${kind} 排了卻沒有畫面`);
   // 沒有事件：回傳的就是原來那一份物件；結束之後、別張圖也是
   const map = events[0].map, env = Sky.environment(map, FROM); assert.equal(S.tuned(env, null, FROM), env);
   for (const e of [...events.slice(0, 60), ...events.filter(x => x.kind === 'fog').slice(0, 5)]) {
@@ -26,7 +26,7 @@ async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live�
     if (!base.indoor) { const out = S.tuned(base, e, mid(e)); assert.notEqual(out, base); assert.equal(flat(base), was, '不改原來那一份'); for (const [k, v] of Object.entries(out.weather)) if (typeof v === 'number') assert.ok(Number.isFinite(v), k); if (WONDERS.includes(e.kind)) assert.ok(out.weather.rain === 0 && out.weather.snow === 0, `${e.kind} 當地沒有雨雪`); }
     assert.equal(S.eventOn(e.map, mid(e))?.map, e.map); assert.equal(S.eventOn('no_such_map', mid(e)), null);
     // 漏斗／沙牆的進度只會往前，兩頭是空的；離觀賞點夠遠
-    if (S.FUNNEL_OF[e.kind] || ['sandstorm', 'fog', 'ashfall'].includes(e.kind)) { let before = -1; for (let t = e.phases.warn; t < e.phases.clear; t += MIN / 2) { const u = S.stageOf(e, t); assert.ok(u >= before && u <= 1); before = u; } assert.equal(S.stageOf(e, e.phases.warn - 1), null); assert.equal(S.stageOf(e, e.phases.clear), null); if (e.kind === 'fog') assert.ok(base.indoor || S.tuned(base, e, mid(e)).weather.fog < 0.02, '海霧期間原本的霧要關掉，不疊兩層'); else if (e.kind === 'ashfall') { const a = S.tuned(base, e, mid(e)); assert.ok(base.indoor || (a.tod.sun[0] < base.tod.sun[0] && a.weather.fog > 0.1), '火山灰：天要變暗、灰濛濛'); } else if (!e.focus) { const { pos } = S.placeOf(e); assert.ok(Math.hypot(pos[0] - e.view.x - 0.5, pos[1] - e.view.y - 0.5) > 8.9); } }
+    if (S.FUNNEL_OF[e.kind] || e.kind === 'sandstorm' || e.kind === 'fog') { let before = -1; for (let t = e.phases.warn; t < e.phases.clear; t += MIN / 2) { const u = S.stageOf(e, t); assert.ok(u >= before && u <= 1); before = u; } assert.equal(S.stageOf(e, e.phases.warn - 1), null); assert.equal(S.stageOf(e, e.phases.clear), null); if (e.kind === 'fog') assert.ok(base.indoor || S.tuned(base, e, mid(e)).weather.fog < 0.02, '海霧期間原本的霧要關掉，不疊兩層'); else if (!e.focus) { const { pos } = S.placeOf(e); assert.ok(Math.hypot(pos[0] - e.view.x - 0.5, pos[1] - e.view.y - 0.5) > 8.9); } }
     // 看得到的時間才有奇觀
     if (WONDERS.includes(e.kind)) assert.equal(S.wonderOf({ ...e, intensity: 0 }, e.phases.announce, { elev: 40, az: 100, night: 0, cover: 0 }), null);
     const a = S.aimOf(e, mid(e), { elev: 40, az: 100, night: 0, cover: 0 }); assert.ok(Number.isFinite(a.yaw) && a.pitch >= 90 && a.pitch <= 230);

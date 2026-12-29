@@ -47,7 +47,7 @@ export const KINDS = Object.freeze({
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
   tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
-  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60 },
+  ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
   noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '夜光海還沒接上（g211-sea-weather）' },

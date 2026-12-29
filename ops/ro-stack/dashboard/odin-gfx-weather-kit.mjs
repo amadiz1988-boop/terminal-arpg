@@ -1,4 +1,4 @@
-// G8L-211 氣象四、五共用：海霧（odin-gfx-seafog.mjs）與火山灰（odin-gfx-ash.mjs）都要的小工具——事件進度、循環時鐘、雜訊表、編譯、畫完還原狀態。
+// G8L-211 氣象四、五共用：海霧（odin-gfx-seafog.mjs）與火山都要的小工具——事件進度、循環時鐘、雜訊表、編譯、畫完還原狀態。
 // 不向顯示卡問任何事（getParameter、isEnabled 在 iPhone Safari 每問一次都要停下來等）：畫之前的狀態一律讀 glState（odin-gfx.mjs trackGlState，必填）。
 export const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
 export const LOOP = 600; // 秒：所有循環動作的共同週期（每種速度都是這段時間裡的整數圈，繞回來接得上）
