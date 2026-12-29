@@ -148,10 +148,10 @@ const GROUND_SHADE = [
 //   「沒有地磚」的格子格色是 (0,0,0,0)，相鄰地磚的顏色與透明度往它內插：地面先畫、疊在清屏的黑上，平視時地圖邊是一條黑線——顏色除回透明度、不透明。
 //   緊鄰「沒有地」的那一圈，做圖的人把格色塗黑（俯視時慢慢沒入黑暗；地圖外大片塗黑的也有）：平視時是一條黑線。格色越黑（g211Paint）同樣越淡進空氣。
 //   uG211Deep（camera-polish 6）＝洞穴俯瞰飛多高（0～1）：算完光之後幾乎全黑的地面（通道外的岩壁頂、黑坑）不畫，露出後面的星雲；0＝照原廠。隨高度慢慢開，不會突然挖一個洞。
-const AIR_EDGE = [
-  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2]; vec4 g211Tile = vec4(0.0); float g211Far = 0.0; // g211Tile：原廠讀到的格色（main 開頭），地圖邊要用時不必再讀一次',
+const AIR_EDGE = () => [ // 函式：SKY_AT 寫在下面
+  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2]; vec4 g211Tile = vec4(0.0); // g211Tile：原廠讀到的格色（main 開頭），地圖邊要用時不必再讀一次',
   'bool g211Blank(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Blank[i].xy)) && all(lessThan(uv, uG211Blank[i].zw))) return true; return false; }',
-  'uniform vec2 uG211Edge; uniform vec3 uG211RimTo; float g211Rim(vec2 p) { vec2 e = min(p, uG211Edge - p); return uG211Edge.x > 0.0 ? 1.0 - smoothstep(6.0, 34.0, min(e.x, e.y)) : 0.0; }', // 地圖長寬：離地圖邊 34 格內的地（水底也是）淡進霧，剩 6 格就全是霧（最外圈幾格原廠常常沒鋪，淡不滿會留一條外框線），圖外是同一層霧（odin-sky.mjs FAR）
+  SKY_AT, 'in float vG211Edge;', // vG211Edge（頂點算，EDGE_FADE）：離地圖邊 34 格內的地（水底也是）淡進霧，剩 6 格就全是霧（最外圈幾格原廠常常沒鋪，淡不滿會留一條外框線），圖外是同一層霧（odin-sky.mjs FAR）
   'float g211Paint(vec3 c) { return 1.0 - smoothstep(0.0, 0.6, max(c.r, max(c.g, c.b))); }',
 ].join(NL);
 // 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169；圖集長寬剛好，gen-odin-rbl-bundle GROUND_SWAPS）；沒有＝圖集外
@@ -159,20 +159,32 @@ export function voidCells(list, count) {
   const cols = Math.round(Math.sqrt(count)), w = 1 / cols, h = 1 / Math.ceil(Math.sqrt(count));
   return [0, 1].flatMap(k => { const i = list?.[k] ?? -1, u = i % cols, v = Math.floor(i / cols); return i < 0 ? [2, 2, 2, 2] : [u * w, v * h, (u + 1) * w, (v + 1) * h]; });
 }
+// 頂點：這裡的地淡進天邊幾成。邊外是海的那一段，露出水面的地不淡（使用者 12/29：遠處一塊白色平台、幾個白尖角）：背後是海、不是霧，淡了只剩一個白色剪影；水底照淡，才接得上圖外的海底
+// 遠到完全變成霧色的東西（地、房子、樹、會動的模型）融進它背後那個位置的天空：地平線以下一律是天邊的顏色，往上照天空那條霧帶變回一般的霧色（odin-sky.mjs land，同一條算式）。
+// 以前一律是一般的霧色，背後卻是漸層，輪廓全露出來（最多差 54 階）。看上去多高在頂點算。uG211Haze＝天邊的顏色、霧帶爬多高（0＝沒有這片天：俯視、洞穴、?sky=old，照原本的霧色）
+const SKY_AT_VS = 'uniform vec4 uG211Haze; out float vG211Sky; float g211Sky(vec3 p) { if (uG211Haze.a <= 0.0) return 1.0; vec3 v = (uModelViewMat * vec4(p, 1.0)).xyz; return smoothstep(0.0, uG211Haze.a, -dot(v, uModelViewMat[1].xyz) / length(v)); }';
+const SKY_AT = 'uniform vec4 uG211Haze; in float vG211Sky; vec3 g211Air(vec3 fog) { return mix(uG211Haze.rgb, fog, vG211Sky); }';
+const INTO_SKY = 'vec3 uFogColor = g211Air(uFogColor);'; // 只在原廠那個大括號裡蓋掉同名的參數：混霧那一行一個字都不用動（海底 odin-undersea-glsl.mjs 還要認它）
+const EDGE_FADE = [
+  'uniform vec2 uG211Edge; uniform vec4 uG211Coast[16]; uniform float uG211Level; out float vG211Edge; // 地圖長寬；四個邊各 16 段：外面幾成是海（odin-sky.mjs borderMap）；水位（往下為正）',
+  'float g211Shore(int s, float u) { float x = clamp(u * 16.0 - 0.5, 0.0, 15.0); int i = int(x), j = min(i + 1, 15); return mix(uG211Coast[s * 4 + i / 4][i % 4], uG211Coast[s * 4 + j / 4][j % 4], x - float(i)); }',
+  'float g211Edge(vec3 p) { vec2 e = min(p.xz, uG211Edge - p.xz); float r = uG211Edge.x > 0.0 ? 1.0 - smoothstep(6.0, 34.0, min(e.x, e.y)) : 0.0, dry = clamp(uG211Level - p.y, 0.0, 1.0); if (r * dry <= 0.0) return r;',
+  '  float wet = e.x < e.y ? g211Shore(p.x * 2.0 < uG211Edge.x ? 0 : 1, p.z / uG211Edge.y) : g211Shore(p.z * 2.0 < uG211Edge.y ? 2 : 3, p.x / uG211Edge.x); return r * (1.0 - dry * smoothstep(0.1, 0.6, wet)); }',
+].join(NL);
 export function injectGround(vs, fs) {
   const v = chain(vs, [
-    ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos; ${PUDDLE_NEED}`],
-    ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition; vG211Need = g211Need(aPosition, aVertexNormal);`],
+    ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos; ${PUDDLE_NEED}${NL}${EDGE_FADE}`],
+    ['uniform vec3 uLightDirection;', `${SKY_AT_VS}${NL}uniform vec3 uLightDirection;`],
+    ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition; vG211Need = g211Need(aPosition, aVertexNormal); vG211Edge = g211Edge(aPosition); vG211Sky = g211Sky(aPosition);`],
     ['out vec2 vTextureCoord;', 'centroid out vec2 vTextureCoord;'], // 畫布有多重取樣時（電腦、玻璃關）地磚接縫不取樣到圖集隔壁那張：平視遠方時是一排虛線
   ]);
   const f = chain(fs, [
     ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
-    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
+    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE()}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `g211Low = clamp(0.1 - 0.3 * textureSample.g, -0.07, 0.07);${NL}    textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['textureSample    *= texture( uTileColor, vTileColorCoord.st);', 'g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;'],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
-    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth)), g211Far = g211Rim(vG211Pos.xz) * smoothstep(12.0, 60.0, depth);`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
-    ['fragColor    = mix( fragColor, vec4(uFogColor, fragColor.w), fogFactor );', `fragColor    = mix( fragColor, vec4(uFogColor, fragColor.w), fogFactor );${NL}        fragColor.rgb = mix(fragColor.rgb, uG211RimTo, g211Far); // 地圖邊淡成天邊在那裡的顏色（odin-sky.mjs farTones）`],
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth)), fogFactor += (1.0 - fogFactor) * vG211Edge * smoothstep(12.0, 60.0, depth);${NL}        ${INTO_SKY}`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
@@ -201,7 +213,8 @@ const MODEL_VS = [
 export function injectModelsVs(vs) {
   return chain(vs, [
     ['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${MODEL_VS}`],
-    ['gl_Position     = uProjectionMat * uModelViewMat * vec4( aPosition, 1.0);', 'gl_Position     = uProjectionMat * uModelViewMat * vec4( g211Sway(aPosition), 1.0);'],
+    ['uniform vec3 uLightDirection;', `${SKY_AT_VS}${NL}uniform vec3 uLightDirection;`],
+    ['gl_Position     = uProjectionMat * uModelViewMat * vec4( aPosition, 1.0);', 'gl_Position     = uProjectionMat * uModelViewMat * vec4( g211Sway(aPosition), 1.0); vG211Sky = g211Sky(aPosition);'],
   ]);
 }
 // 夜裡：窗戶透暖光、燈罩發光（燈的亮色像素）。uG211Night＝(夜的程度, 亮窗比例, 這一晚的種子, 燈罩亮度)。
@@ -246,7 +259,8 @@ const MODEL_FS = [
 ].join(NL);
 export function injectModels(fs) {
   return chain(fs, [
-    ['void main(void) {', `${GRADE}${NL}${CLOUD}${NL}uniform float uG211CloudComp;${NL}${POINT}${NL}${MODEL_FS}${NL}void main(void) {`],
+    ['void main(void) {', `${GRADE}${NL}${CLOUD}${NL}uniform float uG211CloudComp;${NL}${POINT}${NL}${MODEL_FS}${NL}${SKY_AT}${NL}void main(void) {`],
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}\t\t${INTO_SKY}`],
     ['vec3 color = ((uLightMapUse', `vec3 g211Base = textureSample.rgb;${NL}\tvec3 color = ((uLightMapUse`],
     ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', `textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);${NL}\ttextureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp; // 房屋、樹和旁邊的地一起進出雲影${NL}\ttextureSample.rgb = g211Emit(g211Base, textureSample.rgb + g211Base * g211Lights(vWorldPos) * 0.6, vTextureCoord.st);`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}\tfragColor.rgb = g211Grade(fragColor.rgb);`],
@@ -434,9 +448,11 @@ export const SPILL_FS = [
 ].join(NL);
 
 // R6 動畫模型（Legacy AnimatedModels，世界樹會動的大葉子等）：只加調色＋時段色，和模型同一段 GRADE。
+export const injectAnimatedVs = vs => chain(vs, [['uniform vec3 uLightDirection;', `${SKY_AT_VS}${NL}uniform vec3 uLightDirection;`], ['vWorldPos = worldPos.xyz;', 'vWorldPos = worldPos.xyz; vG211Sky = g211Sky(worldPos.xyz);']]);
 export function injectAnimated(fs) {
   return chain(fs, [
-    ['void main(void) {', `${GRADE}${NL}void main(void) {`],
+    ['void main(void) {', `${GRADE}${NL}${SKY_AT}${NL}void main(void) {`],
+    ['float fogFactor = smoothstep(uFogNear, uFogFar, depth);', `float fogFactor = smoothstep(uFogNear, uFogFar, depth);${NL}        ${INTO_SKY}`],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
 }
