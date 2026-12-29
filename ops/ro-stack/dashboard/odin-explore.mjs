@@ -300,7 +300,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     pincher = event.pointerId; bx = event.clientX; by = event.clientY;
     win.setPointerCapture?.(pincher);
     look(null);
-    tapper = null; turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
+    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by); tapper = null;
   }
   function pinchEnd(id) {
     if (win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
