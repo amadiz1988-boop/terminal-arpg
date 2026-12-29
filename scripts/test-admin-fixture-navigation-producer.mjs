@@ -10,9 +10,9 @@ import {
 } from '../ops/ro-stack/persistent-agent/admin-fixture-navigation.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dashboard = await readFile(join(here, '..', 'ops', 'ro-stack', 'dashboard.mjs'), 'utf8');
+const dashboard = await readFile(join(here, '..', 'ops', 'ro-stack', 'admin-fixture-routes.mjs'), 'utf8'); // moved out of dashboard.mjs verbatim
 const producerStart = dashboard.indexOf('// PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER');
-const producerEnd = dashboard.indexOf('\nasync function readCharacterBaseLevel(', producerStart);
+const producerEnd = dashboard.indexOf('\nasync function handleAdminFixtureNavigationRequest(', producerStart);
 assert.ok(producerStart > 0 && producerEnd > producerStart, 'exact navigation producer boundary');
 const producer = dashboard.slice(producerStart, producerEnd);
 const tests = [];
@@ -27,7 +27,7 @@ function test(name, callback) {
 
 test('unauthenticated non-admin surface is rejected before producer', () => {
   const start = dashboard.indexOf('async function handleAdminFixtureNavigationRequest');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
+  const end = dashboard.indexOf('\nreturn { handleAdminFixtureNavigationRequest', start);
   const region = dashboard.slice(start, end);
   assert.ok(region.includes("error: 'admin_auth_required'"));
 });
@@ -139,7 +139,7 @@ test('producer contains no direct position or projection mutation', () => {
 
 test('admin route exposes POST only and preserves per-character in-process lock', () => {
   const start = dashboard.indexOf('async function handleAdminFixtureNavigationRequest');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
+  const end = dashboard.indexOf('\nreturn { handleAdminFixtureNavigationRequest', start);
   const region = dashboard.slice(start, end);
   assert.ok(region.includes("request.method !== 'POST'"));
   assert.ok(region.includes('adminAgentOperationLocks.has(requestedCharId)'));
@@ -149,7 +149,7 @@ test('admin route exposes POST only and preserves per-character in-process lock'
 
 test('accepted and rejected requests reuse the existing rollout audit stream', () => {
   const start = dashboard.indexOf('async function handleAdminFixtureNavigationRequest');
-  const end = dashboard.indexOf('async function handleDashboardRequest', start);
+  const end = dashboard.indexOf('\nreturn { handleAdminFixtureNavigationRequest', start);
   const region = dashboard.slice(start, end);
   assert.ok(region.includes("ADMIN_FIXTURE_NAVIGATION_REJECTED"));
   assert.ok(region.includes('recordRolloutEvent(sql'));

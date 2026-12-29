@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import assert from 'node:assert/strict';
 import {
   EMOTION_ACTION, EMOTION_ACTIONS, EMOTION_CATALOG, EMOTION_NATIVE_RECEIPT, MOTIONS, MOTION_ACTION, createEmotionSubmit,
@@ -161,7 +162,7 @@ await check('pad_cooldown_animation_and_native_floor', () => {
 });
 
 await check('dashboard_wiring_routes_emotes_and_actions_through_contract_only', async () => {
-  const source = await read('ops/ro-stack/dashboard.mjs');
+  const source = dashboardSourceWithReadRoutes();
   assert.match(source, /import \{EMOTION_ACTIONS, createEmotionSubmit, emotionCapability\} from '\.\/dashboard\/emotion-contract\.mjs';/);
   assert.match(source, /for \(const action of \[\.\.\.GACHA_ACTIONS, \.\.\.EMOTION_ACTIONS\]\) ownershipActions\.add\(action\);/);
   assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{/);

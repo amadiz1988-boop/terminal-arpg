@@ -353,7 +353,7 @@ void test('Legacy is the eye\'s only scene: without its map the hole says 地圖
     assert.equal(canvas.style.clipPath, eye.damageLayer().style.clipPath, 'the reveal clip of the other layers');
     assert.deepEqual([canvas.style.left, canvas.style.width, canvas.style.height], ['0px', '390px', '410px'], 'the LOG box');
     const field = eye.field();
-    assert.deepEqual(sized.at(-1), [390, 410, 1, field.win.x, field.win.y], 'the LOG box, and the hero at the hole');
+    assert.deepEqual(sized.at(-1), [390, 410, 1, field.win.x, field.win.y, 410], 'the LOG box, the hero at the hole, and the scale height (the LOG height, also when the scene runs up under the titlebar)');
     assert.ok(volumes >= 3, 'the page\'s sound setting every frame');
     const said = preparing();
     p.step(); p.step();
