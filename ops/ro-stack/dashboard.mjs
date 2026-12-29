@@ -70,6 +70,7 @@ import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
 import { createWeatherForce } from './weather-force.mjs';
+import { shipMessage } from './ship-lines.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
@@ -478,7 +479,8 @@ const stateSseBroker = new StateSseBroker({
 });
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
-stateSseBroker.relay?.onForce(() => weatherForce.resend());
+const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
+stateSseBroker.relay?.onForce(() => { weatherForce.resend(); tellShips(); });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -6612,7 +6614,7 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse); weatherForce.refresh();
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh(); tellShips();
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();

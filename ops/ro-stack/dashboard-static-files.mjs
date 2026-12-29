@@ -453,6 +453,8 @@ const browserFiles = [
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",
   "odin-nature-force.mjs",
+  "odin-ship-lines.mjs",
+  "odin-ship-motion.mjs",
   "odin-npc-chat.mjs",
   "odin-npc-sys-lines.mjs",
   "odin-npc-voice.mjs",

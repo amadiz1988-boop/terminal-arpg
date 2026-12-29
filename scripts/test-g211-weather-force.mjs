@@ -81,6 +81,6 @@ test('連線：先問支不支援，舊伺服器一筆都不送；斷線後重�
 });
 test('接線：總開關要兩個都開、伺服器說支援就補送、改設定立刻生效', () => {
   const src = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  assert.match(src, /settings\.weatherArt === true && stateSseBroker\.settings\.weatherForce === true/); assert.match(src, /relay\?\.onForce\(\(\) => weatherForce\.resend\(\)\)/); assert.match(src, /applySettings\(stateSse\); weatherForce\.refresh\(\);/);
+  assert.match(src, /settings\.weatherArt === true && stateSseBroker\.settings\.weatherForce === true/); assert.match(src, /relay\?\.onForce\(\(\) => \{ weatherForce\.resend\(\);/); assert.match(src, /applySettings\(stateSse\); weatherForce\.refresh\(\);/);
   for (const f of ['state-sse.mjs', 'state-sse-rollout.mjs']) assert.match(readFileSync(new URL(`../ops/ro-stack/${f}`, import.meta.url), 'utf8'), /weatherForce === true \? \{ weatherForce: true \}/);
 });
