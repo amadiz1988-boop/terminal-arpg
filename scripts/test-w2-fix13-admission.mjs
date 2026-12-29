@@ -126,9 +126,10 @@ test('the capacity refusal is claimed on a first attempt only; the per-character
 test('only body checks refuse malformed allocations before capabilities or SQL, with the original Chinese 400 and invalid mark', async () => {
   const invalid = [...source.matchAll(/HttpError\(\d+, '([^']*)', 0, '', 'invalid'\)/g)].map(match => match[1]).sort();
   assert.deepEqual(invalid, ['無效的技能', '無效的能力值', '無效的道具操作'].sort());
-  // No state-dependent invalid mark: only the three body checks.
+  // No state-dependent invalid mark: only the three body checks and the size limit of the body itself.
   const invalidSites = [...source.matchAll(/[^\n]*'invalid'\)[^\n]*/g)].map(match => match[0].trim()).sort();
   assert.deepEqual(invalidSites, [
+    "return new HttpError(413, '請求內容過大', 0, 'REQUEST_TOO_LARGE', 'invalid');", // requestBody: too large, before any handler reads it (ff811b423)
     "throw new HttpError(400, '無效的技能', 0, '', 'invalid');",
     "throw new HttpError(400, '無效的能力值', 0, '', 'invalid');",
     "throw new HttpError(400, '無效的道具操作', 0, '', 'invalid');",

@@ -250,8 +250,8 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 100);
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     assert.equal(await s.isOpen(), true, 'Native still says on and no off left');
     s.refuseNext(LOST);
     await runFor(s, 500);
@@ -350,7 +350,7 @@ export const LIFECYCLE_SCENARIOS = [
     await s.click();
     await s.waitPosts(1);
     await s.settled();
-    await s.click();
+    await s.toggleBehindLock();
     await runFor(s, 5000);
     assert.equal(s.sentCount(true), 1);
   }},
@@ -471,10 +471,10 @@ export const LIFECYCLE_SCENARIOS = [
     s.refuseNext({...REFUSED, wait: new Promise(resolve => { release = resolve; })});
     await s.click();
     await s.waitPosts(1);
-    await s.click();
+    await s.toggleBehindLock();
     await runFor(s, 500);
     await s.waitPosts(2);
-    await s.click();
+    await s.toggleBehindLock();
     await runFor(s, 500);
     await s.waitPosts(3);
     release();
@@ -488,7 +488,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.click();
     await s.waitPosts(1);
-    await s.click();
+    await s.toggleBehindLock();
     s.receipt(s.posts[0], 'REJECTED', 'ODIN_EYE_NOT_RESIDENT');
     await s.settled();
     assert.equal(await s.notice(), '');
@@ -531,8 +531,8 @@ export const LIFECYCLE_SCENARIOS = [
     s.eye(true);
     await s.waitOpen();
     await s.settled();
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.until('reopened', s.isOpen);
     assert.equal(s.posts.length, 1, 'the on waits for the gap');
     s.base(0);
@@ -587,12 +587,12 @@ export const LIFECYCLE_SCENARIOS = [
     await s.click();
     await s.waitPosts(1);
     await s.settled();
-    await s.click();
+    await s.toggleBehindLock();
     await runFor(s, 500);
     await s.waitPosts(2);
     await runFor(s, 500);
     s.refuseNext(LOST);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(3);
     await s.settled();
     assert.equal((await s.eyeState()).open, true, 'its first failure, not its third');
@@ -628,7 +628,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     s.receipt(s.posts[1], 'REJECTED', 'ODIN_EYE_RATE_LIMITED');
     await s.settled();
@@ -652,7 +652,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     s.receipt(s.posts[1], 'REJECTED', 'ODIN_EYE_RATE_LIMITED');
     s.eye(false);
@@ -665,7 +665,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     for (let count = 2; count <= 4; count += 1) {
       await s.waitPosts(count);
       s.receipt(s.posts[count - 1], 'REJECTED', 'ODIN_EYE_RATE_LIMITED');
@@ -684,7 +684,7 @@ export const LIFECYCLE_SCENARIOS = [
     await s.openEye();
     await runFor(s, 500);
     s.refuseNext(LOST);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     await s.settled();
     s.setAutoFull(false);
@@ -701,7 +701,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     await runFor(s, 5000);
     assert.equal((await s.diag()).request, null);
@@ -732,10 +732,10 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     s.receipt(s.posts[1], 'REJECTED', 'ODIN_EYE_RATE_LIMITED');
     await s.settled();
     await runFor(s, 600);
@@ -745,7 +745,7 @@ export const LIFECYCLE_SCENARIOS = [
   }},
   {name: 'a confirmed off ends the request', deps: 'send off', async run(s) {
     await s.openEye();
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     assert.equal((await s.diag()).request.on, false);
     s.receipt(s.posts[1]);

@@ -163,8 +163,16 @@ export async function toggleChecks({transform, viewports = TOGGLE_VIEWPORTS, log
       log?.({viewport: name, step: 'tap', ...opened});
       assert.deepEqual(opened, {count: 1, id: 'odinEyeToggle', off: 0, on: 1}, `${name}: the name stays ${NAME} while on; only the pressed state changes`);
 
-      await named(true).focus();
-      await page.keyboard.press('Enter');
+      // Three steps (12/01): half open -> full -> closed; the button is disabled while a step plays. Full keeps the name and stays pressed.
+      const press = async (level, message) => {
+        await must(() => page.waitForFunction(() => !document.querySelector('#odinEyeToggle').disabled, null, {timeout: WAIT}), `${name}: the switch works again before ${message}`);
+        await named(true).focus();
+        await page.keyboard.press('Enter');
+        if (level) await must(() => page.waitForFunction(() => Boolean(document.querySelector('.combat-window.odin-eye-full')), null, {timeout: WAIT}), `${name}: ${message}`);
+      };
+      await press('full', 'Enter on the half-open eye opens it fully');
+      assert.deepEqual(await state(), {count: 1, id: 'odinEyeToggle', off: 0, on: 1}, `${name}: fully open is the same pressed button`);
+      await press('', 'Enter closes the full eye');
       await must(() => named(false).waitFor({state: 'visible', timeout: WAIT}), `${name}: Enter on the button named ${NAME} turns it off`);
       const closed = await state();
       log?.({viewport: name, step: 'Enter', ...closed});

@@ -402,9 +402,10 @@ test('F4 a result before the deadline is final: the clock passing later writes n
     await fixture.page.clock.install();
     const request = await cardRequest(fixture);
     await fixture.push(row(request.body.commandId));
-    await fixture.page.clock.fastForward(8000);
-    await fixture.page.evaluate(() => Promise.resolve());
     assert.equal((await fixture.snapshot()).notice, '已插入 波利卡片');
+    await fixture.page.clock.fastForward(8000); // a final notice clears itself after 4 s; the 7 s deadline must not write over it
+    await fixture.page.evaluate(() => Promise.resolve());
+    assert.equal((await fixture.snapshot()).notice, '');
   } finally { await fixture.close(); }
 });
 

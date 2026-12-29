@@ -28,7 +28,7 @@ function screen() {
       if (!nodes.has(selector)) nodes.set(selector, { style: {} });
       return nodes.get(selector);
     },
-    window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {},
+    window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {}, mapDisplayName: id => id,
     pct: (value, max) => `${max > 0 ? Math.min(100, value / max * 100) : 0}%`,
   });
   vm.runInContext(['finiteNumber', 'expProgressText', 'expProgressDetail', 'setCharacterHeader']
