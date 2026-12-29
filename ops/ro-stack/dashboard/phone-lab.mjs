@@ -236,8 +236,15 @@ async function finger() {
     say(F1.say(r), 'done'); $('line').value = text; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false; lab.done = { line: text, sent, r };
   } catch (error) { held = false; $('panel').hidden = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }
 }
+// ?ab=fingershow：單獨看一遍指滅的遊戲版，不量東西
+let sound = null; async function show() {
+  $('go').disabled = true; try {
+    sound ??= new AudioContext(); void sound.resume(); if (!stage) { say('載入中，約 10～30 秒'); VIEW.splice(0, 2, innerWidth, innerHeight); await open(); } await setup({ ...SETUP.mobs, calm: true }); held = false; const { runShow } = await import('./phone-lab-finger.mjs');
+    await runShow({ stage, sound, ids: () => Array.from({ length: herd }, (_, i) => HERD + i), local: e => P.local(e), beat, now, tell: say, hide: on => { $('panel').hidden = on; } }); herd = 0; say('演完了。再按一次可以重看', 'done'); $('go').textContent = '再看一次'; $('go').disabled = false; lab.done = { show: true };
+  } catch (error) { fail(error); lab.error = String(error?.stack ?? error); }
+}
 async function start() {
-  if (NAME === 'finger') return finger();
+  if (NAME === 'fingershow') return show(); if (NAME === 'finger') return finger();
   if (ROUND.length && (lab.done || ask.get(KEY) !== ROUND[so.length])) { if (lab.done || !began) { began = clock(); log.length = was.length = 0; } return lab.done ? turn([], false) : turn(so); } // 還沒載對版本，或整輪再來一次
   began ||= clock(); let waited = 0; $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
@@ -263,4 +270,5 @@ $('copy').addEventListener('click', async () => { $('line').select(); try { awai
 const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
 if (PAIR?.reload && ask.get('auto') !== '1') say(`${NAMES[`${NAME}-old`].slice(0, -2)}：按「開始」後網頁會自己重新整理 ${TURNS.length} 次，約 2～3 分鐘量完。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
 if (PANES && ask.get('auto') !== '1') say(`擋風玻璃四種畫法一次比完：按「開始」後網頁會自己重新整理 ${ROUND.length} 次，約 4 分鐘；手機變熱會自動再量一輪，全部最多 6 分鐘左右。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
+if (NAME === 'fingershow') say('按「開始」看一遍大招「神王天威指滅」（約 22 秒，有聲音）。手機直的拿、先關掉低耗電模式。');
 if (ask.get('auto') === '1') void start();

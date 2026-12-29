@@ -121,7 +121,7 @@ void test('著色器：沒有漏字、讀圖次數、反著寫的 smoothstep 一
 // ---- 變異：改壞一處，對應的那條一定要紅 ----
 const MUTANTS = [
   ['idle', "if (!run) return; if (healed(", "if (!run) { if (!G) build(); return; } if (healed("],
-  ['plans', "live: () => crack.live() || Boolean(other?.live())", "live: () => Boolean(other?.live())"],
+  ['plans', "live: () => own() || Boolean(other?.live())", "live: () => Boolean(other?.live())"],
   ['plans', "g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);", "g.disable(g.BLEND);"],
   ['plans', "if (G.tex) gl.deleteTexture(G.tex);", ""],
   ['cost', "lone: () => !other?.live(), ", ""],

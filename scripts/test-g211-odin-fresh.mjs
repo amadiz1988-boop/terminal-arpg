@@ -6,7 +6,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { sortMap, textOf } from './gen-odin-fresh-maps.mjs';
 import { ledger, packOf, sheet, until } from './lib/odin-water-gl.mjs';
-import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
+import { BANK, BEYOND, FRESH_N, SUNNY, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
 import { FRESH_MAPS, FRESH_SHUT } from '../ops/ro-stack/dashboard/odin-fresh-maps.mjs';
 import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
 import { SUNK_STRIDE, sunken } from '../ops/ro-stack/dashboard/odin-fresh-sunk.mjs';
@@ -15,7 +15,7 @@ import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { SKY_SHADERS, createSky, setAir, setHorizon } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { SKY_SHADERS, createSky, farHaze, farRim, farView, setAir, setFarMap, setHorizon, setSkyAir } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -102,6 +102,18 @@ test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會�
   }
 });
 
+test('水鋪到地圖邊：沉浸時跟天空說「圖外接著畫這種水」，靠圖邊的那幾邊淡成它；俯視、退回原廠水、室內、水沒鋪到邊、沒有新的天邊（?sky=old）都不接，也不多送參數', () => {
+  const calls = [], gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(String(k)) ? (at, ...v) => { if (typeof at === 'string') calls.push([at, ...v]); } : () => null) }), pool = createFresh({ gl, glState: { on: {} }, aside() {} }), names = Object.fromEntries(['uRim', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarDrift'].map(n => [n, n])), U = new Float32Array(COUNT * 4), fog = { use: true, exist: true, near: 60, far: 200, color: [0.1, 0.2, 0.3] }, e = { p: {}, u: names };
+  const map = (o = {}) => ({ mapped: true, width: 400, height: 300, level: 0, box: [4, 70, 396, 290], sheet: () => null, ...o }), m = (look = KINDS.river) => { const o = { at: { look, level: 0 }, mix: 1, wind: 0, rain: 0, seas: {} }; o.still = pool.keep(o, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [400, 300], drift: [1, 0], turn: 0, level: 0 }); return o; };
+  const air = [0.5, 0.6, 0.7], go = (one, far, on = true, use = e) => { setFarMap(far); setAir(on); setSkyAir({ rgb: air, top: 0.12 }); calls.length = 0; pool.lit(one, null, fog, null); const rim = farRim(); pool.paint(one, use, U, true, () => {}, () => {}); return { rim, sent: calls.map(c => c[0]), last: calls.filter(c => c[0] === 'uRim').at(-1)?.slice(1) ?? null, haze: calls.find(c => c[0] === 'uFarFog')?.slice(1, 4) }; };
+  try {
+    const on = go(m(), map()); assert.deepEqual([on.rim, on.last], [[4, -1e6, 396, 290], [4, -1e6, 396, 290]], '南邊離圖邊 70 格：不是圖邊'); assert.deepEqual(on.sent.toSorted(), ['uFarAir', 'uFarDrift', 'uFarFog', 'uFarMap', 'uRim']); assert.equal(farView().land.gust, 22, '圖外的波紋讀風斑那張圖長住的那一格'); assert.deepEqual(on.haze, farHaze(air), '遠處淡成天邊的顏色，和地圖邊的地一樣'); assert.notDeepEqual(on.haze, fog.color);
+    const top = go(m(), map(), false); assert.deepEqual([top.rim, top.sent, top.last], [null, ['uRim'], [0, 0, 0, 0]], '離開沉浸：關掉一次'); assert.deepEqual(go(m(), map(), false).sent, [], '之後一個都不送');
+    const pier = Object.assign(m(), { vaos: [], buffers: [] }); pier.seas.legs = { p: {}, u: names }; pier.still.sunk = { data: new Float32Array(SUNK_STRIDE / 4), chunks: null }; assert.deepEqual(go(pier, map(), true, pier.seas.legs).last, [4, -1e6, 396, 290], '泡在水裡的柱子也一起淡掉，不會浮在接上去的水面上');
+    for (const [why, one, far] of [['原廠水接手中', { ...m(), mix: 0.6 }, map()], ['室內', m(ROOMS.lake), map()], ['水在圖中間', m(), map({ box: [80, 70, 300, 200] })], ['?sky=old', m(), { width: 1e6, height: 1e6, sheet: () => null }]]) { const r = go(one, far); assert.deepEqual([r.rim, r.sent], [null, []], why); }
+  } finally { setAir(false); setSkyAir(null); setFarMap({ width: 1e6, height: 1e6, sheet: () => null }); }
+});
+
 // ---- 著色器 ----
 test('著色器：組出來的字串沒有漏字；一支最多 16 張圖、同一支裡沒有兩張搶同一格；參數陣列夠長；從上面看時倒影剛好淡到零', () => {
   const all = [...Object.values(KINDS).flatMap(look => [0, 1].map(rain => freshCode(look, rain))), ...Object.values(ROOMS).map(look => freshCode(look, 0)), landCode(), bankCode(), bankCode(true), roomCode(), bedCode(), glowCode(), legsCode()];
@@ -145,6 +157,14 @@ test('晴天太陽照進水裡才變亮、變清；陰天、夜裡沒有這兩�
   for (const kind of ['pond', 'canal']) { const p = pond(kind), { day, clear } = KINDS[kind], set = (c, up) => { p.U.set([c, c, c], AT.uSunC); p.U[AT.uSunD + 1] = up; return p.look(50, 50); }; p.go(50, 50); const dull = set(0, 0.8), noon = set(1.8, 0.98); near(dull[19], 1 / (1.5 * clear), 1e-5); near(noon[19], 1 / (1.5 * clear * (1 + day[1])), 1e-5); near(set(1.8, -0.4)[19], 1 / (1.5 * clear), 1e-5, '太陽在地平線下'); near(dull[40], day[0], 1e-6); assert.ok(dull[54] <= 1e4 && noon[54] > 0); }
   // 兩層花紋讀到的四個數 → 坡度：和照定義乘矩陣一樣（甲層順著 [x, z] 拉長，乙層再轉 25 度、七成五斜；室內換成倒影表的橫向、朝前）
   for (const look of [KINDS.lake, ROOMS.canal]) for (const yaw of [0, 1.1]) { const p = pond(); p.m.at.look = look; p.m.still.light = null; p.m.still.cut.drift = [0.6, 0.8]; p.go(50, 50, yaw); const F = p.look(50, 50), w = [0.61, 0.32, 0.45, 0.83], [u, v, a, b] = w.map(x => x - 0.5), k = 1 / look.long, c = 0.9063, s = 0.4226, m = [u + 0.75 * (c * a - s * b), v + 0.75 * (s * a + c * b)], east = (k * 0.6 * m[0] - 0.8 * m[1]) / 0.076, north = (k * 0.8 * m[0] + 0.6 * m[1]) / 0.076, [hx, hz] = [Math.sin(yaw), Math.cos(yaw)], want = look.room ? [hz * east - hx * north, -hx * east - hz * north] : [east, north]; [0, 1].forEach(i => near(w.reduce((n, x, j) => n + x * F[44 + i * 4 + j], F[52 + i]), want[i], 1e-3, `${look.room} ${yaw} ${i}`)); }
+});
+test('圖外接著畫的水跟著太陽亮：護城河、池塘大太陽下多亮，夜裡、陰天和河、湖不變；圖裡靠邊那一帶（著色器）算出同一個顏色', () => {
+  const kinds = JSON.stringify(KINDS), [, line] = /vec3 own = uF\[4\]\.rgb \* \((.*?\))\), far/.exec(freshCode(KINDS.canal, 0)[0]), inMap = (F, i) => F[16 + i] * new Function('w', 'vec3', `return ${line.replace('uF[13].w * vec3(', 'w * vec3(')};`)(F[55], (...v) => v[i]);
+  for (const [kind, look] of Object.entries(KINDS)) for (const [why, c, up, noon] of [['大太陽', 1.8, 0.98, 1], ['斜斜的太陽', 0.875, 1, 0.5], ['陰天', 0, 0.8, 0], ['夜裡', 1.8, -0.4, 0]]) {
+    const p = pond(kind); p.go(50, 50); p.U.set([c, c, c], AT.uSunC); p.U[AT.uSunD + 1] = up; const F = p.look(50, 50), more = { canal: 1.45, pond: 1.25 }[kind] ?? 0; near(F[55], BEYOND * more * noon, 1e-5, `${kind} ${why}`);
+    look.body.forEach((v, i) => { near(p.m.still.beyond[i], v * BEYOND * (1 + more * noon * SUNNY[i]), 1e-6, `${kind} ${why} 圖外`); near(inMap(F, i), p.m.still.beyond[i], 1e-6, `${kind} ${why} 圖裡`); });
+  }
+  assert.equal(JSON.stringify(KINDS), kinds, '每格改的是自己那一份，不是共用的表'); const shut = pond(); shut.m.at.look = ROOMS.canal; shut.m.still.beyond = shut.m.still.light = null; shut.go(50, 50); assert.equal(shut.look(50, 50)[55], 0, '室內沒有圖外');
 });
 
 // ---- 進圖、每格、離圖（假 gl 記帳）----
