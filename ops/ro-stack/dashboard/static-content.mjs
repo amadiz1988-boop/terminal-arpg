@@ -20,7 +20,7 @@ const hashedClientFile = /^\/ro\/client\/(?:(?:[^?#]*\/)?[^/]+\.[0-9a-f]{16}\.[a
 export const isPetAsset = pathname => pathname.startsWith('/assets/pets/') && pathname.endsWith('.webp');
 
 export function staticCacheControl(pathname, cacheableCode = false, catalog = false) {
-  if (isAppearanceStaticPath(pathname) || hashedClientFile.test(pathname)) return 'public, max-age=31536000, immutable';
+  if (isAppearanceStaticPath(pathname) || hashedClientFile.test(pathname) || /^\/ro\/audio\/npc-fixed\/[0-9a-f]{64}\.ogg$/.test(pathname)) return 'public, max-age=31536000, immutable';
   if (isPetAsset(pathname)) return 'public, max-age=86400';
   return catalog ? 'public, max-age=0, must-revalidate' : cacheableCode ? 'public, max-age=300, must-revalidate' :
     pathname.startsWith('/ro/') && !pathname.includes('/maps/') ? 'public, max-age=3600' :

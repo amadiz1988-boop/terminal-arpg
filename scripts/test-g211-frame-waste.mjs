@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DAMAGE_BOX_SWAPS, damageBox, damageBoxFill } from './gen-odin-rbl-bundle.mjs';
+import { DAMAGE_BOX_SWAPS, damageBox, damageBoxFill, quadHorn, quadHornFill } from './gen-odin-rbl-bundle.mjs';
 import { tightSide, trimFrame } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url), read = file => readFileSync(new URL(file, DASH), 'utf8');
@@ -75,4 +75,10 @@ test('第 11 條 替換的地方：六處都換到、別的檔不動、錨點對
 
 test('打包有接上這一條', () => {
   assert.match(readFileSync(new URL('./gen-odin-rbl-bundle.mjs', import.meta.url), 'utf8'), /plugins: \[[^\]]*\bdamageBox\b/);
+});
+
+test('角錐特效不再每畫一根就強制送出：只少那一行，接點搬走就丟錯，打包檔裡真的沒有', () => {
+  const at = f => new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), raw = readFileSync(at('vendor/rbl/Renderer/Effects/QuadHorn.js'), 'utf8').replaceAll('\r\n', '\n'), out = quadHorn.transform(raw, 'E:/x/vendor/rbl/Renderer/Effects/QuadHorn.js');
+  assert.equal(raw.split('gl.flush()').length, 2); assert.equal(out, raw.replace('\t\tgl.flush();\n', '')); assert.throws(() => quadHornFill(out));
+  const packed = readFileSync(at('odin-rbl-bundle/odin-rbl-stage.js'), 'utf8'); assert.match(packed, /drawArrays\(\w+\.TRIANGLES,0,12\)/); assert.doesNotMatch(packed, /TRIANGLES,0,12\)[,;]\w+\.flush\(\)/);
 });

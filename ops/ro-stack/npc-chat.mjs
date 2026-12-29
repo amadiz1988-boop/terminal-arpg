@@ -5,7 +5,11 @@
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { climateOf, gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
-import { NEAR, createBackup, wantsOut } from './npc-backup.mjs';
+import { createAnswers, shareable } from './npc-answers.mjs';
+import { NEAR, createBackup, kinOf, wantsOut } from './npc-backup.mjs';
+import { loadNpcFixedVoice } from './npc-fixed-voice.mjs';
+import { createLiveVoice, voiceCost } from './npc-live-voice.mjs';
+import { createVoiceStore } from './npc-voice-store.mjs';
 import { traditional } from './zh-tw.mjs';
 
 export const DEFAULTS = Object.freeze({
@@ -13,6 +17,12 @@ export const DEFAULTS = Object.freeze({
   chatsPerDay: 5, // 每人每天幾次
   tap: false, // 玩家可以點居民搭話（使用者 12/26）：不算在 chatsPerDay 裡、沒有次數上限
   dailyTwd: null, // 全服每天最多花多少（新台幣）；null 或 0 ＝不限制（使用者 12/25）
+  fixedVoice: false, // 固定語音：true ＝全部的人；[帳號編號, …] ＝只有這幾個帳號聽得到（上線前試聽）
+  liveVoice: false, // 現場想的話也出聲（付費，npc-live-voice.mjs）：true／[帳號編號, …]，同上
+  liveVoiceDailyTwd: 50, liveVoicePersonTwd: 10, // 一天最多花多少（新台幣）：全服合計、每個帳號。到了就只出字；0 或寫錯＝一毛都不花
+  liveVoiceMs: 4000, liveVoiceAtOnce: 4, // 一句最多等多久、全服同時產生幾句
+  liveVoiceKeepMB: 2048, // 付過錢的聲音在硬碟最多留多少（npc-voice-store.mjs）；0＝不留
+  reuseAnswers: false, // 同一種問題重用他說過的回答（npc-answers.mjs）：只存 NPC 的話
   timeoutMs: 8000, idleMs: 180000, voicePerChat: 12, voiceMs: 15000,
 });
 export const MOODS = Object.freeze(['calm', 'happy', 'surprise', 'shy', 'angry', 'sad', 'sleepy', 'effort', 'yield']); // 臉跟著換（odin-npc-chat.mjs MOODS）；不在清單就用 calm
@@ -135,7 +145,7 @@ export function wavMs(b) {
   return (b.length - 44) / 32;
 }
 
-const fresh = day => ({ day, twd: 0, calls: 0, voices: 0, fails: 0, outOfBalance: 0, backup: {}, saved: { n: 0, twd: 0 }, tokens: { all: 0, hit: 0 }, npcs: {}, people: {} });
+const fresh = day => ({ day, twd: 0, calls: 0, voices: 0, fails: 0, outOfBalance: 0, backup: {}, saved: { n: 0, twd: 0 }, tokens: { all: 0, hit: 0 }, npcs: {}, people: {}, voiceOut: { twd: 0, bytes: 0 } }); // voiceOut：即時語音花多少、各種結果幾次
 // 讀回用量檔；第一版每個人只記一個數字（次數），一起換成新的樣子。壞的回 null
 const none = () => ({ chats: 0, lines: 0, voices: 0, twd: 0, asks: 0, askLines: 0, askTwd: 0 }); // asks…：其中玩家主動搭話的
 export const restore = u => /^\d{4}-\d\d-\d\d$/.test(u?.day) && u.twd >= 0 && u.people ? { ...fresh(u.day), ...u, people: Object.fromEntries(Object.entries(u.people).map(([id, p]) => [id, { ...none(), ...(typeof p === 'number' ? { chats: p } : p) }])) } : null;
@@ -144,13 +154,13 @@ export function summary(u, balance = null) {
   const all = Object.values(u.people), pay = all.map(p => p.twd).toSorted((a, b) => a - b), n = all.length, sum = k => all.reduce((s, p) => s + p[k], 0), money = v => Math.round(v * 1e4) / 1e4, mid = n ? (pay[(n - 1) >> 1] + pay[n >> 1]) / 2 : 0;
   const own = all.filter(p => p.asks).map(p => p.asks), ask = own.length && { people: own.length, chats: sum('asks'), lines: sum('askLines'), twd: money(sum('askTwd')), most: Math.max(...own), maxTwd: money(Math.max(...all.map(p => p.askTwd))), spread: [[1, 1], [2, 5], [6, 10], [11, 20], [21, Infinity]].map(([a, b]) => own.filter(k => k >= a && k <= b).length) }; // spread：主動聊 1、2～5、6～10、11～20、21 場以上的各幾人
   return { day: u.day, ...(ask && { ask }), twd: money(u.twd), people: n, chats: sum('chats'), lines: sum('lines'), voices: sum('voices'), avgTwd: money(n ? sum('twd') / n : 0), midTwd: money(mid), maxTwd: money(pay.at(-1) ?? 0), avgLines: Math.round((n ? sum('lines') / n : 0) * 10) / 10,
-    calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
+    calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, ...(Object.values(u.voiceOut ?? {}).some(Boolean) && { voiceOut: { ...u.voiceOut, twd: money(u.voiceOut.twd), ...(u.voiceOut.savedTwd && { savedTwd: money(u.voiceOut.savedTwd) }), people: all.filter(p => p.voiceTwd > 0).length, maxTwd: money(Math.max(0, ...all.map(p => p.voiceTwd ?? 0))) } }), saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0), ...(u.saved?.again && { again: u.saved.again }) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
-  let config = DEFAULTS, backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
+  let config = DEFAULTS, backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, unsaved = false, lost = '', running = 0, settling = Promise.resolve();
   const usage = () => { const day = taiwanDay(now()); if (use?.day !== day) { const old = use; use = fresh(day); if (old) { settle(old, day); save(); } } return use; };
   const mine = id => usage().people[id] ??= none();
   // 換日結算：換日後第一次有人用、設定重讀或開機時補上，不另外計時。中間沒人用的日子也各寫一行 0；已經寫過的日子不重寫
@@ -168,18 +178,35 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const L = (Array.isArray(v?.balance_infos) ? v.balance_infos : []).filter(b => /^[A-Z]{3}$/.test(b?.currency) && Number.isFinite(Number(b.total_balance))).map(b => [b.currency, Number(b.total_balance)]); return L.length ? L : null; } catch { return null; }
   }
   const json = async file => JSON.parse(await readFile(file, 'utf8'));
+  let lookupVoice;
+  const allows = (rule, account) => rule === true || (Array.isArray(rule) && rule.includes(Number(account?.accountId)));
+  const hears = account => Boolean(lookupVoice) && allows(config.fixedVoice, account);
+  // 即時語音的錢：送出前先照位元組數扣、存好檔才送，所以同時幾句、重開機都不會超過；同一份用量檔，台灣時間換日歸零
+  const cap = v => (Number.isFinite(v) && v > 0 ? v : 0), tally = name => { const v = usage().voiceOut; v[name] = (v[name] ?? 0) + 1; save(); };
+  let keep = null; // 上限開機時定下
+  const store = { get: key => keep?.get(key) ?? null, put: (key, clip) => keep?.put(key, clip) }, reused = text => { const v = usage().voiceOut; v.savedTwd = (v.savedTwd ?? 0) + voiceCost(text, TWD); tally('reused'); };
+  const voice = createLiveVoice({ key: voiceKey, fetch, now, warn, store, reused, count: tally, settings: () => ({ ms: config.liveVoiceMs, atOnce: config.liveVoiceAtOnce }), spend: async (who, text) => {
+    const u = usage(), me = mine(who), twd = voiceCost(text, TWD), bytes = Buffer.byteLength(text);
+    if (lost === u.day || u.voiceOut.twd + twd > cap(config.liveVoiceDailyTwd) || (me.voiceTwd ?? 0) + twd > cap(config.liveVoicePersonTwd)) { tally('capped'); return null; }
+    const add = sign => { u.voiceOut.twd = Math.max(0, u.voiceOut.twd + sign * twd); u.voiceOut.bytes += sign * bytes; me.voiceTwd = Math.max(0, (me.voiceTwd ?? 0) + sign * twd); save(); };
+    add(1); await saving; if (unsaved) { add(-1); return null; } return () => add(-1);
+  } });
+  const answers = await createAnswers({ file: join(dir, 'answers.json'), roll, warn });
+  const lives = account => Boolean(lookupVoice?.voice) && allows(config.liveVoice, account) && Boolean(voiceKey);
   async function reload() { // 開機與 config-reload 各讀一次；不定時重讀
     try { config = { ...DEFAULTS, ...await json(files.config) }; } catch { config = DEFAULTS; }
+    if (!keep && config.liveVoiceKeepMB > 0) keep = createVoiceStore({ dir: join(dir, 'voice-keep'), max: config.liveVoiceKeepMB * 2 ** 20, now, warn });
+    lookupVoice = [config.fixedVoice, config.liveVoice].some(v => v === true || Array.isArray(v)) ? fixedVoice ?? await loadNpcFixedVoice(dir, warn) : undefined;
     try { const r = await json(files.rules); if (r.v !== 1 || KEYS.some(k => typeof r[k] !== 'string')) throw new Error('format'); guard = createGuard(r); rules = r; systems = new Map(); } catch { rules = guard = null; }
     try { backup = createBackup(await json(files.backup), people, roll, warn); } catch (error) { backup = null; if (error.code !== 'ENOENT') warn('npc backup not loaded', error.message); }
     try { const c = await json(files.clingy); clingy = c.v === 1 ? Object.fromEntries(Object.entries(c.people).filter(([id]) => people.some(p => String(p.id) === id))) : {}; } catch (error) { clingy = {}; if (error.code !== 'ENOENT') warn('npc clingy not loaded', error.message); } // 愛纏人的幾位和他們的話（odin-manners.mjs）；沒有這個檔就沒有人纏
-    if (!use) { try { use = restore(await json(files.usage)); } catch { use = null; } }
+    if (!use) { try { use = restore(await json(files.usage)); if (!use) lost = taiwanDay(now()); } catch (error) { use = null; if (error.code !== 'ENOENT') lost = taiwanDay(now()); } } // lost：用量檔讀不回來，不知道花了多少，今天不再花錢出聲
     usage(); return { enabled: open(), key: Boolean(key), rules: Boolean(rules), backup: Boolean(backup), config: config.enabled === true };
   }
   const open = () => Boolean(key && rules && config.enabled === true);
   function save() { // 一次只寫一份，寫的時候又變了就再寫一次
     dirty = true; saving ??= (async () => { while (dirty) { dirty = false; await writeFile(files.usage + '.tmp', JSON.stringify(usage())); await rename(files.usage + '.tmp', files.usage); } })()
-      .catch(error => warn('npc chat usage not saved', error?.code)).finally(() => { saving = null; });
+      .then(() => { unsaved = false; }, error => { unsaved = true; warn('npc chat usage not saved', error?.code); }).finally(() => { saving = null; });
   }
   const rich = () => !(config.dailyTwd > 0) || usage().twd + running * 0.05 < config.dailyTwd; // 正在叫的先各算 0.05 元
   const pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
@@ -208,12 +235,16 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     const easy = !kind && !chat.cold && (!off || off === 'bye') && spare(p)?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: news(p, chat), account: account.accountId });
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
+    const kin = config.reuseAnswers === true && msg && !kind && !off && !last && !chat.cold && !chat.care && !chat.low && !chat.field && !p.only ? kinOf(msg, p.name) : null, first = kin && !(chat.kins ??= new Set()).has(kin); if (kin) chat.kins.add(kin); // 同一種問題：這場問過第二次就交給模型
+    const others = people.filter(o => o !== p).map(o => o.name), again = first ? answers.pick(account.accountId, p.id, kin, text => guard.answer(text) === '' && shareable(text, { name: account.characterName, others })) : null;
+    if (again) { const s = usage().saved; s.n++; s.again = (s.again ?? 0) + 1; s.twd += costOf(TYPICAL, now()); save(); return { ...again, wait: Math.round(600 + roll() * 600) }; }
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...(chat.facts ?? [...nowFacts(now()), ...goneFacts(p, gone('g8l_hub', now()).map(id => byId.get(id)?.name))]), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { asked: chat.asked, cold: chat.cold, msg, turns: chat.turns, nth: chat.nth, last, off, care: chat.care, facts, pace: paceOf(p, msg, roll()), quirk: Boolean(p.quirk) && !chat.care && !isSad(msg) && !last && chat.turns.filter(t => t.npc).length % 3 === 2 }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content); if (said && p.only) said.text = [...said.text].filter(c => p.only.includes(c)).join('').replace(/^[，。]+|[，。]+(?=[，。！？])/g, ''); // 貓只會喵
     const flaw = said?.text ? guard.answer(said.text) : 'fallback', wrong = !kind && (flaw === 'ident' || flaw === 'task') ? 'fallback' : flaw; // 沒人問卻說到不該說的：換一句普通的，不要拿「你問我是誰」那句來接
     if (wrong && kind) return stock(kind); if (wrong === 'fallback' && spare(p)) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why, off);
+    if (!wrong && first && chat.nth === 1 && !said.leave && !GOING.test(said.text) && shareable(said.text, { name: account.characterName, others, facts })) answers.keep(account.accountId, p.id, kin, said); // 只收第一句就問的：後面的回答可能接著前面的話
     return wrong ? stock(wrong) : said;
   }
   const said = (chat, out, extra = {}) => ({ text: traditional(out.text), mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
@@ -254,15 +285,25 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return { heard: text, ...(resting() ? { voice: false } : {}) };
   }
   // 受理就回 202，結果用推送送回（同一個 commandId）。同一個人一次只處理一句
-  function accept(account, commandId, job) {
+  function accept(account, commandId, job, npc, listening = false) { // listening：手機現在聽得到（沒靜音、放得出來），才現場產生語音
     const id = account.accountId;
     if (busy.has(id)) return { status: 429, body: { error: 'npc_chat_busy' } };
     if (job.error) return { status: job.status, body: { error: job.error } };
-    busy.add(id); void job.reply().then(out => { busy.delete(id); if (out) send(account, { commandId, ...out }); }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
+    busy.add(id); void job.reply().then(out => {
+      busy.delete(id);
+      if (!out) return;
+      let fixedClip;
+      if ((hears(account) || lives(account)) && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
+        try { fixedClip = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
+      }
+      const model = listening && voice.ready() && !fixedClip && !out.help && typeof out.text === 'string' && lives(account) && !byId.get(npc)?.mute ? lookupVoice.voice(npc) : null; // 有錄音的照舊播錄音
+      send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}), ...(model && { live: true }) });
+      if (model) void voice.say(id, { voice: model, text: out.text, name: account.characterName }, live => send(account, { commandId, live })).catch(error => warn('npc live voice failed', error?.name));
+    }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }
   const fail = (status, error) => ({ status, body: { error } });
-  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye, npc, text }；錄音用 audio/wav＋x-command-id
+  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜hush, npc, text, hear }；錄音用 audio/wav＋x-command-id
   async function handle(account, request, { requestBody, requestBinary }) {
     if (!account?.characterId) return fail(401, 'login_required');
     if (!open()) return fail(503, 'npc_chat_off');
@@ -278,18 +319,27 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     }
     const body = await requestBody(request, 2048);
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
+    if (body.op !== 'voice') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
+    if (body.op === 'hush') return { status: 200, body: { commandId: body.commandId } };
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
       chats.delete(account.accountId); const p = byId.get(chat?.npc);
-      return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null });
+      return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null }, chat?.npc, body.hear === true);
+    }
+    if (body.op === 'voice') { // 居民自己跑來說的固定台詞（odin-npc-voice.mjs）：只查有沒有錄音，直接回；不算聊天次數、不佔「一次一句」
+      const p = hears(account) ? byId.get(body.npc) ?? byId.get(Number(body.npc)) : null, clip = p && !p.mute && typeof body.text === 'string' ? lookupVoice(p.id, body.text) : null;
+      return { status: 200, body: { commandId: body.commandId, ...(clip && { audioUrl: clip.audioUrl ?? clip }) } };
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
-    if (body.op === 'open') return accept(account, body.commandId, begin(account, byId.has(body.npc) ? body.npc : Number(body.npc), body));
+    if (body.op === 'open') {
+      const npc = byId.has(body.npc) ? body.npc : Number(body.npc);
+      return accept(account, body.commandId, begin(account, npc, body), npc, body.hear === true);
+    }
     if (body.op !== 'say') return fail(422, 'npc_chat_op');
     const text = cleanText(body.text); if (!text) return fail(422, 'npc_chat_empty'); if (text.length > TEXT_MAX) return fail(422, 'npc_chat_too_long');
     if (!chat || now() - chat.at > config.idleMs) { chats.delete(account.accountId); return fail(409, 'npc_chat_closed'); }
-    return accept(account, body.commandId, say(account, chat, text));
+    return accept(account, body.commandId, say(account, chat, text), chat.npc, body.hear === true);
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
-    capability: () => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
+    capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
 }

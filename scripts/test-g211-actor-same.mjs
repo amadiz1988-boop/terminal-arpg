@@ -54,15 +54,15 @@ async function world({ same = null, code = NEW, files, late = () => false }) {
   const deps = { glMatrix, StatusConst, SpriteRenderer: S, SpriteBatch: { active: false }, GraphicsSettings: {}, Camera: { direction: 0 }, Client: { loadFile(name) { W.asked++; W.seen.set(name, clock); return late(name) ? null : files.get(name) ?? null; } }, Ground: { getShadowFactor: () => 1 }, Altitude: { getCellHeight: () => 0 }, Session: { Entity: null }, DB: {}, GR2ModelRenderer: {}, SoundManager: { playPosition(f, p) { W.sounds.push(`${f}@${p[0]}`); } }, getFrameCanvas: (_, frame, palette, color) => `${frame.id}/${palette ?? '彩色'}/${[...color].map(v => +v.toFixed(3)).join()}`, ...mod };
   Object.assign(deps, now ? { away: () => false, bare: () => true, first: () => true } : {}); globalThis.document = Object.fromEntries([['createElement', canvas]]);
   const { default: EntityComposer } = await load(now ? code[COMPOSER] : raw[COMPOSER], deps); deps.EntityComposer = EntityComposer; const { default: initSound } = await load(raw['Renderer/Entity/EntitySound.js'], deps), { default: initRender } = await load(now ? code[RENDER] : raw[RENDER], deps);
-  const alike = now ? mod.installActorSame({ EntityComposer, SpriteRenderer: S, Camera: deps.Camera }) : null;
+  const alike = now ? mod.installActorSame({ EntityComposer, SpriteRenderer: S, Camera: deps.Camera, Session: W }) : null;
   const box = [0, 0, 0, 0], capture = EntityComposer.capture; EntityComposer.capture = function (e, frame, palette, offset) { // 人形影子包在最外面量外框（odin-actor-shadow.mjs）
     W.captured++; const took = capture.call(this, e, frame, palette, offset); if (took) { let w = Math.abs(S.size[0]) * frame.originalWidth / frame.width / 2, h = Math.abs(S.size[1]) * frame.originalHeight / frame.height / 2; if (S.angle) w = h = Math.hypot(w, h); box[0] = Math.min(box[0], offset[0] - w); box[1] = Math.max(box[1], offset[0] + w); box[2] = Math.min(box[2], -offset[1] - h); box[3] = Math.max(box[3], -offset[1] + h); } return took; };
-  return Object.assign(W, { Entity, files, list: [], frame(dir, target = null) { deps.Camera.direction = dir; alike?.view(target); W.draws = []; W.sounds = []; W.boxes = []; const m = new Float32Array(16); for (const e of W.list) { box[0] = box[2] = Infinity; box[1] = box[3] = -Infinity; e.render(m, m); W.boxes.push(box.map(v => +v.toFixed(3)).join()); } alike?.view(null); EntityComposer.endFrame(gl); } });
+  return Object.assign(W, { alike, Entity, files, list: [], frame(dir, target = null) { deps.Camera.direction = dir; alike?.view(target); W.draws = []; W.sounds = []; W.boxes = []; const m = new Float32Array(16); for (const e of W.list) { box[0] = box[2] = Infinity; box[1] = box[3] = -Infinity; e.render(m, m); W.boxes.push(box.map(v => +v.toFixed(3)).join()); } alike?.view(null); EntityComposer.endFrame(gl); } });
 }
 // ---- 一段亂數劇情。pane：每格先用另一個方向畫一遍小視窗
 async function play({ same = SAME, code = NEW, seed = 3, frames = 700, pane = false, busy = 0.12 }) {
   const R = random(seed), files = library(random(seed + 1)), start = clock = 1e6, late = name => /^(dye1\.pal|robe2\.spr)$/.test(name) && clock < start + 4000, opt = { files, late }, old = await world(opt), now = await world({ ...opt, same, code }), all = [old, now], cell = {};
-  for (let i = 0; i < 5; i++) for (const w of all) w.list.push(new w.Entity({ at: [i * 3, i, 0], dir: i, wear: i % 3 }));
+  for (let i = 0; i < 5; i++) for (const w of all) { const e = new w.Entity({ at: [i * 3, i, 0], dir: i, wear: i % 3 }); if (i % 2) e.xSize = e.ySize = 2.5; w.list.push(e); } // 一大一小交錯：守護神是一半大（iPhone 忽大忽小，12/29）
   let dir = 0; const n = { asked: 0, was: 0, captured: 0, wasCaptured: 0 }; // 檔都到齊之後（第 260 格起）才算省多少
   for (let f = 0; f < frames; f++) {
     clock += 16; const i = Math.floor(R() * 5), k = Math.floor(R() * 14), v = Math.floor(R() * 3), h = R(), stir = f > 5 && R() < busy; if (stir) for (const w of all) { const e = w.list[i];
@@ -90,6 +90,24 @@ void test('裝置時鐘往回撥：原廠整格丟錯，換過的照畫，動作
     w.frame(0); assert.equal(w.draws.length, 1); assert.equal(e.animation.tick, clock); const seen = new Set(); for (let i = 0; i < 60; i++) { clock += 16; w.frame(0); assert.equal(w.draws.length, 1); seen.add(w.draws[0]); } assert.ok(seen.size > 1, '動作停住了');
   } assert.ok(broke > 0, '原廠沒有重現'); } finally { Date.now = real; }
 });
+void test('主角和守護神（一半大、半透明）相鄰，誰先畫都一樣：每一格大小、顏色都是自己的，和原廠相同；捷徑照省', async t => {
+  Date.now = () => clock; try { for (const guardianFirst of [true, false]) {
+    clock = 4e7; const w = {}; for (const key of ['old', 'now']) { const x = w[key] = await world({ files: library(random(9)), ...(key === 'now' ? { same: SAME } : {}) }), hero = new x.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), pet = new x.Entity({ at: [1, 0, 0], dir: 0, wear: 1 }); pet.xSize = pet.ySize = 2.5; pet.effectColor[3] = 0.5; x.list.push(...(guardianFirst ? [pet, hero] : [hero, pet])); for (const e of x.list) e.setAction({ action: ACTION.SIT, repeat: true }); }
+    for (let i = 0; i < 3; i++) { clock += 16; w.old.frame(0); w.now.frame(0); } const from = [w.old.captured, w.now.captured];
+    for (let i = 0; i < 200; i++) { clock += 16; w.old.frame(0); w.now.frame(0); const tag = `${guardianFirst ? '守護神' : '主角'}先畫，第 ${i} 格`; assert.equal(w.now.draws.length, 2); assert.deepEqual(w.now.draws.map(d => d.split('／').slice(-7, -5).map(Number)), guardianFirst ? [[2.5, 2.5], [5, 5]] : [[5, 5], [2.5, 2.5]], `${tag} 大小`); assert.deepEqual(w.now.draws, w.old.draws, `${tag} 和原廠`); }
+    const [was, now] = [w.old.captured - from[0], w.now.captured - from[1]]; t.diagnostic(`抓圖層 ${was} → ${now}`); assert.ok(now < was * 0.3, `捷徑沒在走：抓圖層 ${was} → ${now}`);
+  } } finally { Date.now = real; }
+});
+void test('真機紀錄：換動作圖（高度本來就不同）、面向、腳下圓影開開關關（平衡器換級）、他自己真的變大小都不算；沿用前一個人的大小、主角整格沒畫才算', async () => {
+  const leak = SAME.replace('S.xSize = e.xSize; S.ySize = e.ySize; ', ''); assert.notEqual(leak, SAME); Date.now = () => clock; try { for (const same of [SAME, leak]) {
+    clock = 5e7; const w = await world({ files: library(random(9)), same }), hero = new w.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), pet = new w.Entity({ at: [1, 0, 0], dir: 0, wear: 1 }); pet.xSize = pet.ySize = 2.5; w.list.push(pet, hero); w.Entity = hero;
+    const heights = new Set(), go = n => { for (let i = 0; i < n; i++) { clock += 16; w.frame(0); w.alike.tally(true); for (const d of w.draws) heights.add(d.split('／')[7]); } }, act = action => { for (const e of w.list) e.setAction({ action, repeat: true }); };
+    for (const a of [ACTION.WALK, ACTION.SIT, ACTION.READYFIGHT, ACTION.IDLE]) { act(a); go(60); hero.direction += 2; go(30); } assert.ok(heights.size > 3, '動作圖要真的有不同高度');
+    for (const e of w.list) e.files.shadow = { ...e.files.body }; for (let i = 0; i < 6; i++) { for (const e of w.list) e.hideShadow = i % 2 === 0; go(20); assert.equal(w.draws.length > 2, i % 2 === 1, '圓影真的有開關'); } // 第 0 級不畫圓影，其他級畫；圓影也會設大小
+    if (same === leak) { assert.ok(w.alike.odd().sizeBad >= 5, `每次換級都該記到：${w.alike.odd().sizeBad}`); continue; }
+    for (const e of w.list) e.xSize = e.ySize = 4; go(20); pet.xSize = pet.ySize = 2.5; go(20); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 0, gone: 0 }); w.list.pop(); go(3); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 0, gone: 3 });
+  } } finally { Date.now = real; }
+});
 void test('替換的地方：錨點各剛好一次，別的檔不動，對不上就丟錯', () => {
   for (const [f, swaps] of Object.entries(ACTOR_SAME_SWAPS)) { assert.notEqual(actorSame.transform(raw[f], `E:/x/vendor/rbl/${f}`), raw[f]); for (const [anchor] of swaps) assert.throws(() => actorSameFill(f, raw[f].replace(new RegExp(anchor.source), 'X')), /anchor moved/, String(anchor)); }
   assert.equal(actorSame.transform('x', 'E:/x/vendor/rbl/Renderer/Entity/EntityView.js'), null);
@@ -99,7 +117,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 240000 }, async t =
   for (const { name, same, pane = false, calm = false } of [
     { name: '不看動作', same: cut('e.action !== k.action || ') }, { name: '不看面向', same: cut('(L.Camera.direction + e.direction + 8) % 8 !== k.dir || ') },
     { name: '不看顏色', same: cut('if (c[i] !== k.color[i]) return false;') }, { name: '不看配件', same: cut('if (e[GEAR[i]] !== k.gear[i]) return false;') }, { name: '不看檔名', same: cut('f.spr !== k.names[i * 3] || f.act !== k.names[i * 3 + 1] || ') }, { name: '不看調色盤', same: cut(' || f.pal !== k.names[i * 3 + 2]') },
-    { name: '不看第幾張', same: cut('!== p.id) return false;', '=== -1) return false;') }, { name: '不看身體大小', same: cut('k.files[0].size !== k.scale || ') }, { name: '出手也先算', same: cut('!(a.repeat || a.play === false) || ') }, { name: '狀態光、淡出也沿用', same: cut(' || glowing(e)) return false;', ') return false;') },
+    { name: '不看第幾張', same: cut('!== p.id) return false;', '=== -1) return false;') }, { name: '大小沿用前一個人的', same: cut('S.xSize = e.xSize; S.ySize = e.ySize; ') }, { name: '不看身體大小', same: cut('k.files[0].size !== k.scale || ') }, { name: '出手也先算', same: cut('!(a.repeat || a.play === false) || ') }, { name: '狀態光、淡出也沿用', same: cut(' || glowing(e)) return false;', ') return false;') },
     { name: '檔沒到齊就記下', same: cut('if (late || !entry', 'if (!entry') }, { name: '調色盤還沒到就記下', same: cut('if (pending) late = true;') }, { name: '聲音漏掉', same: cut('if (p.sound !== null) e.sound.play(p.sound, e.action, p.id);') }, { name: '身形沒還原', same: cut('b.x1 = r[0]; b.y1 = r[1]; b.x2 = r[2]; b.y2 = r[3];') },
     { name: '影子外框沒給', same: cut('C.capture(e, UNIT, null, k.mid);') }, { name: '影子外框差一點', same: cut('k.mid[0] = (box[0] + box[1]) / 2;', 'k.mid[0] = box[0];') }, { name: '檔案一直不查', same: cut('++k.age > REFRESH', 'false'), calm: true }, { name: '小視窗和主畫面共用一張', same: cut('  if (view === null) return e;\n', '  return e;\n'), pane: true },
   ]) await assert.rejects(async () => { for (const seed of pane ? [7] : seeds) { const n = await story({ same, seed, pane, frames: pane ? 200 : 700, busy: calm ? 0 : pane ? 0.05 : 0.12 }); if (pane) assert.ok(n.now < n.old * 0.35, `重拼 ${n.old} → ${n.now}`); } }, e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split(/\n/)[0].slice(0, 110)}`); return true; }, `沒抓到：${name}`);
