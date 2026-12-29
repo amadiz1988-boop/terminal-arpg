@@ -1,0 +1,1416 @@
+{
+  "id": "lhz_dun04",
+  "name": "活體實驗研究所 地下 4樓",
+  "category": "SCRIPT_GATED",
+  "dungeon": null,
+  "totalMonsters": 462,
+  "normalMonsterCount": 455,
+  "levelRange": {
+    "min": 141,
+    "max": 141
+  },
+  "fullLevelRange": {
+    "min": 141,
+    "max": 142
+  },
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [
+    {
+      "id": 2223,
+      "name": "闇●智者",
+      "level": 141,
+      "count": 81
+    },
+    {
+      "id": 2225,
+      "name": "闇●神行太保",
+      "level": 141,
+      "count": 57
+    },
+    {
+      "id": 21778,
+      "name": "古肋骨尼亞",
+      "level": 141,
+      "count": 49
+    }
+  ],
+  "resourceMonsters": [],
+  "bossMonsters": [
+    {
+      "id": 2228,
+      "name": "聖殿十字軍 蘭達",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2229,
+      "name": "創造者 普拉",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2230,
+      "name": "智者 西里亞",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2231,
+      "name": "武術宗師 陳理歐",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2232,
+      "name": "神行太保 科迪",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2233,
+      "name": "搞笑藝人 雅歐帕奇爾",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    },
+    {
+      "id": 2234,
+      "name": "冷艷舞姬 特蘭提尼",
+      "level": 160,
+      "count": 1,
+      "isMvp": false
+    }
+  ],
+  "monsters": [
+    {
+      "id": 2221,
+      "aegisName": "RANDEL",
+      "name": "闇●聖殿十字軍",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 478745,
+      "baseExp": 32367,
+      "jobExp": 31752,
+      "attackMin": 3055,
+      "attackMax": 1230,
+      "defense": 180,
+      "magicDefense": 56,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 1435,
+          "aegisName": "Cannon_Spear",
+          "name": "鈣礦石長矛",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 160,
+          "attack": 180,
+          "defense": 0,
+          "slots": 1,
+          "description": "用鈣礦石製作的細長又銳利的槍。\nMSP -100, 加農砲攻擊力+10%, 該技能攻擊力額外增加到精煉值的3倍。\n系列: 單手矛 攻擊: 180\n重量: 160\n武器等級: 4\n要求等級: 100\n裝備: 皇家禁衛隊"
+        },
+        {
+          "itemId": 2162,
+          "aegisName": "Bible_Of_Promise2",
+          "name": "誓言之書(貳)",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 50,
+          "attack": 0,
+          "defense": 20,
+          "slots": 1,
+          "description": "記錄著在大聖堂所流傳下來的音樂古書, 當時是以系列叢書出版且非常暢銷。\nMDEF+5, 可使用\"奧丁之神力Lv.2\", \n自己使用的治癒量+5%。\n系列: 盾牌 防禦: 20\n重量: 50\n要求等級: 140\n裝備: 大主教"
+        },
+        {
+          "itemId": 4572,
+          "aegisName": "Randel_Card",
+          "name": "闇●聖殿十字軍卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n可使用自動防禦Lv.3。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2222,
+      "aegisName": "FLAMEL",
+      "name": "闇●創造者",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 316468,
+      "baseExp": 26397,
+      "jobExp": 30465,
+      "attackMin": 2017,
+      "attackMax": 1602,
+      "defense": 86,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 15044,
+          "aegisName": "Green_Operation_Coat",
+          "name": "綠色研究服",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 66,
+          "attack": 0,
+          "defense": 66,
+          "slots": 1,
+          "description": "終其一生致力於研究人工生命體而最後發瘋的某位學者的氣息。\nDEX+1, MSP+30。\n搭配解剖刀後消滅人類型、動物型怪時, 有機率掉落不死心臟、酒精, 依綠色研究服的精煉值掉寶率也會增加。\n系列: 鎧甲 防禦: 66\n重量: 66\n要求等級: 100\n裝備: 基因學者"
+        },
+        {
+          "itemId": 16010,
+          "aegisName": "Red_Ether_Bag",
+          "name": "紅色乙太包",
+          "ratePerTenThousand": 1,
+          "type": "武器",
+          "weight": 100,
+          "attack": 15,
+          "defense": 0,
+          "slots": 1,
+          "description": "以提供'女性喜愛的武器!'為口號由鍊金術師所推出的新包。\n瘋狂野草, 惡魔火焰的攻擊力+20%；該技能的攻擊力是自6精煉起每次精煉時+2%。\nMATK+100\n系列: 鈍器 攻擊: 15\n重量: 100\n武器等級: 3\n要求等級: 102\n裝備: 基因學者"
+        },
+        {
+          "itemId": 4570,
+          "aegisName": "Flamel_Card",
+          "name": "闇●創造者卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n紅色、黃色、白色纖細藥水的恢復力增加200%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2223,
+      "aegisName": "CELIA",
+      "name": "闇●智者",
+      "count": 81,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 253145,
+      "baseExp": 22107,
+      "jobExp": 25102,
+      "attackMin": 1612,
+      "attackMax": 2450,
+      "defense": 74,
+      "magicDefense": 312,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2853,
+          "aegisName": "Telekinetic_Orb",
+          "name": "靈力之球",
+          "ratePerTenThousand": 20,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 2,
+          "slots": 0,
+          "description": "用魔力將具有來歷不詳力量的液體包裹起來後制作而成的寶珠。\nINT+3、MDEF+1、MSP+30。\n靈魂爆炸、超自然波的攻擊力提升10%, 各個技能的SP消耗量+50。\n系列：飾品 防禦：2\n重量：20\n要求等級：110\n裝備：3次轉職職業"
+        },
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 18111,
+          "aegisName": "Creeper_Bow",
+          "name": "束縛之弓",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 150,
+          "attack": 150,
+          "defense": 0,
+          "slots": 2,
+          "description": "用魔界堅硬的藤梗製作的弓, 可發射蜘蛛絲箭矢來困住敵人。\nDEX+1, 物理攻擊時有機率觸發自動念咒 易燃之網 Lv.1。\n系列: 弓 攻擊: 150\n重量: 150\n武器等級: 3\n要求等級: 120\n裝備: 3轉弓箭手系列"
+        },
+        {
+          "itemId": 1654,
+          "aegisName": "Mental_Stick",
+          "name": "心靈智慧魔杖",
+          "ratePerTenThousand": 1,
+          "type": "武器",
+          "weight": 50,
+          "attack": 40,
+          "defense": 0,
+          "slots": 1,
+          "description": "將元素的力量轉換為超自然能源的魔仗。\n超自然波的變動詠唱-3秒, 超自然波的SP消耗量增加60。\n6精煉開始, 每增加精煉時該技能的攻擊力+2, MHP -2%。\n解除裝備時SP -100.\nMATK+170\n系列: 單手杖 攻擊: 40\n重量: 50\n武器等級: 3\n要求等級: 102\n裝備: 妖術師"
+        },
+        {
+          "itemId": 4568,
+          "aegisName": "Ceila_Card",
+          "name": "闇●智者卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n可使用隨機技能 Lv.1。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2224,
+      "aegisName": "CHEN",
+      "name": "闇●武術宗師",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 279562,
+      "baseExp": 25684,
+      "jobExp": 26149,
+      "attackMin": 2501,
+      "attackMax": 1248,
+      "defense": 125,
+      "magicDefense": 56,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 1830,
+          "aegisName": "Sura_Rampage",
+          "name": "黃龍拳套",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 50,
+          "attack": 142,
+          "defense": 0,
+          "slots": 1,
+          "description": "刻有華麗黃龍花紋的拳套。\n地雷震, 天羅地網的攻擊力+20%, 使用所有技能時SP 消耗量+5%。\n自6精煉起每次精煉時SP 消耗量 -1%。\n系列: 拳套 攻擊: 142\n重量: 50\n武器等級: 3\n要求等級: 102\n裝備: 修羅"
+        },
+        {
+          "itemId": 1814,
+          "aegisName": "Berserk",
+          "name": "秘拳套 閃光",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 50,
+          "attack": 120,
+          "defense": 0,
+          "slots": 0,
+          "description": "使用的話它會像發瘋了似的緊緊的跟在敵人身邊徘徊不去的恐怖拳套。\n可使攻擊速度大幅增加。\n系列: 拳套  攻擊: 120\n重量: 50\n武器等級: 4\n要求等級: 36\n裝備: 祭司/武道家"
+        },
+        {
+          "itemId": 4569,
+          "aegisName": "Chen_Card",
+          "name": "闇●武術宗師卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n可使用蓄氣Lv.2。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2225,
+      "aegisName": "GERTIE",
+      "name": "闇●神行太保",
+      "count": 57,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 266926,
+      "baseExp": 24267,
+      "jobExp": 26706,
+      "attackMin": 3684,
+      "attackMax": 1207,
+      "defense": 108,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "毒 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 18109,
+          "aegisName": "Catapult",
+          "name": "元戎弩",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 110,
+          "attack": 150,
+          "defense": 0,
+          "slots": 2,
+          "description": "由盜賊公會開發, 一次能發射多支箭, 火力很強的弩。\n三角射擊的攻擊力增加%幅度為精煉值的2倍, 該技能的消耗SP也會增加。\n系列: 弓 攻擊: 150\n重量: 110\n武器等級: 4\n要求等級: 100\n裝備: 魅影追蹤者"
+        },
+        {
+          "itemId": 13061,
+          "aegisName": "Black_Wing",
+          "name": "齒輪短劍",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 60,
+          "attack": 142,
+          "defense": 0,
+          "slots": 1,
+          "description": "由流氓公會製作的黑色齒輪狀短劍。\n致命威脅的攻擊力+30%, 自6精煉起每次精煉時該技能的攻擊力+2%, MATK+3.\n裝備黑貓墜子時HIT+5, MATK+5。使用面具:無力, 面具:憂鬱時SP 消耗量 -20 .\n系列: 短劍 攻擊: 142\n重量: 60\n武器等級: 3\n要求等級: 102\n裝備: 魅影追蹤者"
+        },
+        {
+          "itemId": 4571,
+          "aegisName": "Gertie_Card",
+          "name": "闇●神行太保卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n可使用緊密的約束 Lv.1。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2875,
+      "aegisName": "C3_CELIA",
+      "name": "菁英闇●智者 西里亞阿迪",
+      "count": 3,
+      "respawnMinMs": 180000,
+      "respawnMaxMs": 180000,
+      "level": 141,
+      "hp": 1265725,
+      "baseExp": 110535,
+      "jobExp": 376530,
+      "attackMin": 1934,
+      "attackMax": 2450,
+      "defense": 74,
+      "magicDefense": 312,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/championmobs.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 18111,
+          "aegisName": "Creeper_Bow",
+          "name": "束縛之弓",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 150,
+          "attack": 150,
+          "defense": 0,
+          "slots": 2,
+          "description": "用魔界堅硬的藤梗製作的弓, 可發射蜘蛛絲箭矢來困住敵人。\nDEX+1, 物理攻擊時有機率觸發自動念咒 易燃之網 Lv.1。\n系列: 弓 攻擊: 150\n重量: 150\n武器等級: 3\n要求等級: 120\n裝備: 3轉弓箭手系列"
+        },
+        {
+          "itemId": 1654,
+          "aegisName": "Mental_Stick",
+          "name": "心靈智慧魔杖",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 50,
+          "attack": 40,
+          "defense": 0,
+          "slots": 1,
+          "description": "將元素的力量轉換為超自然能源的魔仗。\n超自然波的變動詠唱-3秒, 超自然波的SP消耗量增加60。\n6精煉開始, 每增加精煉時該技能的攻擊力+2, MHP -2%。\n解除裝備時SP -100.\nMATK+170\n系列: 單手杖 攻擊: 40\n重量: 50\n武器等級: 3\n要求等級: 102\n裝備: 妖術師"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 362,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 800,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 10,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 750
+        }
+      ]
+    },
+    {
+      "id": 21778,
+      "aegisName": "TW_2103416_21778",
+      "name": "古肋骨尼亞",
+      "count": 49,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 253145,
+      "baseExp": 22107,
+      "jobExp": 25102,
+      "attackMin": 1612,
+      "attackMax": 2450,
+      "defense": 74,
+      "magicDefense": 312,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61282,
+          "aegisName": "TW_Card_C282",
+          "name": "古肋骨尼亞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由古肋骨尼亞掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21779,
+      "aegisName": "TW_2103105_21779",
+      "name": "狗頭妖精弓兵",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 266926,
+      "baseExp": 24267,
+      "jobExp": 26706,
+      "attackMin": 3684,
+      "attackMax": 1207,
+      "defense": 108,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "毒 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61323,
+          "aegisName": "TW_Card_C323",
+          "name": "狗頭妖精弓兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由狗頭妖精弓兵掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21780,
+      "aegisName": "TW_2103085_21780",
+      "name": "狗頭妖精鬥士",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 478745,
+      "baseExp": 32367,
+      "jobExp": 31752,
+      "attackMin": 3055,
+      "attackMax": 1230,
+      "defense": 180,
+      "magicDefense": 56,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61377,
+          "aegisName": "TW_Card_C377",
+          "name": "狗頭妖精鬥士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由狗頭妖精鬥士掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21781,
+      "aegisName": "TW_2103087_21781",
+      "name": "狗頭妖精矛槍兵",
+      "count": 13,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 316468,
+      "baseExp": 26397,
+      "jobExp": 30465,
+      "attackMin": 2017,
+      "attackMax": 1602,
+      "defense": 86,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61347,
+          "aegisName": "TW_Card_C347",
+          "name": "狗頭妖精矛槍兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由狗頭妖精矛槍兵掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21782,
+      "aegisName": "TW_2103416_21782",
+      "name": "古肋骨尼亞",
+      "count": 2,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 266926,
+      "baseExp": 24267,
+      "jobExp": 26706,
+      "attackMin": 3684,
+      "attackMax": 1207,
+      "defense": 108,
+      "magicDefense": 10,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "毒 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61282,
+          "aegisName": "TW_Card_C282",
+          "name": "古肋骨尼亞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由古肋骨尼亞掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21783,
+      "aegisName": "TW_2103416_21783",
+      "name": "古肋骨尼亞",
+      "count": 12,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 279562,
+      "baseExp": 25684,
+      "jobExp": 26149,
+      "attackMin": 2501,
+      "attackMax": 1248,
+      "defense": 125,
+      "magicDefense": 56,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61282,
+          "aegisName": "TW_Card_C282",
+          "name": "古肋骨尼亞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由古肋骨尼亞掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2226,
+      "aegisName": "ALPHOCCIO",
+      "name": "闇●搞笑藝人",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 142,
+      "hp": 256202,
+      "baseExp": 22192,
+      "jobExp": 26824,
+      "attackMin": 1273,
+      "attackMax": 3076,
+      "defense": 84,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 2161,
+          "aegisName": "Geffenia_Book_Water",
+          "name": "葛帔尼亞的古書(水)",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 100,
+          "attack": 0,
+          "defense": 30,
+          "slots": 1,
+          "description": "遺忘的大陸-葛帔尼亞的秘笈之一, 但真正會使用此魔力的人很少。\nINT+1, MDEF+2。\n基本屬性INT 120時MATK+10, MHP+800。\n與暴風雪法杖一起裝備時, 凍僵術、寒冰濃霧、暴風雪的變動詠唱減少%為盾牌精煉值的4倍。\n系列: 盾牌 防禦: 30\n重量: 100\n要求等級: 100\n裝備: 咒術士"
+        },
+        {
+          "itemId": 1930,
+          "aegisName": "Green_Whistle",
+          "name": "綠花草梗笛",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 80,
+          "attack": 170,
+          "defense": 0,
+          "slots": 1,
+          "description": "用堅硬植物梗製成的草笛。\n使用沉睡搖籃曲, 朝風車突擊時變動詠唱時間縮短2秒, 自6精煉起每次精煉時該技能的 SP 消耗量 -4。\nMATK+50\n系列: 樂器 攻擊: 170\n重量: 80\n武器等級: 3\n要求等級: 102\n裝備: 宮廷樂師"
+        },
+        {
+          "itemId": 4567,
+          "aegisName": "Alphoccio_Card",
+          "name": "闇●搞笑藝人卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n吟遊詩人系列裝備時MHP+10%、MSP+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2227,
+      "aegisName": "TRENTINI",
+      "name": "闇●冷艷舞姬",
+      "count": 42,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 142,
+      "hp": 204962,
+      "baseExp": 15995,
+      "jobExp": 17486,
+      "attackMin": 1070,
+      "attackMax": 3206,
+      "defense": 70,
+      "magicDefense": 12,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2465,
+          "aegisName": "Dance_Shoes",
+          "name": "專業舞鞋",
+          "ratePerTenThousand": 20,
+          "type": "防具",
+          "weight": 30,
+          "attack": 0,
+          "defense": 15,
+          "slots": 1,
+          "description": "適合用來跳舞的跳舞專用皮鞋。\nAGI+1, 攻擊速度增加（攻擊後延遲時間-2%）。\n使用搖擺舞時消耗的SP-32。\n系列：鞋類 防禦：15\n重量：30\n要求等級：105\n裝備：流浪舞者"
+        },
+        {
+          "itemId": 25130,
+          "aegisName": "Particles_Of_Energy4",
+          "name": "不祥的能量碎片",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "在能量凝聚時感受到不祥的預兆。\n可在活體研究所4F取得。\n重量: 0"
+        },
+        {
+          "itemId": 2892,
+          "aegisName": "Assassin_Handcuffs",
+          "name": "刺客的手銬",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 40,
+          "attack": 0,
+          "defense": 3,
+          "slots": 1,
+          "description": "由全金屬製成之手套, 防禦和攻擊可同時進行。\nMSP+20, CRI+3.\n與克裡希納拳刃一起裝備時, ATK+50,音速投擲的攻擊力+50%, FLEE -30。\n與恰克蘭拳刃一起裝備時, CRI+4, 必殺攻擊力+40%, MHP -10%。\n系列: 飾品 防禦: 3\n重量: 40\n要求等級: 100\n裝備: 十字斬首者"
+        },
+        {
+          "itemId": 1984,
+          "aegisName": "Stem_Whip",
+          "name": "植物梗鞭",
+          "ratePerTenThousand": 10,
+          "type": "武器",
+          "weight": 80,
+          "attack": 170,
+          "defense": 0,
+          "slots": 1,
+          "description": "用植物梗改造而成的鞭子。\n使用沉睡搖籃曲, 搖擺舞時詠唱 -2秒, 自6精煉起每次精煉時該技能的 SP 消耗量 -4。\nMATK+50\n系列: 鞭子 攻擊: 170\n重量: 80\n武器等級: 3\n要求等級: 102\n裝備: 浪姬舞者"
+        },
+        {
+          "itemId": 4573,
+          "aegisName": "Trentini_Card",
+          "name": "闇●冷豔舞姬卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "FLEE+10。\n 舞孃系列裝備時MHP+10%、MSP+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 800,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 420,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 150
+        }
+      ]
+    },
+    {
+      "id": 2228,
+      "aegisName": "G_RANDEL",
+      "name": "聖殿十字軍 蘭達",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 3163000,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 5537,
+      "attackMax": 3017,
+      "defense": 667,
+      "magicDefense": 151,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "聖 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2229,
+      "aegisName": "G_FLAMEL",
+      "name": "創造者 普拉",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2531750,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 2355,
+      "attackMax": 2514,
+      "defense": 253,
+      "magicDefense": 113,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "火 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2230,
+      "aegisName": "G_CELIA",
+      "name": "智者 西里亞",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2025160,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 2481,
+      "attackMax": 3114,
+      "defense": 201,
+      "magicDefense": 543,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "念 3",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2231,
+      "aegisName": "G_CHEN",
+      "name": "武術宗師 陳理歐",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2236500,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 3617,
+      "attackMax": 1947,
+      "defense": 216,
+      "magicDefense": 134,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "水 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2232,
+      "aegisName": "G_GERTIE",
+      "name": "神行太保 科迪",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2135410,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 6162,
+      "attackMax": 1274,
+      "defense": 251,
+      "magicDefense": 107,
+      "size": "中型",
+      "race": "惡魔",
+      "element": "毒 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2233,
+      "aegisName": "G_ALPHOCCIO",
+      "name": "搞笑藝人 雅歐帕奇爾",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2049620,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 2641,
+      "attackMax": 3749,
+      "defense": 201,
+      "magicDefense": 109,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 2234,
+      "aegisName": "G_TRENTINI",
+      "name": "冷艷舞姬 特蘭提尼",
+      "count": 1,
+      "respawnMinMs": 3000000,
+      "respawnMaxMs": 3300000,
+      "level": 160,
+      "hp": 2049620,
+      "baseExp": 0,
+      "jobExp": 0,
+      "attackMin": 2016,
+      "attackMax": 4036,
+      "defense": 181,
+      "magicDefense": 112,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "風 4",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/lhz_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
+        }
+      ]
+    }
+  ]
+}

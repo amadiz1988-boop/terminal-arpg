@@ -12,7 +12,7 @@ import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
-import { glassSettings, installGlass, leanChoice, onScreen, planChoice } from './odin-glass.mjs'; import { seaChoice } from './odin-water-pack.mjs'; import { wearWash } from './odin-sea-wash.mjs';
+import { glassSettings, installGlass, leanChoice, onScreen, planChoice } from './odin-glass.mjs'; import { seaChoice } from './odin-water-pack.mjs'; import { wearWash } from './odin-sea-wash.mjs'; import { wearCrack } from './odin-glass-crack.mjs';
 
 // gfx()：畫面增強設定（關＝玻璃也關）；glass()：擋風玻璃 關／淡／標準（12/16，odin-glass glassSettings）；covered()：玩家在用服務或開著大視窗（12/22）；lamps()：城鎮的夜燈（odin-gfx）。
 // amount(項目)：畫質平衡器（odin-balance.mjs）。
@@ -24,5 +24,6 @@ export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount =
   const made = installGlass({ gl, PostProcess, Damage, lean: () => lean, plan: () => plan, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, air: () => amount('glassAir'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
     map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, sunSeen: photoSun, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
-  return seaChoice() === 'new' ? wearWash({ gl, glass: made, PostProcess, covered }) : made; // 海面第二批：大浪打上玻璃
+  if (seaChoice() !== 'old') wearWash({ gl, glass: made, PostProcess, covered }); // 大浪打上玻璃：海開著就掛著，沒有大浪時每格只問一句
+  return wearCrack({ gl, glass: made, on: () => Boolean(enabled()) && Number(strength()) > 0 && !GraphicsSettings.performanceMode }); // 大招「指滅」把玻璃邊緣震裂（glass.crack）：沒有人叫就什麼都沒有
 }

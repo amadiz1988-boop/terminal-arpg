@@ -292,6 +292,18 @@ test('怪太多、演到一半整批重送同一張圖（REBASE）：動畫照�
 });
 
 export const ROUNDS = 6;
+test('真頁面上按跳過：死亡先到就扣到淡完才倒；還沒到就等，通知到齊那一刻總傷害和怪同一格；等的時候整批重送場景也一樣；介面、指令、下一刀都照常（使用者 12/29）', { timeout: 180000 }, async () => {
+  const s = await open({ strike: { n: 10, full: 80 } });
+  try {
+    await s.evaluate(() => localStorage.setItem('roUltimateSeen', '["rift"]')); await s.full(); const ui = await s.ui(), tap = async () => { await s.until('跳過鈕', () => s.evaluate(() => Boolean(document.querySelector('.odin-skip')))); const [x, y, hit] = await s.evaluate(() => { const b = document.querySelector('.odin-skip'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [x, y, b.contains(document.elementFromPoint(x, y))]; }); assert.equal(hit, true, '真的按得到'); await s.page.mouse.click(x, y); };
+    const first = s.herd(20); s.power({ n: 80, full: 80 }); await s.cast(first); s.dead(first); await s.until('扣住', async () => (await s.diag()).held === 20); await tap(); await s.until('淡完就放', async () => (await s.diag()).held === 0); assert.deepEqual([...new Set(await s.mobs(first))], ['dying']); const total = (await s.diag()).total; assert.ok(total.length > 1, total); await s.done(); assert.deepEqual(await s.ui(), ui, '介面還原');
+    const next = s.herd(20, 6000); s.power({ n: 80, full: 80 }); await s.cast(next); await tap(); await wait(900); { const d = await s.diag(); assert.deepEqual([d.mode, d.total, [...new Set(await s.mobs(next))]], ['run', '', ['alive']], '伺服器還沒結算：總傷害不先跳、怪不先倒'); }
+    const watch = ids => s.evaluate(ids => { const E = window.__rbl.EntityManager, log = window.__fall = []; const tick = () => { log.push([odinStrike.diagnostics().total.length > 1, ids.filter(id => { const e = E.get(id); return !e || e.action === e.ACTION.DIE || e.remove_tick; }).length]); if (log.length < 2000 && !log.at(-1)[1]) requestAnimationFrame(tick); }; tick(); }, ids), same = async what => { await s.until(what, () => s.evaluate(() => window.__fall.at(-1)[1] > 0)); const log = await s.evaluate(() => window.__fall); assert.deepEqual(log.at(-1), [true, 20], `${what}：倒的那一格總傷害已經在跳，而且全部一起倒`); assert.ok(log.filter(([on]) => on).length <= 2, `${what}：總傷害沒有先跳 ${log.filter(([on]) => on).length}`); }; // eslint-disable-line no-undef
+    await watch(next); s.dead(next); await same('通知到齊'); await s.done(); assert.equal((await s.diag()).held, 0);
+    const last = s.herd(20, 7000); s.power({ n: 80, full: 80 }); await s.cast(last); await tap(); await watch(last); s.base(MAP, [200, 200], 'REBASE'); s.dead(last); await same('整批重送'); await s.done(); await s.arrived();
+    assert.equal(s.sent.length, 3, '按跳過不送指令'); assert.equal(await s.evaluate(() => document.querySelector('.odin-skip')), null); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('skip')), []);
+  } finally { await s.bye(); }
+});
 test('連續 6 刀：每一刀演完全部還回去（貼圖、緩衝、程式、監聽器、計時器、聲音…同 test-g211-leak-guard.mjs 的判定）', { timeout: 300000 }, async () => {
   const s = await open({ strike: { n: 10, full: 80 }, leak: true });
   try {

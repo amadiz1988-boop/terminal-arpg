@@ -72,7 +72,7 @@ const IMPORT_MODULES = {
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
     'http-compression http-error-status isolated-runtime item-action-admission job-name-resolver local-admin-player-session npc-answers npc-backup npc-chat npc-chat-locals.json npc-chat-people.json npc-fixed-voice npc-live-voice npc-lore npc-lore-data.json npc-voice-store oauth-account-auth ops-control-plane pa-live-projection pa-notify-relay password-account-gate pet-feature player-preferences player-settings player-stats-read production-item-drop-files retired-items ro-asset-resolver ' +
     'service-entry-admission session-capability-cache social-chat static-file-content-cache state-load-context state-route state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
-    'web-latency-trace web-observation web-own-command-admission web-own-command-executor zh-tw zh-tw.json',
+    'view-spots weather-force web-latency-trace web-observation web-own-command-admission web-own-command-executor zh-tw zh-tw.json',
   'config/': 'voice-limits',
   'persistent-agent/': 'admin-fixture-navigation admin-live await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +

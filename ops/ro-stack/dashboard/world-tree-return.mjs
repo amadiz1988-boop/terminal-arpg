@@ -151,6 +151,10 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope, page);
       if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.(); // G8L-211 R7: the overlay stays while its NPCs are decoded (app.js)
       if (!scope.current()) return {status:'CANCELLED'};
+      if (page && status === 'ARRIVED') { // the open page shows it; 已回到世界樹 would lie on the page's own notice
+        storage.removeItem(hubReturnPendingKey(charId));
+        return {status, commandId: intent.requestId};
+      }
       storage.removeItem(hubReturnPendingKey(charId));
       notify(HUB_RETURN_MESSAGES[status]);
       return {status};

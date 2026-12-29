@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 import test from 'node:test';
 import { chromium } from 'playwright';
@@ -236,6 +237,28 @@ void test('the record holds the files of every effect id the maps place (bubble%
     for (const path of [...requests.keys(), ...waterfallPaths(own)].filter(path => !path.endsWith('.wav'))) assert.ok(held.has(path), `effect ${id}: ${path} is in the tree`);
   }
   for (const path of ['data/texture/effect/bubble1.str', 'data/texture/effect/bubble4.str', 'data/texture/effect/waterfall11.tga', 'data/sprite/이팩트/torch_01.spr']) assert.ok(held.has(path), `${path} is in the tree`);
+});
+
+// G8L-211 (12/29): Legacy draws a monster id MonsterTable lacks as MonsterTable[1001], the Scorpion (DBManager.js:1551), and says nothing. So every
+// monster a map places (read raw from the spawn index) and every one the scope lists has a name of its own after the client's jobname rows, and its
+// sprite and ACT are in the tree; the rows reach the stage in a table of their own (tables.npc's monster rows are the TW monsters, twMobIds).
+void test('no monster is drawn as another: each spawn and scope monster has its own MonsterTable row and its files, from the client\'s jobname rows', async () => {
+  const { twMobIds } = await import(pathToFileURL(join(DASH, 'odin-tw-damage.mjs')).href);
+  const { default: ShadowTable } = await import(pathToFileURL(join(DASH, 'vendor/rbl/DB/Monsters/ShadowTable.js')).href);
+  const { mob = {}, shadow = {}, npc = {} } = record.paperdoll.tables, names = { ...tables.MonsterTable, ...npc, ...mob };
+  const spawns = JSON.parse(readFileSync(join(repo, 'ops/ro-stack/persistent-agent/world-map-teleport-source.json'), 'utf8')).maps.flatMap(row => row.spawnIds);
+  const wrong = (rows, tree) => [...new Set([...spawns, ...record.scope.mobs])].filter(id => !rows[id] || (!/\.gr2$/i.test(rows[id])
+    && !['spr', 'act'].every(ext => tree.has(rblKey(`data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/${rows[id]}.${ext}`)))));
+  assert.deepEqual(wrong(names, inTree), []);
+  assert.deepEqual(record.scope.mobsAbsent, [], 'no stand-in either');
+  const { 21323: goat, ...without } = names;
+  assert.equal(goat, 'ep18_grey_goat');
+  assert.deepEqual(wrong(without, inTree), [21323], 'a monster without a row is caught');
+  assert.deepEqual(wrong(names, new Set([...inTree].filter(key => !key.endsWith('/ep18_grey_goat.act')))), [21323], 'and one without its ACT');
+  assert.ok(Object.keys(mob).length > 300 && !Object.keys(mob).some(id => twMobIds(npc).has(Number(id))), 'they are not TW monsters');
+  assert.deepEqual(JSON.parse(payloadOf(record).scope).tables.mob, mob, 'scope.json hands them to the stage');
+  for (const [id, size] of Object.entries(shadow)) assert.ok(id in mob && !(id in ShadowTable) && size >= 0 && size <= 5, `shadow ${id} ${size}`);
+  assert.equal(shadow[21301], 2, 'the client\'s own shadow size');
 });
 
 // G8L-211 TW NPC looks (scripts/lib/odin-rbl-tw.mjs): each row of docs/project-control/odin-rbl-tw-npc.json is an NPC class Legacy's own

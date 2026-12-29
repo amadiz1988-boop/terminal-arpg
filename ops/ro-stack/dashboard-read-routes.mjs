@@ -15,7 +15,7 @@ export function createDashboardReadRoutes({
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
   loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
-  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+  voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 }) {
 async function serveInternalHealth(request, response) {
       if (!loopbackRequest(request))
@@ -177,7 +177,7 @@ async function serveSocialFeed(url, account, response, json) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account),
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account), ...weatherCapability(),
         },
       });
 }
