@@ -25,6 +25,9 @@ function sandstorm(e) {
 // 暴風雪：橫著吹（和畫面的風同一個方向，odin-weather-stage.mjs placeOf）
 const blizzard = e => gustTimes(e, e.phases.peak, e.phases.fade, [12, 18]).map(at => ({ act: 'gust', at, dir: dirOf(e.view.y - e.y, e.x - e.view.x), box: ALL, cells: 1, rest: 11 * SEC, safe: HOLD }));
 
+// 被捲走的人在哪裡醒來、那句提示寫什麼：全部天氣共用這一個值，要換地方只改這裡（伺服器只收世界樹或沒有怪、搖桿能走的地圖）
+export const CARRY_TO = Object.freeze({ map: 'g8l_hub', x: 200, y: 170, text: '你被風捲到世界樹了' });
+
 export const FORCES = { sandstorm, blizzard };
 const LIMIT = Object.freeze({ sandstorm: 10, blizzard: 10 }); // 一場最多把同一個人推幾格
 
@@ -32,5 +35,6 @@ const LIMIT = Object.freeze({ sandstorm: 10, blizzard: 10 }); // 一場最多把
 export function natureOf(event) {
   const force = FORCES[event.kind]?.(event) ?? []; if (!force.length) return null;
   const { warn, clear } = event.phases, most = LIMIT[event.kind];
-  return { id: event.id, map: event.map, x: event.x, y: event.y, from: warn, until: clear, ...(most && { most }), force };
+  return { id: event.id, map: event.map, x: event.x, y: event.y, from: warn, until: clear, ...(most && { most }),
+    ...(force.some(f => f.act === 'carry') && { to: { map: CARRY_TO.map, x: CARRY_TO.x, y: CARRY_TO.y } }), force };
 }

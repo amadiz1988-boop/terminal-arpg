@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { eventsAt } from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
-import { CELL, FORCES, WALL, dirOf, natureOf } from '../ops/ro-stack/dashboard/odin-nature-force.mjs';
+import { CARRY_TO, CELL, FORCES, WALL, dirOf, natureOf } from '../ops/ro-stack/dashboard/odin-nature-force.mjs';
 import { viewRow } from '../ops/ro-stack/view-spots.mjs';
 import { TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { EventEmitter } from 'node:events';
@@ -44,7 +44,7 @@ test('變異：每一條都抓得到', async () => {
 // 遊戲伺服器收資料的範圍（伺服器 persistent_agent_nature.hpp parse）：一筆不合就整件不收，所以每一件都要先過這一關
 export function accepted(m) {
   const int = (v, a, b, what) => assert.ok(Number.isInteger(v) && v >= a && v <= b, `${what} ${v}`), at = (x, y) => { int(x, -200, 1000, 'x'); int(y, -200, 1000, 'y'); };
-  assert.match(m.id, /^[A-Za-z0-9-]{1,24}$/); assert.ok(m.map.length <= 11); at(m.x, m.y); int(m.until - m.from, 1, 3600e3, '長度'); if ('most' in m) int(m.most, 1, 100, 'most');
+  assert.match(m.id, /^[A-Za-z0-9-]{1,24}$/); assert.ok(m.map.length <= 11); at(m.x, m.y); int(m.until - m.from, 1, 3600e3, '長度'); if ('most' in m) int(m.most, 1, 100, 'most'); assert.equal('to' in m, m.force.some(f => f.act === 'carry')); if (m.to) { int(m.to.x, 1, 1000, 'to'); int(m.to.y, 1, 1000, 'to'); }
   int(m.force.length, 1, 96, '筆數'); assert.ok(Buffer.byteLength(JSON.stringify({ type: 'start', ...m })) < 16384 - 8, '一行放得下');
   for (const f of m.force) {
     assert.ok(['pull', 'gust', 'carry'].includes(f.act)); if ('x' in f) at(f.x, f.y); const carry = f.act === 'carry';
@@ -63,6 +63,7 @@ test('表：排到的每一件伺服器都收、每次算都一樣、沙牆高�
     const wall = natureOf(e).force[0], [cx, cy] = CELL[wall.dir], far = ((e.view.x - wall.x) * cx + (e.view.y - wall.y) * cy) / Math.hypot(cx, cy);
     assert.ok(Math.abs(wall.at + far / wall.speed * 1000 - e.phases.peak) < 1000, '撞到觀賞點的時刻'); assert.ok(Math.abs(far - WALL.far) < 1.5);
   }
+  const [e] = list.values(); FORCES.probe = () => [{ act: 'carry', r: 3 }]; const probe = natureOf({ ...e, kind: 'probe' }); delete FORCES.probe; accepted(probe); assert.deepEqual({ ...probe.to, text: CARRY_TO.text }, CARRY_TO, '落點只有一個地方寫');
   assert.deepEqual([dirOf(0, 5), dirOf(-3, 3), dirOf(9, 1), dirOf(-1, -9), dirOf(4, -3), dirOf(0, 0)], [0, 1, 6, 4, 5, -1]);
 });
 function hub() {
