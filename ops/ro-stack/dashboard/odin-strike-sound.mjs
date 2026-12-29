@@ -55,7 +55,7 @@ export const LIMIT = Object.freeze({ threshold: -3, knee: 0, ratio: 20, attack: 
 const timer = (fn, ms) => globalThis.setTimeout(() => { fn(); }, ms);
 // load(file) → Promise<音檔位址>；context()：頁面已解鎖的 AudioContext；volume()：遊戲音效音量（關掉＝0）；hitFile()：角色目前武器的打擊聲檔名；later：計時器
 export function strikeSound({ load, context, volume, hitFile, now = () => performance.now(), get = url => fetch(url).then(r => r.arrayBuffer()), later = timer }) {
-  const clips = new Map(), raw = new Map(), voices = [], tally = new Map(); let made = null, live = null, out = null, current = '', deaf = false; // raw：載入中的原始檔（同一支只載一次，備完就放）；current：現在這一拍；deaf：量到匯流排沒有聲音出去
+  const clips = new Map(), raw = new Map(), voices = [], tally = new Map(); let made = null, live = null, out = null, current = '', deaf = false; const on = new Set(); // on：排進去了、還沒播完的每一聲（跳過時一起收）；raw：載入中的原始檔（同一支只載一次，備完就放）；current：現在這一拍；deaf：量到匯流排沒有聲音出去
   const ctx = () => context?.() ?? (made ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)());
   const again = (url, left = 2) => get(url).catch(async error => { // 最多再要兩次
     if (error?.name !== 'TypeError' || !left) throw error; await new Promise(ok => { later(ok, 500); }); return again(url, left - 1); }); // 網路斷一下（手機換基地台、剛從背景回來）＝TypeError：半秒後再要，最多兩次；404 不再要
@@ -69,8 +69,8 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
     const c = ctx(); if (deaf) return c.destination; if (out?.c === c) return out.input; const input = c.createDynamicsCompressor(), trim = c.createGain(), shaper = c.createWaveShaper(), tap = c.createAnalyser(); for (const [k, v] of Object.entries(LIMIT)) input[k].value = v; trim.gain.value = 0.82 / 4; // 原生壓縮器會自動加約 1.7 dB，扣回來；再縮成四分之一給整形器（它只收 ±1）
     shaper.curve = Float32Array.from({ length: 4097 }, (_, i) => soften((i / 2048 - 1) * 4)); input.connect(trim).connect(shaper).connect(c.destination); shaper.connect(tap); out = { c, input, trim, shaper, tap }; return input;
   };
-  function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(bus()); s.start(c.currentTime + wait, skip); return v; }
-  const fade = tau => { if (!live) return; const { s, g } = live, t = ctx().currentTime; live = null; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } };
+  function start(buffer, rate, wait, skip, k = 1, low = 0) { const c = ctx(), s = c.createBufferSource(), g = c.createGain(), v = { s, g }; s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = Math.min(1, volume()) * k; let head = s; if (low) { head = c.createBiquadFilter(); head.type = 'lowpass'; head.frequency.value = low; s.connect(head); } head.connect(g).connect(bus()); s.start(c.currentTime + wait, skip); for (const q of on) if (q.end < c.currentTime) on.delete(q); on.add(v); v.end = c.currentTime + wait + buffer.duration / rate; return v; }
+  const wane = ({ s, g }, tau) => { const t = ctx().currentTime; g.gain.setTargetAtTime(0, t, tau); try { s.stop(t + tau * 6); } catch { /* 已經播完 */ } }, fade = tau => { if (live) { wane(live, tau); live = null; } };
 
   // ---- 每一聲的紀錄（真機日記用，R42-3）：叫了幾次、響了幾次、最晚幾毫秒、沒響的原因、量到的輸出 ----
   const ask = name => { const t = tally.get(name) ?? { asked: 0, ok: 0, late: 0, why: {}, peak: null }; tally.set(name, t); t.asked++; return t; };
@@ -84,7 +84,7 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
 
   return {
     preload(only) { if (only) return Promise.all(['step', 'step2'].flatMap(name => drums(KITS[name]))); const f = hitFile(), all = [...Object.keys(STRIKE_SOUNDS).map(beat), ...Object.values(KITS).flatMap(drums), ...(f ? [blow(f, 0), blow(f, 1)] : []), bang()]; return Promise.all(all).then(() => { raw.clear(); }); }, // 全部載好（載不到也算）才算數
-    unload() { clips.clear(); raw.clear(); },
+    unload() { clips.clear(); raw.clear(); on.clear(); },
     play(name, span = 0, ahead = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣。鼓（KITS）不算一拍：span 是第幾下
       if (name !== 'total' && Object.hasOwn(KITS, name)) return this.drum(span, name, ahead);
       fade(name === 'still' ? 0.004 : name === 'heal' ? 0.2 : 0.03); current = name; const p = STRIKE_SOUNDS[name]; if (!p) return Promise.resolve(false); // 總傷害的數字還在淡出：聲音跟著它收，不硬切
@@ -110,6 +110,7 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
         if (extra) { const e = start(extra, 1 + (Math.random() - 0.5) * 0.1, 0, 0); e.s.onended = () => e.g.disconnect(); }
         const v = start(buffer, HIT.rate[c] + (crit ? 0 : HIT.rise * progress) + (Math.random() - 0.5) * 0.08, 0, 0); v.s.onended = () => { v.g.disconnect(); done(); }; return yes(t, late); });
     },
+    hush(ms) { current = ''; live = null; for (const v of on) wane(v, ms / 6000); on.clear(); }, // 玩家按跳過：正在響的全部在 ms 毫秒內淡掉、停掉；還沒載到的那一拍不補
     // 這一刀收掉了：還沒到的不再補響；交出上一刀之後到這一刀的紀錄（含小跳 step、鼓 count／lub、按下那一聲；沒真的劈下去＝空字串），重新記。格式：名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次
     end() {
       current = ''; const text = !tally.has('seal') && !tally.has('cut') ? '' : [...tally].map(([name, t]) => `${name}:${t.ok}/${t.asked}${t.late ? `@${t.late}` : ''}${t.peak >= 0 && t.peak !== null ? `~${t.peak.toFixed(2)}` : ''}${Object.entries(t.why).map(([k, n]) => `-${k}x${n}`).join('')}`).join(' ').slice(0, 400); tally.clear(); return text; // 400：日記那一欄的上限，超過整筆會被丟掉
