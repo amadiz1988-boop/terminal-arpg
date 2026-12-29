@@ -15,8 +15,8 @@ export function townLines(get = url => fetch(url, { cache: 'no-cache' }).then(r 
     return t.people?.[id] ?? null;
   };
 }
-// 被玩家搭話時的台詞（使用者 12/26）：第一次點到人才抓，全部的人一檔；抓不到下次點再試
-export function tapWords(get = () => fetch('/ro/data/town-tap.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })) {
+// 被玩家搭話時的台詞（使用者 12/26）：第一次點到人才抓，全部的人一檔；抓不到下次點再試。url()：伺服器說的那一份（和錄音同一批，npc-fixed-voice.mjs words）；沒說就用正式機留著的舊檔
+export function tapWords(url = () => null, get = () => fetch(url() ?? '/ro/data/town-tap.json', url() ? {} : { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })) {
   let all = null; return id => (all ??= get().catch(() => { all = null; return {}; })).then(v => v[id] ?? null);
 }
 const STORY_NEAR = 5; // 站著的人幾格內開口（伺服器收 6 格內）
