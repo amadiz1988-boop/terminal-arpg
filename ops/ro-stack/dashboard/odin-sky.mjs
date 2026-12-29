@@ -9,6 +9,7 @@
 // from the sky's own colour at the horizon (no seam).
 // The view ray of a pixel comes from Legacy's own matrices: the projection the stage fitted (odin-rbl-stage.mjs fit: scaled and shifted) and the
 // rotation of Camera.modelView (Camera.js:536-540, rotateX(height) x rotateY(turn) over the world (x, -altitude, y): up is -y).
+let dimmed = null; export const setSkyDim = rgb => { dimmed = rgb; }; const airOf = rgb => (dimmed ? rgb.map((c, i) => c * dimmed[i]) : rgb); // 火山爆發隔著海看：傘雲蓋頂時天邊的顏色乘多少（平常 null＝原樣）
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (it would add bundle lines: the line budget)
 // ── 雲會飄（做法見 odin-clouds.mjs，那邊算飄到哪）：這裡是照片的資料、著色器、送值。放在這支檔裡，天空才能單獨載入
 export const cloudsChoice = (search = globalThis.location?.search ?? '', store = null) => { // ?clouds=old 退回不動的雲，?clouds=new 回來；記在這支裝置上（同 odin-ridge.mjs）
@@ -27,21 +28,22 @@ export const CLOUD_PHOTOS = Object.freeze({
   overcast: Object.freeze({ up: null, cut: [0.6, 1.5], lit: [0.33, -0.265, 0, 0], back: [-1.189, -1.146, -1.093, 1.962, 1.858, 1.715, -1.072, -1.01, -0.917, 0.538, 0.458, 0.349, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }),
   dusk: Object.freeze({ up: 6.9, cut: [0.7, 1.4], lit: [-0.044, -0.01, 0.236, 0.213], back: [-0.33, -0.436, -0.253, -0.8, -0.521, -0.472, 0.509, 0.383, 0.367, -0.561, -0.515, -0.702, 0.33, 0.306, 0.209, 0.268, 0.225, 0.134, 0.109, 0.182, 0.161] }),
 });
-export const CLOUD_UNIFORMS = Object.freeze(['uRide', 'uRideW', 'uTurn', 'uChurn', 'uRiseA', 'uRiseB', 'uCutA', 'uCutB', 'uLitA', 'uLitB', 'uBackA', 'uBackB']);
+export const CLOUD_UNIFORMS = Object.freeze(['uDye', 'uRide', 'uRideW', 'uTurn', 'uChurn', 'uRiseA', 'uRiseB', 'uCutA', 'uCutB', 'uLitA', 'uLitB', 'uBackA', 'uBackB']);
 // 位移、天色換算都很平滑：平常顯示的那張照片（A）在一張粗網格的頂點上算（CLOUD_VS），每個點只剩讀照片；全部逐點算會多 0.17～0.42 毫秒（桌機、滿版天空）。換天氣那 6 秒的第二張（B）逐點算
 // LEAN：沒在接力、也沒在換天氣時（大約兩成的時間）用的精簡版，少一半的內插和分支。滿版天空比不會飄多 0.03 毫秒，整套多 0.12
 const CLOUD_MATH = [
   'uniform vec4 uRide, uRideW, uTurn, uChurn, uRiseA, uRiseB; uniform vec4 uLitA, uLitB; uniform vec2 uCutA, uCutB; uniform vec3 uBackA[7], uBackB[7]; // 舊的、新的那一段位移；接力到幾成、湧動多大、開多少；兩段各要轉回多少（餘弦、正弦）；湧動的四個波；太陽在哪（xyz）、這張有沒有雲；雲多亮；雲的厚薄；背後的漸層',
+  'uniform vec4 uDye[2]; // 整片天上下染成不同顏色（火山噴發後的紅霞）：中段、頂端各是地平線那一色的幾倍減 1；w＝沒有雲的天暗多少（ln；雲邊就亮出來）、1＝有在染（平常全是 0）',
   'const vec3 LUM = vec3(0.3, 0.5, 0.2); vec4 behind(vec3 back[7], vec4 lit, vec3 d, vec3 sun) { // 那個方向的天色（rgb）、那裡的雲多亮（w）',
   '  float h = max(d.y, 0.0), c = max(dot(d, sun), 0.0), c6 = c * c * c * c * c * c, low = exp(-6.0 * h); return vec4(back[0] + back[1] * h + back[2] * (h * h) + back[3] * low + back[4] * c + back[5] * c6 + back[6] * pow(c, 40.0), dot(lit, vec4(h, low, c, c6))); }',
   'vec2 churn(vec3 d) { vec2 q = d.xz / max(d.y, 0.05); return vec2(sin(q.y * 2.3 + uChurn.x) + 0.5 * sin(q.x * 4.7 + uChurn.y), sin(q.x * 2.1 + uChurn.z) + 0.5 * sin(q.y * 5.1 + uChurn.w)) * uRideW.y * min(2.0 * d.y, 1.0); }',
   'vec3 from(vec3 d, vec2 move, vec2 turn) { vec2 q = d.xz - (move + churn(d)) * d.y; return normalize(vec3(q.x * turn.x + q.y * turn.y, d.y, q.y * turn.x - q.x * turn.y)); } // 讀照片的哪裡：逆風走回去，再扣掉照片跟著太陽轉的角度（雲只跟風走）',
   'float hole(vec3 a, vec3 d, vec3 sun) { return smoothstep(0.895, 0.949, dot(a, sun)) * smoothstep(0.03, 0.2, distance(a, d)); } // 要讀到照片裡的太陽（26 度內）幾成：改讀往旁邊轉 40 度、一樣高的雲，太陽才不會被帶著走（也是背光的灰雲；轉 90 度那裡是亮白的順光雲，看起來像雲在原地變色）。幾乎沒位移就不換（黃昏的太陽貼著地平線，那裡雲本來就不動）',
-  'void swap(vec3 a, vec4 here, vec3 sun, vec3 back[7], vec4 lit, out vec4 p, out vec4 m) { vec4 g = behind(back, lit, a, sun), e = here - g; p = vec4(a, 1.0 / dot(exp(g.rgb), LUM)); m = exp(vec4(e.rgb, clamp(e.w, -0.9, 0.15))); } // 讀 a 那裡，換到這裡（here＝這裡的天色）：雲後面的天整個換成這裡的顏色（m.rgb），雲本身只跟著亮一點或暗一點、不染色（m.w）',
+  'void swap(vec3 a, vec4 here, vec3 sun, vec3 back[7], vec4 lit, out vec4 p, out vec4 m) { vec4 g = behind(back, lit, a, sun), e = here - g; p = vec4(a, 1.0 / dot(exp(g.rgb), LUM)); m = exp(vec4(e.rgb - uDye[0].w, clamp(e.w, -0.9, 0.15))); } // 讀 a 那裡，換到這裡（here＝這裡的天色）：雲後面的天整個換成這裡的顏色（m.rgb），雲本身只跟著亮一點或暗一點、不染色（m.w）',
   'float turnOf(vec3 d) { vec2 q = d.xz / max(d.y, 0.3) - uRide.xy; return clamp(2.0 * uRideW.x - 0.5 - 0.25 * (sin(q.x * 2.1 + 1.3 * sin(q.y * 1.7)) + sin(q.y * 2.6 + 1.1 * sin(q.x * 1.9 + 2.0))), 0.0, 1.0); } // 這一處接力到幾成：一處一處輪流',
 ];
 const CLOUD_VS = [
-  'out vec4 vP0, vM0, vCloud; // 舊的那一段讀哪裡、怎麼換色；兩段各換掉幾成、太陽那一圈幾成、接力到幾成', '#ifndef LEAN', 'out vec4 vP2, vM2; // 新的那一段', '#endif',
+  'out vec4 vP0, vM0, vCloud; // 舊的那一段讀哪裡、怎麼換色；兩段各換掉幾成、太陽那一圈幾成、接力到幾成', 'out vec3 vGainA; // 那張照片在這個高度要乘多少（uGainA、uGainB 加上下漸層）', '#ifndef LEAN', 'out vec4 vP2, vM2; out vec3 vGainB; // 新的那一段', '#endif',
   'void cloudAt(vec3 d) { // d：y 朝上',
   '  vec3 sun = uRiseA.xyz; vec4 here = behind(uBackA, uLitA, d, sun);',
   '  vec3 a = from(d, uRide.xy, uTurn.xy); swap(a, here, sun, uBackA, uLitA, vP0, vM0); vCloud = vec4(hole(a, d, sun), 0.0, 1.0 - uRideW.z * (1.0 - smoothstep(0.955, 0.995, dot(d, sun))), 0.0);',
@@ -49,7 +51,7 @@ const CLOUD_VS = [
   '}',
 ];
 export const CLOUD_GLSL = [
-  ...CLOUD_MATH, 'in vec4 vP0, vM0, vCloud;', '#ifndef LEAN', 'in vec4 vP2, vM2;', '#endif',
+  ...CLOUD_MATH, 'in vec4 vP0, vM0, vCloud; in vec3 vGainA;', '#ifndef LEAN', 'in vec4 vP2, vM2; in vec3 vGainB;', '#endif',
   'vec3 ringAt(sampler2D s, float off, vec3 d) { return texture(s, vec2(atan(d.x, d.z) * 0.15915494 + off, 1.0 - asin(clamp(d.y, 0.0, 1.0)) * 0.63661977)).rgb; } // 方位、仰角（0＝地平線）',
   'vec4 lay(sampler2D s, float off, vec4 p, vec4 m, vec2 cut) { vec3 c = ringAt(s, off, normalize(p.xyz)); float k = smoothstep(cut.x, mix(cut.x, cut.y, 0.7), dot(c, LUM) * p.w); return vec4(c * mix(m.rgb, vec3(m.w), k), k); } // w＝雲多厚',
   'vec4 pick(sampler2D s, float off, vec3 d, float k, vec4 p, vec4 m, vec3 sun, vec2 cut, vec3 back[7], vec4 lit) { vec4 c = vec4(0.0); if (k < 1.0) c += (1.0 - k) * lay(s, off, p, m, cut);',
@@ -90,20 +92,20 @@ export const setFarMap = next => { farMap = next; };
 // 天邊的顏色：地平線以下、遠到看不清楚的東西（圖外、地圖邊的地、海、房子、遠山腳）一律收成這一個，才不會露出輪廓（使用者 12/29：遠處兩根直條、白色平台、直角色塊）。
 // 以前地圖邊另外有一個暗一點的顏色 near，海、陸、每段邊的高低一換就是一條直邊。地圖邊多半是海的圖就是霧色（海景已定案）；黃昏少靠地平線色一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farHaze(rgb) {
-  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] - c) * k);
+  if (farMap.coast) return rgb; const l = tint(), k = FAR.haze * (1 - 0.7 * l.glow[0]) * (1 - 0.85 * l.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (l.horizon[i] - c) * k);
 }
-export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
+export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: caved() }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farTop = () => Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower); // 天邊的霧爬多高（仰角正弦）
 // 這一格畫不畫得到天邊（沉浸、空拍機、抬頭；odin-cinema-stage.mjs 每格說一次）。畫得到＝地平線下的東西該收成什麼顏色；null＝俯視，照原本的霧色。
 // 城鎮空拍機沒有「空氣」（airOn），霧色是固定的淺灰，下雨時天是暗的：自己畫的海面鋪到地平線，那裡就是一條筆直的橫線（使用者 12/29 正式機艾爾貝塔）
 let horizon = false, tour = null; // tour：看得到天邊時，這一格天邊的顏色、眼睛離水面多高（水面的霧用，seaFog）
 export const setHorizon = (on, mv = null) => { horizon = on; tour = on && mv ? { rgb: skyAir(mv), high: Math.max(0, (farMap.level ?? 0) + mv[4] * mv[12] + mv[5] * mv[13] + mv[6] * mv[14]) } : null; };
-export const skyline = mv => { if (!horizon || look.cave === true) return null; const rgb = sky?.rgb ?? skyAir(mv); return farMap.mapped ? farHaze(rgb) : rgb; };
+export const skyline = mv => { if (!horizon || caved()) return null; const rgb = sky?.rgb ?? skyAir(mv); return farMap.mapped ? farHaze(rgb) : rgb; };
 const NO_FAR = Object.freeze([0, 0, 0, 0]);
 // 地面、房子的遠處照這個淡（odin-gfx-glsl.mjs SKY_AT）：[天邊的顏色, 霧爬多高]；最後一個數 0＝沒有這片天
-export const farInto = mv => { const rgb = sky?.rgb ?? (horizon && mv ? skyAir(mv) : null); return rgb && farMap.mapped && look.cave !== true ? [...farHaze(rgb), Math.max(0.001, farTop())] : NO_FAR; };
+export const farInto = mv => { const rgb = sky?.rgb ?? (horizon && mv ? skyAir(mv) : null); return rgb && farMap.mapped && !caved() ? [...farHaze(rgb), Math.max(0.001, farTop())] : NO_FAR; };
 // 地圖的邊要不要淡進天邊：看得到天邊就要。以前只看 airOn，城鎮空拍機下雨時圖外海底是裸的深藍、最外圈黑地磚露成一條黑線（使用者 12/29）；霧的遠近不變
-export const edged = fog => airOn || Boolean(horizon && look.cave !== true && fog?.use && fog.exist);
+export const edged = fog => airOn || Boolean(horizon && !caved() && fog?.use && fog.exist);
 export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs EDGE_FADE）；0＝不淡（?sky=old）
 export const farShore = () => farMap; // 換圖就換一份：shore 四個邊外是不是海、level 水位
 // 水面吃的霧：顏色＝天邊，和旁邊的地一樣（farInto）；平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠
@@ -111,7 +113,7 @@ export const farShore = () => farMap; // 換圖就換一份：shore 四個邊外
 export const tourFog = fog => (airOn || !tour || !edged(fog) ? fog : { ...fog, use: true, exist: true, near: Math.min(fog.near, AIR.near + tour.high), far: Math.min(fog.far, AIR.far + tour.high) });
 export function seaFog(fog) {
   if (!fog?.use || !fog.exist || !(airOn || (tour && edged(fog)))) return fog; const rgb = airOn ? sky?.rgb : tour.rgb, { near, far } = tourFog(fog);
-  return { ...fog, use: true, exist: true, color: rgb && farMap.mapped && look.cave !== true ? farHaze(rgb) : fog.color, near: Math.max(4, near - 28), far: Math.max(60, far - 75) };
+  return { ...fog, use: true, exist: true, color: rgb && farMap.mapped && !caved() ? farHaze(rgb) : fog.color, near: Math.max(4, near - 28), far: Math.max(60, far - 75) };
 }
 export function farUniforms(gl, loc, ground) {
   const fog = seaFog(ground);
@@ -158,12 +160,15 @@ const VERTEX = [ // one string per line (joined by NL)
   'uniform vec2 uBand; // 這一筆從畫面的哪一列畫到哪一列（-1 最下、1 最上；都是 0＝整個畫面）',
   'void main() { vNdc = uBand.x < uBand.y ? vec2(aPos.x, mix(uBand.x, uBand.y, 0.5 * aPos.y + 0.5)) : aPos; gl_Position = vec4(vNdc, 1.0, 1.0); }',
 ].join(NL);
+const DYE = ['0.1', '0.5', '0.35', '0.8']; // 上下漸層（仰角正弦）：地平線那一色 → 中段從哪到哪；中段 → 頂端從哪到哪（兩段疊一點，看不到分界）
 const GRID = [16, 32]; // 天空那支程式的網格（橫、直幾格）：一格約 2 度，位移和天色換算在格子裡拉直線看不出來
-const SKY_VS = ['#version 300 es', 'precision highp float; precision highp int;', 'in vec2 aPos; out vec2 vNdc; uniform vec2 uBand; uniform vec4 uRay; uniform mat3 uToWorld;', ...CLOUD_MATH, ...CLOUD_VS,
+const SKY_VS = ['#version 300 es', 'precision highp float; precision highp int;', 'in vec2 aPos; out vec2 vNdc; uniform vec2 uBand; uniform vec4 uRay; uniform mat3 uToWorld; uniform vec3 uGainA, uGainB;', ...CLOUD_MATH, ...CLOUD_VS,
   'void main() { vNdc = uBand.x < uBand.y ? vec2(aPos.x, mix(uBand.x, uBand.y, 0.5 * aPos.y + 0.5)) : aPos; gl_Position = vec4(vNdc, 1.0, 1.0);',
   '  vP0 = vM0 = vec4(0.0); vCloud = vec4(0.0);',
   '#ifndef LEAN', '  vP2 = vM2 = vec4(0.0);', '#endif',
-  '  if (uRiseA.w > 0.5) { vec3 d = normalize(uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0)); cloudAt(vec3(d.x, max(-d.y, 0.0), d.z)); } }',
+  '  vec3 dye = vec3(1.0); if (uRiseA.w > 0.5 || uDye[1].w > 0.5) { vec3 d = normalize(uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0)); d.y = max(-d.y, 0.0);',
+  `    if (uDye[1].w > 0.5) dye += mix(uDye[0].rgb * smoothstep(${DYE[0]}, ${DYE[1]}, d.y), uDye[1].rgb, smoothstep(${DYE[2]}, ${DYE[3]}, d.y)); if (uRiseA.w > 0.5) cloudAt(d); }`,
+  '  vGainA = uGainA * dye;', '#ifndef LEAN', '  vGainB = uGainB * dye;', '#endif', '}',
 ].join(NL);
 const SEA = [
   // 地平線以下、地圖蓋不到的地方：視線打到水平面的那一點 p，有水就是海（原廠同一張水面圖，疊在同樣深的水底上），再照遠近淡成霧
@@ -238,9 +243,9 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  base += vec3(0.86, 0.9, 1.0) * (smoothstep(0.9993, 0.9996, moon) * 0.9 + pow(moon, 60.0) * 0.12) * uLook.y * (1.0 - uLook.x * 0.8); // the moon: opposite the sun (odin-gfx.mjs sunL at night)',
   '  }',
   '  vec3 c = base * left;',
-  '  if (uMix.x > 0.0) c += (uRiseA.w > 0.5 ? clouds(uPhotoA, uMix.z, vec3(d.x, h, d.z)) * uGainA * k : tap(uPhotoA, uNebA, uMix.z, d, h, lo, base, uGainA * k)) * uMix.x;',
+  '  if (uMix.x > 0.0) c += (uRiseA.w > 0.5 ? clouds(uPhotoA, uMix.z, vec3(d.x, h, d.z)) * vGainA * k : tap(uPhotoA, uNebA, uMix.z, d, h, lo, base, vGainA * k)) * uMix.x;',
   '#ifndef LEAN',
-  '  if (uMix.y > 0.0) c += (uRiseB.w > 0.5 ? cloudsB(uPhotoB, uMix.w, vec3(d.x, h, d.z)) * uGainB * k : tap(uPhotoB, uNebB, uMix.w, d, h, lo, base, uGainB * k)) * uMix.y;', '#endif',
+  '  if (uMix.y > 0.0) c += (uRiseB.w > 0.5 ? cloudsB(uPhotoB, uMix.w, vec3(d.x, h, d.z)) * vGainB * k : tap(uPhotoB, uNebB, uMix.w, d, h, lo, base, vGainB * k)) * uMix.y;', '#endif',
   '  return c;',
   '}',
   ...SEA, ...LAND,
@@ -276,8 +281,17 @@ export const DEFAULT_HAZE = Object.freeze([0.62, 0.74, 0.80]); // a map with no 
 // G8L-211 天氣補齊：這一刻的天空（odin-gfx.mjs 每秒依台北時刻與天氣算一次，odin-gfx-weather.mjs skyLook）。沒有畫面增強時＝原本的晴天。
 export const DEFAULT_LOOK = Object.freeze({ sun: Object.freeze([0.55, -0.42, 0.62]), zenith: Object.freeze([0.17, 0.43, 0.86]), horizon: Object.freeze([0.74, 0.87, 0.98]), cover: 0, night: 0, sunVisible: 1, cloud: 1, glow: Object.freeze([0, 0, 0]) });
 let look = DEFAULT_LOOK;
-export function setSkyLook(next) { look = next ?? DEFAULT_LOOK; }
-export const skyLook = () => look;
+let turn = null, lookMap; // turn：這張圖正從洞穴天空換到戶外（或換回去）：{ from 舊的樣子, k 換了幾成, at 從哪一刻開始換, band 舊天空的照片, idle 幾秒沒畫 }；平常 null
+export const TURN = Object.freeze({ secs: 8, wait: 15 }); // 換幾秒；新照片還沒到最多等幾秒（舊的先留著）
+export function setSkyLook(next, map) { // map：同一張圖裡換才慢慢來；換圖照舊直接換
+  const to = next ?? DEFAULT_LOOK, same = map !== undefined && map === lookMap;
+  if (turn && (!same || ++turn.idle > 2)) turn = null; // 沒在畫天空（俯視）：不必等它
+  if (same && (to.cave === true) !== (look.cave === true)) turn = { from: look, k: 0, asked: null, at: null, band, idle: 0 };
+  lookMap = map; look = to;
+}
+const blend3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), caved = () => look.cave === true && !turn; // caved：整片都是洞穴的天空
+const tint = () => (turn ? { horizon: blend3(turn.from.horizon, look.horizon, turn.k), glow: blend3(turn.from.glow, look.glow, turn.k), cover: turn.from.cover + (look.cover - turn.from.cover) * turn.k } : look);
+export const skyLook = () => look, skyTurned = () => (turn ? turn.k : 1); // skyTurned：洞穴天空和戶外天空正在互換，換了幾成
 
 // 照片天空：五張 Poly Haven（CC0）puresky 全景的上半，4096×1024（2048×512：效能模式或顯示卡收不下 4096）。sun＝照片裡太陽（夜：月亮）的水平位置
 // （u，模糊後最亮處，ref 量測），畫的時候把它轉到 uSun 的方位。登記照 gfx-bake（odin-gfx-glsl.mjs bakeImageUrl）：檔案不進 Git、放部署機
@@ -323,7 +337,8 @@ export function photoOf(l) {
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
 // 照片越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）；星雲隨夜深從 0 亮到自己的 gain（night 0.4→0.9：黃昏→夜→清晨平滑，洞穴 night＝1）
-const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; if (!e.nebula) return PHOTO.night.map((g, i) => (1 + (g - 1) * n) * (l.wash ? l.wash[i] : 1)); /* wash：這一刻整片天染什麼色（氣象事件；平常沒有） */ const g = e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5)); return [g, g, g]; };
+const PLAIN = [0, 0, 0, 0, 0, 0, 0, 0], dyeOf = w => (w?.length === 10 ? [...[3, 4, 5].map(i => w[i] / w[i - 3] - 1), w[9], ...[6, 7, 8].map(i => w[i] / w[i - 6] - 1), 1] : PLAIN);
+const gainOf = (l, kind, at = 0) => { const e = entryOf(kind), n = Number(l.night) || 0; if (!e.nebula) return PHOTO.night.map((g, i) => (1 + (g - 1) * n) * (l.wash ? l.wash[at + i] ?? l.wash[i] : 1)); /* wash：這一刻整片天染什麼色（氣象事件；平常沒有）；後面再接 7 個數＝中段、頂端的顏色、沒有雲的天暗多少（dyeOf），前三個就是地平線那一色。at 3＝中段那一色 */ const g = e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5)); return [g, g, g]; };
 // 空氣（camera-polish 2；使用者 12/22 參考片的遠景）：遠處的地淡成「鏡頭朝的那個方位」天空的地平線色——黃昏向陽與背陽差三倍亮，用整圈平均會接不上。
 // band：這一刻在畫的照片（draw 記下）；沒有照片、星雲＝漸層的地平線色。mv：Legacy 的 modelView（視線＝第三列反向）。回傳 [r, g, b]。
 let band = [], sky = null;
@@ -333,7 +348,9 @@ const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
 let seenSun = { up: null, turn: 0, k: 1 };
 export const photoSun = () => seenSun;
 const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
-export function skyAir(mv) {
+export function skyAir(mv) { return airOf(clearAir(mv)); } // 火山爆發：傘雲蓋頂後天邊也暗（平常原樣）
+function clearAir(mv) { return turn ? blend3(airLow(mv, turn.from, turn.band), airLow(mv, look, band), turn.k) : airLow(mv, look, band); }
+function airLow(mv, look, band) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
   return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
 }
@@ -438,15 +455,21 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
   const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };
   const fits = slot => Boolean(slot) && (look.cave !== true || nebOf(slot)[0] === 1); // 洞穴裡不畫任何照片（換圖時還在顯示卡上的藍天照片權重 0，只剩深空漸層）
   const mixAt = tick => (incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0), weigh = mix => [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
+  // 換天空的時候各用哪張：舊的＝還在顯示卡上那張，新的＝剛載好那張（沒有就先是漸層）
+  const older = () => [[shown, fits(shown) ? 1 : 0], [incoming, 0]], newer = () => { const kind = photoOf(look); return [[shown, !incoming && shown?.kind === kind && fits(shown) ? 1 : 0], [incoming, incoming?.kind === kind && fits(incoming) ? 1 : 0]]; };
+  function advance(tick) { // 換到幾成。照片到了才開始；換完回到平常那條路
+    turn.idle = 0; turn.asked ??= tick; const kind = photoOf(look); if (turn.at === null && (shown?.kind === kind || incoming?.kind === kind || missed.has(kind) || tick - turn.asked > TURN.wait * 1000)) turn.at = tick;
+    const t = turn.at === null ? 0 : Math.min(1, (tick - turn.at) / 1000 / TURN.secs); turn.k = t * t * (3 - 2 * t); if (t < 1) return; if (incoming?.kind === kind) incoming.from = tick - PHOTO.fade * 1000; turn = null;
+  }
   function paint(gl, uniforms, tick, parts, air = sky) { // 這一刻的天空（顏色、太陽、照片）送給 uniforms 那支程式：天空自己、水面的倒影小圖（skyMirror）
     gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
     gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
     const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
     gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
     gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, tick) : 0, b ? offset(b.kind, tick) : 0);
-    gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
+    const low = uniforms.uRideW ? 0 : 3; gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind, low) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind, low) : [1, 1, 1])); // 倒影小圖沒有上下漸層，用中段那一色：地平線的橘會把海的暗處也染褐
     gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW + (1 - NEBULA_BELOW) * deep : 0); gl.uniform1f(uniforms.uDeep, deep);
-    if (uniforms.uRideW) sendClouds(gl, uniforms, flown?.ride, flown?.ms, [a?.kind, b?.kind], flown?.sun ?? look.sun, open); // 倒影小圖不飄
+    if (uniforms.uRideW) { gl.uniform4fv(uniforms.uDye, dyeOf(look.wash)); sendClouds(gl, uniforms, flown?.ride, flown?.ms, [a?.kind, b?.kind], flown?.sun ?? look.sun, open); } // 倒影小圖不飄
     gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
     gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
     gl.activeTexture(gl.TEXTURE0);
@@ -480,7 +503,8 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
     const half = (lo, hi, low) => { for (let i = 0; i < 9; i++) { const v = (lo + hi) / 2; if (low(v)) lo = v; else hi = v; } return [lo, hi]; };
     const wet = !inside(-1) ? -1 : inside(1) ? 1 : half(-1, 1, inside)[0]; return { wet, out: wet < 1 && outside(1) ? half(wet, 1, v => !outside(v))[1] : 1 };
   }
-  mirrorOf = (gl, u) => { const parts = weigh(mixAt(drawnAt)), [p, q] = parts[0][1] >= parts[1][1] ? parts : [parts[1], parts[0]]; paint(gl, u, drawnAt, parts); return { kind: p[1] > 0 ? p[0].kind : null, k: p[1] - q[1], off: p[1] > 0 ? offset(p[0].kind, drawnAt) : 0 }; };
+  mirrorOf = (gl, u) => { if (turn) { const to = look, late = turn.k >= 0.5; if (!late) look = turn.from; const parts = late ? newer() : older(), slot = parts.find(p => p[1] > 0)?.[0] ?? null, k = Math.abs(2 * turn.k - 1); paint(gl, u, drawnAt, parts); const was = { kind: slot?.kind ?? null, k, off: slot ? offset(slot.kind, drawnAt) : 0, veil: 1 - k, look, other: late ? turn.from : to }; look = to; return was; } // 換到一半：倒影先收成平均天色再換
+    const parts = weigh(mixAt(drawnAt)), [p, q] = parts[0][1] >= parts[1][1] ? parts : [parts[1], parts[0]]; paint(gl, u, drawnAt, parts); return { kind: p[1] > 0 ? p[0].kind : null, k: p[1] - q[1], off: p[1] > 0 ? offset(p[0].kind, drawnAt) : 0 }; };
   return {
     // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：程式由殼重放（odin-rbl-context.mjs）；頂點陣列與照片貼圖是舊環境的，下一次畫時重建、照片重新下載
     contextRestored() { uniforms = leanAt = lowAt = floorAt = dryAt = null; primed = false; shown = incoming = pending = loading = null; },
@@ -499,20 +523,27 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
       drawnAt = tick; primed = true; // 真的畫了，不必再暖
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
       if (pending) upload(gl, tick);
+      if (turn) advance(tick);
       let mix = mixAt(tick);
-      if (incoming && mix >= 1) { if (shown) { gl.deleteTexture(shown.tex); counts.deleted++; } shown = { ...incoming }; incoming = null; mix = 0; }
+      if (!turn && incoming && mix >= 1) { if (shown) { gl.deleteTexture(shown.tex); counts.deleted++; } shown = { ...incoming }; incoming = null; mix = 0; }
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = modelView[row * 4 + col];
-      const parts = weigh(mix), relaying = flies(tick) > 0;
+      const relaying = flies(tick) > 0, layer = (parts, over) => {
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, tick), gain: gainOf(look, s.kind) }));
       const [first, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
       seenSun = { up: first[0], turn: first[0] === null ? 0 : -360 * sway(tick), k: first[1] - next[1] };
       const far = fog && look.cave !== true, tones = far && farHaze(sky?.rgb ?? skyAir(modelView)), near = far ? { rgb: tones, top: farTop() } : sky, down = far && dives(modelView, projection), thin = parts[1][1] === 0 && !relaying, full = thin ? lean : program, at = down ? lowAt : thin ? leanAt : uniforms, /* thin：沒在接力、沒在換天氣 */ { wet, out } = far ? wade(modelView, projection, fog) : { wet: -1, out: 1 }, top = down ? out : 1;
-      gl.depthMask(false); gl.disable(gl.BLEND); gl.bindVertexArray(vao); // FPS-9：每一條輸出的透明度都是 1，不用混
+      gl.depthMask(false); gl.disable(gl.BLEND); if (over < 1) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, over); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } gl.bindVertexArray(vao); // FPS-9：每一條輸出的透明度都是 1，不用混
       const view = to => { gl.uniform4f(to.uRay, 1 / projection[0], 1 / projection[5], projection[8] / projection[0], projection[9] / projection[5]); gl.uniformMatrix3fv(to.uToWorld, false, toWorld); };
       const strip = (p, to, a, b) => { gl.useProgram(p); view(to); gl.uniform2f(to.uBand, a, b); if (p === full) { gl.uniform3f(to.uHaze, haze[0], haze[1], haze[2]); paint(gl, to, tick, parts, near); gl.uniform4f(to.uFar, 0, 0, 0, 0); } if (far) beyond(gl, to, modelView, tick, fog, tones); if (p === full) { gl.bindVertexArray(net); gl.drawElements(gl.TRIANGLES, GRID[0] * GRID[1] * 6, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(vao); } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       if (wet > -1) strip(floor, floorAt, -1, wet);
       if (wet < top) strip(down ? low : full, at, wet, top);
       if (top < 1) strip(dry, dryAt, top, 1);
+      };
+      if (!turn) layer(weigh(mix), 1);
+      else { // 先畫舊的，新的照幾成疊上去；戶外那一層用它自己的天邊色
+        const to = look, air = sky, last = band, { from, k } = turn, one = (l, parts, over) => { look = l; if (air && l.cave !== true) sky = { ...air, rgb: airOf(airLow(modelView, l, l === from ? turn.band : last)) }; layer(parts(), over); sky = air; return seenSun; };
+        const a = one(from, older, 1); turn.band = band; const b = k > 0 ? one(to, newer, k) : a; look = to; gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); seenSun = to.cave === true ? { ...a, k: a.k * (1 - k) } : { ...b, k: b.k * k };
+      }
       gl.bindVertexArray(null);
       gl.depthMask(true); gl.enable(gl.BLEND);
     },

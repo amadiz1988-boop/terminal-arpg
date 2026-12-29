@@ -3,20 +3,11 @@
 // 形狀和著色與火山爆發那一包同一份（25 格＝1，火口正下方為原點，前＝從 stand 看過去）；原廠沒有這座山可照。
 import { trackGlState } from './odin-gfx.mjs';
 import { farView } from './odin-sky.mjs';
+import { HILL_GLSL, VOLCANO, VOLCANO_FILES, hillMesh, lightNow } from './odin-volcano-hill.mjs'; export { VOLCANO, VOLCANO_FILES, hillMesh, lightNow };
 const NL = JSON.parse('"\\n"'); // 折行見 odin-sky.mjs
-export const VOLCANO = Object.freeze({ map: 'yuno_fild03', crater: Object.freeze([42.5, 369.5]), stand: Object.freeze([77.5, 245.5]), unit: 25, base: 55, mm: 1.45, rings: 44, segs: 112, r0: 0.02, r1: 5.2, power: 1.6, turn: 100 / 0.13, retry: 60000 }); // mm：山高幾單位；turn：煙幾秒一輪（接得起來）；retry：抓不到多久後再試（毫秒）
-export const VOLCANO_FILES = Object.freeze(['/ro/client/gfx-bake/volcano/hill.bin?v=b7c071619a62', '/ro/client/gfx-bake/volcano/shade.webp?v=6b05539e1ded']); // 不進 Git，照 gfx-bake 放部署機；v＝sha256 前 12 碼
-const V = VOLCANO, clamp = x => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const V = VOLCANO, clamp = x => Math.min(1, Math.max(0, x)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const SPAN = Math.hypot(V.crater[0] - V.stand[0], V.crater[1] - V.stand[1]), FX = (V.crater[0] - V.stand[0]) / SPAN, FZ = (V.crater[1] - V.stand[1]) / SPAN, side = (x, z) => [x * FZ - z * FX, x * FX + z * FZ]; // 世界的水平方向 → 右、前
 
-export function hillMesh(buffer) { // 高度（極座標）→ 頂點與三角形
-  const { rings, segs, r0, r1, power } = V, h = new Int16Array(buffer, 0, rings * segs), xyz = new Float32Array(rings * segs * 3), tri = new Uint16Array((rings - 1) * segs * 6); let k = 0;
-  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
-    const r = r0 + (r1 - r0) * (i / (rings - 1)) ** power, a = j / segs * 2 * Math.PI, v = i * segs + j; xyz.set([r * Math.cos(a), h[v] / 8192, r * Math.sin(a)], v * 3);
-    if (i < rings - 1) { const w = i * segs + (j + 1) % segs; tri.set([v, w, v + segs, w, w + segs, v + segs], k); k += 6; }
-  }
-  return { xyz, tri };
-}
 // 原廠的 modelView、投影 → 模組座標直接到螢幕、鏡頭的右上前（乘好視角）與眼睛
 export function lensOf(view, proj) {
   const U = V.unit, M = [FZ * U, 0, -FX * U, 0, 0, -U, 0, 0, FX * U, 0, FZ * U, 0, V.crater[0], -V.base, V.crater[1], 1], mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
@@ -30,17 +21,9 @@ export function boxOn(M, [x0, x1, y0, y1, z0, z1]) {
   if (out.includes(8) || !front) return null; if (front < 8) return [-1, -1, 1, 1]; b = [Math.max(b[0], -1), Math.max(b[1], -1), Math.min(b[2], 1), Math.min(b[3], 1)]; return b[2] > b[0] && b[3] > b[1] ? b : null;
 }
 const HILL_BOX = [-2.6, 2.6, -0.6, V.mm, -2.6, 2.6], STEAM_BOX = [-0.6 * V.mm, 3.2 * V.mm, 0.7 * V.mm, 2.7 * V.mm, 0, 0]; // 山腳更外圍埋在原本的地形底下，不算看得到
-// 這一刻的光：地面亮幾成、煙的顏色。白天、黃昏、夜裡三組混（黃昏看太陽多低）
-const GROUND = [[1, 1, 1], [0.62, 0.42, 0.33], [0.22, 0.27, 0.40]], STEAM = [[1, 1, 1], [0.92, 0.70, 0.60], [0.10, 0.12, 0.18]];
-export function lightNow(env) { const n = clamp(env?.tod?.night ?? 0), low = env && !env.indoor ? (1 - smooth(4, 22, env.sun?.elev ?? 60)) * (1 - n) : 0, w = [1 - n - low, low, n], by = c => [0, 1, 2].map(i => w[0] * c[0][i] + w[1] * c[1][i] + w[2] * c[2][i]); return { ground: by(GROUND), steam: by(STEAM) }; }
-
 const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2D;', 'vec3 film(vec3 c) { c *= 0.86; return pow(clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }'].join(NL);
-// 山的光影（受光、溝、火口缺口）離線烘成一張從正上方看的灰階圖（shade.webp，±3.2 單位）；霧和顏色跟著高低、遠近慢慢變，在頂點算就好
-export const HILL_VS = [HEAD, 'layout(location = 0) in vec3 aP; uniform mat4 uM; uniform vec3 uE; out vec2 vU; out vec3 vK;',
-  'void main() { vec3 p = aP; vU = p.xz / 6.4 + 0.5; vK = vec3(smoothstep(0.35, 1.3, p.y), smoothstep(1.05, 1.4, p.y), clamp(0.06 + 0.05 * length(p - uE) + 0.36 * (1.0 - smoothstep(-0.1, 0.95, p.y)), 0.0, 0.9)); gl_Position = uM * vec4(p, 1.0); }'].join(NL);
-export const HILL_FS = [HEAD, 'in vec2 vU; in vec3 vK; out vec4 o; uniform sampler2D uS; uniform vec3 uGrd, uHaze;',
-  'void main() { float s = texture(uS, vU).r; vec3 t = mix(mix(vec3(0.21, 0.15, 0.10), vec3(0.17, 0.125, 0.11), vK.x), vec3(0.19, 0.095, 0.07), 0.7 * vK.y); // 越靠火口越是深灰帶紅的火山渣',
-  '  o = vec4(mix(film(t * (vec3(0.13, 0.16, 0.21) + vec3(1.35, 1.16, 0.94) * s * s) * uGrd), uHaze, vK.z), 1.0); }'].join(NL); // 遠處與山腳淡進天邊的顏色
+export const HILL_VS = [HEAD, HILL_GLSL.vertex, 'layout(location = 0) in vec3 aP; uniform mat4 uM; uniform vec3 uE; out vec2 vU; out vec3 vK; void main() { vU = hillUv(aP); vK = hillFade(aP, uE); gl_Position = uM * vec4(aP, 1.0); }'].join(NL);
+export const HILL_FS = [HEAD, HILL_GLSL.fragment, 'in vec2 vU; in vec3 vK; out vec4 o; uniform sampler2D uS; uniform vec3 uGrd, uHaze;', 'void main() { o = vec4(mix(film(hillRock(vK) * hillSun(texture(uS, vU).r) * uGrd), uHaze, vK.z), 1.0); }'].join(NL); // 遠處與山腳淡進天邊的顏色
 export const STEAM_VS = [HEAD, 'uniform vec4 uB; uniform vec3 uX, uY, uZ; uniform float uDepth; out vec3 vR;',
   'void main() { vec2 q = mix(uB.xy, uB.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1)); vR = uZ + uX * q.x + uY * q.y; gl_Position = vec4(q, uDepth, 1.0); }'].join(NL);
 export const STEAM_FS = [HEAD, `in vec3 vR; out vec4 o; uniform sampler2D uN; uniform vec3 uE, uLit; uniform float uUp; const float MM = ${V.mm};`, 'float n1(vec2 p) { return texture(uN, p).r; }',

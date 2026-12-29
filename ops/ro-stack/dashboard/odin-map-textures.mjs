@@ -71,7 +71,7 @@ export function packedWater(scope, MapLoader, fetch = (...a) => globalThis.fetch
   const best = async (type, file) => (file && await get(file)) || mended(type);
   const jpgs = (loader, type, done) => loadGroundTextures.call(loader, { water: { type } }, { textures: NONE, waterVertCount: 1 }, done); // 只抓那 32 張
   const later = (map, type, file, Files) => ({ map, get: async () => await best(type, file) || new Promise(done => { jpgs(Object.assign(new MapLoader(), { requests: new Files(6) }), type, done); }) }); // 那時候這張圖的要檔佇列早關了，開一份新的。自己一個函式：留著的只有這四個值，不會把整張圖的地形資料一起留住
-  MapLoader.prototype.load = function loadSea(...args) { const map = name(args[0]); this.g8lSea = seas && Object.hasOwn(seas, map) ? map : null; return load.apply(this, args); };
+  MapLoader.prototype.load = function loadSea(...args) { const map = name(args[0]); this.g8lSea = seas && Object.hasOwn(seas, map) && !seas[map].open ? map : null; return load.apply(this, args); };
   MapLoader.prototype.loadGroundTextures = function loadWater(world, ground, callback) {
     if (!ground.waterVertCount) return loadGroundTextures.call(this, world, ground, callback);
     const { type } = world.water, file = root ? waterFile(type, root) : null, others = { ...ground, waterVertCount: 0 };

@@ -1,7 +1,8 @@
 // G8L-211 全服氣象事件的畫面：把排程（odin-weather-events.mjs）接到舞台上。?weatherart=1 而且伺服器開著，app.js 才會載這一支；沒載＝舞台一個字都沒變。
 // 三件事：當地的天氣與光照換成事件的樣子（tuneEnvironment，一秒一次）、天空奇觀（天空畫完之後）、漏斗與沙塵牆（角色畫完之後）。
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
-import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
+import { GAME_DAY, WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
+import { RED_DAYS, VOLCANO_MAPS, redSky, coatOf, installVolcanoStage, lavaSpot, openAir, openSky, volcanoEnv, volcanoOn } from './odin-volcano-stage.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
 import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
@@ -17,7 +18,8 @@ import { JOB, installAct } from './odin-gfx-weather-act.mjs';
 import { devilJobs, dustRate } from './odin-weather-dustdevil.mjs';
 import { installSand } from './odin-weather-sandstorm.mjs';
 import { installWhiteout, sightAt, thickAt } from './odin-gfx-whiteout.mjs';
-import { cycleAt, cycleEvents, eventsAt, totalUntil } from './odin-weather-events.mjs';
+import { ASH_COLOR } from './odin-gfx-volcano-ash.mjs';
+import { cycleAt, cycleEvents, eventsAt, lastEvent, totalUntil } from './odin-weather-events.mjs';
 
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
@@ -75,7 +77,7 @@ export function aimOf(e, ms, sky) {
   if (w && (e.kind === 'eclipse' || e.kind === 'bloodmoon')) { const f = face(e.kind === 'eclipse' ? w.sun : w.moon); return { yaw: f.yaw, pitch: 180 - f.up }; }
   if (e.kind === 'rainbow' && w) return { yaw: face(w.sun).yaw + 180, pitch: 168 };
   const at = placeOf(e), pos = e.kind === 'fog' ? [at.pos[0] - at.wind[0], at.pos[1] - at.wind[1]] : funnelAt(FUNNEL_OF[e.kind] ? shaped(e, ms, 0) : null, ms)?.pos ?? at.pos, yaw = Math.atan2(-(pos[0] - e.view.x - 0.5), pos[1] - e.view.y - 0.5) / RAD;
-  return { yaw, pitch: SEA[e.kind] ?? (w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' || e.kind === 'fog' ? 186 : e.kind === 'thunder' ? 174 : 205) }; // 雷暴：看得到整片天
+  return { yaw, pitch: SEA[e.kind] ?? (w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' || e.kind === 'fog' ? 186 : e.kind === 'thunder' ? 174 : e.kind === 'ashfall' ? 164 : 205) }; // 雷暴：看得到整片天
 }
 // 環境 → 事件當地的環境（新的一份，不改原來的）。沒有事件回原來那一份
 export function tuned(env, e, ms, at = null) {
@@ -121,7 +123,7 @@ export function columnSeen(view, proj, [x, z], ground, height, r) {
 
 export function installWeatherArt(P) {
   const { Renderer, Sky, EffectManager, EntityManager, Session, Altitude, GraphicsSettings, gfx, balance } = P, lift = createLift(), hurt = new Map();
-  let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, bolt = null, veil = null, ring = null, act = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
+  let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, bolt = null, veil = null, ring = null, act = null, fire = null, fired = null, burning = null, burnAt = -Infinity, burnMap = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
   const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
@@ -139,6 +141,13 @@ export function installWeatherArt(P) {
     }
     return live;
   }
+  // 火山：同一場好幾張圖都看得到，不走上面那個「事件掛在哪張圖」。一秒查一次；換圖、結束就還掉
+  function volcano() {
+    const map = clean(P.map()), ms = gfx.clock(); if (map === burnMap && Math.abs(ms - burnAt) < 1000) return burning;
+    burnMap = map; burnAt = ms; burning = on && map ? volcanoOn(eventsAt(ms, 0).current, map) : null; const key = burning ? `${burning.id} ${map}` : null; if (key !== fired) { fire?.drop(); fired = key; if (!key) { gfx.coat.ash = 0; gfx.coat.lava = null; } } P.setOpenAir(burning && openAir(burning, ms, map) > 0 ? map : '', Boolean(burning) && openSky(burning, ms, map)); return burning;
+  }
+  const firing = (e, view, proj) => { const env = gfx.shadowLight.env, gl = Renderer.gl; return { event: e, now: gfx.clock(), tick: Renderer.tick, map: burnMap, view, proj, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, format: P.depthFormat?.(gfx.rain.kit.glState.fb), level: level(), performanceMode: GraphicsSettings.performanceMode, night: env.tod.night, sun: env.weather.sunDim ?? 1, wind: env.weather.windDir, lights: gfx.shadowLight.lamps }; };
+  const flame = () => (fire ??= installVolcanoStage(kitOf(Renderer.gl), { Camera: P.Camera, setSea: P.setSeaVolcano, audio: P.audio, calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches }));
   // 離主角最近的幾個人：身上積雪、雪流繞著他們
   function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range && (m === Session.Entity || (gfx.actorShadow?.drew(m) ?? true))) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, sitting: m.action === m.ACTION.SIT, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
   // 身上的雪、沙：沒有事件、身上也乾了＝一格只比一次大小
@@ -147,14 +156,14 @@ export function installWeatherArt(P) {
   const high = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, folk = () => crowd.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, ground: high(q.x + 0.5, q.z + 0.5), sitting: q.sitting })); // 格子中心
   const fresh = ms => (shed = shed.filter(s => ms - s.at < 1000)).map(s => ({ ...s, x: s.x + 0.5, z: s.z + 0.5, ground: high(s.x + 0.5, s.z + 0.5) })); // 剛抖下來的沙
   function dress(e) {
-    const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, devil = devilOf(e, ms), k = !e || !env || env.indoor ? 0 : devil ? 1 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
+    const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, devil = devilOf(e, ms), k = !e || !env || env.indoor ? 0 : devil ? 1 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'ashfall' ? coatOf(e, ms, burnMap).body : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
     sunk = e?.kind === 'blizzard' ? k : 0; // 腳陷進雪裡幾成
     if (!(k > 0) && !coat.size) { crowd = []; return; } if (!me) return;
-    crowd = near(me); for (const s of coat.step(ms, crowd, k > 0.2 ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, devil ? q => dustRate(devil, { x: q.x + 0.5, z: q.z + 0.5 }) : sunk > 0 ? k * (0.6 + 0.7 * thickAt(ms)) : k)) { shed.push(s); if (shed.length > 8) shed.shift(); }
+    crowd = near(me); for (const s of coat.step(ms, crowd, k > (e?.kind === 'ashfall' ? 0.05 : 0.2) ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, devil ? q => dustRate(devil, { x: q.x + 0.5, z: q.z + 0.5 }) : sunk > 0 ? k * (0.6 + 0.7 * thickAt(ms)) : k)) { shed.push(s); if (shed.length > 8) shed.shift(); }
   }
   gfx.coat.paint = (p, uni) => {
     const n = on ? coat.pack(bodies) : 0, gl = Renderer.gl; if (!n && !sent) return; sent = n; gl.uniform1i(uni(p, 'uG211CoatN'), n); if (!n) return;
-    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0])); gl.uniform1f(uni(p, 'uG211Sunk'), FIELD.sunk * sunk);
+    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...(burning ? ASH_COLOR : COAT.sand), 1] : [...COAT.snow, 0])); gl.uniform1f(uni(p, 'uG211Sunk'), FIELD.sunk * sunk);
   };
   // 推開霧的人（第一個是主角）
   const foggers = () => { const me = heroAt(); return me ? near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, h: Altitude.getCellHeight(q.x, q.z) || 0 })) : []; };
@@ -183,14 +192,15 @@ export function installWeatherArt(P) {
   };
   gfx.seaEvents?.((map, ms) => (on ? seaEvents(map, ms) : []));
   P.tuneEnvironment((env, map, ms) => {
-    if (!on || clean(map) === '') return env;
-    const e = eventOn(clean(map), ms); if (!e) return env; if (e.kind === 'typhoon') return env.weather.eye > 0 ? { ...env, weather: clearing(env.weather, env.weather.eye) } : env; // 風雨和浪由 odin-sea-event.mjs 疊好了，這裡只開天
+    if (!on || clean(map) === '') return env; const v = volcano(); if (v) return volcanoEnv(env, v, ms, clean(map), Session.Entity?.position);
+    const e = eventOn(clean(map), ms); if (!e) return VOLCANO_MAPS.includes(clean(map)) ? redSky(env, lastEvent('ashfall', ms, RED_DAYS * GAME_DAY), ms) : env; if (e.kind === 'typhoon') return env.weather.eye > 0 ? { ...env, weather: clearing(env.weather, env.weather.eye) } : env; // 風雨和浪由 odin-sea-event.mjs 疊好了，這裡只開天
     return tuned(env, e, ms, heroAt());
   });
   const guard = fn => { try { return fn(); } catch (error) { if (++faults === 1) console.warn('Odin weather art unavailable', error); on = false; return 0; } }; // 出錯＝整個退場，畫面照舊
   const skyRender = Sky.render;
   Sky.render = function (gl, modelView, projection, ...rest) {
     const r = skyRender.call(this, gl, modelView, projection, ...rest); last.wonder = false;
+    const v = on ? volcano() : null; if (v && gfx.shadowLight.env) guard(() => { flame().sky(firing(v, modelView, projection)); });
     const e = on ? now() : null;
     if (e && WONDERS.includes(e.kind) && P.sky() && level() < 4) guard(() => {
       const env = gfx.shadowLight.env, o = wonderOf(e, gfx.clock(), { ...env.sun, night: env.skyNight ?? env.tod.night, cover: P.skyLook().cover ?? 0, photo: P.photoSun() });
@@ -210,11 +220,12 @@ export function installWeatherArt(P) {
     const event = e.kind === 'sandstorm' ? shaped(e, ms, groundOf(e)) : null; if (!event) return 0;
     return (wall ??= installSand(kitOf(gl))).ground({ e, place: placeOf(e), o: { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj }, night: env.tod.night, groundAt: high, hero: { x: me[0], z: me[1] }, people: folk() });
   }
-  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.dusted = false; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
+  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.dusted = false; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); const v = volcano(); const env = gfx.shadowLight.env; if (v && env) { const k = coatOf(v, gfx.clock(), burnMap); gfx.coat.ash = k.ground; gfx.coat.lava = lavaSpot(v, gfx.clock(), burnMap, env.tod.night); gfx.coat.dusted = k.ground > 0.3; under += flame().floor(firing(v, view, proj)); } }); }; // 地面剛畫完、腳印之前
+  if (P.Camera?.update) { const update = P.Camera.update; P.Camera.update = function (tick) { const r = update.call(this, tick); if (on && burning && fire) guard(() => { const v = this.modelView, p = Session.Entity?.position; if (p) fire.shake({ event: burning, now: gfx.clock(), map: burnMap, view: v, proj: this.projection, far: Math.abs(v[2] * p[0] - v[6] * p[2] + v[10] * p[1] + v[14]) }); }); return r; }; } // 爆發的重擊：鏡頭低頻大擺（矩陣每格原廠重算，不會累積）
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
-    last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
+    last.draws = 0; const e = on ? now() : null; if (on && (e || burning || coat.size)) guard(() => dress(e ?? burning)); if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e?.kind === 'typhoon' && e.eye && gfx.shadowLight.env) guard(() => { // 警戒期就編好；眼外不畫
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, me = heroAt(), [gl, view, proj] = args; ring ??= installEyewall(kitOf(gl)); ring.prepare();
       if (me && env.weather.eye > 0) last.draws = ring.frame({ eye: env.weather.eye, now: gfx.clock(), view, proj, center: me, ground: Altitude.getCellHeight(me[0] - 0.5, me[1] - 0.5) || 0, sun: [S[0], -S[1], S[2]], night: env.tod.night });
@@ -239,15 +250,16 @@ export function installWeatherArt(P) {
           lamps: gfx.lamps().slice(0, 8).map(l => [l[0], -l[1], l[2]]), solid: (x, z) => { const c = Altitude.getCellType(x, z); return !(c & T.WALKABLE) && !(c & T.WATER); } });
       }
     });
+    if (on && burning && gfx.shadowLight.env) guard(() => { last.draws += flame().frame(firing(burning, args[1], args[2])); if (facing === burning.id && burning.map === burnMap && heroAt()) turnTo(burning); });
     last.draws += under;
     return r;
   };
-  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); debris?.lost(); wall?.lost(); sea?.lost(); bolt?.lost(); veil?.lost(); ring?.lost(); act?.lost(); mobs = null; });
+  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); debris?.lost(); wall?.lost(); sea?.lost(); bolt?.lost(); veil?.lost(); ring?.lost(); act?.lost(); fire?.lost(); mobs = null; });
   return {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
-    stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
+    stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; fire?.drop(); fired = burning = null; gfx.coat.ash = 0; gfx.coat.lava = null; P.setOpenAir(''); }, start() { on = true; askedAt = burnAt = -Infinity; },
     diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null, act: act?.diagnostics() ?? null }),
   };
 }

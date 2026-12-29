@@ -217,7 +217,7 @@ let tuner = null;
 export function tuneEnvironment(fn) { tuner = typeof fn === 'function' ? fn : null; }
 export function environment(map, ms, forcedKind = null, cave = false) { // forcedKind：診斷／截圖強制天氣（照樣走下面夜裡的調整，和實際一致）；cave：isCave 的結果（洞穴沒有天氣）
   const climate = climateOf(map);
-  if (climate === 'indoor' || cave === true) return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
+  if ((climate === 'indoor' || cave === true) && !(opened && mapKey(map) === opened)) return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
   const sun = gameSun(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
   let weather = weatherAt(map, ms); if (events) weather = events(mapKey(map), ms, weather);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
@@ -248,7 +248,8 @@ export const HIGH_CAVES = new Set(('abbey01 abbey02 abbey03 abyss_01 abyss_02 ab
 let cavePlace = { map: '', cave: false };
 const mapKey = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
 export function setSkyCave(map, cave) { cavePlace = { map: mapKey(map), cave: cave === true }; }
-export const skyCaveOf = map => (mapKey(map) === cavePlace.map ? cavePlace.cave : isCave(mapKey(map)));
+let opened = '', bare = false; export const setOpenAir = (map, sky = false) => { opened = mapKey(map); bare = sky; }; // 火山爆發期間，神殿島當成戶外（odin-volcano-stage.mjs；平常空字串＝照舊）；bare：頭上也換成真的天空了
+export const skyCaveOf = map => (bare && opened && mapKey(map) === opened ? false : mapKey(map) === cavePlace.map ? cavePlace.cave : isCave(mapKey(map)));
 export const CAVE_NEBULAE = Object.freeze(['trifid', 'cathead', 'cliffs']), WILD_NEBULAE = Object.freeze(['trifid', 'cathead', 'cliffs', 'tarantula', 'pillars', 'yso']);
 export const LION_CHANCE = 0.05; // 野外：每張圖每晚各自獨立 5% 是「天上一顆眼睛」（lion）
 export const caveNebula = map => { const m = String(map ?? '').toLowerCase(); return HIGH_CAVES.has(m) ? 'tarantula' : CAVE_NEBULAE[Math.floor(unit('nc', m) * 3)]; };

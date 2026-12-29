@@ -76,7 +76,7 @@ export async function waterMedia(files, { map = null, enabled = gfxEnhanceOn, mo
 // 新海面（odin-sea.mjs，預設開）：這張圖有海、畫面增強開著、沒退回原廠水 → 海面的三個檔；原廠的水面就不必抓（舞台也不抓：odin-map-textures.mjs packedWater）。網址和舞台問的一樣
 export async function seaMedia(map, { enabled = gfxEnhanceOn, module = () => import('./odin-water-pack.mjs'), able = takesAstc } = {}) {
   if (!enabled()) return [];
-  const pack = await module(); if (!Object.hasOwn(pack.SEAS, map) || pack.seaChoice() === 'old') return [];
+  const pack = await module(); if (!Object.hasOwn(pack.SEAS, map) || pack.SEAS[map].open || pack.seaChoice() === 'old') return [];
   const astc = able(gl => Number(Boolean(gl) && pack.takesAstc(gl))); return pack.seaFiles(map).map(file => ({ url: pack.waterUrl(file, astc), bytes: null }));
 }
 

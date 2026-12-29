@@ -51,7 +51,7 @@ function plan(cycle, slot, kind, others) {
     return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
       focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
       phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
-      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
+      blast: kind === 'ashfall' ? peak : null, rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
   }
   return null;
 }
@@ -102,6 +102,8 @@ export function intensityAt(event, ms) {
   return v * event.strength;
 }
 const during = (ms, ahead) => cyclesBetween(ms, ms + ahead).filter(e => e.phases.clear > ms && e.phases.announce <= ms + ahead).sort((a, b) => a.phases.announce - b.phases.announce || a.number - b.number);
+// 最近一場已經解除、span 毫秒內發生的 kind（火山噴發後三天的紅霞）；沒有＝null
+export const lastEvent = (kind, ms, span) => cyclesBetween(ms - span - CYCLE, ms).filter(e => e.kind === kind && !e.held && e.phases.clear <= ms && e.phases.peak > ms - span).at(-1) ?? null;
 // 主函式：current 已發布、還沒解除；upcoming 未來兩小時內會發布的
 export function eventsAt(ms, ahead = AHEAD) {
   const list = during(ms, ahead).filter(e => !e.held);

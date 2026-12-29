@@ -85,10 +85,11 @@ export const LIGHT = [
 // R6 點光源（夜燈、原廠 RSW 光源、玩家火把、技能以外的會動的光）：世界座標的球形衰減，地面與模型共用。uG211Ln＝0 時不加。
 export const MAX_LIGHTS = 12;
 export const POINT = [
-  `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln;`,
+  `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln; uniform vec4 uG211Lava; // uG211Lava：火口位置、火光強弱（0＝沒有）`,
   'vec3 g211Lights(vec3 p) {',
   '  vec3 s = vec3(0.0);',
   `  for (int i = 0; i < ${MAX_LIGHTS}; i++) { if (i >= uG211Ln) break; vec3 d = p - uG211Lp[i].xyz; float a = clamp(1.0 - dot(d, d) / (uG211Lp[i].w * uG211Lp[i].w), 0.0, 1.0); s += uG211Lc[i].rgb * a * a; }`,
+  '  if (uG211Lava.w > 0.0) { vec3 n = cross(dFdx(p), dFdy(p)); s += vec3(0.52, 0.135, 0.02) * uG211Lava.w * (0.1 + 0.75 * max(dot(n / max(length(n), 1e-6), normalize(uG211Lava.xyz - p)), 0.0)) / max(vec3(1.0) + uG211TintD, vec3(0.25)); }',
   '  return min(s, vec3(0.9) / max(vec3(1.0) + uG211TintD, vec3(0.25))); // 很多盞疊在一起也不過曝；R10：上限算在乘完時段色之後（夜裡 tint 很暗，燈光已先除掉它）',
   '}',
 ].join(NL);
