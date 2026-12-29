@@ -880,6 +880,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/phone-lab.mjs","key":"loop::void (async () => { for (;;) { await beat(); if (!held) step(); } })();","flow":"UI","note":"G8L-211 免登入手機測試頁（phone-lab.html，遊戲頁不載）：自己一格一格推舞台的畫面迴圈，只動畫面，不發請求"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-finger-film.mjs","key":"alias::export function createFilm({ gl, blast = BLASTS.cathead, canvas = gl.canvas, document = globalThis.document, fetch = globalThis.fetch, URL = globalThis.URL }) {","flow":"UI","note":"G8L-294 同下一列那一次下載（測試時可以換掉）"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-finger-film.mjs","key":"fetch(r.c.url","flow":"UI","note":"G8L-294 大招「神王天威指滅」的底片（odin-finger-film.mjs）：要放大招前才抓一次，前段＋當晚星雲那一支共 8.9 MB；失敗＝這次不演；0 SQL／0 輪詢"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-finger-strike.mjs","key":"fetch(u","flow":"UI","note":"G8L-294 指滅的整支聲音（0.3 MB）：和影片一起、要放大招前才抓一次；失敗＝照演沒有聲音；0 SQL／0 輪詢"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/phone-lab.mjs","key":"fetch(url","flow":"UI","note":"G8L-211 免登入手機測試頁（phone-lab.html，遊戲頁不載）：按「開始」後讀一次舞台素材表（靜態檔）"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/phone-lab.mjs","key":"fetch('/api/web-experience/telemetry'","flow":"F025","note":"G8L-211 免登入手機測試頁（phone-lab.html，遊戲頁不載）：使用者按「開始」量完送一筆結果（≤1 KB），既有觀測端點、要登入才收、不重送。N=1000 人：平常 0"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-explore.mjs","key":"trigger::view.addEventListener(STICK_FOLLOW, followChanged);","flow":"UI","note":"G8L-211 搖桿帶動鏡頭：設定頁的開關改了（本機設定），搖桿記住新的值；不發請求、不讀狀態"},
