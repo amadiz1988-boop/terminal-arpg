@@ -20,14 +20,19 @@ export const FORMATS = {
   names: (jobs, indent) => jobs.map((job) => `${indent}${job.id}: '${job.zh}',`),
   keys: (jobs, indent) => jobs.map((job) => `${indent}${job.id}: '${job.key}',`),
   ranking: (jobs, indent) => [`${indent}${ids(jobs, (job) => job.kind !== 'mount')},`],
+  // Third classes have two ids with one name (reached from the second or from the rebirth class): the later id -> the first one.
+  'same-name': (jobs, indent) => jobs.filter((job) => job.kind !== 'mount')
+    .map((job, _, list) => [job.id, list.find((first) => first.zh === job.zh).id])
+    .filter(([id, first]) => id !== first).map(([id, first]) => `${indent}${id}: ${first},`),
   fallback: (jobs, indent) => jobs.filter((job) => job.base !== undefined).map((job) => `${indent}${job.id}: ${job.base},`),
   legacy: (jobs, indent) => [`${indent}${ids(jobs, (job) => job.kind === 'legacy')}`],
 };
 
 export const TARGETS = [
   ['ops/ro-stack/dashboard/player-tables.js', ['names']],
-  ['ops/ro-stack/dashboard/player-showcase.js', ['ranking']],
+  ['ops/ro-stack/dashboard/player-showcase.js', ['ranking', 'same-name']],
   ['ops/ro-stack/dashboard.mjs', ['ranking']],
+  ['ops/ro-stack/player-stats-read.mjs', ['same-name']],
   ['ops/ro-stack/dashboard/ro-asset-resolver.js', ['keys']],
   ['ops/ro-stack/dashboard/job-change-ui.mjs', ['names']],
   ['ops/ro-stack/dashboard/appearance-paperdoll.mjs', ['fallback']],

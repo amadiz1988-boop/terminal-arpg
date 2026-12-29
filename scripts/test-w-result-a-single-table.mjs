@@ -54,8 +54,10 @@ test('K5: every former wording site reads ReasonText', () => {
 // Ratchet: a file with this many code-keyed Chinese lines is a wording table. New ones are refused; the listed files are UI label maps
 // and other non-reason tables, their count may only go down.
 const WORDING_LINE = /^\s*["']?[A-Za-z_][A-Za-z0-9_]*["']?:\s*['`][^'`]*[一-鿿]/;
-const NOT_REASON_TABLES = Object.freeze({ 'app.js': 241, 'chat-channels.js': 28, 'voice-message-contract.mjs': 18, 'ro-ui-kit.js': 17,
-  'chat-emotes.mjs': 6, 'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
+const NOT_REASON_TABLES = Object.freeze({ 'app.js': 33, 'chat-channels.js': 28, 'voice-message-contract.mjs': 18, 'ro-ui-kit.js': 17,
+  // Split out of app.js word for word (its 241 became 33): map, item and job names, OAuth lines, ammo names.
+  'player-tables.js': 65, 'player-account.js': 26, 'player-character.js': 10, 'hunt-settings-model.mjs': 6,
+  'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
 function wordingFiles(dir = '') {
   return readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((entry) => {
     const rel = dir + entry.name;

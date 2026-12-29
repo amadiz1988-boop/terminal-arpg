@@ -102,7 +102,6 @@ const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
   CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
   CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
-  CHAT_EMOJI_NOT_OPEN: '這個表情符號要等伺服器更新後才能送出',
   CHAT_COMMAND_PREFIX_FORBIDDEN: '聊天訊息不接受指令字首',
   CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
   CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
@@ -111,7 +110,6 @@ const chatErrorTexts = {
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
   CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言，暫時無法發言',
-  GLOBAL_CHAT_RATE_LIMITED: '全服頻道發言太快，請稍候再送',
   PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
   GUILD_MEMBERSHIP_REQUIRED: '尚未加入公會，無法使用公會頻道', GUILD_DATA_UNAVAILABLE: '公會資料尚未載入，請稍後再送', GUILD_NATIVE_REJECT: '遊戲伺服器拒絕此公會訊息',
   CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',
@@ -119,7 +117,7 @@ const chatErrorTexts = {
   stale_revision: '角色狀態剛更新，請再送一次', STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
 function chatErrorText(code) {
-  return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
+  return chatErrorTexts[code] ?? globalThis.ReasonText?.known(code, 'chat') ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
 }
 // Single owner of the chat control state. Ready only while the session, the
 // character context, the inbound feed and the outbound capability for the

@@ -1,6 +1,6 @@
 // G8L-211 W-SETTLE P8 (contract v0.4 §12.3): the first "set farm map" confirms configure_supply_policy before
 // the live-status export carries that revision. ensureIdleFarmSupplyPolicy now waits for the next Native live push
-// (event-driven, ≤3 s) and then reads ONCE. Before the fix the first press answered 503 SUPPLY_PREFLIGHT_UNAVAILABLE.
+// (event-driven, ≤3 s) and then takes that revision from the relay mirror (0 SQL). Before the fix the first press answered 503 SUPPLY_PREFLIGHT_UNAVAILABLE.
 // Native does not push after configure_supply_policy yet (needs notify_confirmed there): until that Native version
 // is deployed the push never comes, the 3 s cap expires and the press answers 503 (player may press again).
 // The cap expiry never triggers a DB read.
@@ -49,6 +49,8 @@ function setup({ relay = new FakeRelay(), exportDelayMs = 20, push = true, expor
       return { applied: true, command: { status: 'CONFIRMED', resultingRevision: 8 } };
     },
     readCharacterControllerStatus: async () => { reads.controller++; return view(); },
+    // W-S-12: after the wait the controller is the entry read with the pushed fields laid over it (0 SQL)
+    mirrorControllerStatus: (_base, charId, min) => (Number(relay.mirror(charId)?.f.rev) >= min ? view() : null),
     awaitLiveRevision: (charId, revision, timeoutMs) => {
       waits.push({ charId, revision, timeoutMs });
       return awaitLiveRevision(relay, charId, revision, timeoutMs, { setTimer, live: relay });
@@ -73,7 +75,7 @@ let checks = 0;
     liveRevision: result.value?.liveStatus?.revision ?? null, reads: s.reads, waits: s.waits.length, elapsedMs: Date.now() - started }));
   assert.equal(result.error, undefined, `first press must pass, got ${result.statusCode} ${result.error}`);
   assert.equal(result.value.liveStatus.revision, 8);
-  assert.equal(s.reads.controller, 1, 'DB reads per request unchanged: one read after the push');
+  assert.equal(s.reads.controller, 0, 'W-S-12: the pushed revision comes from the mirror, no DB read after the push');
   assert.deepEqual(s.waits.map(({ charId, revision }) => [charId, revision]), [[2, 8]]);
   assert.equal(s.relay.listeners.size, 0);
   checks++;
@@ -138,7 +140,7 @@ let checks = 0;
 {
   const s = setup({ exportedRevision: 9 });
   const result = await s.run();
-  assert.equal(result.statusCode, 409); assert.equal(result.error, 'revision_conflict'); assert.equal(s.reads.controller, 1);
+  assert.equal(result.statusCode, 409); assert.equal(result.error, 'revision_conflict'); assert.equal(s.reads.controller, 0);
   checks++;
 }
 
@@ -151,10 +153,11 @@ for (const options of [{ policy: true }, { mode: 'AUTO_FARM' }]) {
   checks++;
 }
 
-// 6. Static: no timer/sleep loop; exactly one wait and one read after confirmation.
+// 6. Static: no timer/sleep loop; exactly one wait and one mirror read (0 SQL) after confirmation.
 assert.doesNotMatch(body, /\bsleep\(|setTimeout|setInterval|while\s*\(|for\s*\(/);
 assert.equal((body.match(/awaitLiveRevision\(/g) ?? []).length, 1);
-assert.equal((body.match(/readCharacterControllerStatus\(/g) ?? []).length, 1);
+assert.equal((body.match(/readCharacterControllerStatus\(/g) ?? []).length, 0);
+assert.equal((body.match(/mirrorControllerStatus\(/g) ?? []).length, 1);
 checks++;
 
 console.log(`W_SETTLE_SUPPLY_PREFLIGHT_PASS scenarios=${checks} live=NOT_RUN`);
