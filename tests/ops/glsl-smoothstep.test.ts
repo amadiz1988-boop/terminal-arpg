@@ -18,7 +18,7 @@ describe('smoothstep 上下界', () => {
   }, 30_000);
   it('抓得到：數字、負數、相等、算式、樣板字串、字串相加、巢狀、換行', () => {
     expect(calls(`const F = 'void main() { o = smoothstep(0.5, 0.42, x); }';`)).toEqual(['smoothstep(0.5, 0.42, …)']);
-    for (const pair of ['-0.1, -0.45', '1., .75', '0.3, 0.3', '1e-1, 5e-2', 'b, b - 0.06', '0.5 * uBox.x, 0.3 * uBox.x', '(uA.x + 2.0) * 3.0, uA.x', 'f(a, b) + 1.0, f(a, b)', 'k[i].x, 0.5 * k[i].x']) expect(reversedIn(`float a = smoothstep(${pair}, r);`), pair).toHaveLength(1);
+    for (const pair of ['-0.1, -0.45', '1., .75', '0.3, 0.3', '1e-1, 5e-2', 'b, b - 0.06', '0.5 * uBox.x, 0.3 * uBox.x', '(uA.x + 2.0) * 3.0, uA.x', 'f(a, b) + 1.0, f(a, b)', 'k[i].x, 0.5 * k[i].x', '0.17 + 0.10 * dirt.g, 0.0', 'max(w, 0.1), min(w, 0.05)']) expect(reversedIn(`float a = smoothstep(${pair}, r);`), pair).toHaveLength(1);
     expect(calls('const F = `float a = smoothstep(${HI}, ${HI} - 0.1, r);`;')).toHaveLength(1);
     expect(calls(`const F = 'float a = smoothstep(' + HI + ', ' + HI + ' - 0.1, r);';`)).toHaveLength(1);
     expect(calls(`const F = ['a = smoothstep(0.0, 1.0,', 'smoothstep(1.0, 0.0, x));'].join(NL);`)).toHaveLength(1);
@@ -28,7 +28,7 @@ describe('smoothstep 上下界', () => {
   it('不該報的：順序對、JS 自己的函式、變數看不出正負、函式宣告、註解', () => {
     expect(calls(`const F = 'a = 1.0 - smoothstep(0.42, 0.5, x) * smoothstep(b - 0.06, b, y) * smoothstep(-0.7, 0.1, z);';`)).toEqual([]);
     expect(calls('const smoothstep = (a, b, x) => x; const v = smoothstep(1, 0, t); // smoothstep(1.0, 0.0, x)')).toEqual([]);
-    expect(calls(`const F = 'float edge = min(-0.02, y); c = smoothstep(edge, 0.0, h) + smoothstep(uFar, uNear, d); float smoothstep(float a, float b, float x);';`)).toEqual([]);
+    expect(calls(`const F = 'float run = 2.0, edge = min(-0.02, y); c = smoothstep(edge, 0.0, h) + smoothstep(uFar, uNear, d) + smoothstep(noise(p), 0.0, e); float smoothstep(float a, float b, float x);';`)).toEqual([]);
   });
   it('改法的算式和「照字面倒著算」完全相同（28 處用到的上下界，各掃 2001 點）', () => {
     const code = readFileSync(join(DASH, 'odin-undersea-glsl.mjs'), 'utf8'), flat = [...code.matchAll(/\(1\.0 - smoothstep\((-?[\d.]+), (-?[\d.]+),/g)].map(m => [Number(m[1]), Number(m[2])]);
