@@ -4,11 +4,12 @@ import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-s
 import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
 import { createWebOwnCommandExecutor } from './web-own-command-executor.mjs';
 import { snapshotAuctionCharacter } from './persistent-agent/service-snapshots.mjs';
+import { itemRetired } from './retired-items.mjs';
 
 const error = (code, status = 503) => { throw Object.assign(new Error(code), { status }); };
 const ores = [756, 757, 984, 985, 6223, 6224], boxes = [603, 616, 617, 644, 12106, 12246, 23817];
 export function auctionCatalog(entries) {
-  return Object.fromEntries(entries.filter((x) => Number.isSafeInteger(x.itemId)).map((x) => {
+  return Object.fromEntries(entries.filter((x) => Number.isSafeInteger(x.itemId) && !itemRetired(x.itemId)).map((x) => {
     const kind = x.type === 'Weapon' ? 'weapon' : x.type === 'Armor' ? 'armor' : x.type === 'Card' ? 'card' : ores.includes(x.itemId) ? 'ore' : boxes.includes(x.itemId) || x.boxSet === 'tw' ? 'box' : 'use';
     const loc = x.equipLocations || [];
     const sub = x.cardSet === 'tw' ? 'tw' : kind === 'ore' ? x.itemId < 758 ? 'rough' : x.itemId > 6000 ? 'advanced' : 'refined' : kind === 'box' ? [616, 12246].includes(x.itemId) ? 'album' : 'random' : kind === 'use' ? x.type === 'Healing' ? 'heal' : 'buff' : kind === 'weapon' ? ({ '1hspear':'spear', '2hspear':'spear', '1haxe':'axe', '2haxe':'axe', '2hstaff':'staff', revolver:'gun', rifle:'gun', gatling:'gun', shotgun:'gun', grenade:'gun' }[String(x.weaponType || '').toLowerCase()] || String(x.weaponType || '').toLowerCase()) :
