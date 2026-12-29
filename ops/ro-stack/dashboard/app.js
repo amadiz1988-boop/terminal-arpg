@@ -2945,7 +2945,7 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({mapId, requestId: commandId, commandId}),
-        ...(scene && {body: JSON.stringify({mapId, requestId: commandId, commandId, weatherEvent: scene.event})}),
+        ...(scene && {body: JSON.stringify({mapId, requestId: commandId, commandId, weatherEvent: scene.event, ...(view && {view: true})})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
