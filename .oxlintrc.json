@@ -106,6 +106,7 @@
         "completeLatencyInteraction": "readonly",
         "createItemIcon": "readonly",
         "createWebViewerId": "readonly",
+        "currentMapInfoId": "readonly",
         "currentShowcaseLayers": "readonly",
         "damageEvent": "readonly",
         "damageFloatFontFamilies": "readonly",
@@ -120,6 +121,8 @@
         "eventClass": "readonly",
         "expProgressDetail": "readonly",
         "expProgressText": "readonly",
+        "farmMapAvailabilityFor": "readonly",
+        "farmMapSelectionAvailable": "readonly",
         "fillSkillDetail": "readonly",
         "firstJobs": "readonly",
         "flushWebExperienceTelemetry": "readonly",
@@ -138,6 +141,8 @@
         "jobNames": "readonly",
         "layerAnchorOffset": "readonly",
         "layoutDamageFloatPreview": "readonly",
+        "loadFarmMapAvailability": "readonly",
+        "loadMapInfo": "readonly",
         "loadRanking": "readonly",
         "loadSkillTrees": "readonly",
         "loadSocialOnce": "readonly",
@@ -190,6 +195,7 @@
         "renderEventDelta": "readonly",
         "renderGearBag": "readonly",
         "renderInventory": "readonly",
+        "renderMapInfo": "readonly",
         "renderRanking": "readonly",
         "renderSocialDelta": "readonly",
         "reportCombatSound": "readonly",
@@ -228,6 +234,7 @@
         "syncAdminSurfaceLink": "readonly",
         "syncAudioControls": "readonly",
         "syncGfxControls": "readonly",
+        "syncGrindTargetSummary": "readonly",
         "syncMinimapCanvas": "readonly",
         "taskInProgress": "readonly",
         "travelCueKeys": "readonly",
@@ -489,6 +496,41 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-map-info.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "RainbowWorldMapConfig": "readonly",
+        "api": "readonly",
+        "appCommandScope": "readonly",
+        "attachCardArtPreviewData": "readonly",
+        "bindItemName": "readonly",
+        "captureClassicAccountScope": "readonly",
+        "createItemIcon": "readonly",
+        "farmMapAvailabilityData": "writable",
+        "farmMapAvailabilityLoadedAt": "writable",
+        "farmMapAvailabilityPromise": "writable",
+        "hasHan": "readonly",
+        "lastState": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "mapDisplayName": "readonly",
+        "mapInfoCache": "readonly",
+        "mapInfoData": "writable",
+        "mapInfoLoadingId": "writable",
+        "mapInfoRenderedId": "writable",
+        "mapInfoRequestId": "writable",
+        "minimapCombatObserved": "readonly",
+        "minimapLive": "readonly",
+        "openMapDrops": "readonly",
+        "openMapMonsters": "readonly",
+        "percentage": "readonly",
+        "readClassicAsset": "readonly",
+        "roAssetTooltip": "readonly",
+        "updateMinimapTargets": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-minimap.js"
       ],
       "globals": {
@@ -663,6 +705,7 @@
         "ops/ro-stack/dashboard/player-rainbow-bridge.js",
         "ops/ro-stack/dashboard/player-character.js",
         "ops/ro-stack/dashboard/player-skills.js",
+        "ops/ro-stack/dashboard/player-map-info.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

@@ -2610,6 +2610,216 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-skills.js"
+    },
+    {
+      "name": "mapInfoRequestId",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoLoadingId",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "hasHan",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "mapDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-combat-log.js"
+    },
+    {
+      "name": "createItemIcon",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "updateMinimapTargets",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "attachCardArtPreviewData",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoRenderedId",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "minimapLive",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "farmMapAvailabilityData",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoData",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "openMapDrops",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "localizedItemDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "bindItemName",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "minimapCombatObserved",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "appCommandScope",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mapInfoCache",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "openMapMonsters",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "farmMapAvailabilityPromise",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "farmMapAvailabilityLoadedAt",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "roAssetTooltip",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "percentage",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "loadMapInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "currentMapInfoId",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "farmMapAvailabilityFor",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "farmMapSelectionAvailable",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "syncGrindTargetSummary",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "renderMapInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "loadFarmMapAvailability",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-map-info.js"
+    },
+    {
+      "name": "RainbowWorldMapConfig",
+      "files": ["ops/ro-stack/dashboard/player-map-info.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/world-map-grid-config.js"
     }
   ]
 }

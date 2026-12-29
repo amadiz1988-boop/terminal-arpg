@@ -549,6 +549,7 @@ const browserFiles = [
   "player-combat-event.mjs",
   "player-combat-log.js",
   "player-items.js",
+  "player-map-info.js",
   "player-minimap.js",
   "player-rainbow-bridge.js",
   "player-ranking.js",
