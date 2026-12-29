@@ -104,9 +104,11 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   }
 
   // ---- 這張圖、這一刻有哪些時間表
-  function plans(map, ms, base, walkable) {
+  function plans(map, ms, base, walkable, all) { // all：剛進圖（載入畫面還蓋著）全部排好；平常一次最多排一班，剩下的下一格再排
+    let left = all ? Infinity : 1, more = false;
     const kind = decks[map] ?? data.maps[map].kind, L = around(kind, ms).filter(f => (decks[map] ? ms > f.openAt - 20000 && ms < f.arriveAt + 25000 : f.from === map && ms > f.openAt - 420000 && ms < f.departAt + 420000));
-    return L.flatMap(f => keep(scripts, `${map}:${f.id}`, () => (decks[map] ? deck(f, map, walkable) : shore(f, map, base, walkable))));
+    const out = L.flatMap(f => { const key = `${map}:${f.id}`; if (!scripts.has(key) && left-- <= 0) { more = true; return []; } return keep(scripts, key, () => (decks[map] ? deck(f, map, walkable) : shore(f, map, base, walkable))); });
+    return { L: out, more };
   }
 
   // ---- 包一層：同一座城的介面（odin-town-plan.mjs createTown 回傳的東西）
@@ -114,14 +116,15 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
     const cast = base.data.cast, own = new Map(cast.map((c, p) => [c.id, p])), add = data.riders.filter(r => !own.has(r.id)), all = [...cast, ...add], keyOf = p => (p < cast.length && cast[p].local ? `c${p}` : `r${all[p].id}`);
     const agents = [...base.agents, ...add.map((c, k) => ({ i: base.agents.length + k, p: cast.length + k, rank: 0, extra: true, trips: [], k: 0 }))], ghosts = agents.map(a => ({ i: a.i, p: a.p, rank: 0, trips: [], k: 0, lap: a, sight: true })), byLap = new Map(agents.map((a, k) => [a, ghosts[k]]));
     let seen = null, asked = -Infinity, mine = new Map(); // 時間表每 5 秒對一次，平常只查表
-    const load = ms => { if (Math.abs(ms - asked) < 5000) return; asked = ms; const L = plans(map, ms, base, walkable); if (seen && L.length === seen.length && L.every((v, k) => v === seen[k])) return; seen = L; mine = new Map(); for (const s of L) (mine.get(s.key) ?? mine.set(s.key, []).get(s.key)).push(s); };
+    const load = ms => { if (Math.abs(ms - asked) < 5000) return; const { L, more } = plans(map, ms, base, walkable, seen === null); asked = more ? -Infinity : ms; if (seen && L.length === seen.length && L.every((v, k) => v === seen[k])) return; seen = L; mine = new Map(); for (const s of L) (mine.get(s.key) ?? mine.set(s.key, []).get(s.key)).push(s); };
     const find = (p, ms) => { const L = mine.get(keyOf(p)); if (L) for (const s of L) if (ms >= s.from && ms < s.to) return s; return null; };
     const soon = (p, ms) => { let t = Infinity; for (const s of mine.get(keyOf(p)) ?? []) if (s.from > ms) t = Math.min(t, s.from - ms); return t; };
     function where(a, ms, out) {
       const s = find(a.p, ms); if (!s) { if (a.extra || a.lap?.extra) { out.on = false; out.seat = -1; out.go = false; out.left = Math.min(1e6, soon(a.p, ms)); return out; } return base.where(a.sight ? a.lap : a, base.time(ms), out); }
       if (!(s.k < s.segs.length) || ms < s.segs[s.k].t0) s.k = 0; while (s.k < s.segs.length - 1 && ms >= s.segs[s.k].t1) s.k++;
       const g = s.segs[s.k]; pose(g, ms, out); out.seat = -1; out.since = ms - g.t0; out.left = g.t1 - ms; out.hop = 0; out.tilt = 0;
-      const act = s.acts.find(v => ms >= v.t0 && ms < v.t1); if (s.jolts.length) { const j = lurch(s.jolts, s.who, (ms - s.f.departAt) / 1000, act?.at !== 'rail' && act?.at !== 'open'); if (j) { const k = s.jolts.find(v => v.at <= (ms - s.f.departAt) / 1000 && v.k && (ms - s.f.departAt) / 1000 - v.at < 2.1)?.k ?? 1, x = out.x + j.x * k, y = out.y + j.y * k; if (walkable(Math.round(x), Math.round(y))) { out.x = x; out.y = y; } out.tilt = j.tilt * k; if (g.k === 0 && j.go && k === 1) { out.go = true; out.s = j.s; } } }
+      const sec = (ms - s.f.departAt) / 1000, shove = s.jolts.findLast(v => v.at <= sec && sec - v.at < 2.1); // 頂到那一刻手有沒有抓著東西，決定這一下滑多遠（中途抓住也不會跳）
+      if (shove) { const then = s.f.departAt + shove.at * 1000, held = s.acts.find(v => then >= v.t0 && then < v.t1)?.at === 'rail', j = lurch(s.jolts, s.who, sec, !held); if (j) { const k = shove.k ?? 1, x = out.x + j.x * k, y = out.y + j.y * k; if (walkable(Math.round(x), Math.round(y))) { out.x = x; out.y = y; } out.tilt = j.tilt * k; if (g.k === 0 && j.go && k === 1) { out.go = true; out.s = j.s; } } }
       let cue = null; const hit = s.jolts.find(v => (v.at + 2.1) * 1000 + s.f.departAt > ms); if (hit) out.left = Math.min(out.left, Math.max(0, hit.at * 1000 + s.f.departAt - ms)); /* 快到頂撞、表情的那一刻：每格都要問 */ for (const c of s.cues) { if (c.t > ms) { out.left = Math.min(out.left, c.t - ms); break; } if (ms - c.t < 1200) out.left = 0; if (ms - c.t < 1200) { cue = c; if (c.hop && !out.go) { const n = (ms - c.t) / 380; if (n < c.hop) out.hop = Math.sin((n % 1) * Math.PI) * 0.45; } } } out.cue = cue; return out;
     }
     return { ...base, data: { ...base.data, cast: all }, T: FOREVER, time: ms => ms, agents, where, sights: true,

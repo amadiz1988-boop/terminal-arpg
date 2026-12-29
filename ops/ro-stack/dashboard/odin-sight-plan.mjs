@@ -127,7 +127,8 @@ export function deckCrowd({ f, people, area, bump = null, near }) {
   // 先排到亂流（或快到站），全部排完再一起反應：大家看得到彼此
   for (const p of ps) crowd.stay(p, boardAt(f, p.j, p.id), bump ? at(bump.from) : close + p.j * 5000);
   if (bump) for (const p of ps) {
-    const hit = at(bump.jolts[0]?.at ?? bump.from) + 700 + p.j * 130, over = at(bump.to), held = p.acts.at(-1), rail = area.rail.some(r => r.x === p.pos[0] && r.y === p.pos[1]), calm = over + SIGHT.brace[0] + hash32('calm', f.id, p.id) % SIGHT.brace[1];
+    const hit = at(bump.jolts[0]?.at ?? bump.from) + 700 + p.j * 130, over = at(bump.to), held = p.acts.at(-1), rail = area.rail.find(r => r.x === p.pos[0] && r.y === p.pos[1]), calm = over + SIGHT.brace[0] + hash32('calm', f.id, p.id) % SIGHT.brace[1];
+    if (rail && held.act !== '抓' && held.act !== '靠') { held.t1 = hit; p.segs.at(-1).t1 = hit; crowd.stand(p, hit, calm, (rail.d + 4) % 8); p.acts.push({ act: '扶', at: 'rail', t0: hit, t1: calm, x: p.pos[0], y: p.pos[1], brace: over }); continue; } // 趴在欄杆上看風景的：晃一下、轉身抓住
     if (rail) { held.t1 = calm; p.segs.at(-1).t1 = calm; held.brace = over; continue; } // 本來就在欄杆旁：抓著不放
     held.t1 = hit; p.segs.at(-1).t1 = hit; const spot = area.rail.filter(r => crowd.clear(p, r.x, r.y, hit, calm)).map(r => [ways.cost(p.pos, [r.x, r.y]), r]).toSorted((a, b) => a[0] - b[0])[0]?.[1];
     const arrive = spot ? crowd.go(p, hit, [spot.x, spot.y], { quick: SIGHT.hurry }) : hit; const turned = spot ? (spot.d + 4) % 8 : p.d; crowd.stand(p, arrive, Math.max(calm, arrive + 6000), turned); p.acts.push({ act: '扶', at: 'rail', t0: arrive, t1: Math.max(calm, arrive + 6000), x: p.pos[0], y: p.pos[1], brace: over });
