@@ -9,7 +9,7 @@
 import * as GLSL from './odin-strike-glsl.mjs';
 import { INK, UNIT, WORD, wordPose, wordShake } from './odin-strike-words.mjs';
 import { ELBOW, TABLE, blur, elbow, layPath, lineTable, onPath, pathFrame, pathLength, resample, shapePath } from './odin-strike-path.mjs';
-import { createPrep, strips } from './odin-strike-prep.mjs';
+import { createPrep, hideHud, hudPainter, strips } from './odin-strike-prep.mjs';
 import { GRADES, RHYTHM, STEP, TIPS, aimStroke, createHeart, createHint, createPop, createPress, drawStyle, goalAt, tapGap, tipTop } from './odin-strike-ready.mjs';
 import { createGesture, drawGesture, pressAt, shownStore } from './odin-strike-gesture.mjs';
 import { drawLook, loopCut, wordSet } from './odin-strike-notes.mjs';
@@ -262,42 +262,6 @@ export function bindSlash({ view = globalThis, armed, takes, start, draw, end, l
   // 只認整個視窗失焦：捕獲階段也收得到按鈕失焦，剛按過「沉浸」再劃，按鈕失焦會把這一刀取消
   on('touchmove', e => { if (held()) e.stopPropagation(); }); on('blur', e => { if (e.target === view) cancel(); }); on('pagehide', () => cancel()); if (view.document) on('visibilitychange', () => { if (view.document.hidden) cancel(); }, view.document);
   return { state: () => gate.state(), destroy() { off.forEach(f => f()); } };
-}
-
-// ---- 介面畫進貼圖 ----
-// 把介面元件照它現在的樣子畫到一張小畫布（底色、圓角、邊框、畫布、圖示、文字、::before 文字）。畫不出來的部分略過：這一刻畫面同時變成負片，看不出差別。
-// 圖示（svg）要先解碼：蓄力時 prepare 一次、結果快取。
-export function hudPainter(doc) {
-  const icons = new Map(), view = doc.defaultView, clear = c => !c || c === 'transparent' || /, 0\)$|\/ 0\)$/.test(c);
-  const iconKey = (el, color) => `${color}|${el.outerHTML}`;
-  function icon(el, color) {
-    const key = iconKey(el, color); if (!icons.has(key)) { const c = el.cloneNode(true), r = el.getBoundingClientRect(); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', Math.max(1, r.width) * 3); c.setAttribute('height', Math.max(1, r.height) * 3); c.removeAttribute('style'); c.style.color = color; // 不用 setAttribute('style')：正式機的 CSP（style-src 'self'）會擋
-      for (const [i, n] of [...el.querySelectorAll('*')].entries()) if (view.getComputedStyle(n).display === 'none') c.querySelectorAll('*')[i]?.setAttribute('display', 'none');
-      const img = new view.Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new view.XMLSerializer().serializeToString(c))}`; icons.set(key, img); }
-    return icons.get(key);
-  }
-  const walk = (el, fn) => { const cs = view.getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.02) return; fn(el, cs); if (el.localName !== 'svg') for (const c of el.children) walk(c, fn); };
-  function text(ctx, s, cs, x, y, align) { ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; ctx.fillStyle = cs.color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
-  function paint(root, scale) {
-    const b = root.getBoundingClientRect(), pad = 2; if (!(b.width > 0 && b.height > 0) || b.right < 0 || b.bottom < 0) return null; const box = { x: Math.max(-40, b.left - pad), y: Math.max(-40, b.top - pad) }; box.w = Math.min(view.innerWidth + 40, b.right + pad) - box.x; box.h = Math.min(view.innerHeight + 40, b.bottom + pad) - box.y;
-    const c = doc.createElement('canvas'); c.width = Math.ceil(box.w * scale); c.height = Math.ceil(box.h * scale); const ctx = c.getContext('2d'); if (!ctx || !c.width || !c.height) return null; ctx.scale(scale, scale); ctx.translate(-box.x, -box.y); let any = false;
-    walk(root, (el, cs) => {
-      const r = el.getBoundingClientRect(); if (!r.width || !r.height) return; const bw = parseFloat(cs.borderTopWidth) || 0, rad = Math.min(cs.borderTopLeftRadius.endsWith('%') ? parseFloat(cs.borderTopLeftRadius) / 100 * r.width : parseFloat(cs.borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
-      ctx.globalAlpha = Number(cs.opacity); const shape = i => { ctx.beginPath(); if (ctx.roundRect && rad > 0) ctx.roundRect(r.left + i, r.top + i, r.width - 2 * i, r.height - 2 * i, Math.max(0, rad - i)); else ctx.rect(r.left + i, r.top + i, r.width - 2 * i, r.height - 2 * i); };
-      if (!clear(cs.backgroundColor)) { shape(0); ctx.fillStyle = cs.backgroundColor; ctx.fill(); any = true; } if (bw > 0 && cs.borderTopStyle !== 'none' && !clear(cs.borderTopColor)) { shape(bw / 2); ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bw; ctx.stroke(); any = true; }
-      if (el.localName === 'canvas' && el.width) { try { ctx.drawImage(el, r.left, r.top, r.width, r.height); any = true; } catch { /* 畫不進來就略過 */ } } else if (el.localName === 'img' && el.complete && el.naturalWidth) { ctx.drawImage(el, r.left, r.top, r.width, r.height); any = true; }
-      else if (el.localName === 'svg') { const i = icon(el, cs.color); if (i.complete && i.naturalWidth) { ctx.drawImage(i, r.left, r.top, r.width, r.height); any = true; } return; }
-      const before = view.getComputedStyle(el, '::before'); if (/^"[^"]+"$/.test(before.content)) { text(ctx, before.content.slice(1, -1), before, r.left + r.width / 2, r.top + r.height / 2, 'center'); any = true; }
-      for (const n of el.childNodes) if (n.nodeType === 3 && n.data.trim()) { const g = doc.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); text(ctx, n.data.trim(), cs, q.left + q.width / 2, q.top + q.height / 2, 'center'); any = true; }
-    });
-    return any ? { canvas: c, ...box } : null;
-  }
-  return { paint, prepare(roots) { for (const root of roots) walk(root, (el, cs) => { if (el.localName === 'svg') icon(el, cs.color); }); }, ready: () => [...icons.values()].every(i => i.complete), forget() { icons.clear(); } };
-}
-// 介面先藏起來（只動行內 visibility），回傳還原：原本的行內值一字不差放回去；元件原本沒有 style 屬性就連屬性一起拿掉
-export function hideHud(roots) {
-  const was = roots.map(el => ({ el, had: el.hasAttribute('style'), v: el.style.getPropertyValue('visibility'), p: el.style.getPropertyPriority('visibility') })); for (const { el } of was) el.style.setProperty('visibility', 'hidden', 'important');
-  return () => { for (const { el, had, v, p } of was.splice(0)) { if (v) el.style.setProperty('visibility', v, p); else el.style.removeProperty('visibility'); if (!had && el.getAttribute('style') === '') el.removeAttribute('style'); } }; // 先讀再刪：Chromium 的 style 屬性是延遲寫回的，剛改完直接 removeAttribute 會刪到空、之後又冒出 style=""
 }
 
 // ---- WebGL ----
@@ -709,14 +673,14 @@ export function installStrike(env) {
   }
   const veil = ms => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); fill([0, 0, 0, 0.3 * clamp(sumMs(ms) / TOTAL.fadeMs) * (1 - sumOut(ms))]); }; // 總傷害背後的畫面暗一點
   // ---- 玩家按跳過（odin-skip.mjs）----
-  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完世界照走，畫面上什麼都不留；伺服器扣血那一刻（sealAt）總傷害才跳、怪同一格倒，像收刀之後才一起倒（中控 12/29）。死亡通知先到齊就跟通知。
-  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血），所以時候一到就有數字；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
+  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完世界照走，畫面上什麼都不留；伺服器說已經提前落下（landed，中控 12/30「按下就落」）就在淡完那一格跳總傷害、怪同一格倒。沒有這一聲（舊伺服器、斷線、沒趕上）：等扣血那一刻（sealAt）或死亡通知到齊，一樣同一格。
+  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血；odin_strike_land 把那一刻提前到現在），所以時候一到就有數字；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
   const [rift, tip] = ['rift', 'finger'].map(id => createSkip({ id, doc, press: skip, store: env.watched, mount: env.mount, edge: () => { const b = env.size(); return { right: view.innerWidth - b.left - b.w + 10, bottom: view.innerHeight - Math.min(b.top + b.h - 10, call(env.floor) ?? Infinity) }; } })), skipper = { step: ms => (S.finger ? tip : rift).step(ms), hide() { rift.hide(); tip.hide(); }, shown: () => rift.shown() || tip.shown(), watched: () => (S.finger ? tip : rift).watched() };
   const dropShot = () => { if (S?.shot) { gl.deleteTexture(S.shot); S.shot = null; } }, shoot = () => { const q = ownScene(); if (q.fb) gl.deleteFramebuffer(q.fb); own = null; grab(q.tex, q.w, q.h); S.shot = q.tex; };
   function skip() {
     const ms = now() - (S?.t0 ?? 0); if (S?.mode !== 'run' || S.skip || S.refused || S.hidden || ms >= sumAt(S.T)) return false;
     S.at = S.finger ? ms : S.unfreeze ? Math.min(ms, sealAt(S.T) - 1) : Math.max(ms, S.reduced ? 0 : sealAt(S.T) + 180); const real = S.finger ? TEMPO.std : S.T, due = S.t0 + sumAt(real), land = S.t0 + sealAt(real) /* 指滅送的也是標準節奏：伺服器扣血的時刻照它 */, fell = () => (S.data?.mobs ?? []).filter(m => m.dead).map(m => m.id); // 合上那一下的閃光不留進淡出的那一張
-    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => (!S.finger || finger.healed()) && (S.refused || now() >= due || (S.data !== undefined && (now() >= land || (fell().length > 0 && call(env.fallen) >= fell().length)))),
+    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => (!S.finger || finger.healed()) && (S.refused || now() >= due || (S.data !== undefined && (S.landed || now() >= land || (fell().length > 0 && call(env.fallen) >= fell().length)))),
       fade(k) { call(env.duck, k); if (S.finger) finger.level(k); if (k > 0) { shade(prog.sprite, { uRes: [S.L.W, S.L.H], uBox: [0, 0, S.L.W, S.L.H], uFlip: 1, uNeg: 0, uInv: 0, uK: k, uTex: { unit: 0, tex: S.shot } }); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } else dropShot(); },
       over() { S.played = true; S.numbers = null; S.text = !S.refused && S.data && !badDamage(S.data) && R?.digits ? totalText(S.data.total) : ''; S.t0 = now() - sumAt(S.T); call(env.onPlay, fell()); } });
     call(env.onSkip, SKIP.outMs); return true;
@@ -776,6 +740,7 @@ export function installStrike(env) {
     // 伺服器不准這一刀：畫面平順收回、神力還在、不演傷害。還沒劈開＝顏色退回來；已經劈開＝直接倒吸合上
     result(data) { if (S?.mode !== 'run' || S.refused || S.data !== undefined) return; S.data = data; if (S.hit && !S.played && !S.skip) play(data); }, // 伺服器算好的結果（strikeReceipt 解碼後）：什麼時候到都可以，合上時才演
     holding(id) { const m = S?.mode === 'run' && !S.refused && !(S.played && !S.numbers) ? (S.data ?? null)?.mobs?.find(q => q.id === id) : null; return Boolean(m?.dead) && !(S.numbers && S.numbers.list.findLastIndex(q => q.id === id) < S.next); }, // 這隻的第 10 段還沒落下：死亡封包先到也先別讓牠倒
+    landed() { if (S?.mode === 'run') S.landed = true; }, // 按了跳過，伺服器把這一刀提前落下了（odin-strike-link.mjs）
     refuse() { if (S?.mode !== 'run') return; const ms = now() - S.t0; S.refused = true; used = false; skipper.hide(); if (S.skip) level = 1; if (S.hit || S.skip) return; /* 已經按了跳過：淡完就收，神力還在 */ if (S.finger || ms < cutAt(S.T) || S.reduced) { view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); call(env.duck, 0); back(); } else { S.t0 = Math.min(S.t0, now() - (sealAt(S.T) - S.T.join)); level = 1; } },
     // 鍵盤：穿過怪群主軸的一刀（怪不夠就斜斜一刀），左右輪流起筆
     // 別的手勢沒辦法用鍵盤做：第一下先換成收圈，之後照收圈的節拍按
