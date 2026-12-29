@@ -39,7 +39,7 @@ const TONE = `vec3 onScreen(vec3 c, vec2 uv) {
     if (peak >= 0.76) { float n = 1.0 - 0.0576 / (peak + 0.24 - 0.76); c *= n / peak; c = mix(c, vec3(n), 1.0 - 1.0 / (0.15 * (peak - n) + 1.0)); }
     c = clamp(c, 0.0, 1.0); return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
 }`;
-const REACH16 = `#define REACH16 ${model ? '1.0' : '16.0'}`; // 葉片資料以 16 米為滿格，見 slim
+const REACH16 = `#define REACH16 ${model ? '1.0' : '16.0\n#define LISTED'}`; // 葉片資料以 16 米為滿格，見 slim
 const P = {
   land: L.program('地面', G.LAND_V, dim(G.LAND_F)), leaf: L.program('葉片', G.LEAF_V, model ? clip(G.LEAF_F).replace(/fragColor|gl_FragColor = vec4\(inHaze\(c, vWorld\), a\);/, 'gl_FragColor = vec4(uGhost > 0.0 ? vec3(0.044 + 0.022 * t.r) : c * 0.5, a);').replace('void main() {', 'void main() { if (uGhost > 1.5) { vec4 q = texture2D(uLeaves, vUv); vec2 e = abs(fract(vUv * 2.0) - 0.5); float edge = step(0.462, max(e.x, e.y)); if (q.a < 0.45 && edge < 0.5) discard; gl_FragColor = vec4(edge > 0.5 ? vec3(0.95, 0.46, 0.12) : vec3(0.92, 0.74, 0.50) * (0.6 + 0.6 * q.r), 1.0); return; }') : G.LEAF_F, { ...foot, defs: REACH16 }), wood: L.program('枝幹', G.WOOD_V, model ? clip(G.WOOD_F).replace('gl_FragColor = vec4(inHaze(c, vWorld), 1.0);', 'gl_FragColor = vec4(mix(vec3(0.16, 0.12, 0.085), vec3(0.74, 0.60, 0.44), 0.35 * light + 0.65 * smoothstep(-0.5, 1.0, dot(up, uSun))), 1.0);') : G.WOOD_F), rock: L.program('石頭', rockV, clip(G.ROCK_F)), collar: L.program('石腳陰影', collarV, G.COLLAR_F),
   near: L.program('近草', G.GRASS_V(34, 0, model ? 60 : 19, .021, .62), dim(G.GRASS_F), once), far: L.program('遠草', G.GRASS_V(96, 13, 54, .060, .66), dim(G.GRASS_F), once), hills: L.program('山坡草', G.GRASS_V(400, 54, 175, .105, .85), clip(G.GRASS_F), once), sprig: L.program('短草', G.SPRIG_V, dim(G.GRASS_F), once), heads: L.program('山坡花', G.HEAD_V, clip(G.HEAD_F)),
@@ -115,23 +115,26 @@ let samples = null; if (model) { const d = plants.crowns.data, m = plants.demo, 
 const seen = (cam, x, y, z, r, slack = 0) => { const dx = x - cam.eye[0], dy = y - cam.eye[1], dz = z - cam.eye[2], on = v => dx * v[0] + dy * v[1] + dz * v[2], d = on(cam.ahead), h = Math.tan(cam.fov * Math.PI / 360) + slack, w = h * cam.aspect + slack; return d > -r && abs(on(cam.right)) - max(0, d) * w <= r * hypot(1, w) && abs(on(cam.up)) - max(0, d) * h <= r * hypot(1, h); };
 const LEAF = [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], cardPart = inter(card, 3, [['position', 3, 0]]), squarePart = inter(square, 3, [['position', 3, 0]]);
 /** 一片葉子 20 個數（80 位元組）壓成 48：腳照舊，其餘用 16 位元整數（球心、離球心以 16 米為滿格，誤差 0.25 公釐） */
-const SLIM = 48, I16 = gl.SHORT, LEAF48 = [['aFoot', 4, 0, gl.FLOAT, false], ['aMass', 4, 16, I16, true], ['aSpray', 4, 24, I16, true], ['aSkin', 4, 32, I16, true], ['aPaint', 4, 40, gl.UNSIGNED_SHORT, true]];
+const SLIM = 48;
 const i16 = v => Math.round(clamp(v, -1, 1) * 32767), slim = (d, order) => { const b = new ArrayBuffer(order.length * SLIM), f = new Float32Array(b), u = new Uint16Array(b), s = new Int16Array(b); order.forEach((i, n) => { for (let k = 0; k < 4; k++) { f[n * 12 + k] = d[i + k]; s[n * 24 + 8 + k] = i16(d[i + 4 + k] / 16); s[n * 24 + 12 + k] = i16(d[i + 8 + k] / 16); s[n * 24 + 16 + k] = i16(d[i + 12 + k]); u[n * 24 + 20 + k] = Math.round(clamp(d[i + 16 + k], 0, 1) * 65535); } }); return new Uint8Array(b); };
-const leafAt = (buf, at) => ({ buf, stride: SLIM, div: 1, at: Object.fromEntries(LEAF48.map(([f, c, o, t, u]) => [f, [c, at * SLIM + o, t, u]])) });
+/** 一份會換的編號清單；set 收幾段編號，內容沒變就不重送 */
+const roll = (most, part) => { const live = new Uint16Array(most), buf = L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); let was = ''; return { n: 0, m: L.mesh([part, { buf, stride: 2, div: 1, at: { aLeaf: [1, 0, gl.UNSIGNED_SHORT] } }], part === squarePart ? six : leafIx), set(key, runs) { if (key === was) return; was = key; let n = 0; for (const r of runs) { live.set(r, n); n += r.length; } this.n = n; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, n); } } }; };
 /** 樹冠：每組照四個水平方向各排一份順序，畫的時候挑最接近鏡頭的那份，外面的葉片先畫，裡面的就被擋掉不用算 */
-const WAYS = 4, trees = model ? [] : [plants.bushes, plants.crowns, plants.groves].flatMap((p, k) => {
-  const d = p.data.subarray(0, leafy(p.count) * 20), cell = [9, 1, 18][k], by = new Map(); for (let i = 0; i < d.length; i += 20) { const q = floor(d[i] / cell) + ',' + floor(d[i + 2] / cell); by.has(q) ? by.get(q).push(i) : by.set(q, [i]); }
-  const order = [], made = [];
-  for (const list of by.values()) {
-    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], mid = i => [0, 1, 2].map(a => d[i + a] + d[i + 4 + a] + d[i + 8 + a]); for (const i of list) for (let a = 0; a < 3; a++) { const v = d[i + a] + d[i + 4 + a], r = d[i + 7] + 1; lo[a] = min(lo[a], v - r); hi[a] = max(hi[a], v + r); }
-    const ways = []; for (let w = 0; w < WAYS; w++) { const c = cos(w / WAYS * TAU), s = sin(w / WAYS * TAU), far = new Map(list.map(i => { const m = mid(i); return [i, m[0] * c + m[2] * s]; })), run = list.slice().sort((a, b) => far.get(b) - far.get(a)); ways.push(order.length); order.push(...run); }
-    const dark = list.filter(i => d[i + 19] <= .40), from = order.length; order.push(...dark); // 影子只畫四成的葉片，其餘不送
-    made.push({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, n: list.length, ways, from, dark: dark.length });
-  }
-  const buf = L.buffer(slim(d, order)); return made.map(t => ({ ...t, cast: L.mesh([squarePart, leafAt(buf, t.from)], six), ways: t.ways.map(at => L.mesh([cardPart, leafAt(buf, at)], leafIx)) }));
-});
-/** 看得到的樹由近到遠畫 */
-function canopy(cam) { const on = []; for (const t of trees) if (seen(cam, t.x, t.y, t.z, t.r)) { const dx = cam.eye[0] - t.x, dz = cam.eye[2] - t.z; t.far = hypot(dx, cam.eye[1] - t.y, dz) - t.r * .5; t.way = Math.round((atan2(dz, dx) / TAU + 1) * WAYS) % WAYS; on.push(t); } on.sort((a, b) => a.far - b.far); for (const t of on) L.draw(P.leaf, t.ways[t.way], t.n); }
+const WAYS = 4, trees = [], leafs = model ? null : (() => {
+  const parts = []; let base = 0; [plants.bushes, plants.crowns, plants.groves].forEach((p, k) => {
+    const d = p.data.subarray(0, leafy(p.count) * 20), cell = [9, 1, 18][k], by = new Map(), all = []; for (let i = 0; i < d.length; i += 20) { all.push(i); const q = floor(d[i] / cell) + ',' + floor(d[i + 2] / cell); by.has(q) ? by.get(q).push(i) : by.set(q, [i]); }
+    const ids = list => Uint16Array.from(list, i => base + i / 20);
+    for (const list of by.values()) {
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], mid = i => [0, 1, 2].map(a => d[i + a] + d[i + 4 + a] + d[i + 8 + a]); for (const i of list) for (let a = 0; a < 3; a++) { const v = d[i + a] + d[i + 4 + a], r = d[i + 7] + 1; lo[a] = min(lo[a], v - r); hi[a] = max(hi[a], v + r); }
+      const ways = []; for (let w = 0; w < WAYS; w++) { const c = cos(w / WAYS * TAU), s = sin(w / WAYS * TAU), far = new Map(list.map(i => { const m = mid(i); return [i, m[0] * c + m[2] * s]; })); ways.push(ids(list.slice().sort((a, b) => far.get(b) - far.get(a)))); }
+      trees.push({ id: trees.length, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, ways, dark: ids(list.filter(i => d[i + 19] <= .40)) }); // 影子只畫四成的葉片，其餘不送
+    }
+    parts.push(slim(d, all)); base += all.length;
+  });
+  const data = new Uint8Array(512 * SLIM * Math.ceil(base / 512)); let at = 0; for (const p of parts) { data.set(p, at); at += p.length; } U.uLeafs = L.table(1536, data.length / 512 / SLIM, L.U32, new Uint32Array(data.buffer)).tex; return { lit: roll(base, cardPart), dark: roll(base, squarePart) };
+})();
+/** 看得到的樹由近到遠，一次畫完 */
+function canopy(cam) { const on = []; for (const t of trees) if (seen(cam, t.x, t.y, t.z, t.r)) { const dx = cam.eye[0] - t.x, dz = cam.eye[2] - t.z; t.far = hypot(dx, cam.eye[1] - t.y, dz) - t.r * .5; t.way = Math.round((atan2(dz, dx) / TAU + 1) * WAYS) % WAYS; on.push(t); } on.sort((a, b) => a.far - b.far); leafs.lit.set(on.map(t => t.id * WAYS + t.way).join(), on.map(t => t.ways[t.way])); L.draw(P.leaf, leafs.lit.m, leafs.lit.n); }
 /* 草：鏡頭走超過 1 米或轉超過 3 度才重挑一次，只留看得到、長得出來的草叢，一種草一次畫完 */
 const ground = (() => { const c = new OffscreenCanvas(512, 512).getContext('2d', { willReadFrequently: true }); c.drawImage(cover, 0, 0); return c.getImageData(0, 0, 512, 512).data; })();
 /** 半徑 r 米內有沒有可能長草（土超過 0.63 就一定不長），先算好整張 */
@@ -176,7 +179,7 @@ function shadows(cam, time) {
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
   const now = spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE)), stale = !dusk || time - dusk.time >= SWAY || time < dusk.time || now.some((s, i) => max(abs(s.x - dusk.made[i].x), abs(s.y - dusk.made[i].y)) > LOOSE);
   if (stale) {
-    dusk = { time, made: now }; dusks++; now.forEach((s, i) => { begin(suns[i], s); gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); for (const t of trees) if (s.has(t.x, t.y, t.z, t.r)) L.draw(P.leafCast, t.cast, t.dark); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); timber(P.woodCast, g => s.has(g.x, g.y, g.z, g.r)); L.use(P.rockCast); for (const r of rocks) if (!r.pebble) for (const l of [r.full, r.lite]) if (l) putRock(P.rockCast, l, l.dark); });
+    dusk = { time, made: now }; dusks++; now.forEach((s, i) => { begin(suns[i], s); gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); if (!model) { const on = trees.filter(t => s.has(t.x, t.y, t.z, t.r)); leafs.dark.set(on.map(t => t.id).join(), on.map(t => t.dark)); L.draw(P.leafCast, leafs.dark.m, leafs.dark.n); } gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); timber(P.woodCast, g => s.has(g.x, g.y, g.z, g.r)); L.use(P.rockCast); for (const r of rocks) if (!r.pebble) for (const l of [r.full, r.lite]) if (l) putRock(P.rockCast, l, l.dark); });
   }
   if (!still) { // 角色每格畫，一格的大小和景物那張一樣，邊緣才一樣柔
     const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);

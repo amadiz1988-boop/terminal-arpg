@@ -68,6 +68,9 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
     gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, n, m.type, from, count); stats.draws++; stats.tris += n / 3 * count; if (stats.check) { stats.by[P.name] = (stats.by[P.name] ?? 0) + n / 3 * count; const e = gl.getError(); if (e) throw new Error(`${P.name} 畫不出來 ${e}`); }
   }
   const tri = mesh([{ buf: buffer(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0])), stride: 12, at: { position: [3, 0] } }], new Uint16Array([0, 1, 2]));
+  /** 放數字的貼圖（不是拿來看的）：頂點程式照編號去讀。kind：U32＝每格 4 個整數、F32＝每格 4 個小數、ONE＝每格 1 個小數 */
+  const U32 = { inner: gl.RGBA32UI, form: gl.RGBA_INTEGER, type: gl.UNSIGNED_INT, b: 16 }, F32 = { inner: gl.RGBA32F, form: gl.RGBA, type: gl.FLOAT, b: 16 }, ONE = { inner: gl.R32F, form: gl.RED, type: gl.FLOAT, b: 4 };
+  function table(w, h, k, data) { const tex = plane(w, h, k, false), T = { tex, w, h, set(d, rows = h) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, rows, k.form, k.type, d); } }; bytes += w * h * k.b; if (data) T.set(data); return T; }
   let bytes = 0;
   /** 顯示晶片直接能讀的壓縮貼圖（ASTC）。沒有支援就是 null，改用原本的圖片 */
   const astc = gl.getExtension('WEBGL_compressed_texture_astc');
@@ -94,7 +97,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   /** 多重取樣 → 貼圖（顏色與深度），用完的樣本丟掉 */
   function resolve(T) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (T.depth) gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
   const pass = (P, T) => { into(T); use(P); draw(P, tri); };
-  return { gl, U, stats, astc, program, ready, use, give, buffer, mesh, draw, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
+  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
 }
 // 4×4 矩陣（直行排列）
 export const mul4 = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };

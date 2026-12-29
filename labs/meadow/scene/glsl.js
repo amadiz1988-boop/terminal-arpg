@@ -240,11 +240,23 @@ export const LEAF_V = `
 #include <common>
 #include <lights_pars_begin>
 #include <shadowmap_pars_vertex>
+#ifdef LISTED
+// 葉片資料只存一份在貼圖裡，每片只帶一個編號；換順序、挑掉看不到的，都只是換一份編號清單
+attribute float aLeaf;
+uniform highp usampler2D uLeafs;
+vec4 aFoot, aMass, aSpray, aSkin, aPaint;
+void pickUp() {
+    int i = int(aLeaf); ivec2 at = ivec2((i % 512) * 3, i / 512); uvec4 a = texelFetch(uLeafs, at, 0), b = texelFetch(uLeafs, at + ivec2(1, 0), 0), c = texelFetch(uLeafs, at + ivec2(2, 0), 0);
+    aFoot = uintBitsToFloat(a); aMass = vec4(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y)); aSpray = vec4(unpackSnorm2x16(b.z), unpackSnorm2x16(b.w)); aSkin = vec4(unpackSnorm2x16(c.x), unpackSnorm2x16(c.y)); aPaint = vec4(unpackUnorm2x16(c.z), unpackUnorm2x16(c.w));
+}
+#else
 attribute vec4 aFoot;  // foot of the plant, and how far toward the sun to look for shadows cast by others
 attribute vec4 aMass;  // middle of its mass from the foot, and seconds after the wave that it opens
 attribute vec4 aSpray; // from the middle of the mass, and size
 attribute vec4 aSkin;  // way the mass faces here, and how much sun gets through to it
 attribute vec4 aPaint; // colour, seed
+void pickUp() {}
+#endif
 uniform float uTime;
 #ifdef QUAD
 #define CORNER position.xy
@@ -266,6 +278,7 @@ varying vec3 vMagic;
 varying vec4 vLight; // sun on the mass, how near its outline, how far off, how newly opened
 float sunOn(vec3 n) { return smoothstep(-0.30, 0.92, dot(normalize(n), uSun)); }
 void main() {
+    pickUp();
     vUv = vec2(0.0); vWorld = vec3(0.0); vPaint = vec3(0.0); vMagic = vec3(0.0); vLight = vec4(0.0);
     vec2 cell = vec2(floor(fract(aPaint.w * 17.3) * 2.0), floor(fract(aPaint.w * 31.7) * 2.0)), corner = CORNER;
     vec4 mvPosition = vec4(0.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
