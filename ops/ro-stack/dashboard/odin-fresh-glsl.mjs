@@ -8,11 +8,11 @@ import { FAR_GLSL, GUST } from './odin-sky.mjs';
 export const BANK = Object.freeze({ w: 128, h: 40, steps: 32, high: 48, bend: 0.18, steep: 0.74 }); // 倒影表多大、一條視線最多走幾步、岸上最高記到幾格、表的上下怎麼分（矮的角度分得細）、看得多斜以上就不查（從上面看，倒影只剩百分之幾）
 // 淡水自己的參數：0 (甲層第幾張, 乙層第幾張, 雨圈多明顯, 順流拉長的那一軸坡度打幾折)、1 甲乙兩層漂到哪 (甲 s, n, 乙 s, n)、2 甲乙兩層 1／幾格 (甲 s, n, 乙 s, n)、3 (平滑處多斜, 細碎處多斜, 交替多明顯, 岸邊幾格內變平)、
 //   4 (水自己的顏色, 每格吃掉多少)、5 (倒影表朝哪 x, z, 0.5／左右張多開, 有沒有)、6 (坡度倍率, 深淺濃淡差多少, 平滑與細碎交替的大小 1／幾格 s, n)、7 (交替漂到哪 s, 倒影表的正中央現在在哪, 甲乙兩層一張圖鋪幾格取 log2)、
-//   8 (水底光紋第幾張, 兩張之間, 一張圖鋪幾份, 多明顯)、9 (離岸每格看起來再深幾格, 最多深幾格, 正上方往下看映出幾成天光, 光紋那張圖鋪幾格取 log2)、10 (太陽把水照亮幾倍, 天光把水照亮幾倍, 室內幾支火把, 地圖邊要不要淡)、11 12 兩層花紋讀到的四個數 → 東、北的坡度（室內＝倒影表的橫向、朝前；河只用後兩個，甲層的方向在 vG）、13 (坡度的起點 東、北, 1／日月光的亮度, -)
+//   8 (水底光紋第幾張, 兩張之間, 一張圖鋪幾份, 多明顯)、9 (離岸每格看起來再深幾格, 最多深幾格, 正上方往下看映出幾成天光, 光紋那張圖鋪幾格取 log2)、10 (太陽把水照亮幾倍, 天光把水照亮幾倍, 室內幾支火把, 地圖邊要不要淡)、11 12 兩層花紋讀到的四個數 → 東、北的坡度（室內＝倒影表的橫向、朝前；河只用後兩個，甲層的方向在 vG）、13 (坡度的起點 東、北, 1／日月光的亮度, 圖外的水被太陽多照亮幾倍)
 // 不用 flat 變數：iPhone 的瀏覽器遇到它，每畫一筆都要先跑一趟把三角形的點重排
 // 頂點算好交給每個點的：vA (菲涅爾的份量, 天空倒影讀多糊, 正上方映幾成天光)、vF (離鏡頭幾格, 光紋讀多糊, 波紋朝哪邊亮 x, z)。往下看時視線的水平方向沒了，靜水改朝太陽那邊亮；河維持朝視線，不然流動的紋路會像鱗片
 //   室內（ROOM）另一套短的：沒有天空照片、日月、雨，顏色照看到的亮度直接混（不開根號、不還原）；只算原本一半。vE (看過去的方向：橫、前，除以眼睛多高；多正對水面)、vF (菲涅爾的份量, 正上方映幾成, 空氣多清, 霧幾成)、vW (水邊兩個數, 看不到幾成水底, 波紋多斜)、vK (波紋把倒影推開幾倍, 岸邊倒影幾成, 光紋讀多糊, 波紋的明暗)
-export const FRESH_N = 14, TORCHES = 8, BEYOND = 2.1; // 室內倒影表最多映幾支火把；地圖外接著畫的水比 body 亮幾倍（天光、日光照進水裡，照地平線的亮度算）
+export const FRESH_N = 14, TORCHES = 8, BEYOND = 2.1, SUNNY = Object.freeze([1.3, 1, 0.75]); // 室內倒影表最多映幾支火把；地圖外接著畫的水比 body 亮幾倍（天光、日光照進水裡，照地平線的亮度算）；大太陽下特別亮的水（池塘、護城河，KINDS day）多亮的那一份什麼顏色（陽光比天邊的藍暖）
 // 地圖邊（只有沉浸才有）：水鋪到地圖邊的那幾邊，最後幾格慢慢換成天空接著畫的那一片（odin-sky.mjs g8lOwn：同一個顏色、同一層霧、同一張風斑），看不出圖到這裡為止。換的那一帶在畫面上差不多一樣高（far：這裡一格的深淺只剩幾分之一），站在圖邊附近，腳前的清水不會被蓋掉；最多 15 格。uRim：水面到哪裡為止（x、z 最小，x、z 最大；水沒碰到的那幾邊放到很遠），全 0＝不換
 const RIM = 'uniform vec4 uRim; float rim(vec2 p, float far) { vec2 o = min(p - uRim.xy, uRim.zw - p); return uRim.z > 0.0 ? 1.0 - smoothstep(0.0, clamp(0.1 * far, 4.0, 15.0), min(o.x, o.y) - 1.0) : 0.0; }';
 const FIRE = f => `6.2 - 4.0 * ${f}`; // 室內的倒影表裡，火存一半亮（火比牆亮得多），水面讀出來乘這個數（f＝1－多正對水面）：照看到的亮度直接混，亮的東西會變淡，越往下看補越多。牆在表裡先除掉同一個數
@@ -46,7 +46,7 @@ const VERTEX = [
   `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb);`,
   '#else',
   '  vP = vec4(p, clear, push); vV = V; vF = vec4(N, lf - uF[9].w, SWELL * mix(V.xz, -0.8 * uSunD.xz / max(length(uSunD.xz), 0.1), down)); vA = vec3(fres.x, max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), fres.y);', // vA 第二個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
-  `  float k = rim(p, D / V.y); vR = uAir.rgb * (1.0 - clean); vN = vec3(p * ${GUST.k} + uFarDrift, 0.0); if (k > 0.0) { vec3 own = uF[4].rgb * ${BEYOND}, far = g8lFar(g8lOwn(own, V.y, 1.0), p, gl_Position.w), lit = g8lFar(g8lOwn(own, V.y, 1.5), p, gl_Position.w); vN.z = k * 2.0 * (lit.g / max(far.g, 0.001) - 1.0); vR = mix(vR, far, k); }`,
+  `  float k = rim(p, D / V.y); vR = uAir.rgb * (1.0 - clean); vN = vec3(p * ${GUST.k} + uFarDrift, 0.0); if (k > 0.0) { vec3 own = uF[4].rgb * (${BEYOND} + uF[13].w * vec3(${SUNNY.map(v => v.toFixed(2)).join(', ')})), far = g8lFar(g8lOwn(own, V.y, 1.0), p, gl_Position.w), lit = g8lFar(g8lOwn(own, V.y, 1.5), p, gl_Position.w); vN.z = k * 2.0 * (lit.g / max(far.g, 0.001) - 1.0); vR = mix(vR, far, k); }`,
   '  vR *= uFx.y; vW = vec4(clean * (1.0 - k) * uFx.y, 4.8 * k * (1.0 - k), aD, rough);', // vR：蓋在水上面的那一層（霧、地圖邊）；vN：風斑讀哪裡、那裡亮一倍的話這一點亮幾成（不在地圖邊＝0，不讀）；vW.x：水自己剩幾成；vW.y：地圖邊那一帶照著波紋亮暗多少（水化進遠處的顏色，波紋還在；到圖邊剛好沒有，只剩和圖外同一張的風斑）
   // 日月波光：每個點只剩一個高斯（同海面，散得開一點；越往腳下看收得越淡：靜水近處太平滑，太陽會映成一塊死白）
   '  vec3 hv = uSunD.xyz + V; float hh = dot(hv, hv), fh = 1.0 - sqrt(hh) * 0.5, q5 = fh * fh, hy = max(hv.y * hv.y, 1e-4), ls = 2.0 * sg * sg + uFx.w + 0.0030;',
