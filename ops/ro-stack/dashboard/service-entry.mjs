@@ -1,5 +1,6 @@
 import {ServiceEntrySession, standingAtHub} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
+import {paintFilmShare} from './heimdall-media.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
@@ -25,9 +26,10 @@ function ensureMedia() {
   if (media) return;
   video = el('video', 'service-entry-film'); video.hidden = true;
   video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
-  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
+  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;
+  const note=el('p','world-map-travel-cinematic-status hidden');cinematic.append(video,note);document.body.append(cinematic);
   media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}, covered:() => document.documentElement?.classList.contains('odin-fs') === true,
-    skipButton:skipButton(), pending:() => active?.ahead?.pending() ?? 0});
+    waiting:share=>paintFilmShare(cinematic,note,'世界樹',share), skipButton:skipButton(), pending:() => active?.ahead?.pending() ?? 0});
 }
 // The one Heimdall film skip (heimdall-media.mjs createFilmSkip drives it); hidden until arrival is confirmed and nothing is left to load.
 function skipButton(){const b=el('button','heimdall-skip','跳過');b.type='button';b.hidden=true;cinematic.append(b);return b;}
