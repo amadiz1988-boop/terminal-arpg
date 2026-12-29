@@ -42,14 +42,15 @@ test('keep counts the bag and the storage together; a costume always leaves one'
 test('1,000 cards of 300 kinds take 3 commands and keep one of each', async () => {
   const amount = i => i < 100 ? 4 : 3; // 1,000 cards
   const world = snap(Array.from({ length: 300 }, (_, i) => bag(N(i), amount(i), i + 1)));
-  const { picks, cards: total } = gachaBatchPlan(rowsOf(world), new Set(['NORMAL']), 1), sent = [];
+  const { picks, cards: total } = gachaBatchPlan(rowsOf(world), new Set(['NORMAL']), 1), sent = [], before = [];
   assert.equal(total, 700);
-  const out = await runGachaBatch({ picks, slots: 100, readRows: async () => ({ snapshot: world, rows: rowsOf(world) }), transact: async p => {
-    assert.equal(p.inventoryGeneration, world.inventoryGeneration); assert.ok(JSON.stringify(p).length < 8192);
+  const out = await runGachaBatch({ picks, slots: 100, readRows: async () => ({ snapshot: world, rows: rowsOf(world) }), transact: async (p, so) => {
+    before.push(so.cards); assert.equal(p.inventoryGeneration, world.inventoryGeneration); assert.ok(JSON.stringify(p).length < 8192);
     for (const [, index, itemId, n] of p.items) { const row = world.inventory.find(r => r.inventoryIndex === index); assert.equal(row.itemId, itemId); row.amount -= n; }
     world.inventoryGeneration++; sent.push(p); return { ok: true, delta: p.expectedCurrency };
   } });
   assert.deepEqual(sent.map(p => p.items.length), [100, 100, 100]);
+  assert.deepEqual(before, [0, 300, 500]); // the page shows these while each command runs
   assert.deepEqual(out, { done: 3, cards: 700, coins: 700, stopped: '', expired: false });
   assert.ok(world.inventory.every(r => r.amount === 1));
 });

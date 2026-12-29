@@ -451,7 +451,7 @@ async function redeemBatch(picks, quick = false) { // quick: picks are whole ite
   try {
     if (quick) ({done, cards, coins, stopped, expired} = await runGachaBatch({picks, slots: liveEntry.native.redeemBatchSlots,
       readRows: async () => await redeemRows(scope) ? {snapshot: redeemSnapshot, rows: gachaBatchRows(redeemSnapshot, cardCatalog, pools)} : null,
-      transact: payload => { transactionMessage = ''; return liveTransaction('redeem', payload).then(r => r.ok ? r : {...r, reason: r.reason || transactionMessage || '兌換失敗'}); }}));
+      transact: (payload, sent) => { transactionMessage = ''; const run = liveTransaction('redeem', payload); if (busy) { transactionMessage = '正在兌換，已換 ' + sent.cards + '／' + picks.reduce((n, p) => n + p.amount, 0) + ' 張'; renderPages(); } return run.then(r => r.ok ? r : {...r, reason: r.reason || transactionMessage || '兌換失敗'}); }}));
     else for (const p of picks) {
       try {
         if (!await redeemRows(scope)) break;

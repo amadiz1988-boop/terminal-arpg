@@ -146,7 +146,7 @@ export async function runGachaBatch({ picks, slots, readRows, transact }) {
     if (!now) break; // the page is gone
     const next = gachaBatchPayload(now.snapshot, now.rows, left, slots);
     if (!next) { out.stopped = '卡片數量已變動'; break; }
-    const r = await transact(next.payload); out.expired ||= r?.late === true;
+    const r = await transact(next.payload, out); out.expired ||= r?.late === true;
     if (!r?.ok) { out.stopped = r?.reason || ''; break; }
     out.done++; out.coins += r.delta;
     for (const [id, n] of next.taken) { left.set(id, left.get(id) - n); out.cards += n; }
