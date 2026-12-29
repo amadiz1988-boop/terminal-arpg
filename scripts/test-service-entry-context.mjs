@@ -86,7 +86,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia:(video,options)=>createServiceMedia(video,{...options,whole:async url=>url}),paintFilmShare:()=>{},serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
