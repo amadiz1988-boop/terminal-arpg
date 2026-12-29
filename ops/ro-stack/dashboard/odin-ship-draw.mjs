@@ -25,8 +25,8 @@ vec3 tone(vec3 o) { o = min(o, 4.) * expo; o = o * (1. + o * .06) / (1. + o * .3
 vec3 far(vec3 c, float d) { return mix(c, rim, 1. - exp(-d / haze)); }`;
 const SHIP_VS = `${HEAD}
 layout(location=0) in vec4 P; layout(location=1) in vec4 N; layout(location=2) in vec3 Tt; layout(location=3) in float K; layout(location=4) in vec4 B; layout(location=5) in vec2 A; layout(location=6) in vec2 D;
-uniform mat4 VP; uniform mat3 R; uniform vec3 pos, scl; uniform float spin, still, T; uniform vec2 wind; out vec3 p, n, b, tt, bt, Q; out vec2 uv, dc; out float oc, kk;
-void main() { vec3 q = P.xyz / 640., m = N.xyz, t = Tt; float hand = sign(B.w); vec3 u = cross(m, t) * hand; int nd = int(P.w + .5); kk = K / 6. / scl.x; vec3 q0 = q;
+uniform mat4 VP; uniform mat3 R; uniform vec3 pos, scl; uniform float spin, still, T, res; uniform vec2 wind; out vec3 p, n, b, tt, bt, Q; out vec2 uv, dc; out float oc, kk;
+void main() { vec3 q = P.xyz / res, m = N.xyz, t = Tt; float hand = sign(B.w); vec3 u = cross(m, t) * hand; int nd = int(P.w + .5); kk = K / 6. / scl.x; vec3 q0 = q;
   if (nd > 0 && nd < 10 && nd != 2 && nd != 3) { bool top = nd == 4 || nd == 5; vec3 c = nd == 1 ? vec3(0, 0, 28.1) : nd == 6 ? vec3(0, 0, 6.1) : vec3(nd == 4 ? -7.2 : 7.2, -3.05, 0.); float a = spin * (nd == 5 ? -1. : 1.), s = sin(a), k = cos(a); mat3 S = top ? mat3(k, s, 0, -s, k, 0, 0, 0, 1) : mat3(k, 0, s, 0, 1, 0, -s, 0, k); q = still > .5 ? c : S * (q - c) + c; m = S * m; t = S * t; u = S * u; } // 四個螺旋槳各繞自己的軸轉
   if (nd > 10) { vec3 c = nd == 11 ? vec3(11.8, 0, 43.6) : vec3(33.4, 3.3, 14.7305); float k = nd == 11 ? 1. : .36, x = (c.x - q0.x) / (8.2 * k), z = ((c.z - q0.z) / k - x * x) / 5.6, side = sign(N.y), h = nd == 11 ? 0. : 2.1, f1 = 8.5 * x + .5 * z - 6.5 * T - h, f2 = 15. * x + 1.7 * z - 10.3 * T; // 旗：波從旗桿往旗尾跑，旗向順著風
     float a1 = 1.15 * x, a2 = .26 * x, y = a1 * sin(f1) + a2 * sin(f2), ys = 1.15 * sin(f1) + a1 * 8.5 * cos(f1) + .26 * sin(f2) + a2 * 15. * cos(f2), yz = a1 * .5 * cos(f1) + a2 * 1.7 * cos(f2), sag = x * x * (1. + .25 * sin(T * .9 + h)); vec2 w = -normalize((transpose(R) * vec3(wind, 0.)).xy); float g = .16 * sin(T * .62 + h) + .07 * sin(T * 1.7), e = atan(w.y, w.x) + g; mat3 S = mat3(cos(e), sin(e), 0, -sin(e), cos(e), 0, 0, 0, 1);
@@ -164,7 +164,7 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
   }
   function props(o, VP, dark = false) { const { a, gang = 0, rail = 0 } = o; bind('stack', a.tex); const go1 = (m, more) => { use(dark ? 'propDark' : 'prop', PROP_VS, dark ? DARK_FS : PROP_FS, { VP, unit: 64, SM: smap?.SM, ...more }); gl.bindVertexArray(m.vao); if (m.ib) elements(m); else go(m.count); };
     if (gang < 1) go1(a.geo, { one: 0, off: [0, gang * 9.5, -0.12 * Math.min(1, gang * 20)], clipY: gang > 0 ? 36.6 : 1e6 }); if (rail > 0) { go1(a.rail, { one: 1, off: [0, 0, -1.75 * (1 - rail)], clipY: rail < 1 ? 50 : 1e6 }); } }
-  const boatOf = ({ pos, R, scl, spin, wind }) => ({ pos, R: flat3(R), scl, spin, wind, still: 0 });
+  const boatOf = ({ kind, pos, R, scl, spin, wind }) => ({ res: kind === 'ship' ? 512 : 640, /* 頂點座標一格存幾份：海船較長，存粗一點才放得下 */ pos, R: flat3(R), scl, spin, wind, still: 0 });
   return {
     assets, drop, begin, end, get draws() { return draws; }, ready: name => things.get(name)?.state === 'ok',
     // 船（岸上看用 1.5 倍；甲板用 2.9／2.7／2.7 倍）。kind 'ship'＝海船，plank：登船板放著；plates：飛空艇甲板的登船板與欄杆
