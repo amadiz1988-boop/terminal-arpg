@@ -2,7 +2,7 @@
 import { HAZE, NTREES, ROCKS, SHADE, SUN, SUN_TINT, TAU, TREES, GIRTH, abs, atan2, clamp, cos, cross, floor, hypot, landHeight, max, min, mix, norm, pow, sin, sqrt } from './base.js';
 import { HULL, HULL_N } from './hull.js';
 import * as G from './glsl.js';
-import { DEEP, NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
+import { DEEP, MAN, NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
 import { growPlants } from './plants.js';
 import { collar, disc, distance, drift, flowers, flowerShape, layRocks, meadow, patch, tuft } from './things.js';
 
@@ -156,18 +156,27 @@ function pickGrass(cam) {
 const mow = h => { if (h.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, h.m, h.n); } };
 
 /* ---------- 影子 ---------- */
-const suns = Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)), SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); if (K.cascades === 1) U.uShade0 = suns[0].tex; else U.uShade0 = suns[0].tex; U.uShade1 = suns.at(-1).tex; U.uDeep0 = U.uShade0; U.uDeep1 = U.uShade1; U.uSun0 = U.uSun1 = new Float32Array(16);
+const suns = Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)), SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); if (K.cascades === 1) U.uShade0 = suns[0].tex; else U.uShade0 = suns[0].tex; U.uShade1 = suns.at(-1).tex; U.uDeep0 = U.uShade0; U.uDeep1 = U.uShade1; U.uSun0 = U.uSun1 = U.uSunMan = new Float32Array(16); const manSun = L.shadowMap(MAN); U.uShadeMan = U.uDeepMan = manSun.tex;
 const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
 /** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
-function sunFor(cam, a, b, map) {
-  const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w };
+function sunFor(cam, a, b, map, loose = 0) {
+  const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8 + loose, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w, x, y, size: s };
 }
 const spans = () => K.cascades === 1 ? [[.1, K.reach]] : [[.1, 5.9], [5.9, K.reach]];
-function shadows(cam) {
-  const list = spans(), made = list.map((c, i) => sunFor(cam, ...c, suns[i])); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  const hold = [U.uShade0, U.uShade1]; U.uShade0 = U.uShade1 = null; // 畫影子時不能同時讀影子
-  made.forEach((s, i) => { L.into(suns[i]); gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); for (const t of trees) if (s.has(t.x, t.y, t.z, t.r)) L.draw(P.leafCast, t.cast, t.dark); if (!still) { L.use(P.heroCast); L.draw(P.heroCast, person); } gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); timber(P.woodCast, g => s.has(g.x, g.y, g.z, g.r)); L.use(P.rockCast); for (const r of rocks) if (!r.pebble) for (const l of [r.full, r.lite]) if (l) L.draw(P.rockCast, l.m, l.dark); });
-  gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); [U.uShade0, U.uShade1] = hold; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.eye[0] + cam.ahead[1] * cam.eye[1] + cam.ahead[2] * cam.eye[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
+/** 景物的影子：鏡頭看的中心跑掉 1 米，或過了 0.1 秒（樹葉在晃）才重畫；中間幾格沿用上一張。範圍多留 1 米 */
+const LOOSE = 1, SWAY = .1; let dusk = null, dusks = 0; const fresh = () => { dusk = null; };
+const begin = (map, s) => { L.into(map); gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; };
+function shadows(cam, time) {
+  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+  const now = spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE)), stale = !dusk || time - dusk.time >= SWAY || time < dusk.time || now.some((s, i) => max(abs(s.x - dusk.made[i].x), abs(s.y - dusk.made[i].y)) > LOOSE);
+  if (stale) {
+    dusk = { time, made: now }; dusks++; now.forEach((s, i) => { begin(suns[i], s); gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); for (const t of trees) if (s.has(t.x, t.y, t.z, t.r)) L.draw(P.leafCast, t.cast, t.dark); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); timber(P.woodCast, g => s.has(g.x, g.y, g.z, g.r)); L.use(P.rockCast); for (const r of rocks) if (!r.pebble) for (const l of [r.full, r.lite]) if (l) L.draw(P.rockCast, l.m, l.dark); });
+  }
+  if (!still) { // 角色每格畫，一格的大小和景物那張一樣，邊緣才一樣柔
+    const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);
+    begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); U.uSunMan = mul4(BIAS, mul4(proj, view));
+  }
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.eye[0] + cam.ahead[1] * cam.eye[1] + cam.ahead[2] * cam.eye[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
 }
 
 /* ---------- 畫一格 ---------- */
@@ -182,7 +191,7 @@ U.uStep = [0, 0]; U.uWide = 0; U.uFrame = [0, 0, 9, 8]; U.uFace2 = [1, 0, 0]; U.
 function frame(cam, time) {
   sizes(); L.stats.draws = L.stats.tris = 0; L.stats.by = {}; const T = S.scene, high = Math.tan(cam.fov * Math.PI / 360), scale = T.h / S.h;
   Object.assign(U, { uTime: time, uMid: [cam.eye[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.eye[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
-  pickRocks(cam); pickFlowers(cam.eye); pickGrass(cam); shadows(cam); onceOver();
+  pickRocks(cam); pickFlowers(cam.eye); pickGrass(cam); shadows(cam, time); onceOver();
   U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, .1, 480);
   L.into(T, true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(...(model ? [.0425, .0425, .0425] : [.62, .85, .95]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const put = (p, m, n) => { L.use(p); L.draw(p, m, n); }; gl.disable(gl.CULL_FACE);
@@ -220,7 +229,7 @@ function walk(dt) {
 
 /* ---------- 主迴圈 ---------- */
 const nums = { dt: [], cpu: [], full: [] }, mean = a => a.reduce((s, v) => s + v, 0) / max(1, a.length), one = new Uint8Array(4), keep = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
-let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + onceMap.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
+let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + onceMap.size + manSun.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
 function tick(now, fixed) {
   const dt = fixed ?? min(.05, (now - last) / 1000 || .016); if (last && !fixed) keep(nums.dt, now - last, 60); last = now; clock += dt; const a = performance.now(); let cam; if (still && PLACES[still]) { const p = PLACES[still]; cam = lookFrom(p[0], landHeight(p[0], p[2]) + p[1], p[2], p[3], p[4], p[5]); U.uWalker = [p[0], model ? 9 : 0, p[2]]; } else cam = walk(dt);
   frame(cam, clock); const b = performance.now(); keep(nums.cpu, b - a, 60); if (++count % 20 === 0 || Q.has('bench')) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, UB, one); keep(nums.full, performance.now() - a, 20); }
@@ -229,4 +238,4 @@ function tick(now, fixed) {
 const link = document.getElementById('mode'); link.textContent = lite ? '手機版' : '完整版'; link.onclick = () => { Q.set('lite', lite ? '0' : '1'); location.search = Q; };
 if (still || Q.has('clean')) document.body.classList.add('clean');
 let run = !Q.has('hold'); (function loop(now) { if (run) tick(now); requestAnimationFrame(loop); })(performance.now());
-window.__meadow = { ready: true, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
+window.__meadow = { ready: true, fresh, dusks: () => dusks, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };

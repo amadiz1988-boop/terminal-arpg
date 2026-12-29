@@ -1,15 +1,17 @@
 // WebGL2 薄層：著色器轉換、網格、畫面緩衝。不用任何套件。
 /** 頂點階段查影子（草、葉片）：Windows 的驅動在頂點階段不能用比較式影子貼圖，讀原始深度自己比 */
-export const DEEP = () => SHADOW.replace('uniform highp sampler2DShadow uShade0, uShade1', 'uniform highp sampler2D uDeep0, uDeep1').replace(/uShade/g, 'uDeep').replace(/float wide.*\n/, '').replace('wide(p, uTexel.y * 1.5)', 'TAP(uDeep1, p, uTexel.y * 1.5)').replace(/#define TAP.*\n/, '#define ONE(s, p, x, y) step((p).z, textureLod(s, (p).xy + vec2(x, y), 0.0).r)\n#define TAP(s, p, e) ((ONE(s, p, 0.0, 0.0) * 2.0 + ONE(s, p, e, e * 0.4) + ONE(s, p, -e * 0.4, e) + ONE(s, p, -e, -e * 0.4) + ONE(s, p, e * 0.4, -e)) / 6.0)\n');
+export const DEEP = () => SHADOW.replace('uniform highp sampler2DShadow uShade0, uShade1, uShadeMan', 'uniform highp sampler2D uDeep0, uDeep1, uDeepMan').replace(/uShade/g, 'uDeep').replace(/float wide.*\n/, '').replace('wide(p, uTexel.y * 1.5)', 'TAP(uDeep1, p, uTexel.y * 1.5)').replace(/ \* 6\.0 \+ textureLod\(uDeepMan.*\/ 10\.0\)/, '))').replace(/#define TAP.*\n/, '#define ONE(s, p, x, y) step((p).z, textureLod(s, (p).xy + vec2(x, y), 0.0).r)\n#define TAP(s, p, e) ((ONE(s, p, 0.0, 0.0) * 2.0 + ONE(s, p, e, e * 0.4) + ONE(s, p, -e * 0.4, e) + ONE(s, p, -e, -e * 0.4) + ONE(s, p, e * 0.4, -e)) / 6.0)\n');
 /** three 風格的 GLSL → WebGL2。陰影：foot＝整片吃腳下那一點的影子（頂點算一次），false＝每個像素自己查 */
 /** 畫影子貼圖時用：不查影子 */
 export const NONE = 'float shadeAt(vec3 at) { return 1.0; }';
+/** 角色小影子圖的邊長（格） */
+export const MAN = 80;
 const SHADOW = `
-uniform highp sampler2DShadow uShade0, uShade1; uniform mat4 uSun0, uSun1; uniform vec2 uTexel; uniform vec4 uSplit;
+uniform highp sampler2DShadow uShade0, uShade1, uShadeMan; uniform mat4 uSun0, uSun1, uSunMan; uniform vec2 uTexel; uniform vec4 uSplit;
 #define TAP(s, p, e) ((textureLod(s, p, 0.0) * 2.0 + textureLod(s, p + vec3(e, e * 0.4, 0.0), 0.0) + textureLod(s, p + vec3(-e * 0.4, e, 0.0), 0.0) + textureLod(s, p + vec3(-e, -e * 0.4, 0.0), 0.0) + textureLod(s, p + vec3(e * 0.4, -e, 0.0), 0.0)) / 6.0)
 /** 遠的那張一格約 6 公分：九點、隔 1.8 格，邊緣才像對方那樣柔 */
 float wide(vec3 p, float e) { return (TAP(uShade1, p, e) * 6.0 + textureLod(uShade1, p + vec3(e, e, 0.0) * 1.3, 0.0) + textureLod(uShade1, p + vec3(-e, e, 0.0) * 1.3, 0.0) + textureLod(uShade1, p + vec3(e, -e, 0.0) * 1.3, 0.0) + textureLod(uShade1, p + vec3(-e, -e, 0.0) * 1.3, 0.0)) / 10.0; }
-float shadeAt(vec3 at) {
+float sceneShade(vec3 at) {
     vec3 p = (uSun0 * vec4(at, 1.0)).xyz; vec2 q = abs(p.xy - 0.5);
     // 照離鏡頭的深度換張，交界淡接（原作也是這樣，所以遠處樹影是圓順的）
     float s = 1.0, k = uTexel.x > 0.0 && max(q.x, q.y) < 0.49 && p.z < 1.0 ? 1.0 - smoothstep(0.62, 0.92, dot(vec4(at, 1.0), uSplit)) : 0.0;
@@ -17,6 +19,12 @@ float shadeAt(vec3 at) {
     if (k >= 1.0) return s;
     p = (uSun1 * vec4(at, 1.0)).xyz; q = abs(p.xy - 0.5); float rim = max(q.x, q.y);
     return mix(rim > 0.495 || p.z > 1.0 ? 1.0 : mix(wide(p, uTexel.y * 1.5), 1.0, smoothstep(0.44, 0.495, rim)), s, k);
+}
+/** 會走動的角色自己一張小影子圖，每格都新；景物那張隔一陣子才重畫 */
+float shadeAt(vec3 at) {
+    float s = sceneShade(at); vec3 p = (uSunMan * vec4(at, 1.0)).xyz; vec2 q = abs(p.xy - 0.5);
+    if (max(q.x, q.y) < 0.46 && p.z < 1.0) { float e = 1.5 / ${MAN.toFixed(1)}; s = min(s, (TAP(uShadeMan, p, e) * 6.0 + textureLod(uShadeMan, p + vec3(e, e, 0.0) * 1.3, 0.0) + textureLod(uShadeMan, p + vec3(-e, e, 0.0) * 1.3, 0.0) + textureLod(uShadeMan, p + vec3(e, -e, 0.0) * 1.3, 0.0) + textureLod(uShadeMan, p + vec3(-e, -e, 0.0) * 1.3, 0.0)) / 10.0); }
+    return s;
 }
 `;
 export function convert(src, vertex, { foot = false, defs = '', shadow = foot ? DEEP() : SHADOW } = {}) {
