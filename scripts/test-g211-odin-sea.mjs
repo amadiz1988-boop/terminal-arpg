@@ -13,7 +13,7 @@ import { WORLD } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
-import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
+import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, longWave, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
 import { CLOUD_UNIFORMS, DEFAULT_LOOK, PHOTO, createSky, setAir, setHorizon, setSkyLook, setSkyRide, skyline } from '../ops/ro-stack/dashboard/odin-sky.mjs'; import { cloudRide } from '../ops/ro-stack/dashboard/odin-clouds.mjs';
 import * as W from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
@@ -39,6 +39,12 @@ test('海況跟著風連續變：風每變一點，海面每一點只變一點�
   for (const S of [0.78, 1]) { at(a, S, 0); const k = [...a].reduce((p, q) => (q.w[3] > p.w[3] ? q : p)); assert.ok(k.period >= 8 && k.period <= 12, `最大那條浪 ${k.period} 秒一個`); }
   assert.equal(rise(0.06), 0); for (let S = 0; S < 1; S += 0.01) near(rise(S), rise(S + 0.01), 0.02);
   near(ease(0, 1, 75), 1 - 1 / Math.E, 1e-9); assert.equal(ease(0.4, 1, -5), 0.4, '時鐘倒退：不動');
+});
+test('單獨一道長浪：高＝0 和沒有一模一樣；浪頂高度、寬度照給的數字；著色器同一條式子，斜度就是高度的變化', () => {
+  const a = createWaves(came), pts = [[230, 200], [250, 90], [12, 270], [-400, 33]]; at(a, 0.4, 100); const was = pts.map(p => heightAt(a, ...p));
+  a.long = longWave([1, 0], 30, 200, 0); assert.deepEqual(pts.map(p => heightAt(a, ...p)), was);
+  at(a, 0, 0); a.long = longWave([1, 0], 30, 200, 4); const bend = z => 4 * Math.sin(z * 0.031 + 1.3); near(heightAt(a, 200 - bend(0), 0), 4, 1e-9); { const x = 230 - bend(0); near(heightAt(a, x, 0), 4 / Math.E, 1e-9); } assert.ok(heightAt(a, 300, 0) < 1e-3);
+  const code = seaCode({ gale: true }).join('\n'), row = code.split('\n').find(l => l.includes('if (uLong.w > 0.0)')); assert.match(row, /exp\(-f \* f\)/); assert.match(row, /-2\.0 \* f \* uLong\.xy/); assert.equal(AT.uLong / 4, COUNT - 1);
 });
 test('船：升降與左右搖有上限；綁著的那一側動得比外側少；登船板在碼頭上的那一頭不動；甲板有人就停住；慢慢搖不抖', () => {
   const waves = createWaves(came), h = (x, z) => heightAt(waves, x, z);

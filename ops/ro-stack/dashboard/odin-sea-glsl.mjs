@@ -7,7 +7,7 @@ import { SHAPE, WRAP } from './odin-sea-swell.mjs';
 export const NL = JSON.parse('"\\n"');
 export const SEGS = 28, RINGS = 100; // 跟著鏡頭的扇形網格：左右幾格、前後幾圈
 // 全部參數排在同一個陣列，一次送完（uniform4fv）。名字＝著色器裡的 #define，順序＝格子
-const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2', 'uLap', 'uNet'];
+const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2', 'uLap', 'uNet', 'uLong'];
 export const AT = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i * 4]).filter(([n]) => n))), COUNT = NAMES.length;
 const f3 = v => v.toFixed(3), turns = n => (n / WRAP).toFixed(9), SAMPLERS = ['uWave', 'uHigh', 'uChop', 'uSkyR', 'uLut', 'uShore', 'uFoam', 'uGust', 'uMir', 'uTone', 'uDrop', 'uSplash', 'uOpen', 'uMarble'];
 export const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2DArray;', `uniform vec4 U[${COUNT}];`,
@@ -33,6 +33,7 @@ const SHARED = [
   '    vec4 W = U[SW0 + i], G = U[SW0 + 5 + i]; float f = dot(b, W.xy) - W.z, c = cos(f), g = 0.62 + 0.38 * cos(dot(b, G.xy) - G.z), x = f + LEAN * (1.0 - c), e = exp(SHARP * (cos(x) - 1.0)), a = W.w * g / (1.0 - BASE) * smoothstep(2.2, 4.0, 6.2832 / (length(W.xy) * gap));',
   '    h += a * vec3(e - BASE, -e * SHARP * sin(x) * (1.0 + LEAN * sin(f)) * W.xy); if (i > 0) { q[i - 1] = f; m[i - 1] = g; }',
   '  }',
+  '  if (uLong.w > 0.0) { float f = dot(b, uLong.xy) - uLong.z, a = uLong.w * exp(-f * f) * smoothstep(0.5, 1.2, 1.0 / (length(uLong.xy) * gap)); h += a * vec3(1.0, -2.0 * f * uLong.xy); }', // 單獨一道長浪（heightAt 的 long）
   '  return h;',
   '}',
   '#if HERO', ...HERO_GLSL, '#endif', // 打玩家那一道（第二批，odin-sea-crash.mjs heroHeight）：heroD＝離浪頂幾格、多大
@@ -44,7 +45,7 @@ const SHARED = [
   '#if HERO', '  h += heroWave(p) * smoothstep(-0.4, 2.4, off);', '#endif', // 平常的浪不淹過碼頭；打玩家那一道整面立在牆外
   '  if (h.x < 0.0) { float k = exp(h.x / lo); h = vec3(-lo * (1.0 - k), h.yz * k); } return h;',
   '}',
-  'float tide(vec2 p, float gap, float op) { vec4 a, b; return uStorm.x > 0.0 ? bigSea(p, gap, textureLod(uShore, (p - uRect.xy) * uRect.zw, 0.0), op, a, b).x : 0.0; }', // 只要高度的（牆腳、小水花）；沒有大浪就不算
+  'float tide(vec2 p, float gap, float op) { vec4 a, b; return uStorm.x + uLong.w > 0.0 ? bigSea(p, gap, textureLod(uShore, (p - uRect.xy) * uRect.zw, 0.0), op, a, b).x : 0.0; }', // 只要高度的（牆腳、小水花）；沒有大浪就不算
   '#endif'];
 // 拍岸浪：岸邊每一段有自己的時鐘（沿岸錯開），每一波大小不同。uSurf＝(開多少, 幾秒一波, 兩波隔幾格, 浪多高)；tall＝這裡的浪最高多少（roll：離岸 17 格外沒有、到岸邊收掉；平滑，頂點算好內插）；回傳 x 高、y 斜（朝外海）、z 離浪頭多遠（正＝浪已經過了）、w 這一波多大
 // 拍牆的浪：從 8 格外往牆推、撞上、退一半回去。和拍岸浪一樣，每一段牆有自己的時鐘與大小（沿牆慢慢錯開），全部由時間算出來，不記東西。uLap＝(多高, 1／兩波隔幾格, 多大的浪才有白水, 水簾最高幾格)；near 離牆幾格、c 時鐘（整數＝撞上那一刻）、row 沿牆哪一段。回傳 x 高、y 斜（朝離開牆的方向）
@@ -220,7 +221,7 @@ export function splashCode() {
     '  vec4 d = dropAt(F.x < 0.5 ? vec2(si, al) : vec2(al, si), A.y); float life = uRain.w * (l < 2 ? 1.0 : 0.8), u = d.z / life; if (u >= 1.0 || d.w > uRain.y) return;', // 這一格這一刻沒有水花
     '  vec2 p = d.xy * A.x; if (l == 1) p = back(p); float r = distance(p, uEye.xz), near = smoothstep(B.x - 0.12 * B.x, B.x + 0.12 * B.x + 0.01, r) * (1.0 - smoothstep(B.y * 0.8, B.y, r)); if (near <= 0.0) return;',
     '  vec4 sh = textureLod(uShore, (p - uRect.xy) * uRect.zw, 0.0); if (sh.g < 0.505 || sh.b < 0.02) return;', // 陸地、木樁裡面沒有水
-    '  float gap = max(r * uGrid.w / SEGS, min(max(r - uGrid.x + uGrid.y, uGrid.y) * uRing.x, uRing.z)), h = seaHigh(p, r, gap); if (uStorm.x > 0.0) { vec4 a, b; h += bigSea(p, gap, sh, textureLod(uOpen, p * uOpenK.xy, 0.0).r, a, b).x; }', // 和海面網格同一個高度
+    '  float gap = max(r * uGrid.w / SEGS, min(max(r - uGrid.x + uGrid.y, uGrid.y) * uRing.x, uRing.z)), h = seaHigh(p, r, gap); if (uStorm.x + uLong.w > 0.0) { vec4 a, b; h += bigSea(p, gap, sh, textureLod(uOpen, p * uOpenK.xy, 0.0).r, a, b).x; }', // 和海面網格同一個高度
     '  vec4 q = uVP * vec4(p.x, -uLevel.x - h, p.y, 1.0); if (q.w < 1.6) return; near *= smoothstep(1.6, 3.0, q.w);',
     '  float k = fract(d.w * 7.77), big = d.w / max(uRain.y, 0.01), s = mix(B.z, B.w, big * big) * min(0.42 + 0.58 * uRain.x, 1.12), S = s * uPx.y * uPx.x * 0.5 / q.w, m = max(S, 3.0);',
     '  vec3 w3 = vec3(p.x, uLevel.x + h, p.y), to = w3 + normalize(uEye.xyz - w3) * 0.8; vec4 z = uVP * vec4(to.x, -to.y, to.z, 1.0); q.z = z.z / z.w * q.w;',
