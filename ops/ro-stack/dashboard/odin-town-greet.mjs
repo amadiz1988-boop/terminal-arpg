@@ -167,7 +167,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     if (why !== 'free') { if (t < (q.told ?? 0)) return true; q.told = t + 3000; pause(q); emo(q, why === 'chat' ? 9 : 4); waited.add(id); void words(id).then(w => { const text = fresh(w?.[why], `${id}${why}`); if (text && t + 3000 > now()) say(q, text.replaceAll('{誰}', () => name ?? nameOf(who) ?? '朋友'), hit.x, hit.y); }); return true; }
     if (visit && visit !== mine) { if (going.length >= rules.going) return true; if (facing()) { bar.close(); home(); } if (visit) going.push(visit); }
     going = going.filter(v => v !== mine); if (mine) bar.close(); list = null; memo.clear(); outs = null;
-    visit = { q, x: hit.x, y: hit.y, turn: hit.d, asked: true, line: told ? {} : lineOf(id), late: waited.delete(id), cold: told ? 0 : polite.mood(id), tale: told }; enter('hail', { step: 0, words: undefined }); q.guest = visit; emo(q, 0);
+    visit = { q, x: hit.x, y: hit.y, turn: hit.d, asked: true, line: told ? {} : lineOf(id), late: waited.delete(id), cold: told ? 0 : polite.mood(id), tale: told }; enter('hail', { step: 0, words: undefined }); q.guest = visit; if (!told) emo(q, 0); /* 劇情的人頭上已經有記號，不再疊一個 */
     const v = visit; if (told) v.words = null; else void words(id).then(w => { v.words = w; }, () => { v.words = null; }); return true;
   }
   function hail(v, t, me) { // 停下來了：台詞到了、看好站哪裡，就開口（或走過來）

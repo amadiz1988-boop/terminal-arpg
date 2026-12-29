@@ -4,7 +4,8 @@ import { MARK, mergeMarks, pickMarks, standingMarks, createStoryMarks } from '..
 import { createStory } from '../ops/ro-stack/dashboard/odin-story.mjs';
 import { askRows } from '../ops/ro-stack/dashboard/odin-story-talk.mjs';
 import { mountGreetBar } from '../ops/ro-stack/dashboard/odin-greet-bar.mjs';
-import { GUIDE, daysText } from '../ops/ro-stack/dashboard/odin-story-book.mjs';
+import { GUIDE, daysText, noLink, openStoryBook } from '../ops/ro-stack/dashboard/odin-story-book.mjs';
+import { openStoryChoice, openStoryEnding } from '../ops/ro-stack/dashboard/odin-story-choice.mjs';
 
 test('記號：走近才亮、走開一點不閃、主線先、有上限', () => {
   const P = [{ id: 'a', kind: 'side', x: 3, y: 0 }, { id: 'b', kind: 'main', x: 6, y: 0 }, { id: 'c', kind: 'main', x: 8, y: 0 }];
@@ -95,3 +96,27 @@ test('換圖：小窗當下就收，問到一半才開的也收；伺服器回�
   let give = null; await town(async w => { w.hero = [8, 8]; w.view.tap(1, 1); await w.run(600); w.g.leave(); w.g.enter('testroom'); await w.run(200); const gone = []; give({ close: why => gone.push(why) }); await tick(); assert.deepEqual(gone, ['away']); }, { open: () => new Promise(r => { give = r; }) });
   let n = 0; await town(async w => { w.hero = [8, 8]; w.view.tap(1, 1); await w.run(4000); assert.equal(n, 1); w.view.tap(1, 1); await w.run(600); assert.equal(n, 2); }, { open: async () => { n++; throw Object.assign(new Error('x'), { code: 'story_far' }); } });
 });
+
+// 夠用的假頁面：只有這幾個檔用到的那些
+function page() {
+  const make = tag => { const e = { tag, className: '', text: '', kids: [], on: {}, dataset: {}, attrs: {}, hidden: false, style: {}, parentNode: null, scrollTop: 0,
+    get textContent() { return e.text || e.kids.map(k => k.textContent).join(''); }, set textContent(v) { e.text = v; e.kids = []; }, append(...v) { for (const k of v) { k.parentNode = e; e.kids.push(k); } }, replaceChildren(...v) { e.text = ''; e.kids = []; e.append(...v); }, remove() { if (e.parentNode) e.parentNode.kids = e.parentNode.kids.filter(k => k !== e); e.parentNode = null; },
+    addEventListener(t, f) { e.on[t] = f; }, setAttribute(k, v) { e.attrs[k] = v; }, removeAttribute(k) { delete e.attrs[k]; }, focus() {}, click() { if (!e.disabled) return e.on.click?.({}); }, all: f => [...(f(e) ? [e] : []), ...e.kids.flatMap(k => k.all(f))],
+    querySelectorAll: q => e.all(k => k !== e && (q === '.story-clue[data-id]' ? k.className === 'story-clue' && k.dataset.id : k.className.split(' ').includes(q.slice(1)))), querySelector: q => e.querySelectorAll(q)[0] ?? null }; return e; };
+  const body = make('body'), key = text => body.all(e => e.tag === 'button' && !e.hidden && e.textContent === text)[0]; return { body, doc: { createElement: make, activeElement: null, body, addEventListener() {}, removeEventListener() {} }, key, press: async text => { const b = key(text); assert.ok(b, `找不到按鈕：${text}`); b.click(); await tick(); await tick(); } };
+}
+test('★關鍵選擇：剛跳出來、換到確定那一步都不收點擊；沒按確定不送；先不決定＝什麼都不送', async () => {
+  const p = page(), sent = [], out = []; let t = 0; const win = { performance: { now: () => t } }, choice = { id: 'K1', text: '怎麼辦？', options: [{ id: 'a', label: '換湯匙' }, { id: 'b', label: '搬遠' }] }, open = pick => openStoryChoice({ choice, home: p.body, doc: p.doc, win, pick: async o => { sent.push(o); return pick?.(o) ?? { line: {} }; }, done: r => out.push(r) });
+  open(); await p.press('換湯匙'); assert.ok(p.key('換湯匙'), '600 毫秒內不收'); t = 700; await p.press('換湯匙'); assert.deepEqual(sent, []); await p.press('就這樣決定'); assert.deepEqual(sent, [], '確定那一步也擋 600 毫秒'); t = 1400; await p.press('再想想'); t = 2100; await p.press('搬遠'); t = 2800; await p.press('就這樣決定'); assert.deepEqual([sent, out.length, p.body.kids.length], [['b'], 1, 0]);
+  open(); t = 3500; await p.press('先不決定'); assert.deepEqual([sent.length, out.at(-1)], [1, null]);
+  open(() => { throw Object.assign(new Error('x'), { code: 'story_chosen' }); }); t = 4200; await p.press('換湯匙'); t = 4900; await p.press('就這樣決定'); assert.deepEqual(out.at(-1), { refused: 'story_chosen' });
+  let bad = true; open(() => { if (bad) throw Object.assign(new Error('x'), { code: 'story_unknown' }); }); t = 5600; await p.press('換湯匙'); t = 6300; await p.press('就這樣決定'); assert.equal(p.body.kids.length, 1, '沒接上：留著，可以再按'); bad = false; await p.press('就這樣決定'); assert.equal(p.body.kids.length, 0);
+});
+test('結局：只有按「繼續」才關', async () => { const p = page(); let t = 0, n = 0; openStoryEnding({ ending: { id: 'E1', name: '測試', text: '一\n二' }, home: p.body, doc: p.doc, win: { performance: { now: () => t } }, done: () => { n++; } }); await p.press('繼續'); assert.equal(n, 0); t = 9e5; assert.equal(p.body.kids.length, 1); await p.press('繼續'); assert.deepEqual([n, p.body.kids.length], [1, 0]); });
+test('★放在一起想：沒開就沒有這顆鈕；2～5 頁照點的順序送；上一輪的不能挑；合不起來留著挑的', async () => {
+  const C = Array.from({ length: 7 }, (_, i) => ({ id: `C${i}`, name: `第${i}頁`, page: '…', ...(i === 6 && { old: true }) })), run = async solve => { const p = page(), sent = []; const b = openStoryBook({ home: p.body, doc: p.doc, solve: () => solve, send: async (op, body) => { if (op === 'book') return { chapter: 1, name: '章', clues: C, chapters: [], puzzles: [] }; sent.push(body.clues); if (sent.length === 1) throw Object.assign(new Error('x'), { code: 'story_no_link', less: 1 }); return { line: { text: '原來如此' }, gained: [{ id: 'C9', name: '新的' }], solved: { chapter: 1, done: true, daysLeft: 18 } }; } }); await tick(); return { p, b, sent, pick: i => b.page.querySelectorAll('.story-clue').at(i).click() }; };
+  const off = await run(false); assert.equal(off.p.key('放在一起想想'), undefined); const r = await run(true); r.pick(0); assert.deepEqual(r.b.state().picks, []); await r.p.press('放在一起想想'); r.pick(2); r.p.key('想想看（1 頁）').click(); assert.deepEqual(r.sent, []); assert.equal(r.b.page.querySelectorAll('.story-clue').at(6).on.click, undefined);
+  r.pick(0); await r.p.press('想想看（2 頁）'); assert.deepEqual([r.sent, r.b.state().picks, r.b.page.querySelector('.story-book-said').textContent], [[['C2', 'C0']], ['C2', 'C0'], '還少 1 頁']); for (const i of [1, 3, 4, 5]) r.pick(i); assert.equal(r.b.state().picks.length, 5); r.pick(1); await r.p.press('想想看（4 頁）'); assert.deepEqual(r.sent[1], ['C2', 'C0', 'C3', 'C4']); assert.equal(r.b.state().thinking, false); assert.match(r.b.page.querySelector('.story-found').textContent, /原來如此.*新的.*想通了.*18 天/); await r.p.press('看看新的一頁'); assert.equal(r.b.page.querySelector('.story-found'), null);
+  assert.deepEqual([{ code: 'story_no_link', more: 2 }, { code: 'story_no_link' }, { code: 'story_busy' }].map(noLink), ['有 2 頁用不到', '這幾頁好像湊不起來', '先歇一下，等一會兒再想']);
+});
+test('放在一起想要伺服器開；差幾頁跟著回絕一起帶出來', async () => { const r = rig({ reply: b => (b.op === 'solve' ? { status: 'REJECTED', error: 'story_no_link', more: 1 } : LOOK) }); r.story.allow({ towns: ['testmap'] }); assert.equal(r.story.solve(), false); r.story.allow({ towns: ['testmap'], solve: true }); assert.equal(r.story.solve(), true); await assert.rejects(r.story.call('solve', { clues: ['C1', 'C2'] }), { code: 'story_no_link', more: 1 }); });

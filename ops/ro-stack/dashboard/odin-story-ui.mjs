@@ -21,7 +21,7 @@ export function mountStory({ post, map, layer, voice = () => null, hush = () => 
     if (!entry) { entry = doc.createElement('button'); entry.type = 'button'; entry.className = 'story-open'; entry.innerHTML = `<i>${BOOK}</i>`; entry.addEventListener('pointerdown', event => event.stopPropagation()); entry.addEventListener('click', () => read()); }
     entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
   }
-  function read() { if (book || !story.on()) return; drop(); book = openStoryBook({ home: doc.body, send: async (op, body) => { const r = await story.call(op, body); return op === 'book' ? r.book : r.guide; }, seen: () => { fresh = false; door(); }, done: () => { book = null; } }); }
+  function read() { if (book || !story.on()) return; drop(); book = openStoryBook({ home: doc.body, send: async (op, body) => { const r = await story.call(op, body); return op === 'book' ? r.book : op === 'guide' ? r.guide : r; }, solve: story.solve, seen: () => { fresh = false; door(); }, done: () => { book = null; } }); }
   function gained(list) { fresh = true; door(); say(`鬼島手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
   function clear() { drop(); book?.close(); fresh = false; door(); }
   win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
