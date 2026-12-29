@@ -513,6 +513,7 @@ const browserFiles = [
   "odin-sky-wonders-glsl.mjs",
   "odin-sky-wonders.mjs",
   "odin-sky.mjs",
+  "odin-stand-talk.mjs",
   "odin-state-cues.mjs",
   "odin-state-tables.generated.js",
   "odin-stick-follow.mjs",
