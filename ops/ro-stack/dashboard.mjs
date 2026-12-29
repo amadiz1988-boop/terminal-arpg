@@ -68,6 +68,9 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
+import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
+import { createWeatherForce } from './weather-force.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
@@ -459,6 +462,9 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumViewers: process.env.STATE_SSE_MAXIMUM_VIEWERS,
 });
+// G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
+const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
+stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -966,6 +972,8 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
+  // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? (FLIGHTS_ON ? flightView(id, mapId, Date.now()) : null) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -4488,6 +4496,8 @@ const connectionChatCache = createConnectionChatCache({
       guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
   },
 });
+// G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）
+const weatherCapability = () => (stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {});
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
@@ -4496,7 +4506,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...weatherCapability(),
   };
 }
 async function readPublicChatCapability(account) {
@@ -5559,7 +5569,7 @@ const dashboardReadRoutes = createDashboardReadRoutes({
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
   loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
-  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+  voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 });
 
 async function handleDashboardRequest(request, response) {
@@ -5774,7 +5784,7 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse);
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh();
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();

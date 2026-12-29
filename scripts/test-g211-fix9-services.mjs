@@ -9,6 +9,8 @@ import {MerchantController} from '../ops/ro-stack/dashboard/merchant-ui.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {JobChangeSession} from '../ops/ro-stack/dashboard/job-change-session.mjs';
+import {serviceRequest} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import {snapshot as kafraSnapshot,syntheticTransfer} from './kafra-test-data.mjs';
@@ -261,4 +263,22 @@ for(const mode of ['identity','token','inactive'])for(const phase of ['inner-nul
 test('auction outer liveWork global cancellation suppresses late success with otherwise current writer',async()=>{
   const h=outerWorkRig(),late=deferred(),work=h.run(()=>late.promise);globalThis.CommandTracking.cancelAll();late.resolve({state:'CONFIRMED'});await work;
   assert.deepEqual(h.effects,[]);
+});
+// 409 不自動重試（G211_PUSH_PRINCIPLES §五）：只有 service_enter 可以在 stale_revision 後補送一次（test-service-entry-context.mjs）；會花東西的指令一次都不補。
+// Real transport: fetch answers, so a resend added to the page or to the shared POST helpers is seen here. 轉蛋 has the same check in test-g211-fix6-gacha.mjs.
+for(const name of ['kafra','merchant','refine','card','job','auction'])test(`${name}: a stale_revision refusal is shown and never sent again`,async()=>{
+  const savedFetch=globalThis.fetch,savedBus=globalThis.StateDelta,b=busRig(),s=storage(),calls=[],states=[];let snapshot,c,submit,serial=0;
+  const newId=()=>`11111111-2222-4333-8444-${String(++serial).padStart(12,'0')}`;
+  const fetcher=async(url,options={})=>{calls.push(`${options.method??'GET'} ${url}`);if(options.method==='POST')return reply({code:'stale_revision',error:'stale_revision',admission:'refused'},409);
+    return reply(String(url).endsWith('/ownership')?{ownership:{charId:7,accountId:8,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,agentMode:'PERSISTENT_IDLE'}}:snapshot);};
+  globalThis.fetch=fetcher;globalThis.StateDelta={commands:b.bus};
+  try{
+    if(name==='auction'){snapshot=auctionSnapshot();c=createAuctionClient({storage:s,uuid:newId,fetcher});await c.refresh();submit=()=>c.command('auction_cancel',{listingId:1,listingVersion:1}).catch(error=>states.push(error.status===409?'REJECTED':error));}
+    else if(name==='job'){c=new JobChangeSession({storage:s,results:b.bus,newId,request:serviceRequest,update:state=>states.push(state)});
+      submit=()=>c.confirm({charId:7,accountId:8,revision:20,currentJob:0,baseLevel:12,jobLevel:10,available:true,consistent:true,options:[{nextJob:1}]},1);}
+    else{c=new ({kafra:KafraController,merchant:MerchantController,refine:RefineController,card:CardSynthesisController})[name]({storage:s,results:b.bus,newId,update:state=>states.push(state)});({snapshot,submit}=setup(name,c));}
+    const before=calls.length;await submit();await flush();
+    const sent=calls.slice(before);assert.equal(sent.filter(call=>call.startsWith('POST')).length,1,sent.join());assert.ok(!sent.some(call=>call.endsWith('/ownership')),'no new version is asked for either');
+    assert.equal(states.at(-1),'REJECTED','the player is told and presses again');assert.equal(c.pending??null,null);assert.deepEqual(Array.from(b.bus.pending()),[]);
+  }finally{c?.detach();await flush();globalThis.fetch=savedFetch;globalThis.StateDelta=savedBus;}
 });

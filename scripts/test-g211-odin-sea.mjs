@@ -12,7 +12,10 @@ import { worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
+import { HERO, ROAR } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
+import { SURGE } from '../ops/ro-stack/dashboard/odin-sea-event.mjs';
 import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { DRIP_POINTS, FLOOD, FLOOD_POINTS } from '../ops/ro-stack/dashboard/odin-sea-surge.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
 import { CLOUD_UNIFORMS, DEFAULT_LOOK, PHOTO, createSky, setAir, setHorizon, setSkyLook, setSkyRide, skyline } from '../ops/ro-stack/dashboard/odin-sky.mjs'; import { cloudRide } from '../ops/ro-stack/dashboard/odin-clouds.mjs';
@@ -117,6 +120,10 @@ test('圖外：岸線出了地圖就慢慢化進天空低處的顏色，陸地�
     const js = /color = mix\(vec4\(uAir\.rgb, 1\.0\) \* uFx\.y, color, (.+)\);/.exec(f)[1], keep = new Function('past', 'off', `const clamp = (x, a, b) => Math.min(Math.max(x, a), b), { max } = Math; return ${js};`);
     for (let off = 0; off <= 16; off += 0.5) { assert.equal(keep(0, off), 1, '圖邊這一格接得起來'); if (off) assert.ok(keep(0.2, off) > keep(0.2, off - 0.5) || keep(0.2, off) === 1); } assert.equal(keep(0.0625, 0), 0); assert.ok(keep(0.2, 4) < 0.1, '白沫那幾格幾乎看不到'); assert.equal(keep(3, 16), 1, '外海照舊');
   }
+});
+test('拍牆的碎沫只染它自己那一份：只有碎沫時整個是它的顏色；大浪一面都是白沫時，一點點碎沫不會把整面染青、也沒有硬邊', () => {
+  const js = /lin = mix\(lin, (\(lapF > 1e-3 .+ : vFoam\))/.exec(seaCode({ rain: 1, gale: 1 })[1])[1], red = new Function('lapF', 'foam', 'lapT', 'su', `const { min, max } = Math, vFoam = 0.6, vec3 = r => r, mix = (a, b, t) => a + (b - a) * t, smoothstep = (a, b, x) => { const t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }; return ${js};`);
+  assert.ok(Math.abs(red(0.4, 0.4, -0.9, 0.5) - 0.86 * 0.3) < 1e-9, '背光的碎沫是青的'); assert.ok(red(0.02, 0.9, -0.9, 0.5) > 0.585); assert.equal(red(0, 0.9, -0.9, 0.5), 0.6); assert.ok(red(0.0009, 0.9, -0.9, 0.5) - red(0.0011, 0.9, -0.9, 0.5) < 1e-3);
 });
 test('著色器：手機一支最多 16 張圖；船接得上模型（有沒有光影包都行）；組出來的字串沒有漏字；水底、沙灘的位置和地面同一條式子', async () => {
   const [gVs, mVs, mFs] = await Promise.all([vendor('Map/Ground.vs.raw.js'), vendor(...model('vs')), vendor(...model('fs'))]), models = { vs: G.injectModelsVs(mVs), fs: G.injectModels(mFs) };
@@ -240,6 +247,11 @@ test('素材沒有、壞掉、著色器編不過：照原廠，不卡在載入�
   const quick = game(); quick.sea.ahead('alberta'); assert.equal(quick.urls.length, 3); quick.enter(); assert.equal(quick.urls.length, 3, '先抓的那一份直接用'); quick.sea.leave(); await new Promise(r => setTimeout(r, 20)); assert.equal(quick.kinds(), ''); assert.equal(quick.sea.busy(), false);
   const g = game(); g.enter(); await ready(g); g.live.clear(); g.sea.lost(); assert.equal(g.sea.busy(), true); g.frame(); assert.deepEqual(g.log, VENDOR); await ready(g); g.frame(); assert.deepEqual(g.log, OURS);
 });
+test('海面高度給別人用（水龍捲底部跟著浪）：沒有新海面＝null；平靜＝水面；暴風＝和船同一條浪；碼頭邊照迎浪幾成收小；離圖＝null', async () => {
+  const g = game(); assert.equal(g.sea.height(230, 200), null, '還沒進圖'); g.enter(); assert.equal(g.sea.height(230, 200), null, '素材還沒到'); await ready(g); let d = g.frame(); near(g.sea.height(230, 200), SEAS.alberta.level, 0.35, '平靜');
+  g.set.env = STORM; for (let i = 0; i < 400; i++) d = g.frame(1000); const spots = Array.from({ length: 60 }, (_, i) => g.sea.height(230 + i, 60)), low = SEAS.alberta.level; assert.ok(spots.every(Number.isFinite) && Math.max(...spots) - Math.min(...spots) > 1.5, '看得出浪'); near(g.sea.height(230, 60, 0.5) - low, (g.sea.height(230, 60) - low) / 2, 1e-9);
+  const was = g.sea.height(230, 60); g.frame(16); near(g.sea.height(230, 60), was, 0.15, '一格只動一點點'); g.sea.leave(); assert.equal(g.sea.height(230, 60), null, '離圖');
+});
 test('人：都在海面之後畫；站在水裡的前面多畫一次、不寫深度（海面蓋在腿上，身邊不留一圈乾的）；甲板有人那艘船慢慢停，別艘照搖', async () => {
   const who = (name, x, y, z) => ({ name, objecttype: 0, position: [x, y, z], culled: false }), sand = game('cmd_fild04', { people: [who('A', 100, 100, 0), who('B', 120, 60, -2)], touch: gl => { gl.depthMask(true); gl.drawArrays('POINTS', 0, 1); } }); sand.enter(); assert.equal(sand.sea.scene, null); await ready(sand); sand.masks.length = 0; sand.frame(); assert.deepEqual(sand.log, ['clear', 'ground', 'effects under', 'people B', 'people AB', 'effects', 'effects of people']); assert.deepEqual(sand.masks, [false, true, true, true], '先畫的那次不寫深度；海面、全部的人照寫'); const order = sand.calls.map(c => c[0]); assert.ok(order.includes('drawElements'));
   const deck = game('alberta', { people: [who('C', 208, 218, 0)] }); deck.set.env = STORM; deck.enter(); await ready(deck); let d; let most = [0, 0]; for (let i = 0; i < 600; i++) { d = deck.frame(100); most = most.map((v, k) => Math.max(v, Math.abs(d.boats[k].heave))); } assert.equal(d.boats[0].share, 0); assert.ok(Math.abs(d.boats[0].heave) < 0.02 && most[1] > 0.3, JSON.stringify([d.boats, most]));
@@ -296,6 +308,44 @@ test('第二批：玻璃疊上去的那條路把第 1～11 格解開時，浪花
 test('第二批：水碰到玻璃時帶著水膜那張圖；沙灘圖沒有牆＝不編浪牆、不撞；第二批的圖抓不到＝這張圖只有第一批', async () => {
   const wet = [], g = game('alberta', { packs: PIER, rough: true, me: () => [138.5, 80.5], quiet: () => ({}), splash: o => { if (!o.few && !o.soon) wet.push(o); } }); g.set.env = STORM; g.set.view = Float32Array.from([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -80, 7, 134, 1]); g.enter(); await ready(g); g.sea.force(1); for (let i = 0; i < 9000 && !wet.length; i++) g.frame(33); assert.equal(wet.length, 1, '站在碼頭邊朝著海：打到一次'); assert.ok(wet[0].sheet.sheet && wet[0].sheet.grain && wet[0].sheet.plume); assert.equal(wet[0].from.length, 2);
   const sand = game('cmd_fild04', { rough: true }); sand.set.env = STORM; sand.enter(); await ready(sand); sand.sea.force(1); let d; for (let i = 0; i < 300; i++) d = sand.frame(33); assert.equal(d.fury.n, 0); assert.equal(sand.sea.strike(), null); assert.ok(![...sand.live.keys()].some(isWall)); const lost = game('alberta', { packs: { ...PIER, 'sea-spray': null }, rough: true }); lost.enter(); lost.set.env = STORM; await ready(lost); lost.sea.force(1); for (let i = 0; i < 60; i++) d = lost.frame(33); assert.equal(d.fury, null); assert.equal(d.gale, -1); assert.equal(lost.urls.length, 4, '抓不到：這張圖不一直重抓'); assert.equal(lost.draws().length, 2); assert.deepEqual(lost.log, OURS); lost.sea.leave(); assert.equal(lost.kinds(), '');
+});
+test('第二批：退水退到最低，看不到底的碼頭牆邊水面也不低過牆底（不然會從牆底下看穿）；離牆遠的浪谷照樣挖得深；看得到底的淺水不夾', () => {
+  const line = /\n#if GALE && !SURF\n  (\{ float d = .+ h = max\(h, .+ \})\n#endif\n/.exec(seaCode()[0])[1], see = 4.9 / 3.6, run = new Function('h', 'sh', 'off', 'gap', 'uDeep', 'max', `${line.replace('float', 'const')} return h;`), at = (h, deep, off, gap = 1) => run(h, { r: Math.sqrt(deep / 16) }, off, gap, { w: see }, Math.max);
+  for (const off of [-0.7, 0, 1, 2, 3]) assert.ok(at(-9, 1.38, off) > -1.4 && at(-9, 1.38, off) < -1.2, `離牆 ${off} 格：最低 ${at(-9, 1.38, off)}`); assert.equal(at(-0.8, 1.38, 0), -0.8, '沒退到底的不動');
+  assert.ok(at(-9, 1.38, 12) <= -9, '離牆遠'); assert.equal(at(-9, 1, 0), -9, '看得到底的淺水：海底自己會露出來');
+});
+test('夜光海：換下一波的那一刻亮度接得起來——上一波留下的水不會忽然亮起來，一條硬邊掃過碼頭邊', () => {
+  const T = lapTable(WRAP / 440), src = seaCode().join('\n'), hot = new Function('t', 'x', 're', 'lapF', 'milk', 'exp', 'min', `return ${/if \(uGlow\.a > 0\.0\) hot = (lapF[^;]+);/.exec(src)[1]}`), glow = (y, i, re = 0) => { const [r, g, b, a] = [0, 1, 2, 3].map(k => T[(y * 64 + i) * 4 + k] / 255); return hot({ r, g, b, a }, y / 63, re, Math.min(1, 1.5 * Math.max(r, g)), Math.min(b + a + 0.42 * re, 1), Math.exp, Math.min); };
+  let bright = 0, step = 0; for (let i = 0; i < 64; i++) { step = Math.max(step, Math.abs(glow(63, i) - glow(0, i))); for (let y = 0; y < 64; y++) bright = Math.max(bright, glow(y, i)); } assert.ok(bright > 0.6, `剛拍上去要亮：${bright}`); assert.ok(step < 0.02, `換波那一刻跳了 ${step}`);
+});
+test('氣象事件「夜光海」：夜裡才亮、慢慢亮慢慢暗、走了真的歸零；不多抓、不多編、不多畫一筆', async () => {
+  const g = game(), sea = { ms: 0, swell: 0, glow: 1, rogue: null }, night = (dark, glow) => ({ ...CLEAR, weather: { ...CLEAR.weather, ...(glow && { sea }) }, tod: { night: dark } }), lit = () => [...g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2].slice(AT.uGlow, AT.uGlow + 4)]; g.enter(); await ready(g); const held = g.kinds(); assert.deepEqual(lit(), [0, 0, 0, 0], '沒有事件');
+  g.set.env = night(0, true); for (let i = 0; i < 200; i++) g.frame(33); assert.deepEqual(lit(), [0, 0, 0, 0], '白天不亮'); g.set.env = night(1, true); let last = 0; for (let i = 0; i < 700; i++) { g.frame(33); const k = lit()[3]; assert.ok(k >= last && k - last < 0.02, `${last} → ${k}`); last = k; } assert.ok(last > 0.99); assert.ok(lit()[2] > 3 * lit()[1] && lit()[1] > 5 * lit()[0], '藍的');
+  assert.deepEqual([g.draws().length, g.urls.length, g.kinds()], [1, 3, held], '和平常的海一模一樣，只多一個數'); g.set.env = night(1, false); for (let i = 0; i < 800; i++) { g.frame(33); assert.ok(last - lit()[3] < 0.02); last = lit()[3]; } assert.deepEqual(lit(), [0, 0, 0, 0]);
+});
+test('夜光海：主角走過淺水那裡亮一下（站著不動、瞬移、沒有事件都不亮；碼頭的圖踩不到水、不記）；雲遮住月亮的夜裡亮三成', async () => {
+  const sea = { ms: 0, swell: 0, glow: 1, surge: null }, dark = { ...CLEAR, weather: { ...CLEAR.weather, sea }, tod: { night: 1 } };
+  for (const [map, steps] of [['cmd_fild04', 3], ['alberta', 0]]) {
+    let at = [120.5, 96.5]; const g = game(map, { me: () => at }), U = () => g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2], trod = () => Array.from({ length: 8 }, (_, i) => [...U().slice(AT.uTrod + i * 4, AT.uTrod + i * 4 + 4)]).filter(v => v[3] > 0); g.enter(); await ready(g);
+    at = [122.5, 96.5]; g.frame(33); assert.deepEqual(trod(), [], '沒有事件'); g.set.env = dark; for (let i = 0; i < 500; i++) g.frame(33); assert.deepEqual(trod(), [], '站著不動'); const clear = U()[AT.uGlow + 3];
+    for (let i = 0; i < 27; i++) { at = [122.5 + i * 0.17, 96.5]; g.frame(33); } assert.equal(trod().length, steps, map); if (steps) { near(trod()[1][0] - trod()[0][0], 1.2, 0.2, '隔幾格'); assert.ok(trod()[1][2] > trod()[0][2], '各記各的時刻'); } at = [60, 60]; g.frame(33); assert.equal(trod().length, steps, '瞬移');
+    setSkyLook({ ...DEFAULT_LOOK, cover: 1, night: 1 }); try { for (let i = 0; i < 700; i++) g.frame(33); near(U()[AT.uGlow + 3] / clear, 1.3, 0.02, '月光弱'); } finally { setSkyLook({ ...DEFAULT_LOOK }); } g.sea.leave();
+  }
+});
+const ROGUE = { id: 'e:r', at: 5000 + 40e3 - SURGE.crest, rogue: true, shore: { o: [140, 80], land: [-1, 0], along: [0, -1], half: 8, free: true, dir: 2, main: 18 }, reach: 11, tall: 1.3, slant: -12, near: 5, push: 5, mid: 8, shove: 4 }; // 40 秒後浪頂到牆
+test('氣象事件「颱風天大浪」：網址什麼都沒寫也會起第二批的大浪；瘋狗浪照排程那一刻撞上、只來一道、從更遠來、前面的波谷更深；事件走了不再來', async () => {
+  const g = game('alberta', { packs: PIER, floor: 4.6 - 8.6, me: () => [138.5, 80.5], quiet: () => ({}) }), sea = surge => ({ ...STORM, weather: { ...STORM.weather, sea: { ms: 5000, swell: 1, glow: 0, surge } } }); g.enter(); await ready(g); assert.equal(g.urls.length, 3); g.set.env = sea(null); for (let i = 0; i < 400; i++) g.frame(1000); await until(() => g.frame().gale === 2); for (let i = 0; i < 100; i++) g.frame(33); let d = g.sea.diagnostics(); assert.ok(d.S > 0.95, `${d.S}`); assert.deepEqual([g.urls.length, d.gale], [4, 2]);
+  g.set.env = sea({ ...ROGUE, shore: null }); const seen = [], hits = new Set(); let deep = 0; for (let i = 0; i < 1800; i++) { d = g.frame(33); if (i * 0.033 > 14 && d.fury.hero) { seen.push(i * 0.033); hits.add(d.fury.hero.hit); deep = Math.max(deep, g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2][AT.uHero2 + 3]); } }
+  assert.equal(hits.size, 1, `${[...hits]}`); near(seen[0], 40 - ROAR.lead, 0.2, '提早幾秒隆起'); near(seen.at(-1), 40 + HERO.last, 0.2, '撞完就收'); assert.equal(deep, 1); g.set.env = CLEAR; for (let i = 0; i < 1200; i++) { d = g.frame(33); assert.ok(!d.fury?.hero || !hits.has(d.fury.hero.hit)); } g.sea.leave(); assert.equal(g.kinds(), '');
+});
+test('大浪漫上岸：水在岸上那幾秒才多畫；站在水裡的人先畫一次不寫深度、水蓋上去、再畫全部的人；水珠最後；外面問得到那一點多深、誰被水碰到；背對著海也演；平常的圖一支都不多編；離圖全部放掉', async () => {
+  const wet = [], who = (name, x, y) => ({ name, objecttype: 0, position: [x, y, -4], culled: false }), near1 = who('近', 137, 80), far = who('遠', 100, 80), g = game('alberta', { packs: PIER, floor: 4.6 - 8.6, people: [near1, far], me: () => [134.5, 80.5], quiet: () => ({}), wet: (e, k) => wet.push([e.name, k]) }), isFlood = o => o.text.includes('uS[4]'), isDrip = o => o.text.includes('uniform vec4 uD['), at = c => g.calls.indexOf(c), draws = f => g.draws().filter(c => f(c.at(-1)));
+  const sea = (surge, ms = 5000) => ({ ...STORM, weather: { ...STORM.weather, sea: { ms, swell: 1, glow: 0, surge } } }); g.enter(); await ready(g); assert.ok(![...g.live.keys()].some(o => o.text && (isFlood(o) || isDrip(o))), '還沒起大浪：沒編'); g.set.env = sea(null); for (let i = 0; i < 400; i++) g.frame(1000); await until(() => g.frame().gale === 2); await until(() => !g.sea.busy()); for (let i = 0; i < 60; i++) g.frame(33);
+  g.set.env = sea(ROGUE); const row = []; let d; for (let i = 0; i < 1700; i++) { d = g.frame(33); const t = (i + 1) * 0.033 - 40 + SURGE.crest / 1000, water = draws(isFlood), drops = draws(isDrip); assert.equal(g.calls.some(c => /^(getParameter|isEnabled|getUniformLocation|compile|link|createProgram)/.test(c[0])), false, '每格不編、不問'); if (t < -0.05 || t > FLOOD.last + 0.05) assert.equal(water.length + drops.length, 0, `${t}`);
+    if (water.length) { row.push(t); assert.equal(water.length, 1); assert.deepEqual(water[0].slice(1, 4), ['TRIANGLES', 0, FLOOD_POINTS]); assert.equal(g.calls.slice(0, at(water[0])).findLast(c => c[0] === 'depthMask')[1], true, '水寫深度：蓋得住腳'); const surface = g.calls.findIndex((c, k) => k > at(g.calls.find(v => v[0] === '-- people')) && c[0] === 'drawElements'); assert.ok(at(water[0]) > surface, '海面之後'); for (const c of g.calls) if (c[0] === 'uniform4fv') assert.ok(c[2].every(Number.isFinite), c[1].n); }
+    if (drops.length) { assert.equal(drops[0][3] % DRIP_POINTS, 0); assert.ok(!water.length || at(drops[0]) > at(water[0])); } if (t > 0.8 && t < 0.83) { assert.ok(g.sea.deep(137.5, 80.5) > 0.4); assert.equal(g.sea.deep(100.5, 80.5), 0); assert.deepEqual(g.log.filter(v => v.startsWith('people ')), ['people 近', 'people 近遠'], '泡在水裡的先畫一次'); } if (t > 8.5) assert.deepEqual(g.log.filter(v => v.startsWith('people ')), ['people 近遠']); }
+  near(row[0], 0, 0.08, '浪頂到牆之前一點點，水漫過來'); near(row.at(-1), FLOOD.last, 0.08); assert.deepEqual(wet, [['近', 0.8]], '只告訴一次、遠的沒碰到'); assert.equal(d.fury.flood, null);
+  g.set.view = UP; g.set.env = sea({ ...ROGUE, id: 'e:2' }, 5000 + 39e3); let back = 0; for (let i = 0; i < 60; i++) { g.frame(33); back += draws(isFlood).length; } assert.equal(back, 0, '往天上看：岸邊那段也不在畫面裡'); g.sea.fx('drip', near1, [0, 0], 1); g.sea.leave(); assert.equal(g.kinds(), ''); assert.equal(g.sea.deep(137, 80), 0); g.sea.fx('drip', near1, [0, 0], 1);
 });
 // 放最後：createSky 之後，整個模組都有天空可以映
 test('俯視的光照現在的天氣：天空沒入鏡時，手上那張照片是上次沉浸留下的（雨天沉浸完放晴，海不能還是陰的）；沉浸時跟著畫面上的天空', async () => {

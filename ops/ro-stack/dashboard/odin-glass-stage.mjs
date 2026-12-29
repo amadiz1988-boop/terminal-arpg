@@ -24,6 +24,6 @@ export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount =
   const made = installGlass({ gl, PostProcess, Damage, lean: () => lean, plan: () => plan, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, air: () => amount('glassAir'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
     map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, sunSeen: photoSun, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
-  if (seaChoice() === 'new') wearWash({ gl, glass: made, PostProcess, covered }); // 海面第二批：大浪打上玻璃
+  if (seaChoice() !== 'old') wearWash({ gl, glass: made, PostProcess, covered }); // 大浪打上玻璃：海開著就掛著，沒有大浪時每格只問一句
   return wearCrack({ gl, glass: made, on: () => Boolean(enabled()) && Number(strength()) > 0 && !GraphicsSettings.performanceMode }); // 大招「指滅」把玻璃邊緣震裂（glass.crack）：沒有人叫就什麼都沒有
 }
