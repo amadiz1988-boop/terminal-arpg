@@ -4,7 +4,7 @@
 // 成本：閃的那 0.42 秒內 2 次繪圖（閃光一個方塊、閃電 1,000 多個頂點），其餘時間 0；不下載、不建貼圖。
 import { kit } from './odin-gfx-funnel.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2;
-export const BOLT = Object.freeze({ every: 9000, jitter: 3000, ms: 420, ground: 1 / 3, near: 32, far: 48, side: 40, high: 34, limbs: 5, main: 40, limb: 14 }); // side：偏離現場方向最多幾度
+export const BOLT = Object.freeze({ every: 9000, jitter: 3000, ms: 420, ground: 1 / 3, near: 32, far: 48, side: 40, high: 54, limbs: 5, main: 40, limb: 14 }); // side：偏離現場方向最多幾度
 const hash = (id, n) => { let h = 2166136261 ^ n; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 // 亮度（閃了幾毫秒）：一下亮起、暗到一半、再亮、退掉
 export function boltGlow(ms) { const k = [[0, 0], [50, 1], [130, 0.5], [190, 0.9], [BOLT.ms, 0]]; if (!(ms >= 0 && ms < BOLT.ms)) return 0; for (let i = 1; i < k.length; i++) if (ms < k[i][0]) { const [a, u] = k[i - 1], [b, v] = k[i]; return u + (v - u) * (ms - a) / (b - a); } return 0; }
@@ -23,7 +23,7 @@ export const BOLT_VS = [
   'out vec2 vQ; out float vK;',
   'float hf(float n) { uint x = uint(int(n) + 4096) * 0x7feb352dU + uint(uS.x) * 0x9e3779b9U; x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return float(x >> 8) / 16777216.0 - 0.5; }',
   'float bend(float t, float k) { float s = 0.0, a = 1.0, n = 5.0; for (int o = 0; o < 4; o++) { float x = t * n, i = floor(x); s += a * mix(hf(k + i + float(o) * 131.0), hf(k + i + 1.0 + float(o) * 131.0), x - i); a *= 0.5; n *= 2.1; } return s; } // 折線：直的內插，轉角是尖的',
-  'vec3 trunk(float t) { float r = uAt.w * 0.2 * sqrt(t) * (1.0 - 0.55 * t); return vec3(uAt.x + bend(t, 11.0) * r * 1.6, uAt.z + uAt.w * (1.0 - t), uAt.y + bend(t, 577.0) * r * 1.6); }',
+  'vec3 trunk(float t) { float r = uAt.w * 0.13 * sqrt(t) * (1.0 - 0.55 * t); return vec3(uAt.x + bend(t, 11.0) * r * 1.6, uAt.z + uAt.w * (1.0 - t), uAt.y + bend(t, 577.0) * r * 1.6); }',
   'vec3 path(int limb, float t) {',
   '  if (limb == 0) return trunk(t);',
   '  float k = float(limb), from = 0.12 + 0.15 * k + 0.08 * hf(k + 900.0), a = 6.2832 * hf(k + 700.0) * 2.0, len = uAt.w * (0.26 + 0.22 * (hf(k + 800.0) + 0.5)) * (1.0 - 0.5 * from);',
@@ -36,7 +36,7 @@ export const BOLT_VS = [
   '  vec3 a = path(limb, i / n), b = path(limb, (i + 1.0) / n); vec4 va = uMV * vec4(a.x, -a.y, a.z, 1.0), vb = uMV * vec4(b.x, -b.y, b.z, 1.0);',
   '  if (va.z > -1.0 || vb.z > -1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vK = 0.0; return; }',
   '  vec2 d = normalize(vb.xy / -vb.z - va.xy / -va.z + vec2(1e-6, 0.0)); vec4 v = mix(va, vb, q.x); float w = -v.z * (limb == 0 ? 0.022 : 0.012); // 粗細照畫面算：多遠都看得到',
-  '  v.xy += vec2(-d.y, d.x) * q.y * w + d * (q.x * 2.0 - 1.0) * w * 0.08; vQ = vec2(q.x, q.y); vK = limb == 0 ? 1.0 : 0.55 * (1.0 - (i + q.x) / n); gl_Position = uP * v;',
+  '  v.xy += vec2(-d.y, d.x) * q.y * w + d * (q.x * 2.0 - 1.0) * w * 0.08; vQ = vec2(q.x, q.y); vK = limb == 0 ? smoothstep(0.02, 0.3, (i + q.x) / n) : 0.55 * (1.0 - (i + q.x) / n); gl_Position = uP * v;',
   '}',
 ].join(NL);
 export const BOLT_FS = [

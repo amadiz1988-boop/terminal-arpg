@@ -2,7 +2,7 @@
 // 樣子＝f(事件, 伺服器時間, 編號)：每個編號一趟趟重來「吸著在地上滑 → 離地繞圈、越升越高圈越大、翻滾 → 甩出去 → 落地彈一下」，任何時候進場都一樣；LOOP 秒整數趟，繞回來不跳。
 // 每格 2 次繪製：① 漏斗之前畫實心的（怪物＋大小物件，寫深度），漏斗接著畫，所以轉到後面真的被塵壁蓋住；② 漏斗之後一次畫完半透明的（殘影、外圍碎屑、地上往中心拉的塵線）。第 4 級只剩 ①。
 // 大件算一次大家用：形狀開事件時建好一份頂點，每格只送每件的位置和轉角（最多 24 件，CPU 算）；碎屑和塵線全在頂點著色器裡算。
-import { FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
+import { HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 // 每一級：mobs 怪物、big 大件（沒有怪物時；有怪物時最多 2 件）、mid 中層、fly 外圍碎屑、ray 地上塵線
 export const DEBRIS_TIERS = Object.freeze([
@@ -221,7 +221,7 @@ export const DUST_VS = [
 export const DUST_FS = [
   HEAD, 'in vec2 vQ; in vec4 vC; in float vD; flat in int vP; out vec4 o; uniform vec3 uSun; uniform vec3 uSky; uniform vec4 uFog; uniform vec2 uFr;',
   'void main() {',
-  '  float a = vC.a * (vP == 3 ? smoothstep(1.0, 0.1, dot(vQ, vQ)) : vP == 1 ? smoothstep(1.0, 0.75, abs(vQ.x) + 0.3 * abs(vQ.y)) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
+  '  float a = vC.a * (vP == 3 ? (1.0 - smoothstep(0.1, 1.0, dot(vQ, vQ))) : vP == 1 ? (1.0 - smoothstep(0.75, 1.0, abs(vQ.x) + 0.3 * abs(vQ.y))) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
   '  o = vec4(mix(vC.rgb * (uSky + uSun * 0.5), uFog.rgb, uFog.a * smoothstep(uFr.x, uFr.y, vD)) * a, a);',
   '}',
 ].join(NL);

@@ -86,7 +86,7 @@ export function tuned(env, e, ms, at = null) {
   if (e.kind === 'tornado') { // 形成時母雲下著雨，漏斗下來就停、地還濕著；散掉之後雲破，金色斜陽照著濕路面兩分鐘（同一張表第 5 項）
     const { warn, peak, clear } = e.phases, gold = ease((ms - clear + 4 * MIN) / MIN) * ease((clear - 45e3 - ms) / MIN), green = GREEN.map(c => mix(1, c, (storm?.dark ?? 0) * (1 - gold))), wet = 0.7 * ease((ms - warn) / (2 * MIN)) * ease((clear - ms) / 60e3);
     weather.rain = Math.max(weather.rain, 0.4 * ease((ms - warn) / MIN) * ease((peak - ms) / (2 * MIN))); weather.wet = Math.max(weather.wet, wet); weather.puddle = Math.max(weather.puddle, wet);
-    out.tod = { ...tod, sky: by(tod.sky, green), sun: by(tod.sun, green) };
+    out.tod = { ...tod, sky: by(tod.sky, green), sun: by(tod.sun, green) }; out.wash = green;
     if (gold > 0) { weather.sunDim = mix(weather.sunDim, 1, gold); weather.cloud = mix(weather.cloud, 0.45, gold); out.tod = { ...out.tod, sun: by(out.tod.sun, GOLD.map(c => mix(1, c, gold))), sky: by(out.tod.sky, GOLD.map(c => mix(1, c, gold * 0.4))) }; }
   }
   if (e.kind === 'thunder') out.ownThunder = true; // 平常那種打雷（照原廠）先停，換遠處劈到地的那種
@@ -99,7 +99,7 @@ export function tuned(env, e, ms, at = null) {
 export const MOB_SHEET = Object.freeze({ url: '/ro/client/weather/mobs.ede2f133f4027b29.webp', size: Object.freeze([256, 128]), maps: Object.freeze({
   prt_fild08: [[2, 2, 60, 58, 1.2], [64, 2, 60, 56, 1.1], [126, 2, 60, 48, 0.9], [188, 2, 47, 60, 1.1]], pay_fild08: [[2, 64, 53, 60, 1.6], [57, 64, 24, 60, 1.5], [83, 64, 60, 57, 1.5], [145, 64, 60, 48, 1.1]] }) });
 export const mobList = (map, { size: [W, H], maps } = MOB_SHEET) => (maps[map] ?? []).map(([x, y, w, h, high]) => ({ w: high * w / h, h: high, frames: [[x / W, y / H, (x + w) / W, (y + h) / H]] }));
-export const themeOf = e => (e.kind === 'waterspout' ? 'sea' : /^moc/.test(e.map) ? 'desert' : /^xmas/.test(e.map) ? 'snow' : /_fild/.test(e.map) ? 'meadow' : 'town');
+export const themeOf = e => (e.kind === 'waterspout' ? 'sea' : e.map.startsWith('moc') ? 'desert' : e.map.startsWith('xmas') ? 'snow' : /_fild/.test(e.map) ? 'meadow' : 'town');
 // 直立圓柱（腳底 pos、高 height、半徑 r）有沒有進畫面：六個角都在同一面外就不畫
 export function columnSeen(view, proj, [x, z], ground, height, r) {
   const out = [0, 0, 0, 0, 0]; let n = 0;

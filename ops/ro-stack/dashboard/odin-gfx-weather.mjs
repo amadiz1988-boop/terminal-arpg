@@ -97,7 +97,7 @@ export const FLAKE_VS = [
   '  if (edge <= 0.0 || (wet && leaf)) { hide(); return; }',
   '  float y = (wet ? uC.w + 0.05 : g + 0.03) + (loose ? abs(sin(uL.z * 2.4 + r0 * 6.2832)) * 0.45 * uGo : 0.0);',
   '  gl_Position = uP * uMV * vec4(xz.x, -y, xz.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;',
-  '  vQ = q; vSoft = r2; vUV = vec2(0.0); vKind = loose ? 2 : leaf ? 6 : 5; vCol = r1 < 0.4 ? vec3(0.84, 0.3, 0.12) : r1 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22);',
+  '  vQ = q; vSoft = r2; vUV = vec2(0.0); vKind = loose ? 7 : leaf ? 6 : 5; vCol = r1 < 0.4 ? vec3(0.84, 0.3, 0.12) : r1 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22);',
   '  vA = loose ? edge * uL.w : edge * uL.w * (wet ? 0.95 : 0.12 + 0.5 * r0 * r0);',
   '}',
   'void main() {',
@@ -137,28 +137,33 @@ export const FLAKE_VS = [
   '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, k == 2 ? 1.0 : k == 1 ? 0.62 : 1.0)) * size;',
   '  if (gale) { vec2 d = (uMV * vec4(wind.x, v, wind.y, 0.0)).xy; float n = length(d); d = n > 0.001 ? d / n : vec2(1.0, 0.0); qr = d * q.x * (size * 2.0 + 0.045 * n) + vec2(-d.y, d.x) * q.y * size; } // 短短一劃，順著飛的方向；正對鏡頭飛來的就短',
   '  if (onGround > 0.5) { gl_Position = uP * uMV * vec4(w.x + qr.x, -(w.y + 0.02), w.z + qr.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; } // 平躺在地面（往鏡頭推一點深度，同 SHADOW_VS）',
-  '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); }',
+  '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); if (art && (k == 1 || k == 2)) a *= smoothstep(2.0, 5.0, -vc.z); } // 事件的花葉：貼到鏡頭前的淡掉，不擋臉',
   '  float shade = k == 1 || k == 2 ? (cos(spin) > 0.0 || onGround > 0.5 ? 1.0 : 0.78) : 1.0; // 翻到背面暗一點',
   '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 1 ? mix(vec3(1.0, 0.7, 0.8), vec3(0.94, 0.44, 0.6), r4) * shade',
   '    : k == 2 ? (r4 < 0.4 ? vec3(0.84, 0.3, 0.12) : r4 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22)) * shade : vec3(1.0);',
-  '  vQ = q; vKind = k; vA = a * op; vSoft = soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5);',
+  '  vQ = q; vKind = art && k == 2 ? 7 : k; vA = a * op; vSoft = art && k == 2 ? r3 : soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5);',
   '}',
 ].join(NL);
 export const FLAKE_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; out vec4 o;',
   'uniform vec3 uTint; uniform vec4 uMist; uniform sampler2D uNoise; // uTint 時段色；uMist＝霧團顏色＋濃度',
+  '// 事件的落葉：一半是尖角楓葉、一半是兩頭尖的橢圓葉，都有葉脈和葉柄。回（形狀, 葉脈）',
+  'vec2 leafAt(vec2 z, float pick) { float stem = (1.0 - smoothstep(0.02, 0.06, abs(z.x))) * step(-1.0, z.y) * step(z.y, -0.3), vein = exp(-abs(z.x) * 22.0);',
+  '  if (pick > 0.5) { float w = 0.4 * (1.0 - z.y * z.y); return vec2(max(1.0 - smoothstep(w - 0.06, w, abs(z.x)), stem) * step(abs(z.y), 1.0), vein); }',
+  '  float r = length(z), t = abs(fract(atan(z.x, z.y) * 0.7957747 + 0.5) - 0.5) * 2.0, lobe = 0.4 + 0.58 * pow(1.0 - t, 1.6) + 0.05 * sin(atan(z.x, z.y) * 15.0); return vec2(max(1.0 - smoothstep(lobe - 0.08, lobe, r), stem), exp(-t * r * 16.0)); }',
   'void main() {',
   '  float a; vec3 col = vCol;',
   '  if (vKind == 0) { float d = length(vQ); a = vA * mix(1.0 - smoothstep(0.62, 0.92, d), exp(-3.2 * d * d) * (1.0 - smoothstep(0.75, 1.0, d)), vSoft); } // 遠的清楚實心、近的高斯糊',
   '  else if (vKind == 1) { float w = 0.36 * (0.55 + 0.45 * (vQ.y * 0.5 + 0.5)), e = vQ.x * vQ.x / w + vQ.y * vQ.y, n = length(vQ - vec2(0.0, 1.0)); a = vA * (1.0 - smoothstep(0.86, 1.0, e)) * smoothstep(0.24, 0.36, n);',
   '    col = mix(vec3(1.0, 0.93, 0.95), col, 0.35 + 0.65 * (vQ.y * 0.5 + 0.5)) * (1.0 - 0.22 * smoothstep(0.55, 0.95, e)) * (1.0 - 0.16 * exp(-abs(vQ.x) * 30.0) * step(vQ.y, 0.55)); } // 花瓣：根部窄、尖端缺口、根部偏白、邊緣深一點、中線',
   '  else if (vKind == 2) { float r = length(vQ), th = atan(vQ.y, vQ.x), lobe = 0.38 + 0.6 * pow(abs(cos(2.5 * (th - 1.5708))), 2.5) + 0.06 * abs(sin(10.0 * th)); a = vA * (1.0 - smoothstep(lobe - 0.07, lobe, r)); col *= 1.0 - 0.3 * exp(-abs(vQ.x) * 28.0) * step(0.0, -vQ.y + 0.6); } // 楓葉：五裂＋葉脈',
+  '  else if (vKind == 7) { vec2 l = leafAt(vQ, fract(vCol.g * 7.0 + vSoft * 5.3 + vCol.r * 3.0)); a = vA * l.x; col *= 1.0 - 0.3 * l.y; }',
   '  else if (vKind >= 5) { // 一塊鋪地：5×5 格，每格最多一片，鋪幾成就留幾成',
   '    vec2 g = vQ * 2.5 + 2.5, c = floor(g), z = fract(g) * 2.0 - 1.0; float s = fract(sin(dot(c, vec2(12.9898, 78.233)) + vSoft * 91.7) * 43758.5453), s2 = fract(s * 57.31), s3 = fract(s * 911.7);',
   '    if (s > vA || length(c - 2.0) > 2.6) discard; z = mat2(cos(s2 * 6.2832), sin(s2 * 6.2832), -sin(s2 * 6.2832), cos(s2 * 6.2832)) * (z - vec2(s2 - 0.5, s3 - 0.5) * 0.4);',
-  '    if (vKind == 5) { float e = z.x * z.x / 0.2 + z.y * z.y / 0.5; a = 0.95 * (1.0 - smoothstep(0.8, 1.0, e)); col = mix(vec3(1.0, 0.9, 0.93), vec3(0.97, 0.6, 0.73), s3); }',
-  '    else { float r = length(z), th = atan(z.y, z.x), lobe = 0.4 + 0.5 * pow(abs(cos(2.5 * th)), 2.5); a = 0.95 * (1.0 - smoothstep(lobe - 0.1, lobe, r)); col = mix(vec3(0.62, 0.26, 0.1), vec3(0.86, 0.6, 0.2), s3); } }',
+  '    if (vKind == 5) { z /= 0.74; float e = z.x * z.x / (0.38 * (0.55 + 0.45 * (z.y * 0.5 + 0.5))) + z.y * z.y; a = 0.95 * (1.0 - smoothstep(0.8, 1.0, e)) * smoothstep(0.24, 0.36, length(z - vec2(0.0, 1.0))); col = mix(vec3(1.0, 0.9, 0.93), vec3(0.97, 0.6, 0.73), s3); }',
+  '    else { vec2 l = leafAt(z / 0.9, fract(s3 * 37.0)); a = 0.95 * l.x; col = mix(vec3(0.62, 0.26, 0.1), vec3(0.86, 0.6, 0.2), s3) * (1.0 - 0.3 * l.y); } }',
   '  else { float n = texture(uNoise, vUV).r; a = vA * uMist.a * (1.0 - smoothstep(0.15, 1.0, length(vQ))) * smoothstep(0.25, 0.75, n); col = uMist.rgb; }',
   '  if (a <= 0.003) discard;',
   '  o = vec4(col * uTint * a, a);',
@@ -361,5 +366,5 @@ export function skyLookOf(env, sun, place = null) {
   zenith = mix3(zenith, gray, cover * 0.85); horizon = mix3(horizon, gray.map(c => c * 1.12), cover * 0.85);
   if (env.weather.smog > 0) { const s = [0.47, 0.43, 0.39].map(c => c * (1 - 0.7 * night)); zenith = mix3(zenith, s, 0.85 * env.weather.smog); horizon = mix3(horizon, s, 0.9 * env.weather.smog); } // 原廠 cloud3 灰褐
   const r = x => Math.round(x * 1000) / 1000; // cloud：雲的亮度，夜裡與黃昏變暗（黃昏不再純白，天邊橘光由 uGlow 染）
-  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null };
+  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null, ...env.wash && { wash: env.wash } };
 }

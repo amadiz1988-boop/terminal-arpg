@@ -96,7 +96,7 @@ void test('直式：到時間才播、那一句對應的主播、字跟著聲音
   await stage(TALL, n.at, async ({ page, bar, until, asked, shot }) => {
     const first = await until(b => b?.playing && b.t > 0.3, '開始念'); assert.equal(first.tag, '大型警報'); assert.equal(first.grade, 'red'); assert.equal(first.said + first.rest, whole); assert.deepEqual(asked.filter(p => p.endsWith('.wav')).map(p => `/weather-voice/${p}`).slice(0, 1), [pathOf(n)]); assert.deepEqual(await covered(page), []);
     for (let i = 0; i < 5; i++) { const b = await bar(); if (!b.playing) break; const gap = Math.floor(b.t / PER) + 1 - [...b.said].length; assert.ok(gap >= -1 && gap <= 6, `聲音到第 ${Math.floor(b.t / PER) + 1} 字，畫面到第 ${[...b.said].length} 字`); await page.waitForTimeout(150); }
-    await shot('portrait-hunt.png'); await until(b => [...b.said].length > voiced, '接著念收尾語、跑時間那段'); await page.click('.wn-line'); assert.equal(await page.textContent('.wn-track'), whole); assert.match(await page.textContent('.wn-where'), /・.+約 \d+ 分/); await shot('portrait-open.png'); await page.click('.wn-shut');
+    await shot('portrait-hunt.png'); await until(b => [...b.said].length > voiced, '接著念收尾語、跑時間那段'); await page.click('.wn-line'); assert.equal(await page.textContent('.wn-track'), whole); assert.match(await page.textContent('.wn-where'), /・.+約\d+分/); await shot('portrait-open.png'); await page.click('.wn-shut');
     await until(b => b === null, '播完收掉', 20000); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('weather-news-on')), false);
   });
 });

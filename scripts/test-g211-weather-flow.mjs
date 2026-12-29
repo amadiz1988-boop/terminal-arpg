@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { eventsAt } from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
+import { VIEW_SPOTS } from '../ops/ro-stack/view-spots.mjs';
 import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
 import { PUSH_A, openPage } from './lib/top-bar-browser-checks.mjs';
 
@@ -13,12 +14,14 @@ const SHOTS = process.env.WEATHER_SHOTS, ASSETS = process.env.WEATHER_PUBLIC, MI
 const info = JSON.parse(readFileSync(new URL('../public/ro/data/map-info.json', import.meta.url), 'utf8')), HOME = 'pay_fild01', field = m => /_fild\d/.test(m);
 const summaries = Object.fromEntries([...new Set(info.worldMap.regions.flatMap(r => r.mapIds))].filter(id => info.maps[id]).map(id => [id, info.maps[id]])), townIds = new Set(info.worldMap.regions.filter(r => r.labelKind === 'town').flatMap(r => r.mapIds)); for (const t of ['prontera', 'geffen', 'izlude']) townIds.add(t);
 const towns = [...townIds].filter(id => summaries[id]).map(map => ({ map, name: summaries[map].name, kind: 'town', buttonState: 'AVAILABLE', townTeleportAvailable: true })), maps = Object.values(summaries).filter(m => !townIds.has(m.id)).map(m => ({ map: m.id, name: m.name, farmSelectionAvailable: true, buttonState: 'AVAILABLE', minLevel: 1, cost: 0, cooldownSeconds: 0 }));
-const DATA = { maps, towns, cooldownSeconds: 60, player: { currentMap: HOME, phase: 'AUTO_FARM', savedTown: { map: 'prontera', name: '普隆德拉' }, savedTownSetupRequired: false }, worldMap: { ...info.worldMap, maps: summaries }, destinationList: { towns, wild: maps, caves: [] } };
+const viewSpots = Object.keys(VIEW_SPOTS).map(map => ({ map, name: summaries[map].name, kind: 'view', buttonState: 'AVAILABLE', townTeleportAvailable: true, cost: 0 }));
+const DATA = { maps, towns, viewSpots, cooldownSeconds: 60, player: { currentMap: HOME, phase: 'AUTO_FARM', savedTown: { map: 'prontera', name: '普隆德拉' }, savedTownSetupRequired: false }, worldMap: { ...info.worldMap, maps: summaries }, destinationList: { towns, wild: maps, caves: [] } };
 // 同一刻有城鎮也有野外、都在進行中（大地圖截圖用）；CITY、WILD＝那一刻的兩件事
-let AT = 0, CITY, WILD; for (let t = Date.UTC(2026, 11, 29); !AT; t += 5 * MIN) { const live = eventsAt(t, 0).current.filter(e => t > e.phases.peak && t < e.phases.fade - 3 * MIN); CITY = live.find(e => townIds.has(e.map)); WILD = live.find(e => field(e.map)); if (CITY && WILD) AT = t; }
+let AT = 0, CITY, WILD; for (let t = Date.UTC(2026, 11, 29); !AT; t += 5 * MIN) { const live = eventsAt(t, 0).current.filter(e => t > e.phases.peak && t < e.phases.fade - 3 * MIN); CITY = live.find(e => townIds.has(e.map)); WILD = live.find(e => field(e.map) && !VIEW_SPOTS[e.map]); if (CITY && WILD) AT = t; }
+let SEEN_AT = 0, SEEN; for (let t = Date.UTC(2026, 11, 29); !SEEN; t += 5 * MIN) { SEEN = eventsAt(t, 0).current.find(e => VIEW_SPOTS[e.map] && t > e.phases.peak && t < e.phases.fade - 3 * MIN); SEEN_AT = t; } // 有觀賞區的野外
 
 let fixture; before(async () => { fixture = await createDashboardFixture(); if (SHOTS) mkdirSync(SHOTS, { recursive: true }); }); after(async () => { await fixture?.close(); });
-async function game(script, { query = '?weatherart=1', capabilities = { weather: { on: true } }, hunting = true, refuse = null } = {}) {
+async function game(script, { query = '?weatherart=1', capabilities = { weather: { on: true } }, hunting = true, refuse = null, at = AT } = {}) {
   const browser = { newPage: o => fixture.browser.newPage({ ...o, serviceWorkers: 'block', ...(SHOTS && { deviceScaleFactor: 2 }) }) }, // 素材快取（asset-sw.js）接管後，下面的假素材就攔不到
      page = await openPage(browser, fixture.server, TALL), all = [];
   if (ASSETS) await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname, f = [join(ASSETS, p), join(import.meta.dirname, '../public', p)].find(existsSync); return f ? route.fulfill({ path: f }) : route.fulfill({ status: 404, body: '' }); });
@@ -34,7 +37,7 @@ async function game(script, { query = '?weatherart=1', capabilities = { weather:
         const body = JSON.parse(options?.body ?? '{}'); window.sent.push([url, body]); return refuse ? reply({ error: refuse, code: refuse, admission: 'refused' }, 409) : reply({ reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: body.mapId, command: { commandId: body.commandId, charId: 7, status: 'QUEUED' } });
       };
       { const say = worldMapRefusalText; worldMapRefusalText = e => { window.why = String(e?.stack ?? e); return say(e); }; } gameEntryBootstrap = { character: { accountId: 7, charId: 7 } }; /* 進場資料：沒有它，送出紀錄存不下來、不會送 */ connectionLock = null; document.getElementById('connectionLock')?.remove(); /* 沒有真的推送連線：斷線鎖會擋下送出 */ push(home, hunting ? 'AUTO_FARM' : 'IDLE'); chatCapabilities = capabilities; applyWeather();
-    }, [PUSH_A, DATA, AT, HOME, hunting, query, capabilities, refuse]);
+    }, [PUSH_A, DATA, at, HOME, hunting, query, capabilities, refuse]);
     await script({ page, all, shot: name => (SHOTS ? page.screenshot({ path: join(SHOTS, name) }) : null) }); assert.deepEqual(page.errors, [], '頁面沒有錯');
   } finally { await page.close(); }
 }
@@ -64,10 +67,17 @@ void test('掛機中：大地圖小頭像 → 點了才出文字 → 先問一�
     await page.evaluate(m => push(m, 'AUTO_FARM'), HOME); await page.waitForFunction(() => !document.querySelector('.weather-back')); assert.equal(await page.evaluate(() => localStorage.getItem('g8l-weather-home')), null);
   });
 });
-void test('沒在掛機：不說暫停、到了沒有回去的鈕；野外還沒有觀賞區＝只有字、沒有按鈕；伺服器說結束了要看得懂', async () => {
+void test('沒在掛機：不說暫停、到了沒有回去的鈕；沒有觀賞區的野外＝只有字、沒有按鈕；伺服器說結束了要看得懂', async () => {
   await game(async ({ page }) => { await bridge(page); await tapPin(page, CITY); await page.click('.weather-card button:first-child'); await page.waitForSelector('#worldMapConfirm:not(.hidden)'); assert.match(await page.textContent('#worldMapConfirmTitle'), /^飛到/); await page.click('#worldMapConfirmSubmit'); await sent(page, 1); await page.evaluate(m => push(m, 'IDLE'), CITY.map); await page.waitForTimeout(500); assert.equal(await page.locator('.weather-back').count(), 0); }, { hunting: false });
   await game(async ({ page, shot }) => { await bridge(page); await tapPin(page, WILD); assert.match(await page.textContent('.weather-card'), new RegExp(WILD.name)); assert.deepEqual(await page.locator('.weather-card button').allTextContents(), ['關閉']); await shot('map-3-野外只有字.png'); });
   await game(async ({ page }) => { await bridge(page); await tapPin(page, CITY); await page.click('.weather-card button:first-child'); await page.click('#worldMapConfirmSubmit'); await page.waitForFunction(() => /已經結束/.test(document.querySelector('#worldMapNotice').textContent)); assert.equal(await page.locator('.weather-back').count(), 0); }, { refuse: 'WEATHER_EVENT_OVER' });
+});
+void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進了觀賞區才算到、才有回去的鈕', async () => {
+  await game(async ({ page, shot }) => {
+    await bridge(page); await tapPin(page, SEEN); await page.click('.weather-card button:first-child'); await page.waitForSelector('#worldMapConfirm:not(.hidden)'); await shot('fly-5-野外先問.png'); await page.click('#worldMapConfirmSubmit'); await sent(page, 1);
+    const [url, body] = (await page.evaluate(() => window.sent))[0]; assert.deepEqual([url, body.mapId, body.weatherEvent], ['/api/world-map-teleport', SEEN.map, SEEN.id]);
+    await page.evaluate(m => { odinExploreField = { viewSpot: true }; push(m, 'IDLE'); }, SEEN.map); await page.waitForSelector('.weather-back'); await shot('fly-6-野外到了.png');
+  }, { at: SEEN_AT });
 });
 void test('開關缺一個：零個氣象請求、零節點，大地圖和以前一樣', async () => {
   for (const o of [{ query: '' }, { capabilities: {} }]) await game(async ({ page, all }) => {

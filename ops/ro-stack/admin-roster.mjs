@@ -1,4 +1,5 @@
 // G8L-211 dashboard.mjs 第三輪 S2：管理名冊、最近活動與角色標記的函式本體，逐字搬自 dashboard.mjs；外部相依從參數傳入。
+import { sceneOf } from './view-spots.mjs';
 import { mirrorLiveRow } from './dashboard-push-read-model.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { LIVE_STATUS_MAX_AGE_MS } from './persistent-agent/web-canary.mjs';
@@ -176,6 +177,7 @@ async function listAdminCharacters(limit = 200) {
       if (pushed) Object.assign(r, { 7: pushed.map ?? r[7], 11: pushed.resident ? '1' : '0', 12: pushed.hp, 13: pushed.maxHp,
         14: pushed.sp, 15: pushed.maxSp, 16: pushed.zeny, 17: pushed.x, 18: pushed.y, 22: pushed.runtimePhase,
         23: pushed.controlOwner ?? r[23], 24: pushed.ownershipState ?? r[24], 26: pushed.agentMode ?? r[26], 30: '0' });
+      r[7] = sceneOf(r[7]); // 觀賞區的內部代號換回原圖名
       const liveAge = r[30] && r[30] !== 'NULL' ? Number(r[30]) : null;
       const resident = r[11] === '1';
       const online = r[8] === '1';
