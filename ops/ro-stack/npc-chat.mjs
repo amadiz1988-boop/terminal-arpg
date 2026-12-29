@@ -108,6 +108,9 @@ export function fieldFacts(ms, place, beaten, town = false) {
   const sky = place && climateOf(place.map) !== 'indoor' ? `，${WEATHER(weatherAt(place.map, ms))}` : '';
   return [`${town ? `你現在出門在外，在${place?.name ? `「${place.name}」這座` : '別的'}城裡` : place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方${town ? '，冒險者沒問就不要提' : ''}。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
 }
+// 現場資訊（看風景、搭船搭飛空艇的居民，使用者 12/29）：手機開口時多帶 live { at 場合, leg 航段, state 他的狀態, nth 第幾次, said 剛說過的固定台詞編號 }，只收代號；變成句子的對照由 createNpcChat 的 live(代號, { npc, account, ms }) 給，沒接就沒有
+const CODE = /^[a-z][a-z0-9_-]{0,39}$/, LIVE = { at: v => CODE.test(v), leg: v => CODE.test(v), state: v => CODE.test(v), nth: v => [1, 2, 3].includes(v), said: v => typeof v === 'string' && /^[\w:-]{1,40}$/.test(v) };
+export function liveOf(v) { if (typeof v?.at !== 'string') return null; const L = Object.keys(LIVE).filter(k => v[k] !== undefined); return L.every(k => (k === 'nth' || typeof v[k] === 'string') && LIVE[k](v[k])) ? Object.fromEntries(L.map(k => [k, v[k]])) : null; }
 // 輪流出門（使用者 12/25）：在外面的人知道自己在旅行；留在樹下的人知道誰出門了。理由只從他自己的人設來
 export const tripFact = p => `你正在出門旅行，過一陣子就回去；問起為什麼出門，只從你自己${p.likes ? `喜歡的事（${p.likes}）` : '的個性'}講，不編新的來歷、任務或同伴`;
 export const goneFacts = (p, names) => { const L = names.filter(n => n && n !== p.name); return L.length ? [`現在出門旅行、不在世界樹的人：${L.join('、')}。只有被問到誰不在、或問到這幾位時才說：他出門了，過一陣子會回來；你不知道他去了哪裡`] : []; };
@@ -161,7 +164,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, ...(Object.values(u.voiceOut ?? {}).some(Boolean) && { voiceOut: { ...u.voiceOut, twd: money(u.voiceOut.twd), ...(u.voiceOut.savedTwd && { savedTwd: money(u.voiceOut.savedTwd) }), people: all.filter(p => p.voiceTwd > 0).length, maxTwd: money(Math.max(0, ...all.map(p => p.voiceTwd ?? 0))) } }), saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0), ...(u.saved?.again && { again: u.saved.again }) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], live = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), stand: join(dir, 'stand.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, standing = [], backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, unsaved = false, lost = '', running = 0, settling = Promise.resolve();
@@ -255,7 +258,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   const said = (chat, out, extra = {}) => ({ text: traditional(out.text), mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
-  function begin(account, npc, { where, beaten, by, cold } = {}) {
+  function begin(account, npc, { where, beaten, by, cold, live: scene } = {}) {
     const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
     const u = usage(), asked = config.tap === true && by === 'player', me = u.people[account.accountId], used = me ? me.chats - me.asks : 0;
     if ((!asked && used >= config.chatsPerDay) || (!spare(p) && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
@@ -264,6 +267,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = [...fieldFacts(now(), at, beaten === true, where === 'town'), tripFact(p)]; } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
     if (p.town) { chat.field = false; const at = place(account); chat.map = at?.map ?? p.town; chat.facts = [`在「${at?.name ?? p.city ?? TOWNS[p.town] ?? '這座城'}」城裡，${p.sex === '男' ? '你' : '妳'}${p.guest ? '現在待的地方' : '的家鄉'}，現在是${partOf(now())}，${WEATHER(weatherAt(chat.map, now()))}`]; } // RO 本地人：在自己的城裡，不是出門在外
     else if (!out) { const at = place(account); if (at?.map && at.map !== 'g8l_hub') { chat.field = true; chat.map = at.map; chat.facts = fieldFacts(now(), at, false, true); } } // 居民在普隆德拉打招呼：手機沒帶 where，照伺服器查到的地方
+    const codes = liveOf(scene); if (codes) try { const L = (live(codes, { npc: p, account, ms: now() }) ?? []).filter(s => typeof s === 'string' && s.length > 0 && s.length <= 80).slice(0, 5); if (L.length) chat.facts = [...(chat.facts ?? nowFacts(now())), ...L]; } catch (error) { warn('NPC live facts failed', error?.message); }
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
     chats.set(account.accountId, chat);
     return { chat, reply: async () => { const out = await speak(account, p, chat, '', false); chat.turns.push({ npc: true, text: out.text }); return said(chat, out); } };
