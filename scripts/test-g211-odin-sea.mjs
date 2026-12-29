@@ -43,8 +43,8 @@ test('海況跟著風連續變：風每變一點，海面每一點只變一點�
 test('單獨一道長浪：高＝0 和沒有一模一樣；浪頂高度、寬度照給的數字；著色器同一條式子，斜度就是高度的變化', () => {
   const a = createWaves(came), pts = [[230, 200], [250, 90], [12, 270], [-400, 33]]; at(a, 0.4, 100); const was = pts.map(p => heightAt(a, ...p));
   a.long = longWave([1, 0], 30, 200, 0); assert.deepEqual(pts.map(p => heightAt(a, ...p)), was);
-  at(a, 0, 0); a.long = longWave([1, 0], 30, 200, 4); const bend = z => 4 * Math.sin(z * 0.031 + 1.3); near(heightAt(a, 200 - bend(0), 0), 4, 1e-9); { const x = 230 - bend(0); near(heightAt(a, x, 0), 4 / Math.E, 1e-9); } assert.ok(heightAt(a, 300, 0) < 1e-3);
-  const code = seaCode({ gale: true }).join('\n'), row = code.split('\n').find(l => l.includes('if (uLong.w > 0.0)')); assert.match(row, /exp\(-f \* f\)/); assert.match(row, /-2\.0 \* f \* uLong\.xy/); assert.equal(AT.uLong / 4, COUNT - 1);
+  at(a, 0, 0); a.long = longWave([1, 0], 30, 200, 4); const bend = z => 4 * Math.sin(z * 0.031 + 1.3); { const top = heightAt(a, 200 - bend(0), 0); assert.ok(top > 4 * 0.75 && top <= 4, `浪頂 ${top}`); near(heightAt(a, 230 - bend(0), 0), top / Math.cosh(1) ** 2, 0.03); } assert.ok(heightAt(a, 400, 0) < 1e-4); { const row = Array.from({ length: 60 }, (_, i) => heightAt(a, 200 - bend(i * 10), i * 10)); assert.ok(Math.max(...row) - Math.min(...row) > 0.4, '沿著浪頂有高有低，不是一把尺'); }
+  const code = seaCode({ gale: true }).join('\n'), row = code.split('\n').find(l => l.includes('if (uLong.w > 0.0)')); assert.match(row, /1\.0 \/ cosh\(f\)/); assert.match(row, /2\.0 \* tanh\(f\) \* k \* uLong\.xy/); assert.match(code, /hn = \(h - longH\) \* uOpenK\.z/, '整道長浪不算浪尖，顏色和旁邊的海一樣'); assert.equal(AT.uLong / 4, COUNT - 1);
 });
 test('船：升降與左右搖有上限；綁著的那一側動得比外側少；登船板在碼頭上的那一頭不動；甲板有人就停住；慢慢搖不抖', () => {
   const waves = createWaves(came), h = (x, z) => heightAt(waves, x, z);
@@ -231,7 +231,7 @@ test('平衡器第 3、4 級：浪花慢慢變小、看不太出來的細節慢�
 });
 test('遠方的薄霧：平常由近到遠慢慢融進天邊的顏色；真的起霧時換成遊戲自己的霧，慢慢換過去；沒有霧的鏡頭（俯視）不蓋', async () => {
   const g = game(), air = () => { const u = g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2]; return [u[AT.uTk + 3], u[AT.uTk + 3] + 1 / u[AT.uTl + 3], u[AT.uSunD + 3]].map(v => Math.round(v)); }; g.fog.use = g.fog.exist = true; g.fog.near = 12; g.fog.far = 90; g.enter(); await ready(g); g.frame();
-  const [near, far, on] = air(); assert.ok(near >= 20 && far > 300 && far < 900 && on === 1, `${near} ${far} ${on}`); g.set.env = { ...CLEAR, weather: { ...CLEAR.weather, kind: 'fog', fog: 1 } }; let last = far; for (let i = 0; i < 400; i++) { g.frame(1000); const [, v] = air(); assert.ok(v <= last + 1); last = v; } assert.deepEqual(air(), [12, 90, 1]); g.fog.use = false; g.frame(); assert.equal(air()[2], 0);
+  const [near, far, on] = air(); assert.ok(near >= 20 && far > 300 && far < 900 && on === 1, `${near} ${far} ${on}`); g.sea.long(longWave([1, 0], 75, 0, 0)); g.frame(); const open = air(); assert.ok(open[0] === near && open[1] >= far, `${open}`); g.sea.long(null); g.frame(); assert.deepEqual(air(), [near, far, on], '不在外海：和沒有這個功能一樣'); g.set.env = { ...CLEAR, weather: { ...CLEAR.weather, kind: 'fog', fog: 1 } }; let last = far; for (let i = 0; i < 400; i++) { g.frame(1000); const [, v] = air(); assert.ok(v <= last + 1); last = v; } assert.deepEqual(air(), [12, 90, 1]); g.fog.use = false; g.frame(); assert.equal(air()[2], 0);
 });
 test('關眼＝全部放掉、不下載；再打開才載回來；沒開過的時候進圖什麼都不抓', async () => {
   const g = game(); g.set.mode = 'off'; g.state.sky = false; g.enter(); g.sea.ahead('alberta'); g.frame(); assert.equal(g.urls.length, 0); assert.equal(g.kinds(), ''); assert.equal(g.sea.busy(), false); assert.equal(g.sea.boat, null); assert.deepEqual(g.log, VENDOR);

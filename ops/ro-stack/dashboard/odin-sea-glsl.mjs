@@ -27,13 +27,13 @@ const SHARED = [
   'float seaHigh(vec2 p, float r, float gap) { float h = high(p, uM0, uI0, gap) * uAmp.x; if (r < 60.0) h += high(p, uM1, uI1, gap) * uAmp.y * (1.0 - r / 60.0); return h; }',
   '#if GALE',
   // 長浪：同 odin-sea-swell.mjs heightAt。xyz＝高、往東的斜度、往北的斜度；q 浪走到哪（浪頂＝0）、m 這一群浪多高（後四條）。三角形太寬就畫不出那條浪，先淡掉
-  'vec3 swell(vec2 p, float gap, out vec4 q, out vec4 m) {',
+  'float longH = 0.0;', 'vec3 swell(vec2 p, float gap, out vec4 q, out vec4 m) {',
   '  vec2 b = p + 4.0 * sin(p.yx * vec2(0.031, 0.027) + vec2(1.3, 0.4)); vec3 h = vec3(0.0); q = m = vec4(0.0);',
   '  for (int i = 0; i < 5; i++) {',
   '    vec4 W = U[SW0 + i], G = U[SW0 + 5 + i]; float f = dot(b, W.xy) - W.z, c = cos(f), g = 0.62 + 0.38 * cos(dot(b, G.xy) - G.z), x = f + LEAN * (1.0 - c), e = exp(SHARP * (cos(x) - 1.0)), a = W.w * g / (1.0 - BASE) * smoothstep(2.2, 4.0, 6.2832 / (length(W.xy) * gap));',
   '    h += a * vec3(e - BASE, -e * SHARP * sin(x) * (1.0 + LEAN * sin(f)) * W.xy); if (i > 0) { q[i - 1] = f; m[i - 1] = g; }',
   '  }',
-  '  if (uLong.w > 0.0) { float f = dot(b, uLong.xy) - uLong.z, a = uLong.w * exp(-f * f) * smoothstep(0.5, 1.2, 1.0 / (length(uLong.xy) * gap)); h += a * vec3(1.0, -2.0 * f * uLong.xy); }', // 單獨一道長浪（heightAt 的 long）
+  '  if (uLong.w > 0.0) { float l = length(uLong.xy), f = clamp(dot(b, uLong.xy) - uLong.z, -9.0, 9.0), c = 1.0 / cosh(f), a = uLong.w * c * c * smoothstep(0.5, 1.2, 1.0 / (l * gap)); vec2 e = vec2(-uLong.y, uLong.x) * (0.013 / l); float s = dot(b, e), k = 0.88 + 0.12 * sin(s); longH = a * k; h += vec3(longH, a * (0.12 * cos(s) * e - 2.0 * tanh(f) * k * uLong.xy)); }', // 單獨一道長浪（heightAt 的 long）；沿著浪頂也有高有低。longH：它自己多高
   '  return h;',
   '}',
   '#if HERO', ...HERO_GLSL, '#endif', // 打玩家那一道（第二批，odin-sea-crash.mjs heroHeight）：heroD＝離浪頂幾格、多大
@@ -70,7 +70,7 @@ const VERTEX = [
   '  float a = uGrid.z + aG.y * uGrid.w; vec2 p = uEye.xz + r * vec2(sin(a), cos(a)), u = (p - uRect.xy) * uRect.zw; float gap = max(r * uGrid.w / SEGS, f > 0.0 ? far * 0.4 : m > 0.0 ? uRing.z : e * uRing.x), h = seaHigh(p, r, gap);',
   '  vec4 op = textureLod(uOpen, p * uOpenK.xy, 0.0); vW = vec4(0.0); float hn = h, surge = 0.0;', // op.r 迎浪幾成、op.a 離「要細看的水」幾格／64（岸邊、淺水、牆與船旁邊；四格一點）
   '  vec4 sh = textureLod(uShore, u, 0.0); float off = (sh.g - 0.5) * 32.0, near = sh.b * 8.0;',
-  '#if GALE', '  { vec3 b = bigSea(p, gap, sh, op.r, vQ, vB); vL = b.yz; h += b.x; hn = h * uOpenK.z; vQ = (0.7 - vQ) * 0.159155; vB = (vB - uBrk) * 2.976 - 0.125; }', '#endif', '#if HERO', '  vH = heroD;', '#endif', // hn：浪尖透光、變綠看的是「在這片浪裡算多高」
+  '#if GALE', '  { vec3 b = bigSea(p, gap, sh, op.r, vQ, vB); vL = b.yz; h += b.x; hn = (h - longH) * uOpenK.z + 0.12 * smoothstep(0.75, 1.0, longH / max(uLong.w, 0.01)); vQ = (0.7 - vQ) * 0.159155; vB = (vB - uBrk) * 2.976 - 0.125; }', '#endif', '#if HERO', '  vH = heroD;', '#endif', // hn：浪尖透光、變綠看的是「在這片浪裡算多高」；長浪整道都是厚的水，不算，只在浪頂留一點點
   '#if SURF',
   // 拍岸浪的時鐘、離岸的方向（都平滑，內插就好）
   '  vW = vec4(uLevel.w / uSurf.y + surfPhase(p), 0.0, 0.0, surfRow(p)); if (r < 160.0) { vec2 gd = vec2(textureLod(uShore, u + vec2(uRect.z, 0.0), 0.0).g, textureLod(uShore, u + vec2(0.0, uRect.w), 0.0).g) - sh.g; vW.yz = gd / max(length(gd), 0.004);', // 時鐘每一點都要有：只有一邊有的那一圈，內插會從幾百跑到 0，遠處的岸邊變成一格一格的碎白點
@@ -94,7 +94,7 @@ const VERTEX = [
   '  vA = vec4(A * uTk.xyz * vec3(1.0, fm, ff), clean * uFx.y); vC = vec4(sg * lh, 1.0 / max(lh * lh, 0.25), away); vec3 light = vAmb * 1.15 + lit * 0.35; float b1 = max(-dot(uSunD.xyz, V), 0.0); b1 *= b1;',
   '  vD = vec4(uDeep.rgb * mix(vec3(0.80, 0.98, 1.12), vec3(1.25, 1.04, 0.86), g.b) * light * mix(vec3(1.0), vec3(1.9, 2.5, 2.7), smoothstep(0.35, 0.95, V.y) * (1.0 - 0.6 * uStorm.x)), b1 * b1 * max(hn + 0.15, 0.0) * 1.6 * min(uStorm.x * 5.0, 1.0)); vec3 crown = uDeep.rgb * vec3(0.48, 1.2, 0.96) * light * smoothstep(0.02, 0.45, hn);',
   // 大浪：浪谷暗、浪頭水薄透一點光；背面互相遮住，斜看時天空倒影沒那麼多。uStorm.x 從 0 慢慢長（tall），換到這一支的那一格看不出來
-  '#if GALE', '  float tall = min(uStorm.x * 5.0, 1.0); vD.rgb *= mix(1.0, mix(0.66, 1.40, smoothstep(-0.50, 0.95, (h - uStorm.w) / max(uStorm.y, 1.5))), tall); vF.y *= 1.0 - 0.68 * uStorm.x; crown *= 1.0 - 0.4 * tall;', '#endif',
+  '#if GALE', '  float tall = min(uStorm.x * 5.0, 1.0); vD.rgb *= mix(1.0, mix(0.66, 1.40, smoothstep(-0.50, 0.95, (h - longH - uStorm.w) / max(uStorm.y, 1.5))), tall); vF.y *= 1.0 - 0.68 * uStorm.x; crown *= 1.0 - 0.4 * tall;', '#endif',
   '#if HERO', '  { float b2 = min(vH.y * 0.2, 1.0), lipT = 1.0 - smoothstep(0.2, 2.6, abs(vH.x)); vD.rgb *= 1.0 - b2 * (0.50 - 0.45 * lipT); crown *= 1.0 - b2 * (0.83 - 0.75 * lipT); }', '#endif', // 浪壁是暗的（NOAA ship0156），只有浪頂薄薄一條透出青綠
   '  vD.rgb += crown / (0.75 + 0.5 * max(V.y, 0.0));', // 浪尖的水薄，透出綠
   // 波光裡會平滑變化的部分（每個像素只剩一個高斯）；uSunC.w：開始下雨就慢慢收掉（雨那一支不畫波光）。離牆、離岸多遠每走一格最多差一格，加上三角形大小就不會漏
