@@ -1033,6 +1033,8 @@
     "scripts/test-g291-npc-voice-keep.mjs",
     "scripts/test-hunt-avoid-mobs.mjs",
     "scripts/test-hunt-priority-mobs.mjs",
+    "scripts/test-g211-weather-drift.mjs",
+    "scripts/test-g211-weather-drift-browser.mjs",
     "scripts/test-jd1-allocation-boundary.mjs",
     "scripts/test-jd1-grind-memory.mjs",
     "scripts/test-jd1-stat-amount.mjs",
