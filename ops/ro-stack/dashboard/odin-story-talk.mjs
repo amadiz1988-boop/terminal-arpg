@@ -26,7 +26,8 @@ function speak({ line, into, win, step, player }) {
   audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
   const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
   const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };
-  const late = setTimeout(() => { shown = true; show(); }, TALK.late), never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); });
+  const late = setTimeout(() => { shown = true; show(); }, TALK.late);
+  const never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); });
   const tick = () => { const t = audio.currentTime, long = audio.duration, n = starts ? starts.filter(at => at <= t).length : Number.isFinite(long) && long > 0 ? Math.ceil(t / long * spans.length) : spans.length; for (const [i, s] of spans.entries()) s.style.opacity = i < n ? '1' : '0'; if (!audio.paused && !audio.ended) frame = win.requestAnimationFrame(tick); };
   audio.addEventListener('playing', () => { clearTimeout(late); clearTimeout(never); noteVoice(shown ? 'late' : 'played'); if (shown) return; shown = true; for (const s of spans) s.style.animation = 'none'; show(); tick(); }, { once: true, signal }); // 字已經先出了就不倒回去
   audio.addEventListener('ended', all, { once: true, signal }); audio.addEventListener('error', () => lost({ name: 'NotSupportedError' }), { once: true, signal });

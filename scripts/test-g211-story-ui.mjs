@@ -98,8 +98,8 @@ test('點有劇情的人：直接開劇情小窗，不先打招呼；沒開自�
 }));
 test('離太遠：先走到他旁邊才開口，只送一次；玩家改走別處、換去掛機就算了', () => town(async w => {
   w.hero = [25, 10]; assert.equal(w.view.tap(1, 1), true); await w.run(300); assert.deepEqual([w.walks.length, w.opened.length], [1, 0]); assert.ok(Math.max(Math.abs(w.walks[0][0] - 10), Math.abs(w.walks[0][1] - 10)) <= 3);
-  w.hero = [14, 10]; await new Promise(r => setTimeout(r, 260)); await w.run(600); assert.deepEqual([w.walks.length, w.opened.length], [1, 1]); w.opened[0].done('x'); await w.run(3000);
-  for (const quit of [() => { w.hero = [30, 10]; }, () => { w.hero = [14, 10]; w.allowed = false; }, () => { w.hero = [14, 10]; w.on = false; }]) { w.hero = [25, 10]; w.allowed = w.on = true; w.view.tap(1, 1); quit(); await new Promise(r => setTimeout(r, 260)); w.hero = [14, 10]; w.allowed = w.on = true; await new Promise(r => setTimeout(r, 260)); await w.run(600); assert.equal(w.opened.length, 1); }
+  w.hero = [14, 10]; await w.run(600); assert.deepEqual([w.walks.length, w.opened.length], [1, 1]); w.opened[0].done('x'); await w.run(3000);
+  for (const quit of [() => { w.hero = [30, 10]; }, () => { w.hero = [14, 10]; w.allowed = false; }, () => { w.hero = [14, 10]; w.on = false; }]) { w.hero = [25, 10]; w.allowed = w.on = true; w.view.tap(1, 1); quit(); await w.run(100); w.hero = [14, 10]; w.allowed = w.on = true; await w.run(600); assert.equal(w.opened.length, 1); }
 }));
 test('掛機中（不能探索）、沒有劇情、功能關著：點不到，也不走過去', async () => {
   await town(async w => { w.hero = [8, 8]; w.view.tap(1, 1); await w.run(600); assert.deepEqual([w.opened.length, w.walks.length], [0, 0]); }, { allowed: false });

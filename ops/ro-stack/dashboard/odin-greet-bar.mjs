@@ -32,7 +32,7 @@ const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, turn, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines(), words = tapWords(), stand = null, story = null, walk = () => false, box = () => null, mayTap = () => false, store = null }) {
   const met = new Map(), person = id => met.get(id) ?? stand?.get(id); // met：開始打招呼時是哪一位，就一直是他到聊完；輪班的位子聊到一半過了午夜也不換人，下次打招呼再重認
   const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => person(id)?.name ?? (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
-  const tale = id => story?.find(id) ?? null; let ground = null, coming = 0; // 劇情（odin-story-ui.mjs）：這一位有主線、支線；ground：舞台給的位置；coming：正在走過去
+  const tale = id => story?.find(id) ?? null; let ground = null, coming = null; // 劇情（odin-story-ui.mjs）：這一位有主線、支線；ground：舞台給的位置；coming：正在走過去
   let bar = null, greeter = null, talk = null, who = 0, window = null, shown = false, shoo = null, scene = null, tip = null;
   const outside = event => { if (mayTap() && greeter?.on(event.clientX, event.clientY, box())) return; if (!bar.contains(event.target) && !event.target.closest?.('.hero-card')) greeter?.dismiss(); }; // 點橫幅本身不算點旁邊
   function build() {
@@ -58,7 +58,10 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   const whoOf = q => q.p.who ?? q.p.c.id, far = hit => { const p = ground?.hero(); return p ? Math.max(Math.abs(p[0] - hit.x), Math.abs(p[1] - hit.y)) : Infinity; };
   function approach(hit, x, y, b) { // 站著的人離太遠：主角先走到他旁邊（同玩家自己點那一格地），到了才開口；走不到、玩家改走別處就算了，不再送第二次
     const me = ground.hero(); let best = null, least = Infinity; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const X = Math.round(hit.x) + i, Y = Math.round(hit.y) + j, d = (X - me[0]) ** 2 + (Y - me[1]) ** 2 - Math.abs(i) - Math.abs(j); if ((i || j) && d < least && ground.walkable(X, Y)) { least = d; best = [X, Y]; } }
-    if (!best || !walk(...best)) return false; const from = far(hit), until = performance.now() + 8000; coming = setInterval(() => { const d = far(hit); if (!allowed() || !tale(whoOf(hit.q))) clearInterval(coming); else if (d <= STORY_NEAR) { clearInterval(coming); greeter?.tap(x, y, b, hit); } else if (performance.now() > until || d > from + 2) clearInterval(coming); }, 200); return true;
+    if (!best || !walk(...best)) return false; coming = { hit, x, y, b, from: far(hit), until: ground.now() + 8000 }; return true;
+  }
+  function arrive() { // 舞台每格看一次到了沒；沒有人在走過去時不會叫到
+    const { hit, x, y, b, from, until } = coming, d = far(hit); if (!allowed() || !tale(whoOf(hit.q)) || ground.now() > until || d > from + 2) coming = null; else if (d <= STORY_NEAR) { coming = null; greeter?.tap(x, y, b, hit); }
   }
   const fold = () => { if (shown) { shown = false; card.close(); } }; // 橫幅縮小滑出
   const hide = () => { bar.hidden = true; doc.removeEventListener('pointerdown', outside, true); };
@@ -66,7 +69,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
     spoke: () => greeter?.spoke() ?? -Infinity,
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
     aim(x, y) { const b = mayTap() || story?.on() ? box() : null, hit = b === null ? null : greeter?.aim(x, y, b) ?? null; return hit && (mayTap() || tale(whoOf(hit.q))) ? hit : null; }, // 手指按下去：那一刻點到誰；放開時交給 tap
-    tap(x, y, aimed) { clearInterval(coming); const b = mayTap() || story?.on() ? box() : null; if (b === null) return false; if (!story?.on()) return greeter?.tap(x, y, b, aimed) === true; const hit = aimed === undefined ? view.aim(x, y) : aimed; if (hit?.q.stand && tale(whoOf(hit.q)) && far(hit) > STORY_NEAR && approach(hit, x, y, b)) return true; return greeter?.tap(x, y, b, hit) === true; }, // 玩家點畫面：點到居民回 true
+    tap(x, y, aimed) { coming = null; const b = mayTap() || story?.on() ? box() : null; if (b === null) return false; if (!story?.on()) return greeter?.tap(x, y, b, aimed) === true; const hit = aimed === undefined ? view.aim(x, y) : aimed; if (hit?.q.stand && tale(whoOf(hit.q)) && far(hit) > STORY_NEAR && approach(hit, x, y, b)) return true; return greeter?.tap(x, y, b, hit) === true; }, // 玩家點畫面：點到居民回 true
     wantsHint: () => { if (!mayTap()) return false; try { return Number(store?.getItem(TIP) ?? 0) < 3; } catch { return false; } },
     hint(at, done = false) { // 他腳下一圈柔光；null＝收掉，done＝會點了，以後不再提示
       try { if (done) store?.setItem(TIP, '9'); else if (at && !tip) store?.setItem(TIP, String(Number(store.getItem(TIP) ?? 0) + 1)); } catch { /* 不給存（無痕）：這次照樣亮 */ }
@@ -86,6 +89,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, arrived: map => { if (map) stand?.enter(map); }, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text); } }); return greeter; });
+  attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, arrived: map => { if (map) stand?.enter(map); }, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text); } }); const { frame } = greeter; greeter.frame = () => { if (coming) arrive(); frame(); }; return greeter; });
   return view;
 }
