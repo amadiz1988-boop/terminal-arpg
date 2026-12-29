@@ -10,7 +10,7 @@ import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
-import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
+import { SEA_SEE, createChunks, cutPosted, dropCurb, seesBall, sortSea } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { HERO, ROAR } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { SURGE } from '../ops/ro-stack/dashboard/odin-sea-event.mjs';
@@ -155,6 +155,13 @@ test('拍牆的浪多大（使用者 12/26 定的）：實心白水晴天最高�
 test('素材：每個檔兩種（手機、電腦）各自的內容碼；背景執行緒拿到的小表就是這幾張圖', () => {
   for (const e of [...Object.values(SEAS), CAUSTIC]) { assert.match(waterUrl(e, true), /gfx-bake\/[\w-]+\.bin\?v=[0-9a-f]{12}$/); assert.match(waterUrl(e, false), /-pc\.bin\?v=[0-9a-f]{12}$/); }
   assert.deepEqual(Object.keys(seaMaps()), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps().alberta), ['level', 'depthK', 'surf', 'boat']); assert.ok(SEAS.alberta.boat.test('BG\\al-ship1.bmp')); assert.ok(!SEAS.alberta.boat.test('al-shipyard.bmp'));
+});
+
+test('奧丁神殿三張島：最外一圈的擋邊牆打平成海底，陸地與中間不動；別的海不動', () => {
+  const W = 10, wall = 9, at = []; for (let i = 0; i <= W; i++) for (let j = 0; j <= W; j++) at.push([i * 2, i === 3 && j === 0 ? -20 : i === 5 && j === 5 || i <= 1 || j <= 1 || i >= W - 1 || j >= W - 1 ? -wall : 0, j * 2]); // (3,0) 是伸到圖邊的陸地；(5,5) 是中間剛好也 9 高的地
+  const land = () => { const mesh = new Float32Array(at.length * 12), quads = new Uint8Array(at.length * 36), Q = new Float32Array(quads.buffer); at.forEach((p, i) => { mesh.set(p, i * 12); Q.set(p, i * 9); }); return { mesh, quads, width: W, height: W }; }, d = land();
+  assert.ok(dropCurb(d, wall) > 30); at.forEach(([x, y, z], i) => { const rim = Math.min(x, z) <= 2 || Math.max(x, z) >= W * 2 - 2, want = rim && y === -wall ? 0 : y; assert.ok(d.mesh[i * 12 + 1] === want && new Float32Array(d.quads.buffer)[i * 9 + 1] === want, `${x},${z}`); });
+  const maps = seaMaps(); assert.deepEqual(Object.keys(maps).filter(m => maps[m].curb), ['odin_tem01', 'odin_tem02', 'odin_tem03']); const other = land(); cutPosted({ type: 'MAP_GROUND', data: other }, maps.alberta); assert.deepEqual(other.mesh, land().mesh);
 });
 
 test('進場前先下載：有海的圖列海面的三個檔、不列原廠的水面；不收壓縮圖的裝置列另一份；退回原廠、畫面增強關著、別的圖照舊', async () => {
