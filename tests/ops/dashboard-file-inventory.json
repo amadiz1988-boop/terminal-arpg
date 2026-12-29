@@ -3368,6 +3368,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-wade.mjs",
+      "kind": "前端需要"
+    },
+    {
     "path": "odin-glass-crack.mjs",
     "kind": "前端需要"
   },

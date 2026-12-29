@@ -11,8 +11,8 @@
 export const ASK = Object.freeze({ movingMs: 90, stillMs: 2000, waitMs: 40 }); // movingMs、waitMs 比 100、50 毫秒少一點：每格的快慢不齊
 // loading()：貼圖還在載（模型一個一個冒出來）：那時問到的不算數，照「有動」的節奏問到載完為止。
 // waits：讀結果本身就會等到算完（iPhone 的 WebKit），一次就夠；Chrome 還沒算完時會回「沒擋」，要先問好了沒（Chrome 問這句不用等）。
-export function installOccluderAsk({ OccluderFade, Camera, loading = () => false, waits = /iPhone|iPad|iPod/.test(globalThis.navigator?.userAgent ?? '') }) {
-  const { beginFrame, pollQuery, renderQuery, free, QUERY } = OccluderFade, here = new Float64Array(6);
+export function installOccluderAsk({ OccluderFade, Camera, Session = null, loading = () => false, waits = /iPhone|iPad|iPod/.test(globalThis.navigator?.userAgent ?? '') }) {
+  const { beginFrame, pollQuery, renderQuery, setUniforms, free, QUERY } = OccluderFade, here = new Float64Array(6);
   let frame = 0, now = 0, busy = 0, held = false, slots = [];
   const slotOf = k => (slots[k] ??= { at: -Infinity, frame: 0, loose: true, same: false, clear: false, hit: false, doubt: false, here: new Float64Array(6) }); // 上一次問：幾時、第幾格、算不算數、是不是和再上一次同一個地方、是不是算過就知道沒擋；信了哪個答案、是不是正在確認；眼睛與主角在哪
   const peek = { gl: null, s: null, QUERY_RESULT_AVAILABLE: 0, QUERY_RESULT: 1, getQueryParameter(query, what) { // 原廠 pollQuery 透過它看答案
@@ -20,7 +20,7 @@ export function installOccluderAsk({ OccluderFade, Camera, loading = () => false
     const hit = !s.clear && Boolean(gl.getQueryParameter(query, gl.QUERY_RESULT)), flip = hit !== s.hit;
     s.doubt = flip && s.same && !s.doubt; if (flip) s.at = -Infinity; if (!s.doubt) s.hit = hit; return s.hit;
   } };
-  const hush = { gl: null, createQuery: () => hush.gl.createQuery(), beginQuery() {}, endQuery() {}, colorMask() {}, uniform1i() {}, uniform1f() {}, uniform3fv() {} }; // 不用問顯示卡時代替 gl：原廠那一段照走，什麼都不送
+  const hush = { gl: null, createQuery: () => hush.gl.createQuery(), beginQuery() {}, endQuery() {}, colorMask() {}, uniform1i() {}, uniform1f() {}, uniform3f() {}, uniform3fv() {} }; // 不用問顯示卡時代替 gl：原廠那一段照走，什麼都不送
   OccluderFade.beginFrame = function (gl, m, tick) {
     frame++; now = tick;
     for (let i = 0; i < 3; i++) { here[i] = -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); here[i + 3] = Camera.focus[i]; } // 眼睛由 modelView 反推
@@ -36,6 +36,8 @@ export function installOccluderAsk({ OccluderFade, Camera, loading = () => false
     const clear = Boolean(near) && !near(); hush.gl = gl;
     renderQuery.call(this, clear ? hush : gl, uniform, () => { busy = s.frame = frame; s.at = now; s.same = same; s.loose = loading(); s.here.set(here); s.clear = clear; if (!clear) draw(); }, k); // 上一題還沒看答案時原廠自己不問，就不記
   };
+  // 小東西整個一起淡（odin-map-stacks.mjs WHOLE_VS）看主角真正站的地方
+  OccluderFade.setUniforms = function (gl, uniform, mode) { setUniforms.call(this, gl, uniform, mode); const p = Session?.Entity?.position; if (p && uniform.uG8lHero) gl.uniform3f(uniform.uG8lHero, p[0] + 0.5, -p[2], p[1] + 0.5); };
   OccluderFade.free = function (gl) { slots = []; return free.call(this, gl); }; // 換圖、換 WebGL 環境：馬上重問
   return { hold(on) { held = on; } }; // 手機一鍵實測比較時：答案凍住，不問也不看（問的那一格多畫一遍全部模型，會算到別項頭上）
 }
