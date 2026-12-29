@@ -520,6 +520,7 @@ const browserFiles = [
   "odin-skill-areas.mjs",
   "odin-skill-cues.mjs",
   "odin-skill-tables.generated.js",
+  "odin-skip.mjs",
   "odin-sky-wonders-glsl.mjs",
   "odin-sky-wonders.mjs",
   "odin-sky.mjs",

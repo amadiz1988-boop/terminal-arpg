@@ -6,6 +6,8 @@ export const QUAKES = Object.freeze({ finger: Object.freeze([
   Object.freeze({ at: 475 / 30, amp: 0.019, jit: 0.004, dur: 0.5, dir: [-0.6, 1] }), // 觸地：前奏。接著 0.3 秒是白光，太重也看不到
   Object.freeze({ at: 484 / 30, amp: 0.045, jit: 0.008, dur: 1.467, dir: [-0.4, 1] }), // 白光退掉、雲炸開：最猛的一下，上下為主
   Object.freeze({ at: 493 / 30, amp: 0.006, jit: 0.001, dur: 0.6, dir: [0.4, -1] }), // 震波掃到玩家腳下（玻璃第二次裂的同一刻）；方向順著主震當時那一擺，反過來會互相抵消
+]), rift: Object.freeze([ // 斷界：at 從畫面劈開那一刻起算。晚三格：劈開前一格是黑白反轉，馬上震的話沒有不動的畫面可比，看不出被震開。比指滅重，因為前面砸字已經震到畫面寬的 4 %
+  Object.freeze({ at: 0.05, amp: 0.075, jit: 0.012, dur: 1.2, dir: [-0.35, 1] }),
 ]) });
 const STEP = 1 / 30, HZ = [4.4, 5.2], rnd = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }; // 固定亂數：每次演都一樣；步長固定，60 格和 120 格的手機震得一樣快
 // q＝大招第幾秒。回傳 { x, y, scale }：x、y 往右、往下（× 畫面寬），scale 從畫面正中放大，保證露不出黑邊。aspect＝高÷寬。calm＝減少動態，減半。沒在震回傳 null，最後那道就不用多畫

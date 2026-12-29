@@ -385,13 +385,30 @@ export function splitArgs(body) { // body = "( a, f(b, c), d )" -> ['a', 'f(b, c
   }
   return [...args, cur.trim()];
 }
+// Shared timer setters of persistent_agent_sched.cpp (name -> which argument is the callback): the site that counts is each CALLER with the
+// callback it hands over; only the setter's own add_timer(<its TimerFunc parameter>) is skipped. A new setter is not here, so it stays red.
+export const NATIVE_TIMER_SETTERS = Object.freeze({ rearm: 1, arm_deadline: 0 });
+function setterBodies(text) { // [start, end, parameter] of each setter's definition
+  return [...text.matchAll(/\bvoid\s+(\w+)\s*\(([^()]*\bTimerFunc\s+(\w+)[^()]*)\)\s*\{/g)].filter((m) => Object.hasOwn(NATIVE_TIMER_SETTERS, m[1])).map((m) => {
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth > 0 && end < text.length; end += 1) depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
+    return [m.index, end, m[3]];
+  });
+}
 export function findNativePolls(rawText, file) {
   const text = stripCComments(rawText), found = [];
   if (/\.(?:c|cc|cpp|h|hpp|inc)$/.test(file)) {
+    const setters = setterBodies(text);
     for (const m of text.matchAll(/\badd_timer(?:_interval)?\s*\(/g)) {
       if (/\b(?:int|void|TIMER_FUNC)\s+$/.test(text.slice(Math.max(0, m.index - 12), m.index))) continue; // the declaration in timer.cpp/hpp
       const cb = splitArgs(callBody(text, m.index + m[0].length - 1))[1] ?? '?';
+      if (setters.some(([from, to, param]) => m.index > from && m.index < to && cb === param)) continue; // counted at its callers, below
       found.push(`native-timer::${file}::${cb.replace(/\s+/g, ' ')}`);
+    }
+    for (const m of text.matchAll(/\b(rearm|arm_deadline)\s*\(/g)) {
+      if (/\bvoid\s+$/.test(text.slice(Math.max(0, m.index - 12), m.index))) continue; // its own declaration or definition
+      const args = splitArgs(callBody(text, m.index + m[0].length - 1));
+      if (args.length > 1) found.push(`native-timer::${file}::${args[NATIVE_TIMER_SETTERS[m[1]]].replace(/\s+/g, ' ')}`); // rearm(Subsystem) = row.tick
     }
     for (const m of text.matchAll(/\bstd::this_thread::sleep_for\s*\(|\b(?:Sleep|usleep|nanosleep)\s*\(/g)) found.push(`native-sleep::${file}::${entryText(text, m.index)}`);
   }
@@ -402,10 +419,10 @@ const git = (repo, args) => execFileSync('git', ['-C', repo, ...args], { encodin
 const NATIVE_FILES = (name) => /^(?:src\/(?:map|char|login|common|custom)\/.*\.(?:cpp|hpp|inc|h)|sql-files\/.*\.sql)$/.test(name) && !/\/3rdparty\//.test(name);
 export function scanNative(repo, ref = 'HEAD') {
   // git grep -l narrows thousands of files to the few that can match (exit 1 = no match).
-  const at = (rev) => { try { return git(repo, ['grep', '-l', '-I', '-i', '-E', 'add_timer|sleep_for|Sleep *\\(|usleep|nanosleep|CREATE.*EVENT', rev, '--', 'src', 'sql-files'])
+  const at = (rev) => { try { return git(repo, ['grep', '-l', '-I', '-i', '-E', 'add_timer|rearm *\\(|arm_deadline *\\(|sleep_for|Sleep *\\(|usleep|nanosleep|CREATE.*EVENT', rev, '--', 'src', 'sql-files'])
     .split('\n').map((line) => line.slice(rev.length + 1)).filter(NATIVE_FILES); } catch (error) { if (error.status === 1) return []; throw error; } };
   const read = (rev, name) => git(repo, ['show', `${rev}:${name}`]);
-  const collect = (rev) => at(rev).flatMap((name) => { const t = read(rev, name); return /add_timer|sleep|Sleep|EVENT/i.test(t) ? findNativePolls(t, name) : []; });
+  const collect = (rev) => at(rev).flatMap((name) => { const t = read(rev, name); return /add_timer|rearm|arm_deadline|sleep|EVENT/i.test(t) ? findNativePolls(t, name) : []; });
   return check(collect(ref), collect(NATIVE_UPSTREAM_COMMIT)); // multiset difference = what the project added
 }
 

@@ -2667,7 +2667,7 @@ function paintTravelHold(on, stage, mapId, name) {
 }
 function filmPlaying() {
   const film = $('#worldMapTravelCinematic');
-  return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';
+  return !film.classList.contains('hidden') && ['playing', 'loading'].includes(film.dataset.presentation); // loading: its share is on screen, and 8 s of silence ends it
 }
 // This deadline only releases presentation locks; the pushed arrival keeps its owner.
 let worldMapTravelBlockTimer = null;
