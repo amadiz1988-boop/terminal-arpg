@@ -28,7 +28,7 @@ function world({ hour = 10, load = () => file(), clock = true, seats = () => Inf
   const make = e => { w.ents.set(e.id, { GID: e.id, job: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, render() { w.drawn = (w.drawn ?? 0) + 1; }, effectColor: [1, 1, 1, 1], files: { body: { pal: null } }, setAction(o) { this.action = o.action; } }); };
   const packets = e => { w.log.push(e); if (e.e === 'in') { if (!w.ents.has(e.id)) make(e); } else if (e.e === 'out') w.ents.delete(e.id); return true; };
   let gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }), inMap = false;
-  w.life = createTownLife({ map: home, clock: () => (w.clock ? w.server : null), hero: () => ({ position: w.me }), view: () => lens(w.me, w.side ?? side), get: id => { if (broken && w.frames > 60) { broken = null; throw new Error('壞掉'); } return w.ents.get(id) ?? null; }, drop: id => w.ents.delete(id), emit: packets,
+  w.life = createTownLife({ things: () => w.things ?? [], map: home, clock: () => (w.clock ? w.server : null), hero: () => ({ position: w.me }), view: () => lens(w.me, w.side ?? side), get: id => { if (broken && w.frames > 60) { broken = null; throw new Error('壞掉'); } return w.ents.get(id) ?? null; }, drop: id => w.ents.delete(id), emit: packets,
     evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, walkable, path: cls => `look${cls}`, picture: (cls, who) => `圖${cls}/${who}`, dye: (cls, who) => `色${cls}/${who}`, undye: () => { w.undyed = (w.undyed ?? 0) + 1; }, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
     decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, unseen, tired: () => w.tired, load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
   const send = e => { if (!w.life.take(e)) for (const one of gate.pass(e)) packets(one); };
@@ -284,6 +284,44 @@ test('天上有東西（流星雨）：走路的人停下腳步、轉向那個�
       assert.equal(w.life.watch(p.gid, [0, 1], 4500), true); w.run(1); const was = at(); if (!w.ents.has(p.gid)) continue; w.run(2.5); if (!w.ents.has(p.gid)) continue; assert.ok(Math.hypot(at()[0] - was[0], at()[1] - was[1]) < 0.05, '站住了'); assert.equal(e.direction, 4, '朝北看'); let last = at(), most = 0; for (let f = 0; f < 90 && w.ents.has(p.gid); f++) { w.frame(); most = Math.max(most, Math.hypot(at()[0] - last[0], at()[1] - last[1])); last = at(); } assert.ok(most < 0.36, `一格走 ${most}`); done++; }
   }
   assert.ok(done >= 1, `${done}`);
+});
+
+test('★手指比滑鼠粗（12/30）：誰都沒點中才找旁邊最近的居民；擦邊算、兩人之間取近的、遠的空地照舊走路；直接點中的怪、地上的東西、真人、自己都不搶', async () => {
+  const BOX = { left: 0, top: 0, width: 390, height: 844 }, [mx, my] = HUB_NPCS.arrival, list = [[84, mx - 2, my + 2], [85, mx + 2, my + 2], [89, mx + 1, my - 4], [86, mx + 3, my + 2], [97, mx - 2, my - 4]], key = ([c, x, y]) => `g8l_hub:${c}:${x},${y}`, can = new Set(list.slice(0, 4).map(key));
+  const w = world({ list, mine: () => false, load: () => ({ ...file(), cast: file().cast.map(c => ({ ...c, at: null })) }) }); w.server = at(3); await settle(); w.base(); let g, host, hush = null; const px = (x, y) => [(1 + (x - w.me[0]) / 3.8) / 2 * 390, (1 - (y - w.me[1] - 1) * 0.1) / 2 * 844 - 30], who = (x, y) => host.at(x, y, BOX)?.q.p.who ?? null;
+  w.life.greet(h => { host = h; return (g = createGreeter({ ...h, lines: id => (can.has(id) ? { hi: ['你好。'], bye: ['走。'], re: Array(5).fill([[3, 'flee', '好。'], [3, 'flee', '好。']]) } : null), words: async () => ({ hi: ['你好。'] }), knows: id => can.has(id), hushed: () => hush, allowed: () => true, say() {}, bar: { open() {}, close() {} }, roll: () => 0.99 })); }); w.run(3); for (let k = 0; k < 80 && w.shown().length; k++) w.run(3);
+  assert.equal(w.shown().length, 0, '走路的人都走了，只剩站著的'); const [a, b, c, d, mute] = list, A = px(a[1], a[2]), B = px(b[1], b[2]), C = px(c[1], c[2]), M = px(mute[1], mute[2]);
+  // 命中範圍（手機直式 390 點寬）：往左一點一點移，量到哪裡為止
+  let edge = 0; while (who(A[0] - edge - 1, A[1]) === key(a)) edge++; const cell = 390 / 3.8 / 2, direct = Math.max(LIFE.finger, cell * 0.6); assert.equal(edge, Math.floor(cell * 0.3 + LIFE.slack), `左右各 ${edge} 點`); assert.ok(edge > direct + 8, `比原來的 ${direct.toFixed(0)} 點寬`);
+  let under = 0; while (who(A[0], A[1] + under + 1) === key(a)) under++; assert.equal(under, 30 + 8 + LIFE.slack, '腳下（A 在腳上面 30 點）'); assert.equal(who(A[0] - edge - 2, A[1]), null, '再遠就是走路'); assert.equal(g.tap(A[0] - edge - 2, A[1], BOX), false);
+  // 兩人靠近，都沒直接點中：取近的，和名單先後無關
+  for (const [t, one] of [[0.2, b], [0.8, d]]) assert.equal(who(B[0] + cell * t, B[1] + 30 + 12), key(one), `腳下偏 ${t} 格`);
+  assert.equal(who(...M), null, '不在名單上的照舊擋著'); assert.equal(who(...px(...w.me)), null, '自己');
+  const side = [C[0] + direct + 5, C[1] + 20], here = [c[1] + (direct + 5) / cell, c[2]]; assert.equal(who(...side), key(c)); w.things = [[here]]; assert.equal(who(...side), null, '直接點中怪'); w.things = [[here, 0.6]]; assert.equal(who(...side), null, '地上的東西'); assert.equal(who(side[0], C[1]), key(c), '東西很矮，點在它上方就不擋'); w.things = []; w.people = [here]; w.run(1); assert.equal(who(...side), null, '真人'); w.people = []; w.frame();
+  const wider = [C[0] - direct - 4, C[1] + 20]; assert.equal(who(...wider), key(c)); hush = { quiet: true, hi: ['汪！'], emo: 3 }; assert.equal(who(...wider), null, '還不能聊的不放寬'); assert.equal(who(...C), key(c), '直接點到照舊看你一眼'); hush = null;
+  // 按下時點到、放開時交給 tap；按下時沒點到，放開時有人也不算
+  assert.equal(g.tap(...C, BOX, null), false); assert.equal(g.tap(5, 5, BOX, g.aim(...C, BOX)), true); w.life.take({ e: 'out', id: g.aim(...A, BOX)?.q.gid }); assert.equal(who(...A), null);
+});
+test('★按下到放開之間人不見了（站著的服務人員離開視野、換圖；走動的人收掉）：照舊走路，不報錯，不跳橫幅', async () => {
+  const BOX = { left: 0, top: 0, width: 390, height: 844 }, [mx, my] = HUB_NPCS.arrival, row = [90, mx - 2, my + 2], bars = [], id = `g8l_hub:90:${mx - 2},${my + 2}`;
+  for (const gone of ['離開視野，圖還在淡出', '換圖', '圖收掉了', '關眼']) {
+    const w = world({ list: [row], mine: () => false, load: () => ({ ...file(), cast: file().cast.map(c => ({ ...c, at: null })) }) }); w.server = at(3); await settle(); w.base(); let g; const p = [(1 + (row[1] - w.me[0]) / 3.8) / 2 * 390, (1 - (row[2] - w.me[1] - 1) * 0.1) / 2 * 844 - 30];
+    w.life.greet(h => (g = createGreeter({ ...h, lines: () => ({ hi: ['你好。'], bye: ['走。'], re: Array(5).fill([[3, 'flee', '好。'], [3, 'flee', '好。']]) }), words: async () => ({ hi: ['你好。'] }), knows: v => v === id, allowed: () => true, say() {}, bar: { open: v => bars.push(v), close() {} }, roll: () => 0.99 }))); w.run(3); for (let k = 0; k < 80 && w.shown().length; k++) w.run(3);
+    const aimed = g.aim(...p, BOX); assert.equal(aimed?.q.p.who, id, '按下時點到'); if (gone === '換圖') w.life.enter('prt_fild08'); else if (gone === '關眼') w.life.clear(); else if (gone === '圖收掉了') w.ents.delete(aimed.q.gid); else w.life.take({ e: 'out', id: aimed.q.gid });
+    assert.equal(g.tap(...p, BOX, aimed), false, gone); await settle(); assert.equal(g.diagnostics().name, null, gone); assert.deepEqual([bars, w.warned], [[], []], gone);
+  }
+});
+test('★走動的居民連點 10 次：手指按 0.12～0.3 秒才放開、偏一點，按下那一刻算', async () => {
+  const BOX = { left: 0, top: 0, width: 390, height: 844 }, px = (w, x, y) => [(1 + (x - w.me[0]) / 3.8) / 2 * 390, (1 - (y - w.me[1] - 1) * 0.1) / 2 * 844 - 30]; let tries = 0, now = 0, was = 0;
+  for (const hour of [7, 9, 11, 13, 15, 17, 19, 21]) {
+    const w = world({ hour }); await settle(); let host; w.base(); w.life.greet(h => { host = h; return { frame() {}, enter() {}, leave() {}, drop() {}, coming: () => false, pose: (g, o) => o }; }); w.run(4);
+    for (let k = 0; k < 40 && tries < 60; k++) {
+      w.run(3); const L = w.shown().filter(p => p.go && w.inside(p.x, p.y) && (w.ents.get(p.gid)?.effectColor[3] ?? 0) === 1), p = L.find(v => [...w.ents.values()].every(e => e.GID === v.gid || Math.hypot(e.position[0] - v.x, (e.position[1] - v.y) / 2) > 2.5) && dist(v, { x: w.me[0], y: w.me[1] }) > 4); if (!p) continue;
+      const e = w.ents.get(p.gid), [x, y] = px(w, e.position[0], e.position[1]), off = [-36, 30, -24, 38, 0, 34][tries % 6], aimed = host.at(x + off, y, BOX); tries++; w.frame(120 + tries % 4 * 60); if (aimed?.q.gid === p.gid && host.here(aimed)) now++;
+      if (w.ents.has(p.gid)) { const [x2] = px(w, e.position[0], e.position[1]); if (Math.abs(x + off - x2) <= LIFE.moving) was++; }
+    }
+  }
+  assert.ok(tries >= 10, `${tries} 次`); assert.equal(now, tries, `${tries} 次中 ${now}`); assert.ok(was < now, `原本 ${was}`); console.log(`走動的居民：點 ${tries} 次，原本中 ${was}，現在中 ${now}`);
 });
 
 test('★站著不動的 NPC（使用者 12/29）：擠在一起也點得準，點到誰就是誰；沒在名單上的照舊不算；轉過來、聊完轉回去，位置一格都不動；走出視野就收', async () => {

@@ -66,7 +66,7 @@ try {
   window.sent = []; window.notes = []; let listener = null;
   window.result = command => listener?.(command);
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null,
-    person: (x, y) => { (window.asked ??= []).push([x, y]); return window.someone === true; }, camera: () => stage.cameraDirection(), pick: (x, y) => stage.explorePick(x, y) ?? null, mark: cell => stage.exploreMark(cell),
+    aim: (x, y) => { (window.aims ??= []).push([x, y]); return window.target; }, person: (x, y, aimed) => { (window.asked ??= []).push([x, y]); (window.got ??= []).push(aimed); return window.someone === true; }, camera: () => stage.cameraDirection(), pick: (x, y) => stage.explorePick(x, y) ?? null, mark: cell => stage.exploreMark(cell),
     notify: code => window.notes.push(code), commands: { subscribe(fn) { listener = fn; return () => { listener = null; }; } },
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); } });
   out.ready = true;
@@ -260,12 +260,24 @@ const talks = async page => {
   await press(page, ...UPPER);
   assert.equal((await taps(page)).length, 1, 'nobody there: the tap walks');
 };
-const SCENARIOS = { talks, tapWalks, tapOrStick, floats, notUi, marks, farming, heldAndRefused };
+// T9 走動的居民（12/30）：點到誰看按下那一刻，放開前人走開了也算；一次按壓只問一次，按著、滑動都不再問
+const aimsAtPress = async page => {
+  for (const [x, y] of [UPPER, LOWER]) {
+    await page.evaluate(() => { window.someone = true; window.target = '按下時的人'; window.aims = []; window.got = []; });
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.evaluate(() => { window.target = '放開時的人'; });
+    for (let k = 1; k < 6; k++) { await page.mouse.move(x + k, y); await page.clock.runFor(40); }
+    await page.mouse.up();
+    assert.deepEqual(await page.evaluate(() => [window.got, window.aims]), [['按下時的人'], [[x, y]]], '按下那一刻的人，只問一次');
+  }
+};
+const SCENARIOS = { aimsAtPress, talks, tapWalks, tapOrStick, floats, notUi, marks, farming, heldAndRefused };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore touch ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
-  tapWalksOver: [mutate(EXPLORE, 'if (person(x, y)) return true;', 'person(x, y);'), talks],
+  tapWalksOver: [mutate(EXPLORE, 'if (person(x, y, aimed)) return true;', 'person(x, y, aimed);'), talks],
+  aimAtRelease: [mutate(EXPLORE, 'tap(t.x, t.y, t.aimed)', 'tap(t.x, t.y, aim(t.x, t.y))'), aimsAtPress],
   slop13: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 13'), tapOrStick],
   slop15: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 15'), tapOrStick],
   tap599: [mutate(EXPLORE, 'TAP_MS = 600', 'TAP_MS = 599'), tapOrStick],

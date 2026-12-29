@@ -712,7 +712,7 @@ function renderHist(arg) {
 
 // ---- 5. 空氣（camera-polish 2，使用者 12/22 參考片）：狩獵沉浸時遠處淡進天空，用原廠的霧，只換顏色與距離；一般俯視、室內、洞穴一點都不動 ----
 const dataUrl = s => `data:text/javascript;base64,${Buffer.from(s).toString('base64')}`, DASH_URL = new URL('../ops/ro-stack/dashboard/', import.meta.url), r3 = v => +v.toFixed(3);
-const swapOnce = (s, from, to) => { assert.equal(s.split(from).length, 2, `變異錨點：${from}`); return s.replace(from, () => to); };
+const swapOnce = (s, from, to) => { if (s.split(from).length !== 2) throw new Error(`變異錨點要剛好一處：${from}`); return s.replace(from, () => to); }; // 不用 assert：survivors 會把斷言錯誤當成抓到了，錨點過期就變成假綠
 const survivors = async (list, run) => { const alive = []; for (const [name, from, to] of list) { try { await run(from, to); alive.push(name); } catch (e) { if (!(e instanceof assert.AssertionError)) throw e; } } return alive; };
 const airOf = createSky => { const f = fakeGl(); Object.assign(f.gl, { getShaderParameter: () => true, getProgramParameter: () => true, getParameter: () => 8192, isContextLost: () => false, getAttribLocation: () => 0 }); // 天空那邊拿到的空氣 [r, g, b, 淡到多高]
   createSky({ load: () => new Promise(() => {}) }).draw(f.gl, CAMS.god.view, CAMS.god.proj, 0, [0.5, 0.6, 0.7]); return f.u4f.filter(([n]) => n === 'uAir').at(-1)[1].map(r3); };
@@ -794,7 +794,7 @@ void test('camera-polish 6 洞穴俯瞰的死黑：真的 WebGL2 跑整支地面
 void test('camera-polish 2 地圖的邊：真的 WebGL2 跑整支地面著色器——俯視和原廠逐像素相同；平視時純黑地磚與格色塗黑的地在 12～60 格外淡成空氣色、地圖邊的半透明格色不疊出黑線（附變異）', { timeout: 240000 }, async () => {
   await edgeRules();
   assert.deepEqual(await survivors([
-    ['純黑地磚不淡', 'g211Blank(vTextureCoord.st) ? 1.0 : ', ''], ['俯視也淡', 'if (uG211Air > 0.5) fogFactor', 'fogFactor'], ['塗黑的不淡', 'g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) *', '0.0) *'], ['側牆也當塗黑', 'vTileColorCoord.st == vec2(0.0) ? 0.0 : ', ''], ['塗灰的也淡', 'smoothstep(0.0, 0.6, max(c.r', 'smoothstep(0.0, 1.0, max(c.r'], ['近的也淡', '.rgb)) * smoothstep(12.0, 60.0, depth)', '.rgb))'], ['認錯地磚', 'all(lessThan(uv, uG211Blank[i].zw))', 'true'],
+    ['純黑地磚不淡', 'g211Blank(vTextureCoord.st) ? 1.0 : ', ''], ['俯視也淡', 'if (uG211Air > 0.5) fogFactor', 'fogFactor'], ['塗黑的不淡', 'g211Paint(g211Tile.rgb)) *', '0.0) *'], ['側牆也當塗黑', 'vTileColorCoord.st == vec2(0.0) ? 0.0 : ', ''], ['塗灰的也淡', 'smoothstep(0.0, 0.6, max(c.r', 'smoothstep(0.0, 1.0, max(c.r'], ['近的也淡', '.rgb)) * smoothstep(12.0, 60.0, depth)', '.rgb))'], ['認錯地磚', 'all(lessThan(uv, uG211Blank[i].zw))', 'true'],
     ['地圖邊還是黑線', 'if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0);', ''], ['俯視也改地圖邊', 'if (uG211Air > 0.5) fragColor = vec4(', 'fragColor = vec4('],
   ], (from, to) => edgeRules(s => swapOnce(s, from, to))), [], '變異全被抓到');
 });
