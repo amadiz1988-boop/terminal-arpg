@@ -21,7 +21,7 @@ export const timingFits = (timing, text) => timing?.text === text && Array.isArr
 // 索引 → 這一句、這位主播的檔。句子用全文對；主播順序＝整份索引裡第一次出現的先後，全服同一份索引就同一位
 export function variantOf(index, text, host) {
   const lines = Array.isArray(index?.lines) ? index.lines : [], voices = [...new Set(lines.flatMap(l => (l.variants ?? []).map(v => v.voice_id)))], id = voices[host % voices.length];
-  const v = lines.find(l => l.text === text)?.variants?.find(x => x.voice_id === id); return v?.ready === true && v.audio && v.timing ? v : null;
+  const v = lines.find(l => l.text === text)?.variants?.find(x => x.voice_id === id); return v?.ready === true && v.audio && (v.starts || v.timing) ? v : null;
 }
 
 // 索引（build-weather-pack.mjs）：lines 一句一位一個檔；時間表寫在索引裡（starts）或另一個檔（timing）。hosts＝主播的臉。所有路徑都相對索引、只收自己網站

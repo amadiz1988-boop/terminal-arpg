@@ -7,7 +7,7 @@ import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { createWeatherNews, whereText } from './odin-weather-news.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.13001c1b6507fa9f.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.6bdde70cbb161e26.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 const isField = map => /_fild\d/.test(map);
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
