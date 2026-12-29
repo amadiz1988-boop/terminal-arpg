@@ -21,6 +21,14 @@ void test('★藥水關著（沒有那一筆）和別的特效：原樣放行，
   const w = stage(); for (const e of [{ e: 'fx', id: SELF, ef: 60200 }, { e: 'fx', id: SELF, ef: 60204 }, { e: 'fx', id: SELF, ef: 37 }, { e: 'misc', id: SELF, ef: BRAVE }, { e: 'in', id: SELF }]) assert.equal(w.fx.take(e), false);
   await settle(); assert.deepEqual([w.sheets, w.sounds, w.shown], [[], [], []]);
 });
+void test('★網頁先上、伺服器還沒更新：缺欄位的、不認得的人、別的特效都原樣放行；不丟錯、不警告、零下載、一格都不畫', async () => {
+  const w = stage(), old = [{ e: 'fx' }, { e: 'fx', id: SELF }, { e: 'fx', id: 999, ef: 37 }, { e: 'fx', id: SELF, ef: null }, { e: 'fx', id: SELF, ef: -1 }, { e: 'skill', id: SELF, n: 28 }, { e: 'use', id: SELF }, {}];
+  for (const e of old) { const same = JSON.stringify(e); assert.equal(w.fx.take(e), false); assert.equal(JSON.stringify(e), same); }
+  await settle(); assert.deepEqual([w.sheets, w.sounds, w.shown, w.heard, w.warned, w.fx.state()], [[], [], [], [], 0, { loaded: false, playing: 0 }]);
+});
+void test('★素材還沒放上去：只警告一次，不丟錯、不卡住，事件照收', async () => {
+  const w = stage({ sheet: async () => { throw new Error('404'); } }); assert.equal(await w.drink(), true); assert.deepEqual([w.shown, w.heard, w.warned, w.fx.state()], [[], [], 1, { loaded: false, playing: 0 }]);
+});
 void test('★三瓶各是自己的特效，掛在喝的人身上、畫在人前面；圖只抓一次', async () => {
   const w = stage(); for (const [k, ef] of [BRAVE, RED, BLUE].entries()) { assert.equal(await w.drink(ef), true); const s = w.shown[k]; assert.equal(s.effect.fx, FX[k]); assert.equal(s.effect.follow, w.map.get(SELF)); assert.equal(s.ownerAID, SELF); assert.equal(s.renderBeforeEntities, false); assert.equal(s.effect.start, w.now); }
   assert.deepEqual(w.sheets, [[SHEET, true]]);
