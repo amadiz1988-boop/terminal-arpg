@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import {runInNewContext} from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import {playerPageSource} from './lib/player-page-source.mjs';
 import {test, before, beforeEach, afterEach, after} from 'node:test';
 
@@ -31,7 +32,7 @@ before(async () => {
   Object.defineProperty(globalThis, 'localStorage', {value: memory(), configurable: true, writable: true});
   globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(node) { panelClosed = () => { node.classList.remove('active'); this.fn(); }; } };
   globalThis.getServiceEntryIdentity = () => CHAR;
-  await import(D + 'state-delta.js');
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: globalThis});
   bus = globalThis.StateDelta.commands;
   globalThis.fetch = async (url, init = {}) => {
     const path = String(url); log.push(`${init.method ?? 'GET'} ${path}`);
