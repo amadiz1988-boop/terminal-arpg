@@ -1417,6 +1417,8 @@
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:MOVE","flow":"F183","note":"統推掃尾 V1：move direct 的 hub 動詞 CAPS／MOVE 與 UDP PA_HUB_V1（Native #327 / Web #774）；Web 側 relay-frame／udp 已在 F183，這裡補 Native 側"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:EYE","flow":"F185","note":"怪物成群：眼睛半開／全開轉告（Native #405）"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:VIEW","flow":"F185","note":"怪物成群：頁面前景／背景轉告（Native #398／Web #937）"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"verb:FORCE","flow":"F187","note":"G8L-211 自然力：網頁伺服器送來推人的天氣；空的 FORCE＝問收不收"},
+  {"kind":"native-frame","file":"native:src/map/persistent_agent_notify_tcp.hpp","key":"line:FORCE","flow":"F187","note":"G8L-211 自然力：回一行 FORCE 表示收得下；Web 側 relay-frame 已登記"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:base","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:ev","flow":"F002"},
   {"kind":"native-frame","file":"native:src/map/persistent_agent_notify.hpp","key":"combat:gap","flow":"F002"},
