@@ -2,6 +2,7 @@ import {describe, it, expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {scanHandler, checkRoutes, routeKey, discriminatorsOf} from '../../scripts/lib/g211-tt/route-scan.mjs';
 import {checkActions} from '../../scripts/lib/g211-tt/table-model.mjs';
+import {dashboardSourceWithReadRoutes} from '../../scripts/lib/dashboard-source.mjs';
 import {COMMAND_TABLE} from '../../ops/ro-stack/command-table.mjs';
 import {NOT_COMMAND_ROUTES, DELEGATED_HANDLERS} from '../../scripts/g211-tt/registers.mjs';
 
@@ -90,7 +91,7 @@ describe('J-D2 r4 exact member classification and real lookup routes', () => {
     expect(contains(checkFixture(fixture, {notCommand: [broad]}), 'NOT_COMMAND_CONFLICT:')).toBe(true);
   });
   it('accepts the real mixed auction group and exposes its actual POST members', () => {
-    const dashboard = scan(read('ops/ro-stack/dashboard.mjs'));
+    const dashboard = scan(dashboardSourceWithReadRoutes());
     const gacha = scanHandler(read('ops/ro-stack/gacha-transaction.mjs'), 'handleGachaRequest');
     expect(compareRoutes({routes: [...dashboard.routes, ...gacha.routes],
       unparsed: [...dashboard.unparsed, ...gacha.unparsed], delegations: [...dashboard.delegations, ...gacha.delegations],

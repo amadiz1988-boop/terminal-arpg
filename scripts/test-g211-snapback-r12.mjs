@@ -1,4 +1,4 @@
-// G8L-211 r12: (1) the client applies a partial patch only to cold fields; (2) the safety net uses the per-character index
+// G8L-211 r12: (1) went with the `patch` event (no sender since PK-W4); (2) the safety net uses the per-character index
 // (no quadratic scans); (5) with no Native mirror the requested waits without degrading a healthy hub, with bounded reads/SNAP
 // and no cold events vouching for hot data. PK-W4: the wake-read cases (wake patch, overlapping hints, 41 pending V2/V1 wakes)
 // are removed with the result-wake /api/state read; scripts/test-pk-w4-no-wake-reread.mjs pins that a wake reads nothing.
@@ -60,24 +60,6 @@ async function rig(characters = [7], { loadMs = 0, mirror = true, broker: option
   const advance = async (ms) => { state.now += ms; await broker.tick(); await new Promise(setImmediate); }; // PK-W4: no load to settle any more
   return { broker, transport, relay, values, reads, responses, state, advance, sum: () => [...reads.values()].reduce((a, b) => a + b, 0), close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
 }
-
-// ---- Rule 1: only changed fields ----
-
-test('1: the client applies a partial patch, and leaves what Native pushes to Native', () => {
-  const applied = [];
-  const client = deltaContext.StateDelta.createDeltaClient({ getState: () => null, apply: (partial) => applied.push(JSON.parse(JSON.stringify(partial))), fullState() {}, reconnect() {}, flashSupply() {} });
-  assert.equal(client.handle('patch', { cid: 7, s: { kills: 1 } }), 'ignored', 'no baseline, no patch');
-  client.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM', hp: [10, 10], x: 4, y: 5 }, state: { character: { charId: 7 } } });
-  applied.length = 0;
-  assert.equal(client.handle('patch', { cid: 7, s: { kills: 5, character: { baseLevel: 52, hp: 1, x: 99 }, derived: { playerX: 99, questMissions: [1] } } }), 'patch');
-  assert.equal(applied.length, 1);
-  assert.equal(applied[0].kills, 5);
-  assert.equal(applied[0].character.baseLevel, 52);
-  assert.ok(!('hp' in applied[0].character) && !('x' in applied[0].character) && !('playerX' in applied[0].derived), 'hot fields are not taken from a patch');
-  assert.deepEqual(applied[0].derived.questMissions, [1]);
-  assert.equal(client.handle('patch', { cid: 7, s: { character: { hp: 2 } } }), 'ignored', 'nothing left to apply');
-  assert.equal(client.handle('patch', { cid: 8, s: { kills: 1 } }), 'ignored', 'other character');
-});
 
 // ---- Rule 3: no quadratic scans ----
 

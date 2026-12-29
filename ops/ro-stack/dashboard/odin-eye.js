@@ -265,10 +265,13 @@
       revealClip(full ? r : null);
       if (st.fx && st.damage) {
         st.fx.hidden = !st.opened; // FX is revealed exactly like the numbers.
-        if (st.fx.style.maskImage !== st.damage.style.maskImage) {
-          for (const key of ['maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskRepeat', 'webkitMaskRepeat']) st.fx.style[key] = st.damage.style[key];
-        }
+        takeMask(st.fx);
       }
+      if (st.rbl && st.damage) takeMask(st.rbl); // Legacy 畫布也一樣：開眼時跟著前沿露出，不從還沒碎的 LOG 玻璃底下透出來；前沿走完就沒有遮罩
+    }
+    function takeMask(el) {
+      if (el.style.maskImage === st.damage.style.maskImage) return;
+      for (const key of ['maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskRepeat', 'webkitMaskRepeat']) el.style[key] = st.damage.style[key];
     }
     function setMask(value, op = '') {
       if (st.mask === value && st.maskOp === op) return;
@@ -349,7 +352,7 @@
       // laid over it like Legacy's UI over its full-window canvas (Renderer.js:138-140, :300-301); same scale and hero spot (cy and the scale height).
       const bleed = st.full && st.clip === 'none' ? m.top : 0, key = `${st.size}/${bleed}`;
       if (st.rblSize !== key) { // the LOG box changed (prepare): same box and clip as the FX layer
-        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top - bleed}px`, width: `${m.w}px`, height: `${m.h + bleed}px`, clipPath: st.damage.style.clipPath });
+        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top - bleed}px`, width: `${m.w}px`, height: `${m.h + bleed}px`, clipPath: st.damage.style.clipPath }); takeMask(c); // 第一次露出、藏過再露出
         st.rblSize = key;
         win.classList.toggle('odin-eye-bleed', bleed > 0);
       }

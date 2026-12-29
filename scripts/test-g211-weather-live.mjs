@@ -59,7 +59,7 @@ void test('頁面：開關缺一個就不載任何氣象檔；打包檔與首頁
   for (const f of ['odin-weather-live', 'odin-weather-stage', 'odin-weather-news', 'odin-weather-talk', 'odin-sky-wonders', 'odin-gfx-funnel', 'odin-gfx-dustwall']) { assert.ok(!html.includes(f), `首頁載了 ${f}`); assert.ok(!preload.includes(f), `預先下載了 ${f}`); assert.ok(!new RegExp(`^import .*${f}`, 'm').test(stage), `舞台直接載了 ${f}`); }
 });
 void test('伺服器總開關：預設沒有這個欄位；只認 true', async () => {
-  const src = read('ops/ro-stack/dashboard.mjs'); assert.equal(src.split('...weatherCapability()').length, 3); assert.match(src, /weatherCapability = \(\) => \(stateSseBroker\.settings\.weatherArt === true \? \{ weather: \{ on: true \} \} : \{\}\)/);
+  const src = read('ops/ro-stack/dashboard.mjs'); for (const file of ['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard-read-routes.mjs']) assert.equal(read(file).split('...weatherCapability()').length, 2, `${file} 推送與讀取兩條路都要有`); assert.match(src, /weatherCapability = \(\) => \(stateSseBroker\.settings\.weatherArt === true \? \{ weather: \{ on: true \} \} : \{\}\)/);
   const gate = read('ops/ro-stack/state-sse-rollout.mjs'), broker = read('ops/ro-stack/state-sse.mjs'); for (const s of [gate, broker]) assert.match(s, /weatherArt === true \? \{ weatherArt: true \} : \{\}/);
 });
 void test('飛到現場：落點只由伺服器排的事件決定；過期、關著、圖對不上都拒絕；一般回城不變', async () => {

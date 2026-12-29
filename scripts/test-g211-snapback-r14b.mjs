@@ -128,15 +128,8 @@ test('S3: the polling check allows no TRANSITIONAL reread and no periodic reread
 });
 
 
-// ---- S6: patch removals (F6): the client side ------------------------------------------------------------------------
-test('S6 [F6]: removals of Native-owned fields and hostile paths are dropped by the client; a removal-only patch is still applied', () => {
-  const applied = [];
-  const client = StateDelta.createDeltaClient({ getState: () => null, apply: (partial) => applied.push(partial), fullState() {}, reconnect() {}, flashSupply() {} });
-  client.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM', hp: [10, 10], zeny: 5 } });
-  applied.length = 0;
-  assert.equal(client.handle('patch', { cid: 7, s: {}, del: [['character', 'hp'], ['derived', 'zeny'], ['__proto__', 'x'], ['character'], ['derived', '__proto__'], ['derived', 'npcDialog'], 'x', ['a', 'b', 'c']] }), 'patch');
-  assert.deepEqual(applied[0].removed, [['derived', 'npcDialog']]);
-  assert.equal(client.handle('patch', { cid: 7, s: {}, del: [['character', 'hp']] }), 'ignored', 'nothing left to apply');
+// ---- S6: removed paths (F6): the client side ------------------------------------------------------------------------
+test('S6 [F6]: removePaths deletes the named paths and ignores a missing one', () => {
   const target = { derived: { a: 1 } };
   StateDelta.removePaths(target, [['derived', 'a'], ['gone']]);
   assert.deepEqual(target, { derived: {} });

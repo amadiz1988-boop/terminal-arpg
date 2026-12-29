@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import assert from 'node:assert/strict';
 import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import {
@@ -359,7 +360,7 @@ await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
   assert.match(block, /stop = lifetime\.stop/);
   assert.match(block, /setTimeout\(stop, Math\.max\(0, limitMs - recorder\.stopLeadMs\)\)/);
   assert.match(block, /Math\.min\(limitMs, durationMs\)/);
-  const dash = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const dash = dashboardSourceWithReadRoutes();
   assert.match(dash, /voiceMaxDurationMs: voiceMessages\.config\.maxDurationMs/);
   assert.match(dash, /voiceRecorder: \{ audioBitsPerSecond: voiceMessages\.config\.audioBitsPerSecond, stopLeadMs: voiceMessages\.config\.stopLeadMs, maxBytes: voiceMessages\.config\.maxBytes \}/);
   // No literal duration limit anywhere else in the voice code.
@@ -405,7 +406,7 @@ await check('frontend_voice_upload_outcome_stays_visible', async () => {
   assert.doesNotMatch(block.slice(block.indexOf('try {', block.indexOf("'正在上傳語音'"))), /\$\('#chatStatus'\)\.textContent = error\.message/);
 });
 await check('dashboard_wiring_source_contract', async () => {
-  const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const source = dashboardSourceWithReadRoutes();
   assert.match(source, /voice: voiceMessages\.outbound\(capability\)/);
   assert.match(source, /action === VOICE_ACTION\) \{\s*throw new HttpError\(422, 'invalid_transition'\)/);
   assert.doesNotMatch(source, /async function queueVoiceMessage|async function serveVoice|web_voice_messages/);

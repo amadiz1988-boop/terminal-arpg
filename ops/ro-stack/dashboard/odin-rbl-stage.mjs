@@ -744,9 +744,9 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     exploreMark(cell) { marked = Number.isInteger(cell?.x) && Number.isInteger(cell?.y) ? { x: cell.x, y: cell.y } : null; },
     cameraDirection: () => Camera.direction,
-    // G8L-211 搖桿帶動鏡頭（odin-explore.mjs follow）：鏡頭現在的左右角（室內原廠不讓轉、還沒有地圖、鏡頭在導演手上＝null）；走的世界方向
+    // G8L-211 搖桿帶動鏡頭（odin-explore.mjs follow）：鏡頭的左右角（室內原廠不讓轉、還沒有地圖、鏡頭在導演手上＝null）；拇指的角度
     cameraYaw: () => (map === null || parked || !ready || !Camera.target || DB.isIndoor(Camera.currentMap) ? null : immersive.heading()),
-    cameraFollow: (dir, held) => immersive.follow(dir, held),
+    cameraFollow: (deg, held) => immersive.follow(deg, held),
     // 諸神黃昏斷界：另一支檔（不在打包檔裡），要用的 Legacy 物件就是這一份；一頁裝一次。
     strike(install) {
       boot(mapAlias);

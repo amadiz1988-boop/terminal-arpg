@@ -266,18 +266,6 @@
       }
     }
   }
-  // The `patch` event: only the /api/state fields that changed after a result wake. What Native pushes (position, HP/SP, zeny,
-  // weight, phase, inventory, equipment) stays Native's; null when nothing is left. `del` names fields gone from the re-read body
-  // ([key] or [character|derived, key]); they are carried as `removed` and deleted by the merge, minus whatever Native owns.
-  function removedPaths(del, hot) {
-    const safe = part => typeof part === 'string' && part !== '__proto__' && part !== 'constructor' && part !== 'prototype';
-    if (!Array.isArray(del)) return [];
-    return del.filter(path => {
-      if (!Array.isArray(path) || !path.every(safe)) return false;
-      if (path.length === 1) return !['partial', 'character', 'derived'].includes(path[0]) && hot?.[path[0]] === undefined;
-      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && !skillKeys.includes(path[1]) && hot?.[path[0]]?.[path[1]] === undefined;
-    });
-  }
   function removePaths(target, paths) {
     if (!target || !Array.isArray(paths)) return target;
     for (const path of paths) {
@@ -285,24 +273,6 @@
       else if (target[path[0]] && typeof target[path[0]] === 'object') delete target[path[0]][path[1]];
     }
     return target;
-  }
-  function patchPartial(patch, hot, del = null) {
-    if (!patch || typeof patch !== 'object') return null;
-    patch = withoutSkillFacts(patch);
-    const out = { ...patch, partial: true };
-    const removed = removedPaths(del, hot);
-    for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
-    if (hot?.running !== undefined) delete out.running;
-    if (hot?.kills !== undefined) delete out.kills;
-    if (hot?.inventory) {
-      delete out.inventory; delete out.inventoryGeneration; delete out.equipment;
-      if (out.derived) { delete out.derived.inventory; delete out.derived.inventoryGeneration; }
-      if (out.domainRevisions) out.domainRevisions = omit(out.domainRevisions, ['inventory']);
-    }
-    if (hot?.equipment) delete out.equipment;
-    const left = Object.keys(out).filter(key => key !== 'partial' && !(out[key] && typeof out[key] === 'object' && !Array.isArray(out[key]) && !Object.keys(out[key]).length));
-    if (removed.length) out.removed = removed;
-    return left.length || removed.length ? out : null;
   }
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
@@ -424,14 +394,6 @@
           projected.derived.runtimePhase = 'OFFLINE'; projected.running = false;
           remember(projected); apply(projected, { type, seq: last });
           return 'applied';
-        }
-        if (type === 'patch') {
-          // Needs a baseline (a full); the ids and the hot baseline are not touched.
-          if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
-          const partial = patchPartial(data.s, hot, data.del);
-          if (!partial) return 'ignored';
-          apply(partial, { type, seq: last });
-          return 'patch';
         }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
@@ -830,5 +792,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code, state?.derived?.fieldSupply) ?? '';
   }
-  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, farmTargetDisplay, teleportCooldownLeft, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createShownProbe, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { ...root.StateDelta, connectionHealth, renderNativeBehavior, automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, farmTargetDisplay, teleportCooldownLeft, nativeLook, levelMaxedFromNext, supplyOverlay, nativeSlot, nativeEquipment, retryAfterMs, StateEventSource, removePaths, createDeltaClient, createStreamSession, createResubscriber, createShownProbe, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
