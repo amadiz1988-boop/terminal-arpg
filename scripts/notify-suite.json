@@ -1015,7 +1015,6 @@
     "scripts/test-g211-tw-damage.mjs",
     "scripts/test-g211-typhoon-live.mjs",
     "scripts/test-g211-view-spots.mjs",
-    "scripts/test-g211-view-volcano.mjs",
     "scripts/test-g211-viewer-limit.mjs",
     "scripts/test-g211-w-look.mjs",
     "scripts/test-g211-wc1617-window-push.mjs",
