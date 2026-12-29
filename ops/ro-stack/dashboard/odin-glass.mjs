@@ -485,11 +485,11 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const tail = (i2, o2) => { input = i2; out = o2; let bl = blend, dp = depth; if (ovm) { bl = g.isEnabled(g.BLEND); dp = g.isEnabled(g.DEPTH_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); }
     const fogOn = fog + film + p.mist + (glow ? GLOW_MAX : 0) > 0.001, lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null : !fogOn ? 'dry' : glow || dry || p.flare * (1 - p.wet) > 0 ? 'all' : 'wet';
     if (ovm) { // 疊上去：場景在貼圖裡（input）＝讀場景＋疊合圖直接出結果；場景已經在畫布上＝混色疊上去（一筆、只讀疊合圖）。浮塵那幾個小三角形也用混色
-      liteWas = null; ovWas = true; const mixOn = () => { g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); }; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]);
+      liteWas = null; ovWas = true; under?.(); const mixOn = () => { g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); }; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]);
       if (input) { const u = P.overOut.uniform; PostProcess.beforeRenderPass(g, out); g.useProgram(P.overOut); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uScene, 0); g.uniform1i(u.uOver, 1);
-        if (p.pane > 0.001 && (pick ?? plan()) === 'once') { const W2 = g.drawingBufferWidth, H2 = g.drawingBufferHeight, n = ring(H2); P.overRim ??= createProgram(gl, GLASS_VS, OVER_RIM_FS); g.enable(g.SCISSOR_TEST); g.scissor(n, n, W2 - 2 * n, H2 - 2 * n); draw(P.overOut); feed(P.overRim); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); g.uniform1i(P.overRim.uniform.uOver, 1); for (const [x, y, w, h] of strips(W2, H2, n)) { g.scissor(x, y, w, h); draw(P.overRim); } g.disable(g.SCISSOR_TEST); }
+        if (p.pane > 0.001 && ((pick ?? plan()) === 'once' || laid(pick ?? plan()))) { const W2 = g.drawingBufferWidth, H2 = g.drawingBufferHeight, n = ring(H2); P.overRim ??= createProgram(gl, GLASS_VS, OVER_RIM_FS); g.enable(g.SCISSOR_TEST); g.scissor(n, n, W2 - 2 * n, H2 - 2 * n); draw(P.overOut); feed(P.overRim); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); g.uniform1i(P.overRim.uniform.uOver, 1); for (const [x, y, w, h] of strips(W2, H2, n)) { g.scissor(x, y, w, h); draw(P.overRim); } g.disable(g.SCISSOR_TEST); }
         else draw(P.overOut); }
-      else { under?.(); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); if (p.pane > 0.001 && laid(pick ?? plan())) bend(g, feed); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
+      else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); if (p.pane > 0.001 && laid(pick ?? plan())) bend(g, feed); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
       if (motes && held) { const m = P.overMote.uniform; mixOn(); g.useProgram(P.overMote); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, held); g.uniform1i(m.uScene, 0); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, Ot.tex[1]); g.uniform1i(m.uAirMap, 2);
         g.uniform1f(m.uAspect, asp); g.uniform2f(m.uDust, t / 1000 % 3600, 1 / H); g.uniform4f(m.uAir, ...float4); g.bindBuffer(g.ARRAY_BUFFER, quad); g.drawArrays(g.TRIANGLES, 6, 3 * motes); }
       g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND); // 還成原廠平常那一種：後面的數字、下一格的樹都照它
@@ -504,7 +504,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     } else { liteWas = null; PostProcess.beforeRenderPass(g, out); feed(P.comp); g.drawArrays(g.TRIANGLES, 0, 6 + 3 * motes); }
     const wt = wipeNow; // 這一格的擦痕貼圖（沒有擦痕＝null）
     if (water) drops.draw(g, { ...wetOn, wipe: wt });
-    if (!ovm) over?.draw(g, { input, small, w: W, h: H, t, k: seen * (0.4 + 0.6 * Math.min(1, Number(strength()))), night: p.bokeh, drops: field?.tex ?? null, wipe: wt, light: mapped ? X2.tex : null, sheen: GLASS.light });
+    if (!ovm || (input && over?.live())) over?.draw(g, { input, small, w: W, h: H, t, k: seen * (0.4 + 0.6 * Math.min(1, Number(strength()))), night: p.bokeh, drops: field?.tex ?? null, wipe: wt, light: mapped ? X2.tex : null, sheen: GLASS.light });
     for (const i of [11, 10, 4, 3, 2, 1]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); } g.activeTexture(g.TEXTURE0);
     PostProcess.afterRenderPass(g);
     if (bl) g.enable(g.BLEND); if (dp) g.enable(g.DEPTH_TEST);
@@ -520,6 +520,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const w = target(4, 4);
     pass(gl, dirt.tex, { framebuffer: w.fb, width: 4, height: 4 }, { ...glassParams(null, 0), on: true, wet: 1, dew: 1, beam: [1, 1, 1], key: { ...params.key, front: 1 } });
     freeLayer(); gl.bindFramebuffer(gl.FRAMEBUFFER, w.fb); gl.viewport(0, 0, 4, 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dirt.tex); for (const k of ['layer', 'wet', 'dry', 'all']) { gl.useProgram(P[k]); draw(P[k]); } gl.useProgram(P.mote); gl.drawArrays(gl.TRIANGLES, 0, 9); gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(null); sent.clear(); // （暖機送過的參數不算數：第一格全部照送一次）省力玻璃的五支：上面那一次只走到其中一種天氣，這裡每支各畫一次（取樣器都指第 0 格的髒污圖）
+    if (overPlan() || laid(plan())) { overProg(); const list = [P.overOut]; if (laid(plan())) list.push(P.overRim ??= createProgram(gl, GLASS_VS, OVER_RIM_FS)); gl.bindTexture(gl.TEXTURE_2D, dirt.tex); for (const p of list) { gl.useProgram(p); draw(p); } gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(null); } // 玻璃裂的那一格才用到的兩支（手機平常不讀場景貼圖）：現在就編，裂的瞬間才不會頓
     after = null; free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面：target 會留著自己的，綁著髒污圖離開，舞台第一次 clear 就把它清掉
   }
   const Module = {
@@ -540,9 +541,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       if (!active) freeLayer(); // 省力玻璃的小圖：玻璃沒在畫（關掉、進室內、讓開）才還；換圖不還（大小沒變）
       ovTail = null; ovWas = false;
       const wetish = params.rain > 0.005 || params.dew > 0.005 || params.fog > 0.02 || params.mist > 0.02; dampNow = wetish; direct = deep && !PostProcess.sceneReaders?.some(f => f()); // 有水、有霧才需要小圖（乾玻璃只有浮塵會看它）
-      if (active && overPlan() && !over?.live() && (scn || drops.held() || !wetish) && (mode() === 'over' || scn || drops.scene() || !wetish || laid(pick ?? plan()))) { // 疊上去版：上傳、小圖、疊合圖現在就做（用的是上一格的鏡頭：這一格的還沒更新）。還沒有任何小圖的第一格、direct 而主程式沒送小圖：照舊畫法
+      if (active && overPlan() && (!over?.live() || over.lone?.()) && (scn || drops.held() || !wetish) && (mode() === 'over' || scn || drops.scene() || !wetish || laid(pick ?? plan()))) { // 疊上去版：上傳、小圖、疊合圖現在就做（用的是上一格的鏡頭：這一格的還沒更新）。還沒有任何小圖的第一格、direct 而主程式沒送小圖：照舊畫法
         if (scn) { drops.scenery(gl, scn[0], scn[1], scn[2]); scn = null; } else drops.stale();
-        overProg(); params = look(); pass(gl, null, null, params, true); if (mode() === 'direct') return false; // direct：不佔後製那一張，場景直接畫到畫布，疊在 PostProcess.render 的最後
+        overProg(); params = look(); pass(gl, null, null, params, true); if (mode() === 'direct' && !over?.live()) return false; // direct：不佔後製那一張，場景直接畫到畫布，疊在 PostProcess.render 的最後
       }
       return active;
     },
@@ -573,7 +574,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   };
   return {
     scenery(px, w, h) { scn = px ? [px, w, h] : null; }, // 疊上去版：主程式拼好的小圖（w×h×4 位元組，螢幕色，第 0 列＝畫面最下面，a＝亮著的燈佔幾成）；下一格開頭上傳。每秒給 8 次左右就夠
-    over(layer) { over = layer; }, // { step(t, around), draw(g, …), rub(…), at(u, v, asp), live(), clear(換圖＝true), lost()；可以不寫：plain() 現在不需要水滴厚度圖、shut() 這一格整片玻璃都被蓋住 }
+    over(layer) { over = layer; }, // { step(t, around), draw(g, …), rub(…), at(u, v, asp), live(), clear(換圖＝true), lost()；可以不寫：plain() 現在不需要水滴厚度圖、lone() 現在只要場景那張圖（input）：玻璃不必退回舊畫法，多疊這一層就好、shut() 這一格整片玻璃都被蓋住 }
     // 一大片水打上來（海浪，odin-sea-wash.mjs）：clear＝原本的水滴沖掉；drops＝水退掉後留下的 [u, v, 半徑, 停幾秒]。玻璃濕一陣子再慢慢乾，照樣會往下流、手指擦得掉
     soak({ clear = false, drops: list = [] }) {
       const size = sizeOf(gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight)); if (clear) { rain.clear(); if (rainAt === null) { rainAt = now(); dried = 1; } } rain.step(0, size);
