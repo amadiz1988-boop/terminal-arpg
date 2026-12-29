@@ -247,6 +247,7 @@
     "scripts/test-g211-storage-reason-text.mjs",
     "scripts/test-g211-story-engine.mjs",
     "scripts/test-g211-story-text.mjs",
+    "scripts/test-g211-story-ui.mjs",
     "scripts/test-g211-sub-storm.mjs",
     "scripts/test-g211-swarm-ready.mjs",
     "scripts/test-g211-telemetry-413.mjs",
