@@ -89,7 +89,8 @@ void main() {
 // height(x, z)：地高。step() 的結果交給 draw；沒有事件（null）或沒東西可畫＝一個指令都不送
 export function installEclipse(kit) {
   const { gl } = kit, logic = createEclipse(), ground = createPatches(kit, kit.height, GROUND_FS, ['uMoon', 'uGlow']), veil = createPainter(kit, VEIL_VS, VEIL_FS, ['uSun', 'uBurn', 'uMoon', 'uWide']);
-  return { step: i => logic.step(i), clear: () => logic.clear(),
+  return { step(i) { const o = logic.step(i); if (o && i.level < 4) { ground.warm(); veil.warm(); } return o; }, // 事件一開始就先編好
+     clear: () => logic.clear(),
     ground(o, view, proj) { // 地面畫完、人物之前：人才會站在光斑上面
       if (!o?.patches.length) return 0; const [mx, my] = moonAt(o.strength, o.leaving);
       return ground.draw(o.patches, view, proj, [gl.DST_COLOR, gl.ONE], loc => { gl.uniform4f(loc.uMoon, mx, my, MOON, o.ms / 1000 % 3600); gl.uniform3f(loc.uGlow, mix(2, 5, smooth(0.3, 0.95, o.covered)), o.band, 0.46); }); // 顏色乘在地面自己的顏色上＝陽光照亮它，不是貼一層白

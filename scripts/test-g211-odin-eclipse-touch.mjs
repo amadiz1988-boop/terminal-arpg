@@ -1,7 +1,7 @@
 // G8L-211 日蝕互動。瀏覽器不在預設位置時用環境變數 CHROMIUM_PATH
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraOf, event, openLab, withMutant } from './sky-interact-lab/test-kit.mjs';
+import { cameraOf, event, openLab, withMutant, warmed } from './sky-interact-lab/test-kit.mjs';
 
 const FILE = 'odin-eclipse-touch.mjs', load = () => import(`../ops/ro-stack/dashboard/${FILE}`);
 const SUN = [Math.sin(3.75) * Math.cos(0.56), -Math.sin(0.56), Math.cos(3.75) * Math.cos(0.56)], AT = [3.75 * 180 / Math.PI, 0.56 * 180 / Math.PI], people = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, x: i, z: 0 }));
@@ -44,3 +44,8 @@ async function drawn({ shot, errors }) {
 }
 test('真瀏覽器：光斑、刺白看得到，全食不畫，狀態還原', () => openLab('eclipse', drawn));
 test('改壞會紅：光斑沒有畫出來', () => openLab('eclipse', async k => { await assert.rejects(drawn(k), /光斑要看得到/); }, [FILE, 'color = vec4(vec3(1.0, 0.93, 0.78) * k, 1.0);', 'color = vec4(0.0);']));
+
+// 沒有平行編譯的瀏覽器：事件開始就先備好，不等第一次要畫
+const early = (t, m) => { const e = event(), run = (s, level) => warmed(t, m.installEclipse, ms => input(e, e.phases.warn + ms, cameraOf(0, 0), { level }), s); assert.equal(run(19, 1), 0, '進場 20 秒內不搶'); assert.equal(run(21, 1), 2, '還沒畫之前就要編好'); assert.equal(run(21, 4), 0, '第 4 級不編'); };
+test('沒有平行編譯也提早編好', async t => early(t, await load()));
+test('改壞會紅：等到要畫才編', t => withMutant(FILE, [FILE, 'if (o && i.level < 4) { ground.warm(); veil.warm(); }', ''], async m => assert.throws(() => early(t, m), /還沒畫之前就要編好/)));
