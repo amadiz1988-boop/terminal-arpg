@@ -74,9 +74,9 @@ test('全服同一道：站在那段岸附近的人，不管站哪、朝哪看�
     const { hero } = { hero: runs[0].mine[0][1] }, { o, along, land } = w.shore; for (const side of [-7, 0, 7]) { const x = o[0] + along[0] * side, z = o[1] + along[1] * side; let when = 0; for (let t = w.hit - 4; t < w.hit + 4; t += 0.002) if (-((x - hero.at[0]) * hero.n[0] + (z - hero.at[1]) * hero.n[1]) >= (t - hero.hit) * HERO.speed) when = t; assert.ok(Math.abs(when - w.hit - late(w, side)) < 0.05, `沿岸 ${side} 格：浪頂 ${when - w.hit}、推人 ${late(w, side)}`); assert.ok(land[0] === -1); }
   }
 });
-test('遠近：漫得到的範圍內整片沖刷（先看到人被沖走才蓋上來）、再過去幾格十幾滴、更遠沒事；俯視、背對海不蓋住畫面，只有幾滴；在打怪只看得到浪', () => {
-  const w = ashore(many[1], false), near = play(w, [214, 196], [205, 4, 196]), mid = play(w, [211, 196], [202, 4, 196]), far = play(w, [205, 196], [196, 4, 196]), off = play(w, [198, 196], [189, 4, 196]), top = play(w, [213, 196], [150, 80, 196]), busy = play(w, [213, 196], [204, 4, 196], { fight: true }), hit = r => r.wet.filter(t => t > 299 && t < 304);
-  for (const [r, eye] of [[near, 205], [mid, 202]]) { assert.equal(hit(r).length, 1); const late1 = ASHORE.glass + (215.5 - eye) / ASHORE.speed; assert.ok(Math.abs(hit(r)[0] - 300 - late1) < 0.05, `${hit(r)[0]}`); assert.ok(late1 > (215.5 - (r === near ? 214 : 211)) / SURGE.speed + 0.3, '人先被沖到，水才蓋住畫面'); }
+test('遠近：漫得到的範圍內整片沖刷（先看到人被沖走才蓋上來）、再過去幾格十幾滴、更遠沒事；平常的俯視也沖得到，拉到很遠看整座城只有幾滴；在打怪只看得到浪', () => {
+  const w = ashore(many[1], false), near = play(w, [214, 196], [205, 4, 196]), mid = play(w, [211, 196], [202, 4, 196]), far = play(w, [205, 196], [196, 4, 196]), off = play(w, [198, 196], [189, 4, 196]), high = play(w, [213, 196], [196, 28, 179], { yaw: Math.PI / 4 }), top = play(w, [213, 196], [150, 80, 196]), busy = play(w, [213, 196], [204, 4, 196], { fight: true }), hit = r => r.wet.filter(t => t > 299 && t < 304);
+  for (const [r, eye] of [[near, 205], [mid, 202], [high, 196]]) { assert.equal(hit(r).length, 1); const late1 = ASHORE.glass + (215.5 - eye) / ASHORE.speed; assert.ok(Math.abs(hit(r)[0] - 300 - late1) < 0.05, `${hit(r)[0]}`); assert.ok(late1 > (215.5 - (r === near ? 214 : r === mid ? 211 : 213)) / SURGE.speed + 0.3, '人先被沖到，水才蓋住畫面'); }
   for (const r of [far, off, top, busy]) assert.equal(hit(r).length, 0); const drops = r => r.few.filter(t => t > 299 && t < 304).length; assert.ok(drops(far) >= 1 && drops(top) >= 1); assert.equal(drops(off), 0); assert.equal(drops(busy), 0);
 });
 test('離那段岸很遠的人：平常那幾道看不到（自己這邊照舊），瘋狗浪從自己面前的迎浪碼頭打上來、水不漫上岸；最多斜 20 度；背風的牆不打；沒有平岸的圖也一樣', () => {

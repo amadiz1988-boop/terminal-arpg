@@ -275,8 +275,8 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   function pour(m, warmup = false) { // 漫上岸的水：寫深度，泡在水裡的腳才會被蓋住
     const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.flood; gl.useProgram(p); gl.uniform4fv(u.U, U); m.fury.flood.uni[14] = warmup ? 1 : m.fierce; gl.uniform4fv(u.uS, m.fury.flood.uni); over(); gl.depthMask(true); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : FLOOD_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
-  function drip(m, warmup = false) { // 腳邊濺起來、身上滴下來的水珠
-    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.drips, { rows, n } = m.fury.flood; gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uD, rows); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : n * DRIP_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
+  function drip(m, warmup = false) { // 腳邊濺起來、身上滴下來的水
+    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.drips, { rows, n } = m.fury.flood; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.sheet.grain); gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uD, rows); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : n * DRIP_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   function slap(m, warmup = false) { // 浪拍上碼頭的水簾：一段牆一份網格（crownMesh），全部在頂點著色器裡算；沒水花的牆段第一步就丟掉
     const was = glState.program, cull = glState.on[gl.CULL_FACE], e = m.slap; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.foamy); gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.pier); gl.drawElementsInstanced(gl.TRIANGLES, m.crown, gl.UNSIGNED_SHORT, 0, warmup ? 1 : m.piers); done(was); if (cull) gl.enable(gl.CULL_FACE);

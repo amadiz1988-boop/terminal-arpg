@@ -5,8 +5,8 @@
 // 姿勢只在「畫的那一刻」換上、畫完還原：角色自己的動作、血量、能不能走都沒動，別的程式看到的還是站著；倒地用角色原本的倒地圖，不是死亡狀態，也不出聲。
 // 原廠對照：roBrowserLegacy 的擊退是瞬間換位置（Engine/MapEngine/Entity.js:460 onEntityJump），沒有滑行、後仰、跌倒爬起。
 const mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-// cell 滑一格幾毫秒（前快後慢；一開始和水一樣快，每秒 7.6 格，不會跑到水前面）、least 最少滑多久、lean 站不穩斜幾度、slip 幾毫秒後腳才滑開、down 幾毫秒後倒地（腰的高度落到地上約 0.43 秒）、wait 伺服器說可以動了以後最多再躺多久（等水退）、sit 坐起來多久、stand 站穩多久、wet 身上濕多久、ahead 自己那一筆「停」比「滑」早幾毫秒到（rift-core.js：自己的走和停不等現場畫面那 0.2 秒）
-export const BODY = Object.freeze({ cell: 290, least: 420, lean: 13, slip: 100, down: 520, wait: 1300, sit: 430, stand: 320, wet: 9000, skid: 90, drip: 700, ahead: 200 });
+// cell 滑一格幾毫秒（前快後慢；一開始和水一樣快，每秒 7.6 格，不會跑到水前面）、least 最少滑多久、lean 站不穩斜幾度、slip 幾毫秒後腳才滑開、down 幾毫秒後倒地（腰的高度落到地上約 0.43 秒）、wait 伺服器說可以動了以後最多再躺多久（等水退）、sit 坐起來多久、stand 站穩多久、wet 身上濕多久、drip 隔幾毫秒滴一次：剛離開水～快乾了、ahead 自己那一筆「停」比「滑」早幾毫秒到（rift-core.js：自己的走和停不等現場畫面那 0.2 秒）
+export const BODY = Object.freeze({ cell: 290, least: 420, lean: 13, slip: 100, down: 520, wait: 1300, sit: 430, stand: 320, wet: 9000, skid: 90, drip: [120, 900], ahead: 200 });
 export const glideMs = cells => Math.max(BODY.least, BODY.cell * cells), glideAt = q => 1 - (1 - Math.min(1, Math.max(0, q))) ** 2.2; // 滑到幾成
 // 這一刻的姿勢。fall：跌倒；ms：滑多久；up：幾毫秒時開始爬起（還沒決定＝Infinity）→ act 用哪個動作、lean 頭往推來的那一側斜幾度（負＝往被推的方向）、tall 站多高（1＝沒變）、done 演完了
 export function poseAt({ fall, ms, up = Infinity }, t) {
@@ -15,9 +15,9 @@ export function poseAt({ fall, ms, up = Infinity }, t) {
   if (t < up) return { act: 'DIE', lean: 5 * Math.sin((t - BODY.down) * 0.009) * Math.exp(-(t - BODY.down) / 700), tall: 1, done: false }; // 躺著，水還在晃
   const r = t - up; return r < BODY.sit ? { act: 'SIT', lean: 0, tall: mix(0.90, 1, smooth(0, 160, r)), done: false } : { act: null, lean: 0, tall: mix(0.86, 1, smooth(BODY.sit, BODY.sit + BODY.stand, r)), done: r > BODY.sit + BODY.stand };
 }
-export const tintAt = (t, k) => 1 - 0.24 * k * smooth(0, 120, t) * (1 - smooth(BODY.wet * 0.45, BODY.wet, t)); // 濕了：暗一點，慢慢乾
+export const tintAt = (t, k) => 1 - 0.34 * k * smooth(0, 120, t) * (1 - smooth(BODY.wet * 0.45, BODY.wet, t)); // 濕了：暗一點、偏冷（三成四是看畫面調的），慢慢乾
 const MUTE = Object.freeze({ play() {}, free() {}, freeOnAnimationEnd() {}, playEX() {}, setGID() {}, emit() {} }); // 倒地圖自己帶聲音（那是死掉的叫聲）：不出聲
-// blowing()：這張圖現在有自然力在作用嗎；deep(x, y)：那一格的水現在多深（格；沒有水＝0）；fx(哪一種, 人, 往哪邊 [x, y], 多大)：這種天氣自己的水花、塵土（skid 滑的時候腳邊、fall 倒下、drip 滴水）；tick：現在幾毫秒
+// blowing()：這張圖現在有自然力在作用嗎；deep(x, y)：那一格的水現在多深（格；沒有水＝0）；fx(哪一種, 人, 往哪邊 [x, y], 多大)：這種天氣自己的水花、塵土（skid 滑的時候腳邊、fall 倒下、lie 躺著的每一格、drip 滴水）；tick：現在幾毫秒
 export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude, tick = () => Date.now(), blowing = () => false, deep = () => 0, fx = () => {} }) {
   const bodies = new Map(), way = [0, 0]; let tilt = null, draw = null; // 一個人一筆；tilt：正在畫的這個人怎麼斜
   const body = e => { let b = bodies.get(e); if (!b) bodies.set(e, b = { e, glide: null, pose: null, wet: -Infinity, soak: 0, next: 0, drop: 0, dir: [0, 0] }); return b; };
@@ -35,7 +35,7 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
     const { e, glide: g, pose: p } = b; if (!e.position || EntityManager.get(e.GID) !== e) return false; // 離場、換圖（每次進圖人都是新的）：收掉
     if (g) { const k = glideAt((now - g.at) / g.ms); place(e, mix(g.x0, g.x1, k), mix(g.y0, g.y1, k)); if (now >= b.next) { b.next = now + BODY.skid; if (k < 0.96) fx('skid', e, b.dir, 1 - k); } if (now - g.at >= g.ms) { place(e, g.x1, g.y1); b.glide = null; } }
     if (p) { const t = now - p.at; if (p.up === Infinity && p.fall && t >= p.lie && (deep(e.position[0], e.position[1]) < 0.12 || t >= p.lie + BODY.wait || e.action !== e.ACTION.IDLE)) p.up = t; if (t > BODY.down && !b.glide && e.action === e.ACTION.WALK) b.pose = null; else if (poseAt(p, t).done) b.pose = null; } // 自己走動了：不擋
-    if (now - b.wet < BODY.wet * 0.7 && now >= b.drop) { b.drop = now + BODY.drip; fx('drip', e, b.dir, b.soak * (1 - (now - b.wet) / (BODY.wet * 0.7))); } return Boolean(b.glide || b.pose || now - b.wet < BODY.wet);
+    if (p?.fall && p.up === Infinity && now - p.at > BODY.down) fx('lie', e, b.dir, 1); const dry = (now - b.wet) / (BODY.wet * 0.7); if (dry < 1 && now >= b.drop) { b.drop = now + mix(BODY.drip[0], BODY.drip[1], dry); fx('drip', e, b.dir, b.soak * (1 - dry)); } return Boolean(b.glide || b.pose || now - b.wet < BODY.wet);
   }
   function lean(blend) { // 代替 SpriteRenderer.render：繞腳底轉、壓低、弄濕（this＝SpriteRenderer）。腳下的影子照舊
     if (this.shadowQueue || !tilt) return draw.call(this, blend); const { offset, size, color, angle } = this, [ox, oy] = offset, [, h] = size, [r, g, bl] = color, { turn, tall, dim } = tilt, a = turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), y = oy * tall;
