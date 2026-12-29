@@ -6,7 +6,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
-import { KINDS } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
+import * as V from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { WONDERS } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
@@ -32,7 +32,7 @@ async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live�
     const a = S.aimOf(e, mid(e), { elev: 40, az: 100, night: 0, cover: 0 }); assert.ok(Number.isFinite(a.yaw) && a.pitch >= 90 && a.pitch <= 230);
     // 三種狀態與「去不去得了」
     assert.deepEqual([e.phases.announce, mid(e), e.phases.clear - 1].map(t => L.pinState(e, t)), ['soon', e.phases.clear - mid(e) < 4 * MIN ? 'ending' : 'live', 'ending']);
-    assert.equal(L.tripFor(e, e.phases.clear, { map: 'x' }), null); assert.match(L.tripFor(e, mid(e), { map: e.map }).why, /已經在/); assert.match(L.tripFor(e, e.phases.warn - 1, { map: 'x' }).why, /還沒開始/); assert.equal(L.tripFor(e, mid(e), { map: 'x' }).why, null); assert.equal(L.tripFor(e, mid(e), { map: 'x' }).field, /_fild\d/.test(e.map));
+    assert.equal(L.tripFor(e, e.phases.clear, { map: 'x' }), null); const to = V.visitOf(e) ?? { map: 'spot_map', at: [1, 2], action: 'spot' }; assert.equal(V.visitOf(e) === null, /_fild\d/.test(e.map), '野外還沒有觀賞區'); if (!V.visitOf(e)) assert.equal(L.tripFor(e, mid(e), { map: 'x' }), null, '沒有目的地就不出按鈕'); assert.equal(V.visitOf(e, { [e.map]: to }), to, '填一筆就有'); assert.match(L.tripFor(e, mid(e), { map: to.map }, to).why, /已經在/); assert.match(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why, /還沒開始/); assert.deepEqual(L.tripFor(e, mid(e), { map: 'x' }, to), { text: '飛到現場看', why: null, to });
   }
   assert.equal(S.columnSeen([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0], [0, 500], 0, 10, 2), false, '在背後不畫');
 }
@@ -74,7 +74,7 @@ void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的
 void test('變異：每一條都抓得到', async () => {
   const S = 'odin-weather-stage.mjs', L = 'odin-weather-live.mjs', list = [
     [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && LOCAL[e.kind]', 'LOCAL[e.kind]'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
-    [S, 'ms < p.warn || ms >= p.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === e.map ?', 'false ?'],
+    [S, 'ms < p.warn || ms >= p.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
   ];
   for (const [file, from, to] of list) { const m = await load(file, from, to), other = await import(`../ops/ro-stack/dashboard/${file === S ? L : S}`); await assert.rejects(rules(...(file === S ? [m, other] : [other, m])), undefined, `沒抓到：${from}`); }
 });

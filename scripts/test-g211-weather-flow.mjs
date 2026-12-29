@@ -48,9 +48,9 @@ void test('掛機中：大地圖小頭像 → 點了才出文字 → 先問一�
     await page.evaluate(m => push(m, 'AUTO_FARM'), HOME); await page.waitForFunction(() => !document.querySelector('.weather-back')); assert.equal(await page.evaluate(() => localStorage.getItem('g8l-weather-home')), null);
   });
 });
-void test('沒在掛機：不說暫停、到了沒有回去的鈕；野外＝去那裡狩獵；伺服器說結束了要看得懂', async () => {
+void test('沒在掛機：不說暫停、到了沒有回去的鈕；野外還沒有觀賞區＝只有字、沒有按鈕；伺服器說結束了要看得懂', async () => {
   await game(async ({ page }) => { await bridge(page); await page.click(pin(CITY)); await page.click('.weather-card button:first-child'); await page.waitForSelector('#worldMapConfirm:not(.hidden)'); assert.match(await page.textContent('#worldMapConfirmTitle'), /^飛到/); await page.click('#worldMapConfirmSubmit'); await page.waitForFunction(() => window.sent.length === 1); await page.evaluate(m => push(m, 'IDLE'), CITY.map); await page.waitForTimeout(500); assert.equal(await page.locator('.weather-back').count(), 0); }, { hunting: false });
-  await game(async ({ page, shot }) => { await bridge(page); await page.click(pin(WILD)); assert.match(await page.textContent('.weather-card'), /去那裡狩獵/); await page.click('.weather-card button:first-child'); await page.waitForSelector('#worldMapConfirm:not(.hidden)'); await shot('field-去那裡狩獵.png'); await page.click('#worldMapConfirmSubmit'); await page.waitForFunction(() => window.sent.length === 1); assert.deepEqual(await page.evaluate(() => [window.sent[0][0], window.sent[0][1].mapId]), ['/api/grind-target', WILD.map]); });
+  await game(async ({ page, shot }) => { await bridge(page); await page.click(pin(WILD)); assert.match(await page.textContent('.weather-card'), new RegExp(WILD.name)); assert.deepEqual(await page.locator('.weather-card button').allTextContents(), ['關閉']); await shot('map-3-野外只有字.png'); });
   await game(async ({ page }) => { await bridge(page); await page.click(pin(CITY)); await page.click('.weather-card button:first-child'); await page.click('#worldMapConfirmSubmit'); await page.waitForFunction(() => /已經結束/.test(document.querySelector('#worldMapNotice').textContent)); assert.equal(await page.locator('.weather-back').count(), 0); }, { refuse: 'WEATHER_EVENT_OVER' });
 });
 void test('開關缺一個：零個氣象請求、零節點，大地圖和以前一樣', async () => {

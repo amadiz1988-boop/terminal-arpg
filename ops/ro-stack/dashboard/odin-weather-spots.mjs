@@ -31,6 +31,10 @@ export const PLACES = Object.freeze({
   崑崙: Object.freeze(three('gonryun', [[156, 81], [160, 72]], [[219, 131], [209, 129]], [[121, 129], [133, 130]])),
   汶巴拉溪邊: Object.freeze(three('um_fild01', [[91, 94], [99, 94]], [[145, 83], [135, 77]], [[126, 210], [116, 203]])), // 水邊兩格內的乾地
 });
+// 「飛到現場看」飛去哪：地圖＋座標＋動作（動作＝app.js weatherPage 裡同名的那一個）。城鎮用自己的觀賞點、走彩虹橋回城那條路（town）。
+// 野外要等「觀賞區」（E:/codex-task-data/g211-view-spot/PLAN.md：沒有怪、不能戰鬥、可以走動）：做好照 野外地圖: { map, at: [x, y], action } 填一筆；沒填的只播報、不出按鈕。
+export const WILD_VIEWS = Object.freeze({});
+export const visitOf = (e, wild = WILD_VIEWS) => wild[e.map] ?? (/_fild\d/.test(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
 // 台詞用字和地圖名不同的地方：畫面上的地名照地圖名，念的那句照錄音
 export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）

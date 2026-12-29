@@ -5,23 +5,22 @@ import { serverNow } from './odin-gfx-sky.mjs';
 import { eventsAt, noticesNow } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { createWeatherNews, whereText } from './odin-weather-news.mjs';
+import { visitOf } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
 export const PACK = '/ro/client/weather/pack.6bdde70cbb161e26.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
-const isField = map => /_fild\d/.test(map);
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
-// 「飛到現場看」：能不能去、不能的話為什麼。city＝城鎮（傳到觀賞點）；野外沒有「只站著看」的傳送，改成去那裡狩獵
-export function tripFor(e, ms, state) {
-  if (ms >= e.phases.clear) return null;
-  const field = isField(e.map), text = field ? '去那裡狩獵' : '飛到現場看';
-  const why = state.map === e.map ? '你已經在這張地圖上了' : !state.map ? '角色資料還沒到，請稍候' : ms < e.phases.warn ? `還沒開始，約 ${Math.max(1, Math.round((e.phases.warn - ms) / 60e3))} 分後才看得到` : null;
-  return { text, why, field };
+// 「飛到現場看」：去哪裡（odin-weather-spots.mjs visitOf）、能不能去、不能的話為什麼。沒有可以去看的地方＝null，只播報、不出按鈕
+export function tripFor(e, ms, state, to = visitOf(e)) {
+  if (ms >= e.phases.clear || !to) return null;
+  const why = state.map === to.map ? '你已經在這張地圖上了' : !state.map ? '角色資料還沒到，請稍候' : ms < e.phases.warn ? `還沒開始，約 ${Math.max(1, Math.round((e.phases.warn - ms) / 60e3))} 分後才看得到` : null;
+  return { text: '飛到現場看', why, to };
 }
 
 // 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
-// page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(event, scene)、field(event)、back(map)：走彩虹橋；stage()：奧丁之眼的舞台
+// page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null;
   const news = createWeatherNews({ now, visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
@@ -33,9 +32,8 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
   function fly(e) {
     const s = page.state(), t = tripFor(e, now(), s); if (!t || t.why) return;
     wanted = e.id; art?.face(e.id); // 到了那張圖鏡頭會轉過去
-    const home = s.hunting && s.home ? { charId: s.charId, map: s.home, at: now(), event: e.id, on: e.map } : null;
-    if (t.field) { void page.field(e); return; }
-    void page.town(e, { event: e.id, title: s.hunting ? '暫停狩獵飛過去？' : `飛到${e.placeName}看${e.name}？`, note: `${e.placeName}・${e.name}\n傳送費用：免費${home ? '\n看完按一下「回去繼續狩獵」就會回到原來的地圖' : ''}`, submit: '飛過去',
+    const home = s.hunting && s.home ? { charId: s.charId, map: s.home, at: now(), event: e.id, on: t.to.map } : null;
+    void page[t.to.action](t.to, { event: e.id, title: s.hunting ? '暫停狩獵飛過去？' : `飛到${e.placeName}看${e.name}？`, note: `${e.placeName}・${e.name}\n傳送費用：免費${home ? '\n看完按一下「回去繼續狩獵」就會回到原來的地圖' : ''}`, submit: '飛過去',
       arrived: () => { writeHome(home); paintBack(); } });
   }
   function paintBack() {
@@ -82,10 +80,10 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
     pinTimer = setTimeout(() => { if (doc.getElementById('worldMapOverlay')?.classList.contains('hidden')) clearPins(); else tick(); }, 30e3);
   }
   function open(e) {
-    card?.remove(); const t = tripFor(e, now(), page.state()); if (!t) return;
+    card?.remove(); const t = tripFor(e, now(), page.state());
     card = doc.createElement('div'); card.className = 'weather-card'; const p = (text) => { const n = doc.createElement('p'); n.textContent = text; return n; }, b = (text, fn) => { const n = doc.createElement('button'); n.type = 'button'; n.textContent = text; n.addEventListener('click', fn); return n; };
-    const go = b(t.text, () => { card?.remove(); card = null; fly(e); }), foot = doc.createElement('footer'); go.disabled = Boolean(t.why); foot.append(go, b('關閉', () => { card?.remove(); card = null; }));
-    card.append(p(e.name), p(whereText(e, now())), ...(t.why ? [p(t.why)] : []), foot); doc.querySelector('#worldMapOverlay .world-map-stage')?.append(card);
+    const foot = doc.createElement('footer'); if (t) { const go = b(t.text, () => { card?.remove(); card = null; fly(e); }); go.disabled = Boolean(t.why); foot.append(go); } foot.append(b('關閉', () => { card?.remove(); card = null; }));
+    card.append(p(e.name), p(whereText(e, now())), ...(t?.why ? [p(t.why)] : []), foot); doc.querySelector('#worldMapOverlay .world-map-stage')?.append(card);
   }
 
   // ── 奧丁之眼的舞台：眼睛要開了才載 ──

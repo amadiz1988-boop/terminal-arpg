@@ -8,7 +8,7 @@ import { DEPTH_GLSL, HEAD, NL, bakeTable, clamp, eyeOf, kit, mix, outOfSight, pr
 export const FOG_SIZE = 256;
 // top 霧頂高（格，從 ground 算）、sea 海面比 ground 低多少、from 開始時霧前緣在事件地點外海幾格、reach 最遠灌進陸地幾格、edge 前緣多寬一段由薄變厚、dense 每格濃度、
 // tile 霧圖一張蓋幾格、drift 霧團往陸地走多快（格/秒）、clear 主角身邊讓開幾格、beam 光束長（格）、sweep 燈塔幾秒轉一圈
-export const SEAFOG = Object.freeze({ top: 12, sea: 3, from: 90, reach: 85, edge: 24, dense: 0.18, tile: 62, drift: 0.62, clear: 6, beam: 74, sweep: 15, lamps: 7 });
+export const SEAFOG = Object.freeze({ top: 12, sea: 3, from: 90, reach: 85, edge: 24, dense: 0.18, tile: 62, drift: 0.62, clear: 9, beam: 74, sweep: 15, lamps: 7 });
 // 降級：mode 1＝全畫面積分、0＝水平霧片；swirl 前緣捲動要不要算；lamps 最多幾個光暈（燈塔另算）
 export const SEAFOG_TIERS = Object.freeze([
   Object.freeze({ mode: 1, swirl: 1, lamps: 7 }), Object.freeze({ mode: 1, swirl: 1, lamps: 4 }), Object.freeze({ mode: 1, swirl: 0, lamps: 0 }), Object.freeze({ mode: 0, swirl: 0, lamps: 0 }),
@@ -59,7 +59,8 @@ const FOG_GLSL = [
   '  if (uBc.a > 0.0) { vec3 b = p - uBeam.xyz; float r = length(b.xz), side = abs(b.x * sin(uBeam.w) - b.z * cos(uBeam.w)) / (1.2 + 0.1 * r); c += uBc.rgb * uBc.a * (exp(-side * side) * 26.0 / (26.0 + r) * smoothstep(3.0, 14.0, r) + 0.55 * exp(-r * 0.13)); } // 光束掃過霧面，照亮那一條；燈下一圈微光',
   '  return c;',
   '}',
-  'float near_(vec2 p) { return uMe.z > 0.0 ? mix(uMe.w, 1.0, smoothstep(uMe.z * 0.5, uMe.z * 1.6, distance(p, uMe.xy))) : 1.0; } // 主角身邊淡一點，看得到自己',
+  'float near_(vec2 p) { return uMe.z > 0.0 ? mix(uMe.w, 1.0, smoothstep(uMe.z * 0.7, uMe.z * 1.8, distance(p, uMe.xy))) : 1.0; } // 主角身邊淡到幾乎沒有：自己、身邊的怪物與數字永遠清楚',
+  'float most(vec2 p) { return uMe.z > 0.0 ? mix(0.7, 1.0, smoothstep(26.0, 80.0, distance(p, uMe.xy))) : 1.0; } // 主角附近最濃也留三成透：圈外的角色還看得出輪廓；遠處照樣白茫茫',
 ].join(NL);
 export const FOG_VS = [
   HEAD, 'uniform mat4 uMV; uniform mat4 uP; out vec3 vR;',
@@ -77,7 +78,7 @@ export const FOG_FS = [
   '  float xa = cut - f0 - fd * a, xb = cut - f0 - fd * b; run *= abs(xb - xa) < 0.05 ? clamp(xa / uW.w, 0.0, 1.0) : (ramp(xb) - ramp(xa)) / (xb - xa); // 前緣由薄變厚也是直接積分，不硬切',
   '  vec4 n = lump(p, in_); n = mix(n, vec4(0.55, 0.5, 0.5, 0.5), smoothstep(90.0, 420.0, t * L)); n = mix(n, vec4(0.52, 0.5, 0.5, n.a), 0.45 * (1.0 - smoothstep(0.7, 1.15, y0 / H)) * smoothstep(0.0, 8.0, cut - f0)); // 人在霧裡：看到的是一路上的平均，沒有表面紋路',
   '  float thick = body(n, in_, up), tau = uA.y * run * (0.12 + 1.5 * thick);',
-  '  float A = (1.0 - exp(-tau)) * uA.x * near_(uE.xz + vR.xz * b); if (A < 0.004) discard;',
+  '  vec2 foot = uE.xz + vR.xz * b; float A = min((1.0 - exp(-tau)) * uA.x, most(foot)) * near_(foot); if (A < 0.004) discard;',
   '  o = vec4(shade(n, p, -vR / L, up, thick) * A, A);',
   '}',
 ].join(NL);
@@ -91,7 +92,8 @@ export const SHEET_VS = [
 export const SHEET_FS = [
   HEAD, 'uniform sampler2D uN;', FOG_GLSL, 'in vec3 vW; in float vK; out vec4 o;',
   'void main() { vec3 V = uE - vW; float L = length(V); V /= L; float in_ = tongue(vW.xz) - ahead(vW.xz); if (in_ <= 0.0) discard; vec3 p = vW + vec3(max(vK, 0.0) * 17.0, 0.0, max(vK, 0.0) * 9.0); vec4 n = lump(p, in_); float up = clamp((vW.y - uO.z) / uO.w, 0.0, 1.0), thick = body(n, in_, up);',
-  '  float tau = uA.y * (vK < -0.5 ? 26.0 * at(vW.y - uO.z, uO.w) : uO.w * 0.42 / max(abs(V.y), 0.12)) * (0.12 + 1.5 * thick) * smoothstep(0.0, 5.0, in_), A = (1.0 - exp(-tau)) * uA.x * near_(vW.xz) * (1.0 - smoothstep(200.0, 320.0, L)); if (A < 0.004) discard; o = vec4(shade(n, vW, V, 0.35 + up, thick) * A, A); }',
+  '  float tau = uA.y * (vK < -0.5 ? 26.0 * at(vW.y - uO.z, uO.w) : uO.w * 0.42 / max(abs(V.y), 0.12)) * (0.12 + 1.5 * thick) * smoothstep(0.0, 5.0, in_), d = uE.y - vW.y; vec2 foot = d > 1.0 ? uE.xz + (vW.xz - uE.xz) * min((uE.y - uO.z - 1.0) / d, 3.0) : vW.xz; // 霧片在半空，圈要對準它擋住的那塊地',
+  '  float A = min((1.0 - exp(-tau)) * uA.x, 1.0 - sqrt(1.0 - most(foot))) * near_(foot) * (1.0 - smoothstep(200.0, 320.0, L)); if (A < 0.004) discard; o = vec4(shade(n, vW, V, 0.35 + up, thick) * A, A); }',
 ].join(NL);
 // 燈塔光錐（兩道、背對背）＋光暈。顏色直接加上去（alpha 0）。
 export const BEAM_ROWS = 6, BEAM_SEG = 14;
@@ -148,7 +150,7 @@ export function installSeafog({ gl, glState, WebGL = null }) {
       K.begin(made.vao, made.noise, depth);
       if (fog) {
         p = depth?.tex ? made.fog : made.sheet; K.common(p, c); shared();
-        gl.uniform4f(U('uW'), d[0], d[1], look.front, F.edge); gl.uniform4f(U('uA'), look.alpha * 0.96, F.dense * look.dense, look.holes, T.swirl); gl.uniform4f(U('uMe'), o.center?.[0] ?? 0, o.center?.[1] ?? 0, o.center ? F.clear : 0, 0.55); gl.uniform4f(U('uBc'), ...colour, beam ? 0.55 * glow : 0);
+        gl.uniform4f(U('uW'), d[0], d[1], look.front, F.edge); gl.uniform4f(U('uA'), look.alpha * 0.96, F.dense * look.dense, look.holes, T.swirl); gl.uniform4f(U('uMe'), o.center?.[0] ?? 0, o.center?.[1] ?? 0, o.center ? F.clear : 0, 0.12); gl.uniform4f(U('uBc'), ...colour, beam ? 0.55 * glow : 0);
         const n = depth?.tex ? 3 : 18; if (depth?.tex) gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, n); gl.enable(gl.DEPTH_TEST); last = { draws: 1, vertices: n, reads: depth?.tex ? 2 : 1 };
       }
       const lights = [...(beam ? [{ pos: B.pos, size: 7, colour }] : []), ...lamps];
