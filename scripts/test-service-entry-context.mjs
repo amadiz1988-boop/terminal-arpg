@@ -9,7 +9,7 @@ import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messa
 import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import {serviceAhead} from '../ops/ro-stack/dashboard/service-ahead.mjs';
-import {requestResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
+import {readAhead, readResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 // G8L-211 push model: the command row Dashboard returns carries no snapshot/controller; the Native result arrives on StateDelta.commands.
 const stateDelta={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
@@ -517,15 +517,27 @@ test('service trip: the list is asked for behind the film, 跳過 waits for the 
     assert.equal(film.hidden,false,'arrival and a ready page do not cut the film');assert.equal(f.mounts,0,'nothing opens or plays behind it');
     film.dispatchEvent(new Event('ended'));for(let i=0;i<4;i++)await tick();
     assert.equal(f.mounts,1,'the film is over: the page is open');
-    const got=await requestResponseJson(()=>{throw Error('asked twice');},'/api/merchant?view=state',{});
+    const got=await readResponseJson(()=>{throw Error('asked twice');},'/api/merchant?view=state',{});
     assert.deepEqual(got.data,{rows:1},'the page\'s own first read takes the list that is already here');
-    await assert.rejects(requestResponseJson(async()=>{throw Error('second read');},'/api/merchant?view=state',{}),/second read/,'once');
+    await assert.rejects(readResponseJson(async()=>{throw Error('second read');},'/api/merchant?view=state',{}),/second read/,'once');
+  }finally{globalThis.fetch=real;}
+});
+// The four pages' own controllers, not the helper: each opens on the list asked for during the film and asks for none itself.
+for(const [path,file,name,read] of [['/api/merchant?view=state','merchant-ui','MerchantController','refresh'],['/api/kafra','kafra-ui','KafraController','readback'],['/api/refine','refine-session','RefineController','read'],['/api/card_synthesis','card-synthesis-session','CardSynthesisController','read']])
+test(`${name}: its opening read takes the list that is already here, its next one asks`,async()=>{
+  const real=globalThis.fetch,asked=[],storage={getItem:()=>null,setItem(){},removeItem(){}};
+  globalThis.fetch=async url=>{asked.push(String(url));return new Response('{"charId":9,"consistent":false}',{status:200});};
+  try{
+    const {[name]:Controller}=await import(`../ops/ro-stack/dashboard/${file}.mjs`),page=new Controller({storage,results:{},update(){}});
+    await readAhead(globalThis.fetch,path,{});await page[read]();
+    assert.deepEqual(asked,[path],'one GET');
+    await page[read]();assert.deepEqual(asked,[path,path]);
   }finally{globalThis.fetch=real;}
 });
 test('service trip: a list the character has moved on from, or one that failed, is not used: the page reads its own',async()=>{
   const real=globalThis.fetch;let status=200;
   globalThis.fetch=async()=>new Response('{"old":true}',{status,headers:{'content-type':'application/json'}});
-  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/refine',{}).then(got=>got.data.old);
+  const fresh=()=>readResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/refine',{}).then(got=>got.data.old);
   const bus=stateDelta.StateDelta.createCommandBus({});globalThis.StateDelta={commands:bus};
   try{
     const trip=async before=>{bus.observe(9,'full',{map:'g8l_hub',rev:5});const ahead=serviceAhead('REFINE',9);assert.equal(ahead.pending(),1);ahead.arrived();ahead.arrived();
@@ -597,7 +609,7 @@ test('a failed service to release, or a job change whose account is not known ye
 test('a service that was left keeps no list for another way in; one whose film failed opens with its list',async()=>{
   const real=globalThis.fetch;
   globalThis.fetch=async()=>new Response('{"old":true}',{status:200,headers:{'content-type':'application/json'}});
-  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
+  const fresh=()=>readResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
   try{
     for(const how of ['open','left','failed']){
       const f=setup();
