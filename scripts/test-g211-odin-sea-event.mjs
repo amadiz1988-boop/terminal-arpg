@@ -79,9 +79,10 @@ test('遠近：漫得到的範圍內整片沖刷（先看到人被沖走才蓋�
   for (const [r, eye] of [[near, 205], [mid, 202], [high, 196]]) { assert.equal(hit(r).length, 1); const late1 = ASHORE.glass + (216 - eye) / ASHORE.speed; assert.ok(Math.abs(hit(r)[0] - 300 - late1) < 0.05, `${hit(r)[0]}`); assert.ok(late1 > (215.5 - (r === near ? 214 : r === mid ? 211 : 213)) / SURGE.speed + 0.3, '人先被沖到，水才蓋住畫面'); }
   for (const r of [far, off, top, busy]) assert.equal(hit(r).length, 0); const drops = r => r.few.filter(t => t > 299 && t < 304).length; assert.ok(drops(far) >= 1 && drops(top) >= 1); assert.equal(drops(off), 0); assert.equal(drops(busy), 0);
 });
-test('玻璃看的是水漫過岸邊那一刻站哪：被推到範圍外了照樣整片沖刷（樣片裡主角推了三格，玻璃只剩幾滴）；站在碼頭角上、最近的是旁邊那面牆，也算面向海', () => {
+test('玻璃看的是水漫過岸邊那一刻站哪：被推到範圍外了照樣整片沖刷（樣片裡主角推了三格，玻璃只剩幾滴）；站在碼頭角上、最近的是旁邊那面牆，也算面向海；平常的俯視鏡頭在海那一側往陸地看（碼頭角），一樣沖刷、一樣先看到人被沖走；從海上拉到很遠就只有幾滴', () => {
   const w = ashore(many[1], true), gone = play(w, t => [t < 300.9 ? 208.5 : 205.5, 196], [193, 9, 192]), corner = play(w, [215.5, 188.5], [203.5, 28, 176.5], { yaw: Math.PI / 4 }), left = play(w, t => [t < 300.1 ? 208.5 : 198, 196], [193, 9, 192]), hit = r => r.wet.filter(t => t > 299 && t < 304);
   assert.ok(216 - 205.5 > w.mid + 1 && 216 - 208.5 < w.mid); assert.equal(hit(gone).length, 1); assert.equal(hit(corner).length, 1); assert.ok(Math.abs(hit(corner)[0] - 300 - ASHORE.glass - 12.5 / ASHORE.speed) < 0.05, `${hit(corner)[0]}`); assert.equal(hit(left).length, 0, '自己跑到水淹不到的地方：不沖');
+  const sea = play(w, [215, 188], [232, 28, 171], { yaw: -Math.PI / 4 }), away = play(w, [215, 188], [275, 60, 128], { yaw: -Math.PI / 4 }); assert.equal(hit(sea).length, 1, '鏡頭在海那一側'); assert.ok(Math.abs(hit(sea)[0] - 300 - ASHORE.glass - 16 / ASHORE.speed) < 0.05, `${hit(sea)[0]}`); assert.equal(hit(away).length, 0); assert.ok(away.few.some(t => t > 299 && t < 304));
 });
 test('離那段岸很遠的人：平常那幾道看不到（自己這邊照舊），瘋狗浪從自己面前的迎浪碼頭打上來、水不漫上岸；最多斜 20 度；背風的牆不打；沒有平岸的圖也一樣', () => {
   const w = ashore(many[1], true), plain = ashore(many[1], false), none = { ...w, shore: null }; assert.equal(play(plain, [213, 130], [208, 4, 130]).mine.length, 0);
