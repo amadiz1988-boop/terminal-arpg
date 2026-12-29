@@ -1,4 +1,5 @@
-// G8L-211 電腦上水珠全黑（12/29 正式機）：電腦（DPR 不到 2）的畫布有 4 倍取樣，玻璃「疊上去」時從這種畫布縮著 blit、或 blit 到格式不同的貼圖，WebGL 都不准（INVALID_OPERATION），貼圖留全黑，水珠與四邊就是黑的。
+// G8L-211 電腦上水珠全黑（12/29 正式機）：電腦（DPR 不到 2）的畫布有 4 倍取樣，玻璃「疊上去」時從這種畫布縮著 blit、或 blit 到格式不同的貼圖，WebGL 都不准（INVALID_OPERATION），貼圖留全黑，水珠就是黑的。
+// 四邊的彎折是同尺寸 blit：出貨的畫布不帶 alpha、格式剛好一樣，所以沒壞（Intel Arc 實測）；畫布實際存成 RGBA 的環境會壞，這裡用帶 alpha 的畫布驗。
 // 其他玻璃測試的畫布都寫死 antialias: false，所以抓不到。這一支照出貨的方式開畫布（odin-rbl-context.mjs contextOptions → Legacy Utils/WebGL.js getContext），DPR 1／1.25／1.5／2 各畫雨天、晴天，
 // 和同樣大小、沒有多重取樣的畫布同一刻比：沒有 GL 錯誤、沒有多出來的黑點、畫面幾乎一樣。DPR 不到 2 而瀏覽器沒給多重取樣＝沒驗到，直接算紅（不略過）。
 import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs'; import test from 'node:test';
@@ -31,7 +32,7 @@ async function measure(served = {}, dprs = DPRS) {
         const dark = a => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(a[i], a[i + 1], a[i + 2]) < 24) n++; return n / (a.length / 4) * 100; };
         for (const [name, [weather, wet]] of Object.entries(CASES)) {
           for (const X of [A, B]) { X.glass.force({ ms: noon, weather, wet }); for (let i = 0; i < 30; i++) X.frame(200); }
-          const a = A.px(), shot = A.canvas.toDataURL(), b = B.px(), D = A.glass.diagnostics(); let sum = 0; for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+          const a = A.px(), shot = A.canvas.toDataURL(), b = B.px(), D = A.glass.diagnostics(); let sum = 0; for (let i = 0; i < a.length; i++) if (i % 4 < 3) sum += Math.abs(a[i] - b[i]);
           out.rows[name] = { plan: D.plan, water: D.water?.n ?? 0, dark: [dark(a), dark(b)], mean: sum / (a.length * 0.75), err: [A.gl.getError(), B.gl.getError()], shot };
         }
         return out;
@@ -56,7 +57,9 @@ function checks(all) {
 const show = all => Object.entries(all).map(([d, r]) => `DPR ${d}｜取樣 ${r.samples}｜${r.card}｜${Object.entries(r.rows).map(([n, x]) => `${n} ${x.plan} 水 ${x.water}、全黑 ${x.dark.map(v => v.toFixed(3)).join('／')}%、平均差 ${x.mean.toFixed(3)}`).join('；')}｜錯誤 ${r.errors.length}`).join('\n');
 const keep = (all, tag) => { if (process.env.MSAA_OUT) for (const [d, r] of Object.entries(all)) for (const [n, x] of Object.entries(r.rows)) writeFileSync(`${process.env.MSAA_OUT}/${tag}-${d}-${n === '雨天' ? 'rain' : 'sun'}.png`, Buffer.from(x.shot.split(',')[1], 'base64')); };
 void test('電腦的畫布有多重取樣：水珠與四邊不是黑的，DPR 1／1.25／1.5／2 都和沒有多重取樣的同一刻一樣', { timeout: 600000 }, async () => { const r = await measure(); console.log(show(r)); keep(r, 'ok'); assert.deepEqual(checks(r), []); });
-const MUTANTS = { '水珠：照舊從多重取樣的畫布縮著抄': ['odin-glass-water-gl.mjs', 'const many = g.getContextAttributes?.()?.antialias === true', 'const many = false', /雨天：.*全黑/], '四邊：照舊 blit 到格式不同的貼圖': ['odin-glass.mjs', 'many: g.getContextAttributes?.()?.antialias === true', 'many: false', /晴天：/] };
+const RGBA = { 'vendor/rbl/Utils/WebGL.js': read('vendor/rbl/Utils/WebGL.js').replace('alpha: false', 'alpha: true') }; // 畫布存成 RGBA
+void test('畫布存成 RGBA 也一樣：四邊不是黑的', { timeout: 600000 }, async () => { assert.notEqual(RGBA['vendor/rbl/Utils/WebGL.js'], read('vendor/rbl/Utils/WebGL.js')); const r = await measure(RGBA, [1]); console.log(show(r)); assert.deepEqual(checks(r), []); });
+const MUTANTS = { '水珠：照舊從多重取樣的畫布縮著抄': ['odin-glass-water-gl.mjs', 'const many = g.getContextAttributes?.()?.antialias === true', 'const many = false', /雨天：.*全黑/], '四邊：照舊 blit 到格式不同的貼圖': ['odin-glass.mjs', 'many: g.getContextAttributes?.()?.antialias === true', 'many: false', /晴天：全黑/, RGBA] };
 void test('兩處各自改回舊寫法都要變紅', { timeout: 600000 }, async () => {
-  for (const [name, [file, from, to, want]] of Object.entries(MUTANTS)) { const s = read(file); assert.equal(s.split(from).length, 2, `接點：${from}`); const r = await measure({ [file]: s.replace(from, to) }, [1]), bad = checks(r); keep(r, file === 'odin-glass.mjs' ? 'old-rim' : 'old-drop'); console.log(name, show(r), [...new Set(r[1].errors)].slice(0, 2)); assert.ok(bad.some(m => want.test(m)) && bad.some(m => /INVALID_OPERATION|GL 錯誤 \D*[1-9]/.test(m)), `${name}：${bad.join('\n')}`); }
+  for (const [name, [file, from, to, want, more]] of Object.entries(MUTANTS)) { const s = read(file); assert.equal(s.split(from).length, 2, `接點：${from}`); const r = await measure({ ...more, [file]: s.replace(from, to) }, [1]), bad = checks(r); keep(r, file === 'odin-glass.mjs' ? 'old-rim' : 'old-drop'); console.log(name, show(r), [...new Set(r[1].errors)].slice(0, 2)); assert.ok(bad.some(m => want.test(m)) && bad.some(m => /INVALID_OPERATION|GL 錯誤 \D*[1-9]/.test(m)), `${name}：${bad.join('\n')}`); }
 });
