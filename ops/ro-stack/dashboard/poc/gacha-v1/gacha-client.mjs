@@ -89,6 +89,14 @@ export function gachaRedeemReadback(receipt, snapshot) {
     : rows.some(row => row[index] === x.sourceIndex && row.itemId === x.itemId &&
       sameIdentity(row.itemIdentity, x.itemIdentity) && row.amount === x.sourceAmountAfter);
 }
+// Do these rows (/api/kafra) already show the exchange `command`? An exchange leaves the character's revision as it is and moves only the inventory (and
+// storage) generation. R143, first exchange after a reload: CONFIRMED came before the pushed change, the rows in hand were of the same revision with the old
+// inventoryGeneration, so a check by revision took them for current, and the receipt's inventoryGenerationAfter never matched them.
+export function gachaRowsReached(rows, command) {
+  const r = command?.receipt;
+  return !r || rows?.consistent === true && rows.inventoryGeneration >= r.inventoryGenerationAfter &&
+    (r.redeem.storageGenerationAfter === null || rows.storageGeneration >= r.redeem.storageGenerationAfter);
+}
 const stable = (a, b) => sameIdentity(a, b);
 const uint = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const validInventory = rows => Array.isArray(rows) && new Set(rows.map(r => r?.inventoryIndex)).size === rows.length &&
@@ -291,6 +299,22 @@ export function createGachaHub({ read, changed = () => {}, note = console.warn }
       if (onHub() === false) recovery = null;
       sync();
       if (was !== onHub()) changed();
+    },
+  };
+}
+
+// Waits for something the push brings: ends when `done` holds, at the deadline or with the view. One wait at a time; wake() after each change it may be waiting for.
+export function createPushWait({results, wait, connected, timeoutMs = 6000}) { // past the server's own 5 s deadline for a promised content (gacha-push.mjs NOT_DELIVERED)
+  let check = null;
+  return {
+    wake: () => check?.(),
+    async until(done, command, signal) {
+      const bus = results();
+      if (!connected() || !bus?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || done()) return;
+      const waiting = new AbortController(), end = () => waiting.abort();
+      signal.addEventListener('abort', end, {once: true}); check = () => { if (done()) end(); };
+      try { await wait(bus, command.commandId, done, {charId: command.charId, timeoutMs, onDeadline: end, signal: waiting.signal}); }
+      finally { check = null; signal.removeEventListener('abort', end); }
     },
   };
 }
