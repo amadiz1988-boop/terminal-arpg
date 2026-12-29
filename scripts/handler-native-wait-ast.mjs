@@ -117,6 +117,7 @@ export function createIdentityTools(calleeOf) {
 
 // A bound callable keeps its captured expressions as an identity-bearing AST value. Each invocation expands its own
 // prefix before mapping parameters; .call/.apply only shift arguments for callable receivers, never for object members.
+const NO_BINDINGS = Object.freeze([]), NO_VALUES = new Set(); // shared, never written
 export function createInvocationTools({ valuesOf, propValues, isReflectCall }) {
   const isBound = value => typeof value !== 'string' && ts.isCallExpression(value)
     && ts.isPropertyAccessExpression(unwrap(value.expression)) && unwrap(value.expression).name.text === 'bind';
@@ -132,9 +133,9 @@ export function createInvocationTools({ valuesOf, propValues, isReflectCall }) {
   }
   const arrayArgs = expression => expression && ts.isArrayLiteralExpression(unwrap(expression)) ? [...unwrap(expression).elements] : [];
   function invocationEdges(call) {
-    const callee = unwrap(ts.isTaggedTemplateExpression(call) ? call.tag : call.expression), args = [...(call.arguments ?? [])];
+    const callee = unwrap(ts.isTaggedTemplateExpression(call) ? call.tag : call.expression), args = call.arguments ?? NO_BINDINGS;
     const out = [];
-    function expand(values, arguments_, receivers, bindings = [], seen = new Set()) {
+    function expand(values, arguments_, receivers, bindings = NO_BINDINGS, seen = NO_VALUES) {
       for (const target of values) {
         if (!isBound(target)) { out.push({ target, arguments_, receivers, bindings }); continue; }
         if (seen.has(target)) continue;
@@ -154,7 +155,7 @@ export function createInvocationTools({ valuesOf, propValues, isReflectCall }) {
       }
     } else {
       const receivers = ts.isNewExpression(call) ? new Set([call])
-        : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee) ? valuesOf(callee.expression) : new Set();
+        : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee) ? valuesOf(callee.expression) : NO_VALUES;
       expand(valuesOf(callee), args, receivers);
     }
     return out;
@@ -261,14 +262,37 @@ export function createReceiverTools({ valuesOf, propValues, anyMember, symbolOf,
   return { instance, constructorOf, contextValues, contextEdges };
 }
 
+// Members of an object literal or class by constant key, in source order. Spreads are kept in every list so evaluation order
+// never changes. Keys are syntax only, so one index per holder replaces a scan of all members for every name.
+export function createMemberIndex(keyOf, ANY_KEY) {
+  const indexes = new Map();
+  return (holder, name) => {
+    const members = ts.isClassLike(holder) ? holder.members : holder.properties;
+    if (!indexes.has(holder)) {
+      const spreads = [], byKey = new Map();
+      members.forEach((member, at) => {
+        if (ts.isSpreadAssignment(member)) { spreads.push(at); return; }
+        const key = keyOf(member.name);
+        if (key === ANY_KEY || typeof key !== 'string') return;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push(at);
+      });
+      indexes.set(holder, { spreads, byKey });
+    }
+    const { spreads, byKey } = indexes.get(holder), own = byKey.get(name) ?? [];
+    return (spreads.length ? [...spreads, ...own].sort((a, b) => a - b) : own).map(at => members[at]);
+  };
+}
+
 // Only wrap a resolver after value flow has reached its fixed point. Scope this cache to that one analysis.
+// Nearly every call only has the context-free answer, so that one is stored without a map of its own.
 export function memoizeContextEdges(resolve) {
-  const calls = new WeakMap();
+  const plain = new Map(), byReceiver = new Map();
   return (call, receiver = null) => {
-    if (!calls.has(call)) calls.set(call, new Map());
-    const receivers = calls.get(call);
-    if (!receivers.has(receiver)) receivers.set(receiver, resolve(call, receiver));
-    return receivers.get(receiver);
+    if (receiver !== null && !byReceiver.has(call)) byReceiver.set(call, new Map());
+    const [answers, key] = receiver === null ? [plain, call] : [byReceiver.get(call), receiver];
+    if (!answers.has(key)) answers.set(key, resolve(call, receiver));
+    return answers.get(key);
   };
 }
 

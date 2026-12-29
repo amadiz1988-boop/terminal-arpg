@@ -95,14 +95,38 @@
     "path": "appearance-paperdoll.mjs",
     "kind": "前端需要"
   },
-  { "path": "appearance-raw-binary.mjs", "kind": "前端需要" },
-  { "path": "appearance-raw-loader.mjs", "kind": "前端需要" },
-  { "path": "appearance-raw-program.mjs", "kind": "前端需要" },
-  { "path": "appearance-raw-runtime.mjs", "kind": "前端需要" },
-  { "path": "appearance-raw-schema.mjs", "kind": "前端需要" },
-  { "path": "appearance-raw-worker.mjs", "kind": "前端需要" },
-  { "path": "appearance-weapon-sprite.generated.mjs", "kind": "前端需要" },
-  { "path": "appearance-weapon-sprite.mjs", "kind": "前端需要" },
+  {
+    "path": "appearance-raw-binary.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-raw-loader.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-raw-program.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-raw-runtime.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-raw-schema.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-raw-worker.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-weapon-sprite.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-weapon-sprite.mjs",
+    "kind": "前端需要"
+  },
   {
     "path": "appearance-static.mjs",
     "kind": "伺服器專用"
@@ -452,6 +476,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "hero-card.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hero-card.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hero-faces.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "hero-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "hp-potion-profile.mjs",
     "kind": "伺服器專用"
   },
@@ -588,7 +628,147 @@
     "kind": "前端需要"
   },
   {
+    "path": "npc-caption-timing.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "npc-clips.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-clouds.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-early-programs.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fresh-maps.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fresh-sunk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-water-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-water.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-greet-bar.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-greet-lines.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ground-light.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ground-seams.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hero-field.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hero-moves.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hero-moves.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hunt-diary.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-hunt-panes.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-key-glass.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-look-picture.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-manners.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-npc-chat.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-npc-sys-lines.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-npc-voice.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-potion-fx.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-context.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-stick-follow.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-dye.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-greet.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-life.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-path.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-plan.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-town-travel.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-trip-lines.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-tw-damage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-tw-mob-sound.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "qty-stepper.mjs",
     "kind": "前端需要"
   },
   {
@@ -1383,7 +1563,10 @@
     "path": "refine-ui.css",
     "kind": "前端需要"
   },
-  { "path": "refine-ten.css", "kind": "前端需要" },
+  {
+    "path": "refine-ten.css",
+    "kind": "前端需要"
+  },
   {
     "path": "refine-ui.mjs",
     "kind": "前端需要"
@@ -3354,11 +3537,11 @@
   },
   {
     "path": "odin-rbl-uploads.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-rbl-worker-loads.mjs",
-    "kind": "伺服器專用"
+    "kind": "前端需要"
   },
   {
     "path": "odin-rbl-sprite-smooth.mjs",
@@ -3408,12 +3591,40 @@
     "path": "player-account.js",
     "kind": "前端需要"
   },
-  { "path": "service-shell.mjs", "kind": "前端需要" },
-  { "path": "service-back.mjs", "kind": "前端需要" },
-  { "path": "service-link.mjs", "kind": "前端需要" },
-  { "path": "poc/live-redirect.js", "kind": "前端需要" },
-  { "path": "poc/gacha-v1/preview.mjs", "kind": "前端需要" },
-  { "path": "portable-session.mjs", "kind": "前端需要" },
-  { "path": "portable-service.mjs", "kind": "前端需要" },
-  { "path": "no-storage-items.mjs", "kind": "前端需要" }
+  {
+    "path": "service-shell.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-ahead.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-back.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-link.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/live-redirect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "poc/gacha-v1/preview.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "portable-session.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "portable-service.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "no-storage-items.mjs",
+    "kind": "前端需要"
+  }
 ]

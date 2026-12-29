@@ -124,6 +124,7 @@ function queueFixture() {
     commandWriteGrant, enqueueCommand, allocationPayload, SERVER_AGENT_OWNER,
     activeRequestIntent, buildCommandView, ownershipCommandReadback: async (_account, _cid, command) => command,
     ownershipActions: new Set(cases.map(([, action]) => action)), rolloutGatedActions: new Set(),
+    MAX_INVENTORY: 200, // dashboard.mjs constant
     commandIdPattern: /^[0-9a-f-]{36}$/i, farmOperations: { assertCurrent() {} },
     isGachaAction, normalizeGachaIntent, admitGachaIntent,
     prepareGachaIntent: (action, body) => {
