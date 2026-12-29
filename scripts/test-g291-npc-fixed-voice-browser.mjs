@@ -7,8 +7,8 @@ import { loadNpcFixedVoice } from '../ops/ro-stack/npc-fixed-voice.mjs';
 
 const stage = process.argv[2];
 if (!stage) throw new Error('Pass the NPC voice fixture staging directory');
-const manifest = JSON.parse(await readFile(join(stage, 'runtime/npc-chat/fixed-voice.json'), 'utf8'));
-const lookup = await loadNpcFixedVoice(join(stage, 'runtime/npc-chat'));
+const manifest = JSON.parse(await readFile(join(stage, '.local/ro-stack/npc-chat/fixed-voice.json'), 'utf8'));
+const lookup = await loadNpcFixedVoice(join(stage, '.local/ro-stack/npc-chat'));
 const fixtureIndex = Number(process.argv[3] ?? 0);
 const clip = manifest.clips[fixtureIndex];
 assert.ok(clip);
@@ -24,7 +24,7 @@ const html = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/game
 <script type=module>
 import { openNpcChat } from '${app}';
 let id;
-const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
+const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '居民' };
 window.reply = (text, audioUrl, wait, end, help, captionStarts) => window.dispatchEvent(new CustomEvent('native:social', {
   detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end, help, captionStarts } },
 }));

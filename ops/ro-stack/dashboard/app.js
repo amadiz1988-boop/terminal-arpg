@@ -1046,7 +1046,7 @@ function unlockAudio(fromUserGesture = false) {
       .play()
       .catch(() => {});
   if (!fromUserGesture) return;
-  primeOdinMusic();
+  primeOdinMusic(); loadNpcVoice();
   odinRblStage?.resumeMusic();
   const context = pageAudioContext();
   if (context && context.state !== 'running')
@@ -1455,6 +1455,9 @@ const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/
   .then(([{ mountHeroCard }, faces, , town]) => ({ mountHeroCard, faces: { ...town, ...faces } }));
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => Object.assign(mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') }), { faces })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 // G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
+const npcPost = (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) });
+let odinNpcVoice = null, odinNpcVoiceLoad = null; // G8L-291 居民打招呼的聲音：固定語音開著、玩家碰過畫面才載
+const loadNpcVoice = () => { if (chatCapabilities?.npcChat?.fixedVoice === true) odinNpcVoiceLoad ??= import('./odin-npc-voice.mjs').then(({ createNpcVoice }) => { odinNpcVoice = createNpcVoice({ silence: silentAudioUrl, on: () => chatCapabilities?.npcChat?.fixedVoice === true, ask: (npc, text) => npcPost({ commandId: crypto.randomUUID(), op: 'voice', npc, text }) }); }).catch(error => { odinNpcVoiceLoad = null; console.warn('NPC voice unavailable', error); }); };
 const openNpcTalk = async options => {
   const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true;
   let voiceAudio;
@@ -1462,10 +1465,13 @@ const openNpcTalk = async options => {
     voiceAudio = new Audio(silentAudioUrl());
     void voiceAudio.play().catch(() => {});
   }
-  return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, fixedVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs,
-    post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
+  odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
+  const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
+  try {
+    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
+  } catch (error) { odinNpcVoice?.hold(false); throw error; }
 };
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
+const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家

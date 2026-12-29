@@ -53,7 +53,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   function beaten(body) {
     if (G?.phase === 'leave') remove(); const { who, mine, shown } = H, f = faces[who], can = chat?.about(Number(who)); H = null; metAt = now(); if (G || !polite.may(who)) { if (shown) card.fight.lose(); return; } // 正在跟別人聊、今天被拒絕過：這位就走了
     G = guest(who, body, { beaten: mine, phase: 'stay', from: body }); G.until = now() + rules.bow + rules.stay; G.bow = true;
-    guard(() => { const g = G; if (g?.who !== who || g.phase === 'leave') return; const next = { text: can ? f.after : f.rest, actions: can ? button() : null, shut: shoo }; if (shown) card.fight.lose({ next }); else g.next = next; g.until = now() + rules.bow + rules.stay; g.bowed = now() + rules.bow; });
+    guard(() => { const g = G; if (g?.who !== who || g.phase === 'leave') return; const next = { text: can ? f.after : f.rest, actions: can ? button() : null, shut: shoo }; if (shown) card.fight.lose({ next }); else g.next = next; g.words = next.text; g.until = now() + rules.bow + rules.stay; g.bowed = now() + rules.bow; });
   }
   const gone = () => { if (H?.shown) card.fight.leave(); H = null; metAt = now(); };
 
@@ -65,7 +65,8 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   }
   function remove() { if (!G) return; if (EntityManager.get(GID)) EntityManager.remove(GID); look.keep(walkOf(G.who), false); G = null; } // 圖交給 Legacy 自己清：回到世界樹，居民穿的是同一張
   const hang = g => { const c = g?.chat; if (c) { g.chat = null; c.close(); } }; // 我們自己收的：不當成玩家不理他
-  function shoo() { if (!G || G.phase === 'leave') return; polite.refused(G.who); emo(9); dismiss(); } // 按了叉叉
+  const voice = (g, text) => { const p = me(); if (p && shown() && cells(g.x, g.y, p[0], p[1]) <= GREET.leash) void chat?.speak?.(Number(g.who), text); }; // 有錄音就出聲（odin-npc-voice.mjs）；太遠、橫幅看不到就只出字
+  function shoo() { if (!G || G.phase === 'leave') return; void chat?.speak?.(null); polite.refused(G.who); emo(9); dismiss(); } // 按了叉叉
   function dismiss() { const g = G; if (!g) return; hang(g); void card.close(); g.phase = 'leave'; g.way = null; g.since = now(); g.tried = -Infinity; }
   function button() {
     return heroTalk('聊聊', () => void talk(), doc);
@@ -112,10 +113,10 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   // 路過的話：主角在野外說「pass」；其他時候說出門在外的話（odin-trip-lines.mjs），道別沒另外寫就用他自己的，跳過提到樹下的。沒有出門的話就不來，不拿自己城裡的招呼語頂替
   const says = id => TRIP[id] && { ...LINES[id], ...TRIP[id] };
   function line(g, kind) { const f = faces[g.who], own = on === 'field' ? f[kind === 'hi' ? 'pass' : 'bye'] : null; if (own) return own; const all = says(g.who)[kind], L = all.filter(s => !TREE.test(s)); return (L.length ? L : all)[hash32('hero-line', kind, g.who, slot) % (L.length || all.length)]; }
-  function hello(g) { const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G === g && g.phase !== 'leave') card.show({ id: Number(g.who), text: line(g, 'hi'), actions: can ? button() : null, shut: shoo }); }); }
+  function hello(g) { const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G !== g || g.phase === 'leave') return; const text = line(g, 'hi'); card.show({ id: Number(g.who), text, actions: can ? button() : null, shut: shoo }); voice(g, text); }); }
   function tell(g, t) { // 認輸演完、時間到
-    if (g.bowed && t >= g.bowed) { g.bowed = 0; g.told = true; if (g.next) { card.show({ id: Number(g.who), mood: 'happy', ...g.next }); g.next = null; } emo(18); }
-    if (!g.chat && t >= g.until && g.phase === 'stay' && !striking()) { if (!g.bid) { g.bid = true; polite.ignored(); g.until = t + rules.bye; card.say(g.pass ? line(g, 'bye') : faces[g.who].bye); card.face('calm'); emo(9); } else dismiss(); }
+    if (g.bowed && t >= g.bowed) { g.bowed = 0; g.told = true; if (g.next) { card.show({ id: Number(g.who), mood: 'happy', ...g.next }); g.next = null; } voice(g, g.words); emo(18); }
+    if (!g.chat && t >= g.until && g.phase === 'stay' && !striking()) { if (!g.bid) { g.bid = true; polite.ignored(); g.until = t + rules.bye; const text = g.pass ? line(g, 'bye') : faces[g.who].bye; card.say(text); voice(g, text); card.face('calm'); emo(9); } else dismiss(); }
   }
 
   // ── 路過的時刻 ──
@@ -137,7 +138,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     due = t + rules.retry; if (G || H || striking() || t - metAt < rules.apart || !me() || !shown() || !polite.calm() || t - residents() < GREET.every[0] || boss()) return;
     const list = roster(at); met = slot; write('pass', String(slot)); if (!list.length) { plan(); return; } G = seek(guest(passWho(charId(), slot, list, lastWho), me(), { pass: true })); lastWho = G.who; G.until = t + rules.coming; want(G.who); plan();
   }
-  function close() { hang(G); remove(); card.destroy(); waiting.length = 0; H = null; }
+  function close() { void chat?.speak?.(null); hang(G); remove(); card.destroy(); waiting.length = 0; H = null; }
 
   return {
     draw(event, next) { // 舞台真的畫這一筆的那一刻

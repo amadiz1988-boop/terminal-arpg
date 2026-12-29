@@ -7,12 +7,26 @@ G8L-291 沿用既有 NPC 聊天推送。固定台詞以 NPC ID、原文與現行
 在獨立 staging 目錄執行 `node scripts/pack-npc-fixed-voice.mjs <索引資料夾> <npc-voices.json> <staging> [ffmpeg]`。打包器核對現行聲線與 Opus 檔頭，將音檔依內容雜湊命名。素材與生成清單走現有 Web 私有素材發布流程。
 
 - `public/ro/audio/npc-fixed/*.ogg` 走既有靜態交付。
-- `runtime/npc-chat/fixed-voice.json` 對應正式 runtime 的 `npc-chat/fixed-voice.json`，留在伺服器端。先核對檔案與清單成對，再啟用。
+- `.local/ro-stack/npc-chat/fixed-voice.json` 是字幕索引，留在伺服器端。先核對檔案與清單成對，再啟用。
 - 開關是 `npc-chat/config.json` 的 `fixedVoice`，預設關。`[帳號編號, …]` 只有名單上的帳號聽得到（上線前試聽），`true` 全部的人，`false` 或沒寫就是關。改完走既有 config-reload，玩家下次重整頁面生效。關著時不查音檔、不建播放器、零音檔請求，聊天窗的操作和版面照沒有語音的樣子。
 - `deploy-211.ps1 -NpcVoiceInventory <清單> -NpcVoiceInventorySha <清單 SHA256>` 只放行清單釘住的音檔和字幕索引，不收開關檔。放好後可用 `node ops/ro-stack/deploy-211/npc-voice-release.mjs <根目錄> <清單> <清單 SHA256>` 直接核對正式機目錄。
 - 驗收包括桌機、手機真機、字幕及語音、連續對話、靜音、缺檔和純標點。已生成音檔以外的台詞照原流程顯示字幕。
 
+## 換聲音、補錄
+
+私有資料夾（不進 repo）放 `lines.json`（[[NPC ID, 台詞], …]）、`npc-voices.json`（NPC ID → 模型代號）與 `clips/`。
+
+1. `node scripts/plan-npc-voice.mjs <資料夾> [清單.tsv]`：併入清單，列出要補錄的句子。換了模型的人，舊聲音不再進包；代號寫 `-` 就只出字。
+2. `node scripts/record-npc-voice.mjs <資料夾> [最多幾句] [同時幾句]`：金鑰走標準輸入。可續跑，不重錄，一句最多自動再試 2 次。
+3. 用上面的打包指令重產索引、音檔和 `inventory.json`。
+
+## 居民跑來打招呼
+
+`odin-npc-voice.mjs`：固定語音開著、玩家碰過畫面才載入。頭上的話出現時用 `op: 'voice'` 問伺服器有沒有錄音，有才下載那一句。聊天中、別人正在說、別的影音在播、靜音、背景、距離超過 10 格、900 ms 內沒回來，都只出字。這個查詢不算聊天次數。
+
 ## 測試
+
+- `node --test scripts/test-g291-npc-greet-voice.mjs`
 
 - `node --test scripts/test-g211-npc-chat.mjs`
 - `node scripts/test-g291-npc-fixed-voice-browser.mjs <staging>` 使用 Edge 驗證桌機及手機尺寸。
