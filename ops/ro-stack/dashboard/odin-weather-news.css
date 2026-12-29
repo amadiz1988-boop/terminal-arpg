@@ -1,0 +1,45 @@
+/* 全服氣象跑馬燈（odin-weather-news.mjs）。只有開著、第一則要出現時才載。玻璃沿用 liquid-glass.css 的 .lg-over（登入頁同一塊材質的霧面版）。
+   不擋東西：直式借頂列下面一行，頁面讓出高度；橫式放分頁鈕右邊的空位；全螢幕狩獵縮成細條，放小地圖右邊、圓鈕下面（橫式在小地圖和圓鈕中間）。 */
+.weather-news { --wn: #2f6fe0; --wn-ink: #fff; --wn-h: 36px; position: fixed; z-index: 17; top: calc(env(safe-area-inset-top) + 50px); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); box-sizing: border-box; border-radius: 18px; font-family: var(--glass-font, "Noto Sans TC", "Microsoft JhengHei", sans-serif); color: var(--lg-ink, #fff); animation: wn-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.weather-news[hidden], .weather-news [hidden] { display: none; }
+.weather-news[data-grade='yellow'] { --wn: #ffd43b; --wn-ink: #2b2100; }
+.weather-news[data-grade='orange'] { --wn: #ff922b; --wn-ink: #2b1300; }
+.weather-news[data-grade='red'] { --wn: #d62839; }
+.weather-news[data-grade='wonder'] { --wn: linear-gradient(105deg, #6a3fc4, #8a4fb8 52%, #a8741a); }
+@keyframes wn-in { from { opacity: 0; transform: translateY(-10px); } }
+
+.weather-news button { margin: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.weather-news > .wn-line { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; height: var(--wn-h); min-height: 0; padding: 0 12px 0 5px; text-align: left; }
+.weather-news > .wn-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 18px; }
+.wn-tag { flex: none; padding: 0 10px; border-radius: 999px; background: var(--wn); color: var(--wn-ink); font-size: 13px; font-weight: 800; line-height: calc(var(--wn-h) - 10px); letter-spacing: 1px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 1px 6px rgb(8 16 36 / 35%); }
+.wn-view { flex: 1; min-width: 0; overflow: hidden; }
+.wn-track { display: inline-block; white-space: pre; font-size: 15px; font-weight: 700; line-height: var(--wn-h); vertical-align: top; text-shadow: 0 1px 2px rgb(0 0 0 / 55%); transition: transform 160ms linear; }
+.wn-rest { color: rgb(255 255 255 / 62%); font-weight: 700; }
+.wn-full { position: relative; z-index: 1; padding: 2px 16px 12px; }
+.wn-full > p { margin: 0; max-height: 34dvh; overflow-y: auto; font-size: 15px; line-height: 1.6; }
+.wn-full > footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.weather-news .wn-full button { min-width: 84px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / 16%); font-size: 14px; font-weight: 700; }
+.weather-news .wn-voice[aria-pressed='false'] { background: rgb(0 0 0 / 34%); }
+
+/* 直式（浮在下面的分頁列）：頁面往下讓一行，收掉就還回去 */
+html.weather-news-on:not(.odin-fs, .odin-explore-lock) body.nav-float #game > .panel.active { margin-top: 42px; }
+/* 橫式與桌機：分頁鈕那一排的右邊 */
+body:not(.nav-float) > .weather-news { top: 53px; left: auto; width: min(420px, calc(100vw - 428px - env(safe-area-inset-right))); --wn-h: 30px; }
+body:not(.nav-float) > .weather-news.is-open { width: 420px; }
+
+/* 狩獵沉浸：細條。底下的遊戲畫面每格在動，不用模糊（手機發熱），靠底色保證字看得清楚 */
+html:is(.odin-fs, .odin-explore-lock) .weather-news { --wn-h: 24px; z-index: 40; top: calc(104px + env(safe-area-inset-top)); left: calc(140px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; border-radius: 12px; background: rgb(15 24 46 / 74%); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+html.odin-explore-lock:not(.odin-fs) .weather-news { top: calc(var(--odin-explore-top, 0px) + 112px); }
+html:is(.odin-fs, .odin-explore-lock) .weather-news > .wn-line { gap: 6px; padding: 0 8px 0 3px; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news > .wn-line::before { content: ''; position: absolute; inset: -5px 0 -13px; } /* 細條 24px，手指可以按到 42px */
+html:is(.odin-fs, .odin-explore-lock) .wn-tag { padding: 0 7px; font-size: 11px; line-height: 18px; letter-spacing: 0; }
+html:is(.odin-fs, .odin-explore-lock) .wn-track { font-size: 13px; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-open { top: calc(142px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); background: rgb(15 24 46 / 88%); }
+@media (orientation: landscape) {
+  html.odin-fs .weather-news { top: calc(12px + env(safe-area-inset-top)); right: calc(320px + env(safe-area-inset-right)); }
+  html.odin-fs .weather-news.is-open { top: calc(12px + env(safe-area-inset-top)); left: calc(140px + env(safe-area-inset-left)); }
+}
+/* 隱藏介面、聊天打開時跟小地圖一起收 */
+html.odin-fs-bare .weather-news { opacity: 0; pointer-events: none; }
+html.odin-fs body:has(#game > .social-window[data-dock='open']) .weather-news { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .weather-news { animation: none; } .wn-track { transition: none; } }
