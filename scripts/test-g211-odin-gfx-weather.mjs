@@ -356,7 +356,7 @@ async function inChrome(fn, arg) {
 }
 after(async () => { await (await chrome)?.close(); });
 // 圖集是私有的：測試用一張同樣排法的假圖（葉橘、花瓣淡粉的橢圓）
-const LEAF_TEST = cellTable([...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.09]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029]]);
+const LEAF_TEST = cellTable([...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.09]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029], ...Array.from({ length: 14 }, (_, i) => [576 + i % 7 * 64, 384 + Math.floor(i / 7) * 64, 64, 0.015])]);
 // 畫一張 130×280（手機直式比例）讀回：亮的像素數、平均顏色（亮的那些）、亮像素重心（NDC）。
 function renderCases({ vs, fs, cases, view, proj, leaf }) {
   const W = 130, H = 280, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -365,7 +365,7 @@ function renderCases({ vs, fs, cases, view, proj, leaf }) {
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-  if (leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 36; i++) { const [u, v, w] = leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(leaf)); }
+  if (leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 50; i++) { const [u, v, w] = leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(leaf)); }
   const U = n => gl.getUniformLocation(p, n);
   const hTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 64, 64, 0, gl.RED, gl.FLOAT, new Float32Array(4096));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -697,7 +697,7 @@ function renderHist(arg) {
   const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, arg.vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, arg.fs)); gl.linkProgram(p);
   gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); gl.viewport(0, 0, W, H);
-  if (arg.leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 36; i++) { const [u, v, w] = arg.leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(arg.leaf)); }
+  if (arg.leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 50; i++) { const [u, v, w] = arg.leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(arg.leaf)); }
   const U = n => gl.getUniformLocation(p, n);
   const hTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 64, 64, 0, gl.RED, gl.FLOAT, new Float32Array(4096));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);

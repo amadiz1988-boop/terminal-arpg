@@ -13,17 +13,17 @@ const AIR = new Set([0, 1, 2, 3, 5, 9, 13, 14, 17, 18, 19, 20, 23]); // 格子�
 function check(glsl) {
   const pick = pickOf(glsl), air = rates(pick, true, false), low = rates(pick, true, true), petal = rates(pick, false, false), fallen = rates(pick, false, true);
   for (let i = 0; i < 24; i++) { assert.equal(air[i] > 0, AIR.has(i), `空中的葉 ${i}`); assert.ok(low[i] > 0.02, `地上 24 種都用到：${i}`); } assert.ok(low[4] <= 0.0301, '近黑的楓 3%');
-  for (let i = 0; i < 24; i++) assert.equal(petal[i] + fallen[i], 0, '花瓣不會挑到葉子'); for (let i = 24; i < 36; i++) assert.equal(air[i] + low[i], 0);
-  for (let i = 24; i < 31; i++) assert.ok(petal[i] > 0.1); assert.equal(petal[31] + petal[32] + petal[33], 0, '泡水、枯黃、花萼不在空中'); assert.ok(petal[34] + petal[35] <= 0.0201);
-  for (let i = 24; i < 36; i++) assert.ok(fallen[i] > 0.02, `地上 ${i}`); assert.ok(fallen[32] <= 0.0301 && fallen[33] <= 0.0501 && fallen[34] + fallen[35] <= 0.0501);
+  for (let i = 0; i < 24; i++) assert.equal(petal[i] + fallen[i], 0, '花瓣不會挑到葉子'); for (let i = 24; i < CELLS; i++) assert.equal(air[i] + low[i], 0);
+  const clean = i => (i >= 24 && i <= 30) || i >= 36, up = i => (clean(i) ? 1 : { 34: 0.2, 35: 0.2 }[i] ?? 0), down = i => (clean(i) ? 1 : { 31: 1.5, 32: 0.5, 33: 0.4, 34: 0.3, 35: 0.3 }[i]); // 圖集交付時定的權重
+  for (let i = 24; i < CELLS; i++) { assert.ok(Math.abs(petal[i] - up(i) / 21.4) < 1e-3, `空中 ${i} ${petal[i]}`); assert.ok(Math.abs(fallen[i] - down(i) / 24) < 1e-3, `地上 ${i} ${fallen[i]}`); }
 }
 void test('每一種都用得到、出現率照格子表；改壞任何一個數字都會變紅', () => {
-  check(FOLIAGE_GLSL); for (const [from, to] of [['r < 0.03 ? 4', 'r < 0.06 ? 4'], ['int(r * 12.99)', 'int(r * 9.0)'], ['r < 0.08 ? 33', 'r < 0.12 ? 33'], ['24 + int(r * 7.14)', '24 + int(r * 9.0)'], ['5, 9, 13', '5, 8, 13']]) { assert.equal(FOLIAGE_GLSL.split(from).length, 2, from); assert.throws(() => check(FOLIAGE_GLSL.replace(from, to)), from); }
+  check(FOLIAGE_GLSL); for (const [from, to] of [['r < 0.03 ? 4', 'r < 0.06 ? 4'], ['int(r * 12.99)', 'int(r * 9.0)'], ['v < 23.4 ? 33', 'v < 23.6 ? 33'], ['29 + i', '28 + i'], ['21.4', '22.0'], ['5, 9, 13', '5, 8, 13']]) { assert.equal(FOLIAGE_GLSL.split(from).length, 2, from); assert.throws(() => check(FOLIAGE_GLSL.replace(from, to)), from); }
 });
 void test('取樣框在自己那格裡面，不會沾到隔壁', () => { const t = cellTable([[128, 0, 128, 0.1], [0, 384, 64, 0.015]]); assert.ok(t[0] * 1024 > 128 + 3 && (t[0] + t[2]) * 1024 < 256 - 3 && t[1] * 512 > 3); assert.ok((t[5] + t[6] * 2) * 512 < 448 - 1); });
 
 const fake = () => { const calls = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? (k === 'TEXTURE0' ? 100 : k === 'TEXTURE11' ? 111 : k === 'TEXTURE12' ? 112 : k) : (...a) => { calls.push([k, ...a]); return k === 'getExtension' ? null : k.startsWith('create') || k.startsWith('get') ? {} : undefined; }) }); return { gl, calls, glState: { on: {}, blend: [1, 0, 1, 0], program: 'was', depthMask: true, unit: 100, tex2d: new Map([[111, 'rain']]) }, WebGL: { createShaderProgram: () => ({}) } }; };
-const PACK = { bytes: new Uint8Array(64), data: { cells: Array.from({ length: 36 }, () => [0, 0, 128, 0.1]) }, sheets: { 'leaf-petal': { w: 4, h: 4, n: 1, levels: 1, block: 0, ch: 4, at: 0 } } };
+const PACK = { bytes: new Uint8Array(64), data: { cells: Array.from({ length: 50 }, () => [0, 0, 128, 0.1]) }, sheets: { 'leaf-petal': { w: 4, h: 4, n: 1, levels: 1, block: 0, ch: 4, at: 0 } } };
 void test('用到才抓、只抓一次；到了把原來那格的貼圖放回去；放掉就還給顯示卡；抓不到不再重試也不出錯', async () => {
   const f = fake(); let asked = 0; const leaf = createFoliage({ ...f, load: async entry => { asked++; assert.equal(entry, LEAF_PACK); return PACK; } }); assert.equal(asked, 0); assert.equal(leaf.want(), null); leaf.want(); await new Promise(setImmediate); assert.ok(leaf.want()); assert.equal(asked, 1);
   assert.deepEqual(f.calls.filter(c => c[0] === 'bindTexture').at(-1).slice(1), ['TEXTURE_2D', 'rain']); assert.deepEqual(f.calls.at(-1), ['activeTexture', 100]); leaf.free(); assert.equal(f.calls.at(-1)[0], 'deleteTexture'); assert.equal(leaf.ready(), false);

@@ -102,7 +102,7 @@ Ragnarok Online names and identifiers referenced by compatibility data belong to
 
 ## 落葉與櫻花圖集（leaf-petal.bin、leaf-petal-pc.bin）
 
-以真實照片與掃描製成。改作內容：挑選單片、裁切、去背、縮小、調整亮度與色溫、合成一張圖集並壓縮；樺葉另修掉原片上的投影。原作者未為本作品背書。
+以真實照片與掃描製成。改作內容：挑選單片、裁切、去背、縮小、調整亮度與色溫、合成一張圖集並壓縮；樺葉另修掉原片上的投影；部分櫻花花瓣與一朵櫻花調成深淺不同的粉色，並有左右翻轉、收窄的變化版。原作者未為本作品背書。
 
 CC BY（須標示作者）：
 - 銀杏葉：〈Gingko Autumn (4034939143)〉，作者 THOR，CC BY 2.0（https://creativecommons.org/licenses/by/2.0/），https://commons.wikimedia.org/wiki/File:Gingko_Autumn_(4034939143).jpg ，已改作。

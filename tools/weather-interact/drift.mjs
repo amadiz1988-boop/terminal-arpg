@@ -5,7 +5,7 @@ import { createFoliage } from '../../ops/ro-stack/dashboard/odin-gfx-foliage.mjs
 import { WebGL, gl, glState, start } from './lab.mjs';
 // 真照片圖集是私有的：測試頁用同樣排法的色塊代替（看位置與數量，不看長相）
 function sheet() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), cells = [...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.05 + i % 5 * 0.022]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029]];
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), cells = [...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.05 + i % 5 * 0.022]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029], ...Array.from({ length: 14 }, (_, i) => [576 + i % 7 * 64, 384 + Math.floor(i / 7) * 64, 64, 0.015])];
   cells.forEach(([u, v, w], i) => { x.fillStyle = i < 24 ? ['#c8642d', '#d99a2b', '#8a4a22'][i % 3] : '#f3d9e2'; x.beginPath(); x.ellipse(u + w / 2, v + w / 2, w * 0.3, w * 0.42, 0.5, 0, 7); x.fill(); }); return { bytes: new Uint8Array(x.getImageData(0, 0, 1024, 512).data.buffer), data: { cells }, sheets: { 'leaf-petal': { w: 1024, h: 512, n: 1, levels: 1, block: 0, ch: 4, at: 0 } } };
 }
 const MIN = 60e3, T0 = 1.8e12, leaves = new URLSearchParams(location.search).get('kind') === 'leaves', HOUSES = [[84, 109, 13, 10, 7], [100, 111, 14, 11, 8], [78, 92, 9, 13, 7], [116, 94, 11, 15, 8], [117, 76, 12, 14, 7], [80, 72, 10, 14, 8], [94, 66, 15, 10, 7]];
