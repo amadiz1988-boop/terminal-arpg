@@ -908,6 +908,8 @@
     "scripts/test-g211-odin-resume-freeze.mjs",
     "scripts/test-g211-odin-ridge.mjs",
     "scripts/test-g211-odin-sea-crash.mjs",
+    "scripts/test-g211-odin-glass-crack.mjs",
+    "scripts/test-g211-odin-glass-crack-browser.mjs",
     "scripts/test-g211-odin-sight-item.mjs",
     "scripts/test-g211-odin-sight-pet.mjs",
     "scripts/test-g211-odin-sight-wiring.mjs",
