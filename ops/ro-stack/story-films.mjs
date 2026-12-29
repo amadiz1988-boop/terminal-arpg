@@ -5,7 +5,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { giversOf, isSideClue, peopleOn } from './story-engine.mjs';
-import { hasClue, meets, wasAsked } from './story-text.mjs';
+import { hasClue, isAside, meets, wasAsked } from './story-text.mjs';
 
 export const FILM_MAX = 16 * 1024; // 一支過場推給網頁最多這麼大
 const MEDIA = '/api/story/media/', NAME = { video: /^[0-9a-f]{64}\.mp4$/, poster: /^[0-9a-f]{64}\.webp$/, audio: /^[0-9a-f]{64}\.ogg$/ };
@@ -13,8 +13,8 @@ export const mediaName = name => typeof name === 'string' && Object.values(NAME)
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v), live = v => isObject(v) && v.retired !== true, own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 
 // ---- 讀和檢查 ----
-const KINDS = ['opening', 'cover', 'chapter', 'ending'], LINE = 90, MOST = 99;
-const FIELDS = { file: ['v', 'films'], film: ['id', 'kind', 'chapter', 'after', 'ending', 'cuts'], cut: ['when', 'video', 'poster', 'seconds', 'lines'], line: ['at', 'text', 'audio', 'starts'] };
+const KINDS = ['opening', 'cover', 'chapter', 'ending', 'side'], LINE = 90, MOST = 99;
+const FIELDS = { file: ['v', 'films'], film: ['id', 'kind', 'chapter', 'after', 'ending', 'choice', 'cuts'], cut: ['when', 'video', 'poster', 'seconds', 'lines'], line: ['at', 'text', 'audio', 'starts'] };
 const second = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 3600;
 const freeze = v => { if (v !== null && typeof v === 'object' && !Object.isFrozen(v)) { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
 
@@ -39,6 +39,7 @@ export async function loadFilms(dir, { text, report, air, warn }) {
     if (f.chapter !== undefined || kind === 'cover' || kind === 'chapter') if (!live(own(text.chapters, f.chapter) ?? text.chapters[f.chapter])) error(id, 'chapter 不在 chapters.json');
     if (!Array.isArray(after) || (kind === 'chapter' && !after.length)) error(id, 'after 要是清單，章的過場至少要一題'); else for (const p of after) if (!isObject(text.puzzles[p])) error(id, `after 指到不存在的謎題 ${p}`);
     if ((kind === 'ending') !== (f.ending !== undefined) || (kind === 'ending' && !isObject(text.endings[f.ending]))) error(id, 'ending 要指到一個有的結局，而且只有結局的過場能寫');
+    if ((kind === 'side') !== (f.choice !== undefined) || (kind === 'side' && !(isAside(String(f.choice)) && isObject(text.choices[f.choice])))) error(id, 'choice 要指到一個有的支線選擇（B 開頭），而且只有支線的過場能寫');
     if (!Array.isArray(f.cuts) || !f.cuts.length || f.cuts.length > MOST || !f.cuts.every(isObject)) { error(id, 'cuts 要是清單，至少一支'); continue; }
     const cuts = f.cuts.map((c, i) => {
       const at = `${id}.${i + 1}`, cut = readCut(at, c); known(at, 'cut', c); condition(at, c.when);
@@ -47,12 +48,20 @@ export async function loadFilms(dir, { text, report, air, warn }) {
       if (ok) for (const name of cut.files) files.add(name); else lost.push(at);
       return { when: c.when, view: ok ? { id, ...cut.view } : null, files: ok ? cut.files : [] };
     });
-    list.push({ id, kind, chapter: f.chapter, after, ending: f.ending, cuts });
+    list.push({ id, kind, chapter: f.chapter, after, ending: f.ending, ...(kind === 'side' && { choice: f.choice, asks: asksFor(f.choice) }), cuts });
   }
   if (report.failed()) return null;
   if (lost.length) { report.warn('films.json', `少了檔案，先不送：${lost.join('、')}`); warn(`npc story: 過場少了檔案，先不送：${lost.slice(0, 20).join('、')}${lost.length > 20 ? `…共 ${lost.length} 支` : ''}`); }
   return files.size ? Object.freeze({ list: freeze(list), files }) : null;
 
+  // 支線過場要問完的題：選了哪一邊 → 條件寫著選那一邊的每一題。同一題看兩個支線選擇的不算（不一定問得到），停用的也不算
+  function asksFor(choice) {
+    const out = {};
+    for (const npc of Object.values(text.npcs)) if (live(npc)) for (const a of npc.asks ?? []) {
+      const on = a.when?.choice; if (live(a) && isObject(on) && on[choice] && Object.keys(on).filter(isAside).length === 1) for (const side of on[choice]) (out[side] ??= []).push([npc.id, a.id]);
+    }
+    return out;
+  }
   function readCut(at, c) {
     const used = [], name = (kind, value) => { if (typeof value !== 'string' || !NAME[kind].test(value)) { error(at, `${kind} 要是 64 碼加副檔名`); return undefined; } used.push(value); return MEDIA + value; };
     const view = { ...(c.video !== undefined && { video: name('video', c.video) }), ...(c.poster !== undefined && { poster: name('poster', c.poster) }), ...(c.seconds !== undefined && { seconds: c.seconds }), lines: [] };
@@ -86,8 +95,9 @@ export async function loadFilms(dir, { text, report, air, warn }) {
 
 // ---- 輪到誰、看過沒有 ----（p＝整份進度；seen 沒有就是一支都沒看過）
 const solved = (text, p, id) => { const z = text.puzzles[id]; return Boolean(z && hasClue(p, z.gives)); };
+const told = (p, f) => { const side = own(p.choices, f.choice); return side !== undefined && (own(f.asks, side) ?? []).every(([npc, ask]) => wasAsked(p, npc, ask)); };
 const past = (text, p, f) => f.after.every(id => solved(text, p, id));
-const ready = (text, p, f) => past(text, p, f) && (f.kind === 'opening' ? p.clues.some(([id]) => text.clues[id] && !isSideClue(text, id)) : f.kind === 'ending' ? p.endings.includes(f.ending) : true);
+const ready = (text, p, f) => past(text, p, f) && (f.kind === 'opening' ? p.clues.some(([id]) => text.clues[id] && !isSideClue(text, id)) : f.kind === 'ending' ? p.endings.includes(f.ending) : f.kind === 'side' ? told(p, f) : true);
 const skipped = (text, p, f) => f.kind === 'cover' && past(text, p, f) && solved(text, p, text.chapters[f.chapter]?.puzzle); // 那一章已經解完：封面不自動放，直接算看過
 const watched = (text, p, f) => (p.seen ?? []).includes(f.id) || skipped(text, p, f);
 const cutOf = (p, f) => { const cut = f.cuts.find(c => meets(c.when, p)); return cut?.view ? cut : null; };
@@ -123,8 +133,9 @@ export const mayLoad = (text, p, name) => { const next = due(text, p); return te
 export function bookExtras(text, p, voice) {
   const shown = text.films.list.filter(f => watched(text, p, f) && cutOf(p, f));
   return {
+    tabs: shown.some(f => f.kind === 'side') ? [0] : [], // 看過支線過場的，手札一定翻得到支線那一頁
     head(chapter, tabs) {
-      const last = Math.max(1, ...tabs), at = f => f.chapter ?? (f.kind === 'ending' ? last : 1); // 沒寫哪一章：開場放第 1 章，結局放翻得到的最後一章
+      const last = Math.max(1, ...tabs), at = f => f.kind === 'side' ? 0 : f.chapter ?? (f.kind === 'ending' ? last : 1); // 沒寫哪一章：開場放第 1 章，結局放翻得到的最後一章
       const films = shown.filter(f => at(f) === chapter).map(f => { const { poster } = cutOf(p, f).view; return { id: f.id, ...(poster && { poster }) }; });
       return films.length ? { films } : {};
     },

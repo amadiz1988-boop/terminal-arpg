@@ -130,7 +130,7 @@ function book(text, p, { chapter, page = 1 }, extras) {
   const mine = p.clues.filter(c => text.clues[c[0]]), puzzles = visible(text, p), pageOf = z => (isSide(text, z) ? 0 : z.chapter), has = new Set(mine.map(c => chapterOf(text, text.clues[c[0]])));
   const name = n => (has.has(n) && live(text.chapters[n]) ? { name: text.chapters[n].name ?? '' } : {}); // 還沒拿到任何一頁的章，不送章名
   const done = n => { const z = text.puzzles[text.chapters[n]?.puzzle]; return Boolean(z && solved(p, z)); };
-  const tabs = [...new Set([...has, ...puzzles.map(pageOf)])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
+  const tabs = [...new Set([...has, ...puzzles.map(pageOf), ...extras?.tabs ?? []])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
   const out = { chapter: at, ...name(at), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), ...extras?.head(at, tabs), clues: [] };
   const room = BOOK_MAX - 256 - bytes(out); let n = 1, used = 0, rows = 0;
   for (const [id, , run] of mine) {

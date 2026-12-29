@@ -57,8 +57,8 @@ function fakeDb() {
   }
   return { sql, rows, log, fail: () => { broken = true; }, seen: (id = 70) => JSON.parse(rows.get(id)?.seen ?? '[]'), put: (id, p) => rows.set(id, { run: 1, rev: 1, seen: '[]', choices: '{}', endings: '[]', clues: '[]', ...p }) };
 }
-async function rig({ db = fakeDb(), dir = join(root, `r${made++}`, 'npc-story'), voice, ...files } = {}) {
-  write(dir, files); writeFileSync(join(dir, 'current.json'), '{"v":1,"version":"v1"}'); writeFileSync(join(dir, 'config.json'), '{"enabled":true,"towns":["testmap"]}');
+async function rig({ config = { enabled: true, towns: ['testmap'] }, db = fakeDb(), dir = join(root, `r${made++}`, 'npc-story'), voice, ...files } = {}) {
+  write(dir, files); writeFileSync(join(dir, 'current.json'), '{"v":1,"version":"v1"}'); writeFileSync(join(dir, 'config.json'), JSON.stringify(config));
   const w = { db, dir, sent: [], logs: [], me: { accountId: 7, characterId: 70 } };
   w.api = await createNpcStory({ dir, sql: db.sql, voice, where: () => ({ map: 'testmap', x: 10, y: 10 }), warn: (...a) => w.logs.push(a.join(' ')), send: (to, data) => w.sent.push({ to, data: JSON.parse(JSON.stringify(data)) }) });
   w.do = async (body, me = w.me) => { const commandId = randomUUID(), r = w.api.handle(me, { commandId, ...body }); assert.equal(r.status, 202, JSON.stringify(r)); for (const t = Date.now(); Date.now() - t < 3000;) { const hit = w.sent.findLast(m => m.data.commandId === commandId); if (hit) return hit.data; await turn(); } throw new Error('沒有結果'); };
@@ -86,8 +86,12 @@ void test('跟著觸發的結果來，一次一支：第一條主線線索、想
   const { rev } = w.db.rows.get(70); assert.deepEqual(plain(await w.seen('F01')), { status: 'CONFIRMED', op: 'seen' }); assert.equal(w.db.rows.get(70).rev, rev, '看過的再說一次不寫'); assert.equal('film' in await w.book(), false);
 });
 void test('第一次開手札也會放開場，還沒有線索也算；看過就不再帶', async () => {
-  const w = await rig(); assert.equal((await w.book()).film.id, 'F00'); assert.equal((await w.seen('F00')).status, 'CONFIRMED'); const again = await w.book(); assert.equal('film' in again, false); assert.deepEqual(again.book.films, [{ id: 'F00', poster: url(M.open) }]);
+  const w = await rig(); assert.equal((await w.book()).film.id, 'F00'); assert.equal((await w.seen('F00')).status, 'CONFIRMED'); assert.deepEqual(w.db.seen(), ['F00'], '第一次寫進資料庫就要帶著'); const again = await w.book(); assert.equal('film' in again, false); assert.deepEqual(again.book.films, [{ id: 'F00', poster: url(M.open) }]);
   assert.equal('film' in await w.ask('TST-001', 'q1'), false); assert.equal('film' in await w.ask('TST-001', 'q2'), false);
+});
+void test('只拿到支線線索：還不放開場', async () => {
+  const w = await rig({ edit: s => { s.c.clues.push(...[5, 6, 7].map(n => ({ id: `C00${n}`, name: `多${n}`, chapter: 1, page: '多', hint: '多' }))); s.c.puzzles.push({ id: 'P03', chapter: 1, question: '多？', needs: ['C005', 'C006'], gives: 'C007', text: '多。' }); s.t.npcs[1].asks[0].gives = ['C005', 'C006']; } });
+  const got = await w.ask('TST-002', 'q1'); assert.equal(got.gained.length, 2); assert.equal('film' in got, false);
 });
 void test('斷線沒看到的：下次開手札補放，一次一支、照順序；換機、伺服器重開也一樣；看過的重開之後還在', async () => {
   const w = await rig(); await w.p01(); await settle(); const later = await rig({ db: w.db }); assert.equal((await later.book()).film.id, 'F00'); assert.equal((await later.book()).film.id, 'F00', '沒說看完就再帶一次'); await later.seen('F00'); assert.equal((await later.book()).film.id, 'F01'); await later.seen('F01');
@@ -99,8 +103,27 @@ void test('章的封面：翻到那一章才帶；那一章已經解完就不自
   const early = await rig(); await early.p01(); const no = await early.seen('C02'); assert.equal(no.error, 'story_film', '還沒翻到那一章'); assert.equal((await early.book({ chapter: 9 })).film.id, 'F00');
 });
 void test('結局：走過那個結局才放；選擇還沒開（現在）就不會有', async () => {
-  const w = await rig(); w.db.put(70, { clues: '[["C001",1,1]]', endings: '["E1"]', seen: '["F00"]' }); assert.equal((await w.book()).film.id, 'E1'); await w.seen('E1'); assert.deepEqual((await w.book()).book.films.map(f => f.id), ['F00', 'E1']);
+  const w = await rig(); w.db.put(70, { clues: '[["C001",1,1]]', endings: '["E1"]', seen: '["F00"]' }); assert.equal((await w.book()).film.id, 'E1'); await w.seen('E1'); assert.deepEqual([(await w.book()).book.films, (await w.book({ chapter: 2 })).book.films].map(l => l.map(f => f.id)), [['F00'], ['E1']], '沒寫哪一章的結局，放翻得到的最後一章');
   const x = await rig(); x.db.put(70, { clues: '[["C001",1,1]]', endings: '["E2"]', seen: '["F00"]' }); assert.equal('film' in await x.book(), false); assert.equal((await x.do({ op: 'film', film: 'E1' })).error, 'story_film');
+});
+// 支線：告示牌的 B1。阿湯 q5、阿匙 q5 要選 a；阿湯 q6 要選 b；阿湯 q7 要 B1 和 B2 都選 a；阿湯 q8 停用；阿匙 q6 只看 B2
+const aside = s => {
+  const opt = n => [{ id: 'a', label: `甲${n}`, text: `好${n}。` }, { id: 'b', label: `乙${n}`, text: `不${n}。` }], q = (id, choice, more) => ({ id, ask: `假問題${id}？`, text: `假回答${id}。`, when: { choice }, ...more });
+  s.k.choices.push({ id: 'B1', side: true, npc: 'TST-003', text: '假支線一？', options: opt(1) }, { id: 'B2', side: true, npc: 'TST-003', text: '假支線二？', options: opt(2) });
+  s.t.npcs[0].asks.push(q('q5', { B1: ['a'] }), q('q6', { B1: ['b'] }), q('q7', { B1: ['a'], B2: ['a'] }), q('q8', { B1: ['a'] }, { retired: true })); s.t.npcs[1].asks.push(q('q5', { B1: ['a'] }), q('q6', { B2: ['a'] }));
+};
+const SIDE = () => [...FILMS(), { id: 'S01', kind: 'side', choice: 'B1', cuts: [{ poster: M.spare }] }];
+void test('支線過場：選了那一邊之後，那一邊的問題全部問過才播一次；只問一半不播；同時看兩個支線選擇的、停用的、只看別的、另一邊的都不算', async () => {
+  const w = await rig({ edit: aside, films: SIDE() }); w.db.put(70, { choices: '{"B1":"a","B2":"a"}', seen: '["F00"]' }); assert.equal('film' in await w.book(), false); assert.equal('film' in await w.ask('TST-001', 'q5'), false, '只問一半'); assert.equal('film' in await w.ask('TST-001', 'q5'), false);
+  assert.equal('film' in await w.book(), false); assert.equal((await w.seen('S01')).error, 'story_film'); assert.equal((await w.do({ op: 'film', film: 'S01' })).error, 'story_film'); assert.equal(await w.can(M.spare), false); assert.equal(JSON.stringify(w.sent.map(m => m.data)).includes('S01'), false);
+  assert.deepEqual((await w.ask('TST-002', 'q5')).film, { id: 'S01', poster: url(M.spare), lines: [] }, '兩個支線選擇的 q7、只看 B2 的 q6 都還沒問'); assert.equal(await w.can(M.spare), true); await settle();
+  const later = await rig({ db: w.db, edit: aside, films: SIDE() }); assert.equal((await later.book()).film.id, 'S01', '斷線沒看到的下次開手札補放'); await later.seen('S01');
+  for (const [n, a] of [['TST-002', 'q5'], ['TST-001', 'q5'], ['TST-001', 'q7'], ['TST-002', 'q6']]) assert.equal('film' in await later.ask(n, a), false, '播過不再自動播'); const { book, film } = await later.book({ chapter: 0 }); assert.equal(film, undefined); assert.deepEqual([book.chapter, book.films, book.chapters.some(c => c.chapter === 0)], [0, [{ id: 'S01', poster: url(M.spare) }], true]);
+  assert.deepEqual((await later.book({ chapter: 1 })).book.films.map(f => f.id), ['F00']); assert.equal((await later.do({ op: 'film', film: 'S01' })).film.id, 'S01');
+});
+void test('支線過場：選另一邊看另一邊的問題；沒選過就不播；還沒看過之前手札不多一頁', async () => {
+  const b = await rig({ edit: aside, films: SIDE() }); b.db.put(70, { choices: '{"B1":"b"}', seen: '["F00"]' }); assert.equal((await b.ask('TST-001', 'q6')).film.id, 'S01'); assert.deepEqual((await b.book()).book.chapters, []);
+  const no = await rig({ edit: aside, films: SIDE() }); no.db.put(70, { choices: '{"B2":"a"}', seen: '["F00"]' }); assert.equal('film' in await no.ask('TST-002', 'q6'), false); assert.equal('film' in await no.book(), false);
 });
 void test('沒看過的編號和不存在的編號：回得一模一樣；沒輪到的說「看完了」也是；都不寫', async () => {
   const w = await rig(); await w.ask('TST-001', 'q1'); await settle(); w.db.log.length = 0;
@@ -117,8 +140,9 @@ void test('沒看過的過場連數量都不出現：走完一條線索，整段
 void test('媒體檔：看過或正輪到他看的才給；猜網址、還沒輪到的、沒挑中的那一支、別的角色、沒登入、沒開的帳號、怪檔名都是找不到', async () => {
   const w = await rig(); await w.ask('TST-001', 'q1'); for (const name of Object.values(M)) assert.equal(await w.can(name), false); await w.ask('TST-001', 'q2'); assert.equal(await w.can(M.open), true);
   await w.ask('TST-003', 'q1'); await w.solve('C001', 'C002'); assert.deepEqual([await w.can(M.b), await w.can(M.bPic)], [true, true]); for (const name of [M.a, M.aPic, M.aSay, M.cover, M.two, M.end, M.spare, 'f'.repeat(64) + '.webp', M.b.replace('mp4', 'ogg'), `../v1/films.json`, `..%2f${M.b}`, `${M.b}/`, M.b.toUpperCase(), '', undefined]) assert.equal(await w.can(name), false, name);
-  const other = { accountId: 8, characterId: 80 }; assert.equal(await w.can(M.b, other), false); assert.equal(await w.can(M.open, other), false); for (const me of [null, undefined, { accountId: 7 }, { accountId: 7, characterId: 0 }]) assert.equal(await w.can(M.b, me), false);
+  const other = { accountId: 8, characterId: 80 }; assert.equal(await w.can(M.b, other), false); assert.equal(await w.can(M.open, other), false); for (const me of [null, { accountId: 7 }, { accountId: 7, characterId: 0 }]) assert.equal(await w.can(M.b, me), false);
   await w.seen('F00'); await w.seen('F01'); await settle(); const later = await rig({ db: w.db }); later.db.log.length = 0; assert.deepEqual(await Promise.all(Array.from({ length: 20 }, () => later.can(M.b))), Array(20).fill(true)); assert.equal(later.db.log.length, 1, '重開之後大家一起要，也只讀一次'); await later.can(M.bPic); await later.can('f'.repeat(64) + '.webp'); assert.equal(later.db.log.length, 1); assert.equal(await later.can(M.a), false);
+  const shut = await rig({ db: w.db, config: { enabled: true, testTowns: ['testmap'], testers: [7] } }); assert.deepEqual([await shut.can(M.b), await shut.can(M.b, { accountId: 9, characterId: 70 })], [true, false], '還沒開給這個帳號');
   writeFileSync(join(w.dir, 'config.json'), '{"enabled":false}'); await w.api.reload(); assert.equal(await w.can(M.b), false, '關掉就全部找不到');
 });
 void test('媒體檔：讀不到進度就是找不到，不寫任何東西；放到一半條件變了，正在放的那一支還拿得到', async () => {
@@ -163,7 +187,9 @@ void test('films.json 檢查：格式錯就整版不換、繼續用舊的；訊�
   await bad(f => { f[2].after = ['P99']; }, /F01：.*P99/); await bad(f => { delete f[2].after; }, /F01：.*after/); await bad(f => { delete f[1].chapter; }, /C02：.*chapter/); await bad(f => { f[2].chapter = 9; }, /F01：.*chapter/); await bad(f => { f[4].ending = 'E9'; }, /E1：.*ending/); await bad(f => { f[0].cuts = []; }, /F00：cuts/); await bad(f => { f[2].cuts.reverse(); }, /F01\.1：.*後面/);
   await bad(f => { f[2].cuts[0].when = { choice: { K9: ['a'] } }; }, /F01\.1：.*K9/); await bad(f => { f[2].cuts[0].when = { choice: { K1: ['z'] } }; }, /K1\.z/); await bad(f => { f[2].cuts[0].when = { asked: ['q1'] }; }, /asked/); await bad(f => { f[2].cuts[0].when = { has: ['C099'] }; }, /C099/); await bad(f => { f[2].cuts[0].when = { moon: 1 }; }, /不認得的條件 moon/);
   await bad(f => { f[0].cuts[0].poster = '../x.webp'; }, /F00\.1：poster/); await bad(f => { f[2].cuts[1].video = M.bPic; }, /F01\.2：video/); await bad(f => { f[2].cuts[0].seconds = -1; }, /seconds/); await bad(f => { f[2].cuts[0].lines[0].at = '1'; }, /F01\.1：.*at/); await bad(f => { f[2].cuts[0].lines[0].text = '有<b>'; }, /F01\.1：字幕/); await bad(f => { f[2].cuts[0].lines[0].starts = ['a']; }, /starts/); await bad(f => { f[2].cuts[0].lines = Array.from({ length: 200 }, (_, at) => ({ at, text: '字'.repeat(80) })); }, /太大/);
+  for (const choice of [undefined, 'B9', 'K1']) assert.match((await load({ edit: aside, films: [{ id: 'S01', kind: 'side', choice, cuts: [{ poster: M.open }] }] })).errors.join(), /S01：choice/); await bad(f => { f[0].choice = 'K1'; }, /F00：choice/);
   const lost = await load({ missing: [M.b, M.end] }); assert.deepEqual(lost.errors, []); assert.equal(lost.logs.length, 1); assert.match(lost.logs[0], /F01\.2.*E1\.1/); assert.equal(/[0-9a-f]{64}/.test(lost.logs[0]), false); const w = await rig({ missing: [M.b, M.end] }); await w.p01(); await w.seen('F00'); assert.equal('film' in await w.book(), false, '少了影片：那一支不送，也不改放別支'); assert.equal((await w.do({ op: 'film', film: 'F01' })).error, 'story_film'); assert.equal((await w.book({ chapter: 2 })).film.id, 'C02', '別支照常');
+  const one = await rig({ missing: [M.a] }); one.db.put(70, { clues: '[["C003",1,1]]', choices: '{"K1":"a"}', seen: '["F00"]' }); assert.equal('film' in await one.book({ chapter: 1 }), false, '挑中的那一支少了檔，不能改放別的條件的');
   const keep = await rig(); writeFileSync(join(keep.dir, 'v1', 'films.json'), '{壞掉'); assert.equal((await keep.api.reload()).ok, false); assert.equal((await keep.book()).film.id, 'F00'); rmSync(join(keep.dir, 'v1', 'films.json')); assert.equal((await keep.api.reload()).ok, true); assert.equal('films' in keep.api.capability(keep.me).story, false);
   const { text } = await load({}); assert.ok(Object.isFrozen(text.films.list[0].cuts[0].view)); assert.ok(FILM_MAX <= 16 * 1024);
 });
