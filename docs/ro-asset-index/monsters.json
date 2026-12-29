@@ -11259,7 +11259,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/wraith_dead.webp",
+        "webSha256": "c073314527e3d5855e93ab5d87b269624c268a73d77b7ff01fe5a296fae506ce",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 1292,
@@ -20864,7 +20872,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/draco.webp",
+        "webSha256": "a4928add18bcf4d0d2378806a42018e040200a18db81482db8094ab70b6e3f1d",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2014,
@@ -20894,7 +20910,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/dragon_egg.webp",
+        "webSha256": "926664b49ed425c5e395586ba507b3dfc993743625c1afc64e3c32320c9c2caf",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2015,
@@ -20962,7 +20986,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/aqua_elemental.webp",
+        "webSha256": "9e589f2295f16ab7a89ea7b64efafc780a25e0d24c77e66fabdff70e5bf01804",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2017,
@@ -20992,7 +21024,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/rata.webp",
+        "webSha256": "0bf33093645ade6f619b2ad65ce01de311346eb2b5c566ef19bc452cdd8bb369",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2018,
@@ -21022,7 +21062,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/duneyrr.webp",
+        "webSha256": "fbb33f94e4ddd7af2c8aba780857bafb014d5e99afdf7fe4d4707a2c5f01ba40",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2024,
@@ -23074,7 +23122,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/randel.webp",
+        "webSha256": "4b4e9c0b255a3128e872fa44d561ef6aac6ec5e3edf7779f4b6b7ae3b6dfd2b9",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2222,
@@ -23104,7 +23160,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/flamel.webp",
+        "webSha256": "0e0b20143bd2f0bc61b0ffd4e9cc15c7acf7caa1d0ef8dec27cfed8fcced32fa",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2223,
@@ -23134,7 +23198,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/celia.webp",
+        "webSha256": "0f4909b37ba54b0d2d0eef4db60786ffff8aac2476ca6ff80c53adef7bdec12b",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2224,
@@ -23164,7 +23236,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/chen.webp",
+        "webSha256": "71ae06529c76c2c7bf72294b91faf7820561cf3d0daef5d3ff3605f88ddd1e78",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2225,
@@ -23194,7 +23274,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/gertie.webp",
+        "webSha256": "e36be4e6351b47256808ea68b195e59283b669fbc60db54217a420d9373b8601",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2226,
@@ -23224,7 +23312,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/alphoccio.webp",
+        "webSha256": "cb155613f5162c180b8a4e0197954f3c4c402a5de767ca4028967995c6601b38",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2227,
@@ -23254,7 +23350,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/trentini.webp",
+        "webSha256": "658ede23ad61fc24e189eb8959b539f8d4e09cf65b3f7afc3c36eb58d4ea7d76",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2228,
@@ -23284,7 +23388,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/randel.webp",
+        "webSha256": "4b4e9c0b255a3128e872fa44d561ef6aac6ec5e3edf7779f4b6b7ae3b6dfd2b9",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2229,
@@ -23314,7 +23426,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/flamel.webp",
+        "webSha256": "0e0b20143bd2f0bc61b0ffd4e9cc15c7acf7caa1d0ef8dec27cfed8fcced32fa",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2230,
@@ -23344,7 +23464,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/celia.webp",
+        "webSha256": "0f4909b37ba54b0d2d0eef4db60786ffff8aac2476ca6ff80c53adef7bdec12b",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2231,
@@ -23374,7 +23502,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/chen.webp",
+        "webSha256": "71ae06529c76c2c7bf72294b91faf7820561cf3d0daef5d3ff3605f88ddd1e78",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2232,
@@ -23404,7 +23540,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/gertie.webp",
+        "webSha256": "e36be4e6351b47256808ea68b195e59283b669fbc60db54217a420d9373b8601",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2233,
@@ -23434,7 +23578,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/alphoccio.webp",
+        "webSha256": "cb155613f5162c180b8a4e0197954f3c4c402a5de767ca4028967995c6601b38",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2234,
@@ -23464,7 +23616,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/trentini.webp",
+        "webSha256": "658ede23ad61fc24e189eb8959b539f8d4e09cf65b3f7afc3c36eb58d4ea7d76",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2309,
@@ -23798,7 +23958,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_minorous.webp",
+        "webSha256": "07907da94ca455b7d676d431bf3b67dd6cf0c778a2845a0bf945d91a6816f351",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2354,
@@ -23828,7 +23996,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_mummy.webp",
+        "webSha256": "5530f514bf102b170c27abaeb2ee3817b99bf39b88a4191de156554acffb22f0",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2355,
@@ -23858,7 +24034,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_vorit.webp",
+        "webSha256": "31eac2c3962df460954cf8970e848e81867b998931fb89c80b308eb1175e25c8",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2356,
@@ -23888,7 +24072,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_mimic.webp",
+        "webSha256": "513b8c807571af59dc063b8292294caf1b1c6f1ce46bcc083761a946ee02bf17",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2358,
@@ -23918,7 +24110,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_arclouse.webp",
+        "webSha256": "b61149efda5dd72364d4a143305d0398dabcf4d5d7d6f5aac53831b7e05e0fea",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2360,
@@ -23948,7 +24148,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/n_ancient_mummy.webp",
+        "webSha256": "881dd87980fab6231a53fd87f20334447b4c6dadb7a14a06d3f1b8ccc5eb205e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2362,
@@ -24748,7 +24956,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/wander_man.webp",
+        "webSha256": "8db241527f74afab7d4eb6b425ae9cf9e777ba9584023f34ccac7202699d191c",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2478,
@@ -24778,7 +24994,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/rideword.webp",
+        "webSha256": "b140eff2fff60f539b2039096c3ff8f53a2a201c91fbc576326706731e5be715",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2479,
@@ -24808,7 +25032,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/c5_mimic.webp",
+        "webSha256": "e4fdcdcd6b47e59587f3504bc0281cb31e6edde69b323736059117bcc4d8b4ee",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2480,
@@ -24838,7 +25070,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/evil_druid.webp",
+        "webSha256": "7b5408ae7c71e5c5c9031f4fea559c86fd40ceef3b41f4dac0de49ca1d8bb1a4",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2481,
@@ -24868,7 +25108,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/wraith.webp",
+        "webSha256": "68889c6127b2e027ebb7d191031be22562668053852cf19afca5028928fb5deb",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2603,
@@ -30040,7 +30288,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/wraith_dead.webp",
+        "webSha256": "c073314527e3d5855e93ab5d87b269624c268a73d77b7ff01fe5a296fae506ce",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2734,
@@ -30070,7 +30326,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/wander_man.webp",
+        "webSha256": "8db241527f74afab7d4eb6b425ae9cf9e777ba9584023f34ccac7202699d191c",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2735,
@@ -30668,7 +30932,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/c5_minorous.webp",
+        "webSha256": "f400288c915918e50f5a6ec16f05edc72854e123a47ad4af7332690a3161f0b2",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2748,
@@ -30882,7 +31154,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/c5_mimic.webp",
+        "webSha256": "e4fdcdcd6b47e59587f3504bc0281cb31e6edde69b323736059117bcc4d8b4ee",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2753,
@@ -34448,7 +34728,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/draco.webp",
+        "webSha256": "a4928add18bcf4d0d2378806a42018e040200a18db81482db8094ab70b6e3f1d",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2850,
@@ -35518,7 +35806,15 @@
           "sourcePath": ".local/ro-stack/rathena/db/re/mob_db.yml",
           "verifiedAt": "2026-09-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/celia.webp",
+        "webSha256": "0f4909b37ba54b0d2d0eef4db60786ffff8aac2476ca6ff80c53adef7bdec12b",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 2877,
@@ -68910,7 +69206,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100506.webp",
+        "webSha256": "13f56a38fa255832444d50cea5c86fc36f1315a8c65ed85acd01da94975bb811",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21708,
@@ -68940,7 +69244,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103095.webp",
+        "webSha256": "05bbe25b861e86f5877cdca9b74928f99b2ff3aae1a5bc269dac3ca21cd21fb2",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21709,
@@ -68970,7 +69282,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103077.webp",
+        "webSha256": "0c8ea2f87bbd94bcd508dfddab99b91bcef3b10a4ad91d43c52c365d405daecc",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21710,
@@ -69114,7 +69434,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103630.webp",
+        "webSha256": "127f8ef60e655fd57607a9f0b56d7528743d90a0056d245497d86ab837d78716",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21714,
@@ -69144,7 +69472,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103628.webp",
+        "webSha256": "125c586d663749f2428ffff6dc62abd4abdd02d564467fe546158969e99c2c94",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21715,
@@ -69174,7 +69510,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103629.webp",
+        "webSha256": "1556b14d494bef7dfc2d6b90f4858fcef049d025261492800be8cc13144708db",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21716,
@@ -69204,7 +69548,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100597.webp",
+        "webSha256": "f1220ce939d968e37052d7a6c1035f3c97cc2dd0e1f7618bf94f050c008ff781",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21717,
@@ -69234,7 +69586,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100598.webp",
+        "webSha256": "2bc1d337fb0761e894127913005ffaddacf4f996af45d9fb233d90c7763a1aa2",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21718,
@@ -69264,7 +69624,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100596.webp",
+        "webSha256": "519505d0fc0f0caff5a1b5e897579b5c401f164d9345173d028909b9b89834b9",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21719,
@@ -69294,7 +69662,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100598.webp",
+        "webSha256": "2bc1d337fb0761e894127913005ffaddacf4f996af45d9fb233d90c7763a1aa2",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21720,
@@ -70554,7 +70930,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100494.webp",
+        "webSha256": "482422f893912668e20de9d2fe466026ac7ac4fc3ccdaab130c1ad8628cc79e7",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21754,
@@ -70584,7 +70968,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100495.webp",
+        "webSha256": "30b77423b2ab3f97f0c1639ed066d6bc1e5e1c56095a2bb97e76c588579e0a35",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21756,
@@ -71362,7 +71754,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103416.webp",
+        "webSha256": "a25f641940ed2789a7b27ea01226dc05a527c4653492465e40f5ddfba201e11e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21779,
@@ -71392,7 +71792,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103105.webp",
+        "webSha256": "4affd3c0b771632b01d0ca92faa2d770590126a93c530325f9b4687cd3ca3d49",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21780,
@@ -71422,7 +71830,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103085.webp",
+        "webSha256": "6017b9e77f09f11fade42b7b932c2321cb4dfeea729a0ccbaf24800a96c93727",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21781,
@@ -71452,7 +71868,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103087.webp",
+        "webSha256": "424e8cefee8a915882a36f4ec42c07346e1d3c420a3295e16bc3eeca993cda1b",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21782,
@@ -71482,7 +71906,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103416.webp",
+        "webSha256": "a25f641940ed2789a7b27ea01226dc05a527c4653492465e40f5ddfba201e11e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21783,
@@ -71512,7 +71944,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103416.webp",
+        "webSha256": "a25f641940ed2789a7b27ea01226dc05a527c4653492465e40f5ddfba201e11e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21784,
@@ -71752,7 +72192,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2106804.webp",
+        "webSha256": "f2d9867d48a821e24b2cc62244e22a3338a5435eb4f4520842c69d0a400c8811",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21793,
@@ -71820,7 +72268,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2100598.webp",
+        "webSha256": "2bc1d337fb0761e894127913005ffaddacf4f996af45d9fb233d90c7763a1aa2",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21795,
@@ -78086,7 +78542,15 @@
           "sourcePath": "db/import/mob_db_tw.yml",
           "verifiedAt": "2026-12-17"
         }
-      ]
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2103633.webp",
+        "webSha256": "55ddccd6326774971bc446cc6b5ce0d98f20ce37b13cd53d727dcaf651ef8656",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     },
     {
       "mobId": 21965,
@@ -82002,6 +82466,50 @@
       "thumbnail": {
         "webPath": "/ro/client/monsters/tw_2000013.webp",
         "webSha256": "31cfd7695d782c3fd8670a63f24ddc58f91be3328d6c1833e636f3dfe94fe310",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 2483,
+      "aegisName": "NG_BAPHOMET",
+      "internalName": "NG_BAPHOMET",
+      "zhHantName": "巴風特-夢魘",
+      "canonicalZhHant": "巴風特-夢魘",
+      "aliases": [
+        "NG_BAPHOMET",
+        "巴風特-夢魘"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/baphomet.webp",
+        "webSha256": "8b6f2c482f378f07c77f24ce5e4db576637eac8b115bca1ce91eb8fe6db19b1e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 2485,
+      "aegisName": "NG_CHIMERA",
+      "internalName": "NG_CHIMERA",
+      "zhHantName": "凱美拉-夢魘",
+      "canonicalZhHant": "凱美拉-夢魘",
+      "aliases": [
+        "NG_CHIMERA",
+        "凱美拉-夢魘"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/chimera.webp",
+        "webSha256": "80bb62e342929a8f0e5fb5e67a068ddc711fc7cca81fc55ed98935a20427cb12",
         "width": 96,
         "height": 96,
         "conversion": "ACT/SPR first idle frame to lossless WebP",
