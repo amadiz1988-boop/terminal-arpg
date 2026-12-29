@@ -111,7 +111,7 @@ export function refineSurface(controller){
       cell.addEventListener('click',()=>{selectedIndex=entry.inventoryIndex;armed=null;controller.selection=null;notice.textContent='';clearShow();paint();});return cell;
     }));
     list.scrollLeft=at;
-    if(!list.children.length)list.append(create('p','svc-note town-service-empty','沒有可以精煉的裝備'));
+    if(!list.children.length)list.append(create('p','svc-note town-service-empty',!controller.snapshot&&controller.state!=='UNCERTAIN'?'讀取中':'沒有可以精煉的裝備'));
     paintTen();askNames(items());
   };
   scene.render=(state,snapshot,detail)=>{

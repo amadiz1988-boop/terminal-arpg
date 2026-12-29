@@ -127,7 +127,8 @@ export function jobChangeSurface(snapshot, session) {
   showStats(snapshot?.currentJob, snapshot?.baseLevel ?? '—');
   const paintChoices = () => {
     body.replaceChildren(); footer.hidden = true; confirm.disabled = true;
-    if (!snapshot?.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
+    if (!snapshot) { body.append(create('p', 'job-change-empty', '讀取中')); return; } // its receipt is on the way; a failed trip covers this page
+    if (!snapshot.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
     if (!snapshot.available) { body.append(create('p', 'job-change-empty', '轉職服務尚未開放。')); return; }
     if (!snapshot.options.length) {
       if (snapshot.reason === 'NO_NEXT_JOB') { body.append(create('p', 'job-change-empty', '目前職業尚無可轉職職業。')); return; }

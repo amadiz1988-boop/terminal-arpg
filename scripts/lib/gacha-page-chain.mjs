@@ -37,7 +37,7 @@ export const nativeModel = (rev, gen = 3) => ({available: true, charId: 7, accou
 // svc false: a Native without the content channel (no svcsnap): the server answers each hint with `lost` and the page reads once.
 // svc true: h.content(body) / h.contentLost() send what Native's svcsnap frame carries. post(url, body) answers the page's commands.
 // The page as in fix7 (real app.js in a vm, DOM stubbed) but wired to the real push chain and the real server-side entry reader.
-export function chain({enabled = true, page = 'gacha', failRead = null, svc = false, f = {}, post = null, kafra = null, catalog = {}, readCommand = null, abandon = async () => { throw Error('network'); }, stored = null, busTimers = {}, clock = Date.now, live = {map: 'pay_dun00', revision: 5}, native = null} = {}) {
+export function chain({enabled = true, page = 'gacha', failRead = null, svc = false, f = {}, post = null, kafra = null, catalog = {}, readCommand = null, arrival = null, abandon = async () => { throw Error('network'); }, stored = null, busTimers = {}, clock = Date.now, live = {map: 'pay_dun00', revision: 5}, native = null} = {}) {
   const hub = new FakeHub({f: {map: 'pay_dun00', phase: 'AUTO_FARM', mode: 'PERSISTENT_AUTO_FARM', rev: 5, hp: [10, 10], ...f}});
   const transport = hub.connect(), relayTimers = new Map(), relay = new PaNotifyRelay({transport, setTimer: (fn, ms) => { const t = {fn, ms}; relayTimers.set(t, t); return t; }, clearTimer: (t) => relayTimers.delete(t)});
   if (svc) transport.svc = true;
@@ -115,7 +115,7 @@ export function chain({enabled = true, page = 'gacha', failRead = null, svc = fa
       setTimer: (fn, ms) => { const t = {fn, ms}; pushTimers.add(t); return t; }, clearTimer: (t) => pushTimers.delete(t), readCommand: async () => null,
       onReenter: (d) => { reentered.push(d.reason); options.onReenter?.(d); }}),
     globalThis: {StateDelta: {automationReasonText: (r) => '原因:' + r}}};
-  ctx.page_ = {shell: pageShell(), query: ctx.location.search, LIVE: true, onClose() {}};
+  ctx.page_ = {shell: pageShell(), query: ctx.location.search, LIVE: true, arrival, onClose() {}};
   runInNewContext(gachaScript(source), ctx);
   for (const tab of tabs) tab.onclick = () => runInNewContext('showPage(' + JSON.stringify(tab.dataset.page) + ')', ctx);
   const h = {bus, all, logs, rereads, gachaPush, relayTimers, hub, relay, broker, db, gets, timers, pushTimers, sse, reentered, doc, listeners,

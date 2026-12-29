@@ -13,7 +13,7 @@ import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../c
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 
 // The page: a shell in root, and this panel's program inside it. dispose() stops the push, the timers, the reveal and the film.
-export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}} = {}) {
+export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}, arrival = null} = {}) {
   let page;
   const shell = createServiceShell({title: '轉蛋', tabs: [{id: 'gacha', label: '轉蛋'}, {id: 'exchange', label: '卡片兌換'}],
     onTab: id => page.showPage(id), onClose, canFold: () => !page.busy()});
@@ -22,11 +22,11 @@ export function mountGacha(root, {query = '', live = true, connectServicePush = 
   const stage = document.createElement('div'); stage.id = 'stageHost'; stage.className = 'stage-host'; shell.root.append(stage);
   root.append(shell.root);
   const scope = mountScope(shell.root);
-  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose});
+  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose, arrival});
   return {dispose() { page.dispose(); scope.dispose(); shell.dispose(); }};
 }
 // document, window and addEventListener are this mount's own (service-shell.mjs mountScope): nothing here outlives dispose().
-function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose}) {
+function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose, arrival = null}) {
 const client = LIVE ? createGachaClient({redeemRate: itemId => gachaRedeemRate(cardCatalog, itemId)}) : null;
 const SRC = LIVE ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/'} : {gods: '/gods/', exchange: '/exchange/'};
 const $ = (s, r = document) => r.querySelector(s);
@@ -62,10 +62,9 @@ const closedReason = (operation, machineId) => {
   if (gachaHub.recovery() === 'error') return '轉蛋狀態讀取失敗，請按「重新讀取轉蛋狀態」';
   if (operation === 'redeem' && catalogReadFailed) return '卡片資料讀取失敗，請按「重新讀取轉蛋狀態」';
   if (transactionMessage) return transactionMessage;
-  if (!liveEntry) return '正在讀取轉蛋狀態';
+  if (reading()) return '讀取中';
   // W2 fix3 (r2 §1): the gate is this page's pushed map; an entry read off the World Tree waits for its one re-read.
   if (gachaHub.onHub() === false) return '請先前往世界樹';
-  if (liveEntry.onHub !== true) return '正在讀取轉蛋狀態';
   const label = operation === 'redeem' ? '卡片兌換' : '抽取';
   const unavailable = reason => label + '暫時無法使用' + (reason ? '（' + globalThis.StateDelta.automationReasonText(reason) + '）' : '');
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
@@ -83,6 +82,12 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
+// Opened the moment the character arrived, the page is ahead of Native's first window: until that is here it says 讀取中, no failure (使用者 12/29).
+let arriving = false;
+const windowMissing = () => liveEntry?.onHub === true && liveEntry.reason === 'GACHA_NATIVE_CONTRACT_PENDING';
+const reading = () => LIVE && gachaHub.recovery() !== 'error' &&
+  (!liveEntry || (gachaHub.onHub() !== false && (liveEntry.onHub !== true || (windowMissing() && (arriving || gachaHub.recovery() === 'reading')))));
+const missingText = () => reading() ? '讀取中' : '待同步';
 const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !gachaHub.recovery() && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && !client.pending.expired && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -247,7 +252,15 @@ const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
 const pushWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
-const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, documentImpl: document});
+const arrivalWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
+// arrival: that trip's command (gacha-shell.mjs). The wait ends with the page's usual deadline for pushed content; then the reason itself is shown.
+function awaitWindow() {
+  if (!arrival || arriving) return;
+  arriving = true;
+  void arrivalWait.until(() => liveEntry.onHub === true && !windowMissing(), {commandId: arrival, charId: liveEntry.charId, resultingRevision: 0}, new AbortController().signal)
+    .finally(() => { arriving = false; if (!liveScope.signal.aborted && windowMissing()) renderPages(); });
+}
+const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, missing: missingText, documentImpl: document});
 const wallet = () => walletView.render();
 let liveScope = new AbortController();
 const captureLiveScope = () => ({signal: liveScope.signal, accountId: liveEntry?.accountId, charId: liveEntry?.charId, view: page});
@@ -553,16 +566,16 @@ function renderGacha() {
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
   cost.append('每次');
   cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
-  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
+  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : missingText()));
   box.append(cost);
-  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
+  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? missingText()) + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
     const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull lg-key'); b.type = 'button';
     b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
     small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
-    small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
+    small.append(Number.isSafeInteger(c) ? String(c) : missingText());
     b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
@@ -781,7 +794,7 @@ function loadGachaPage() {
       const [, catalog] = await Promise.all([refreshEntry(scope), readJson(fetch, '/card-synthesis-pools.json', {signal: scope.signal}).catch(() => null)]);
       if (!currentLiveScope(scope)) return false;
       cardCatalog = catalog; catalogReadFailed = !catalog;
-      renderPages(); if (client.pending) void queryPending();
+      awaitWindow(); renderPages(); if (client.pending) void queryPending();
       if (catalogReadFailed) return false;
     }
     return true;

@@ -945,6 +945,7 @@
     "scripts/test-g211-review8.mjs",
     "scripts/test-g211-runtime-probe.mjs",
     "scripts/test-g211-safety-recheck.mjs",
+    "scripts/test-g211-service-reading.mjs",
     "scripts/test-g211-service-wait.mjs",
     "scripts/test-g211-sight-entities.mjs",
     "scripts/test-g211-sight-entity-mutations.mjs",

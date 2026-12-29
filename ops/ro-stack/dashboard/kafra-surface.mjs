@@ -67,7 +67,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const storages=()=>controller.snapshot.pages??[controller.snapshot,...(controller.snapshot.extensions??[])];
   const meter=()=>{
-    if(!controller.snapshot?.consistent)return {text:controller.state==='IDLE'&&controller.busy?'讀取中':'倉庫資料尚未核對',used:0,max:1};
+    if(!controller.snapshot?.consistent)return {text:controller.arriving||controller.state==='IDLE'&&controller.busy?'讀取中':'倉庫資料尚未核對',used:0,max:1};
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
@@ -103,6 +103,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
     if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=kafraReasonMessage(snapshot.reason);
     if(!controller.pending&&!(state==='IDLE'&&controller.busy)){
       if(controller.staleSnapshot)notice.textContent=`${kafraReasonMessage(controller.staleSnapshot.reason)}${state==='UNCERTAIN'&&typeof detail==='string'?`；${kafraReasonMessage(detail)}`:''}`;
+      else if(controller.arriving)notice.textContent='讀取中';
       else if(!snapshot?.consistent)notice.textContent=`${typeof detail==='string'?`${kafraReasonMessage(detail)}；`:''}背包與倉庫資料尚未核對，請按「核對」`;
     }
     parts[side].queue.step();paint();
@@ -127,8 +128,8 @@ export function mountKafra(){
   registerServiceEntry('KAFRA', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:async({host,snapshot,isCurrent,pending=false})=>{
     const data=await manifest;
     if(!isCurrent())return;
-    controller.snapshot=snapshot;scene=kafraSurface(controller,data);openSurface(scene,host);
-    const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);void controller.open();};
+    controller.snapshot=snapshot;controller.arriving=pending;scene=kafraSurface(controller,data);openSurface(scene,host);
+    const activate=fresh=>{controller.arriving=false;controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);void controller.open();};
     if(pending)return activate;activate(snapshot);
   }});
 }

@@ -328,12 +328,12 @@ export function createPushWait({results, wait, connected, timeoutMs = 6000}) { /
 }
 
 // Native full/delta owns the live balance; the entry snapshot only fills the initial gap.
-export function createWalletView({live, entry, coins, coin, current, documentImpl = document}) {
+export function createWalletView({live, entry, coins, coin, current, missing = () => '待同步', documentImpl = document}) {
   let pushedWallet;
   const render = () => {
     const balance = live ? pushedWallet ?? entry()?.native?.wallet?.balance : coins();
     const text = documentImpl.createElement('span');
-    text.textContent = Number.isSafeInteger(balance) ? balance.toLocaleString() : '待同步';
+    text.textContent = Number.isSafeInteger(balance) ? balance.toLocaleString() : missing();
     const nodes = [text], icon = live ? entry()?.native?.wallet?.icon || coin : coin;
     if (typeof icon === 'string') {
       const image = documentImpl.createElement('img'); image.src = icon; image.alt = ''; nodes.unshift(image);
