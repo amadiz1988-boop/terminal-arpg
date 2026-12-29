@@ -51,7 +51,7 @@ const VS = [
   '    return;',
   '  }',
   '  float age = cp * P; bool roof = S.y > 0.5;',
-  '  float pud = roof || uTier.z < 0.5 ? 0.0 : g211Pud(textureLod(uNoise, land * ' + PUDDLE_UV + ', 0.0).g, uWet); // 和地面水窪同一張起伏圖、同一個式子（R4）',
+  '  float pud = roof || uTier.z < 0.5 ? 0.0 : g211Pud(textureLod(uNoise, land * ' + PUDDLE_UV + ', 0.0).g - S.y, uWet); // 和地面水窪同一張起伏圖、同一個式子（R4）',
   '  bool big = pud > 0.5;',
   '  if (part <= 2) { // 貼地水花環（水窪：兩圈，第二圈晚 0.3）',
   '    float life = big ? LP : roof ? LR : LG, u = age / life - (part == 2 ? 0.3 : 0.0);',

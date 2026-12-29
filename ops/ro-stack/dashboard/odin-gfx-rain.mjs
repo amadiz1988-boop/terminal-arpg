@@ -54,6 +54,15 @@ export function puddleMask(n, pool) {
 }
 export const PUDDLE_GLSL = `float g211Pud(float n, float pool) { if (pool <= 0.0) return 0.0; float th = ${PUDDLE_LEVEL.dry.toFixed(4)} + ${(PUDDLE_LEVEL.full - PUDDLE_LEVEL.dry).toFixed(4)} * min(1.0, pool); return smoothstep(th, th + ${PUDDLE_LEVEL.edge.toFixed(4)}, n) * min(1.0, pool * 4.0); }`;
 export const PUDDLE_UV = `vec2(${RAIN.puddleScale.toFixed(8)})`;
+// 只積在平地（中控 12/29：崖面、斜坡、河床、岸邊浸水處都有一片白）：這裡的起伏往下扣多少（dip），扣完照同一個式子算。slope × 斜多少（1 − 法線朝上幾成：4 度扣 0.07、8 度 0.29、10 度 0.46）；
+// 離水面 shore 格以內，每低一格再扣 1（水面上半格以下就沒有）。扣超過 0.43，水位再滿也淹不到（起伏最高 1、門檻最低 0.64、石縫最多再低 0.07）。地面著色器用頂點的法線（odin-gfx-glsl.mjs PUDDLE_NEED），雨的雙環、腳步用走路高度，同一組數。
+export const PUDDLE_FLAT = Object.freeze({ slope: 30, shore: 1 });
+export const puddleShore = water => (water?.vertCount > 0 && Number.isFinite(water.level) ? water.level - Math.abs(water.waveHeight || 0) - PUDDLE_FLAT.shore : 1e9); // 從哪個高度開始收（y 往下為正，同地面頂點）。water＝Legacy MapRenderer.water；這張圖沒有水＝1e9
+export const puddleDip = (west, east, south, north, up, shore) => { const gx = (east - west) / 2, gz = (north - south) / 2; return PUDDLE_FLAT.slope * (1 - 1 / Math.sqrt(1 + gx * gx + gz * gz)) + Math.max(0, -up - shore); }; // 四邊鄰格與這一格的走路高度（往上為正）
+// 腳下（世界 x、z）是多深的水窪 0～1（腳步的水花用）。bump＝起伏圖那一點，ground(i, j)＝走路高度
+export const puddleAt = (x, z, pool, bump, ground, shore) => { const i = Math.floor(x), j = Math.floor(z); return puddleMask(bump - puddleDip(ground(i - 1, j), ground(i + 1, j), ground(i, j - 1), ground(i, j + 1), ground(i, j), shore), pool); };
+// 送給地面著色器的四個數（uG211Pud）：水位、puddleShore、斜看時水面映光的底與隨角度增加的份量。tint＝時段色減 1（夜裡約 −0.67）：白天近處透、越遠越映天；夜裡照原本那樣（中控 12/25「夜裡草原現在那樣就很好」）
+export const puddleGive = (pool, water, tint) => { const night = Math.min(1, Math.max(0, -1.5 * tint[0])); return [pool, puddleShore(water), 0.1 + 0.35 * night, 0.95 - 0.25 * night]; };
 // 降級：L0～L3（odin-gfx.mjs 的 LEVEL 1～3＋效能模式）。drops＝暴雨（雨量 1.6）時的滴數；droplets＝落地彈起水珠的機率；farRings＝遠層落地也出環；puddle＝水窪雙環。
 export const RAIN_TIERS = Object.freeze([
   Object.freeze({ drops: 1600, droplets: 0.6, farRings: 1, puddle: 1 }),
@@ -103,12 +112,13 @@ export function gustBurst(t) {
   return u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 : 0;
 }
 
-// 頭上最高面：回 Float32Array(W*H*2)，每格（高度往上為正, 是否屋頂／樹冠 1/0）。ground(i, j)＝第 i、j 格中心的地面高度（往上為正）；
+// 頭上最高面：回 Float32Array(W*H*2)，每格（高度往上為正, 屋頂／樹冠＝1；地面＝0，有給 shore（puddleShore）就是這裡的水窪要扣多少 0～0.49，見 PUDDLE_FLAT）。ground(i, j)＝第 i、j 格中心的地面高度（往上為正）；
 // buffer＝Legacy Models.init 的頂點（每頂點 9 個 float，前 3 個是世界座標，y 往下為正；Map/Models.js）。三角形投到格子中心取最高面，
 // 離地 ≥ RAIN.roofMin 才算。分片：每處理 slice 個三角形 yield 一次（換圖時在載入畫面切小段做，單段不超過 50 ms）。
-export function* surfaceSteps(W, H, ground, buffer, slice = 600) {
-  const out = new Float32Array(W * H * 2);
-  for (let j = 0, k = 0; j < H; j++) { for (let i = 0; i < W; i++, k += 2) out[k] = ground(i, j); if (j % 16 === 15) yield; }
+export function* surfaceSteps(W, H, ground, buffer, slice = 600, shore = null) {
+  const out = new Float32Array(W * H * 2), up = (i, j) => out[(j * W + i) * 2];
+  const dip = j => { if (shore !== null) for (let i = 0; i < W; i++) out[(j * W + i) * 2 + 1] = Math.min(0.49, puddleDip(up(Math.max(0, i - 1), j), up(Math.min(W - 1, i + 1), j), up(i, Math.max(0, j - 1)), up(i, Math.min(H - 1, j + 1)), up(i, j), shore)); };
+  for (let j = 0, k = 0; j < H; j++) { for (let i = 0; i < W; i++, k += 2) out[k] = ground(i, j); if (j) dip(j - 1); if (j === H - 1) dip(j); if (j % 16 === 15) yield; } // dip 慢一列：下一列的高度填好才知道多斜；要在模型蓋上去之前
   yield;
   const n = buffer ? Math.floor(buffer.length / 27) : 0;
   for (let t = 0; t < n; t++) {
@@ -122,7 +132,7 @@ export function* surfaceSteps(W, H, ground, buffer, slice = 600) {
       const px = x + 0.5, pz = z + 0.5, l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / den, l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / den, l3 = 1 - l1 - l2;
       if (!(l1 >= -0.02 && l2 >= -0.02 && l3 >= -0.02)) continue; // 垂直的牆從上面看沒面積（den＝0 → NaN，也在這裡跳過）
       const h = l1 * ay + l2 * by + l3 * cy, k = (z * W + x) * 2;
-      if (h > out[k] && (out[k + 1] > 0 || h - ground(x, z) >= RAIN.roofMin)) { out[k] = h; out[k + 1] = 1; }
+      if (h > out[k] && (out[k + 1] > 0.5 || h - ground(x, z) >= RAIN.roofMin)) { out[k] = h; out[k + 1] = 1; }
     }
   }
   return out;
@@ -206,7 +216,7 @@ export const RAIN_VS = [
   '  float B = exp2((floor(uG[l].z * 2.0 + r5) - r5 + 1.0) * 0.5); vec2 o = uG[l].xy - B, land = o + mod(vec2(hf(s), hf(s + 1u)) * 2.0 * B - o, 2.0 * B), S = surf(land);',
   '  float near = uC.y / max(clipOf(land, S.x).w, 0.01), dim = smoothstep(0.028, 0.045, near) * (1.0 - smoothstep(0.3, 0.65, near)); if (dim <= 0.0) { hide(); return; } // near：這裡一格＝幾個半畫面高；太遠看不到、太近一圈就蓋掉半個畫面',
   '  bool roof = S.y > 0.5;',
-  '  float pud = roof || uTier.y < 0.5 ? 0.0 : g211Pud(textureLod(uNoise, land * ' + PUDDLE_UV + ', 0.0).g, uWet); // 和地面水窪同一張起伏圖、同一個式子（R4）',
+  '  float pud = roof || uTier.y < 0.5 ? 0.0 : g211Pud(textureLod(uNoise, land * ' + PUDDLE_UV + ', 0.0).g - S.y, uWet); // 和地面水窪同一張起伏圖、同一個式子（R4）；S.y：斜坡、水邊扣多少',
   '  bool big = pud > 0.5; if (big && hf(s + 10u) > ' + f(RAIN.splash.pool) + ') { hide(); return; } // 水窪上的雙環大、又留得久：處數少一點，蓋掉的點才不會比乾地多',
   '  if (part <= 2) { // 貼地水花環（水窪：兩圈，第二圈晚 0.3）',
   '    float life = big ? LP : roof ? LR : LG, u = age / life - (part == 2 ? 0.3 : 0.0);',
@@ -240,7 +250,7 @@ export const RAIN_FS = [
 
 // gl、glState（odin-gfx trackGlState：目前的程式、混色、深度寫入，畫完照原樣還回去）、WebGL（Legacy Utils/WebGL.js）、Altitude（Legacy Map/Altitude.js）、noise（odin-gfx 的雲／水窪雜訊貼圖）。
 // later(fn)：分片排程（預設 setTimeout 0；換圖時在載入畫面上跑）；budgetMs：每片最多花幾毫秒（遠小於 50 ms 上限）。
-export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12, needed = () => true }) { // needed()：這張圖用不用得到頭上最高面（不會下雨的圖不建：省 1～1.3 MB 與進圖那一段，12/24）
+export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12, needed = () => true, water = () => null }) { // needed()：這張圖用不用得到頭上最高面（不會下雨的圖不建：省 1～1.3 MB 與進圖那一段，12/24）
   const prog = WebGL.createShaderProgram.call(WebGL, gl, RAIN_VS, RAIN_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
   let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, blown = [0, 0], drawn = 0, spots = 0, ring = 1, lite = 0, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
@@ -250,7 +260,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, W, H, 0, gl.RG, gl.FLOAT, data);
     for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
-    let covered = 0; for (let k = 1; k < data.length; k += 2) if (data[k] > 0) covered++;
+    let covered = 0; for (let k = 1; k < data.length; k += 2) if (data[k] > 0.5) covered++;
     grid = [W, H]; stat = { ms: Math.round(now() - t0), cells: W * H, covered, slices, maxSliceMs: Math.round(maxSliceMs * 10) / 10 };
   }
   function start() { // 換圖（模型頂點到了）或第一次要畫雨時：建頭上最高面
@@ -258,7 +268,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
     const W = Altitude.width | 0, H = Altitude.height | 0, buffer = models?.buffer ?? null, my = gen, t0 = now();
     models = null;
     if (!W || !H) { upload(1, 1, new Float32Array(2), t0, 0); return; } // 沒有地形資料：平地
-    const it = surfaceSteps(W, H, (i, j) => Altitude.getCellHeight(i, j), buffer);
+    const it = surfaceSteps(W, H, (i, j) => Altitude.getCellHeight(i, j), buffer, 600, puddleShore(water()));
     let slices = 0, longest = 0;
     job = () => {
       if (my !== gen) return;

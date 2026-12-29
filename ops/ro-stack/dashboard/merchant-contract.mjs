@@ -65,7 +65,7 @@ export function merchantSnapshot({ charId, accountId, state, live, model, catalo
     inventoryGeneration: generation,
     zeny: live.zeny,
     map: live.map,
-    inventory: model.inventory.map(({ itemIdentity, ...row }) => row),
+    inventory: model.inventory.map(({ itemIdentity: _itemIdentity, ...row }) => row),
     shops: withLock(catalog.shops, model.inventory),
     available: catalog.available,
     consistent: true,
