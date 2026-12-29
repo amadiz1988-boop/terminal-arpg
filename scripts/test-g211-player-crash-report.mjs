@@ -81,7 +81,7 @@ void test('a server restart (deploys restart it too) within 2 minutes of the cra
     r.restart(T0 + 10000 + 60000, 'near'); r.restart(T0 + 10000 + 10 * 60000, 'far'); writeFileSync(path.join(r.dir, 'broken.out.log'), 'not json');
     r.add(crash());
     const [line] = r.run('--new', '--state', r.state).out;
-    assert.match(line, /同時段伺服器重啟／部署：12\/17 18:01$/); // T0 + 70 s in Taipei
+    assert.match(line, /同時段伺服器重啟／部署：12\/17\s18:01$/); // T0 + 70 s in Taipei
   } finally { r.done(); }
 });
 

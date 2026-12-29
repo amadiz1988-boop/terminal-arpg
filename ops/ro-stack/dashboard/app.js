@@ -273,8 +273,9 @@ let serviceMusicActive = false;
 let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs); its music holds the lobby's #bgm while it plays
 // web-perf-bisect r6 (中控 12/10): every command the page sends passes command-post.mjs, which asks the stage whether it is a travel to another map
 // (odin-rbl-stage travelSent: the eye goes black that moment) and tells it of a refusal (travelRefused).
+let hubAheadWaits = null; // a service page's files are still coming (roWorldTreeAhead): the stage does not start on the World Tree at the send either
 globalThis.roTravelCover = {
-  sent: (url, body, commandId) => odinRblStage?.travelSent?.(url, body, commandId) === true,
+  sent: (url, body, commandId) => !hubAheadWaits && odinRblStage?.travelSent?.(url, body, commandId) === true,
   refused: commandId => odinRblStage?.travelRefused?.(commandId),
   // r7: the destination was loaded from the send on (stage prime), so the eye's map is gone; the cover went with no travel (refused, 20 s): ask for a base again.
   lifted: () => { if (odinRblStage?.active?.() === false) odinSightLink?.rebase?.(); },
@@ -1033,6 +1034,7 @@ function pageAudioCopy() {
   if (!context?.createMediaStreamDestination) return null;
   if (context.state !== 'running') void context.resume().catch(() => {});
   for (const element of [odinMusicAudio, $('#bgm')]) {
+    if (window.roMediaVolume) { window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
     try { if (element && !element.paused) context.createMediaElementSource(element).connect(context.destination); } catch {}
   }
   const copy = context.createMediaStreamDestination();
@@ -1462,8 +1464,8 @@ const openNpcTalk = async options => {
   const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   let voiceAudio;
   if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
-    voiceAudio = new Audio(silentAudioUrl());
-    void voiceAudio.play().catch(() => {});
+    voiceAudio = odinNpcVoice?.element(); // 碰過畫面時就解鎖好的那一個：按鈕回彈 200 毫秒才到這裡，手機忙的時候手勢已經過期
+    if (!voiceAudio) { voiceAudio = new Audio(silentAudioUrl()); void voiceAudio.play().catch(() => {}); }
   }
   odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
   const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
@@ -1473,6 +1475,8 @@ const openNpcTalk = async options => {
 };
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
+// 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）
+const loadStandTalk = () => import('./odin-stand-talk.mjs').then(({ createStandTalk }) => createStandTalk({ maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
 const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
@@ -1501,8 +1505,8 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
-      chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true && !document.documentElement.classList.contains('odin-fs'),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
@@ -2603,7 +2607,14 @@ function switchInterestBehindFilm(mapId) {
 // R7 (user 12/08 19:35-19:45): the trips into the World Tree that are not World Map travels (a service entered from another map: service-entry.mjs, its
 // Heimdall film; 回世界樹: world-tree-return.mjs) load it ahead as the bridge does (preflightAccepted above): the preload (urgent, its NPCs: opening-preload
 // npcMedia) and Legacy's prime, its NPCs in sight decoded (odin-rbl-stage), a closed eye only off Save-Data. On the World Tree already: nothing.
-globalThis.roWorldTreeAhead = () => {
+// after (12/29): on the way to a service page its files come first; the 3D World Tree, which that page covers, loads behind it.
+globalThis.roWorldTreeAhead = async after => {
+  const mine = hubAheadWaits = after ? {} : null;
+  if (mine) {
+    await Promise.race([after, new Promise(done => { setTimeout(done, 10000); })]); // files that never come hold it 10 s at most
+    if (hubAheadWaits !== mine) return; // a later trip waits, or has started it
+    hubAheadWaits = null;
+  }
   if (lastState?.character?.map === 'g8l_hub') return;
   globalThis.roOpeningPreload?.map('g8l_hub', true);
   if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');
@@ -2638,7 +2649,7 @@ function paintTravelHold(on, stage, mapId, name) {
 }
 function filmPlaying() {
   const film = $('#worldMapTravelCinematic');
-  return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';
+  return !film.classList.contains('hidden') && ['playing', 'loading'].includes(film.dataset.presentation); // loading: its share is on screen, and 8 s of silence ends it
 }
 // This deadline only releases presentation locks; the pushed arrival keeps its owner.
 let worldMapTravelBlockTimer = null;
@@ -2864,12 +2875,7 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
   return { ...state, player: { ...state.player, currentMap: player.currentMap, phase: player.phase ?? state.player?.phase } };
 }
 
-function showWorldMapArrival(name) {
-  const toast = $('#worldMapArrivalToast');
-  toast.textContent = `已抵達 ${name}`;
-  toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 3000);
-}
+function showWorldMapArrival(name) { StateDelta.toast(`已抵達 ${name}`); }
 
 function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）
   clearInterval(worldMapCooldownTimer);
@@ -3061,6 +3067,7 @@ function applyStateBody(incoming) {
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state;
+  globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -3642,8 +3649,10 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   scheduleOdinRblWarmup(); // G8L-211 12/02 C: Legacy's stage before the first open
 }
 async function act(action) {
-  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
-  if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
+  // #automationNotice is below the first screen on a phone: an answer to a press is also said over the page.
+  const say = text => { $('#automationNotice').textContent = text; StateDelta.toast(text); };
+  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); StateDelta.toast($('#automationNotice').textContent); return; }
+  if (itemCommandObservers.size >= 24) { say('指令確認中，請稍候'); return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
@@ -3651,8 +3660,7 @@ async function act(action) {
   );
   if (taskInProgress()) {
     renderAfkStatus(lastState, true);
-    $('#automationNotice').textContent =
-      '目前正在忙，完成後會自動恢復掛機。';
+    say('目前正在忙，完成後會自動恢復掛機。');
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       reject: true,
@@ -3676,7 +3684,7 @@ async function act(action) {
   }).catch(error => {
     if (!current()) return;
     if (!rejectAppCommand(error, commandId, Number(characterId)))
-      $('#automationNotice').textContent = '結果未定，繼續等候伺服器推送';
+      say('結果未定，繼續等候伺服器推送');
   });
   try {
     if (!await waiting || !current()) return;
@@ -3687,6 +3695,7 @@ async function act(action) {
     else syncAutomationControls(lastState);
     renderAfkStatus(lastState, taskInProgress());
     $('#automationNotice').textContent = StateDelta.automationReasonText(error.code, error.message);
+    StateDelta.toast($('#automationNotice').textContent);
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       error: true,
@@ -4372,7 +4381,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
         );
         if (rankingJobIds.includes(currentClassId))
-          $('#rankingJob').value = String(currentClassId);
+          $('#rankingJob').value = String(rankingSameJob[currentClassId] ?? currentClassId);
         void loadRanking();
       } else if (!characterShowcase.manifest) {
         const scope = captureClassicAccountScope();
@@ -5219,7 +5228,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   );
   // pc_isUseitem's rule for a box; it is still in the bag.
   if (refusal?.reasonCode === 'item_not_usable' && globalThis.roAssetResolver?.resolveItemAsset?.(before)?.boxSet)
-    setItemActionNotice('現在打不開：背包要空出 11 格以上，負重低於九成');
+    setItemActionNotice('現在打不開：背包要空出 11 格以上');
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     closeCardMergeDialog({restoreFocus: false});

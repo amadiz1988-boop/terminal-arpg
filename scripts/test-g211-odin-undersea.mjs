@@ -1,18 +1,19 @@
 // G8L-211 海底洞窟（odin-undersea*.mjs；使用者看過 sky3、sky4 樣片）。純規則＋拿 Legacy 真的原文驗著色器錨點＋假 gl 走一次進圖、每格、離圖。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { worldAnimated, worldGround, worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { BUB, HALO, LIFEF, MOTE, SEE, SILT, underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
-import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
+import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid, softShade } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
 import { SEE_SIZE, UNIT, createDrawer } from '../ops/ro-stack/dashboard/odin-undersea-draw.mjs';
 import { readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
 import { LOOK, UNDERSEA, installUndersea, placesOf, shades, stepBack, underseaOn } from '../ops/ro-stack/dashboard/odin-undersea.mjs';
 import { GFX } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { KNOBS } from '../ops/ro-stack/dashboard/odin-balance.mjs';
-import { ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
+import { createWaters, ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
 
 const seeded = (seed = 7) => () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
@@ -97,9 +98,9 @@ function ledger() { // 建了幾個、刪了幾個；綁定查得到
   return { gl, WebGL, live, calls, programs, kinds: () => [...live.values()].sort().join() };
 }
 const until = async (ok, n = 200) => { for (; n-- && !ok();) await new Promise(r => setTimeout(r, 1)); assert.ok(ok(), 'in time'); };
-function game({ packs = PACKS, amount = { sealife: 1, seacast: 1, undersea: 1 }, night = () => 0 } = {}) {
+function game({ packs = PACKS, amount = { sealife: 1, seacast: 1, undersea: 1 }, night = () => 0, ...theirs } = {}) {
   const L = ledger(), log = [], me = { objecttype: 0, position: [50, 50, 0], direction: 0 }, light = { diffuse: [0.5, 0.5, 0.5], ambient: [0.3, 0.3, 0.3], env: new Float32Array([0.6, 0.6, 0.6]) }, fog = { use: false, exist: false, near: 1, far: 2 }, fogs = [], urls = [], TYPE = { HEAL: 1, SP: 2, MISS: 4, CRIT: 8 };
-  const o = { Sky: { render: () => log.push('sky') }, Water: { render: () => log.push('water') }, EffectManager: { spam: p => log.push(`spam ${p.effectId}`) }, Damage: { TYPE, render: (...a) => { log.push('damage'); fogs.push(a[3].use); }, add: () => log.push('hit') }, Models: { init: () => log.push('models'), render: () => L.calls.push(['房子']) }, EntityManager: { forEach: f => f(me) }, Altitude: { width: 100, height: 100, getCellHeight: () => 0 }, MapRenderer: { light } };
+  const o = { Sky: { render: () => log.push('sky') }, Water: { render: () => log.push('water') }, EffectManager: { spam: p => log.push(`spam ${p.effectId}`), remove() {} }, MapEffects: { add() {} }, Damage: { TYPE, render: (...a) => { log.push('damage'); fogs.push(a[3].use); }, add: () => log.push('hit') }, Models: { init: () => log.push('models'), render: () => L.calls.push(['房子']) }, EntityManager: { forEach: f => f(me) }, Altitude: { width: 100, height: 100, getCellHeight: () => 0 }, MapRenderer: { light }, ...theirs };
   const sea = installUndersea({ gl: L.gl, WebGL: L.WebGL, ...o, hero: () => me, amount: k => amount[k], night, random: seeded(3), fetchPack: async (entry, astc) => { urls.push(waterUrl(entry, astc)); const p = packs(); return readWater(p[entry.file === 'undersea' ? 0 : 1]); } });
   let t = 1000; const mv = Float32Array.from([1, 0, 0, 0, 0, 0.7, 0.7, 0, 0, -0.7, 0.7, 0, -50, 20, -60, 1]), pr = Float32Array.from([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
   const frame = () => { t += 16; fog.use = false; sea.step({ modelView: mv, projection: pr, fog, env: {}, state: { sky: true }, level: 1, t }); o.Sky.render(L.gl, mv, pr, fog, t); o.Models.render(L.gl, mv, pr); o.Water.render(L.gl, mv, pr, fog, light, t); o.Damage.render(L.gl, mv, pr, fog, t); };
@@ -119,6 +120,31 @@ test('進圖 → 每格 → 第 3 級慢慢淡回原廠 → 離圖：東西全�
   g.amount.undersea = 0; let last = g.light.diffuse[0]; for (let i = 0; i < 40; i++) { g.frame(); const d = g.light.diffuse[0], u = g.calls.findLast(c => c[0] === 'bufferSubData' && c[1] === 'UNIFORM_BUFFER')[3][0]; assert.ok(Math.abs(d - last) < 0.02 && d >= last && u > 0 && u <= 1, `淡出第 ${i} 格`); last = d; } assert.equal(ownSky, false, '淡的時候原廠天空墊在底下'); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.fog.exist, true); const mid = g.sea.lamps(o); assert.ok(mid.night > 0 && mid.night < 1 && mid.fires.gain > LOOK.hand.gain && mid.fires.gain < GFX.torch.gain);
   for (let i = 0; i < 160; i++) g.frame(); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.light.diffuse[0], 0.5); assert.equal(g.light.env[0], Math.fround(0.6)); assert.equal(g.fog.exist, false); assert.equal(ownSky, false); assert.equal(g.sea.lamps(o), o);
   g.amount.undersea = 1; g.frame(); g.calls.length = 0; g.advance(84); g.frame(); sky(); assert.ok(g.sea.diagnostics().part < 0.05, '回來也用淡的'); for (let i = 0; i < 170; i++) g.frame(); assert.equal(g.sea.diagnostics().part, 1); g.sea.leave(); assert.equal(g.kinds(), dry, '離開地圖 0 件'); assert.deepEqual([...g.light.diffuse, g.fog.near], [0.5, 0.5, 0.5, 1]); assert.equal(ownSky, false); assert.equal(g.sea.diagnostics().bound, 0);
+});
+// ---- 原廠的氣泡（地圖特效 109）只能有一份：跑真的 EffectManager、Map/Effects 和特效表那一列；只有畫圖的 StrEffect 和其他相依是空殼 ----
+const RBL = new URL('../ops/ro-stack/dashboard/vendor/rbl/', import.meta.url).href; let turn = 0;
+async function vendorEffects(me) {
+  const tag = `?bubbles=${++turn}`, rows = /\n\t109: \[[\s\S]*?\n\t\],/.exec(readFileSync(new URL('DB/Effects/EffectTable.js', RBL), 'utf8'))[0], real = ['Renderer/EffectManager.js', 'Renderer/Map/Effects.js', 'Utils/gl-matrix.js', 'Vendors/gl-matrix.js'];
+  const stub = { 'DB/Effects/EffectTable.js': `export default { ${rows} 44: [{ type: 'STR', file: 'smoke' }] };`, 'Renderer/Renderer.js': 'export default { tick: 1000 };', 'Engine/SessionStorage.js': 'export default {};',
+    'Renderer/Effects/StrEffect.js': 'export default class StrEffect { static ready = true; static beforeRender() {} static afterRender() {} constructor(file, pos, tick) { this.file = file; this.born = tick; this.ready = true; } render(gl, tick) { if (tick > this.born + 500) this.needCleanUp = true; else gl.drawn.push(this.file); } free() {} }' };
+  const leaf = 'export default { effect: true, get: () => null, add() {}, setTimeout() {} }; export const motionEffectForPacket = 0, SkillUnitEnd = 0, SkillUnitFallback = 0, screenAngle = 0, screenSector = 0, screenSide = 0, SPIN_SLOT = 0;';
+  const hook = registerHooks({
+    resolve(spec, ctx, next) { if (!ctx.parentURL?.endsWith(tag)) return next(spec, ctx); return { url: new URL(spec, ctx.parentURL).href.split('?')[0] + tag, shortCircuit: true }; },
+    load(url, ctx, next) { if (!url.startsWith(RBL) || !url.endsWith(tag)) return next(url, ctx); const path = url.slice(RBL.length, -tag.length); return { format: 'module', source: real.includes(path) ? readFileSync(new URL(path, RBL), 'utf8') : stub[path] ?? leaf, shortCircuit: true }; } });
+  try { const [E, M, R, S] = await Promise.all(['Renderer/EffectManager.js', 'Renderer/Map/Effects.js', 'Renderer/Renderer.js', 'Engine/SessionStorage.js'].map(p => import(RBL + p + tag))); S.default.Entity = me; return { EffectManager: E.default, MapEffects: M.default, Renderer: R.default }; } finally { hook.deregister(); }
+}
+test('原廠的氣泡和自己的不同時在：先冒出來的那批在換成自己的那一格收掉；退回原廠、離開再進來，原廠的照常出現而且一口只有一份', async () => {
+  const me = { objecttype: 0, position: [50, 50, 0], direction: 0 }, { EffectManager, MapEffects, Renderer } = await vendorEffects(me);
+  const g = game({ EffectManager, MapEffects, EntityManager: { forEach: f => f(me) } }), mouths = () => [{ id: 109, name: 'near', pos: [52, 50, 0] }, { id: 109, name: 'far', pos: [90, 90, 0] }, { id: 44, name: 'smoke', pos: [48, 50, 0] }], enter = () => { const list = mouths(); g.sea.enter('iz_dun05'); list.forEach(MapEffects.add); return list[0]; };
+  const run = (n = 1) => { const seen = []; // 照原廠一格的順序：每格的水 → 地圖特效 → 畫特效；回看到的 [氣泡, 別的特效] 有哪幾種
+    for (; n--;) { g.frame(); Renderer.tick += 16; MapEffects.spam(me.position, Renderer.tick); const gl = { drawn: [] }; EffectManager.render(gl, null, null, null, Renderer.tick, false); seen.push([gl.drawn.filter(f => f.includes('bubble')).length, gl.drawn.filter(f => f.includes('smoke')).length].join()); } return [...new Set(seen)]; };
+  const first = enter(); assert.equal(g.sea.busy(), true); assert.deepEqual(run(120), ['1,1'], '素材還沒到：照原廠，播完一輪自己重播');
+  await until(() => !g.sea.busy()); assert.deepEqual(run(300), ['0,1'], '換成自己的：先冒出來的也收掉，別的特效不動');
+  me.position = [88, 88, 0]; assert.deepEqual(run(60), ['0,0'], '走到另一口旁邊也不冒'); me.position = [50, 50, 0]; run();
+  g.amount.undersea = 0; assert.deepEqual(run(400), ['1,1'], '平衡器退回原廠：一開始淡就照常冒，一口一份'); g.amount.undersea = 1; const back = run(400); assert.deepEqual(back, ['1,1', '0,1'], '再回來：淡完那一格收掉');
+  g.sea.lost(); assert.deepEqual(run(40), ['1,1'], '顯示環境換新、素材重抓：先照原廠'); await until(() => !g.sea.busy()); assert.deepEqual(run(40), ['0,1']);
+  MapEffects.free(); g.sea.leave(); EffectManager.free({}); assert.deepEqual(run(3), ['0,0'], '離圖：不會生到別張圖'); first.isVisible = '上一趟'; enter(); assert.deepEqual(run(120), ['1,1'], '再進來：和第一次一樣'); await until(() => !g.sea.busy()); assert.deepEqual(run(60), ['0,1']);
+  g.amount.undersea = 0; assert.deepEqual(run(400), ['1,1']); assert.equal(first.isVisible, '上一趟', '上一趟的氣泡口已經放掉，不留著越積越多');
 });
 // ---- 看得清楚（12/29 正式機：主角只剩舊版 26% 的亮度，融進背景）----
 // 遊戲是 15 度長鏡頭，離角色 45～60 格；水色是在 9 格定案的。照真距離算，角色、地面、附近的燈全被水吃掉
@@ -184,6 +210,34 @@ test('地面光紋：4 樓看得出網狀，5、6 樓和原來一樣；糊幾級
   assert.deepEqual([0, 0.5, 1].map(d => ['caustic', 'causticScale', 'causticBlur'].map(k => mixDepth(LOOK[k], d))), [[0.35, 0.13, 0], [0.10, 0.075, 3], [0.10, 0.075, 3]]);
   const f = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea-glsl.mjs', import.meta.url), 'utf8'), js = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea.mjs', import.meta.url), 'utf8');
   assert.match(f, /uwI\.w, uwI\.x\), uwI\.y\)\.ra/); assert.match(js, /put\(32, slice % 32, at\(S\.causticBlur\), c - slice, at\(S\.causticScale\)\)/); assert.match(js, /at\(S\.caustic\) \* amount\('seacast'\)/);
+});
+
+// ---- 地面的影子邊（中控 12/29：原廠地圖檔自帶的影子邊是一條直線，玩家看起來像畫錯）----
+const tiles = (width, height, f, ring = 0) => { const s = new Uint8Array(width * height * 64); for (let y = 0; y < height * 8; y++) for (let x = 0; x < width * 8; x++) s[x + y * width * 8] = x % 8 % 7 && y % 8 % 7 ? f(x >> 3, y >> 3) : ring; return { width, height, shadowMap: s }; }; // 一塊地磚 8×8 點，最外圈是隔壁的
+test('影子邊：直直的一條柔成漸層，整片亮、整片暗的地方一點不變；每塊地磚最外圈不算；沒有地磚的洞口不多一圈光；沒有影子資料就當全亮', () => {
+  const edge = [105, 105, 105, 105, 105, 105, 105, 124, 180, 236, 255, 255, 255, 255, 255, 255]; // 原廠一步從 105 跳到 255；柔過以後一塊地磚（2 格）最多走三成八
+  const across = softShade(tiles(16, 12, x => (x < 8 ? 105 : 255))), along = softShade(tiles(12, 16, (_, y) => (y < 8 ? 105 : 255), 77)); assert.deepEqual([across.w, across.h, along.w, along.h], [16, 12, 12, 16]);
+  for (let y = 0; y < 12; y++) assert.deepEqual([...across.data.subarray(y * 16, y * 16 + 16)], edge, `直的邊，第 ${y} 排`); for (let x = 0; x < 12; x++) assert.deepEqual(edge.map((_, y) => along.data[x + y * 12]), edge, `橫的邊，第 ${x} 行`);
+  const hole = tiles(12, 8, (x, y) => (x > 4 && x < 8 && y > 2 && y < 6 ? 255 : 120)), tileColor = new Uint8Array(12 * 8 * 4).fill(255); for (let y = 3; y < 6; y++) for (let x = 5; x < 8; x++) tileColor.fill(0, (x + y * 12) * 4, (x + y * 12) * 4 + 4); // 原廠把沒有地磚的格子填成全亮
+  const round = softShade({ ...hole, tileColor }).data; for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) if (!(x > 6 && x < 8 && y > 4 && y < 6)) assert.equal(round[x + y * 12], 120, `洞口 ${x},${y}`); assert.ok(Math.max(...softShade(hole).data) > 200, '真的是亮地磚就照樣柔');
+  assert.deepEqual(softShade({}), { w: 1, h: 1, data: Uint8Array.of(255) });
+});
+test('影子邊：在頂點讀，片段一張圖都不多讀；側牆、沒在水裡、有光影包的時候照原本的', async () => {
+  const [gVs, gFs] = await Promise.all([vendor('Map/Ground.vs.raw.js', groundVsFill), vendor('Map/Ground.fs.raw.js')]), plain = G.injectGround(gVs, gFs);
+  for (const [why, p] of [['沒有光影包', plain], ['有光影包', worldGround(plain)]]) {
+    const [v, f] = underseaShaders('ground', p.vs, p.fs), set = v.indexOf('uwShade = uwA.x > 0.0 && vTileColorCoord != vec2(0.0) ? textureLod(uwSoft, vTileColorCoord, 0.0).r : -1.0;'), use = /if \(uwShade >= 0\.0( && uG211World < 0\.5)?\) lightmap\.a = mix\(lightmap\.a, uwShade, uwA\.x\);/.exec(f);
+    assert.ok(set > v.indexOf('vTileColorCoord = aTileColorCoord') && set > 0, `${why}：座標算好之後才讀`); assert.ok(use && use.index > f.indexOf('vec4 lightmap = ') && use.index < f.indexOf('g211Shade(lightmap.a)'), `${why}：乘上去之前換掉`); assert.equal(Boolean(use[1]), why === '有光影包'); assert.ok(!f.includes('uwSoft'), why);
+  }
+});
+test('影子邊：進圖上傳一次，之後每格一個呼叫都不多；離圖放掉；換了新的 WebGL 環境會補回來', async () => {
+  const ground = tiles(10, 6, x => (x < 5 ? 105 : 255)), g = game(), want = [...softShade(ground).data], ups = () => g.calls.map((c, i) => [c, i]).filter(([c]) => c[0] === 'texImage2D' && c[3] === 'R8');
+  g.sea.enter('iz_dun05', ground); await until(() => !g.sea.busy()); const [[up, i], ...more] = ups(); assert.equal(more.length, 0); assert.deepEqual([up[4], up[5], [...up[9]]], [10, 6, want]);
+  assert.deepEqual([g.calls[i - 1], g.calls[i + 1]], [['pixelStorei', 'UNPACK_ALIGNMENT', 1], ['pixelStorei', 'UNPACK_ALIGNMENT', 4]], '寬不是 4 的倍數，一排一排要緊接著'); assert.equal(g.calls.slice(0, i).findLast(c => c[0] === 'activeTexture')[1], `TEXTURE0${UNIT.soft}`);
+  const p = g.WebGL.createShaderProgram(g.gl, 'uwA', ''); g.sea.compiled(p, 'ground'); assert.ok(g.calls.some(c => c[0] === 'uniform1i' && c[1].p === p && c[1].n === 'uwSoft' && c[2] === UNIT.soft), '地面的程式知道去哪一格讀');
+  g.frame(); g.calls.length = 0; g.frame(); assert.ok(g.calls.length > 0 && !g.calls.some(c => c[1] === `TEXTURE0${UNIT.soft}` || c[3] === 'R8'));
+  g.live.clear(); g.sea.lost(); await until(() => !g.sea.busy()); assert.deepEqual(ups().map(([c]) => [...c[9]]), [want], '新的環境：再傳一次'); assert.ok(g.kinds().includes('Texture')); g.sea.leave(); assert.ok(!g.kinds().includes('Texture'), '離圖：貼圖全部放掉');
+  const got = [], water = createWaters([{ covers: () => true, enter: (...a) => got.push(a), leave() {} }]), r = rig({ io: { water } }), data = tiles(2, 2, () => 255); r.Ground.init(r.gl, data); assert.equal(got.length, 1); assert.equal(got[0][1], data, '原廠地面檔原封不動傳到');
+  assert.ok(![UNIT.caustic, UNIT.see].includes(UNIT.soft));
 });
 
 test('有光影包的圖：珊瑚、水草照樣算會擺的（光影包自己的清單沒有那兩張）', () => {

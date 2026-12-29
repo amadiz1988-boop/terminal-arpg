@@ -6,7 +6,7 @@ import { trackGlState } from './odin-gfx.mjs';
 import { takeSky } from './odin-water.mjs';
 import { UNIT, createDrawer } from './odin-undersea-draw.mjs';
 import { CAUSTIC, fetchWater, takesAstc } from './odin-water-pack.mjs';
-import { createLife, mixDepth, roofGrid } from './odin-undersea-life.mjs';
+import { createLife, mixDepth, roofGrid, softShade } from './odin-undersea-life.mjs';
 import { underseaShaders } from './odin-undersea-glsl.mjs';
 export const UNDERSEA = Object.freeze({ on: false, block: 7, bytes: 448, // block：這一塊參數綁在幾號
   pack: Object.freeze({ file: 'undersea', sha: Object.freeze(['0ac5eb18f2d513de668d2031c5872401ccc6558f395adc1a29c2a7465c27850e', 'eeaa0e638531f1b66efa564355fe4073fb103e374c9897d997dffc8b050aa354']) }), // 坡度、生物剪影、三層樓的燈與氣泡口；光紋和海面共用一個檔（odin-water-pack.mjs CAUSTIC）
@@ -52,9 +52,9 @@ export function stepBack(m, pr, p, near) {
   const off = Math.max(Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) * pr[0], Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) * pr[5]) / d, s = clamp((1.1 - off) / 0.4, 0, 1); return (d - near) * s * s * (3 - 2 * s);
 }
 const getPack = (entry, astc) => fetchWater(entry, astc, { signal: AbortSignal.timeout(30000) });
-export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero = () => null, amount = () => 1, night = () => 0, random = Math.random, fetchPack = getPack }) {
+export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, MapEffects, EntityManager, Damage, Altitude, MapRenderer, hero = () => null, amount = () => 1, night = () => 0, random = Math.random, fetchPack = getPack }) {
   const S = LOOK, glState = trackGlState(gl), ub = new Float32Array(UNDERSEA.bytes / 4), over = ub.subarray(64), bound = new Map();
-  let map = '', here = 0, loading = false, error = null, early = null, drawer = null, block = null; // here：第幾次進圖（在途的載入看到號碼換了就自己收掉）
+  let map = '', soft = null, here = 0, loading = false, error = null, early = null, drawer = null, block = null; // here：第幾次進圖（在途的載入看到號碼換了就自己收掉）
   let depth = 0, places = null, life = null, roof = null, live = false, part = 0, keep = null, T = 0, eye = [0, 0, 0], diver = [0, 0, 0], stepAt = 0, mixed = 1, fresh = true, dusk = 0, duskAt = -Infinity, seeAt = -Infinity;
   const at = v => mixDepth(v, depth), dim = () => 1 + (at(S.nightDim) - 1) * dusk, wavy = (sec, p) => Math.sin(T * 2 * Math.PI / sec + p);
   // 參數那一塊一裝好就要在：人物與特效的著色器整頁共用，少了它陸地上的人物也畫不出來。內容是 0＝走原廠那一條
@@ -62,7 +62,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
   const send = () => { gl.bindBuffer(gl.UNIFORM_BUFFER, block); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, ub); gl.bindBuffer(gl.UNIFORM_BUFFER, null); };
   function bind(p, kind = null) {
     const i = gl.getUniformBlockIndex(p, 'UW'), block = i < 0xffffffff; if (!block && !p.uniform?.uwCau) return; bound.set(p, kind); if (block) gl.uniformBlockBinding(p, i, UNDERSEA.block); // 玻璃那支只讀光紋、沒有參數塊
-    const was = glState.program; for (const [k, n] of [['uwCau', UNIT.caustic], ['uwSee', UNIT.see]]) { const x = p.uniform?.[k]; if (x) { if (glState.program !== p) gl.useProgram(p); gl.uniform1i(x, n); } } if (glState.program !== was) gl.useProgram(was);
+    const was = glState.program; for (const [k, n] of [['uwCau', UNIT.caustic], ['uwSee', UNIT.see], ['uwSoft', UNIT.soft]]) { const x = p.uniform?.[k]; if (x) { if (glState.program !== p) gl.useProgram(p); gl.uniform1i(x, n); } } if (glState.program !== was) gl.useProgram(was);
   }
   makeBlock();
   const covers = name => UNDERSEA.maps.includes(name), grab = () => Promise.all([UNDERSEA.pack, CAUSTIC].map(p => fetchPack(p, takesAstc(gl))));
@@ -71,17 +71,21 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     const mine = ++here, gone = () => mine !== here; loading = true; error = null; let own = null;
     try {
       const packs = await fetched(); if (gone()) return; const entry = packs[0].data?.[name]; if (!entry) throw new Error(`undersea pack: no ${name}`);
-      own = createDrawer({ gl, glState, WebGL, bind, glass: S.glass, edge: S.edge }); if (!await own.make(packs, gone)) { drop(own); return; }
+      own = createDrawer({ gl, glState, WebGL, bind, glass: S.glass, edge: S.edge }); if (!await own.make(packs, gone, soft)) { drop(own); return; }
       depth = entry.depth; places = placesOf(entry, Altitude.width, Altitude.height); rows = places.all.map(l => [...l.p, l.r, ...l.c.map(v => v * (l.rack ? S.racks : S.lamps))]); for (const l of places.all) if (l.rack) racks.add(spotOf(l.p)); life = createLife({ depth, random, roof: (...a) => roof?.(...a) ?? -Infinity }); drawer = own;
     } catch (e) { if (own && own !== drawer) drop(own); if (!gone()) error = String(e?.message ?? e).slice(0, 120); } finally { if (!gone()) loading = false; } // 素材沒有、壞掉：這張圖照原廠
   }
   const drop = d => { for (const p of d.programs()) bound.delete(p); d.free(); };
   function calm() { // 回到原廠：燈光、霧、共用參數都還回去
     if (keep) { for (const k of ['diffuse', 'ambient', 'env']) keep[k]?.forEach((v, i) => { keep.L[k][i] = v; }); Object.assign(keep.fog, { exist: keep.exist, near: keep.near, far: keep.far }); keep = null; }
-    if (live) { live = false; part = 0; takeSky(false); ub.fill(0); send(); }
+    if (live) { live = false; part = 0; takeSky(false); bubbles(false); ub.fill(0); send(); }
+  }
+  let theirs = [], ours = false; // 原廠的果凍殼氣泡（地圖特效 109）：theirs＝這張圖原廠放的每一口
+  function bubbles(on) { // 換成自己的那一格，原廠已經冒出來的一起收掉：第一次進圖素材還在下載，那批先生出來，而且重播不經過 spam，光擋 spam 會兩份一直疊著。退回原廠時翻回它自己的記號，下一格它照 25 格的規則自己生
+    if (ours === on) return; ours = on; if (on) EffectManager.remove(null, null, 109); else for (const e of theirs) e.isVisible = false;
   }
   function leave() {
-    here++; loading = false; calm(); if (drawer) drop(drawer); drawer = places = life = roof = null; map = ''; near = []; vents = []; rows = []; racks.clear(); listAt[2] = -9; hits.length = puffs.length = sparks.length = pops.length = drops.length = 0; feet = new WeakMap(); for (const [p, kind] of bound) if (kind === 'models') bound.delete(p); // 房子的程式每張圖重編
+    here++; loading = false; calm(); if (drawer) drop(drawer); drawer = places = life = roof = soft = null; map = ''; near = []; vents = []; rows = []; racks.clear(); theirs = []; listAt[2] = -9; hits.length = puffs.length = sparks.length = pops.length = drops.length = 0; feet = new WeakMap(); for (const [p, kind] of bound) if (kind === 'models') bound.delete(p); // 房子的程式每張圖重編
   }
 
   // ---- 每格一次，畫地面之前 ----
@@ -94,7 +98,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
   function step({ modelView: m, projection: pr, fog, state, t }) {
     const ready = Boolean(drawer) && state.sky, go = amount('undersea') > 0.5 ? 1 : 0, dt = clamp(t - stepAt, 0, 100); stepAt = t; if (!ready || (!live && !go)) { if (ready) fresh = false; calm(); return; }
     if (!live) { live = true; part = fresh ? 1 : 0; seeAt = -Infinity; } fresh = false; part = go ? Math.min(1, part + dt / S.fadeMs) : Math.max(0, part - dt / S.fadeMs); if (part <= 0 && !go) { calm(); return; } // 剛進圖直接是水裡（黑畫面後面）；平衡器中途要收、要回來才慢慢淡
-    const w = part * part * (3 - 2 * part), all = w >= 1, lerp = (a, b) => a + (b - a) * w; mixed = w; takeSky(all); T = t / 1000 % 3600; if (t - duskAt > 5000) { duskAt = t; dusk = night(); }
+    const w = part * part * (3 - 2 * part), all = w >= 1, lerp = (a, b) => a + (b - a) * w; mixed = w; takeSky(all); bubbles(all); T = t / 1000 % 3600; if (t - duskAt > 5000) { duskAt = t; dusk = night(); }
     const h = hero(), gap = stepBack(m, pr, h?.position, S.near), off = Math.min(1, gap / S.near), dark = dim();
     const L = MapRenderer.light, k = at(S.day) * (1 + S.far * off) * (dark + (1 - dark) * 0.5 * off), lift = at(S.lift) * dark, [sx, sy, sz] = sun(), vp = glState.viewport;
     if (L && keep?.L !== L) keep = { L, fog, diffuse: [...L.diffuse], ambient: [...L.ambient], env: L.env ? [...L.env] : null, exist: fog.exist, near: fog.near, far: fog.far };
@@ -147,14 +151,15 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
   const wrap = (o, k, fn) => { const was = o[k]; o[k] = function (...a) { return fn.call(this, was, a); }; };
   wrap(Sky, 'render', function (was, a) { if (!live) return was.apply(this, a); if (mixed < 1) was.apply(this, a); drawer.dome(mixed); });
   wrap(Water, 'render', function (was, a) { if (!live) return was.apply(this, a); if (mixed < 1) was.apply(this, a); inWater(a[1], a[2], a[5]); });
-  wrap(EffectManager, 'spam', function (was, a) { if (map && drawer && a[0]?.effectId === 109) return; return was.apply(this, a); }); // 原廠的果凍殼氣泡換成自己的
+  wrap(EffectManager, 'spam', function (was, a) { if (ours && a[0]?.effectId === 109) return; return was.apply(this, a); }); // 原廠的氣泡換成自己的
+  wrap(MapEffects, 'add', function (was, a) { if (map && a[0]?.id === 109) theirs.push(a[0]); return was.apply(this, a); });
   wrap(Damage, 'render', function (was, a) { if (!live) return was.apply(this, a); onGlass(); const b = a.slice(); b[3] = { ...a[3], use: false, exist: false }; return was.apply(this, b); }); // 傷害數字不進水：任何距離都原色
   wrap(Damage, 'add', function (was, a) { if (live && a[0] > 0 && a[1]?.position && !(a[4] & (Damage.TYPE.HEAL | Damage.TYPE.SP | Damage.TYPE.MISS)) && hits.length < 32) hits.push([a[1], a[2], Boolean(a[4] & Damage.TYPE.CRIT)]); return was.apply(this, a); });
   wrap(Models, 'init', function (was, a) { if (map && Altitude.width) roof = roofGrid({ width: Altitude.width, height: Altitude.height, vertices: a[1]?.vertices, ground: (x, z) => Altitude.getCellHeight(x, z) }); return was.apply(this, a); }); // 高塔有多高：頂點交給原廠之後就放掉了
   return {
     kind: 'undersea', covers, leave, step, scene: UNDERSEA.scene, wind: base => (live ? base + (S.wind - base) * mixed : base), feel: f => (live ? f + (S.actor - f) * mixed : f), get flat() { return live; }, // flat：光從四面八方來，腳下只有一圈柔影，不往一邊倒（odin-actor-shadow.mjs）
     ahead(name) { if (!drawer && !loading && name !== map) { early = grab(); early.catch(() => {}); } },
-    enter(name) { map = name; fresh = true; void load(name); }, busy: () => loading,
+    enter(name, ground) { map = name; fresh = true; soft = softShade(ground); void load(name); }, busy: () => loading,
     lost() { makeBlock(); for (const [p, kind] of bound) if (gl.isProgram(p)) bind(p, kind); else bound.delete(p); if (!map) return; for (const p of drawer?.programs() ?? []) bound.delete(p); calm(); fresh = true; drawer = null; void load(map); }, // 舊環境的東西都不在了，不用刪
     shaders: (kind, v, f) => underseaShaders(kind, v, f), compiled: bind,
     lamps(o) { return live ? { ...o, mapLights: rows, night: mixed, t: o.t * S.lampSlow, fires: mixed < 1 ? between(o.fires, S.hand, mixed) : S.hand } : o; }, // 冷光不像燭火跳：起伏放慢

@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { borderMap, createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs'; import { createRidge, ridgeChoice } from './odin-ridge.mjs';
+import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { borderMap, createSky, seaFog, setFarMap, setHorizon, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs'; import { createRidge, ridgeChoice } from './odin-ridge.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -32,9 +32,9 @@ function seaBeyond() {
   const bare = () => ({ mapped: Altitude.width > 0, width: Altitude.width || 1e6, height: Altitude.height || 1e6, sheet: () => null });
   Water.init = function (gl, water, ...rest) {
     const { width, height } = Altitude, { mesh, vertCount, level } = water, sea = vertCount > 0 && mesh; if (!width) setFarMap(bare()); else {
-      const { edge, low, span, coast } = borderMap(sea ? waterMask(mesh, vertCount, width, height) : new Uint8Array(4096), (x, y) => Altitude.getCellHeight(x, y), width, height); mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      const { edge, shore, coast } = borderMap(sea ? waterMask(mesh, vertCount, width, height) : new Uint8Array(4096)); mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      const land = { ...bare(), edge, low, span, coast, mask }, box = [1e6, 1e6, -1e6, -1e6];
+      const land = { ...bare(), edge, shore, coast, mask }, box = [1e6, 1e6, -1e6, -1e6];
       if (sea) for (let v = 0; v < vertCount * 5; v += 5) { const x = mesh[v], z = mesh[v + 2]; if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
       setFarMap(sea ? { ...land, level, box, sheet: Water.g8lSheet } : land);
     }
@@ -111,6 +111,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
   const skyDome = createSky({ small: () => GraphicsSettings.performanceMode, amount: () => amount('clouds') }), legacySky = Sky.render, far = skyChoice() === 'new', ridge = far && ridgeChoice() === 'new' ? createRidge({ map, amount: () => amount('ridge') }) : null; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
+    setHorizon(!ownSky && director().on(), modelView);
     if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) { skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined, far ? fog : null); if (director().on()) ridge?.draw(gl, modelView, projection, tick); } // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
     else { skyDome.warm(gl); ridge?.warm(gl); }
     legacySky(gl, modelView, projection, fog, tick);

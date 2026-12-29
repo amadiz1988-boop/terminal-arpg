@@ -333,7 +333,11 @@ page('Q4 distance: with the eye closed a hit is as far as the state push says; t
     return ids.every(id => view.entities.some(entity => entity.id === id)) && view.entities.some(entity => entity.id === view.selfId);
   }, [POR, TARGET]));
   near(await hit(s), master * .825, 'eye open: the sight view');
-  await s.click();
+  // The eye button cycles half -> full -> closed (odin-eye.js cycle) and is disabled while a film plays: each tap waits for it, like a player.
+  const tap = async () => { await s.until('the eye button is ready', () => s.evaluate(() => document.querySelector('#odinEyeToggle').disabled === false)); await s.click(); };
+  await tap();
+  await s.until('full eye', () => s.evaluate(() => odinDamageView.state().level === 'full'));
+  await tap();
   await s.until('eye closed', () => s.evaluate(() => odinDamageView.isOpen() === false));
   near(await hit(s), master, 'closed again: the state push that followed lists no monster');
   await s.evaluate(([id, x, y]) => { minimapLive = { ...minimapLive, monsters: [{ id, x, y }] }; }, [TARGET, own[0] + 25, own[1]]);

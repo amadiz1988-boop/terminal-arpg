@@ -124,11 +124,12 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
     reloadRoAssetIndexes: () => { calls.push(['items']); return 'v2'; },
     assetVersions: { scan: async () => { calls.push(['assets']); } },
     rolloutGate: { reload: async () => { calls.push(['policy']); return { revision: 5 }; } },
+    npcChat: { reload: async () => { calls.push(['chat']); return 'on'; } }, npcLore: { refresh: async () => { calls.push(['lore']); } },
   });
   assert.equal(reply.status, 200);
   assert.equal(reply.body.stateSse.odinEyeMaintenance, true);
   assert.deepEqual(applied.map((s) => s.odinEyeMaintenance), [true], 'the broker takes the new settings once');
-  assert.deepEqual(calls, [['combat', { force: true }], ['items'], ['assets'], ['policy']]);
+  assert.deepEqual(calls, [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['lore']]);
   assert.equal((await stateSseRollout.settings()).odinEyeMaintenance, true, 'kept after the reload');
 });
 

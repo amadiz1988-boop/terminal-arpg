@@ -4,9 +4,11 @@ import {registerHooks} from 'node:module';
 import {ITEM_ACTIONS, itemActionsFrom, COMMAND_TABLE} from '../../ops/ro-stack/command-table.mjs';
 import ts from 'typescript';
 import {CORE_SCRIPTS, resolveOrder} from '../../ops/ro-stack/dashboard-core-loader.mjs';
+import {playerPageSource} from './player-page-source.mjs';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const read = name => readFileSync(new URL(name, dashboard), 'utf8');
+// 'app.js' means the whole player page: its functions also live in player-items.js and the other classic files.
+const read = name => name === 'app.js' ? playerPageSource() : readFileSync(new URL(name, dashboard), 'utf8');
 const functions = [
   'inventoryIdentityOf', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey',
   'nodeInventoryIdentity', 'selectedCardIdentity', 'compatibleCardTargets', 'closeCardMergeDialog',
@@ -115,7 +117,7 @@ const touchPreviewScript = async mutation => `
       function closeCardArtPreview() { $('#cardArtPreview').classList.add('hidden'); $('#cardArtPreview').classList.remove('mobile'); }
       function positionCardArtPreview() {}
       function scheduleCardArtPreviewClose() {}
-      ${await entrySource(mutation, ['cardArtTouchMode', 'cardArtPreviewSourceNode', 'setupCardArtPreview'], false)}
+      ${await entrySource(mutation, ['armDetailItem', 'cardArtTouchMode', 'cardArtPreviewSourceNode', 'setupCardArtPreview'], false)}
       for (const node of document.querySelectorAll('#inventory .inventory-item')) node.dataset.cardArtSource = 'item';
       setupCardArtPreview();`;
 
@@ -171,6 +173,8 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
           equipLocations: item.itemId === 1202 ? ['Right_Hand'] : ['Armor']})
       };
       function createItemIcon() { return document.createElement('img'); }
+      function localizedItemDisplayName(item) { return item.name; }
+      const bindItemName = (node, item, format = name => name) => { node.textContent = format(localizedItemDisplayName(item)); };
       function closeCardArtPreview() {}
       function beginExperienceTrace() { return null; }
       function markExperienceRequest() {}

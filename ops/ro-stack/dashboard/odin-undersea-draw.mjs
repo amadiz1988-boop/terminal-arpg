@@ -2,7 +2,7 @@
 // 每格都不問顯示卡現在綁著什麼（iPhone 問一次要停下來等）：畫之前的狀態讀 odin-gfx.mjs trackGlState 的記錄，畫完還回去。
 import { BASE, BUB, BUBF, COPY, DOME, DOT, FULL, GBUB, GBUBF, GLOWS, HALO, HALOF, LIFE, LIFEF, LITE, MOTE, PANE, RIM, SEE, SILT, SILTF, SKYV } from './odin-undersea-glsl.mjs';
 import { CAUSTIC, putWater } from './odin-water-pack.mjs';
-export const UNIT = Object.freeze({ caustic: CAUSTIC.unit, see: 13 }); // 光紋（疊圖）和海面同一格；水色小圖用 13：地面、房子、人物的著色器都沒有用到（只有下雪用，洞裡不下雪），每格重綁
+export const UNIT = Object.freeze({ caustic: CAUSTIC.unit, see: 13, soft: 20 }); // soft（柔過的影子）：20 是海面、河湖的格子，一張圖最多一種水，不會撞，綁一次就好； 光紋（疊圖）和海面同一格；水色小圖用 13：地面、房子、人物的著色器都沒有用到（只有下雪用，洞裡不下雪），每格重綁
 export const SEE_SIZE = Object.freeze([180, 132]), SKY_PART = Object.freeze([48, 96]); // 小圖左上 48×96＝水色，x＝52 起 128×128＝剪影；最下面 4 行＝隔著幾格水剩幾成的表
 const SOURCES = { base: [SKYV, BASE], dome: [FULL, DOME], mote: [MOTE, DOT], bub: [BUB, BUBF], halo: [HALO, HALOF], silt: [SILT, SILTF], life: [LIFE, LIFEF], see: [FULL, SEE], pane: [RIM, PANE], gbub: [GBUB, GBUBF] };
 
@@ -11,7 +11,7 @@ export function createDrawer({ gl, glState, WebGL, bind, glass, edge }) { // gla
   const u = (p, k) => p.uniform[k] ?? p.uniform[`${k}[0]`] ?? null, pickProg = k => { const p = made[k]; gl.useProgram(p); return p; };
   const texture = (T, unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, t); return t; };
   const quad = (n = 3) => { gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, n); };
-  const small = (unit, w, h) => { const t = texture(gl.TEXTURE_2D, unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  const small = (unit, w, h, one = null) => { const t = texture(gl.TEXTURE_2D, unit); if (one) gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, one ? gl.R8 : gl.RGBA8, w, h, 0, one ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, one); if (one) gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const attach = (to, t) => { const { fb } = glState; gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
   // 畫進小圖：借一下 framebuffer 與畫面大小，畫完還回去
   function into(to, x, y, w, h, draw) {
@@ -19,12 +19,12 @@ export function createDrawer({ gl, glState, WebGL, bind, glass, edge }) { // gla
     draw(); quad(); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...vp); if (blend) gl.enable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST);
   }
   // 進圖（黑畫面後面）做一次：貼圖一張一段、著色器一支一段，中間讓主執行緒喘口氣。gone()＝已經離開
-  async function make([own, caustic], gone) {
+  async function make([own, caustic], gone, soft) {
     const rest = () => new Promise(ok => setTimeout(ok, 0));
     for (const [pack, k, unit] of [[own, 'slope', 0], [own, 'life', 0], [caustic, 'caustic', UNIT.caustic]]) { if (gone()) return false; tex[k] = putWater(gl, pack, k, unit); await rest(); } gl.bindTexture(gl.TEXTURE_2D, null);
     for (const [k, [v, f]] of Object.entries(SOURCES)) { if (gone()) return false; made[k] = WebGL.createShaderProgram(gl, v, f); bind(made[k]); await rest(); }
     if (gone()) return false; const was = glState.program;
-    P.see = small(UNIT.see, ...SEE_SIZE); attach(P.fb, P.see);
+    tex.soft = small(UNIT.soft, soft.w, soft.h, soft.data); P.see = small(UNIT.see, ...SEE_SIZE); attach(P.fb, P.see);
     const once = (f, fb, box, set) => { const p = WebGL.createShaderProgram(gl, FULL, f); into(fb, ...box, () => { gl.useProgram(p); set(p); }); gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(was); gl.deleteProgram(p); }; // 只畫一次的小圖：剪影縮一份、光暈的形狀、玻璃
     once(COPY, P.fb, [52, 0, 128, 128], p => { gl.bindTexture(gl.TEXTURE_2D, tex.life); gl.uniform1i(u(p, 'uT'), 0); });
     const still = (k, w, h, f, set) => { tex[k] = small(0, w, h); attach(P.skyFb, tex[k]); gl.bindTexture(gl.TEXTURE_2D, null); once(f, P.skyFb, [0, 0, w, h], set); };

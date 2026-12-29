@@ -71,7 +71,7 @@ test('state-delta.js 只查生成表、沒有五碼手寫表且 ≤800 行', () 
   const handwritten = source.replace(/ {2}\/\/ BEGIN GENERATED reason-text[\s\S]*?\/\/ END GENERATED reason-text/, '');
   for (const code of CODES) assert.ok(!new RegExp('(^|[^A-Za-z_])' + code + ' *:').test(handwritten), `state-delta.js 不該再列 ${code}`);
   assert.ok(source.split('\n').length - (source.endsWith('\n') ? 1 : 0) <= 800, 'state-delta.js 行數');
-  assert.match(handwritten, /ReasonText\.known\(code,\s*'base'\)/, '原有 base 鏈後加 standby，不撿別畫面的句子');
+  assert.match(handwritten, /ReasonText\.known\(code, field \? 'fieldStandby' : 'base'\)/, '原有 base 鏈後加 standby，不撿別畫面的句子');
   assert.doesNotMatch(handwritten, /StandbyReasonText/, '不再依賴舊 module 全域表');
 });
 
