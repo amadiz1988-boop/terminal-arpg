@@ -81,6 +81,28 @@
 .iosx-alert-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #game .svc .iosx-alert-btns button { height: 46px; background: var(--svc-up); font-size: 16px; font-weight: 600; }
 #game .svc .iosx-alert-btns .ok { background: var(--lg-key); font-weight: 700; }
+.iosx-legend:has(.iosx-quick-open) { align-items: center; gap: 8px; white-space: nowrap; }
+#game .svc .iosx-quick-open { flex: none; order: -1; margin-right: auto; height: 32px; padding: 0 12px; background: var(--lg-key); font-size: 13px; font-weight: 700; color: #fff; }
+.iosx-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#game .svc .iosx-kind { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 10px 14px; border-radius: 16px; background: var(--svc-up); text-align: left; }
+#game .svc .iosx-kind[aria-pressed="true"] { background: rgb(58 124 240 / 62%); box-shadow: inset 0 0 0 2px #fff; }
+#game .svc .iosx-kind:disabled { opacity: .45; }
+.iosx-kind .n { font-size: 15px; font-weight: 700; color: var(--tc); }
+.iosx-kind .c { font-size: 12px; color: var(--lg-ink-soft); }
+.iosx .tier-costume { --tc: #d9b8ff; --tn: '時裝'; }
+.iosx-keep { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.iosx-sheet.iosx-quick-sheet .iosx-step { grid-template-columns: 44px 44px 44px; }
+.iosx-quick-sheet p { margin: 0; }
+.iosx-quick-note { font-size: 12px; color: var(--lg-ink-soft); }
+.iosx-quick-sum { font-size: 16px; font-weight: 700; color: #fff; }
+.iosx-alert.iosx-danger { background: rgb(74 10 16 / 96%); box-shadow: inset 0 0 0 2px #ff5a5a, var(--lg-shadow); }
+.iosx-danger-mark { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; background: #ff4646; font: 800 32px/1 system-ui; color: #fff; }
+.iosx-alert.iosx-danger h3 { font-size: 21px; line-height: 28px; }
+.iosx-alert.iosx-danger p { font-size: 15px; color: #ffd9d9; }
+.iosx-alert.iosx-danger .iosx-danger-sum { font-size: 18px; font-weight: 800; color: #ffd34d; }
+#game .svc .iosx-alert-btns .danger { background: #d92b2b; font-weight: 700; color: #fff; }
+#game .svc .iosx-danger .danger { animation: iosx-danger-wait 1.5s step-end; }
+@keyframes iosx-danger-wait { from { opacity: .4; } to { opacity: 1; } }
 .iosx-empty { margin: 0; padding: 14px 0; text-align: center; color: var(--lg-ink-soft); }
 
 /* reveal stage (adapted from G8L-106 card synthesis reveal): over the film and the board, under the top bar and the menu */

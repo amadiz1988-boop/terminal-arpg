@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex, CARDS } from './gacha-client.mjs?v=g211-gacha-not-sent';
+import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex, CARDS, gachaBatchRows, runGachaBatch, openRedeemQuick, confirmPreciousRedeem } from './gacha-client.mjs?v=g289-redeem-batch';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -443,14 +443,16 @@ async function liveTransaction(operation, payload) {
 // re-read the snapshot before each, re-match the card by itemId + itemIdentity, stop on the first failure,
 // and show a single combined result. Redeem settles without a reveal, so nothing animates between commands.
 let redeemBatchRunning = false;
-async function redeemBatch(picks) {
+async function redeemBatch(picks, quick = false) { // quick: picks are whole items, sent many slots per command (G8L-289)
   const blocked = redeemBatchRunning ? '兌換進行中' : busy ? '處理中' : client.pending ? '有指令待確認' : !canTransact('redeem') ? '目前無法兌換' : !picks.length ? '尚未選擇卡片' : '';
   if (blocked) { transactionMessage = '未送出兌換：' + blocked + '，已保留選取'; renderPages(); return {done: 0, coins: 0, cards: 0, stopped: 'BUSY', blocked}; }
-  redeemSelection = {}; // cleared only once the batch really starts (N4)
-  const scope = captureLiveScope();
+  redeemSelection = {}; const scope = captureLiveScope(); // cleared only once the batch really starts (N4)
   redeemBatchRunning = true; let done = 0, coins = 0, cards = 0, stopped = '', expired = false;
   try {
-    for (const p of picks) {
+    if (quick) ({done, cards, coins, stopped, expired} = await runGachaBatch({picks, slots: liveEntry.native.redeemBatchSlots,
+      readRows: async () => await redeemRows(scope) ? {snapshot: redeemSnapshot, rows: gachaBatchRows(redeemSnapshot, cardCatalog, pools)} : null,
+      transact: payload => { transactionMessage = ''; return liveTransaction('redeem', payload).then(r => r.ok ? r : {...r, reason: r.reason || transactionMessage || '兌換失敗'}); }}));
+    else for (const p of picks) {
       try {
         if (!await redeemRows(scope)) break;
         // N5: same card (itemId + itemIdentity); prefer the original stack, then any stack holding enough cards.
@@ -469,8 +471,8 @@ async function redeemBatch(picks) {
     }
   } finally { redeemBatchRunning = false; }
   if (!currentLiveScope(scope)) return {done, coins, cards, stopped: '已離開交易畫面'};
-  transactionMessage = done === picks.length ? '兌換完成：' + cards + ' 張，轉蛋貨幣 +' + coins
-    : '已完成 ' + done + '／' + picks.length + ' 筆（轉蛋貨幣 +' + coins + '），已停止：' + stopped;
+  transactionMessage = !stopped ? '兌換完成：' + cards + ' 張，轉蛋貨幣 +' + coins
+    : quick ? '已換 ' + cards + ' 張（轉蛋貨幣 +' + coins + '），已停止：' + stopped : '已完成 ' + done + '／' + picks.length + ' 筆（轉蛋貨幣 +' + coins + '），已停止：' + stopped;
   if (coins > 0 && !expired) {
     revealOpen = true; busy = true;
     new GachaReveal({title: '卡片兌換', machine: machineKeys()[0], results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
@@ -625,6 +627,7 @@ function renderExchangeIOS(root, opt) {
   function totals() { let n = 0, coins = 0; for (const it of items) { const q = sel[it.key] || 0; n += q; coins += q * rates[it.tier]; } return { n, coins }; }
   function legend() {
     const l = iosxEl('div', 'iosx-legend');
+    if (opt.onQuick) { const b = iosxEl('button', 'iosx-quick-open', '快速選取'); b.type = 'button'; b.disabled = disabled; b.onclick = () => { if (!overlayOpen()) opt.onQuick(wrap); }; l.append(b); }
     for (const t of Object.keys(rates)) { const s = iosxEl('span', 'tier-' + t.toLowerCase()); s.append(iosxEl('i'), iosxEl('em', '', '1 張 → ' + rates[t])); l.append(s); }
     return l;
   }
@@ -725,24 +728,22 @@ function renderExchange() {
   if (LIVE) {
     // G8L-171 iOS exchange (variant c): 背包/倉庫 sections, colour = tier, +/- & long-press, multi-select, confirm dialog.
     const choices = gachaRedeemChoices(redeemSnapshot, cardCatalog);
-    const slotKey = c => c.source + ':' + (c.row.storageIndex ?? c.row.inventoryIndex);
-    const items = choices.map(c => ({key: slotKey(c), name: c.row.name || window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId}).name,
-      tier: c.tier, source: c.source === 'storage' ? 'storage' : 'inventory', amount: c.row.amount,
-      itemId: c.row.itemId, choice: c}));
-    redeemSelection ||= {};
-    const ex = el('div', 'iosx-host'); root.append(ex);
+    const slotKey = c => c.source + ':' + (c.row.storageIndex ?? c.row.inventoryIndex), nameOf = r => r.name || window.roAssetResolver.resolveItemAsset({itemId: r.itemId}).name;
+    const items = choices.map(c => ({key: slotKey(c), name: nameOf(c.row), tier: c.tier, source: c.source === 'storage' ? 'storage' : 'inventory',
+      amount: c.row.amount, itemId: c.row.itemId, choice: c}));
+    redeemSelection ||= {}; const ex = el('div', 'iosx-host'); root.append(ex);
     renderExchangeIOS(ex, {variant: 'c', items, rates: GACHA_POLICY.rates, coinSrc: COIN, selection: redeemSelection,
       disabled: busy || redeemBatchRunning || !!client.pending || !canTransact('redeem'),
-      onConfirm: (picks) => { void redeemBatch(picks.map(({item, amount}) => ({source: item.source, itemId: item.choice.row.itemId,
-        itemIdentity: item.choice.row.itemIdentity, amount, name: item.name,
-        slot: item.choice.source === 'storage' ? item.choice.row.storageIndex : item.choice.row.inventoryIndex}))); }});
+      onQuick: liveEntry?.native?.redeemBatchSlots > 0 && (host => openRedeemQuick({document, host}, gachaBatchRows(redeemSnapshot, cardCatalog, pools).map(r => ({...r, name: nameOf(r)})),
+        {onConfirm: plan => void redeemBatch(plan.picks, true)})),
+      onConfirm: picks => confirmPreciousRedeem({document, host: ex.firstChild}, picks.map(({item, amount}) => ({...item, amount})), () => void redeemBatch(picks.map(({item, amount}) => ({source: item.source,
+        itemId: item.choice.row.itemId, itemIdentity: item.choice.row.itemIdentity, amount, name: item.name, slot: item.choice.row[item.source + 'Index']}))))});
     root.append(el('p', 'hint', closedReason('redeem'))); pendingControls(root); return;
   }
   // PREVIEW: same split-view component on local demo data (PREVIEW_STORAGE marks which demo cards sit in storage).
   const items = CARDS.filter(c => state.cards[c.key] > 0).map(c => ({key: c.key, name: c.name, tier: c.pool,
     source: PREVIEW_STORAGE.has(c.key) ? 'storage' : 'inventory', amount: state.cards[c.key], itemId: c.id}));
-  const ex = el('div', 'iosx-host'); root.append(ex);
-  renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
+  const ex = el('div', 'iosx-host'); root.append(ex); renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
     onConfirm: (picks, total) => {
       if (busy) return; busy = true;
       for (const {item, amount} of picks) state.cards[item.key] -= amount;

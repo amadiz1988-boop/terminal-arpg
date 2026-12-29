@@ -1,5 +1,5 @@
 // G8L-125 transport only. Native owns admission, prices, inventory and outcome.
-import { GACHA_POLICY, validGachaDrawReceipt } from './dashboard/poc/gacha-v1/gacha-client.mjs';
+import { GACHA_POLICY, GACHA_BATCH, validGachaBatchReceipt, validGachaDrawReceipt } from './dashboard/poc/gacha-v1/gacha-client.mjs';
 import { readGachaEntry, serveGachaMedia } from './gacha-media.mjs';
 export { GACHA_POLICY };
 export { readGachaNativeModel } from './gacha-read-model.mjs';
@@ -30,7 +30,13 @@ export function normalizeGachaIntent(action, body) {
     // One source slot per command (contract g8l125-gacha-native-storage-payout §1).
     // Legacy placeholder remains readable; the UI sends the exact Native slot identity.
     payload = { inventoryGeneration: body.inventoryGeneration };
-    if (body.source !== undefined) {
+    if (body.items !== undefined) { // G8L-289 P0: many slots; Native re-checks each one and the total
+      const u32 = v => int(v) && v <= 4294967295, slots = new Set();
+      if (!Array.isArray(body.items) || !body.items.length || body.items.length > GACHA_BATCH.maxSlots || !int(body.expectedCurrency, 1) || body.expectedCurrency > GACHA_BATCH.maxCoins ||
+          !body.items.every(i => Array.isArray(i) && i.length === 4 && i.every(u32) && i[0] <= 1 && i[2] > 0 && i[3] > 0 && i[3] <= 30000 && slots.size < slots.add(i[0] + ':' + i[1]).size) ||
+          (body.items.some(i => i[0] === 1) ? !int(body.storageGeneration, 1) : body.storageGeneration !== undefined)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
+      payload = { ...payload, expectedCurrency: body.expectedCurrency, items: body.items, ...(body.storageGeneration ? { storageGeneration: body.storageGeneration } : {}) };
+    } else if (body.source !== undefined) {
       if (!GACHA_REDEEM_SOURCES.includes(body.source)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
       if (!int(body.itemId, 1) || body.itemId > 4294967295 || !int(body.amount, 1) || body.amount > GACHA_POLICY.maxCards ||
           !body.itemIdentity || typeof body.itemIdentity !== 'object' || Array.isArray(body.itemIdentity) ||
@@ -68,6 +74,7 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING', 'refused');
   if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision', 'refused');
   if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE', 'refused');
+  if (intent.payload.items && !(intent.payload.items.length <= entry.native.redeemBatchSlots)) fail(503, 'GACHA_NATIVE_CONTRACT_PENDING', 'refused');
   if (intent.action === 'service_gacha_draw') {
     const quote = entry.native.machines?.[intent.payload.machineId], count = intent.payload.drawCount;
     if (quote?.admission?.[String(count)] !== true)
@@ -77,7 +84,8 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
 
 const plainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const intOrNull = (v, min = 0) => v === null || int(v, min);
-function redeemBlock(x, intent) {
+function redeemBlock(x, intent, request) {
+  if (x?.source === 'batch') return intent === true && Array.isArray(request?.items) && x.slots === request.items.length && int(x.amount, 1); // CONFIRMED: validGachaBatchReceipt
   if (!plainObject(x) || !GACHA_REDEEM_SOURCES.includes(x.source) || !int(x.itemId, 1) || !int(x.amount, 1) ||
       !int(x.sourceIndex) || !plainObject(x.itemIdentity) || !int(x.inventoryGenerationBefore)) return false;
   const storage = x.source === 'storage';
@@ -108,7 +116,9 @@ export function parseGachaReceipt(value, context = null) {
         JSON.stringify(r.drawCommit.request) !== JSON.stringify(r.request)) return null;
   } else if (r.operation === 'GACHA_REDEEM' && r.status === 'ACCEPTED') {
     if (r.outcome !== 'UNCERTAIN' || r.mutated !== null || !int(r.currencyDelta, 1) || r.currencyAfter !== null ||
-        r.inventoryGenerationAfter !== null || r.picklog !== null || !redeemBlock(r.redeem, true)) return null;
+        r.inventoryGenerationAfter !== null || r.picklog !== null || !redeemBlock(r.redeem, true, r.request)) return null;
+  } else if (r.operation === 'GACHA_REDEEM' && r.status === 'CONFIRMED' && r.redeem?.source === 'batch') {
+    if (!int(r.accountId, 1) || !validGachaBatchReceipt(r)) return null;
   } else if (r.operation === 'GACHA_REDEEM' && r.status === 'CONFIRMED') {
     const p = r.picklog, x = r.redeem;
     if (r.outcome !== 'CONFIRMED' || r.mutated !== true || !int(r.accountId, 1) || !int(r.currencyDelta, 1) ||
