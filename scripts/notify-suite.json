@@ -1023,6 +1023,7 @@
     "scripts/test-g211-weather-flights.mjs",
     "scripts/test-g211-weather-force.mjs",
     "scripts/test-g211-weather-news.mjs",
+    "scripts/test-g211-weather-on.mjs",
     "scripts/test-g211-webkit-slow-paths.mjs",
     "scripts/test-g211-worker-transfer.mjs",
     "scripts/test-g211-zh-tw.mjs",

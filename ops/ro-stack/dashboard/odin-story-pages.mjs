@@ -9,7 +9,7 @@ export function createPages({ sheet, body, prev, next, number, ready = () => tru
   let now = 0, count = 1, wide = 1, turning = [], swiped = false, from = null, top = null; // top：這一頁最前面的那一段，轉向之後翻回它
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
   const level = () => { if (sheet.scrollLeft) sheet.scrollLeft = 0; if (sheet.scrollTop) sheet.scrollTop = 0; }; // 不支援 overflow: clip 的瀏覽器會為了焦點自己捲
-  const spread = () => win.getComputedStyle(body).columnCount === '2';
+  const spread = () => win.getComputedStyle(sheet).getPropertyValue('--two').trim() === '1';
   const note = () => { top = [...body.querySelectorAll('.story-title, .story-scene, .story-clue')].find(e => where(e) === now) ?? null; };
   function images() { // 翻到才載；離開兩頁以上就放掉
     for (const [img, at] of [...body.querySelectorAll('img[data-src]')].map(img => [img, where(img.parentNode)])) { if (at === now) loadImage(img); else if (Math.abs(at - now) > 1) dropImage(img); }
@@ -46,4 +46,15 @@ export function createPages({ sheet, body, prev, next, number, ready = () => tru
     refresh(at = null, reset = true) { if (reset) now = 0; measure(at); }, fit, go, state: () => ({ now, count, turning: turning.length }),
     close() { events.abort(); watch.disconnect(); settle(); for (const img of body.querySelectorAll('img')) dropImage(img); },
   };
+}
+
+// 換上做好的小件（相紙、膠帶、書籤、火漆、封面）：樣式裡有給 --journal-* 才去載，載到了才在 data-art 記一筆、由樣式換上；沒給、載不到就一直是佔位。
+// 內頁兩張（--journal-page／--journal-spread）不經過這裡：整張不透明，樣式直接蓋在佔位的紙上，載不到就看到佔位。
+let covered = false; // 封面只在這次開網頁第一次翻開時出現
+export function dressBook({ page, still = false, win = window }) {
+  const doc = page.ownerDocument, style = win.getComputedStyle(page), since = win.performance.now(), up = win.innerHeight > win.innerWidth;
+  const load = name => { const [, , url] = /^url\((["']?)(.+)\1\)$/.exec(style.getPropertyValue(`--journal-${name}`).trim()) ?? []; if (!url) return Promise.reject(new Error('none')); const img = new win.Image(); img.src = url; return img.decode(); };
+  for (const name of ['frame', 'tape', 'tab', 'seal']) load(name).then(() => { page.dataset.art = `${page.dataset.art ?? ''} ${name}`.trim(); }, () => {});
+  if (covered || still || !up) return; covered = true;
+  load('cover').then(() => { if (!page.isConnected || win.performance.now() - since > 700) return; const cover = doc.createElement('div'); cover.className = 'story-cover'; cover.setAttribute('aria-hidden', 'true'); cover.addEventListener('animationend', () => cover.remove()); page.append(cover); }, () => {}); // 載太慢就不出來了，不擋已經在看的人
 }

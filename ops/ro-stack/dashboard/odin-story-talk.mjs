@@ -16,20 +16,21 @@ export function askRows(asks, had) {
   return rows.map((a, i) => [a, i]).toSorted((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([a]) => a);
 }
 
-// 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }；over(true) 聲音說完了，over(false) 這一句沒有聲音可聽（手札重看過場用，odin-story-replay.mjs）
-export function speak({ line, into, win, step, player, over = () => {} }) {
+// 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }
+export function speak({ line, into, win, step, player }) {
   const doc = into.ownerDocument, chars = [...line.text], spans = chars.map((c, i) => { const s = doc.createElement('span'); s.textContent = c; s.style.animationDelay = `${i * step}ms`; return s; });
   const p = audioPrefs(), loud = !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0, events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
   const show = () => { if (!into.childNodes.length) into.append(...spans); }, all = () => { win.cancelAnimationFrame(frame); show(); for (const s of spans) { s.style.animation = 'none'; s.style.opacity = '1'; } };
   const stop = () => { if (signal.aborted) return; events.abort(); off(); win.cancelAnimationFrame(frame); audio?.pause(); audio?.removeAttribute('src'); };
-  if (!loud || !/^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); over(false); return { all, stop }; }
-  audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); over(false); return { all, stop }; }
+  if (!loud || !/^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); return { all, stop }; }
+  audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
   const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
-  const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); over(false); };
-  const late = setTimeout(() => { shown = true; show(); }, TALK.late), never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); });
+  const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };
+  const late = setTimeout(() => { shown = true; show(); }, TALK.late);
+  const never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); });
   const tick = () => { const t = audio.currentTime, long = audio.duration, n = starts ? starts.filter(at => at <= t).length : Number.isFinite(long) && long > 0 ? Math.ceil(t / long * spans.length) : spans.length; for (const [i, s] of spans.entries()) s.style.opacity = i < n ? '1' : '0'; if (!audio.paused && !audio.ended) frame = win.requestAnimationFrame(tick); };
   audio.addEventListener('playing', () => { clearTimeout(late); clearTimeout(never); noteVoice(shown ? 'late' : 'played'); if (shown) return; shown = true; for (const s of spans) s.style.animation = 'none'; show(); tick(); }, { once: true, signal }); // 字已經先出了就不倒回去
-  audio.addEventListener('ended', () => { all(); over(true); }, { once: true, signal }); audio.addEventListener('error', () => lost({ name: 'NotSupportedError' }), { once: true, signal });
+  audio.addEventListener('ended', all, { once: true, signal }); audio.addEventListener('error', () => lost({ name: 'NotSupportedError' }), { once: true, signal });
   applySoundVolume(audio, 0.35); off = onAudioPrefs(() => applySoundVolume(audio, 0.35), win); clips.begin?.();
   void clips.load(line.audioUrl).then(src => { if (signal.aborted) return; audio.clip = clips.blob(src); audio.src = src; return audio.play(); }).catch(lost);
   return { all, stop };

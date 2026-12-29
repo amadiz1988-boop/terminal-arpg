@@ -159,7 +159,7 @@ function viewSwitchEntry({db, native}) {
     HttpError, createHash, randomUUID, structuredClone, stateSseBroker: {relay: {healthy: true}, live: {mirror: forbidden}, expectWake() {}},
     commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
     farmOperations: {assertCurrent() {}, recordActivation: forbidden}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
-    ownershipActions: new Set(['odin_eye', 'odin_strike', 'explore_move', 'explore_enter', 'refine_ten', 'portable_open', 'portable_transact']), rolloutGatedActions: new Set(), runtimeMode: 'production',
+    ownershipActions: new Set(['odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move', 'explore_enter', 'refine_ten', 'portable_open', 'portable_transact']), rolloutGatedActions: new Set(), runtimeMode: 'production',
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull, worldTree: {ownsAction: () => false},
     escapeSql: text => String(text).replaceAll("'", "''"), notifyPersistentAgentCommand() {}, sessionCapabilities: {read: forbidden},
@@ -209,6 +209,6 @@ function webOwnEntry({db}) {
 export function entryFactoryFor(row) {
   if (row.kind === 'web' && row.protocol === 'web-own' && COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own')) return webOwnEntry;
   if (row.id === 'stat.allocate' || row.id === 'skill.allocate') return allocationEntry;
-  if (row.id === 'sight.eye' || row.id === 'sight.strike' || row.id === 'explore.move' || row.id === 'explore.enter' || row.id === 'refine.ten' || row.id.startsWith('portable.')) return viewSwitchEntry;
+  if (row.id === 'sight.eye' || row.id === 'sight.strike' || row.id === 'sight.strikeLand' || row.id === 'explore.move' || row.id === 'explore.enter' || row.id === 'refine.ten' || row.id.startsWith('portable.')) return viewSwitchEntry;
   return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }
