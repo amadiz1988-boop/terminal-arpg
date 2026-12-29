@@ -2820,6 +2820,336 @@
       "files": ["ops/ro-stack/dashboard/player-map-info.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/world-map-grid-config.js"
+    },
+    {
+      "name": "setCharacterSelectState",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "closeCharacterResetDialog",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterAutonomyEligible",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "releaseReauthVerified",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "releaseReauthPendingKey",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "oauthReturnNotice",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "saveCharacterCreateDraft",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterResetCharId",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "accountCredentials",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterNameLetters",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterNameMaxBytes",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterResetPendingCommandId",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "refreshCharacterResetInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "SHOW_CHARACTER_AUTONOMY_BUTTON",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "renderCreateAppearance",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "showEmptyCharacterSelect",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "closeCharacterRelease",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "syncGoogleUi",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterCreateError",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterCreatePending",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "beginDiscordLink",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterResetInfo",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "guardedOAuthBegin",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "beginOAuthAccountAction",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "submitCharacterReset",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterResetPending",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "renderCharacterResetState",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "showCharacterCreate",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "characterReleasePending",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "openCharacterRelease",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "clearCharacterCreateDraft",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "disconnectedReturn",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/player-account.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "characterReleaseUsed",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "show",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "waitAppCommandAcrossPages",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "authenticated",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "characterCreateDraftKey",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "setAuthLoading",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "itemCommandObservers",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "api",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "setMusicContext",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "paperdollAsset",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "entryErrorMessage",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "beginClassicAuthIntent",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "gameEntryBootstrap",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "currentCreateSex",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "appCommandScope",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "supplyTravelRefused",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "OAUTH_BEGIN_TIMEOUT_MS",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "captureClassicAccountScope",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rejectAppCommand",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "deliverAppCommand",
+      "files": ["ops/ro-stack/dashboard/player-account.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
     }
   ]
 }

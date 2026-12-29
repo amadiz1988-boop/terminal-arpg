@@ -179,10 +179,12 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   // G8L-211 M8: 1 moved verbatim into chat-channels.js (61 = 60 + 1).
   // G8L-211 M10: 1 moved verbatim to player-character.js (60 = 59 + 1).
   // G8L-211 M12: 1 moved verbatim to player-map-info.js (59 = 58 + 1).
-  "ops/ro-stack/dashboard/app.js": 58,
+  // G8L-211 M14: 4 moved verbatim to player-account.js (58 = 54 + 4).
+  "ops/ro-stack/dashboard/app.js": 54,
   "ops/ro-stack/dashboard/chat-channels.js": 1,
   "ops/ro-stack/dashboard/player-character.js": 1,
   "ops/ro-stack/dashboard/player-map-info.js": 1,
+  "ops/ro-stack/dashboard/player-account.js": 4,
   "ops/ro-stack/dashboard/player-ranking.js": 1,
   "ops/ro-stack/dashboard/player-telemetry.js": 4,
   "ops/ro-stack/dashboard/auction-client.mjs": 5,
