@@ -10,7 +10,7 @@ const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)'
 // 居民（town-faces.json）寫的是帶雜湊的檔名，換圖只換檔和名單；大張寫在 big（兩種大小共用），沒有就用一般的；本地人給的是手機上現做的內嵌圖，照用
 export function portraitOf(faces, base = '/ro/client/tw-face/') {
   const key = id => (faces[id] ? String(id) : Object.keys(faces).find(k => faces[k].mob === Number(id)));
-  return (id, mood = 'calm', size = '') => { const k = key(id), F = k && faces[k].faces, B = k && size && faces[k].big, file = F && (B?.[mood] ?? F[mood] ?? B?.calm ?? F.calm); return /^(blob|data):/.test(file ?? '') ? file : /\.webp$/.test(file ?? '') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
+  return (id, mood = 'calm', size = '') => { const k = key(id), F = k && faces[k].faces, B = k && size && faces[k].big, file = F && (B?.[mood] ?? F[mood] ?? B?.calm ?? F.calm); return /^(blob|data):/.test(file ?? '') ? file : String(file ?? '').endsWith('.webp') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條

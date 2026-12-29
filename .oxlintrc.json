@@ -912,6 +912,14 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/merchant-frozen-ui.mjs"
+      ],
+      "globals": {
+        "lastState": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/merchant-ui.mjs"
       ],
       "rules": {

@@ -1459,16 +1459,16 @@ const npcPost = (body, headers) => api('/api/social/npc', { ...appCommandScope(N
 let odinNpcVoice = null, odinNpcVoiceLoad = null; // G8L-291 居民打招呼的聲音：固定語音開著、玩家碰過畫面才載
 const loadNpcVoice = () => { if (chatCapabilities?.npcChat?.fixedVoice === true) odinNpcVoiceLoad ??= import('./odin-npc-voice.mjs').then(({ createNpcVoice }) => { odinNpcVoice = createNpcVoice({ silence: silentAudioUrl, on: () => chatCapabilities?.npcChat?.fixedVoice === true, ask: (npc, text) => npcPost({ commandId: crypto.randomUUID(), op: 'voice', npc, text }) }); }).catch(error => { odinNpcVoiceLoad = null; console.warn('NPC voice unavailable', error); }); };
 const openNpcTalk = async options => {
-  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true;
+  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   let voiceAudio;
-  if (fixedVoice && window.Audio && !window.roAudio?.get()?.muted) {
+  if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
     voiceAudio = new Audio(silentAudioUrl());
     void voiceAudio.play().catch(() => {});
   }
   odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
   const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
   try {
-    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
+    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
   } catch (error) { odinNpcVoice?.hold(false); throw error; }
 };
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
@@ -1491,6 +1491,7 @@ function loadOdinExplore() {
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
       camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
+      follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (dir, held) => odinRblStage?.cameraFollow?.(dir, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設關）
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
       person: (x, y) => odinGreetBar?.tap(x, y) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
@@ -4021,7 +4022,7 @@ $('#damageFloatToggle').onchange = (event) =>
 $('#gfxEnhanceMode').onchange = (event) => setAudio({ gfxEnhance: event.target.value });
 $('#glassStrengthMode').onchange = (event) => setAudio({ glassStrength: event.target.value });
 // The settings opened / closed, 戰鬥顯示 shown: the line read again; their long frames are not counted as the phone being slow (odin-gfx hold, R1b).
-for (const node of [$('#topBarMore'), document.querySelector('[data-subtab="combat-display"]')]) node?.addEventListener('click', () => { window.dispatchEvent(new CustomEvent('odin-gfx-hold')); syncGfxControls(); });
+for (const node of [$('#topBarMore'), document.querySelector('[data-subtab="combat-display"]')]) node?.addEventListener('click', () => { window.dispatchEvent(new CustomEvent('odin-gfx-hold')); syncGfxControls(); import('./odin-stick-follow.mjs').then(m => m.followToggle($('#stickFollowToggle'))).catch(error => console.warn('Stick follow setting unavailable', error)); });
 $('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));
