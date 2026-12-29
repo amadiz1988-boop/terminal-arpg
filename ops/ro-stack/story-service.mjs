@@ -2,7 +2,7 @@
 // 先回 202，結果用 send 推（同一個 commandId）。能不能問、得到什麼，全部由 story-engine 判斷；這裡只管順序、次數、距離和存檔。
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
-import { emptyProgress, guide, marksOn, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
+import { emptyProgress, guide, marksOn, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
@@ -60,13 +60,21 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     s.progress = { run: round, clues, choices, endings, ...(rev !== undefined && { rev }) }; s.asked = before;
     const odd = strangers(story, { ...s.progress, asked: {} }); if (odd.length) warn(`npc story: 角色 ${id} 的進度有這一版不認得的編號（留著）：${odd.slice(0, 10).join('、')}`);
   }
-  // 記號：這張地圖第一次＝整份（all），之後只送有變的
-  function marks(s, story, map, open) {
+  // 這張地圖每一位「現在點他，開場那句」的錄音網址：畫面先載好，一點就出聲。沒錄音的不列
+  function voices(account, s, story, map) {
+    const p = { ...emptyProgress(), ...s.progress, asked: s.asked }, out = {};
+    for (const key of new Set(peopleOn(story, map).flatMap(n => n.keys))) {
+      const npc = whoIs(story, { op: 'open', [key.includes(':') ? 'spot' : 'cast']: key }, s.turns.get(key) ?? 0), url = npc && voice(account, npc, opening(story.npcs[npc], p).text)?.audioUrl; if (url) out[key] = url;
+    }
+    return out;
+  }
+  // 記號和開場錄音：這張地圖第一次＝整份（all），之後只送有變的
+  function marks(account, s, story, map, open) {
     if (!open?.has(map)) { s.shown = null; return {}; }
-    const on = marksOn(story, map, { ...emptyProgress(), ...s.progress, asked: s.asked }, { choose: canChoose }), old = s.shown?.map === map ? s.shown.on : null; s.shown = { map, on };
-    if (!old) return { marks: { map, all: true, on } };
-    const diff = Object.fromEntries([...new Set([...Object.keys(old), ...Object.keys(on)])].filter(k => old[k] !== on[k]).map(k => [k, on[k] ?? null]));
-    return Object.keys(diff).length ? { marks: { map, on: diff } } : {};
+    const on = marksOn(story, map, { ...emptyProgress(), ...s.progress, asked: s.asked }, { choose: canChoose }), first = voices(account, s, story, map), old = s.shown?.map === map ? s.shown : null; s.shown = { map, on, first };
+    const any = x => Object.keys(x).length > 0; if (!old) return { marks: { map, all: true, on, ...(any(first) && { first }) } };
+    const changed = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]).map(k => [k, b[k] ?? null])), lit = changed(old.on, on), said = changed(old.first, first);
+    return any(lit) || any(said) ? { marks: { map, on: lit, ...(any(said) && { first: said }) } } : {};
   }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {
@@ -90,7 +98,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     let result;
     try {
       if (!s.progress) await load(id, s, story);
-      if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(s, story, place.map, open) }; }
+      if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
       const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
       if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
       result = step(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, body, now(), turn);
@@ -112,7 +120,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       if (body.spot !== undefined) { s.turns.delete(body.spot); s.turns.set(body.spot, turn + 1); if (s.turns.size > SPOTS) s.turns.delete(s.turns.keys().next().value); }
     }
     const { push } = result, clip = npc && push.line && voice(account, npc, push.line.text); if (clip) Object.assign(push.line, clip);
-    return { status: 'CONFIRMED', ...push, ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(s, latest, place?.map ?? s.shown?.map, open)) };
+    return { status: 'CONFIRMED', ...push, ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, place?.map ?? s.shown?.map, open)) };
   }
 
   const fail = (status, error) => ({ status, body: { error } });

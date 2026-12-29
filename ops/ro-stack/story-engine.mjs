@@ -65,6 +65,10 @@ const talk = (npc, rest) => {
 };
 const no = (error, more) => ({ error, ...(more && { push: more }) });
 
+// 現在點這一位，他開場會說哪一句
+export function opening(npc, p) {
+  const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, p, npc.id)); return o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood);
+}
 // 這個指令說的是哪一位；同一格有好幾位時照 turn 輪流
 export function whoIs(text, command, turn = 0) {
   if (command.op === 'choose') return text.choices[command.choice]?.npc ?? null;
@@ -82,8 +86,7 @@ export function step(text, progress, command, now, turn = 0) {
   const id = whoIs(text, command, turn), npc = id && text.npcs[id];
   if (!live(npc)) return no(command.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
   if (command.op === 'open') {
-    const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, progress, id));
-    return { progress, push: talk(npc, { line: o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood), asks: menu(npc, progress), gained: [], ...offer(text, npc, progress) }), save: false, asked: null };
+    return { progress, push: talk(npc, { line: opening(npc, progress), asks: menu(npc, progress), gained: [], ...offer(text, npc, progress) }), save: false, asked: null };
   }
   if (command.op === 'ask') {
     const a = (npc.asks ?? []).find(x => x.id === command.ask); if (!a || !canAsk(npc, a, progress)) return no('story_locked'); // 不存在和還不能問，回得一模一樣

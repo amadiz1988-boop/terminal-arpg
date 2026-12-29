@@ -131,8 +131,14 @@ void test('這一版沒有選擇、結局：指令不收；走到選擇那一題
 });
 void test('錄音：用對照表的 npc_id 和原文去找；有才附；自由聊天的 clip 只給開了固定語音的帳號', async () => {
   const calls = [], w = await rig({ voice: (account, id, text) => { calls.push([account.accountId, id, text]); return id === '9001' ? { audioUrl: '/ro/audio/npc-fixed/x.ogg', captionStarts: [0] } : undefined; } });
-  const a = await w.do({ op: 'open', cast: 9001 }), b = await w.do({ op: 'open', npc: 'TST-002' }); assert.deepEqual([a.line.audioUrl, a.line.captionStarts, b.line.audioUrl], ['/ro/audio/npc-fixed/x.ogg', [0], undefined]); assert.deepEqual(calls, [[7, '9001', '早安！今天的湯只能用手喝。'], [7, 'TST-002', '我什麼都沒養喔。']]);
+  const a = await w.do({ op: 'open', cast: 9001 }), b = await w.do({ op: 'open', npc: 'TST-002' }); assert.deepEqual([a.line.audioUrl, a.line.captionStarts, b.line.audioUrl], ['/ro/audio/npc-fixed/x.ogg', [0], undefined]); for (const one of [[7, '9001', '早安！今天的湯只能用手喝。'], [7, 'TST-002', '我什麼都沒養喔。']]) assert.ok(calls.some(c => JSON.stringify(c) === JSON.stringify(one)));
   const dir = join(root, `c${made++}`), voices = Object.assign(id => ({ audioUrl: `/${id}` }), { voice: () => null }); mkdirSync(dir); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: false, fixedVoice: [7] })); const chat = await createNpcChat({ dir, people: [], fixedVoice: voices, send() {}, warn() {} }); assert.deepEqual([chat.clip({ accountId: 7 }, 9001, '早'), chat.clip({ accountId: 8 }, 9001, '早')], [{ audioUrl: '/9001' }, undefined]);
+});
+void test('開場錄音：進城時一次給這張圖每一位的開場網址；開場換句時只推換掉的；和真的點下去聽到的一樣；沒錄音的不列', async () => {
+  const voice = (account, id, text) => (text.startsWith('我什麼') ? undefined : { audioUrl: `/${id}/${text}`, captionStarts: [] }), w = await rig({ voice, edit: s => { s.t.npcs[0].opens = [{ id: 'o1', when: { has: ['C001'] }, text: '戒指好看嗎？' }]; } });
+  const { marks } = await w.do({ op: 'look' }), open = async body => (await w.do({ op: 'open', ...body })).line.audioUrl; assert.equal(marks.all, true); assert.equal(marks.first['9001'], await open({ cast: 9001 }));
+  assert.equal(Object.values(marks.first).some(url => url.includes('戒指') || url.includes('TST-002')), false, '還沒輪到的那句和沒錄音的都不提'); assert.ok(Object.keys(marks.first).length >= 3);
+  await w.ask('TST-001', 'q1'); const got = await w.ask('TST-001', 'q2'); assert.deepEqual(Object.keys(got.marks.first), ['9001']); assert.equal(got.marks.first['9001'], await open({ cast: 9001 })); assert.match(got.marks.first['9001'], /戒指/);
 });
 void test('自由聊天入口：劇情開著的城，有劇情的人伺服器直接擋；沒開的城、沒有劇情的人照舊', async () => {
   const w = await rig({ edit: wide }), owns = (id, me = w.me) => w.api.owns(me, id); assert.deepEqual([owns(9001), owns('9001'), owns('testmap:53:10,10'), owns('testmap:53:10,10:mon'), owns('nextmap:60:5,5'), owns(1), owns('testmap:1:1,1'), owns(undefined)], [true, true, true, true, false, false, false, false]);
