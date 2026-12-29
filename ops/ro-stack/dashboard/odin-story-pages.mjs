@@ -4,7 +4,7 @@ const TURN = 420, SWIPE = 44; // 翻一頁幾毫秒；手指橫移多少點算�
 const loadImage = img => { if (!img.getAttribute('src') && img.dataset.src) img.src = img.dataset.src; };
 const dropImage = img => img.removeAttribute('src');
 
-export function createPages({ sheet, body, prev, next, number, ready = () => true, win = window }) {
+export function createPages({ sheet, body, prev, next, number, arrange = () => {}, ready = () => true, win = window }) { // arrange(攤開兩頁？)：量之前先把右頁的空白排滿
   const doc = sheet.ownerDocument, events = new AbortController(), { signal } = events, still = () => win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let now = 0, count = 1, wide = 1, turning = [], swiped = false, from = null, top = null; // top：這一頁最前面的那一段，轉向之後翻回它
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
@@ -19,7 +19,7 @@ export function createPages({ sheet, body, prev, next, number, ready = () => tru
     now = n; body.style.transform = `translateX(${-n * wide}px)`; prev.hidden = n === 0; next.hidden = n >= count - 1; number.textContent = count > 1 ? String(n + 1) : ''; number.setAttribute('aria-label', count > 1 ? `第 ${n + 1} 頁` : '');
   }
   function measure(keep = null) {
-    settle(); wide = sheet.clientWidth || 1; count = Math.max(1, Math.ceil((body.scrollWidth - 2) / wide)); place(Math.min(now, count - 1)); if (keep) place(where(keep)); images(); if (!keep) note();
+    settle(); wide = sheet.clientWidth || 1; arrange(spread()); count = Math.max(1, Math.ceil((body.scrollWidth - 2) / wide)); place(Math.min(now, count - 1)); if (keep) place(where(keep)); images(); if (!keep) note();
   }
   // 翻頁：把舊的（或新的）那一頁照樣印一張紙，繞著書脊轉過去；底下已經是新的一頁
   function paper(n, half) { const layer = doc.createElement('div'), copy = body.cloneNode(true); layer.className = 'story-leaf'; if (half) layer.dataset.half = half; layer.inert = true; layer.setAttribute('aria-hidden', 'true'); copy.style.transform = `translateX(${-n * wide - (half === 'right' ? wide / 2 : 0)}px)`; copy.style.width = `${wide}px`; layer.append(copy); return layer; }

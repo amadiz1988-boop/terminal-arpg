@@ -1,5 +1,6 @@
 // G8L-211 劇情畫面：記號挑誰、推送怎麼併、問題怎麼排、關掉之後什麼都不剩。文本只用 fixtures 的假故事。
-import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict'; import { faceOf } from '../ops/ro-stack/dashboard/odin-story-ui.mjs';
+import { test } from 'node:test'; import { readFileSync } from 'node:fs';
 import { MARK, createStoryMarks, mergeMarks, pickMarks, poseSteps, standingMarks, tint } from '../ops/ro-stack/dashboard/odin-story-marks.mjs';
 import { createStory } from '../ops/ro-stack/dashboard/odin-story.mjs';
 import { askRows } from '../ops/ro-stack/dashboard/odin-story-talk.mjs';
@@ -135,3 +136,4 @@ test('★放在一起想：沒開就沒有這顆鈕；2～5 頁照點的順序�
 });
 test('放在一起想要伺服器開；差幾頁跟著回絕一起帶出來', async () => { const r = rig({ reply: b => (b.op === 'solve' ? { status: 'REJECTED', error: 'story_no_link', more: 1 } : LOOK) }); r.story.allow({ towns: ['testmap'] }); assert.equal(r.story.solve(), false); r.story.allow({ towns: ['testmap'], solve: true }); assert.equal(r.story.solve(), true); await assert.rejects(r.story.call('solve', { clues: ['C1', 'C2'] }), { code: 'story_no_link', more: 1 }); });
 test('還沒有章名的章寫「第幾章」，不留空白', async () => { const p = page(), b = openStoryBook({ home: p.body, doc: p.doc, send: async () => ({ chapter: 2, chapters: [{ chapter: 1, name: '一' }, { chapter: 2 }], puzzles: [{ question: '？', solved: false }], clues: [] }) }); await tick(); assert.deepEqual(b.page.querySelectorAll('.story-chapter').map(e => e.textContent), ['一', '第 2 章']); assert.match(b.page.querySelector('.story-title').textContent, /第 2 章/); });
+test('手札的人像：伺服器說是哪一張就用那張；沒說照編號找；找不到就沒有', () => { const F = { 92: { faces: { calm: '92.webp' } }, 'testmap:53:10,10': { faces: { calm: 'own.webp' } } }, url = n => `/ro/client/tw-face/${n}`; assert.deepEqual([faceOf(F, 'testmap:92:1,1', { from: '92' }), faceOf(F, '', { faces: { calm: 'x.webp' } }), faceOf(F, 'testmap:?:10,10'), faceOf(F, 'testmap:92:1,1'), faceOf(F, 'testmap:92:1,1', { from: '7' }), faceOf(null, '9001')], [url('92.webp'), url('x.webp'), url('own.webp'), null, null, null]); });

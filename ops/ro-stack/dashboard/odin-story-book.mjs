@@ -2,7 +2,7 @@
 // 內容每次打開、換頁時問伺服器（接口 book），「給我一點方向」按了才問（guide）。
 // 長相是一本攤開的旅人手札（不用液態玻璃，使用者指定的例外）。翻頁 odin-story-pages.mjs、放大和重看過場 odin-story-replay.mjs，都是用到才載。
 // 可省略的欄位（接口第 8 節；沒有就整塊不畫）：book.films [{ id, poster }] 這一章看過的過場，重看送 film；clues[].film 這條線索之後放了哪一支；clues[].who { key, name, said } 誰說的。
-// face(key)：人像的網址（沒有就只寫名字）；fresh：剛記下的是哪幾條，翻開就到那一頁。底圖用 --journal-* 變數換（odin-story.css）
+// face(key, 名單上的 face)：人像的網址（沒有就只寫名字）；fresh：剛記下的是哪幾條，翻開就到那一頁。底圖用 --journal-* 變數換（odin-story.css）
 // solve()＝伺服器開了「放在一起想想」：挑 2～5 頁（可以跨章、跨主線支線，點的先後就是順序），合得起來得到新的一頁；合不起來不扣東西，只說差幾頁。
 const SOON = '後續準備中';
 export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${r.name}。`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
@@ -24,7 +24,7 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
   function image(src) { // 翻到那一頁才載（data-src）；只收自己網站的圖；載不到就整塊拿掉
     if (typeof src !== 'string' || !/^\/(?![/\\])/.test(src)) return null; const img = el('img', ''); img.alt = ''; img.draggable = false; img.decoding = 'async'; img.dataset.src = src; if (page.dataset.flat) img.src = src; return img;
   }
-  function person(w) { const row = el('div', 'story-person'), words = el('div', ''); words.append(el('b', '', w.name)); if (w.said?.text) words.append(el('p', '', `「${w.said.text}」`)); row.append(words); if (face && w.key) Promise.resolve(face(w.key)).then(src => { const img = open && image(src); if (!img) return; const frame = el('span', 'story-face'); frame.append(img); img.addEventListener('error', () => frame.remove()); row.prepend(frame); pages?.fit(); }, () => {}); return row; }
+  function person(w) { const row = el('div', 'story-person'), words = el('div', ''); words.append(el('b', '', w.name)); if (w.said?.text) words.append(el('p', '', `「${w.said.text}」`)); row.append(words); if (face && (w.key || w.face)) Promise.resolve(face(w.key, w.face)).then(src => { const img = open && image(src); if (!img) return; const frame = el('span', 'story-face'); frame.append(img); img.addEventListener('error', () => frame.remove()); row.prepend(frame); pages?.fit(); }, () => {}); return row; }
   function photo(s) { // 看過的過場圖：貼上去的照片，點了放大；播放鈕從頭再放一次
     const img = placed.has(s.id) ? null : image(s.poster); if (!img) return []; placed.add(s.id); const box = el('figure', 'story-scene'), look = key('story-photo', ''); look.setAttribute('aria-label', '放大看'); look.append(img); look.addEventListener('click', () => void show(look, s)); box.append(look); img.addEventListener('error', () => { box.remove(); pages?.fit(); });
     const play = key('story-play', ''); play.setAttribute('aria-label', '從頭再看一次'); play.addEventListener('click', () => void show(play, s, true)); box.append(play); return [box];
@@ -58,12 +58,18 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
       marks.replaceChildren(); marks.hidden = !(kind === 'main' && main.length > 1); if (kind === 'main' && main.length > 1) { const row = el('nav', 'story-chapters'); row.setAttribute('aria-label', '章'); row.append(...main.map(c => { const b = key('story-chapter', c.name ?? `第 ${c.chapter} 章`); if (c.done) b.dataset.done = '1'; if (c.chapter === r.chapter) b.setAttribute('aria-current', 'page'); b.addEventListener('click', () => void load(c.chapter)); return b; })); marks.append(row); row.querySelector('[aria-current]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }
       const top = el('div', 'story-opening'); body.append(top); if (kind === 'main' && r.chapter > 0 && (r.name || r.puzzles?.length)) { /* 還沒拿到任何一頁的章，伺服器不給章名 */ const h = el('div', 'story-title'); h.append(el('h3', '', r.name ?? `第 ${r.chapter} 章`)); const d = daysText(r.daysLeft); if (d) h.append(el('small', '', d)); top.append(h); }
       if (r.puzzles?.length) { const q = el('ul', 'story-questions'); q.append(...r.puzzles.map(p => { const li = el('li', '', p.question); if (p.solved) { li.dataset.solved = '1'; li.append(el('span', 'story-sr', '（想通了）')); } return li; })); top.append(q); }
-      const loose = films.filter(f => !r.clues?.some(c => c.film === f.id)); top.append(...loose.slice(0, 1).flatMap(photo));
+      const loose = films.filter(f => !r.clues?.some(c => c.film === f.id)); const first = loose.slice(0, 1).flatMap(photo); if (first.length) { const left = el('div', 'story-left'); left.append(...first); top.append(left); }
       const box = el('div', 'story-clues'); box.append(...(r.clues ?? []).map(clue)); body.append(box); body.append(...loose.slice(1).flatMap(photo)); /* 對得上線索的貼在那條旁邊；對不上的第一張貼在章名下面，其他的貼在後面 */ if (!r.clues?.length) body.append(el('p', 'story-empty', EMPTY[kind])); body.scrollTop = 0;
     }
     body.querySelector('.story-soon')?.remove(); if (r.soon === true) body.append(el('p', 'story-soon', SOON)); // 主線接下來的還沒開放
     if (r.more) { const b = key('story-more', '更早的幾頁'); b.addEventListener('click', () => void load(r.chapter, (r.page ?? 1) + 1)); body.append(b); }
     think.hidden = !solve() || !(thinking || body.querySelector('.story-clue[data-id]')); mark(); body.dataset.sides = body.querySelector('.story-scene') || body.querySelector('.story-person') ? '1' : ''; const newest = add ? null : [...body.querySelectorAll('.story-clue')].find(a => news.has(a.dataset.id)); if (pages) pages.refresh(newest ?? null, !add); else newest?.scrollIntoView?.({ block: 'center' }); // 新的那一頁就在眼前
+  }
+  function arrange(two) { // 橫式第一攤：左邊是章的圖，右邊章名底下還有空位就接著寫線索（最多三條，放不下就留在下一攤）；那條的人和圖跟著到左邊
+    const top = body.querySelector('.story-opening'), left = top?.querySelector('.story-left'), box = body.querySelector('.story-clues'); if (!left || !box) return;
+    const fits = () => { const r = top.getClientRects(); return r.length === 1 && r[0].height <= sheet.clientHeight - 8; }, home = a => { const id = left.querySelector(`.story-side[data-of="${a.dataset.at}"]`); if (id) a.append(id); box.prepend(a); }, up = [...top.querySelectorAll('.story-clue')];
+    if (two && up.length && fits()) return; for (const a of up.reverse()) home(a); if (!two) return;
+    for (let n = 0; n < 3 && box.firstElementChild; n++) { const a = box.firstElementChild, s = a.querySelector('.story-side'); a.dataset.at = n; if (s) { s.dataset.of = n; left.append(s); } top.append(a); if (!fits()) { home(a); return; } }
   }
   async function load(want, at = 1) {
     const mine = ++turn; for (const [k, b] of Object.entries(tab)) b.setAttribute('aria-selected', String(k === kind)); page.dataset.kind = kind; body.dataset.busy = '1';
@@ -78,6 +84,6 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
   function close() { if (!open) return; open = false; over?.(); pages?.close(); doc.removeEventListener('keydown', esc); page.remove(); was?.focus?.({ preventScroll: true }); done(); }
   back.addEventListener('click', close); doc.addEventListener('keydown', esc); for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'click']) page.addEventListener(type, event => event.stopPropagation(), { passive: true });
   (typeof home === 'function' ? home() : home).append(page); back.focus({ preventScroll: true }); void load(kind === 'side' ? 0 : chapter);
-  if (doc.defaultView) import('./odin-story-pages.mjs').then(({ createPages, dressBook }) => { if (!open) return; pages = createPages({ sheet, body, prev, next, number, ready: () => !over && !page.querySelector('.story-found'), win: doc.defaultView }); pages.refresh(); dressBook({ page, still: doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches, win: doc.defaultView }); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; img.src = img.dataset.src; } }); // 載不到翻頁：一長頁往下捲
+  if (doc.defaultView) import('./odin-story-pages.mjs').then(({ createPages, dressBook }) => { if (!open) return; pages = createPages({ sheet, body, prev, next, number, arrange, ready: () => !over && !page.querySelector('.story-found'), win: doc.defaultView }); pages.refresh(); dressBook({ page, still: doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches, win: doc.defaultView }); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; img.src = img.dataset.src; } }); // 載不到翻頁：一長頁往下捲
   return { close, page, reload: () => load(kind === 'side' ? 0 : last), state: () => ({ open, kind, thinking, picks: [...picks] }) };
 }

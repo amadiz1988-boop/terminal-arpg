@@ -34,6 +34,7 @@ test('翻頁看得到紙往左翻、動完不留東西；減少動態就直接�
 const spreads = overrides => run({ view: SIDE, overrides }, async page => {
   const pages = await through(page); assert.ok(shown(pages).has('磁鐵路過廚房') && shown(pages).has('更早的幾頁')); await page.keyboard.press('Home'); await quiet(page);
   assert.deepEqual(await page.evaluate(() => { const b = document.querySelector('.story-book-sheet').getBoundingClientRect(), mid = b.left + b.width / 2, p = { left: 0, width: innerWidth }, page = r => ((r.left - b.left) % b.width + b.width) % b.width; return [Math.abs(mid - p.left - p.width / 2) < 1, ...[...document.querySelectorAll('.story-scene, .story-person')].map(e => { const r = e.getClientRects()[0]; return page(r) + r.width <= b.width / 2 - 27; }), ...[...document.querySelectorAll('.story-title h3, .story-clue h4, .story-clue > p')].map(e => page(e.getClientRects()[0]) >= b.width / 2 + 27)].every(Boolean); }), true, '中縫在正中間；圖和人在左、字在右，離中縫 28 點');
+  assert.ok(pages[0].includes('彎掉的湯匙'), '右頁還有空位：第一條線索排上來'); assert.equal(await page.evaluate(() => [...document.querySelectorAll('.story-clue h4')].map(e => e.textContent).join()), '彎掉的湯匙,告示牌的新字,磁鐵路過廚房', '順序不變');
   await page.click('.story-corner-next'); await quiet(page); const [name] = (await seen(page)).names; await page.setViewportSize(UP); await page.waitForTimeout(150); assert.ok((await seen(page)).names.includes(name), `轉直還看得到 ${name}`); await page.setViewportSize(SIDE); await page.waitForTimeout(150); assert.ok((await seen(page)).names.includes(name));
 });
 test('橫式：攤開兩頁，左頁圖、右頁字；都翻得到；轉直再轉橫，留在同一段', TIME, () => spreads());
