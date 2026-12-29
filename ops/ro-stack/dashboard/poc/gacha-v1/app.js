@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-not-sent';
+import { CARDS, createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-not-sent';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -36,15 +36,6 @@ const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
 const COIN = SRC.gods + 'item-icons/gacha-currency-72.webp', COIN_CARD = SRC.gods + 'item-icons/gacha-currency-288.webp'; // drawn at 16 to 24 px; at 96 px on the reveal card (3 pixels to one on a phone)
 const PREVIEW_STORAGE = new Set(['Drops_Card', 'Condor_Card', 'Thief_Bug_Card', 'Angeling_Card', 'Mandragora_Card']);
-const CARDS = [
-  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
-  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
-  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
-  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
-  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
-  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
-  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
-];
 function loadState() {
   const fresh = {coins: 120, refineWeek: 0, refineWeekStart: previewGachaWeek(), cards: Object.fromEntries(CARDS.map((c) => [c.key, c.own]))};
   if (params.get('reset') === '1') { localStorage.removeItem(KEY); return fresh; }
@@ -82,8 +73,7 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
-// Opened the moment the character arrived, the page is ahead of Native's first window: until that is here it says 讀取中, no failure (使用者 12/29).
-let arriving = false;
+let arriving = false; // opened on arrival, the page is ahead of Native's first window: until that is here it says 讀取中, no failure (使用者 12/29)
 const windowMissing = () => liveEntry?.onHub === true && liveEntry.reason === 'GACHA_NATIVE_CONTRACT_PENDING';
 const reading = () => LIVE && gachaHub.recovery() !== 'error' &&
   (!liveEntry || (gachaHub.onHub() !== false && (liveEntry.onHub !== true || (windowMissing() && (arriving || gachaHub.recovery() === 'reading')))));
@@ -252,14 +242,10 @@ const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
 const pushWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
+// arrival: that trip's command (gacha-shell.mjs). The wait has the page's usual deadline for pushed content; after it the reason itself is shown.
 const arrivalWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
-// arrival: that trip's command (gacha-shell.mjs). The wait ends with the page's usual deadline for pushed content; then the reason itself is shown.
-function awaitWindow() {
-  if (!arrival || arriving) return;
-  arriving = true;
-  void arrivalWait.until(() => liveEntry.onHub === true && !windowMissing(), {commandId: arrival, charId: liveEntry.charId, resultingRevision: 0}, new AbortController().signal)
-    .finally(() => { arriving = false; if (!liveScope.signal.aborted && windowMissing()) renderPages(); });
-}
+const awaitWindow = () => arrival && !arriving && arrivalWait.first(() => liveEntry.onHub === true && !windowMissing(), {commandId: arrival, charId: liveEntry.charId},
+  on => { arriving = on; if (!on && !liveScope.signal.aborted && windowMissing()) renderPages(); });
 const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, missing: missingText, documentImpl: document});
 const wallet = () => walletView.render();
 let liveScope = new AbortController();

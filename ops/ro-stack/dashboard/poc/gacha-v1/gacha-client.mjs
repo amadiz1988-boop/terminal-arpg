@@ -324,6 +324,11 @@ export function createPushWait({results, wait, connected, timeoutMs = 6000}) { /
       try { await wait(bus, command.commandId, done, {charId: command.charId, timeoutMs, onDeadline: end, signal: waiting.signal}); }
       finally { check = null; signal.removeEventListener('abort', end); }
     },
+    // The content a page opened ahead of: waiting(true) now, waiting(false) once it is here or the deadline passed.
+    first(done, command, waiting) {
+      waiting(true);
+      void this.until(done, {...command, resultingRevision: 0}, new AbortController().signal).finally(() => waiting(false));
+    },
   };
 }
 
@@ -348,3 +353,14 @@ export function createWalletView({live, entry, coins, coin, current, missing = (
   };
   return {render, apply};
 }
+
+// The preview page's cards (LIVE has the character's own).
+export const CARDS = [
+  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
+  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
+  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
+  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
+  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
+  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
+  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
+];
