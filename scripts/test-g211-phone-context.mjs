@@ -22,7 +22,7 @@ test('開場與環境被系統收走後重建都用同一組參數', () => {
 
 test('?glass=dry（12/25 手機變熱）：只有這時手機的畫布才帶深度；沒有效果的格直接畫在畫布上、不借後製緩衝，畫完就丟掉深度', async () => {
   assert.equal(contextOptions(3, true).depth, true); assert.equal(contextOptions(3, false).depth, false); assert.equal(contextOptions(1, true), undefined, '電腦照原廠預設');
-  assert.match(read('odin-rbl-context.mjs'), /deep = typeof planChoice === 'function' && planChoice\(\) === 'dry'/);
+  assert.match(read('odin-rbl-context.mjs'), /deep = typeof planChoice === 'function' && laid\(planChoice\(\)\)/);
   const { installLazyPost } = await import('../ops/ro-stack/dashboard/odin-rbl-post-lazy.mjs');
   const run = (depth, preserveDrawingBuffer) => { // 一格沒有效果的畫面：池子建了幾張、丟了什麼
     let bound = null; const tossed = [], gl = new Proxy({ canvas: { width: 8, height: 8 }, drawingBufferWidth: 8, drawingBufferHeight: 8, getContextAttributes: () => ({ depth, preserveDrawingBuffer, antialias: false }), bindFramebuffer(_t, f) { bound = f; }, invalidateFramebuffer(_t, list) { tossed.push([bound ? 'pool' : 'screen', String(list)]); }, isFramebuffer: () => true }, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });

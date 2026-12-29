@@ -2006,6 +2006,12 @@
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
       "name": "localizedItemDisplayName",
       "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
       "mode": "readonly",

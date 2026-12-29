@@ -80,6 +80,22 @@ export function quickTopic(text, name = '') {
   return ['yes', 'thanks', 'sorry', 'laugh', 'bye'].includes(hit[0]) && /[？?]/.test(s) ? null : hit[0]; // 「好？」「好笑？」是在問
 }
 
+// ---- 是不是同一種問題（重用說過的回答，npc-answers.mjs）----
+// 比 quickTopic 寬：整句拆成認得的詞，有一個詞不認得（他、也、今天、為什麼喜歡…）就回 null 交給模型；認得的詞湊出來的意思剛好是下面其中一題才算
+const WORDS = [ // 先長後短；第二格 ''＝不影響意思
+  ['(?:可以|能不能|可不可以|能)?(?:告訴|跟|和)我(?:說說?|講講?|聊聊?|分享)?(?:一下)?|說說看?|說來聽聽|(?:想|好奇|方便)?(?:請問|問)(?:一下)?|好奇|偷偷', 'ASK'], ['興趣|嗜好|愛好', 'HOBBY'], ['夢想|願望|心願', 'DREAM'], ['專長|本事|本領|技能|拿手|擅長|絕活', 'SKILL'], ['幾歲|多大|年紀|歲數', 'AGE'], ['名字|怎麼稱呼|如何稱呼|叫', 'NAME'], ['工作|職業|行業|做什麼的$|做哪一?行|靠什麼(?:賺錢|維生|過活|過日子|吃飯)', 'JOB'], ['從哪裡?來|哪裡?來|哪裡人|來自哪裡?|(?:老家|故鄉|家鄉)(?:是|在)哪裡?', 'FROM'],
+  ['為什麼|為何|怎麼會?', 'WHY'], ['來|跑來|搬來', 'COME'], ['這裡|這邊', 'HERE'], ['平常|平時|通常|平日|(?:沒事|有空|閒著|休息)的?(?:時候|時)', 'USUAL'], ['幹嘛|幹麻', 'DO WHAT'], ['日子怎麼過|怎麼過日子', 'LIFE'], ['在', 'AT'], ['喜歡|最愛|愛', 'LIKE'], ['討厭', 'HATE'], ['害怕|怕', 'FEAR'], ['食物|料理|美食|點心|吃', 'EAT'], ['飲料|喝', 'DRINK'], ['什麼|啥|哪些|哪一?種|哪一?樣', 'WHAT'], ['誰|哪位', 'WHO'], ['嗎|有沒有', 'YN'], ['做|幹', 'DO'], ['會', 'CAN'],
+  ['東西|事情|的事|到底|自己|都|你|最|是|有|的|呢|那|欸|些|一下|了|啊|呀', ''],
+].map(([re, k]) => [new RegExp(`^(?:${re})`), k]);
+const KINS = new Map(Object.entries({ food: ['EAT LIKE WHAT'], drink: ['DRINK LIKE WHAT'], like: ['LIKE WHAT'], hobby: ['DO LIKE WHAT', 'HOBBY WHAT', 'HOBBY YN'], hate: ['HATE WHAT'], hatefood: ['EAT HATE WHAT'], fear: ['FEAR WHAT'], skill: ['SKILL WHAT', 'CAN WHAT', 'CAN DO WHAT', 'CAN SKILL WHAT', 'DO SKILL WHAT'], dream: ['DREAM WHAT', 'DREAM YN'], age: ['AGE'], who: ['WHO', 'NAME WHAT', 'NAME'], habit: ['DO USUAL WHAT', 'AT DO USUAL WHAT', 'LIFE USUAL'], job: ['JOB', 'JOB WHAT', 'AT JOB WHAT', 'DO JOB WHAT'], from: ['FROM'], why: ['COME HERE WHY'] }).flatMap(([key, L]) => L.map(l => [l, key])));
+export function kinOf(text, name = '') {
+  let s = String(text).toLowerCase().replace(/[妳您]/g, '你'); if (name) s = s.replaceAll(name, ''); s = s.replace(/[\p{P}\p{S}\s\ufe0f\u200d]/gu, '').replace(/(?:[啊呀喔哦噢唷耶啦吧]|哈哈+)+$/, ''); if (!s || s.length > 24) return null;
+  const got = new Set(); while (s) { const hit = WORDS.map(([re, k]) => [re.exec(s)?.[0] ?? '', k]).reduce((a, b) => (b[0].length > a[0].length ? b : a)); if (!hit[0]) return null; for (const k of hit[1].split(' ')) got.add(k); s = s.slice(hit[0].length); }
+  got.delete(''); if (got.delete('ASK') && got.size > 1) got.delete('YN'); // 「可以跟我說你怕什麼嗎」的「嗎」是客氣
+  if (['LIKE', 'HATE', 'HOBBY', 'JOB'].some(k => got.has(k))) got.delete('USUAL'); // 「平常喜歡吃什麼」就是「喜歡吃什麼」；「平常吃什麼」不是
+  return KINS.get([...got].sort().join(' ')) ?? null;
+}
+
 // ---- 玩家不想聊了（使用者 12/26：要識相）----
 // 回 'mad'（罵人、趕人、嫌煩）、'no'（不想聊）、'bye'（道別）或 ''。只認說得很明白的；拿不準的交給模型（回話時一起給 leave）。before：他上一句，問句後面單單一個「不要」是在回答。
 const PLEA = /不要(?:停|走|離開|不理)|你可以.*跟著我|(?<!給我|你)別(?:停|走(?!過來|近)|離開)|開玩笑|騙你的|(?:不要|別)跟我客氣/; // 這些是留人
