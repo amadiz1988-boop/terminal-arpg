@@ -30,11 +30,11 @@ async function each(s, n) { s.show(); home(s); for (let i = 0; i < T.warm; i++) 
 /** 照螢幕的速度走幾秒，數有幾格來不及 */
 async function live(s, sec, tell) { s.show(); const gaps = []; let was = await frame(); const end = now() + sec * 1000; while (now() < end) { const t = await frame(); gaps.push(t - was); go(s, Math.min(.05, (t - was) / 1000)); was = t; if (halt) throw 'halt'; tell?.(); } const beat = mid(gaps); return { fps: Math.round(1000 / (gaps.reduce((a, v) => a + v, 0) / gaps.length)), late: gaps.filter(g => g > beat * 1.5).length / gaps.length * 100, beat }; }
 
-const plain = () => { self.meadowHide = null; self.meadowNoPlot = false; self.meadowView.dpr = 1.6; }, TRY = [
-  ['現在', '全部照現在', () => { }], ['一格畫完', '影子不拆，一格畫完', () => S.parts(1), () => S.parts(3)], ['地影現算', '地面影子每格現算', () => { self.meadowNoPlot = true; }],
-  ['地面', '地面', () => { self.meadowHide = /^地面$/; }], ['草', '草', () => { self.meadowHide = /草$/; }], ['葉片', '樹葉', () => { self.meadowHide = /^葉片$/; }], ['石頭', '石頭', () => { self.meadowHide = /^石(頭|腳陰影)$/; }], ['影子', '重畫影子', () => { self.meadowHide = /投影|地面的影子/; }],
+const plain = () => { self.meadowHide = null; self.meadowNoPlot = self.meadowSame = false; self.meadowView.dpr = 1.6; }, TRY = [
+  ['現在', '全部照現在', () => { }], ['當格讀', '頂點讀當格的圖（舊讀法）', () => { self.meadowSame = true; }], ['一格畫完', '影子不拆，一格畫完', () => S.parts(1), () => S.parts(3)], ['地影現算', '地面影子每格現算', () => { self.meadowNoPlot = true; }],
+  ['地面', '地面', () => { self.meadowHide = /^地面$/; }], ['草', '草', () => { self.meadowHide = /草$/; }], ['近草', '近草', () => { self.meadowHide = /近草$/; }], ['短草', '短草', () => { self.meadowHide = /短草$/; }], ['遠草', '遠草', () => { self.meadowHide = /遠草$/; }], ['葉片', '樹葉', () => { self.meadowHide = /^葉片$/; }], ['石頭', '石頭', () => { self.meadowHide = /^石(頭|腳陰影)$/; }], ['影子', '重畫影子', () => { self.meadowHide = /投影|地面的影子/; }],
   ['四分之一', '畫面點數剩四分之一', () => { self.meadowView.dpr = .8; }]];
-const PARTS = ['地面', '草', '葉片', '石頭', '影子'], LABEL = Object.fromEntries(TRY.map(([k, n]) => [k, n]));
+const PARTS = ['地面', '草', '近草', '短草', '遠草', '葉片', '石頭', '影子'], LABEL = Object.fromEntries(TRY.map(([k, n]) => [k, n]));
 
 async function lock() { try { return await navigator.wakeLock?.request('screen'); } catch { return null; } }
 async function guard(btn, job) {
@@ -63,11 +63,11 @@ async function heat() {
 }
 
 const bar = (list, most) => list.map(([name, v, cls = '', note = '']) => { const li = document.createElement('li'), d = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i'); li.className = cls; s.textContent = name; b.textContent = note || `${ms(v)} 毫秒`; i.style.width = `${Math.max(1, Math.min(100, v / most * 100))}%`; d.append(s, b); li.append(d, i); return li; }), fill = (id, list, most = Math.max(...list.map(r => r[1]), .1)) => $(id).replaceChildren(...bar(list, most));
-const costs = Z => PARTS.map(k => [LABEL[k], Math.max(0, Z.ms['現在'] - Z.ms[k])]).sort((a, b) => b[1] - a[1]);
+const costs = Z => PARTS.filter(k => Z.ms[k]).map(k => [LABEL[k], Math.max(0, Z.ms['現在'] - Z.ms[k])]).sort((a, b) => b[1] - a[1]);
 function trend(Z) { $('hot').hidden = false; const step = Math.max(1, Math.ceil(Z.rows.length / 10)); fill('trend', Z.rows.filter((_, i) => i % step === 0 || i === Z.rows.length - 1).map(([t, fps, late, v]) => [`第 ${t} 秒，每秒 ${fps} 格`, v])); }
 function draw() {
   const Z = data.quick; if (Z?.ms) {
-    $('found').hidden = false; $('head').textContent = `現在畫一格 ${ms(Z.ms['現在'])} 毫秒，目標 8 毫秒以內`; const v = Z.versus, rows = [['遊戲鏡頭，現在', Z.ms['現在'], 'now'], ...(v ? [['替代鏡頭，最早的版本', v.first, 'old'], ['替代鏡頭，現在', v.now, 'now']] : []), ['影子不拆，一格畫完', Z.ms['一格畫完']], ['地面影子每格現算', Z.ms['地影現算']], ['畫面點數剩四分之一', Z.ms['四分之一']]]; fill('versus', rows); fill('cost', costs(Z));
+    $('found').hidden = false; $('head').textContent = `現在畫一格 ${ms(Z.ms['現在'])} 毫秒，目標 8 毫秒以內`; const v = Z.versus, rows = [['遊戲鏡頭，現在', Z.ms['現在'], 'now'], ...(v ? [['替代鏡頭，最早的版本', v.first, 'old'], ['替代鏡頭，現在', v.now, 'now']] : []), ...(Z.ms['當格讀'] ? [['頂點讀當格的圖（舊讀法）', Z.ms['當格讀'], 'old']] : []), ['影子不拆，一格畫完', Z.ms['一格畫完']], ['地面影子每格現算', Z.ms['地影現算']], ['畫面點數剩四分之一', Z.ms['四分之一']]]; fill('versus', rows); fill('cost', costs(Z));
     if (Z.jerk) fill('jerk', [3, 1].flatMap(p => [[p === 3 ? '影子拆三格，最重的一格' : '影子不拆，最重的一格', Z.jerk[p].most], [p === 3 ? '影子拆三格，平常' : '影子不拆，平常', Z.jerk[p].mid]])); if (Z.live) $('live').textContent = `照螢幕速度走 ${T.live} 秒：每秒 ${Z.live.fps} 格，來不及的有 ${Z.live.late}%。`;
   }
   const H = data.heat?.at(-1); if (H?.rows.length) trend(H); const t = words(); $('give').hidden = !t; $('text').value = t;
