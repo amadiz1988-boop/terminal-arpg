@@ -7,7 +7,7 @@
 // 成本：同時最多兩三個特效，一個就是一次四個點的繪製；沒有主角在放招時什麼都不跑。不佔 odin-mob-swarm 的特效名額（最多就這兩三個）。
 export const HEROES = [22280, 22293], FIRST_SKILL = 184, KEEP = 2; // 184 NPC_WATERATTACK … 188＝第 1～5 招（tw_hero.cpp HERO_MOVES）
 const CELL_PX = 35, BODY = 40, FAST = 500, SHORTEST = 280, THROUGH = 4, WIDEST = 1.5; // 一格 35 像素；半身高；飛行每秒像素；最短飛多久；穿過去飛幾格；最大佔畫面多少（2＝滿版：沉浸的鏡頭很近，不縮會整面都是特效，手機也多畫好幾倍的點）
-const isHero = cls => cls >= HEROES[0] && cls <= HEROES[1], FLIES = new Set([1, 5, 6]);
+const isHero = cls => cls >= HEROES[0] && cls <= HEROES[1], FLIES = new Set([1, 5, 6]), PLAIN = Object.freeze([1, 1, 1, 1]);
 
 const VS = `#version 300 es
 precision highp float;
@@ -18,16 +18,17 @@ void main() {
   vUv = uUv.xy + (aCorner + 0.5) * uUv.zw;
 }`, FS = `#version 300 es
 precision mediump float;
-in vec2 vUv; out vec4 color; uniform sampler2D uSheet;
-void main() { color = texture(uSheet, vUv); if (color.a < 0.004) discard; }`; // 圖集已先乘好透明度
+in vec2 vUv; out vec4 color; uniform sampler2D uSheet; uniform vec4 uTint;
+void main() { color = texture(uSheet, vUv) * uTint; if (color.a < 0.004) discard; }`; // 圖集已先乘好透明度
 
 let program = null, corners = null, view = null, lens = null;
 // Legacy 特效類別的介面（EffectManager.js add／render）：類別 init／beforeRender／afterRender／free，實例 init／render／free、ready、needCleanUp
 export class HeroMove {
   // fx：招式資料；tex：圖集；box：圖集寬高；from、to：施放者、目標（Legacy entity）；start：幾時出現
-  constructor({ fx, tex, box, from, to, start }) {
+  // tint(過了幾毫秒)：[紅, 綠, 藍, 幾成]（已乘好透明度），沒給＝原樣（odin-potion-fx.mjs 的淡入淡出與環境光）
+  constructor({ fx, tex, box, from, to, start, tint = () => PLAIN }) {
     const here = [...from.position], there = to ? [...to.position] : here, dx = there[0] - here[0], dy = there[1] - here[1], far = Math.hypot(dx, dy) || 1;
-    Object.assign(this, { fx, tex, box, start, flies: FLIES.has(fx.mode), follow: fx.mode === 4 ? to : fx.mode === 7 ? from : null, at: fx.mode === 7 || FLIES.has(fx.mode) ? here : there, here, there });
+    Object.assign(this, { fx, tex, box, start, tint, flies: FLIES.has(fx.mode), follow: fx.mode === 4 ? to : fx.mode === 7 ? from : null, at: fx.mode === 7 || FLIES.has(fx.mode) ? here : there, here, there });
     if (this.flies) {
       if (fx.mode !== 1) this.there = [here[0] + dx / far * THROUGH, here[1] + dy / far * THROUGH, there[2]]; // 穿過去，不是停在目標上
       this.ms = fx.mode === 1 ? Math.max(SHORTEST, far * CELL_PX / FAST * 1000) : Math.min(fx.ms, THROUGH * CELL_PX / FAST * 1000);
@@ -54,6 +55,7 @@ export class HeroMove {
     const ox = this.fx.x * k, oy = this.fx.y * k + up, c = Math.cos(turn), s = Math.sin(turn);
     gl.uniform4f(uniform.uBox, ox * c + oy * s + f[4] * k, oy * c - ox * s - f[5] * k, f[6] * k, f[7] * k);
     gl.uniform4f(uniform.uUv, f[0] / this.box[0], f[1] / this.box[1], f[2] / this.box[0], f[3] / this.box[1]);
+    gl.uniform4f(uniform.uTint, ...this.tint(tick - this.start));
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   // compile：WebGL.createShaderProgram（odin-rbl-effect-free.mjs 接上，並在 logo 期間先編好）

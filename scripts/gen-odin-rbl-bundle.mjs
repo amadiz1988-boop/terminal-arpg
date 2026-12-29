@@ -469,6 +469,9 @@ export const DAMAGE_BOX_SWAPS = Object.freeze([
 ]);
 export const damageBoxFill = code => `import { tightSide as g8lTight } from '../../../../odin-rbl-worker-loads.mjs';\n` + DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
 export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
+// 角錐特效（地刺那類，QuadHorn）：原廠每畫一根就 gl.flush() 一次。那只是「現在就送出」，畫面一點都不變，卻把一格切成幾十趟：地刺 28 根時整格 4.8 → 1.1（12/29 電腦比例）。上游 #1696 也拿掉了。
+export const quadHornFill = code => swapped('Renderer/Effects/QuadHorn.js', [[/\t\tgl\.flush\(\);\n/, '']], code);
+export const quadHorn = swapPlugin('g8l-quad-horn', 'Renderer/Effects/QuadHorn.js', quadHornFill);
 // G8L-211 g211-fps-main（12/24）：每個傷害數字不再各畫一張 2D 畫布，理由與做法在 odin-rbl-uploads.mjs numberTexture。0～9 的點陣在載入時就讀好，打怪途中不讀。接在 damageBox 後面（框的寬高照它的）。vendor 檔不動。
 export const DAMAGE_NUMBER_SWAPS = Object.freeze([
   [/skinData\.numbers\[i\] = sprNumbers\.getCanvasFromFrame\(i\);/, 'g8lDigitDots(skinData.numbers[i] = sprNumbers.getCanvasFromFrame(i));'],
@@ -514,7 +517,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, actorRelief, spriteElse, lazyCanvas, crashGuard, modelParts],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, quadHorn, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, actorRelief, spriteElse, lazyCanvas, crashGuard, modelParts],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

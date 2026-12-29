@@ -15,7 +15,7 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 // 現在：海從地圖邊用同一張水面圖接著鋪到地平線，離邊越遠越淡成霧；沒有海的那幾邊是一層薄霧。霧色＝照片低處、鏡頭朝的那個方位（skyAir）。
 // 原廠對照：客戶端與 roBrowser 圖外一律是清除色（Renderer/Effects/Sky.js:53-58），鏡頭不會平視遠方，沒有做法可照；水面圖、透明度、霧的起訖照用原廠的。
 // 給別的水用：著色器接 FAR_GLSL，呼叫 g8lFar(顏色, 世界座標 xz, 視線深度)＝那裡該淡成什麼；每格送一次 farUniforms(gl, 名字 → 位置, fog)。圖裡的霧＝seaFog（原廠水面也吃這個），圖外和天空這邊同一條，接得上。
-export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.044, 0.24, 0.27], haze: 0.65, near: 0.6 }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；haze：沒海的圖，地平線那一帶往這一刻的地平線色（更亮的淡藍白）靠幾成；near：地圖邊再靠幾成；body：自己的水（河湖池、新的海）沒有原廠水面圖，遠處的水自己什麼顏色（天光＝1 時的亮度，開根號之前）
+export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.13, 0.36, 0.45], haze: 0.65, near: 0.6 }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；haze：沒海的圖，地平線那一帶往這一刻的地平線色（更亮的淡藍白）靠幾成；near：地圖邊再靠幾成；body：沒有下載原廠水面圖的地圖（自己的水），遠處的水什麼顏色
 export const FAR_GLSL = [
   'uniform vec4 uFarFog, uFarMap; uniform vec3 uFarAir; // 原廠的霧（顏色、有沒有）；地圖長寬、霧的起訖；地平線的顏色',
   'float g8lOut(vec2 p) { return length(max(max(-p, p - uFarMap.xy), 0.0)); } // 離地圖邊幾格（圖裡＝0）',
@@ -35,6 +35,7 @@ export function farTones(rgb) {
   if (farMap.coast) return { haze: rgb, near: rgb };
   const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
 }
+export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farNear = () => farTones(sky?.rgb ?? farAir).near;
 export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs g211Rim）；0＝不淡（?sky=old）
 // 水面吃的霧：平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠
@@ -96,7 +97,7 @@ const SEA = [
   'vec3 sea(vec3 d, vec2 p, float depth, vec4 g) {',
   '  vec3 c = bottom(depth);',
   '  if (!under(d)) { float calm = g8lCalm(p); vec2 q = p + calm * 5.0 * sin(p.yx * 0.13 + p * 0.05); // 越遠越平：讀越小張的縮圖，只查一次圖；水紋帶一點歪，看不出一格一格',
-  '    vec3 w = uFarSea.z > 1.5 ? g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z))) : textureGrad(uFarSheet, fract(q * uFarSea.x), g.xy * (1.0 + 20.0 * calm), g.zw * (1.0 + 20.0 * calm)).rgb; c = mix(c, w, uFarSea.y); }',
+  '    vec3 w = uFarSea.z > 2.5 ? g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z))) : uFarSea.z > 1.5 ? uFarBody : textureGrad(uFarSheet, fract(q * uFarSea.x), g.xy * (1.0 + 20.0 * calm), g.zw * (1.0 + 20.0 * calm)).rgb; c = mix(c, w, uFarSea.y); }',
   '  return g8lFar(c, p, depth);',
   '}',
   // 視線離開地圖的那一點（o：沿 d.xz 走幾倍），那裡是水邊就接海，不是就接陸地的天邊；s：圖裡的點看它自己
@@ -130,7 +131,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'uniform float uDeep;    // a cave seen from above (0..1): the picture\'s middle moves straight under the camera (0 = the turned part below)',
   'uniform float uBelow;   // a cave: under the horizon the same nebula sky again at this brightness (turned and zoomed: no mirror, no seam); 0 = the haze',
   'uniform vec3 uFarNear; uniform vec2 uFarRim; // 地圖邊的地淡成什麼顏色； 地圖邊最低的地比眼睛低幾格、最高的比最低的高幾格',
-  'uniform vec4 uFar, uFarSea, uFarBox; uniform vec3 uFarFloor, uFarWave, uFarBody; uniform sampler2D uFarSheet, uFarWet; // 圖外：眼睛（x、z、離水面多高）、開關；水面圖一格幾分之一、不透明度、有沒有水面圖（1 有、2 沒有就用單色 uFarBody）、水底要不要淡進霧；圖裡的水面從哪到哪；水底的顏色；水面的起伏',
+  'uniform vec4 uFar, uFarSea, uFarBox; uniform vec3 uFarFloor, uFarWave, uFarBody; uniform sampler2D uFarSheet, uFarWet; // 圖外：眼睛（x、z、離水面多高）、開關；水面圖一格幾分之一、不透明度、有沒有水面圖（1 有、2 沒有就用單色 uFarBody、3 河湖池自己的水 g8lOwn）、水底要不要淡進霧；圖裡的水面從哪到哪；水底的顏色；水面的起伏',
   FAR_GLSL,
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 65536); return float(hu(q.x * 1597334677U ^ q.y * 3812015801U) >> 8) / 16777216.0; }',
@@ -362,7 +363,7 @@ export function createSky({ load, small = () => false } = {}) {
   }
   function beyond(gl, uniforms, m, tick, fog, { haze, near }) { // 圖外（FAR）：眼睛由 modelView 反推，同 airFog
     const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = seaNow(tick); farAir = haze; farUniforms(gl, name => uniforms[name], fog);
-    gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, 0.1, sea?.opacity ?? 0, sea ? (sea.texture ? 1 : 2) : 0, airOn ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
+    gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, 0.1, sea?.opacity ?? 0, sea ? (sea === OWN ? 3 : sea.texture ? 1 : 2) : 0, airOn ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
     gl.uniform3f(uniforms.uFarNear, ...near); const { low: foot = 0, span = 0 } = farMap; gl.uniform2f(uniforms.uFarRim, -eye(1) - foot, span);
     gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(farMap.own ?? FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, farMap.mask ?? null); gl.uniform1i(uniforms.uFarWet, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sea?.texture ?? null); gl.uniform1i(uniforms.uFarSheet, 0);
