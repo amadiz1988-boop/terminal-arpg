@@ -14,8 +14,8 @@
     "redDungeonGroups": 25,
     "redDungeonFloors": 122,
     "visibleUniqueFloors": 360,
-    "farmEnabledFloors": 281,
-    "teleportEnabledFloors": 288,
+    "farmEnabledFloors": 287,
+    "teleportEnabledFloors": 294,
     "visibleRootDescendants": 360,
     "nonPersistentChildrenBlocked": 2,
     "nonVisibleMapsDeferred": 135,
@@ -26,7 +26,7 @@
   "blockedByReason": {
     "TOWN_NOT_SUPPORTED_FOR_WORLD_TELEPORT": 22,
     "NO_AUTHORIZED_NORMAL_SPAWN_EVIDENCE": 35,
-    "MAP_ACCESS_RESTRICTED": 14,
+    "MAP_ACCESS_RESTRICTED": 8,
     "NO_ELIGIBLE_NORMAL_FARM_MONSTER": 1
   },
   "deferredMaps": [
@@ -608,7 +608,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 161,
+          "eligibleMonsterCount": 322,
           "teleportSafeLanding": {
             "x": 135,
             "y": 42,
@@ -655,7 +655,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 225,
+          "eligibleMonsterCount": 449,
           "teleportSafeLanding": {
             "x": 22,
             "y": 168,
@@ -812,7 +812,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 65,
+          "eligibleMonsterCount": 130,
           "teleportSafeLanding": {
             "x": 149,
             "y": 38,
@@ -831,7 +831,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 170,
+          "eligibleMonsterCount": 340,
           "teleportSafeLanding": {
             "x": 149,
             "y": 130,
@@ -850,7 +850,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 160,
+          "eligibleMonsterCount": 320,
           "teleportSafeLanding": {
             "x": 59,
             "y": 135,
@@ -869,7 +869,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 120,
+          "eligibleMonsterCount": 240,
           "teleportSafeLanding": {
             "x": 60,
             "y": 142,
@@ -888,7 +888,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 92,
-          "eligibleMonsterCount": 140,
+          "eligibleMonsterCount": 267,
           "teleportSafeLanding": {
             "x": 62,
             "y": 8,
@@ -907,7 +907,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 92,
-          "eligibleMonsterCount": 140,
+          "eligibleMonsterCount": 280,
           "teleportSafeLanding": {
             "x": 206,
             "y": 11,
@@ -926,7 +926,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 112,
-          "eligibleMonsterCount": 20,
+          "eligibleMonsterCount": 40,
           "teleportSafeLanding": {
             "x": 30,
             "y": 166,
@@ -945,7 +945,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 112,
-          "eligibleMonsterCount": 20,
+          "eligibleMonsterCount": 40,
           "teleportSafeLanding": {
             "x": 28,
             "y": 43,
@@ -964,7 +964,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 5,
+          "eligibleMonsterCount": 10,
           "teleportSafeLanding": {
             "x": 20,
             "y": 96,
@@ -983,7 +983,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 115,
-          "eligibleMonsterCount": 5,
+          "eligibleMonsterCount": 10,
           "teleportSafeLanding": {
             "x": 155,
             "y": 100,
@@ -1002,7 +1002,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 116,
-          "eligibleMonsterCount": 5,
+          "eligibleMonsterCount": 10,
           "teleportSafeLanding": {
             "x": 50,
             "y": 17,
@@ -1021,7 +1021,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 119,
-          "eligibleMonsterCount": 5,
+          "eligibleMonsterCount": 10,
           "teleportSafeLanding": {
             "x": 115,
             "y": 16,
@@ -1087,7 +1087,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 161,
+          "eligibleMonsterCount": 209,
           "teleportSafeLanding": {
             "x": 25,
             "y": 30,
@@ -1106,7 +1106,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 160,
+          "eligibleMonsterCount": 210,
           "teleportSafeLanding": {
             "x": 145,
             "y": 275,
@@ -1125,7 +1125,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 120,
+          "eligibleMonsterCount": 156,
           "teleportSafeLanding": {
             "x": 115,
             "y": 30,
@@ -1200,7 +1200,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 66,
-          "eligibleMonsterCount": 100,
+          "eligibleMonsterCount": 143,
           "teleportSafeLanding": {
             "x": 126,
             "y": 68,
@@ -1219,7 +1219,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 169,
+          "eligibleMonsterCount": 219,
           "teleportSafeLanding": {
             "x": 47,
             "y": 30,
@@ -1356,7 +1356,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 113,
-          "eligibleMonsterCount": 275,
+          "eligibleMonsterCount": 357,
           "teleportSafeLanding": {
             "x": 150,
             "y": 286,
@@ -1405,7 +1405,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 220,
           "teleportSafeLanding": null,
           "paidCostZenyFromBaseLevel67": 1000,
           "mapDetail": "/ro/data/map-info/verus03.json"
@@ -1506,7 +1506,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 146,
+          "eligibleMonsterCount": 292,
           "teleportSafeLanding": {
             "x": 156,
             "y": 368,
@@ -1553,7 +1553,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 180,
+          "eligibleMonsterCount": 360,
           "teleportSafeLanding": {
             "x": 34,
             "y": 126,
@@ -1600,7 +1600,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 84,
-          "eligibleMonsterCount": 185,
+          "eligibleMonsterCount": 370,
           "teleportSafeLanding": {
             "x": 39,
             "y": 206,
@@ -1647,7 +1647,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 157,
+          "eligibleMonsterCount": 314,
           "teleportSafeLanding": {
             "x": 34,
             "y": 119,
@@ -1694,7 +1694,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 90,
-          "eligibleMonsterCount": 131,
+          "eligibleMonsterCount": 262,
           "teleportSafeLanding": {
             "x": 153,
             "y": 48,
@@ -1827,7 +1827,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 68,
-          "eligibleMonsterCount": 86,
+          "eligibleMonsterCount": 172,
           "teleportSafeLanding": {
             "x": 17,
             "y": 113,
@@ -1917,7 +1917,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 220,
           "teleportSafeLanding": {
             "x": 53,
             "y": 217,
@@ -2011,7 +2011,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 14,
-          "eligibleMonsterCount": 211,
+          "eligibleMonsterCount": 422,
           "teleportSafeLanding": {
             "x": 233,
             "y": 327,
@@ -2058,7 +2058,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 80,
-          "eligibleMonsterCount": 266,
+          "eligibleMonsterCount": 530,
           "teleportSafeLanding": {
             "x": 21,
             "y": 79,
@@ -2105,7 +2105,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 75,
-          "eligibleMonsterCount": 285,
+          "eligibleMonsterCount": 570,
           "teleportSafeLanding": {
             "x": 20,
             "y": 337,
@@ -2152,7 +2152,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 119,
-          "eligibleMonsterCount": 44,
+          "eligibleMonsterCount": 88,
           "teleportSafeLanding": {
             "x": 120,
             "y": 54,
@@ -2224,7 +2224,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 140,
+          "eligibleMonsterCount": 263,
           "teleportSafeLanding": {
             "x": 140,
             "y": 19,
@@ -2243,7 +2243,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 177,
+          "eligibleMonsterCount": 354,
           "teleportSafeLanding": {
             "x": 213,
             "y": 9,
@@ -2262,7 +2262,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 157,
+          "eligibleMonsterCount": 314,
           "teleportSafeLanding": {
             "x": 10,
             "y": 149,
@@ -2281,7 +2281,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 122,
-          "eligibleMonsterCount": 102,
+          "eligibleMonsterCount": 204,
           "teleportSafeLanding": {
             "x": 35,
             "y": 216,
@@ -2300,7 +2300,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 122,
-          "eligibleMonsterCount": 167,
+          "eligibleMonsterCount": 334,
           "teleportSafeLanding": {
             "x": 14,
             "y": 149,
@@ -2360,7 +2360,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 88,
+          "eligibleMonsterCount": 176,
           "teleportSafeLanding": {
             "x": 146,
             "y": 157,
@@ -2379,7 +2379,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 98,
-          "eligibleMonsterCount": 142,
+          "eligibleMonsterCount": 219,
           "teleportSafeLanding": {
             "x": 150,
             "y": 280,
@@ -2398,7 +2398,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 159,
+          "eligibleMonsterCount": 239,
           "teleportSafeLanding": {
             "x": 149,
             "y": 24,
@@ -2452,7 +2452,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 106,
+          "eligibleMonsterCount": 212,
           "teleportSafeLanding": {
             "x": 3,
             "y": 230,
@@ -2471,7 +2471,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 108,
-          "eligibleMonsterCount": 114,
+          "eligibleMonsterCount": 228,
           "teleportSafeLanding": {
             "x": 41,
             "y": 198,
@@ -2518,7 +2518,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 84,
-          "eligibleMonsterCount": 124,
+          "eligibleMonsterCount": 248,
           "teleportSafeLanding": {
             "x": 32,
             "y": 135,
@@ -2565,7 +2565,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 205,
+          "eligibleMonsterCount": 408,
           "teleportSafeLanding": {
             "x": 231,
             "y": 284,
@@ -2612,7 +2612,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 29,
-          "eligibleMonsterCount": 160,
+          "eligibleMonsterCount": 320,
           "teleportSafeLanding": {
             "x": 75,
             "y": 33,
@@ -2702,7 +2702,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 235,
+          "eligibleMonsterCount": 470,
           "teleportSafeLanding": {
             "x": 370,
             "y": 172,
@@ -2749,7 +2749,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 236,
+          "eligibleMonsterCount": 472,
           "teleportSafeLanding": {
             "x": 29,
             "y": 176,
@@ -2796,7 +2796,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 254,
+          "eligibleMonsterCount": 508,
           "teleportSafeLanding": {
             "x": 39,
             "y": 353,
@@ -2843,7 +2843,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 247,
+          "eligibleMonsterCount": 494,
           "teleportSafeLanding": {
             "x": 24,
             "y": 277,
@@ -2890,7 +2890,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 87,
-          "eligibleMonsterCount": 160,
+          "eligibleMonsterCount": 320,
           "teleportSafeLanding": {
             "x": 142,
             "y": 34,
@@ -2937,7 +2937,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 87,
-          "eligibleMonsterCount": 215,
+          "eligibleMonsterCount": 430,
           "teleportSafeLanding": {
             "x": 16,
             "y": 205,
@@ -2984,7 +2984,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 87,
-          "eligibleMonsterCount": 175,
+          "eligibleMonsterCount": 350,
           "teleportSafeLanding": {
             "x": 80,
             "y": 294,
@@ -3031,7 +3031,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 130,
+          "eligibleMonsterCount": 260,
           "teleportSafeLanding": {
             "x": 47,
             "y": 166,
@@ -3078,7 +3078,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 75,
-          "eligibleMonsterCount": 170,
+          "eligibleMonsterCount": 340,
           "teleportSafeLanding": {
             "x": 58,
             "y": 76,
@@ -3125,7 +3125,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 229,
+          "eligibleMonsterCount": 458,
           "teleportSafeLanding": {
             "x": 22,
             "y": 278,
@@ -3172,7 +3172,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 266,
+          "eligibleMonsterCount": 532,
           "teleportSafeLanding": {
             "x": 21,
             "y": 194,
@@ -3219,7 +3219,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 92,
-          "eligibleMonsterCount": 58,
+          "eligibleMonsterCount": 116,
           "teleportSafeLanding": {
             "x": 373,
             "y": 182,
@@ -3266,7 +3266,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 119,
-          "eligibleMonsterCount": 106,
+          "eligibleMonsterCount": 212,
           "teleportSafeLanding": {
             "x": 27,
             "y": 334,
@@ -3468,7 +3468,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 144,
+          "eligibleMonsterCount": 288,
           "teleportSafeLanding": {
             "x": 189,
             "y": 45,
@@ -3515,7 +3515,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 90,
-          "eligibleMonsterCount": 133,
+          "eligibleMonsterCount": 266,
           "teleportSafeLanding": {
             "x": 68,
             "y": 9,
@@ -3627,7 +3627,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 14,
-          "eligibleMonsterCount": 299,
+          "eligibleMonsterCount": 598,
           "teleportSafeLanding": {
             "x": 165,
             "y": 36,
@@ -3674,7 +3674,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 260,
+          "eligibleMonsterCount": 520,
           "teleportSafeLanding": {
             "x": 210,
             "y": 23,
@@ -3721,7 +3721,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 195,
+          "eligibleMonsterCount": 390,
           "teleportSafeLanding": {
             "x": 36,
             "y": 221,
@@ -3811,7 +3811,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 158,
+          "eligibleMonsterCount": 316,
           "teleportSafeLanding": {
             "x": 147,
             "y": 360,
@@ -3858,7 +3858,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 73,
-          "eligibleMonsterCount": 194,
+          "eligibleMonsterCount": 388,
           "teleportSafeLanding": {
             "x": 30,
             "y": 266,
@@ -3905,7 +3905,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 102,
+          "eligibleMonsterCount": 204,
           "teleportSafeLanding": {
             "x": 24,
             "y": 227,
@@ -3952,7 +3952,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 62,
-          "eligibleMonsterCount": 179,
+          "eligibleMonsterCount": 358,
           "teleportSafeLanding": {
             "x": 28,
             "y": 246,
@@ -4244,7 +4244,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 60,
-          "eligibleMonsterCount": 133,
+          "eligibleMonsterCount": 266,
           "teleportSafeLanding": {
             "x": 191,
             "y": 261,
@@ -4291,7 +4291,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 141,
-          "eligibleMonsterCount": 146,
+          "eligibleMonsterCount": 292,
           "teleportSafeLanding": {
             "x": 99,
             "y": 317,
@@ -4522,7 +4522,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 14,
-          "eligibleMonsterCount": 289,
+          "eligibleMonsterCount": 578,
           "teleportSafeLanding": {
             "x": 40,
             "y": 226,
@@ -4612,7 +4612,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 205,
+          "eligibleMonsterCount": 410,
           "teleportSafeLanding": {
             "x": 158,
             "y": 347,
@@ -4659,7 +4659,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 180,
+          "eligibleMonsterCount": 360,
           "teleportSafeLanding": {
             "x": 25,
             "y": 275,
@@ -4706,7 +4706,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 138,
+          "eligibleMonsterCount": 276,
           "teleportSafeLanding": {
             "x": 36,
             "y": 132,
@@ -4843,7 +4843,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 119,
+          "eligibleMonsterCount": 238,
           "teleportSafeLanding": {
             "x": 190,
             "y": 254,
@@ -4903,7 +4903,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 85,
-          "eligibleMonsterCount": 156,
+          "eligibleMonsterCount": 312,
           "teleportSafeLanding": {
             "x": 232,
             "y": 144,
@@ -4922,7 +4922,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 66,
-          "eligibleMonsterCount": 73,
+          "eligibleMonsterCount": 107,
           "teleportSafeLanding": {
             "x": 33,
             "y": 40,
@@ -4941,7 +4941,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 188,
+          "eligibleMonsterCount": 376,
           "teleportSafeLanding": {
             "x": 120,
             "y": 12,
@@ -5078,7 +5078,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 102,
+          "eligibleMonsterCount": 204,
           "teleportSafeLanding": {
             "x": 184,
             "y": 25,
@@ -5125,7 +5125,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 101,
-          "eligibleMonsterCount": 204,
+          "eligibleMonsterCount": 408,
           "teleportSafeLanding": {
             "x": 36,
             "y": 263,
@@ -5172,7 +5172,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 62,
-          "eligibleMonsterCount": 248,
+          "eligibleMonsterCount": 496,
           "teleportSafeLanding": {
             "x": 44,
             "y": 21,
@@ -5232,7 +5232,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 146,
-          "eligibleMonsterCount": 35,
+          "eligibleMonsterCount": 61,
           "teleportSafeLanding": {
             "x": 60,
             "y": 13,
@@ -5251,7 +5251,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 146,
-          "eligibleMonsterCount": 40,
+          "eligibleMonsterCount": 52,
           "teleportSafeLanding": {
             "x": 50,
             "y": 11,
@@ -5270,7 +5270,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 147,
-          "eligibleMonsterCount": 28,
+          "eligibleMonsterCount": 43,
           "teleportSafeLanding": {
             "x": 47,
             "y": 13,
@@ -5360,7 +5360,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 105,
+          "eligibleMonsterCount": 210,
           "teleportSafeLanding": {
             "x": 171,
             "y": 158,
@@ -5379,7 +5379,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 71,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 146,
           "teleportSafeLanding": {
             "x": 43,
             "y": 24,
@@ -5398,7 +5398,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 196,
+          "eligibleMonsterCount": 303,
           "teleportSafeLanding": {
             "x": 18,
             "y": 267,
@@ -5417,7 +5417,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 79,
+          "eligibleMonsterCount": 158,
           "teleportSafeLanding": {
             "x": 84,
             "y": 36,
@@ -5436,7 +5436,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 74,
-          "eligibleMonsterCount": 216,
+          "eligibleMonsterCount": 432,
           "teleportSafeLanding": {
             "x": 125,
             "y": 22,
@@ -5455,7 +5455,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 133,
+          "eligibleMonsterCount": 266,
           "teleportSafeLanding": {
             "x": 27,
             "y": 27,
@@ -5474,7 +5474,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 130,
+          "eligibleMonsterCount": 260,
           "teleportSafeLanding": {
             "x": 7,
             "y": 34,
@@ -5493,7 +5493,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 102,
+          "eligibleMonsterCount": 203,
           "teleportSafeLanding": {
             "x": 64,
             "y": 76,
@@ -5553,7 +5553,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 85,
-          "eligibleMonsterCount": 142,
+          "eligibleMonsterCount": 254,
           "teleportSafeLanding": {
             "x": 22,
             "y": 14,
@@ -5572,7 +5572,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 91,
-          "eligibleMonsterCount": 150,
+          "eligibleMonsterCount": 255,
           "teleportSafeLanding": {
             "x": 291,
             "y": 292,
@@ -5634,7 +5634,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 109,
-          "eligibleMonsterCount": 141,
+          "eligibleMonsterCount": 282,
           "teleportSafeLanding": {
             "x": 99,
             "y": 308,
@@ -5694,7 +5694,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 285,
+          "eligibleMonsterCount": 570,
           "teleportSafeLanding": {
             "x": 18,
             "y": 150,
@@ -5713,7 +5713,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 121,
-          "eligibleMonsterCount": 321,
+          "eligibleMonsterCount": 454,
           "teleportSafeLanding": {
             "x": 17,
             "y": 150,
@@ -5818,7 +5818,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 101,
-          "eligibleMonsterCount": 217,
+          "eligibleMonsterCount": 434,
           "teleportSafeLanding": {
             "x": 168,
             "y": 235,
@@ -5865,7 +5865,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 101,
-          "eligibleMonsterCount": 165,
+          "eligibleMonsterCount": 330,
           "teleportSafeLanding": {
             "x": 49,
             "y": 249,
@@ -5955,7 +5955,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 21,
-          "eligibleMonsterCount": 236,
+          "eligibleMonsterCount": 472,
           "teleportSafeLanding": {
             "x": 284,
             "y": 21,
@@ -6002,7 +6002,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 231,
+          "eligibleMonsterCount": 462,
           "teleportSafeLanding": {
             "x": 31,
             "y": 258,
@@ -6049,7 +6049,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 214,
+          "eligibleMonsterCount": 428,
           "teleportSafeLanding": {
             "x": 24,
             "y": 258,
@@ -6096,7 +6096,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 248,
+          "eligibleMonsterCount": 496,
           "teleportSafeLanding": {
             "x": 125,
             "y": 208,
@@ -6143,7 +6143,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 254,
+          "eligibleMonsterCount": 508,
           "teleportSafeLanding": {
             "x": 19,
             "y": 171,
@@ -6203,7 +6203,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 22,
-          "eligibleMonsterCount": 115,
+          "eligibleMonsterCount": 230,
           "teleportSafeLanding": {
             "x": 17,
             "y": 283,
@@ -6222,7 +6222,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 39,
-          "eligibleMonsterCount": 158,
+          "eligibleMonsterCount": 316,
           "teleportSafeLanding": {
             "x": 31,
             "y": 23,
@@ -6241,7 +6241,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 39,
-          "eligibleMonsterCount": 130,
+          "eligibleMonsterCount": 260,
           "teleportSafeLanding": {
             "x": 302,
             "y": 262,
@@ -6301,7 +6301,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 110,
-          "eligibleMonsterCount": 38,
+          "eligibleMonsterCount": 76,
           "teleportSafeLanding": {
             "x": 21,
             "y": 229,
@@ -6320,7 +6320,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 98,
-          "eligibleMonsterCount": 85,
+          "eligibleMonsterCount": 155,
           "teleportSafeLanding": {
             "x": 78,
             "y": 203,
@@ -6587,8 +6587,8 @@
         "y2": 543
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -6597,13 +6597,17 @@
           "floorDisplayName": "史波浪壯麗原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 113,
+          "eligibleMonsterCount": 430,
+          "teleportSafeLanding": {
+            "x": 289,
+            "y": 30,
+            "source": "rathena-warp:spl_fild02:spl_fild02-9"
+          },
+          "paidCostZenyFromBaseLevel67": 1130,
           "mapDetail": "/ro/data/map-info/spl_fild01.json"
         }
       ]
@@ -6644,7 +6648,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 109,
-          "eligibleMonsterCount": 148,
+          "eligibleMonsterCount": 296,
           "teleportSafeLanding": {
             "x": 316,
             "y": 50,
@@ -6704,7 +6708,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 121,
+          "eligibleMonsterCount": 157,
           "teleportSafeLanding": {
             "x": 17,
             "y": 111,
@@ -6723,7 +6727,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 29,
-          "eligibleMonsterCount": 40,
+          "eligibleMonsterCount": 80,
           "teleportSafeLanding": {
             "x": 93,
             "y": 20,
@@ -6742,7 +6746,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 18,
-          "eligibleMonsterCount": 189,
+          "eligibleMonsterCount": 243,
           "teleportSafeLanding": {
             "x": 182,
             "y": 88,
@@ -6789,7 +6793,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 12,
+          "eligibleMonsterCount": 24,
           "teleportSafeLanding": {
             "x": 54,
             "y": 108,
@@ -6836,7 +6840,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 230,
+          "eligibleMonsterCount": 460,
           "teleportSafeLanding": {
             "x": 27,
             "y": 304,
@@ -6883,7 +6887,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 20,
-          "eligibleMonsterCount": 203,
+          "eligibleMonsterCount": 406,
           "teleportSafeLanding": {
             "x": 18,
             "y": 201,
@@ -6930,7 +6934,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 3,
-          "eligibleMonsterCount": 200,
+          "eligibleMonsterCount": 400,
           "teleportSafeLanding": {
             "x": 19,
             "y": 309,
@@ -6977,7 +6981,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 23,
-          "eligibleMonsterCount": 200,
+          "eligibleMonsterCount": 400,
           "teleportSafeLanding": {
             "x": 21,
             "y": 331,
@@ -7024,7 +7028,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 229,
+          "eligibleMonsterCount": 458,
           "teleportSafeLanding": {
             "x": 19,
             "y": 377,
@@ -7071,7 +7075,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 241,
+          "eligibleMonsterCount": 482,
           "teleportSafeLanding": {
             "x": 32,
             "y": 346,
@@ -7118,7 +7122,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 276,
+          "eligibleMonsterCount": 552,
           "teleportSafeLanding": {
             "x": 18,
             "y": 258,
@@ -7165,7 +7169,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 260,
+          "eligibleMonsterCount": 520,
           "teleportSafeLanding": {
             "x": 23,
             "y": 220,
@@ -7346,7 +7350,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 146,
+          "eligibleMonsterCount": 292,
           "teleportSafeLanding": {
             "x": 199,
             "y": 29,
@@ -7365,7 +7369,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 152,
+          "eligibleMonsterCount": 224,
           "teleportSafeLanding": {
             "x": 104,
             "y": 25,
@@ -7384,7 +7388,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 175,
+          "eligibleMonsterCount": 350,
           "teleportSafeLanding": {
             "x": 16,
             "y": 295,
@@ -7403,7 +7407,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 173,
+          "eligibleMonsterCount": 345,
           "teleportSafeLanding": {
             "x": 15,
             "y": 149,
@@ -7422,7 +7426,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 104,
-          "eligibleMonsterCount": 96,
+          "eligibleMonsterCount": 192,
           "teleportSafeLanding": {
             "x": 133,
             "y": 271,
@@ -7441,7 +7445,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 69,
+          "eligibleMonsterCount": 138,
           "teleportSafeLanding": {
             "x": 224,
             "y": 274,
@@ -7460,7 +7464,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 70,
-          "eligibleMonsterCount": 66,
+          "eligibleMonsterCount": 132,
           "teleportSafeLanding": {
             "x": 77,
             "y": 68,
@@ -7479,7 +7483,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 66,
-          "eligibleMonsterCount": 199,
+          "eligibleMonsterCount": 398,
           "teleportSafeLanding": {
             "x": 7,
             "y": 148,
@@ -7498,7 +7502,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 82,
-          "eligibleMonsterCount": 198,
+          "eligibleMonsterCount": 396,
           "teleportSafeLanding": {
             "x": 15,
             "y": 140,
@@ -7517,7 +7521,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 63,
-          "eligibleMonsterCount": 94,
+          "eligibleMonsterCount": 188,
           "teleportSafeLanding": {
             "x": 14,
             "y": 70,
@@ -7536,7 +7540,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 63,
-          "eligibleMonsterCount": 106,
+          "eligibleMonsterCount": 205,
           "teleportSafeLanding": {
             "x": 61,
             "y": 183,
@@ -7555,7 +7559,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 131,
+          "eligibleMonsterCount": 262,
           "teleportSafeLanding": {
             "x": 19,
             "y": 24,
@@ -7574,7 +7578,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 82,
-          "eligibleMonsterCount": 113,
+          "eligibleMonsterCount": 226,
           "teleportSafeLanding": {
             "x": 29,
             "y": 270,
@@ -7593,7 +7597,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 155,
+          "eligibleMonsterCount": 310,
           "teleportSafeLanding": {
             "x": 64,
             "y": 13,
@@ -7612,7 +7616,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 163,
+          "eligibleMonsterCount": 326,
           "teleportSafeLanding": {
             "x": 68,
             "y": 277,
@@ -7631,7 +7635,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 157,
+          "eligibleMonsterCount": 314,
           "teleportSafeLanding": {
             "x": 12,
             "y": 7,
@@ -7678,7 +7682,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 145,
+          "eligibleMonsterCount": 283,
           "teleportSafeLanding": {
             "x": 33,
             "y": 230,
@@ -7768,7 +7772,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 59,
-          "eligibleMonsterCount": 237,
+          "eligibleMonsterCount": 474,
           "teleportSafeLanding": {
             "x": 200,
             "y": 352,
@@ -7815,7 +7819,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 194,
+          "eligibleMonsterCount": 388,
           "teleportSafeLanding": {
             "x": 21,
             "y": 191,
@@ -7909,7 +7913,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 228,
+          "eligibleMonsterCount": 456,
           "teleportSafeLanding": {
             "x": 46,
             "y": 199,
@@ -7956,7 +7960,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 260,
+          "eligibleMonsterCount": 520,
           "teleportSafeLanding": {
             "x": 24,
             "y": 125,
@@ -8003,7 +8007,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 8,
-          "eligibleMonsterCount": 227,
+          "eligibleMonsterCount": 454,
           "teleportSafeLanding": {
             "x": 33,
             "y": 248,
@@ -8050,7 +8054,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 280,
+          "eligibleMonsterCount": 560,
           "teleportSafeLanding": {
             "x": 23,
             "y": 292,
@@ -8097,7 +8101,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 21,
-          "eligibleMonsterCount": 268,
+          "eligibleMonsterCount": 535,
           "teleportSafeLanding": {
             "x": 20,
             "y": 242,
@@ -8144,7 +8148,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 204,
+          "eligibleMonsterCount": 408,
           "teleportSafeLanding": {
             "x": 23,
             "y": 249,
@@ -8306,8 +8310,8 @@
         "y2": 633
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -8316,13 +8320,17 @@
           "floorDisplayName": "史波浪壯麗原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 99,
+          "eligibleMonsterCount": 364,
+          "teleportSafeLanding": {
+            "x": 8,
+            "y": 241,
+            "source": "rathena-warp:splendide:spl_fild02-8"
+          },
+          "paidCostZenyFromBaseLevel67": 990,
           "mapDetail": "/ro/data/map-info/spl_fild02.json"
         }
       ]
@@ -8392,8 +8400,8 @@
         "y2": 633
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -8402,13 +8410,17 @@
           "floorDisplayName": "魔怒克原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 114,
+          "eligibleMonsterCount": 412,
+          "teleportSafeLanding": {
+            "x": 103,
+            "y": 58,
+            "source": "rathena-warp:man_fild03:man_fild03-1"
+          },
+          "paidCostZenyFromBaseLevel67": 1140,
           "mapDetail": "/ro/data/map-info/man_fild01.json"
         }
       ]
@@ -8435,8 +8447,8 @@
         "y2": 633
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -8445,13 +8457,17 @@
           "floorDisplayName": "魔怒克原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 125,
+          "eligibleMonsterCount": 328,
+          "teleportSafeLanding": {
+            "x": 34,
+            "y": 261,
+            "source": "rathena-warp:man_fild01:man_fild01-4"
+          },
+          "paidCostZenyFromBaseLevel67": 1250,
           "mapDetail": "/ro/data/map-info/man_fild02.json"
         }
       ]
@@ -8578,7 +8594,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 85,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 150,
           "teleportSafeLanding": {
             "x": 302,
             "y": 30,
@@ -8638,7 +8654,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 26,
-          "eligibleMonsterCount": 70,
+          "eligibleMonsterCount": 91,
           "teleportSafeLanding": {
             "x": 104,
             "y": 99,
@@ -8657,7 +8673,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 17,
-          "eligibleMonsterCount": 155,
+          "eligibleMonsterCount": 278,
           "teleportSafeLanding": {
             "x": 115,
             "y": 236,
@@ -8676,7 +8692,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 135,
+          "eligibleMonsterCount": 175,
           "teleportSafeLanding": {
             "x": 106,
             "y": 132,
@@ -8723,7 +8739,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 95,
-          "eligibleMonsterCount": 230,
+          "eligibleMonsterCount": 460,
           "teleportSafeLanding": {
             "x": 147,
             "y": 366,
@@ -8813,7 +8829,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 122,
+          "eligibleMonsterCount": 244,
           "teleportSafeLanding": {
             "x": 27,
             "y": 56,
@@ -8860,7 +8876,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 140,
+          "eligibleMonsterCount": 280,
           "teleportSafeLanding": {
             "x": 19,
             "y": 102,
@@ -8907,7 +8923,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 139,
+          "eligibleMonsterCount": 278,
           "teleportSafeLanding": {
             "x": 20,
             "y": 114,
@@ -8954,7 +8970,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 11,
-          "eligibleMonsterCount": 283,
+          "eligibleMonsterCount": 566,
           "teleportSafeLanding": {
             "x": 17,
             "y": 59,
@@ -9048,7 +9064,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 213,
+          "eligibleMonsterCount": 426,
           "teleportSafeLanding": {
             "x": 27,
             "y": 193,
@@ -9210,8 +9226,8 @@
         "y2": 724
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -9220,13 +9236,17 @@
           "floorDisplayName": "史波浪壯麗原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 109,
+          "eligibleMonsterCount": 335,
+          "teleportSafeLanding": {
+            "x": 99,
+            "y": 370,
+            "source": "rathena-warp:spl_fild02:spl_fild03-2"
+          },
+          "paidCostZenyFromBaseLevel67": 1090,
           "mapDetail": "/ro/data/map-info/spl_fild03.json"
         }
       ]
@@ -9267,7 +9287,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 135,
+          "eligibleMonsterCount": 270,
           "teleportSafeLanding": {
             "x": 28,
             "y": 79,
@@ -9300,8 +9320,8 @@
         "y2": 724
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 1,
       "floors": [
         {
@@ -9310,13 +9330,17 @@
           "floorDisplayName": "魔怒克原野",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 123,
+          "eligibleMonsterCount": 197,
+          "teleportSafeLanding": {
+            "x": 84,
+            "y": 366,
+            "source": "rathena-warp:man_fild01:man_fild01-3"
+          },
+          "paidCostZenyFromBaseLevel67": 1230,
           "mapDetail": "/ro/data/map-info/man_fild03.json"
         }
       ]
@@ -9431,7 +9455,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 209,
+          "eligibleMonsterCount": 418,
           "teleportSafeLanding": {
             "x": 39,
             "y": 46,
@@ -9450,7 +9474,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 180,
+          "eligibleMonsterCount": 271,
           "teleportSafeLanding": {
             "x": 41,
             "y": 37,
@@ -9469,7 +9493,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 181,
+          "eligibleMonsterCount": 362,
           "teleportSafeLanding": {
             "x": 236,
             "y": 204,
@@ -9488,7 +9512,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 178,
+          "eligibleMonsterCount": 245,
           "teleportSafeLanding": {
             "x": 32,
             "y": 63,
@@ -9507,7 +9531,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 162,
+          "eligibleMonsterCount": 324,
           "teleportSafeLanding": {
             "x": 26,
             "y": 27,
@@ -9526,7 +9550,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 110,
-          "eligibleMonsterCount": 140,
+          "eligibleMonsterCount": 235,
           "teleportSafeLanding": {
             "x": 141,
             "y": 187,
@@ -9573,7 +9597,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 261,
+          "eligibleMonsterCount": 522,
           "teleportSafeLanding": {
             "x": 65,
             "y": 335,
@@ -9620,7 +9644,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 257,
+          "eligibleMonsterCount": 514,
           "teleportSafeLanding": {
             "x": 21,
             "y": 52,
@@ -9667,7 +9691,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 244,
+          "eligibleMonsterCount": 488,
           "teleportSafeLanding": {
             "x": 17,
             "y": 78,
@@ -9714,7 +9738,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 14,
-          "eligibleMonsterCount": 271,
+          "eligibleMonsterCount": 542,
           "teleportSafeLanding": {
             "x": 17,
             "y": 64,
@@ -9761,7 +9785,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 271,
+          "eligibleMonsterCount": 542,
           "teleportSafeLanding": {
             "x": 20,
             "y": 186,
@@ -9917,7 +9941,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 105,
-          "eligibleMonsterCount": 146,
+          "eligibleMonsterCount": 291,
           "teleportSafeLanding": {
             "x": 40,
             "y": 103,
@@ -9936,7 +9960,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 105,
-          "eligibleMonsterCount": 141,
+          "eligibleMonsterCount": 262,
           "teleportSafeLanding": {
             "x": 20,
             "y": 175,
@@ -9955,7 +9979,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 105,
-          "eligibleMonsterCount": 157,
+          "eligibleMonsterCount": 314,
           "teleportSafeLanding": {
             "x": 58,
             "y": 29,
@@ -9974,7 +9998,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 105,
-          "eligibleMonsterCount": 111,
+          "eligibleMonsterCount": 144,
           "teleportSafeLanding": {
             "x": 33,
             "y": 270,
@@ -10077,7 +10101,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 113,
+          "eligibleMonsterCount": 225,
           "teleportSafeLanding": {
             "x": 20,
             "y": 153,
@@ -10096,7 +10120,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 133,
+          "eligibleMonsterCount": 266,
           "teleportSafeLanding": {
             "x": 315,
             "y": 66,
@@ -10115,7 +10139,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 101,
-          "eligibleMonsterCount": 82,
+          "eligibleMonsterCount": 164,
           "teleportSafeLanding": {
             "x": 23,
             "y": 312,
@@ -10162,7 +10186,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 75,
-          "eligibleMonsterCount": 191,
+          "eligibleMonsterCount": 382,
           "teleportSafeLanding": {
             "x": 50,
             "y": 65,
@@ -10209,7 +10233,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 66,
-          "eligibleMonsterCount": 115,
+          "eligibleMonsterCount": 230,
           "teleportSafeLanding": {
             "x": 38,
             "y": 203,
@@ -10410,7 +10434,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 17,
-          "eligibleMonsterCount": 105,
+          "eligibleMonsterCount": 136,
           "teleportSafeLanding": {
             "x": 21,
             "y": 183,
@@ -10429,7 +10453,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 106,
+          "eligibleMonsterCount": 212,
           "teleportSafeLanding": {
             "x": 19,
             "y": 33,
@@ -10448,7 +10472,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 180,
+          "eligibleMonsterCount": 234,
           "teleportSafeLanding": {
             "x": 19,
             "y": 63,
@@ -10467,7 +10491,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 13,
-          "eligibleMonsterCount": 113,
+          "eligibleMonsterCount": 226,
           "teleportSafeLanding": {
             "x": 124,
             "y": 62,
@@ -10486,7 +10510,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 50,
-          "eligibleMonsterCount": 132,
+          "eligibleMonsterCount": 240,
           "teleportSafeLanding": {
             "x": 34,
             "y": 202,
@@ -10576,7 +10600,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 61,
-          "eligibleMonsterCount": 100,
+          "eligibleMonsterCount": 178,
           "teleportSafeLanding": {
             "x": 160,
             "y": 184,
@@ -10623,7 +10647,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 44,
-          "eligibleMonsterCount": 233,
+          "eligibleMonsterCount": 466,
           "teleportSafeLanding": {
             "x": 114,
             "y": 360,
@@ -10670,7 +10694,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 44,
-          "eligibleMonsterCount": 231,
+          "eligibleMonsterCount": 462,
           "teleportSafeLanding": {
             "x": 20,
             "y": 281,
@@ -10717,7 +10741,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 223,
+          "eligibleMonsterCount": 446,
           "teleportSafeLanding": {
             "x": 23,
             "y": 122,
@@ -10764,7 +10788,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 53,
-          "eligibleMonsterCount": 303,
+          "eligibleMonsterCount": 606,
           "teleportSafeLanding": {
             "x": 17,
             "y": 133,
@@ -10811,7 +10835,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 7,
-          "eligibleMonsterCount": 326,
+          "eligibleMonsterCount": 652,
           "teleportSafeLanding": {
             "x": 25,
             "y": 242,
@@ -10858,7 +10882,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 210,
+          "eligibleMonsterCount": 418,
           "teleportSafeLanding": {
             "x": 20,
             "y": 165,
@@ -10959,7 +10983,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 24,
-          "eligibleMonsterCount": 120,
+          "eligibleMonsterCount": 156,
           "teleportSafeLanding": {
             "x": 32,
             "y": 170,
@@ -10978,7 +11002,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 145,
+          "eligibleMonsterCount": 188,
           "teleportSafeLanding": {
             "x": 21,
             "y": 185,
@@ -11068,7 +11092,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 190,
+          "eligibleMonsterCount": 380,
           "teleportSafeLanding": {
             "x": 248,
             "y": 36,
@@ -11115,7 +11139,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 48,
-          "eligibleMonsterCount": 83,
+          "eligibleMonsterCount": 166,
           "teleportSafeLanding": {
             "x": 182,
             "y": 16,
@@ -11175,7 +11199,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 61,
-          "eligibleMonsterCount": 263,
+          "eligibleMonsterCount": 526,
           "teleportSafeLanding": {
             "x": 51,
             "y": 12,
@@ -11194,7 +11218,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 121,
-          "eligibleMonsterCount": 301,
+          "eligibleMonsterCount": 391,
           "teleportSafeLanding": {
             "x": 149,
             "y": 11,
@@ -11213,7 +11237,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 121,
-          "eligibleMonsterCount": 55,
+          "eligibleMonsterCount": 110,
           "teleportSafeLanding": {
             "x": 119,
             "y": 8,
@@ -11389,7 +11413,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 118,
-          "eligibleMonsterCount": 165,
+          "eligibleMonsterCount": 330,
           "teleportSafeLanding": {
             "x": 70,
             "y": 373,
@@ -11436,7 +11460,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 29,
-          "eligibleMonsterCount": 120,
+          "eligibleMonsterCount": 240,
           "teleportSafeLanding": {
             "x": 37,
             "y": 241,
@@ -11530,7 +11554,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 17,
-          "eligibleMonsterCount": 210,
+          "eligibleMonsterCount": 420,
           "teleportSafeLanding": {
             "x": 20,
             "y": 74,
@@ -11577,7 +11601,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 32,
-          "eligibleMonsterCount": 244,
+          "eligibleMonsterCount": 488,
           "teleportSafeLanding": {
             "x": 19,
             "y": 91,
@@ -11637,7 +11661,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 125,
-          "eligibleMonsterCount": 125,
+          "eligibleMonsterCount": 233,
           "teleportSafeLanding": {
             "x": 286,
             "y": 102,
@@ -11656,7 +11680,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 127,
-          "eligibleMonsterCount": 125,
+          "eligibleMonsterCount": 162,
           "teleportSafeLanding": {
             "x": 101,
             "y": 142,
@@ -11675,7 +11699,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 125,
-          "eligibleMonsterCount": 40,
+          "eligibleMonsterCount": 80,
           "teleportSafeLanding": {
             "x": 101,
             "y": 142,
@@ -11753,7 +11777,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 24,
-          "eligibleMonsterCount": 100,
+          "eligibleMonsterCount": 200,
           "teleportSafeLanding": {
             "x": 10,
             "y": 192,
@@ -11772,7 +11796,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 30,
-          "eligibleMonsterCount": 138,
+          "eligibleMonsterCount": 276,
           "teleportSafeLanding": {
             "x": 10,
             "y": 192,
@@ -11791,7 +11815,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 208,
           "teleportSafeLanding": {
             "x": 12,
             "y": 18,
@@ -11810,7 +11834,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 138,
+          "eligibleMonsterCount": 276,
           "teleportSafeLanding": {
             "x": 12,
             "y": 18,
@@ -11829,7 +11853,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 52,
-          "eligibleMonsterCount": 156,
+          "eligibleMonsterCount": 312,
           "teleportSafeLanding": {
             "x": 94,
             "y": 96,
@@ -11848,7 +11872,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 52,
-          "eligibleMonsterCount": 116,
+          "eligibleMonsterCount": 232,
           "teleportSafeLanding": {
             "x": 192,
             "y": 10,
@@ -11895,7 +11919,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 7,
-          "eligibleMonsterCount": 222,
+          "eligibleMonsterCount": 444,
           "teleportSafeLanding": {
             "x": 71,
             "y": 21,
@@ -11942,7 +11966,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 65,
-          "eligibleMonsterCount": 116,
+          "eligibleMonsterCount": 232,
           "teleportSafeLanding": {
             "x": 233,
             "y": 353,
@@ -12051,7 +12075,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 20,
-          "eligibleMonsterCount": 225,
+          "eligibleMonsterCount": 450,
           "teleportSafeLanding": {
             "x": 192,
             "y": 247,
@@ -12070,7 +12094,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 18,
-          "eligibleMonsterCount": 195,
+          "eligibleMonsterCount": 253,
           "teleportSafeLanding": {
             "x": 19,
             "y": 19,
@@ -12089,7 +12113,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 20,
-          "eligibleMonsterCount": 210,
+          "eligibleMonsterCount": 273,
           "teleportSafeLanding": {
             "x": 19,
             "y": 180,
@@ -12108,7 +12132,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 20,
-          "eligibleMonsterCount": 145,
+          "eligibleMonsterCount": 188,
           "teleportSafeLanding": {
             "x": 100,
             "y": 92,
@@ -12155,7 +12179,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 64,
-          "eligibleMonsterCount": 185,
+          "eligibleMonsterCount": 370,
           "teleportSafeLanding": {
             "x": 35,
             "y": 276,
@@ -12202,7 +12226,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 48,
-          "eligibleMonsterCount": 118,
+          "eligibleMonsterCount": 236,
           "teleportSafeLanding": {
             "x": 25,
             "y": 272,
@@ -12249,7 +12273,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 64,
-          "eligibleMonsterCount": 191,
+          "eligibleMonsterCount": 382,
           "teleportSafeLanding": {
             "x": 23,
             "y": 334,
@@ -12303,7 +12327,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 105,
+          "eligibleMonsterCount": 210,
           "teleportSafeLanding": {
             "x": 165,
             "y": 266,
@@ -12322,7 +12346,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 82,
-          "eligibleMonsterCount": 89,
+          "eligibleMonsterCount": 178,
           "teleportSafeLanding": {
             "x": 165,
             "y": 38,
@@ -12369,7 +12393,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 2,
-          "eligibleMonsterCount": 313,
+          "eligibleMonsterCount": 626,
           "teleportSafeLanding": {
             "x": 198,
             "y": 25,
@@ -12509,7 +12533,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 176,
+          "eligibleMonsterCount": 352,
           "teleportSafeLanding": {
             "x": 24,
             "y": 279,
@@ -12528,7 +12552,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 46,
-          "eligibleMonsterCount": 162,
+          "eligibleMonsterCount": 324,
           "teleportSafeLanding": {
             "x": 23,
             "y": 26,
@@ -12600,7 +12624,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 171,
+          "eligibleMonsterCount": 342,
           "teleportSafeLanding": {
             "x": 80,
             "y": 189,
@@ -12619,7 +12643,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 47,
-          "eligibleMonsterCount": 216,
+          "eligibleMonsterCount": 432,
           "teleportSafeLanding": {
             "x": 149,
             "y": 81,
@@ -12638,7 +12662,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 112,
+          "eligibleMonsterCount": 224,
           "teleportSafeLanding": {
             "x": 12,
             "y": 71,
@@ -12657,7 +12681,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 136,
+          "eligibleMonsterCount": 272,
           "teleportSafeLanding": {
             "x": 10,
             "y": 222,
@@ -12676,7 +12700,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 56,
-          "eligibleMonsterCount": 130,
+          "eligibleMonsterCount": 260,
           "teleportSafeLanding": {
             "x": 100,
             "y": 99,
@@ -12723,7 +12747,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 257,
+          "eligibleMonsterCount": 514,
           "teleportSafeLanding": {
             "x": 17,
             "y": 152,
@@ -12770,7 +12794,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 21,
-          "eligibleMonsterCount": 266,
+          "eligibleMonsterCount": 532,
           "teleportSafeLanding": {
             "x": 23,
             "y": 207,
@@ -12817,7 +12841,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 257,
+          "eligibleMonsterCount": 514,
           "teleportSafeLanding": {
             "x": 19,
             "y": 290,
@@ -12864,7 +12888,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 45,
-          "eligibleMonsterCount": 200,
+          "eligibleMonsterCount": 400,
           "teleportSafeLanding": {
             "x": 146,
             "y": 365,
@@ -12911,7 +12935,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 45,
-          "eligibleMonsterCount": 210,
+          "eligibleMonsterCount": 420,
           "teleportSafeLanding": {
             "x": 20,
             "y": 37,
@@ -12958,7 +12982,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 100,
-          "eligibleMonsterCount": 174,
+          "eligibleMonsterCount": 348,
           "teleportSafeLanding": {
             "x": 40,
             "y": 272,
@@ -13095,7 +13119,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 269,
+          "eligibleMonsterCount": 538,
           "teleportSafeLanding": {
             "x": 30,
             "y": 317,
@@ -13142,7 +13166,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 57,
-          "eligibleMonsterCount": 258,
+          "eligibleMonsterCount": 515,
           "teleportSafeLanding": {
             "x": 27,
             "y": 68,
@@ -13189,7 +13213,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 81,
-          "eligibleMonsterCount": 100,
+          "eligibleMonsterCount": 158,
           "teleportSafeLanding": {
             "x": 289,
             "y": 160,
@@ -13329,7 +13353,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 137,
+          "eligibleMonsterCount": 178,
           "teleportSafeLanding": {
             "x": 69,
             "y": 24,
@@ -13348,7 +13372,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 90,
+          "eligibleMonsterCount": 116,
           "teleportSafeLanding": {
             "x": 102,
             "y": 27,
@@ -13395,7 +13419,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 17,
-          "eligibleMonsterCount": 202,
+          "eligibleMonsterCount": 404,
           "teleportSafeLanding": {
             "x": 83,
             "y": 382,
@@ -13449,7 +13473,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 177,
+          "eligibleMonsterCount": 353,
           "teleportSafeLanding": {
             "x": 132,
             "y": 130,
@@ -13468,7 +13492,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 35,
-          "eligibleMonsterCount": 175,
+          "eligibleMonsterCount": 350,
           "teleportSafeLanding": {
             "x": 131,
             "y": 130,
@@ -13515,7 +13539,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 1,
-          "eligibleMonsterCount": 200,
+          "eligibleMonsterCount": 400,
           "teleportSafeLanding": {
             "x": 20,
             "y": 110,
@@ -13605,7 +13629,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 270,
+          "eligibleMonsterCount": 540,
           "teleportSafeLanding": {
             "x": 222,
             "y": 372,
@@ -13652,7 +13676,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 246,
+          "eligibleMonsterCount": 492,
           "teleportSafeLanding": {
             "x": 25,
             "y": 275,
@@ -13699,7 +13723,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 55,
-          "eligibleMonsterCount": 220,
+          "eligibleMonsterCount": 440,
           "teleportSafeLanding": {
             "x": 26,
             "y": 288,
@@ -13746,7 +13770,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 28,
-          "eligibleMonsterCount": 225,
+          "eligibleMonsterCount": 450,
           "teleportSafeLanding": {
             "x": 25,
             "y": 102,
@@ -13793,7 +13817,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 2,
-          "eligibleMonsterCount": 253,
+          "eligibleMonsterCount": 506,
           "teleportSafeLanding": {
             "x": 26,
             "y": 305,
@@ -13840,7 +13864,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 12,
-          "eligibleMonsterCount": 315,
+          "eligibleMonsterCount": 630,
           "teleportSafeLanding": {
             "x": 29,
             "y": 161,
@@ -13887,7 +13911,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 105,
-          "eligibleMonsterCount": 110,
+          "eligibleMonsterCount": 152,
           "teleportSafeLanding": {
             "x": 33,
             "y": 110,
@@ -13934,7 +13958,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 60,
-          "eligibleMonsterCount": 103,
+          "eligibleMonsterCount": 174,
           "teleportSafeLanding": {
             "x": 266,
             "y": 67,
@@ -14157,7 +14181,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 17,
-          "eligibleMonsterCount": 200,
+          "eligibleMonsterCount": 400,
           "teleportSafeLanding": {
             "x": 305,
             "y": 372,
@@ -14204,7 +14228,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 57,
-          "eligibleMonsterCount": 170,
+          "eligibleMonsterCount": 340,
           "teleportSafeLanding": {
             "x": 19,
             "y": 179,
@@ -14251,7 +14275,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 113,
+          "eligibleMonsterCount": 212,
           "teleportSafeLanding": {
             "x": 154,
             "y": 25,
@@ -14298,7 +14322,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 34,
-          "eligibleMonsterCount": 111,
+          "eligibleMonsterCount": 192,
           "teleportSafeLanding": {
             "x": 23,
             "y": 260,
@@ -14345,7 +14369,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 43,
-          "eligibleMonsterCount": 218,
+          "eligibleMonsterCount": 436,
           "teleportSafeLanding": {
             "x": 147,
             "y": 370,
@@ -14392,7 +14416,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 28,
-          "eligibleMonsterCount": 213,
+          "eligibleMonsterCount": 426,
           "teleportSafeLanding": {
             "x": 18,
             "y": 170,
@@ -14439,7 +14463,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 12,
-          "eligibleMonsterCount": 228,
+          "eligibleMonsterCount": 456,
           "teleportSafeLanding": {
             "x": 55,
             "y": 170,
@@ -14486,7 +14510,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 57,
-          "eligibleMonsterCount": 222,
+          "eligibleMonsterCount": 444,
           "teleportSafeLanding": {
             "x": 33,
             "y": 300,
@@ -14533,7 +14557,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 37,
-          "eligibleMonsterCount": 75,
+          "eligibleMonsterCount": 150,
           "teleportSafeLanding": {
             "x": 80,
             "y": 248,
@@ -14580,7 +14604,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 40,
-          "eligibleMonsterCount": 85,
+          "eligibleMonsterCount": 150,
           "teleportSafeLanding": {
             "x": 154,
             "y": 237,
@@ -14634,7 +14658,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 24,
-          "eligibleMonsterCount": 223,
+          "eligibleMonsterCount": 289,
           "teleportSafeLanding": {
             "x": 35,
             "y": 262,
@@ -14653,7 +14677,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 24,
-          "eligibleMonsterCount": 148,
+          "eligibleMonsterCount": 225,
           "teleportSafeLanding": {
             "x": 34,
             "y": 263,
@@ -14719,7 +14743,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 89,
-          "eligibleMonsterCount": 117,
+          "eligibleMonsterCount": 234,
           "teleportSafeLanding": {
             "x": 148,
             "y": 264,
@@ -14738,7 +14762,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 90,
-          "eligibleMonsterCount": 101,
+          "eligibleMonsterCount": 160,
           "teleportSafeLanding": {
             "x": 132,
             "y": 189,
@@ -14757,7 +14781,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 90,
-          "eligibleMonsterCount": 94,
+          "eligibleMonsterCount": 188,
           "teleportSafeLanding": {
             "x": 100,
             "y": 192,
@@ -14776,7 +14800,7 @@
           "teleportAvailable": true,
           "reason": "SUPPORTED",
           "minFarmLevel": 90,
-          "eligibleMonsterCount": 12,
+          "eligibleMonsterCount": 24,
           "teleportSafeLanding": null,
           "paidCostZenyFromBaseLevel67": 900,
           "mapDetail": "/ro/data/map-info/tur_dun05.json"

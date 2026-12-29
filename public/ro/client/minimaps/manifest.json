@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "RO_ORIGINAL_COLOR_MINIMAP_V1",
-  "generatedAt": "2026-12-06T08:35:04.895Z",
+  "generatedAt": "2026-12-29T14:55:59.354Z",
   "sourceClient": {
     "path": "Ragnarok.exe",
     "version": "2.0.0.1",
@@ -41,8 +41,8 @@
       "missing": 0
     },
     "exploreReachable": {
-      "count": 508,
-      "available": 325,
+      "count": 514,
+      "available": 331,
       "missing": 183
     }
   },
@@ -3750,6 +3750,54 @@
       "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
     },
     {
+      "map": "man_fild01",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/man_fild01.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "d6a2fdee4b7ef70136258b95db2072836680aa4277bebffd1cb7484422b21bc1",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/man_fild01.png?v=3c7dc3036d0e100d",
+      "width": 512,
+      "height": 512,
+      "outputHash": "3c7dc3036d0e100d2bac9b29dec9ead3daa777317f44fd755466d6044783f405",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
+    },
+    {
+      "map": "man_fild02",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/man_fild02.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "8dbcaf207e130abc9645a75589d5f2c63028f8073c72813a46285d2cf9c55d4a",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/man_fild02.png?v=67efab7aa2f58522",
+      "width": 512,
+      "height": 512,
+      "outputHash": "67efab7aa2f58522ea60f85401da3dac81fce6d91797ea71d097792b5a7fd74b",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
+    },
+    {
+      "map": "man_fild03",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/man_fild03.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "68c5de9232dc3be6be2aae0c08a36776b9cb965df386b1ea61bfeb4e57b66db6",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/man_fild03.png?v=892253b9a6bb536d",
+      "width": 512,
+      "height": 512,
+      "outputHash": "892253b9a6bb536d6179da6812068c5ac851566e14e4cddfb18f033228526672",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
+    },
+    {
       "map": "mjo_dun01",
       "releaseClass": "STANDARD_FARM_MAP_RELEASE",
       "sourceAsset": "data/texture/유저인터페이스/map/mjo_dun01.bmp",
@@ -7128,6 +7176,54 @@
       "outputHash": "665e930a4e6d11baf4f0b609dde346486fcc86288ae67538f45893c164b940a4",
       "availability": "AVAILABLE",
       "conversion": "BMP to PNG; exact RGB preserved; magenta key made transparent"
+    },
+    {
+      "map": "spl_fild01",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/spl_fild01.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "c37aae969508b3a5cb36442071f5be9693370054c6bc2daa1fbd2040a2943110",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/spl_fild01.png?v=66c4ff464e90b11c",
+      "width": 512,
+      "height": 512,
+      "outputHash": "66c4ff464e90b11ca01039b74b4b7821f27fa4c326aead669b0bd50090b62b8e",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
+    },
+    {
+      "map": "spl_fild02",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/spl_fild02.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "27298248272eecd2492dc9ffc744d96cb070790399b25035e42101e3f7878e62",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/spl_fild02.png?v=fb17cb7c7e5a9ff6",
+      "width": 512,
+      "height": 512,
+      "outputHash": "fb17cb7c7e5a9ff6ce790bd6490e0aa9b9f861176bb122c524118dc1d7f0267d",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
+    },
+    {
+      "map": "spl_fild03",
+      "releaseClass": "EXPLORE_REACHABLE",
+      "sourceAsset": "data/texture/유저인터페이스/map/spl_fild03.bmp",
+      "sourceArchive": "data.grf",
+      "sourceFormat": "BMP",
+      "sourceVersion": "Ragnarok.exe 2.0.0.1",
+      "sourceHash": "d374055ad795b4daccc266169c2ffbf937b2afd1690c38e3385e0576f283b8ec",
+      "archiveHash": null,
+      "webAsset": "/ro/client/minimaps/spl_fild03.png?v=3b6d49bf6e7211bf",
+      "width": 512,
+      "height": 512,
+      "outputHash": "3b6d49bf6e7211bfd3d46b1f2ca50414a8a9d538fa5af1df4a7024297b0c44d5",
+      "availability": "AVAILABLE",
+      "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent"
     },
     {
       "map": "spl_in02",
