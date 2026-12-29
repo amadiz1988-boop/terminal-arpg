@@ -324,7 +324,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   let gaveUp = false; const retreat = () => { gaveUp = true; if (relief) relief.on = false; void loadBake(mapName); }, settle = () => { if (gaveUp && lit.kind) { lit.retreat(); void oldLight.restore(); actor.air.mood = undefined; bake = null; } }; // settle：舊的光到了（或這張圖本來就沒有），真的換
   const seams = createSeams({ gl, glState, uni, program: (vs, fs) => create.call(WebGL, gl, vs, fs), where: () => { const q = hero()?.position; return q ? [(q[0] + 0.5) / 2, (q[1] + 0.5) / 2] : null; } }), init = Ground.init, oldLight = createGroundLight({ gl, Ground, root: '/ro/client/rbl/', map: () => mapName, alias: filesAlias }); let voids = voidCells(null, 1); // voids：這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
   Ground.init = function (g, _data) {
-    mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, ''); if (lit.on || relief) enter(mapName); water?.enter(mapName); // 編著色器之前就要知道是哪一張
+    mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, ''); if (lit.on || relief) enter(mapName); water?.enter(mapName, _data); // 編著色器之前就要知道是哪一張
     const packed = Boolean(_data?.g8lAtlas), r = init.apply(this, arguments); oldLight.onMap(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     if (bake?.texture) g.deleteTexture(bake.texture);
     lit.leave(); bake = null; scene = null; sceneSet = false; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); touch?.onMap(_data); if (newTex) seams.onMap(_data, packed); relief?.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);

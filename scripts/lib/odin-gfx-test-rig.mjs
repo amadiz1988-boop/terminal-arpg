@@ -108,9 +108,9 @@ export async function runShade(cases) {
       const gl = document.createElement('canvas').getContext('webgl2');
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es\nuniform vec3 uPos; uniform float uTilt; out vec3 vG211Pos; ${need} void main() { vG211Pos = uPos; vG211Need = g211Need(uPos, vec3(0.0, uTilt - 1.0, 0.0)); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }`));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es\nuniform vec3 uPos; uniform float uTilt; out vec3 vG211Pos; out float vG211Edge, vG211Sky; ${need} void main() { vG211Pos = uPos; vG211Edge = 0.0; vG211Sky = 1.0; vG211Need = g211Need(uPos, vec3(0.0, uTilt - 1.0, 0.0)); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }`));
       gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : uMode < 4.5 ? g211Grade(g211Knee(uC)) : g211Grade(g211Knee(uC * s) + g211Sheen), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色、5＝地面整串（貼圖×明暗→壓亮→水窪反光→調色）
-      gl.linkProgram(p); gl.useProgram(p);
+      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); gl.useProgram(p); // 片段多了一個輸入、這裡沒跟著送：連結失敗，什麼都沒畫、每一點都讀回 0
       const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, rgba.length / 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
       return cases.map(c => {
