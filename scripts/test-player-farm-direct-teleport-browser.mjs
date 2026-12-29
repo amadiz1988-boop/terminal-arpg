@@ -16,9 +16,9 @@ const selection = slice('async function selectWorldMap(', '\nasync function ensu
 const waiter = slice('const pushedStateWaiters = new Set();', '\nfunction selectTownWorldMap(');
 const scope = slice('let appCommandController = null,', '\nfunction skillRefusalText(');
 const stop = slice('async function act(', "\n$('#discordLoginButton')");
-const helpers = slice('function farmMapAvailabilityFor(', '\n// Player-facing reason')
+const helpers = slice('function farmMapAvailabilityFor(', '\nfunction renderMapInfo(')
   + slice('function setSelectedWorldMap(', '\nasync function selectWorldMap(')
-  + slice('function worldMapRefusalText(', '\nfunction renderMapInfo(')
+  + slice('function worldMapRefusalText(', '\nfunction renderWorldMapNodes(')
   + slice('function showWorldMapNotice(', '\nasync function openWorldMap(')
   + slice('function syncAutomationControls(', '\nfunction applyGameEntryLeanState(');
 assert.doesNotMatch(waiter, /setInterval|\bsleep\(|readAuthority|\/api\/state/);

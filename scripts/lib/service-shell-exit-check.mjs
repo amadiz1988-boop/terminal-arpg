@@ -178,7 +178,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       await card('gacha'); await opened('gacha'); await draw(); await until(() => draws === 1, 'the draw was sent');
       await cross('gacha'); await atHome('gacha 抽獎送出中 ×');
       await card('gacha'); await opened('gacha');
-      await page.locator('#gacha .svc-board', {hasText: '查詢原指令'}).waitFor();
+      await page.locator('#gacha .svc-board', {hasText: '再確認一次'}).waitFor();
       assert.equal(await page.locator('#gacha .pull:enabled').count(), 0, 'no new draw while the first has no answer');
       assert.equal(draws, 1, 'closing and coming back never sends the draw again');
       await cross('gacha'); await atHome('gacha 有未確認指令時 ×'); release();

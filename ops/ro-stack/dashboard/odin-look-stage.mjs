@@ -71,7 +71,7 @@ export function installLook({ project, world, solo }) {
     // 搖桿帶動鏡頭：和手指拖曳寫同一個角度（angleFinal[1]），平滑由原廠做；導演、空拍機的鏡頭不碰
     if (owned || theirs || held) turn.cancel();
     else {
-      const yaw = turn.frame((tick - this.lastTick) / 1000, this.angle[1], this.angleFinal[1], drag);
+      const yaw = turn.frame((tick - this.lastTick) / 1000, this.angleFinal[1], drag);
       if (yaw !== null) { const lap = yaw > 270 ? -360 : yaw < -270 ? 360 : 0; this.angleFinal[1] = yaw + lap; this.angle[1] += lap; } // 原廠 update 把 angle 收在一圈內、angleFinal 不收：兩個一起退一圈，不倒轉
     }
     update.call(this, tick);
@@ -86,7 +86,7 @@ export function installLook({ project, world, solo }) {
   return {
     on: () => on || (theirs && blend.on()), drawn,
     finger: () => Camera.action.active,
-    heading: () => (owned || theirs || held ? null : Camera.angle[1]), follow: (dir, on) => turn.aim(dir, on), // 鏡頭現在的左右角（不是玩家的＝null）；搖桿走的方向
+    heading: () => (owned || theirs || held ? null : turn.rest(Camera.angleFinal[1])), follow: (deg, on) => turn.aim(deg, on), // 鏡頭會停在的左右角（不是玩家的＝null）；搖桿上拇指的角度
     // 每幀畫之前：by＝這一幀的鏡頭是誰的（'theirs' 導演或空拍機寫｜'held' 導演開著但放手中｜'' 玩家自己的）。導演放手後第一次回來：從現在的畫面接過去
     begin(tick, by) {
       dt = last ? Math.min(0.1, Math.max(0, (tick - last) / 1000)) : 0; last = tick; heads(); owned = by === 'theirs';

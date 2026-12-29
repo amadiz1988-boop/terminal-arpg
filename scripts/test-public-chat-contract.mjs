@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -316,7 +317,7 @@ await check('party_receipt_bound_to_action_and_members_only', () => {
 });
 
 // Extracted current dashboard.mjs route code with doubles.
-const source = (await readFile('ops/ro-stack/dashboard.mjs', 'utf8') + '\n' + await readFile('ops/ro-stack/social-chat.mjs', 'utf8')).replace(/\r\n/g, '\n');
+const source = (dashboardSourceWithReadRoutes() + '\n' + await readFile('ops/ro-stack/social-chat.mjs', 'utf8')).replace(/\r\n/g, '\n');
 const commandTableSource = (await readFile('ops/ro-stack/command-table.mjs', 'utf8')).replace(/\r\n/g, '\n');
 const writerSource = await readFile('ops/ro-stack/command-queue-writer.mjs', 'utf8');
 function balanced(text, open) {
