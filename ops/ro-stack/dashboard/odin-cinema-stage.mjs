@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { borderMap, createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
+import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { borderMap, createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs'; import { createRidge, ridgeChoice } from './odin-ridge.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -49,7 +49,7 @@ const stored = (key, fallback) => { try { return globalThis.localStorage?.getIte
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
 // film: false（狩獵沉浸正式版，odin-hunt-stage.mjs）：不建舊版的漫畫疊層（odin-film.mjs 封存不呼叫），只用這裡的共用底層：天空、傷害數字縮放、景深、鏡片。
 // amount(項目)：畫質平衡器（odin-balance.mjs）。layered()：景深前面有沒有別層後製（odin-dof.mjs）。
-export function installCinema({ director, lens, film: filmed = true, amount = () => 1, layered = () => false }) {
+export function installCinema({ director, lens, film: filmed = true, amount = () => 1, layered = () => false, map = () => '' }) {
   // A monster's class (Entity.job), the hero's HP (EntityLife: life.hp / life.hp_max, Entity.js:433-436), the density a player may store
   // ('odin.immersive.density' low | mid | high), Legacy's own hideEntity for a still (EntityRender.js:336), and the overlay.
   const hooks = {
@@ -109,10 +109,10 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
-  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render, far = skyChoice() === 'new'; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
+  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render, far = skyChoice() === 'new', ridge = far && ridgeChoice() === 'new' ? createRidge({ map, amount: () => amount('ridge') }) : null; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
-    if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined, far ? fog : null); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
-    else skyDome.warm(gl);
+    if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) { skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined, far ? fog : null); if (director().on()) ridge?.draw(gl, modelView, projection, tick); } // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
+    else { skyDome.warm(gl); ridge?.warm(gl); }
     legacySky(gl, modelView, projection, fog, tick);
   };
   // 包 1 Legacy's damage numbers are world-sized sprites (Damage.js:574-653): a close view makes them cover the screen. While the director's view is
@@ -167,8 +167,8 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
     warm() { if (!dof && install()) dof.set(false); },
-    warmSky: gl => skyDome.start(gl), // 天空更早：全螢幕一開就能抬頭，洞穴一進去就有天空
-    contextRestored() { dof?.contextRestored(); skyDome.contextRestored(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs parts）
+    ridge, warmSky: gl => { skyDome.start(gl); ridge?.start(gl); }, // 天空更早：全螢幕一開就能抬頭，洞穴一進去就有天空
+    contextRestored() { dof?.contextRestored(); skyDome.contextRestored(); ridge?.contextRestored(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs parts）
     set(on) {
       film?.set(on);
       if (on) film?.warm(); // 包 2: the first execution's paths taken once now (R16's 593 ms frame)

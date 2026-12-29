@@ -453,6 +453,8 @@
     "odin-gfx.mjs",
     "odin-film.mjs",
     "odin-sky.mjs",
+    "odin-ridge.mjs",
+    "odin-ridge-maps.mjs",
     "vendor/animejs/anime-film.mjs",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
@@ -472,6 +474,7 @@
     "odin-rbl-ground-free.mjs",
     "odin-rbl-post-lazy.mjs",
     "odin-occluder-ask.mjs",
+    "odin-potion-fx.mjs",
     "odin-rbl-recovery.mjs",
     "odin-rbl-sound-guard.mjs",
     "odin-rbl-sprite-smooth.mjs",
@@ -1015,6 +1018,7 @@
     "odin-rbl-context.mjs",
     "odin-rbl-textures.mjs",
     "odin-rbl-uploads.mjs",
+    "odin-stick-follow.mjs",
     "odin-town-life.mjs",
     "odin-town-path.mjs",
     "odin-town-plan.mjs",
@@ -1044,6 +1048,9 @@
     "service-back.mjs",
     "service-link.mjs",
     "poc/live-redirect.js",
+    "stick-follow-lab.css",
+    "stick-follow-lab.html",
+    "stick-follow-lab.mjs",
     "poc/gacha-v1/preview.mjs"
   ]
 }

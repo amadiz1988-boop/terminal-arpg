@@ -212,20 +212,24 @@ function nodeChecks(mod) {
     ok(JSON.stringify(seen) === JSON.stringify({ old: ['old', true, false, false, false, false], new: ['new', false, true, false, false, true], over: ['over', false, false, true, true, false], wet: ['wet', false, false, true, true, false], null: [null, true, false, false, false, false] }), `use(): old, lean, overlay, wet-only, back to the installed choice (${JSON.stringify(seen)})`);
     const V = rig(mod, { ...dryScene, lean: old }); V.g.use('wet'); const v = last(V); V.g.lean(false); V.g.use('over'); const v2 = last(V); ok(v.includes('comp') && !v.includes('overOut') && v2.includes('overOut'), `use('wet') on dry glass stays old; use() clears an earlier lean(false) (${JSON.stringify([v, v2])})`);
     const st = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; }, s2 = st(), none = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
-    ok(mod.planChoice('', st()) === 'dry' && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('', s2) === 'over' && mod.leanChoice('', s2) === false && mod.planChoice('?glass=wet', s2) === 'wet' && mod.planChoice('', s2) === 'wet', 'planChoice: default dry (12/25), ?glass=over and ?glass=wet stick, the lean choice stays off');
+    ok(mod.planChoice('', st()) === 'damp' && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('', s2) === 'over' && mod.leanChoice('', s2) === false && mod.planChoice('?glass=wet', s2) === 'wet' && mod.planChoice('', s2) === 'wet', 'planChoice: default damp off a phone, ?glass=over and ?glass=wet stick, the lean choice stays off');
     ok(mod.leanChoice('?glass=new', s2) === true && mod.planChoice('?glass=new', s2) === null && mod.planChoice('', s2) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('?glass=old', s2) === null && mod.leanChoice('?glass=old', s2) === false && mod.planChoice('', s2) === null, 'planChoice: ?glass=new or ?glass=old clears it');
-    ok(mod.planChoice('?glass=over', none) === 'over' && mod.planChoice('', none) === 'dry' && mod.planChoice('?glass=maybe', st()) === 'dry', 'planChoice: no storage follows the address only');
+    ok(mod.planChoice('?glass=over', none) === 'over' && mod.planChoice('', none) === 'damp' && mod.planChoice('?glass=maybe', st()) === 'damp', 'planChoice: no storage follows the address only');
+    const was = Object.getOwnPropertyDescriptor(globalThis, 'devicePixelRatio'), at = (dpr, q = '') => { Object.defineProperty(globalThis, 'devicePixelRatio', { value: dpr, configurable: true }); return mod.planChoice(q, st()); }, seenAt = [at(3), at(2), at(1), at(3, '?glass=damp'), at(3, '?glass=old')]; if (was) Object.defineProperty(globalThis, 'devicePixelRatio', was); else delete globalThis.devicePixelRatio;
+    ok(JSON.stringify(seenAt) === JSON.stringify(['dry', 'dry', 'damp', 'damp', null]), `planChoice: a phone keeps the old pane in the rain (12/29 measured 3.1 -> 8.1 ms), a computer does not (${JSON.stringify(seenAt)})`);
   }
   { // 9 ?glass=dry（12/25 手機變熱）：乾玻璃、畫布有深度、這一格沒有人要場景的貼圖＝不佔後製、直接疊；最外圈四條邊先彎；其餘三種情況都照舊玻璃
     let asks = false; const on = { at: '17:30', weather: 'clear', yaw: SUNNY, lean: () => false, plan: () => 'dry', deep: true, readers: [() => asks] }, R = rig(mod, on); for (let i = 0; i < 12; i++) R.frame(16); R.took();
     const c = [R.frame(16), R.frame(16)].map(x => x.filter(k => k[3] === 'screen').map(k => k[0])), S = R.state(), D = R.g.diagnostics(), asked = R.took(); ok(asked === 0 && D.plan === 'direct' && D.over && D.motes > 0 && c.every(n => n.slice(0, 5).join() === 'rim,rim,rim,rim,overMix' && n.includes('overMote') && !n.includes('comp')), `dry: four edges bent, one blended draw, the dust, no post-process buffer (${asked}, ${JSON.stringify([D.plan, c])})`);
     ok(S.blend && String(S.func) === 'SRC_ALPHA,ONE_MINUS_SRC_ALPHA', `dry: Legacy's own blending is back for what comes after (${JSON.stringify(S)})`);
     asks = true; const a = names(R.frame(16)), d1 = R.g.diagnostics().plan; asks = false; const b = names(R.frame(16)), d2 = R.g.diagnostics().plan; ok(a.includes('comp') && !a.includes('rim') && d1 === null && !b.includes('comp') && d2 === 'direct', `dry: a frame somebody reads the scene is the old pane, the next one is not (${JSON.stringify([a, d1, b, d2])})`);
-    // 12/29 下雨的城裡變慢：濕玻璃也直接疊（原本走舊玻璃＝整張先畫到別張再合成，雨天整格顯示卡的一半以上）。後面的景每 1/8 秒抄一次，一定在玻璃疊上去之前抄；有人要場景的貼圖那一格改讀貼圖
+    R.g.force({ ms: T('12:00'), weather: 'rain', wet: 1 }); let old = []; for (let i = 0; i < 40; i++) old = names(R.frame(500)); ok(old.includes('comp') && old.includes('bead') && !old.includes('rim') && !old.includes('overMix') && R.g.diagnostics().plan === null, `dry: wet glass is the old pane (${JSON.stringify(old)})`); // 手機雨天
+    R.g.use('damp');
+    // 12/29 damp：濕玻璃也直接疊（原本走舊玻璃＝整張先畫到別張再合成，雨天整格顯示卡的一半以上）。後面的景每 1/8 秒抄一次，一定在玻璃疊上去之前抄；有人要場景的貼圖那一格改讀貼圖
     R.g.force({ ms: T('12:00'), weather: 'rain', wet: 1 }); for (let i = 0; i < 40; i++) R.frame(500); R.took(); const w = []; for (let i = 0; i < 32; i++) w.push(names(R.frame(16))); const wetAsked = R.took(), copies = w.filter(n => n.includes('small')), wd = R.g.diagnostics();
-    ok(wetAsked === 0 && wd.plan === 'direct' && wd.over && w.every(n => n.includes('overMix') && n.includes('bead') && !n.includes('comp') && !n.includes('overOut')), `dry: wet glass is laid over the screen too (${wetAsked}, ${JSON.stringify([wd.plan, w.at(-1)])})`);
-    ok(copies.length >= 3 && copies.length <= 5 && copies.every(n => n.indexOf('small') < n.indexOf('overMix')), `dry, wet: the small copy is taken before the pane goes on, 8 times a second (${JSON.stringify(copies)})`);
-    asks = true; const wa = names(R.frame(16)), wp = R.g.diagnostics().plan; asks = false; ok(wa.includes('overOut') && !wa.includes('comp') && wp === 'over', `dry, wet: a frame somebody reads the scene comes from the texture (${JSON.stringify([wa, wp])})`);
+    ok(wetAsked === 0 && wd.plan === 'direct' && wd.over && w.every(n => n.includes('overMix') && n.includes('bead') && !n.includes('comp') && !n.includes('overOut')), `damp: wet glass is laid over the screen too (${wetAsked}, ${JSON.stringify([wd.plan, w.at(-1)])})`);
+    ok(copies.length >= 3 && copies.length <= 5 && copies.every(n => n.indexOf('small') < n.indexOf('overMix')), `damp: the small copy is taken before the pane goes on, 8 times a second (${JSON.stringify(copies)})`);
+    asks = true; const wa = names(R.frame(16)), wp = R.g.diagnostics().plan; asks = false; ok(wa.includes('overOut') && !wa.includes('comp') && wp === 'over', `damp: a frame somebody reads the scene comes from the texture (${JSON.stringify([wa, wp])})`);
     const flat = names(rig(mod, { ...on, deep: false }).frame(16)); ok(flat.includes('comp') && !flat.includes('rim'), `dry: a screen without depth cannot take the scene (${JSON.stringify(flat)})`);
     const m = new Map(), s3 = { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; ok(mod.planChoice('?glass=dry', s3) === 'dry' && mod.planChoice('', s3) === 'dry' && mod.leanChoice('', s3) === false && mod.planChoice('?glass=old', s3) === null && mod.leanChoice('?glass=old', s3) === false && mod.planChoice('', s3) === null, 'planChoice: ?glass=dry sticks, ?glass=old clears it');
   }
@@ -295,12 +299,14 @@ const NODE_MUTANTS = {
   '手擦中疊合圖也隔格': ['layerNow = ovm && (frames % 2 === 0 || Boolean(mask) || !Ot);', 'layerNow = ovm && (frames % 2 === 0 || !Ot);'],
   '疊上去版還畫舊的合成': ['    if (ovm) { // 疊上去：', '    if (false) { // 疊上去：'],
   'direct 還是佔後製那一張': ["pass(gl, null, null, params, true); if (mode() === 'direct') return false;", 'pass(gl, null, null, params, true);'],
-  'direct 沒有小圖也硬疊': ["&& (mode() === 'over' || scn || drops.scene() || !wetish || (pick ?? plan()) === 'dry')) {", ') {'],
+  'direct 沒有小圖也硬疊': ["&& (mode() === 'over' || scn || drops.scene() || !wetish || laid(pick ?? plan()))) {", ') {'],
   '乾玻璃不管有沒有人要場景都直接畫': ['direct = deep && !PostProcess.sceneReaders?.some(f => f());', 'direct = deep;'],
   '畫布沒有深度也直接畫': ['direct = deep && !PostProcess', 'direct = !PostProcess'],
-  '濕玻璃又走舊玻璃': ["(direct ? 'direct' : dampNow ? 'over' : null)", "(direct && !dampNow ? 'direct' : null)"],
+  'damp 的濕玻璃又走舊玻璃': ["(direct ? 'direct' : dampNow ? 'over' : null)", "(direct && !dampNow ? 'direct' : null)"],
+  '手機雨天又直接疊': ["m === 'dry' ? (direct && !dampNow ? 'direct' : null)", "m === 'dry' ? (direct ? 'direct' : null)"],
+  '手機預設回到 damp': [">= 2 ? 'dry' : 'damp'", ">= 2 ? 'damp' : 'damp'"],
   '濕玻璃把自己也抄進小圖': ["const under = damp && mode() === 'direct' &&", 'const under = false &&'],
-  '最外圈沒有彎': ["if (p.pane > 0.001 && (pick ?? plan()) === 'dry') bend(g, feed);", ''],
+  '最外圈沒有彎': ["if (p.pane > 0.001 && laid(pick ?? plan())) bend(g, feed);", ''],
   '直接畫完混色沒還原': ['g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND);', 'g.disable(g.BLEND);'],
   '疊上去版執行中退不回舊玻璃': ['const overPlan = () => { const m = mode();', 'const overPlan = () => { const m = plan();'],
   '疊上去版畫完混色沒開回來': ['if (bl) g.enable(g.BLEND); if (dp) g.enable(g.DEPTH_TEST);', 'if (dp) g.enable(g.DEPTH_TEST);'],

@@ -15,7 +15,7 @@ import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { SKY_SHADERS } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { SKY_SHADERS, createSky } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -35,8 +35,8 @@ function read(d) { // 每個點拆開
   for (let v = 0; v < n; v++) { const w = v * FRESH_STRIDE / 2, b = v * FRESH_STRIDE + 12, k = Math.floor(d.fresh[w] / MINE), c = Math.floor((d.fresh[w] - k * MINE) / CORNERS); out.push({ x: d.fresh[w] - k * MINE - c * CORNERS, z: d.fresh[w + 1], c, who: k, deep: Y[w / 2 + 1], s: d.fresh[w + 4] / 16, n: d.fresh[w + 5] / 16, dx: B[b] / 127, dz: B[b + 1] / 127, fast: B[b + 2] / 64, shore: B[b + 3] / 4 }); } return out;
 }
 
-test('開關：預設開；?water=old 退回原廠水並記住、?water=new 再打開；和海的開關互不影響（海面照舊預設關）', () => {
-  const s = store(); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?sea=old', s), 'new'); assert.equal(waterChoice('?water=old', s), 'old'); assert.equal(waterChoice('', s), 'old', '記住'); assert.equal(waterChoice('?water=typo', s), 'old'); assert.equal(waterChoice('?water=new', s), 'new'); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?water=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), 'old', '不給存：照網址'); assert.equal(seaChoice('', store()), 'old');
+test('開關：預設開；?water=old 退回原廠水並記住、?water=new 再打開；和海的開關互不影響（海面預設也開）', () => {
+  const s = store(); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?sea=old', s), 'new'); assert.equal(waterChoice('?water=old', s), 'old'); assert.equal(waterChoice('', s), 'old', '記住'); assert.equal(waterChoice('?water=typo', s), 'old'); assert.equal(waterChoice('?water=new', s), 'new'); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?water=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), 'old', '不給存：照網址'); assert.equal(seaChoice('', store()), 'mild'); assert.equal(seaChoice('?water=old', store()), 'mild');
   assert.deepEqual(Object.keys(seaMaps(true, false)), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps(false, true)), Object.keys(FRESH)); assert.ok(Object.keys(FRESH).every(name => !Object.hasOwn(SEAS, name)), '一張圖不會同時是海又是河');
 });
 test('四類各有自己的一套；名單外的圖不碰；沒有一類有海浪或白沫', () => {
@@ -198,4 +198,9 @@ test('貼圖格：同一支著色器裡，一般貼圖和疊圖不能指到同�
     const text = code.join('\n'), used = [...text.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(sampler\w+)\s+([^;]+);/g)].flatMap(([, type, list]) => list.split(',').map(n => [n.trim().replace(/\[.*/, ''), type])).filter(([n]) => text.split(new RegExp(`\\b${n}\\b`)).length > (code.every(c => c.includes(n)) ? 3 : 2)), at = {};
     for (const [n, type] of used) for (const unit of [units[n] ?? FRESH_UNIT[n] ?? UNIT[n]].flat()) { assert.notEqual(unit, undefined, `${who} ${n} 沒有指定貼圖格`); assert.ok((at[unit] ??= type) === type, `${who} 第 ${unit} 格：${at[unit]} 和 ${type}`); }
   }
+});
+// 放最後：createSky 之後，整個模組都有天空可以映
+test('和海面共用一套，海面自己的兩件事不套到淡水：海平線的霾（霧照遊戲自己的遠近）、一般俯視時換掉的天色（倒影照舊映天空自己）', async () => {
+  createSky({ load: async () => null }); const g = visit(), of = n => g.calls.filter(c => c[1]?.n === n); g.enter(); await g.ready(); g.run(200, 50); const [, , U] = of('U').at(-1); near(U[AT.uTk + 3], 1, 1e-6, '霧從幾格開始'); near(1 / U[AT.uTl + 3], 1, 1e-6, '到幾格全是霧');
+  let sky = 0; for (let i = 0; i < 9; i++) { g.frame(300); sky += of('uZenith').length; assert.equal(of('uAmb').length, 0); } assert.ok(sky > 0, '倒影有在更新'); g.sea.leave(); assert.equal(g.kinds(), '');
 });
