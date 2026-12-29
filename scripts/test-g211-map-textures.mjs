@@ -26,6 +26,7 @@ const same = (got, want, why = '不一樣') => assert.ok(isDeepStrictEqual(got, 
 // 保險：整支超過 2 GB 就自己結束。另開一條執行緒看，主執行緒卡在同步運算時也攔得到（--max-old-space-size 管不到 Buffer）
 new Worker("const { writeSync } = require('node:fs'); setInterval(() => { const mb = process.memoryUsage().rss / 1048576; if (mb > 2048) { writeSync(2, `記憶體 ${Math.round(mb)} MB，超過 2 GB，結束\\n`); process.kill(process.pid, 'SIGKILL'); } }, 100);", { eval: true }).unref();
 let seq = 0; const dataUrl = code => `data:text/javascript;base64,${Buffer.from(`${code}\n// ${seq++}`).toString('base64')}`, tick = () => new Promise(ok => setTimeout(ok, 0));
+const loaded = new Map(), once = code => { if (!loaded.has(code)) loaded.set(code, import(dataUrl(code))); return loaded.get(code); }; // 同一份程式只載一次：載過的會一直留在記憶體，每個案例各載一份時整支會超過上面那 2 GB
 
 // ---- 樣品包：一個縮小版的一塊 16 bytes 全填同一個號碼，號碼＝(第幾張, 第幾個縮小版)，上傳時看得出是哪一段。大小自己手算：8×8 一塊
 const blocks = (w, h, l, b) => Math.ceil(Math.max(1, w >> l) / b) * Math.ceil(Math.max(1, h >> l) / b);
@@ -43,7 +44,7 @@ async function worker(src = SRC, o = {}) {
   const answer = name => (name.endsWith('.rsw') ? { files: { gnd: 'm.gnd', gat: 'm.gat' }, models: [], water: { type: o.type ?? 0, level: 0, waveHeight: 0 }, compile() { return { water: this.water }; } } : name.endsWith('.gat') ? { compile: () => ({}) }
     : name.endsWith('.gnd') ? { version: 1.7, textures: [...GROUND], compile: () => ({ textures: [...GROUND], waterVertCount: o.dry ? 0 : 6 }) } : `blob:${name}`);
   const { default: MapLoader } = await import(dataUrl(read('vendor/rbl/Loaders/MapLoader.js').replace("import FileManager from '../Core/FileManager.js';", 'const FileManager = globalThis.__g8lTexFiles;')));
-  const { markVoid, oneLoadAtATime, ownedBuffers } = await import(dataUrl(src.loads)), tex = await import(dataUrl(src.tex));
+  const { markVoid, oneLoadAtATime, ownedBuffers } = await once(src.loads), tex = await once(src.tex);
   const fetch = async (url, { signal } = {}) => { fetched.push(url); signals.push(signal); await tick(); signal?.throwIfAborted(); if (url === 'index') return sheet() ? Response.json({ maps: Object.fromEntries(Object.keys(sheet().maps).map(m => [m, `${m}.1`])) }) : new Response('', { status: 500 }); if (url.startsWith(`${BAKE_ROOT}m/`)) { if (o.lost) return new Response('', { status: 404 }); return Response.json(sheet().maps[/m\/(.+)\.1\.json$/.exec(url)[1]]); } const b = files[url.split('/').pop().split('?')[0]]; if (b instanceof Error) throw b; return b ? new Response(b) : new Response('', { status: 404 }); };
   oneLoadAtATime(MapLoader); if (o.water) tex.packedWater(scope, MapLoader, fetch); tex.packedTextures(scope, MapLoader, fetch); markVoid(MapLoader); // 同 Worker 入口的先後
   const tell = (type, data, uid) => { for (const f of scope.listeners) f({ data: { type, data, uid } }); }; if (on) tell('G8L_TEX', { limit: on, maps, index: 'index', root: BAKE_ROOT }); if (o.sea) tell('G8L_SEA', o.sea);
