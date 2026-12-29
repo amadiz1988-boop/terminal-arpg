@@ -111,12 +111,12 @@ export async function runShade(cases) {
       gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es\nuniform vec3 uPos; uniform float uTilt; out vec3 vG211Pos; ${need} void main() { vG211Pos = uPos; vG211Need = g211Need(uPos, vec3(0.0, uTilt - 1.0, 0.0)); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }`));
       gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : uMode < 4.5 ? g211Grade(g211Knee(uC)) : g211Grade(g211Knee(uC * s) + g211Sheen), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色、5＝地面整串（貼圖×明暗→壓亮→水窪反光→調色）
       gl.linkProgram(p); gl.useProgram(p);
-      const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
+      const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, rgba.length / 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
       return cases.map(c => {
-        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [...c.noise ?? [0, 0, 0], 255]);
+        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [...c.noise ?? [0, 0, 0], 255, ...(c.over ? [0, c.over, 0, 255] : [])]); // over：從上面看水窪，映的那朵雲多亮（起伏與雲讀同一張圖：左半起伏、右半雲）；沒給＝和起伏同一個數
         gl.uniform1i(U('uG211Bake'), 0); gl.uniform1i(U('uG211Noise'), 1);
-        gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, 0, 0);
+        gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, c.over ? 0.5 : 0, 0);
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
         const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
         gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0); gl.uniform3fv(U('uG211TintD'), (c.tint ?? [1, 1, 1]).map(x => x - 1)); gl.uniform1f(U('uG211Wet'), c.wet ?? 0); gl.uniform1f(U('uG211Gray'), c.gray ?? 0);

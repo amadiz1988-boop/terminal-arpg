@@ -773,6 +773,7 @@ void test('odin-gfx 平衡器: 雨 ×幾成就畫幾成滴、雨量本身不動�
 void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看倒影越亮（Fresnel，真眼睛位置）；外圈只泡濕變深、往裡才反光（從上面看的樣子在 test-g211-odin-gfx-rain-fill.mjs）', { timeout: 120000 }, async () => {
   const base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: [0.5, 0.45, 0.4], wet: 1 }, high = [0, 255, 0], mid = [0, 200, 0];
   const low = [60, -14, 0.5], flat = [60, -3, 0.5]; // 眼睛：看下去 13 度、3 度
+  const rain = { ...base, sun: [0.327, 0.282, 0.222], sky: [0.553, 0.585, 0.656] }; // 普隆德拉下雨時真的送進著色器的數字（同 test-g211-odin-gfx-rain-fill.mjs）
   const cases = [
     { ...base, noise: high, pud: [0, 0, 0, 0] }, // 0 水位 0：沒有水窪（只有濕）
     { ...base, noise: mid, pud: [0.2, 0, 0, 0] }, // 1 水位 0.2、起伏 0.78：還淹不到
@@ -782,6 +783,8 @@ void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看�
     { ...base, noise: high, pud: [1, 0, 0, 0], sky: [0.02, 0.03, 0.06] }, // 5 夜（天空光很暗）
     { ...base, noise: [0, 178, 0], pud: [1, 0, 0, 0] }, // 6 滿水位的邊（起伏 0.698：半深）
     { ...base, noise: high, pud: [1, 0, 0, 0], eye: low }, // 7 滿水位、斜看 13 度
+    { ...rain, noise: high, pud: [0, 0, 0, 0] }, { ...rain, noise: [0, 165, 0], pud: [1, 0, 0, 0] }, // 8 濕地、9 泡濕的邊（還沒淹水）
+    ...[77, 128, 179, 230].map(over => ({ ...rain, noise: high, pud: [1, 0, 0, 0], over })), // 10～13 中間的水面，映著暗到亮的四朵雲（雲一直飄，取平均）
   ];
   const out = await runShade(cases), Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], same = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 1 / 255);
   assert.ok(same(out[1], out[0]), `level 0.2 does not reach bump 0.78 ${out[1]} vs ${out[0]}`);
@@ -792,5 +795,9 @@ void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看�
   for (const [i, eye] of [[4, flat], [7, low]]) { const fr = (1 + eye[1] / Math.hypot(59.5, eye[1])) ** 3, w = [0.38, 0.46, 0.6].map((x, k) => (x * 0.63 + 0.03) * (0.1 + 0.95 * fr) * 1.6 * [0.87, 1, 0.97][k]), top = 1 + 0.3 * (w[0] + w[1] + w[2]); w.forEach((x, k) => assert.ok(Math.abs(out[i][k] - (out[0][k] * 0.32 + x / top)) <= 2 / 255, `slanted view: clear at the feet, sky further out ${out[i]}`)); }
   assert.ok(Y(out[5]) < Y(out[3]) - 0.05, `night sky: dim reflection ${out[5]} vs ${out[3]}`);
   // 12/25 使用者：「水窪很醜」（夜裡一塊發亮的淡藍貼紙、邊緣一刀切）。水面的圈改成只有雨打出來的雙環（odin-gfx-rain.mjs）：以前地面每個像素再算兩層小圈，占水窪一半以上的錢
-  assert.ok(Y(out[6]) < Y(out[0]) - 0.02 && Y(out[6]) < Y(out[3]), `the rim is only soaked (darker than the wet ground and than the water) ${out[6]}`);
+  assert.ok(Y(out[6]) < Y(out[0]) - 0.02, `the rim is soaked: darker than the wet ground ${out[6]}`);
+  // 12/29 遷移：使用者要求「水面比旁邊暗」之後改的（原本是「邊比水面暗」，那時水面會發亮）。中間的水面比濕地暗 8～20%：再亮就又像發亮的煙，再暗就是一灘黑影；泡濕的邊不比水面暗，才不會有一圈描邊；中間映天比邊多
+  const [ground, rim, ...water] = out.slice(8), dark = 1 - water.reduce((sum, c) => sum + Y(c), 0) / water.length / Y(ground), edge = 1 - Y(rim) / Y(ground), blue = c => c[2] / c[0], say = `water ${(dark * 100).toFixed(1)}% darker, rim ${(edge * 100).toFixed(1)}%`;
+  assert.ok(dark >= 0.08 && dark <= 0.2, `the water is a little darker than the ground, no glow, no black hole: ${say}`);
+  assert.ok(edge > 0.03 && edge <= dark, `the rim is no darker than the water (no outline): ${say}`); assert.ok(water.every(c => blue(c) > blue(rim) + 0.03), `the middle mirrors more sky than the rim ${water.join(' / ')} vs ${rim}`);
 });
