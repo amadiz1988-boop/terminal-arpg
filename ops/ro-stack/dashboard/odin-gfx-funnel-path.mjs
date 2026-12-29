@@ -6,7 +6,7 @@ export const PATH_MAX = 120; // 伺服器一條路線最多幾點（g211-nature-
 // secs 一趟走多久、gap 下一趟隔多久、most 一場最多幾趟、speed 每秒幾格、near 離觀賞點最近幾格、loop 擺線半徑、turn 消散前往左轉幾度、pull 吸人的半徑
 export const WALKS = Object.freeze({
   tornado: Object.freeze({ secs: 170, gap: 60, most: 3, speed: Object.freeze([1, 1.4]), near: Object.freeze([6.5, 9.5]), loop: 1.5, turn: 75, pull: 9 }),
-  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([12, 15]), loop: 0.7, turn: 30, pull: 0 }),
+  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([16, 17.5]), loop: 0.7, turn: 30, pull: 9, shore: 1.5 }), // near：兩個觀賞點離碼頭最後一格 11、13 格，所以中心永遠在海上、離碼頭 3.5～7 格；岸邊的人在吸力範圍裡，站在觀賞點的不在
   devil: Object.freeze({ secs: 70, gap: 25, most: 4, speed: Object.freeze([0.8, 1.5]), near: Object.freeze([2.5, 6]), loop: 0.8, turn: 50, pull: 2 }),
 });
 // 四種長相，每一趟抽一種。base／top 底部與頂端半徑（格，最粗的時候）、flare 往上張開的彎度、waist 腰身縮幾成、at 腰在多高、wind 塵土底盤的半徑、odds 幾成機會
@@ -39,6 +39,7 @@ function trip(event, W, i, start, secs) {
   const line = Array.from({ length: N + 1 }, () => [0, 0]); for (let t = mid + 1; t <= N; t++) { const v = step(t - 0.5); line[t] = [line[t - 1][0] + v[0], line[t - 1][1] + v[1]]; } for (let t = mid - 1; t >= 0; t--) { const v = step(t + 0.5); line[t] = [line[t + 1][0] - v[0], line[t + 1][1] - v[1]]; }
   const dots = line.map((p, t) => { const r = W.loop * smooth(0, 0.2, t / N) * (1 + 0.8 * smooth(0.8, 1, t / N)); return [view.x + n[0] * near + p[0] + r * Math.cos(t * rate + spin), view.y + n[1] * near + p[1] + r * Math.sin(t * rate + spin)]; }); // 小圈疊在直線上＝擺線：一下快、一下幾乎停住
   for (let k = 0; k < 6; k++) { const d = Math.min(...dots.map(p => Math.hypot(p[0] - view.x, p[1] - view.y))); for (const p of dots) { p[0] += n[0] * (near - d); p[1] += n[1] * (near - d); } } // 最近的那一刻剛好離觀賞點 near 格
+  if (W.shore) for (const p of dots) { const a = (p[0] - view.x) * n[0] + (p[1] - view.y) * n[1] - near, over = W.shore * Math.log1p(Math.exp(a / W.shore)) - a; p[0] += n[0] * over; p[1] += n[1] * over; } // 岸線是直的：整條路線都留在 near 那條線外面，平滑貼過去，不會壓上碼頭或堤防
   return Object.freeze({ id: `${event.id}.${i}`, kind: kindOf(event.kind), strength: event.strength ?? 1, start, end: start + N * 1000, pos: Object.freeze([event.x, event.y]), dots: Object.freeze(dots), near, build: kindOf(event.kind) === 'tornado' ? pick(unit('build')) : null, lead: kindOf(event.kind) === 'devil' || i ? 0 : LEAD, seed: unit('seed'), split: kindOf(event.kind) === 'tornado' && unit('split') < 0.45 ? 2 + Math.floor(unit('split', 1) * 2) : 0 });
 }
 // 這一刻走到哪（格）。點和點之間用平滑曲線，和伺服器的直線差不到半格；頭尾外面停在端點。
@@ -57,7 +58,10 @@ export function funnelPath(trip, radius, every = 3) {
 export const PULL = Object.freeze({ grab: 3, ms: Object.freeze([1000, 600]), fight: Object.freeze([1, 1.8]), lift: 2400, rest: 1500 });
 export function pullAt(d, R) { if (!(d < R)) return null; const near = clamp((R - d) / Math.max(0.1, R - PULL.grab)); return { near, ms: mix(...PULL.ms, near), fight: mix(...PULL.fight, near), grab: d <= PULL.grab }; }
 // odin-nature-force.mjs 的 tornado 那一格：每一趟拉一筆、捲一筆，中心跟著走
-export const tornadoForce = event => funnelTrips(event).flatMap(t => [{ act: 'pull', dir: 'in', walk: [...PULL.ms], fight: PULL.fight.map(v => Math.round(v * 100)), rest: PULL.rest, path: funnelPath(t, WALKS.tornado.pull) }, { act: 'carry', lift: PULL.lift, path: funnelPath(t, WALKS.tornado.pull).map(p => [p[0], p[1], p[2], p[3] > PULL.grab ? PULL.grab : 0]) }]);
+const drag = t => ({ act: 'pull', dir: 'in', walk: [...PULL.ms], fight: PULL.fight.map(v => Math.round(v * 100)), rest: PULL.rest, path: funnelPath(t, WALKS[t.kind].pull) });
+// 水龍捲：同一套慢慢走過去、隨時走得開；中心在海上，伺服器只走到最後一格能走的地方（碼頭邊），所以沒有捲走
+export const spoutForce = event => funnelTrips(event).map(drag);
+export const tornadoForce = event => funnelTrips(event).flatMap(t => [drag(t), { act: 'carry', lift: PULL.lift, path: funnelPath(t, WALKS.tornado.pull).map(p => [p[0], p[1], p[2], p[3] > PULL.grab ? PULL.grab : 0]) }]);
 // 塵捲風：走進兩格內被帶著走，每 5 秒往外甩一次；坐下、背風、三人擠一起就站得住（和沙塵暴同一套規則）
 export const devilForce = (event, safe) => funnelTrips(event).flatMap(t => { const path = funnelPath(t, WALKS.devil.pull), out = [{ act: 'pull', dir: 'in', walk: [1000, 1000], safe, path }];
   for (let at = t.start + 12000; at < t.end - 10000 && out.length < 24; at += 5000) { const [x, y] = walkAt(t, at).map(Math.round); out.push({ act: 'gust', at, dir: 'out', r: 1, x, y, cells: 2, rest: 9000, safe }); } return out; });
