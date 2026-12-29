@@ -388,6 +388,7 @@
     "odin-npc-sys-lines.mjs",
     "odin-look-picture.mjs",
     "odin-manners.mjs",
+    "odin-stand-talk.mjs",
     "odin-town-dye.mjs",
     "odin-town-greet.mjs",
     "odin-town-travel.mjs",

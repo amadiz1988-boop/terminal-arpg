@@ -491,6 +491,7 @@ const browserFiles = [
   "odin-skill-tables.generated.js",
   "odin-skip.mjs",
   "odin-sky.mjs",
+  "odin-stand-talk.mjs",
   "odin-state-cues.mjs",
   "odin-state-tables.generated.js",
   "odin-stick-follow.mjs",
