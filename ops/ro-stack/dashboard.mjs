@@ -2768,7 +2768,7 @@ async function queueOwnershipCommand(
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
     // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO). strikeId: the commandId of the strike whose picture the player skips.
-    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    if ((strike ? !['std', 'slow', 'short', 'finger'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
     payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
