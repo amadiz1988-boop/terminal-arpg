@@ -51,9 +51,10 @@ export function fireLamp(light, [x, z], ground, tint) {
 export function createSkyTouches({ gfx, kit, height, near, emote, calm }) {
   const ECLIPSE_MAPS = new Set(placesOf('eclipse').flatMap(p => PLACES[p].map(s => s.map))); let trees = { map: null, list: [] };
   let touch = null, kind = null, o = null, scanAt = -Infinity, poolAt = -Infinity, people = [], npcs = new Set(), lamps = [], pools = [], wet = 0;
-  gfx.coat.leaves = (map, models, scene, ground) => { // 載圖時一次，只在日蝕會來的圖；出錯就沒有光斑，不影響載圖
+  const leaves = gfx.coat.leaves = (map, models, scene, ground) => { // 載圖時一次，只在日蝕會來的圖；出錯就沒有光斑，不影響載圖
     trees = { map, list: [] }; if (ECLIPSE_MAPS.has(map)) try { trees.list = treesFrom(models, scene.sway ?? [], ground); } catch { /* 沒有光斑 */ }
   };
+  if (gfx.coat.held) { leaves(...gfx.coat.held); gfx.coat.held = null; } // 第一張圖在這支之前就載好了
   const pool = Object.assign((x, z) => gfx.poolAt(x, z), { toString: () => `pool${wet}` }); // 名字裡有水位：雨水退了，那幾塊的形狀才會重算
   function scan(ms, me) {
     if (ms - scanAt < SKY_TOUCH.scanMs && ms >= scanAt) return; scanAt = ms; const list = near(me);

@@ -21,8 +21,8 @@ function fakeGl() {
   } });
   return { gl, log, alive };
 }
-function world(S, { people = [], calm = false, depth = () => 0 } = {}) { // 只有天象接線那一層
-  const { gl, log, alive } = fakeGl(), told = [], asked = { near: 0 }, coat = { lamp: null, leaves: null };
+function world(S, { people = [], calm = false, depth = () => 0, held = null } = {}) { // 只有天象接線那一層
+  const { gl, log, alive } = fakeGl(), told = [], asked = { near: 0 }, coat = { lamp: null, leaves: null, held };
   const gfx = { coat, lamps: () => [[500, 0, 500, 6, 1, 1, 1]], poolAt: depth, shadowLight: { env: { weather: { puddle: 0.6 } } } };
   const WebGL = { createShaderProgram: () => gl.createProgram() }, glState = { on: {}, blend: [1, 0, 1, 0], program: null, depthMask: true, buffer: null };
   const skies = S.createSkyTouches({ gfx, kit: () => ({ gl, glState, WebGL }), height: () => 2, near: () => { asked.near++; return people; }, emote: (id, emo) => told.push([id, emo]), calm: () => calm });
@@ -70,7 +70,7 @@ const CHECKS = {
     assert.deepEqual(S.poolsNear(() => 0.3, [10, 10]), []); const got = S.poolsNear(() => 1, [10, 10]); assert.equal(got.length, S.SKY_TOUCH.pool.most); for (const [i, a] of got.entries()) for (const b of got.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 3);
   },
   樹在葉子那裡(S) { const list = S.treesFrom(forest([50, 60]), ['leaf.bmp'], () => 0); assert.equal(list.length, 1); assert.ok(Math.hypot(list[0][0] - 51, list[0][1] - 61) < 1.5 && Math.abs(list[0][3] - 5) < 0.1); assert.deepEqual(S.treesFrom(forest([50, 60], -1), ['leaf.bmp'], () => 0), [], '草太矮不算'); assert.deepEqual(S.treesFrom(forest([50, 60]), ['wall.bmp'], () => 0), []); },
-  只在日蝕的圖找樹(S) { const x = world(S); x.gfx.coat.leaves('prt_fild08', { get vertices() { throw new Error('不該看'); }, infos: null }, { sway: [] }, () => 0); x.gfx.coat.leaves(EVENTS.eclipse.map, null, {}, () => 0); },
+  只在日蝕的圖找樹(S) { const x = world(S); x.gfx.coat.leaves('prt_fild08', { get vertices() { throw new Error('不該看'); }, infos: null }, { sway: [] }, () => 0); x.gfx.coat.leaves(EVENTS.eclipse.map, null, {}, () => 0); let read = 0; const early = world(S, { held: [EVENTS.eclipse.map, { get vertices() { read++; return forest([1, 1]).vertices; }, infos: [] }, { sway: [] }, () => 0] }); assert.equal(read, 1, '第一張圖比互動早載好，也找得到樹'); assert.equal(early.gfx.coat.held, null, '拿走就放掉'); },
 };
 function forest([x, z], y = -5) { const vertices = new Float32Array(90 * 9); for (let v = 0; v < 90; v++) vertices.set([x + (v % 3), y, z + (v % 2)], v * 9); return { vertices, infos: [{ filename: 'data\\texture\\leaf.bmp', keptFrom: 0, kept: 90 }] }; }
 const stage = () => import('../ops/ro-stack/dashboard/odin-weather-stage.mjs'), sky = () => import('../ops/ro-stack/dashboard/odin-sky-events.mjs');
@@ -92,7 +92,7 @@ test('沒給新的欄位＝天空奇觀和以前一樣；流星自己那套火�
   const p = wonderPlan({ kind: 'meteors', strength: 1, night: 1, time: 1 }, cam.view, cam.proj); assert.deepEqual([p.own, p.dim, p.double, p.wipe], [false, 1, 1, 0]);
 });
 const mutants = [ // [檔, 原文, 改壞, 哪一條要紅]
-  ['odin-sky-events.mjs', 'if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', 'near(me ?? [0, 0]); if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', '沒有事件一個指令都不送'], ['odin-sky-events.mjs', 'off(); touch?.free();', 'off();', '每種都畫得出來而且結束收乾淨'], ['odin-sky-events.mjs', 'if (gfx.coat.lamp) gfx.coat.lamp = null;', '', '飛到一半離開燈也收掉'],
+  ['odin-sky-events.mjs', 'if (gfx.coat.held)', 'if (false)', '只在日蝕的圖找樹'], ['odin-sky-events.mjs', 'if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', 'near(me ?? [0, 0]); if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', '沒有事件一個指令都不送'], ['odin-sky-events.mjs', 'off(); touch?.free();', 'off();', '每種都畫得出來而且結束收乾淨'], ['odin-sky-events.mjs', 'if (gfx.coat.lamp) gfx.coat.lamp = null;', '', '飛到一半離開燈也收掉'],
   ['odin-sky-events.mjs', 'if (npcs.has(r.id)) emote', 'emote', '只有居民會有表情'], ['odin-sky-events.mjs', ": e.kind === 'bloodmoon' ? 1 - bloodClock(e, ms).deep : 1", ': 1', '全黑沒有影子但看得清楚人'], ['odin-sky-events.mjs', 'if (!(up >= T.high)) continue;', '', '樹在葉子那裡'], ['odin-sky-events.mjs', 'if (d >= P.least)', 'if (true)', '水窪挑深的又隔開'], ['odin-sky-events.mjs', 'if (ECLIPSE_MAPS.has(map)) try', 'if (true) for (const x of models.vertices) try', '只在日蝕的圖找樹'],
   ['odin-weather-stage.mjs', "own: e.kind === 'meteors'", 'own: false', '同一份時程'], ['odin-weather-stage.mjs', 'clock?.strength ??', '', '同一份時程', true], ['odin-weather-stage.mjs', 'L.sun.map(c => c * lit)', 'L.sun', '全黑沒有影子但看得清楚人'],
 ];
