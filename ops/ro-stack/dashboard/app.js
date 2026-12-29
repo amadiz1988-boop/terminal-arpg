@@ -1460,13 +1460,24 @@ const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) =
 const npcPost = (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) });
 let odinNpcVoice = null, odinNpcVoiceLoad = null; // G8L-291 居民打招呼的聲音：固定語音開著、玩家碰過畫面才載
 const loadNpcVoice = () => { if (chatCapabilities?.npcChat?.fixedVoice === true) odinNpcVoiceLoad ??= import('./odin-npc-voice.mjs').then(({ createNpcVoice }) => { odinNpcVoice = createNpcVoice({ silence: silentAudioUrl, on: () => chatCapabilities?.npcChat?.fixedVoice === true, ask: (npc, text) => npcPost({ commandId: crypto.randomUUID(), op: 'voice', npc, text }), askAll: async lines => (await npcPost({ commandId: crypto.randomUUID(), op: 'voice', lines })).urls }); }).catch(error => { odinNpcVoiceLoad = null; console.warn('NPC voice unavailable', error); }); };
+function npcVoiceAudio() {
+  if (!window.Audio || window.roAudio?.get()?.muted) return undefined;
+  let audio = odinNpcVoice?.element(); // 碰過畫面時就解鎖好的那一個：按鈕回彈 200 毫秒才到這裡，手機忙的時候手勢已經過期
+  if (!audio) { audio = new Audio(silentAudioUrl()); void audio.play().catch(() => {}); }
+  return audio;
+}
+// G8L-211 劇情（主線、支線）：伺服器說這個帳號開著（capabilities.story）才載；沒開什麼都不做（odin-story-ui.mjs）
+let odinStory = null, odinStoryLoad = null;
+function applyStory() {
+  if (!odinStory && !chatCapabilities?.story) return;
+  odinStoryLoad ??= Promise.all([import('./odin-story-ui.mjs'), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/odin-story.css'))]).then(([{ mountStory }]) => { odinStory = mountStory({
+    post: body => api('/api/story', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), map: () => pushedPlayerView().currentMap,
+    layer: () => document.querySelector('.odin-explore:not([hidden])'), voice: npcVoiceAudio, hush: on => odinNpcVoice?.hold(on) }); });
+  odinStoryLoad.then(() => { odinStory.allow(chatCapabilities?.story); if (odinExploreLoad) void loadOdinRblStage().then(stage => odinStory.stage(stage)); }, error => { odinStoryLoad = null; console.warn('Story unavailable', error); });
+}
 const openNpcTalk = async options => {
   const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
-  let voiceAudio;
-  if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
-    voiceAudio = odinNpcVoice?.element(); // 碰過畫面時就解鎖好的那一個：按鈕回彈 200 毫秒才到這裡，手機忙的時候手勢已經過期
-    if (!voiceAudio) { voiceAudio = new Audio(silentAudioUrl()); void voiceAudio.play().catch(() => {}); }
-  }
+  const voiceAudio = fixedVoice || liveVoice ? npcVoiceAudio() : undefined;
   odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
   const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
   try {
@@ -1513,20 +1524,20 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar, tapWords }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, words: npcWords ??= tapWords(), turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar, tapWords }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); applyStory(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, words: npcWords ??= tapWords(), story: { on: () => odinStory?.on() === true, has: name => odinStory?.has(name) === true, find: id => odinStory?.find(id) ?? null, open: options => odinStory.open(options) }, walk: (x, y) => odinExplore?.go(x, y) === true, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
       chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
-// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有；關著、或網址 ?weatherart=0 就什麼都不載。
+// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有，網址 ?weatherart=0 可以自己關。航班（capabilities.ships）走同一支；兩個都沒開就什麼都不載。
 let odinWeather = null, odinWeatherLoad = null;
-const weatherWanted = () => chatCapabilities?.weather?.on === true && !/[?&]weatherart=0(&|$)/.test(location.search);
+const weatherWanted = () => { const events = chatCapabilities?.weather?.on === true && !/[?&]weatherart=0(&|$)/.test(location.search), ships = chatCapabilities?.ships?.on, flights = ships === true || (ships === 'try' && /[?&]ships=1(&|$)/.test(location.search)); return events || flights ? { events, flights } : null; };
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
-  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage }); });
-  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted()); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
+  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, ...weatherWanted() }); });
+  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted() !== null); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
 }
 function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
 const weatherPage = {
@@ -2099,7 +2110,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (data.capabilities) {
           // The in-flight HTTP read now carries an older capability snapshot; mark it by counting the push (globalThis keeps loadSocialOnce free of extra top-level names).
           globalThis.socialCapabilityPushes = (globalThis.socialCapabilityPushes ?? 0) + 1;
-          chatCapabilities = data.capabilities; applyWeather(); applyChatReadiness(true, null, true); primeNpcVoices();
+          chatCapabilities = data.capabilities; applyWeather(); applyStory(); applyChatReadiness(true, null, true); primeNpcVoices();
         }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }

@@ -123,9 +123,9 @@ test('換清單到上線包一條龍：換了模型的人舊聲音不進包、�
 });
 
 // ---- 第一句先載：先挑好的那一句，就是點下去說的那一句（使用者 12/30）
-function street({ people = [], allowed = () => true, can = () => true, mind = () => ({ why: 'free' }), lines = () => ({ hi: ['備用'], bye: ['掰'], re: [] }), words = async id => ({ hi: ['一', '二', '三', '四'].map(n => `${id}${n}`), shop: [`${id}忙`, '找{誰}'] }), voice: more } = {}) {
+function street({ people = [], allowed = () => true, early = allowed, can = () => true, mind = () => ({ why: 'free' }), lines = () => ({ hi: ['備用'], bye: ['掰'], re: [] }), words = async id => ({ hi: ['一', '二', '三', '四'].map(n => `${id}${n}`), shop: [`${id}忙`, '找{誰}'] }), voice: more } = {}) {
   const w = { t: 0, sent: [], said: [], heard: [], people, asked: 0, after: [], left: 0, me: [10, 10], town: [], busy: false }, voice = { can, near: (list, rest, how) => { w.sent.push(list); w.rest = rest; w.how = how; }, after: (...a) => { w.after.push(a); }, leave: () => { w.left++; }, planned: new Map(), ...more };
-  let mind_ = 0; w.minds = () => mind_; w.g = createGreeter({ lines, allowed, walkable: () => true, people: () => [], busy: () => [], next: () => ({ x: 12, y: 10, d: 0, t: 5000 }), hero: () => w.me, emo() {}, say: (_, text) => w.said.push(text), speak: (id, text) => w.heard.push([id, text]), show() {},
+  let mind_ = 0; w.minds = () => mind_; w.g = createGreeter({ lines, allowed, early, walkable: () => true, people: () => [], busy: () => [], next: () => ({ x: 12, y: 10, d: 0, t: 5000 }), hero: () => w.me, emo() {}, say: (_, text) => w.said.push(text), speak: (id, text) => w.heard.push([id, text]), show() {},
     voice: more === null ? null : voice, folk: () => w.town, loading: () => w.busy, npcOf: id => `s${id}`, nearby: r => w.people.filter(p => p.d <= r).map(p => ({ q: p.q, d: p.d })), at: () => ({ q: w.tap, x: 12, y: 10, d: 0 }), mind: q => { mind_++; return mind(q); }, words: id => { w.asked++; return words(id); }, bar: { open() {}, close() {} }, now: () => w.t, roll: Math.random });
   w.voice = voice; w.who = (id, d, stand = true) => ({ d, q: { stand, p: { c: { id } } } }); w.go = async ms => { for (const end = w.t + ms; w.t < end; w.t += 100) { w.g.frame(); await tick(); } }; w.g.enter('town'); return w;
 }
@@ -135,6 +135,9 @@ test('整座城先挑好、先載：看得到的排最前面；點下去說的�
   w.me = [30, 10]; await w.go(600); assert.notEqual(w.rest, same, '走遠了重排'); assert.deepEqual(Object.fromEntries(w.rest), said, '重排不換句'); w.me = [10, 10];
   w.tap = w.people[2].q; w.g.tap(0, 0, {}); await tick(); await w.go(200); assert.deepEqual([w.said, w.heard], [[said['s丙']], [['丙', said['s丙']]]]); w.g.dismiss?.(true); w.people = []; await w.go(30000); assert.notEqual(Object.fromEntries(w.rest)['s丙'], said['s丙'], '說完挑了下一句');
   const many = street(); many.people = Array.from({ length: 20 }, (_, k) => many.who(`人${k}`, 1 + k / 10)); many.busy = true; await many.go(1500); assert.deepEqual([many.sent.at(-1).length, many.how], [GREET.voice[1], { wait: true }]); many.g.moved(); assert.equal(many.left, 1);
+});
+test('布幕還沒拉開、還不能點人，就先載', async () => {
+  const w = street({ allowed: () => false, early: () => true }); w.town = [{ id: '甲', d: 3 }]; await w.go(1500); assert.deepEqual(w.rest.map(p => p[0]), ['s甲']);
 });
 test('有劇情的人：載劇情的開場句，不載招呼；他在忙也一樣', async () => {
   const w = street({ mind: () => ({ why: 'shop' }), voice: { opener: id => (id === '甲' ? { audioUrl: URL_A } : id === '丁' ? {} : null) } }); w.people = [w.who('甲', 3, false)]; w.town = [{ id: '甲', d: 3 }, { id: '丁', d: 9 }, { id: '乙', d: 20 }]; await w.go(1500);

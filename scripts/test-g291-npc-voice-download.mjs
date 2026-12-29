@@ -35,7 +35,7 @@ async function town(more) { // 伺服器：模型沒額度，走存好的話和�
   w.rules = { idle: 1e6, typing: 1e6, part: 1, answer: 1e6, step: 0, keep: 1, reach: 60, least: 400, live: 30, gap: 60 }; w.voiceAudio = new w.win.Audio();
   w.talk = npc => { w.c = openNpcChat({ npc: { id: npc, name: '某人' }, doc: w.doc, win: w.win, home: w.home, uuid: randomUUID, post: w.post, act() {}, stay() {}, rules: w.rules, fixedVoice: true, voiceAudio: w.voiceAudio }); return w.c; };
   const all = e => [e, ...e.children.flatMap(all)]; w.chips = () => all(w.home).findLast(e => e.className === 'odin-chat-asks')?.children ?? []; w.end = async () => { w.c?.close(); await chat.saved(); rmSync(dir, { recursive: true, force: true }); }; w.last = () => w.sent.findLast(s => s.text !== undefined);
-  w.until = async ok => { for (let k = 0; k < 400 && !ok(); k++) await later(2); assert.ok(ok(), `等不到 ${JSON.stringify([w.c?.state(), w.sent.at(-1)])}`); }; w.settle = async () => { let n = -1; while (n !== w.net.length + w.done.length) { n = w.net.length + w.done.length; await later(12); } }; return w;
+  w.until = async ok => { for (let k = 0; k < 400 && !ok(); k++) await later(2); assert.ok(ok(), `等不到 ${JSON.stringify([w.c?.state(), w.sent.at(-1)])}`); }; w.settle = async () => { let n = -1; while (n !== w.net.length + w.done.length || w.now) { n = w.net.length + w.done.length; await later(12); } }; return w;
 }
 
 test('話題鈕：回答先挑定、只給雜湊網址、最多三個；按哪一顆都是猜好的那一檔；整段對話最多多載三句', async () => {
@@ -112,7 +112,7 @@ test('第一句不先載：靜音、音效關、音量零、背景、聊天窗�
   for (const [name, set] of [['靜音', w => { w.prefs.muted = true; }], ['音效關', w => { w.prefs.soundEnabled = false; }], ['音效零', w => { w.prefs.soundVolume = 0; }], ['總音量零', w => { w.prefs.masterVolume = 0; }], ['背景', w => { w.doc.hidden = true; }], ['聊天', (w, m) => m.voice.hold(true)]]) {
     const w = browser(), m = mouth(w); set(w, m); assert.equal(m.voice.can(), false, name); await m.voice.near([[1, '你好']], [[2, '早']]); assert.deepEqual([m.asked, w.net], [[], []], name);
   }
-  const rest = Array.from({ length: 70 }, (_, k) => [`人${k}`, '你好']); for (const [on, n] of [[{}, 71], [{ saveData: true }, 30], [{ effectiveType: '3g' }, 30]]) { const w = browser(), m = mouth(w); w.win.navigator.connection = on; await m.voice.near([[1, '你好']], rest); assert.deepEqual([w.done.length, w.net[0]], [n, urlOf(1, '你好')], JSON.stringify(on)); assert.ok(m.asked.every(L => L.length <= 40)); }
+  const rest = Array.from({ length: 70 }, (_, k) => [`人${k}`, '你好']); for (const [on, n] of [[{}, 71], [{ saveData: true }, 30], [{ effectiveType: '3g' }, 30]]) { const w = browser(), m = mouth(w); w.win.navigator.connection = on; for (let k = 0; k < 100 && w.done.length < n; k++) { await m.voice.near([[1, '你好']], rest); await later(5); } assert.deepEqual([w.done.length, w.net[0]], [n, urlOf(1, '你好')], JSON.stringify(on)); assert.ok(m.asked.every(L => L.length <= 40)); }
   const w = browser({ slow: 700, size: () => 1024 }), c = createClips({ win: w.win }); for (let k = 0; k < 2; k++) await Promise.all([c.near([urlOf(1, `${k}a`), urlOf(1, `${k}b`)])]); assert.equal(c.slow(), true, '每秒不到 20 KB：很慢');
 });
 test('換城：舊城的丟掉；聊天窗開著時名單不動、關了接著載', async () => {

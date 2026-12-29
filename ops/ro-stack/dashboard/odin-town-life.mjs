@@ -37,7 +37,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
 export const VERSION = Object.freeze({ g8l_hub: '98e727939330', prontera: 'e40795d90e30', geffen: '0a26ce8c7853', payon: '3a109885f8d2', morocc: 'aa6f1086f434', izlude: 'fcf3d6c41804', alberta: '84dfcc296796', aldebaran: '1c9db946c9ad', yuno: 'e532c529658e', harboro1: '6b6efd0cbf0a', gonryun: '0abec1353127', louyang: 'dbda40198d1d', ayothaya: 'bf748752be35', einbroch: 'dfb6282e67e3', einbech: 'e8a897bf9f73', moscovia: 'c799b53e311d', brasilis: '9ffb63a7a654', lighthalzen: '5961ca667896', comodo: '8bdbf71c9c9d', dewata: '5298b7bd8f61', umbala: 'c23f2ef07617', amatsu: '338fb31147b3', malaya: 'eeb1a13345f3' });
-const BARE = Object.freeze({ T: 7200000, nodes: [], seats: [], still: [], cast: [], script: '' }); // 沒有劇本的圖（室內）：沒有人走動、沒有人來找玩家，只有站著的人可以點（使用者 12/30）
+const BARE = Object.freeze({ T: 7200000, nodes: [], seats: [], still: [], cast: [], script: '' }); // 沒有劇本的圖（室內）：沒有人走動、沒有人來找玩家，只有劇情的人可以點（使用者 12/30）
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -72,7 +72,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   let greeter = null, map = null, town = null, people = [], actors = [], line = [], on = false, broken = false, gone = true, entered = 0, due = -Infinity, last = null, told = 0, poses = 0, share = 1, crowded = [];
   const elsewhere = new Set(), towns = new Map(), classes = new Map(), sent = new Map(), still = new Map(), chats = [], held = new Map(), said = new Map(), queue = [], stands = new Map(); // stands：伺服器編號 → 站著不動、可以點了聊天的那一位； sent：伺服器這次視野裡的 NPC；still：站著不動、會說話的人的編號；chats：表情亮到什麼時候；held：走路圖 → 上次用到的時刻；said：每個地點說到第幾輪
   const opened = new Map(); // 那座城的劇本到了沒
-  let bare = null; const scripted = (name = map) => Object.hasOwn(VERSION, name), lively = name => !broken && (scripted(name) || greeter?.peopled?.(name) === true); // 名單上這張圖有站著可以聊的人（odin-stand-talk.mjs has）
+  let bare = null; const scripted = (name = map) => Object.hasOwn(VERSION, name), lively = name => !broken && (scripted(name) || greeter?.peopled?.(name) === true); // 沒有劇本的圖（室內）：開了劇情才算（odin-story.mjs has）
+  const wake = () => { if (on || gone || !lively(map)) return false; on = true; adopt(false); return true; }; // 進圖以後劇情才到
   function open(name) { // 抓那座城的劇本，一頁只抓一次。抓到時人已經在那裡就接上
     if (!Object.hasOwn(VERSION, name) || towns.has(name)) return;
     towns.set(name, null);
@@ -400,14 +401,14 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       const bad = new Set(spoiled); open(name); adopt(true); for (const p of people) if (bad.has(p.c.walk)) Object.assign(p, { bad: true, own: false });
     },
     clear() { for (const p of people) if (p.bad) spoiled.add(p.c.walk); leave(); undye(); on = false; gone = true; }, // 離開這張圖
-    frame() { if (!on || !town) return; try { step(); } catch (error) { giveUp(error); } },
+    frame() { if (!on && wake()) greeter.enter(map); if (!on || !town) return; try { step(); } catch (error) { giveUp(error); } },
     loud, heard,
-    greet(make) { greeter = make(guests); if (!on && !gone && lively(map)) { on = true; adopt(false); } if (on) greeter.enter(map); },
+    greet(make) { greeter = make(guests); wake(); if (on) greeter.enter(map); },
     elsewhere(id, out) { if (out) elsewhere.add(id); else elsewhere.delete(id); due = -Infinity; }, // 這支手機把他演在別處（野外）：城裡先不畫，也不會來打招呼；false＝照行程回來
     async around(name, at) { // logo 階段：進場時畫面上會有哪幾位（頁面先載他們第一句的聲音）
       open(name); await opened.get(name); const ms = broken ? null : time(), next = towns.get(name); return ms === null || !next ? [] : close(next, ms, at).map(([p, d]) => { const c = next.data.cast[p]; return { id: c.local ? `${name}:${c.id}:${c.at}` : c.id, d }; });
     },
-    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,
+    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN, gidOf: who => line.find(q => q.on && q.fade >= 1 && !q.leaving && String(q.p.who) === who)?.gid ?? null,
     rows(name, list, at) { // 進場前先解好的圖：名單上的人換成「現在到幾秒內會出現在 at 附近的那幾位」的走路圖
       const ms = broken ? null : time(), next = towns.get(name);
       if (ms === null || !next) return list;

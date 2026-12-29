@@ -326,14 +326,15 @@ test('★站著不動的 NPC（使用者 12/29）：擠在一起也點得準，�
   hush = { quiet: true, hi: ['汪！'], emo: 3 }; w.log.length = 0; assert.equal(g.tap(...px(w, row[1], row[2]), BOX), true); w.run(1); assert.notEqual(e.direction, 6, '還不能聊的也看你一眼'); assert.ok(w.log.some(v => v.e === 'emo' && v.id === e.GID && v.emo === 3)); assert.equal(bars.length, 1); w.run(6); assert.deepEqual([e.direction, ...e.position.slice(0, 2)], [6, row[1], row[2]]); hush = null;
   g.tap(...px(w, row[1], row[2]), BOX); await settle(); w.run(1); g.hold(60000); w.life.take({ e: 'out', id: e.GID }); assert.equal(g.diagnostics().name, null, '他不見了：聊天收掉'); assert.ok(w.log.every(v => ['in', 'out', 'emo'].includes(v.e)));
 });
-test('★室內（沒有劇本的圖）：名單上有這張圖，站著的人點得到、會轉過來說話；沒有人自己跑來、不抓劇本、不擋載入畫面；名單上沒有就完全照舊', async () => {
+test('★室內（沒有劇本的圖）：開了劇情，劇情的人點得到、會轉過來說話，晚一步才開也一樣；沒有人自己跑來、不抓劇本、不擋載入畫面；沒開就完全照舊', async () => {
   const BOX = { left: 0, top: 0, width: 390, height: 844 }, home = 'test_in', hero = [50, 50], list = [[84, 48, 52], [85, 52, 52]], key = `${home}:84:48,52`, px = (x, y) => [(1 + (x - hero[0]) / 3.8) / 2 * 390, (1 - (y - hero[1] - 1) * 0.1) / 2 * 844 - 30];
-  const room = (peopled, late) => { const w = world({ home, list, hero, mine: () => false }), said = [], bars = []; let g = null, host = null; w.loads = 0;
-    const mount = () => w.life.greet(h => { host = h; return (g = createGreeter({ ...h, peopled: map => peopled && map === home, lines: id => (id === key ? { hi: ['你好。'], bye: ['走。'], re: [] } : null), words: async () => ({ hi: ['請坐。'] }), knows: id => peopled && id === key, allowed: () => true, say: (_, text) => said.push(text), bar: { open: id => bars.push(id), close() {} }, roll: () => 0 })); });
+  let open = true; const room = (peopled, late) => { const w = world({ home, list, hero, mine: () => false }), said = [], bars = []; let g = null, host = null; w.loads = 0;
+    const mount = () => w.life.greet(h => { host = h; return (g = createGreeter({ ...h, peopled: map => open && peopled && map === home, lines: id => (id === key ? { hi: ['你好。'], bye: ['走。'], re: [] } : null), words: async () => ({ hi: ['請坐。'] }), knows: id => peopled && id === key, allowed: () => true, say: (_, text) => said.push(text), bar: { open: id => bars.push(id), close() {} }, roll: () => 0 })); });
     if (late) { w.base(); mount(); } else { mount(); w.base(); } return { w, said, bars, mount, tap: at => g.tap(...at, BOX), at: p => host.at(...p, BOX) }; };
   for (const late of [false, true]) { const { w, said, bars, tap, at } = room(true, late); await settle(); assert.equal(w.life.waiting(), false); const before = w.loads; w.run(3); assert.equal(w.loads, before, '沒有劇本就不去抓');
     assert.equal(tap(px(52, 52)), false, '不在名單上的人照舊擋著、點了是走路'); assert.equal(tap(px(48, 52)), true); assert.equal(at(px(48, 52)).q.p.who, key); await settle(); w.run(1); assert.deepEqual([said, bars], [['請坐。'], [key]]); const e = [...w.ents.values()].find(v => v.job === 84); assert.notEqual(e.direction, 0, '轉過來看玩家'); assert.deepEqual(e.position.slice(0, 2), [48, 52], '人不動');
     w.leave(); w.base(); w.run(900, null, 200); assert.deepEqual([bars.length, w.shown().length, w.standing(), w.warned], [1, 0, 0, []], '十五分鐘沒有人自己跑來'); }
   const none = room(false); none.w.run(3); assert.equal(none.w.life.diagnostics().on, false); assert.equal(none.tap(px(48, 52)), false);
+  open = false; const slow = room(true); slow.w.run(1); assert.equal(slow.tap(px(48, 52)), false); open = true; slow.w.run(1); assert.equal(slow.tap(px(48, 52)), true, '劇情後來才到：不用重新進圖');
   const gone = room(true, false); gone.w.leave(); gone.mount(); assert.equal(gone.w.life.diagnostics().on, false, '已經離開那張圖：不打開');
 });
