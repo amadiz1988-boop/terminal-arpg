@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-receipt';
+import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-not-sent';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -372,7 +372,7 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   // The receipt check needs the card catalog (payout per card); without one, the exact check against the rows is what is left.
   const receiptOnly = late || !draw && !!cardCatalog && commandOutcome(command) === 'CONFIRMED';
   if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: receiptOnly})) return WAITING_TEXT;
-  if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
+  if (command.status !== 'CONFIRMED') return command.action === 'abandon' ? '剛才沒有送出，請再按一次' : '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
   if (!draw) { redeemed = command; return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta; }
   wallet();
   if (late) return '抽卡完成，請以目前背包與餘額為準';
@@ -387,7 +387,7 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
     onClose: () => { revealOpen = false; busy = false; renderPages(); }});
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
-const WAITING_TEXT = '還在確認結果，請稍候';
+const WAITING_TEXT = '還在確認結果，請稍候', READ_FAILED_TEXT = '結果讀取失敗，請按「再確認一次」';
 // The next exchange is built from rows that show the one before it: Native refuses older generations. They come with the push; if it stays out, one read.
 async function redeemRows(scope) {
   const reached = () => gachaRowsReached(redeemSnapshot, redeemed);
@@ -483,7 +483,7 @@ async function redeemBatch(picks) {
 async function queryPending() {
   if (!currentLiveScope(captureLiveScope()) || busy || !client.pending || client.pending.charId !== liveEntry?.charId) return;
   // A running batch still waits for this command: give it the answer, it settles it and goes on.
-  if (redeemBatchRunning) return client.readback(liveEntry.charId, {signal: liveScope.signal}).then(({command}) => { commandResults()?.deliver({command}); }, () => {});
+  if (redeemBatchRunning) return client.readback(liveEntry.charId, {signal: liveScope.signal}).then(({command}) => { commandResults()?.deliver({command}); }, () => { if (client.pending && !busy) { transactionMessage = READ_FAILED_TEXT; renderPages(); } });
   // Hand off observation to this deliberate one-shot lookup, never settle/reveal twice.
   abortLiveScope(true);
   busy = true; renderPages();
@@ -499,7 +499,7 @@ async function queryPending() {
       onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
     if (currentLiveScope(scope)) transactionMessage = command ? await settleLive(command, {scope, late}) : WAITING_TEXT;
   } catch {
-    if (currentLiveScope(scope)) transactionMessage = client.pending ? '結果讀取失敗，請按「再確認一次」' : '伺服器查無原指令，可重新選擇交易';
+    if (currentLiveScope(scope)) transactionMessage = client.pending ? READ_FAILED_TEXT : '伺服器查無原指令，可重新選擇交易';
   } finally { if (currentLiveScope(scope)) { busy = revealOpen; renderPages(); } }
 }
 function pendingControls(root) {
