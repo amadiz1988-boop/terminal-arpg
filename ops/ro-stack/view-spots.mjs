@@ -7,6 +7,7 @@ export const VIEW_SPOTS = Object.freeze({
   prt_fild08: spot('g8lv_prt08', [238, 65], [349, 260], [108, 228]),
   pay_fild08: spot('g8lv_pay08', [147, 111], [206, 208]),
   prt_fild05: spot('g8lv_prt05', [336, 105], [217, 338], [228, 243]),
+  yuno_fild03: spot('g8lv_yuno3', [100, 278], [77, 245]), // 火山口 (42,369) 山腳下
 });
 // 船的甲板：只能從登船口上去（ship-lines.mjs），不是「去看看」的地方，所以不在上面那張表。海船等地圖做好再加
 export const DECKS = Object.freeze({ air: Object.freeze({ targetMap: 'g8lv_air', scene: 'airplane2' }) });

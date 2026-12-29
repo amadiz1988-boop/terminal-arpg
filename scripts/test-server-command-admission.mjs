@@ -173,7 +173,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
   const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
-    lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
+    gameEntryBootstrap: null, lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
       sent.push(options);

@@ -145,7 +145,7 @@ async function fixture(t, mode = 'canonical') {
     validateCanonicalConfig, configWriteAdmission, canonicalToOpenKorePreview,
     assertHandlerNativeWaitAllowed() {}, withLegacyHandlerNativeWaitPermit: (_site, _expr, _callee, run) => run(),
     nativeSupplyConfigExecution: async () => ({ editable: true, applied: false, capabilities: m1ConfigExecutionCapabilities(true, true) }),
-    readAgentStateRow: async () => null, console,
+    readAgentStateRow: async () => null, console, queueActiveFarmAvoidUpdate: async () => null, // not hunting: nothing to apply
   });
   vm.runInContext(['STATE_REVISION', 'rolloutGatedActions', 'sessionAccount', 'buildCanonicalFarmRules', 'nativeSupplyServicePlan', 'nativeDeathSupplyServicePlan',
     'queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus',

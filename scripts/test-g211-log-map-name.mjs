@@ -3,6 +3,7 @@
 // 跑真 app.js 的函式原文（TS AST 取出）、真 state-delta-view.js、真 map-info.json；不手抄。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadDashboardCore } from './lib/load-dashboard-core.mjs';
 import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -29,7 +30,7 @@ const mapInfo = JSON.parse(readFileSync(join(repo, 'public/ro/data/map-info.json
 function appContext(info) {
   const context = vm.createContext({ globalThis: null, window: {}, setTimeout, clearTimeout });
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js']) vm.runInContext(readFileSync(join(DASH, file), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], context, autoRequires: false});
   vm.runInContext(`${declarations(['mapNames', 'hasHan', 'mapDisplayName', 'logPositionLabel', 'duration'])}\nvar mapInfoData = null;`, context);
   context.mapInfoData = info;
   return context;

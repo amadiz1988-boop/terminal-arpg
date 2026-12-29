@@ -69,7 +69,7 @@ function judgeStrike({ start, cuts, errors }) {
 }
 test('斷界定格 7 秒、30 隻同一刻倒下，連續三刀：不降級，10 秒內回到開始時', { timeout: 600000 }, async () => { judgeStrike(await scene({ play: strike })); });
 test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降級器）', { timeout: 600000 }, async () => {
-  const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
+  const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); else dots.frame(); shown = drawn;', 'if (drawn !== shown) dots.frame(); shown = drawn;'] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
 });
 
 // FPS-4 g（12/23 切頁不畫）：切到背包等頁（眼睛暫停→stage.away；回來眼睛每格都叫 size），怪照打、事件照收，畫面一秒最多畫一格；清單不積、平衡器不降級；回來下一格就是新畫面
@@ -87,14 +87,15 @@ function judgeTurned({ seen, before, per, early, late, back, after, errors }) {
 }
 test('切到背包等頁一分鐘：每秒最多畫一格、怪與特效不積、平衡器不降級，回來下一格就是新畫面', { timeout: 900000 }, async () => { const seen = await scene({ play: turned, args: [Number(process.env.AWAY_SECONDS ?? 60)] }), line = r => JSON.stringify({ ...r.work, ...r.live }); console.log(`看著 ${line(seen.seen)}${String.fromCharCode(10)}切走後 ${line(seen.early)}${String.fromCharCode(10)}切走最後 ${line(seen.late)}${String.fromCharCode(10)}回來 ${line(seen.after)}`); judgeTurned(seen); });
 for (const [name, mutate, why] of [
-  ['切走照畫', { 'odin-hunt-stage.mjs': ['if (away() && tick >= paintedAt', 'if (false && tick >= paintedAt'] }, /每秒畫幾格/], ['切走完全不畫', { 'odin-hunt-stage.mjs': ['AWAY_MS = 1000;', 'AWAY_MS = Infinity;'] }, /每秒畫幾格|怪數|越積越多/], ['沒畫的格當成卡', { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] }, /不降級/], ['回來沒收回', { 'odin-rbl-stage.mjs': ['      away = false;' + String.fromCharCode(10), ''] }, /回來下一格|每秒畫幾格|Expected values/],
+  ['切走照畫', { 'odin-hunt-stage.mjs': ['if (away() && tick >= paintedAt', 'if (false && tick >= paintedAt'] }, /每秒畫幾格/], ['切走完全不畫', { 'odin-hunt-stage.mjs': ['AWAY_MS = 1000;', 'AWAY_MS = Infinity;'] }, /每秒畫幾格|怪數|越積越多/], ['沒畫的格當成卡', { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); else dots.frame(); shown = drawn;', 'if (drawn !== shown) dots.frame(); shown = drawn;'] }, /不降級/], ['回來沒收回', { 'odin-rbl-stage.mjs': ['      away = false;' + String.fromCharCode(10), ''] }, /回來下一格|每秒畫幾格|Expected values/],
 ]) test(`改壞也抓得到（切頁）：${name}`, { timeout: 600000 }, async () => { const seen = await scene({ play: turned, args: [15], mutate }); assert.throws(() => judgeTurned(seen), why); });
 
 // FPS-1（使用者 12/23：忽然卡）：地圖出來之後，第一次抬頭、第一次打怪、停打再打、第一次打雷、第一次進沉浸、換一張圖，都不再當場編著色器（擋風玻璃自己的那幾支歸玻璃的工作單，不算）
 const surprises = async () => {
   const { run, swarm, stage, enter } = window.__page.do, seen = {}; let gfx = null; stage.probe(({ parts }) => { gfx = parts().gfx; });
-  const during = async (name, act, ms = 1500) => { const n = window.__compiled.length; await act(); await run(ms); seen[name] = window.__compiled.slice(n).filter(file => !file.startsWith('odin-glass')); };
+  const during = async (name, act, ms = 1500) => { const n = window.__compiled.length; await act(); await run(ms); seen[name] = window.__compiled.slice(n).filter(file => !file.startsWith('odin-glass') && file !== 'odin-gfx.mjs<odin-gfx-touch.mjs'); }; // odin-gfx-touch：設計成背景編、沒好就先不畫（buildLater；test-g211-entry-stall.mjs 守著）
   await during('第一次抬頭', async () => { for (let y = 190; y > 60; y -= 10) { stage.cameraLook(80, y); await run(17); } stage.cameraLook(null); });
+  for (let y = 60; y < 200; y += 10) { stage.cameraLook(80, y); await run(17); } stage.cameraLook(null); await run(1500); // 放手後鏡頭留在天空（設計如此）：拉回來，不然怪與特效在畫面外不畫，後面幾步什麼都量不到
   await during('第一次打怪', () => swarm(8), 3000);
   await during('停打 12 秒再打', async () => { swarm(0); await run(12000); swarm(8); }, 3000);
   await during('第一次打雷', async () => { gfx.forceWeather('storm'); await run(500); gfx.forceThunder(); });
@@ -106,9 +107,9 @@ const surprises = async () => {
 const judgeSurprises = ({ seen, errors }) => { assert.deepEqual(errors, []); assert.deepEqual(seen, Object.fromEntries(Object.keys(seen).map(k => [k, []]))); assert.equal(Object.keys(seen).length, 6); };
 test('遊玩中一支著色器都不編：第一次抬頭、第一次打怪、停打 12 秒再打、第一次打雷、第一次進沉浸、換一張圖', { timeout: 600000 }, async () => { judgeSurprises(await scene({ play: surprises })); });
 for (const [name, mutate, when] of [
-  ['同一支不留著', { 'odin-rbl-stage.mjs': ['  keepPrograms(Renderer.gl);', ''] }, ['停打 12 秒再打', '換一張圖再打']],
+  ['同一支不留著', { 'odin-rbl-stage.mjs': ['  programs = keepPrograms(Renderer.gl);', '  programs = true;'] }, ['停打 12 秒再打', '換一張圖再打']],
   ['技能特效沒有先編', { 'odin-rbl-stage.mjs': [' warmEffects(Renderer.gl, lookIdle);', ''] }, ['第一次打怪']],
-  ['天空沒有先編', { 'odin-rbl-stage.mjs': ['hunt?.warm(Renderer.gl);', ''], 'odin-cinema-stage.mjs': ['    else skyDome.warm(gl);\n', ''] }, ['第一次抬頭']],
+  ['天空沒有先編', { 'odin-rbl-stage.mjs': ['hunt?.warm(Renderer.gl);', ''], 'odin-cinema-stage.mjs': ['    else { skyDome.warm(gl); ridge?.warm(gl); }\n', ''] }, ['第一次抬頭']],
 ]) test(`改壞也抓得到（遊玩中才編）：${name}`, { timeout: 600000 }, async () => { const { seen } = await scene({ play: surprises, mutate }); for (const k of when) assert.ok(seen[k].length, `${k} 沒抓到：${JSON.stringify(seen)}`); });
 
 // [改壞什麼, 檔, 原文, 換成, 要抓到什麼]：每一種「放大」或「不還」都要被同一套判定抓到，而且是抓到那一樣

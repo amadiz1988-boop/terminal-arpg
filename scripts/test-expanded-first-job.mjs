@@ -24,7 +24,8 @@ const expandedJobs = [
 ];
 
 for (const [key, rathenaJob] of expandedJobs) {
-  requireText(dashboard, `'${key}',`, `dashboard allowlist ${key}`);
+  // The dashboard.mjs allowlist was dead code and went in 04dc2c0ab (D2); the page's first-job table is what the player is shown.
+  requireText(app, `\n    ${key}: {\n      name:`, `page first-job table ${key}`);
   requireText(
     plugin,
     `${key} => ['iz_ac01', 60, 67],`,
@@ -65,13 +66,14 @@ requireText(npc, '.@minimum_base = 12; // Asura [2]', 'Ninja equip level');
 requireText(npc, 'OnExpandedRepair:', 'expanded-job recovery command');
 requireText(plugin, 'process_expanded_onboarding_repair();', 'expanded-job automatic repair');
 requireText(app, "4046: '跆拳'", 'Taekwon live class name');
-requireText(dashboard, '23, 24, 25, 4046', 'expanded Eden live class ids');
+const liveClassIds = dashboard.split('// job-table:begin ranking')[1]?.split('// job-table:end ranking')[0].match(/\d+/g) ?? [];
 for (const [jobId, expectedCount] of [
   [23, 51],
   [4046, 17],
   [24, 22],
   [25, 23],
 ]) {
+  if (!liveClassIds.includes(String(jobId))) throw new Error(`dashboard live class ids miss ${jobId}`);
   const skills = skillTrees.jobs[String(jobId)]?.skills ?? [];
   if (skills.length !== expectedCount)
     throw new Error(`skill tree count mismatch for ${jobId}: ${skills.length}`);

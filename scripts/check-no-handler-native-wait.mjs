@@ -106,7 +106,7 @@ export function readBaseAllowlist(root, ref, git = defaultGit(root)) {
   return JSON.parse(shown.stdout);
 }
 
-function main(argv) {
+export function main(argv) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const baseAt = argv.indexOf('--base');
   let base = null;

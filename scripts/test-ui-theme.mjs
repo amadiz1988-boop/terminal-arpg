@@ -175,5 +175,6 @@ test('private assets stay out of Git', () => {
   const cwd = new URL('.', root);
   assert.equal(manifest.public_git_binary, false);
   execFileSync('git', ['check-ignore', '-q', 'ops/ro-stack/dashboard/assets/ui-themes/heroine-roxy/roxy-01/panel.webp'], { cwd });
-  assert.equal(execFileSync('git', ['ls-files', 'ops/ro-stack/dashboard/assets/ui-themes'], { cwd, encoding: 'utf8' }), '');
+  // The one public file: idle-splash's opening sound (#645, moved here by #647 because deploy lists service media only under this folder). Any other file is red.
+  assert.equal(execFileSync('git', ['ls-files', 'ops/ro-stack/dashboard/assets/ui-themes'], { cwd, encoding: 'utf8' }), 'ops/ro-stack/dashboard/assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3\n');
 });
