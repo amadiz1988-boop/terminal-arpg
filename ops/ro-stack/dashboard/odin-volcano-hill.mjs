@@ -14,7 +14,7 @@ export function hillMesh(buffer) { // 高度（極座標）→ 頂點與三角�
 }
 // 這一刻的光：地面亮幾成、煙的顏色。白天、黃昏、夜裡三組混（黃昏看太陽多低）
 const GROUND = [[1, 1, 1], [0.62, 0.42, 0.33], [0.22, 0.27, 0.40]], STEAM = [[1, 1, 1], [0.92, 0.70, 0.60], [0.10, 0.12, 0.18]];
-export function lightNow(env) { const n = clamp(env?.tod?.night ?? 0), low = env && !env.indoor ? (1 - smooth(4, 22, env.sun?.elev ?? 60)) * (1 - n) : 0, w = [1 - n - low, low, n], by = c => [0, 1, 2].map(i => w[0] * c[0][i] + w[1] * c[1][i] + w[2] * c[2][i]); return { ground: by(GROUND), steam: by(STEAM) }; }
+export function lightNow(env) { const n = clamp(env?.tod?.night ?? 0), low = env && !env.indoor ? (1 - smooth(4, 22, env.sun?.elev ?? 60)) * (1 - n) : 0, w = [1 - n - low, low, n], by = c => [0, 1, 2].map(i => w[0] * c[0][i] + w[1] * c[1][i] + w[2] * c[2][i]); return { ground: by(GROUND), steam: by(STEAM), hot: 0.3 * w[0] + 0.8 * w[1] + w[2] }; } // hot：岩漿的紅看得多清楚（白天淡、夜裡最亮）
 // 光影（受光、溝、火口缺口）離線烘成一張從正上方看的灰階圖（shade.webp，±3.2 單位）。霧和顏色跟著高低、遠近慢慢變，在頂點算就好：hillFade＝(多像火山渣, 多紅, 淡進天邊幾成)
 export const HILL_GLSL = Object.freeze({
   vertex: ['vec2 hillUv(vec3 p) { return p.xz / 6.4 + 0.5; }', 'vec3 hillFade(vec3 p, vec3 eye) { return vec3(smoothstep(0.35, 1.3, p.y), smoothstep(1.05, 1.4, p.y), clamp(0.06 + 0.05 * length(p - eye) + 0.36 * (1.0 - smoothstep(-0.1, 0.95, p.y)), 0.0, 0.9)); }'].join(NL),

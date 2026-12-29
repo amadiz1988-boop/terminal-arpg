@@ -3,13 +3,13 @@
 // 灰柱與傘雲不在這裡：前 20 秒是 odin-gfx-burst.mjs，之後是 odin-gfx-volcano-far.mjs。座標和 burst 同一套：火口為原點，1＝25 格，前＝從觀賞點看過去。
 import { HEAD, NL, clamp, kit, mix, outOfSight, smooth, tierOf } from './odin-gfx-weather-kit.mjs';
 import { PANE, burstTime, cameraOf, noiseOf } from './odin-gfx-burst.mjs';
-import { HILL_GLSL, VOLCANO_FILES, hillMesh } from './odin-volcano-hill.mjs';
-export const NEAR = Object.freeze({ mesh: '/assets/weather/volcano-near.99644d6f49d3dc2c.bin', lava: '/assets/weather/volcano-lava.fddf5bd881190c44.webp', bombs: 360, steps: 64, area: Object.freeze([-2.6, -3.6, 5.2, 4.2]) }); // area：河道圖蓋住哪一塊（左、近、寬、深）
+import { HILL_GLSL, VOLCANO_FILES, hillMesh, lightNow } from './odin-volcano-hill.mjs';
+export const NEAR = Object.freeze({ trails: '/ro/client/weather/volcano-bombs.c38e4a8782c8c217.bin', lava: '/ro/client/weather/volcano-lava.fddf5bd881190c44.webp', bombs: 360, steps: 64, area: Object.freeze([-2.6, -3.6, 5.2, 4.2]) }); // area：河道圖蓋住哪一塊（左、近、寬、深）
 export const LAVA = Object.freeze({ start: 15.5, speed: 0.075, first: 22, every: 32, gravity: 0.24, before: 300, cool: 240 }); // 熔岩幾秒開始流、前緣每秒走多遠；大噴發第一次在幾秒、之後每隔幾秒；解除前幾秒開始熄
 export const NEAR_TIERS = Object.freeze([{ fountain: 6000, core: 110, bombs: 360, stones: 3, crack: 1 }, { fountain: 3600, core: 80, bombs: 240, stones: 2, crack: 1 }, { fountain: 2000, core: 50, bombs: 120, stones: 1, crack: 0 }, { fountain: 700, core: 30, bombs: 0, stones: 0, crack: 0 }].map(Object.freeze));
-// 這一刻：here 山濃幾成（爆發前 5 分鐘慢慢從霧裡出來）、front 熔岩前緣走了多遠、fire 火光；since 上一次大噴發幾秒前（還沒＝-1）
+// 這一刻：here 光和天邊的霧換到爆發那一套幾成（山本身和平時同一座，一直都在）、front 熔岩前緣走了多遠、fire 火光；since 上一次大噴發幾秒前（還沒＝-1）
 export function nearLook(q, left = Infinity) {
-  const here = smooth(-LAVA.before, -LAVA.before + 60, q) * smooth(0, 120, left); if (!(here > 0)) return null;
+  if (!(q >= -LAVA.before && left > 0)) return null; const here = smooth(-LAVA.before, -LAVA.before + 60, q) * smooth(0, 120, left);
   const n = q - LAVA.first; return { here, front: q > LAVA.start ? Math.min(0.1 + (q - LAVA.start) * LAVA.speed, 4) : -1, fire: q > LAVA.start ? smooth(LAVA.start, LAVA.start + 2, q) * smooth(60, LAVA.cool, left) : 0, since: n < 0 ? -1 : n % LAVA.every };
 }
 const TONE = Object.freeze({ sky: [[1, 1, 1], [0.17, 0.19, 0.31], [0.018, 0.026, 0.055]], ground: [[1, 1, 1], [0.34, 0.235, 0.20], [0.10, 0.125, 0.20]], air: [[0.62, 0.68, 0.74], [0.50, 0.20, 0.085], [0.018, 0.024, 0.045]], rock: [[0.13, 0.11, 0.10], [0.07, 0.05, 0.05], [0.02, 0.02, 0.025]] }), HEAT = [1, 1.2, 1.3], GLOW = [0.30, 0.42, 1.05], SHINE = [1, 0.25, 0];
@@ -24,7 +24,7 @@ export const LAVA_LIGHT_GLSL = 'vec3 lavaLit(vec3 c, vec3 n, vec3 toward, vec4 l
 const clearOf = (event, now) => (Number.isFinite(event?.phases?.clear) ? (event.phases.clear - now) / 1000 : Infinity);
 
 const f1 = x => (Number.isInteger(x) ? `${x}.0` : String(x));
-const COMMON = [HEAD, `const float MM = ${f1(PANE.mm)}, FIRST = ${f1(LAVA.first)}, EVERY = ${f1(LAVA.every)}, G = ${f1(LAVA.gravity)}, START = ${f1(LAVA.start)}, UNIT = ${f1(PANE.unit)};`, 'uniform vec4 uQ, uL, uT; uniform vec3 uE, uSky, uGrd, uAir, uRock; // uQ 爆發後幾秒、離上次大噴發幾秒（負＝還沒）、畫面寬高比、鏡頭張角｜uL 前緣、火光、放射、白天幾成｜uT 山濃幾成、紅石幾層、要不要細裂縫',
+const COMMON = [HEAD, `const float MM = ${f1(PANE.mm)}, FIRST = ${f1(LAVA.first)}, EVERY = ${f1(LAVA.every)}, G = ${f1(LAVA.gravity)}, START = ${f1(LAVA.start)}, UNIT = ${f1(PANE.unit)};`, 'uniform vec4 uQ, uL, uT; uniform vec3 uE, uSky, uGrd, uAir, uRock; // uQ 爆發後幾秒、離上次大噴發幾秒（負＝還沒）、畫面寬高比、鏡頭張角｜uL 前緣、火光、放射、白天幾成｜uT 沒用、紅石幾層、要不要細裂縫、噴泉多旺',
   'vec3 film(vec3 c) { c *= 0.86; return pow(clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }'].join(NL);
 export const HILL_VS = [COMMON, HILL_GLSL.vertex, 'layout(location = 0) in vec3 aP; uniform mat4 uM; out vec3 vP, vK; out vec2 vU; void main() { vP = aP; vU = hillUv(aP); vK = hillFade(aP, uE); gl_Position = uM * vec4(aP, 1.0); }'].join(NL);
 export const HILL_FS = [COMMON, HILL_GLSL.fragment, 'in vec3 vP, vK; in vec2 vU; out vec4 o; uniform sampler2D uN, uD, uR; uniform vec4 uA;',
@@ -47,7 +47,7 @@ export const HILL_FS = [COMMON, HILL_GLSL.fragment, 'in vec3 vP, vK; in vec2 vU;
   '        float T = 0.03 + inside * (hot * 0.50 * smoothstep(0.72, 1.15, core * 0.55 + hot * 0.55 + (N1(w * 0.021) - 0.5) * 0.8) + crack * mix(0.46, 0.92, clamp(core * 0.45 + hot * 0.65, 0.0, 1.0)) + 0.20 * mix(0.55, 1.0, hot) + fine * 0.15 * hot + edge * mix(0.30, 0.46, hot) * smoothstep(0.25, 0.5, N1(w * 0.05)) + pow(1.0 - smoothstep(0.0, 0.85, s + (N1(w * vec2(0.030, 0.007) + 0.3) - 0.5) * 0.5), 1.5) * smoothstep(-0.02, 0.75, c + (N1(w * 0.03) - 0.5) * 0.6) * (0.10 + 0.50 * smoothstep(0.25, 0.75, N1(vec2(w.x * 0.045, w.y * 0.011))) + 0.24 * crack - 0.22 * step(P.y, 0.42) * (1.0 - crack))) + 0.55 * (1.0 - smoothstep(0.0, 0.13, fr)) * smoothstep(0.25, 0.5, N1(p.xz * 11.0));',
   '        T *= mix(1.0, 0.74, smoothstep(0.35, 1.35, s) * smoothstep(0.0, 0.16, fr)); T -= 0.12 * (1.0 - uL.w) * (1.0 - smoothstep(0.20, 0.50, T)); T *= 0.35 + 0.65 * uT.w; float rl = clamp(0.55 + (N1(w * 0.045) - N1(w * 0.045 + vec2(0.012, -0.014))) * 3.5 + 0.3 * (P.x - 0.3), 0.15, 1.3);',
   '        vec3 crust = vec3(0.022, 0.024, 0.030) * (uGrd * 2.2 + uSky * 0.6) * rl; col = mix(col, crust * (1.0 - smoothstep(0.45, 0.8, T)) + heat(clamp(T, 0.0, 1.0)) * uL.z, a); on = max(on, a); } } }',
-  '  o = vec4(mix(film(col), uAir, vK.z * (1.0 - 0.55 * uL.y * exp(-dot(p.xz, p.xz) * 0.9)) * (1.0 - 0.72 * on)), 1.0) * uT.x; }'].join(NL);
+  '  o = vec4(mix(film(col), uAir, vK.z * (1.0 - 0.55 * uL.y * exp(-dot(p.xz, p.xz) * 0.9)) * (1.0 - 0.72 * on)), 1.0); }'].join(NL);
 // 噴泉（uK.x＝0）、亮芯（2）、火山彈（1）：一顆一個方片，沿著飛的方向拉長
 export const SPRAY_VS = [COMMON, 'uniform mat4 uM; uniform vec4 uK; uniform sampler2D uB; out vec4 vC; out vec2 vQ; float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }',
   'void main() { int id = gl_VertexID / 6, c = gl_VertexID % 6; vec2 k = vec2(c == 1 || c == 2 || c == 4 ? 1.0 : -1.0, c == 2 || c == 4 || c == 5 ? 1.0 : -1.0); float n = float(id), t = uQ.x, b0 = t - FIRST, size, T, al = 1.0; vec3 p, back; gl_Position = vec4(2.0); vC = vec4(0.0); vQ = k; float pul = 0.74 + 0.20 * sin(t * 1.7 + sin(t * 0.63) * 2.0) + 0.12 * sin(t * 4.3);',
@@ -63,12 +63,7 @@ export const SPRAY_FS = [COMMON, 'uniform vec4 uK; in vec4 vC; in vec2 vQ; out v
   '  vec3 e = t < 0.35 ? mix(film(uRock), vec3(0.66, 0.16, 0.06), t / 0.35) : t < 0.7 ? mix(vec3(0.66, 0.16, 0.06), vec3(1.0, 0.50, 0.13), (t - 0.35) / 0.35) : mix(vec3(1.0, 0.50, 0.13), vec3(1.0, 0.80, 0.34), (t - 0.7) / 0.3); if (core > 0.5) { a = min(a * 1.8, 1.0); e = vec3(1.0, 0.58, 0.16); } o = vec4(e, core > 0.5 ? 0.45 : 1.0) * a * uT.w; }'].join(NL);
 
 const bytes = src => fetch(src).then(r => { if (!r.ok) throw Error(String(r.status)); return r; });
-const loadNear = () => Promise.all([bytes(NEAR.mesh).then(r => r.arrayBuffer()), ...[NEAR.lava, NEAR.rock].map(s => bytes(s).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))]);
-export function meshOf(buffer) { // 高度（極座標）→ 頂點與三角形
-  const { rings, segs, r0, r1, power } = NEAR, h = new Int16Array(buffer, 0, rings * segs), xyz = new Float32Array(rings * segs * 3), tri = new Uint16Array((rings - 1) * segs * 6); let k = 0;
-  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) { const r = r0 + (r1 - r0) * (i / (rings - 1)) ** power, a = j / segs * 2 * Math.PI, v = i * segs + j; xyz.set([r * Math.cos(a), h[v] / 8192, r * Math.sin(a)], v * 3); if (i < rings - 1) { const w = i * segs + (j + 1) % segs; tri.set([v, w, v + segs, w, w + segs, v + segs], k); k += 6; } }
-  return { xyz, tri, bombs: new Uint16Array(buffer, rings * segs * 2, NEAR.bombs * NEAR.steps * 4) };
-}
+const loadNear = () => Promise.all([...[VOLCANO_FILES[0], NEAR.trails].map(s => bytes(s).then(r => r.arrayBuffer())), ...[NEAR.lava, VOLCANO_FILES[1]].map(s => bytes(s).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))]);
 // 模組座標 → 螢幕：proj × view × （火口為原點、25 格一單位、前＝觀賞點看過去）
 export function matrixOf(view, proj) {
   const [cx, cz] = PANE.crater, n = Math.hypot(cx - PANE.stand[0], cz - PANE.stand[1]), F = [(cx - PANE.stand[0]) / n, (cz - PANE.stand[1]) / n], U = PANE.unit, M = [F[1] * U, 0, -F[0] * U, 0, 0, -U, 0, 0, F[0] * U, 0, F[1] * U, 0, cx, -PANE.base, cz, 1];
@@ -77,32 +72,32 @@ export function matrixOf(view, proj) {
 const HILL = (() => { const r = 5.2 * PANE.unit, [x, z] = PANE.crater; return [x - r, x + r, PANE.base - 1.6 * PANE.unit, PANE.base + 1.5 * PANE.unit, z - r, z + r]; })(), SPRAY = (() => { const r = 1.6 * PANE.unit, [x, z] = PANE.crater; return [x - r, x + r, PANE.base, PANE.base + 4.2 * PANE.unit, z - r, z + r]; })();
 
 export function installVolcanoNear({ gl, glState, WebGL = null, load = loadNear }) {
-  const K = kit(gl, glState, WebGL), RIVER = 11, ROCK = 10; let made = null, broken = null, asked = null, ready = null, last = { hill: 0, spray: 0, why: '沒有事件' };
-  const drop = () => { if (made) { for (const p of ['hill', 'spray']) gl.deleteProgram(made[p]); for (const t of ['noise', 'river', 'rock', 'bombs']) gl.deleteTexture(made[t]); for (const b of made.buffers) gl.deleteBuffer(b); gl.deleteVertexArray(made.vao); gl.deleteVertexArray(made.bare); } made = null; };
+  const K = kit(gl, glState, WebGL), RIVER = 11, SHADE = 10; let made = null, broken = null, asked = null, ready = null, last = { hill: 0, spray: 0, why: '沒有事件' };
+  const drop = () => { if (made) { for (const p of ['hill', 'spray']) gl.deleteProgram(made[p]); for (const t of ['noise', 'river', 'shade', 'bombs']) gl.deleteTexture(made[t]); for (const b of made.buffers) gl.deleteBuffer(b); gl.deleteVertexArray(made.vao); gl.deleteVertexArray(made.bare); } made = null; };
   const image = (img, wrap) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); img.close?.(); return t; };
   function prepare() {
-    if (made || broken) return Boolean(made); if (!asked) { const mine = asked = {}; load().then(r => { if (asked === mine) ready = r; else r.slice(1).forEach(i => i.close?.()); }, e => { broken = String(e?.message ?? e); }); } if (!ready) return false;
+    if (made || broken) return Boolean(made); if (!asked) { const mine = asked = {}; load().then(r => { if (asked === mine) ready = r; else r.slice(2).forEach(i => i.close?.()); }, e => { broken = String(e?.message ?? e); }); } if (!ready) return false;
     const s = K.save(); try {
-      const [buffer, river, rock] = ready, m = meshOf(buffer), vao = gl.createVertexArray(), buffers = [gl.createBuffer(), gl.createBuffer()]; ready = null;
+      const [buffer, trails, river, shade] = ready, m = hillMesh(buffer), vao = gl.createVertexArray(), buffers = [gl.createBuffer(), gl.createBuffer()]; ready = null;
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, m.xyz, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      gl.activeTexture(gl.TEXTURE0 + 12); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); const bombs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bombs); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, NEAR.steps, NEAR.bombs, 0, gl.RGBA, gl.HALF_FLOAT, m.bombs); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-      made = { vao, buffers, bombs, count: m.tri.length, bare: gl.createVertexArray(), noise: noiseOf(gl), river: image(river, gl.CLAMP_TO_EDGE), rock: image(rock, gl.REPEAT), hill: K.build(HILL_VS, HILL_FS), spray: K.build(SPRAY_VS, SPRAY_FS) };
+      gl.activeTexture(gl.TEXTURE0 + 12); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); const bombs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bombs); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, NEAR.steps, NEAR.bombs, 0, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(trails)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      made = { vao, buffers, bombs, count: m.tri.length, bare: gl.createVertexArray(), noise: noiseOf(gl), river: image(river, gl.CLAMP_TO_EDGE), shade: image(shade, gl.MIRRORED_REPEAT), hill: K.build(HILL_VS, HILL_FS), spray: K.build(SPRAY_VS, SPRAY_FS) };
     } catch (e) { broken = String(e?.message ?? e); } K.restore(s); return Boolean(made);
   }
   const planOf = o => { if (o?.map !== PANE.map) return null; const q = burstTime(o.event, o.now), look = q === null ? null : nearLook(q, clearOf(o.event, o.now)), tier = look ? tierOf(o.level, o.performanceMode) : -1; return tier < 0 ? null : { q, look, tier, T: NEAR_TIERS[tier] }; };
   function feed(p, { q, look, T }, o) {
     const U = n => K.at(p, n), c = nearTone(o.day ?? 1, o.night ?? 0), C = cameraOf(o.view, o.proj); gl.useProgram(p); gl.uniformMatrix4fv(U('uM'), false, matrixOf(o.view, o.proj));
-    gl.uniform4f(U('uQ'), q, look.since, o.proj[5] / o.proj[0], 1 / o.proj[5]); gl.uniform4f(U('uL'), look.front, look.fire * c.glow, c.heat, c.shine); gl.uniform4f(U('uT'), look.here, T.stones, T.crack, look.fire); gl.uniform3f(U('uE'), ...C.E); gl.uniform3f(U('uSky'), ...c.sky); gl.uniform3f(U('uGrd'), ...c.ground); gl.uniform3f(U('uAir'), ...(o.haze ?? c.air)); gl.uniform3f(U('uRock'), ...c.rock); return U;
+    gl.uniform4f(U('uQ'), q, look.since, o.proj[5] / o.proj[0], 1 / o.proj[5]); gl.uniform4f(U('uL'), look.front, look.fire * c.glow, c.heat, c.shine); gl.uniform4f(U('uT'), 0, T.stones, T.crack, look.fire); const k = look.here, calm = lightNow(o.env).ground, ground = c.ground.map((x, i) => mix(calm[i], x, k)), air = o.haze ? c.air.map((x, i) => mix(o.haze[i], x, k)) : c.air; gl.uniform3f(U('uE'), ...C.E); gl.uniform3f(U('uSky'), ...c.sky); gl.uniform3f(U('uGrd'), ...ground); gl.uniform3f(U('uAir'), ...air); gl.uniform3f(U('uRock'), ...c.rock); return U;
   }
-  const more = [RIVER, ROCK], keep = () => more.map(i => glState.tex2d.get(gl.TEXTURE0 + i) ?? null), back = was => more.forEach((i, k) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, was[k]); });
+  const more = [RIVER, SHADE], keep = () => more.map(i => glState.tex2d.get(gl.TEXTURE0 + i) ?? null), back = was => more.forEach((i, k) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, was[k]); });
   const none = (k, why) => { last = { ...last, [k]: 0, why }; return 0; };
-  // o：{ event, now, map, view, proj, height, level, performanceMode, day, night, haze（遠方霧色，線性；沒給＝照天色） }
+  // o：{ event, now, map, view, proj, height, level, performanceMode, day, night, env 這一刻的天色、haze 天邊的霧色（沒給＝照爆發那一套） }
   return {
     prepare, lost() { made = ready = broken = asked = null; }, dispose() { drop(); ready = asked = broken = null; }, diagnostics: () => ({ ...last, error: broken, ready: Boolean(made) }),
     ground(o) { // 地面剛畫完
       const plan = planOf(o); if (!plan) return none('hill', '不在爆發的時段或地圖'); if (!prepare()) return none('hill', broken ?? '資料還沒載好'); if (outOfSight(HILL, o.view, o.proj)) return none('hill', '看不到火山');
-      const s = K.save(), was = keep(); K.begin(made.vao, made.noise, { tex: made.river }); if (plan.look.here >= 1) gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0 + ROCK); gl.bindTexture(gl.TEXTURE_2D, made.rock);
-      const U = feed(made.hill, plan, o); gl.uniform1i(U('uN'), 12); gl.uniform1i(U('uD'), 13); gl.uniform1i(U('uR'), ROCK); gl.uniform4f(U('uA'), ...NEAR.area); gl.drawElements(gl.TRIANGLES, made.count, gl.UNSIGNED_SHORT, 0); back(was); K.restore(s); last = { ...last, hill: 1, tier: plan.tier, why: null }; return 1;
+      const s = K.save(), was = keep(); K.begin(made.vao, made.noise, { tex: made.river }); gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0 + SHADE); gl.bindTexture(gl.TEXTURE_2D, made.shade);
+      const U = feed(made.hill, plan, o); gl.uniform1i(U('uN'), 12); gl.uniform1i(U('uD'), 13); gl.uniform1i(U('uR'), SHADE); gl.uniform4f(U('uA'), ...NEAR.area); gl.drawElements(gl.TRIANGLES, made.count, gl.UNSIGNED_SHORT, 0); back(was); K.restore(s); last = { ...last, hill: 1, tier: plan.tier, why: null }; return 1;
     },
     frame(o) { // 角色畫完之後
       const plan = planOf(o); if (!plan || !(plan.look.fire > 0)) return none('spray', '沒有噴泉'); if (!made || outOfSight(SPRAY, o.view, o.proj)) return none('spray', '看不到火口');

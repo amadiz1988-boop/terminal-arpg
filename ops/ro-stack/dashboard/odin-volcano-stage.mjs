@@ -6,6 +6,7 @@ import { installVolcanoNear, lavaLight } from './odin-gfx-volcano-near.mjs';
 import { ASH_COLOR, BODY, FALL, fallEnv, fallLook, glassOf, installVolcanoAsh } from './odin-gfx-volcano-ash.mjs';
 import { seaLook, setSeaVolcano } from './odin-sea-volcano.mjs';
 import { GAME_DAY } from './odin-gfx-sky.mjs';
+import { lightNow } from './odin-volcano-hill.mjs';
 import { depthCopy } from './odin-gfx-funnel.mjs';
 import { installVolcanoSound } from './odin-volcano-sound.mjs';
 
@@ -42,19 +43,21 @@ export function coatOf(event, now, map) { const look = fallLook(event, now, map)
 export const depthRule = (search = globalThis.location?.search ?? '') => { const v = new URLSearchParams(search).get('volcanodepth'); return v === 'on' || v === 'off' ? v : 'auto'; };
 // kit：{ gl, glState, WebGL }；Camera 原廠鏡頭（震動、低頻大擺，字和按鈕不動）；calm() 減少動態；setSea 要用打包檔裡那一份（海面讀的是那一份，自己 import 會是另一份）
 export function installVolcanoStage(kit, { Camera = null, calm = () => false, setSea = setSeaVolcano, parts = {}, rule = depthRule(), audio = null } = {}) {
-  const make = { burst: installBurst, near: installVolcanoNear, far: installVolcanoFar, ash: installVolcanoAsh, ...parts }, live = {}, use = k => (live[k] ??= make[k](kit)); let quaked = null, now = null, depth = null, flat = rule === 'off'; const sound = audio && (parts.sound ?? installVolcanoSound)(audio); // audio：{ context, volume }，沒給＝無聲
-  const inputs = c => ({ ...c, day: clamp((1 - c.night) * (c.sun ?? 1)) });
+  const make = { burst: installBurst, near: installVolcanoNear, far: installVolcanoFar, ash: installVolcanoAsh, ...parts }, live = {}, use = k => (live[k] ??= make[k](kit)); let quaked = null, now = null, depth = null, steaming = false, flat = rule === 'off'; const sound = audio && (parts.sound ?? installVolcanoSound)(audio); // audio：{ context, volume }，沒給＝無聲
+  const inputs = c => ({ ...c, light: lightNow(c.env).steam, hot: lightNow(c.env).hot, day: clamp((1 - c.night) * (c.sun ?? 1)) });
   return {
-    // 天空畫完、海面之前。c：{ event, now, map, view, proj, width, height, level, performanceMode, night 0～1, sun 日光剩幾成, wind, lights 燈表, tick 網頁時鐘, format 場景深度的格式 }
+    // 天空畫完、海面之前。c：{ event, now, map, view, proj, width, height, level, performanceMode, night 0～1, sun 日光剩幾成, wind, env 這一刻的天色, haze 天邊的霧色, lights 燈表, tick 網頁時鐘, format 場景深度的格式 }
     sky(c) {
       now = c.event ? inputs(c) : null; const sea = seaLook(c.event, c.now, c.map, c.night); setSea(sea && { ...sea, mirror: () => live.far?.mirror(inputs(c)) ?? false });
       return now && SITES[c.map] ? use('far').frame(now) : 0;
     },
     floor(c) { return c.event && c.map === PANE.map ? use('near').ground(inputs(c)) : 0; },
+    // 平時那座山（odin-view-volcano.mjs）讓開時煙留幾成：爆發那一支的白煙畫出來才收掉，解除前 2 分鐘再冒回來
+    calmSteam({ event, now: ms }) { return burstTime(event, ms) < 0 ? (steaming ? 0 : 1) : 1 - smooth(0, 120, (event.phases.clear - ms) / 1000); },
     // 角色之後：噴泉 → 爆發那 20 秒 → 落灰（最靠近眼睛，最後畫）
     frame(c) {
       if (!c.event) return 0; sound?.update(c.event, c.now, c.map); const o = inputs(c); let n = 0;
-      if (c.map === PANE.map) { n += use('near').frame(o); const q = burstTime(c.event, c.now), fb = kit.glState?.fb; if (rule === 'auto' && (c.level >= 2 || c.performanceMode)) flat = true; n += use('burst').frame({ ...o, depth: fb && !flat && q > -190 && q < 23 ? (depth ??= depthCopy(kit.gl)).update(fb, c.width, c.height, c.format) : null }); this.quake(c); } // 深度只在前兆與爆發那 20 秒搬（縮成 1/4）：灰柱才不會蓋到前面的樹和人
+      if (c.map === PANE.map) { n += use('near').frame(o); const q = burstTime(c.event, c.now), fb = kit.glState?.fb; if (rule === 'auto' && (c.level >= 2 || c.performanceMode)) flat = true; const drew = use('burst').frame({ ...o, depth: fb && !flat && q > -190 && q < 23 ? (depth ??= depthCopy(kit.gl)).update(fb, c.width, c.height, c.format) : null }); n += drew; steaming = q < 0 && drew > 0; this.quake(c); } // 深度只在前兆與爆發那 20 秒搬（縮成 1/4）：灰柱才不會蓋到前面的樹和人
       if (FALL.maps.includes(c.map)) n += use('ash').frame({ ...o, lights: glassOf(c.map, c.lights ?? []) }); return n;
     },
     // 一場只排一次；中途進場只排還沒到的。原廠的時間是網頁時鐘，at＝現在的網頁時鐘
@@ -64,7 +67,7 @@ export function installVolcanoStage(kit, { Camera = null, calm = () => false, se
     },
     // 鏡頭剛算好就叫：低頻大擺。far 鏡頭離主角幾格、proj 原廠投影。直接加在鏡頭矩陣上，下一格原廠會重算
     shake({ event, now: ms, map, view, proj, far }) { const q = event && map === PANE.map ? burstTime(event, ms) : null, s = q === null ? null : burstShake(q, calm()); if (!s) return false; const h = 2 * far / proj[5]; view[12] += s[0] * h; view[13] += s[1] * h; view[14] += s[2] * far; return true; },
-    drop() { for (const m of Object.values(live)) m.dispose(); for (const k of Object.keys(live)) delete live[k]; depth?.drop(); depth = null; setSea(null); sound?.stop(); quaked = now = null; flat = rule === 'off'; },
+    drop() { for (const m of Object.values(live)) m.dispose(); for (const k of Object.keys(live)) delete live[k]; depth?.drop(); depth = null; setSea(null); sound?.stop(); quaked = now = null; steaming = false; flat = rule === 'off'; },
     lost() { depth = null; for (const m of Object.values(live)) m.lost(); }, diagnostics: () => ({ ...Object.fromEntries(Object.entries(live).map(([k, m]) => [k, m.diagnostics()])), ...(sound && { sound: sound.diagnostics() }) }),
   };
 }

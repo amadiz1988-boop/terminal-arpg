@@ -591,7 +591,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
-  const coat = { paint: null, floor: null, blow: 0, ash: 0, lava: null, cling: null, lift: null, deep: 0, dusted: false, size: 1, step: 1, wind: [0, 0] }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）：全服氣象事件載入時才接上
+  const coat = { paint: null, floor: null, blow: 0, ash: 0, lava: null, hill: null, cling: null, lift: null, deep: 0, dusted: false, size: 1, step: 1, wind: [0, 0] }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）：全服氣象事件載入時才接上
   let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow || shadowTaken) return;

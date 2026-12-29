@@ -2,8 +2,8 @@
 // 一張預先算好的圖集（render/atlas.py 產生）：RGB＝左、右、上三盞燈照到多少，A＝濃度；顏色照當下天色調。雲團在翻、灰絲在落＝同一張圖沿著流向慢慢推，不必每秒換圖。
 // 樣子＝f(爆發後幾秒, 結束前幾秒)，沒有累積狀態，任何時候進場都一樣。海面倒影小圖用同一段著色器（mirror()）。單位：1＝25 格；高度往上為正。
 import { HEAD, NL, bakeTable, clamp, eyeOf, kit, loopTime, mix, puff, smooth, tierOf, value } from './odin-gfx-weather-kit.mjs';
-export const ATLAS = Object.freeze({ src: '/assets/weather/volcano-far.70876d147bfb1850.webp', width: 2048, height: 1536, unit: 64, column: Object.freeze([1536, 736, 384, 512]), cloud: Object.freeze([0, 0, 2048, 736]) }); // unit 一單位幾點；column 站穩的灰柱、cloud 傘雲＋灰絲在圖上哪一塊（左上 x、y、寬、高）
-export const CLOSE = Object.freeze({ src: '/assets/weather/volcano-col.5c8733cc101777c2.webp', width: 2048, height: 1536, unit: 192, column: Object.freeze([0, 0, 1152, 1536]), cloud: Object.freeze([1152, 0, 896, 322]) }); // 山腳下用：灰柱細三倍，沒有升起那 24 格
+export const ATLAS = Object.freeze({ src: '/ro/client/weather/volcano-far.70876d147bfb1850.webp', width: 2048, height: 1536, unit: 64, column: Object.freeze([1536, 736, 384, 512]), cloud: Object.freeze([0, 0, 2048, 736]) }); // unit 一單位幾點；column 站穩的灰柱、cloud 傘雲＋灰絲在圖上哪一塊（左上 x、y、寬、高）
+export const CLOSE = Object.freeze({ src: '/ro/client/weather/volcano-col.5c8733cc101777c2.webp', width: 2048, height: 1536, unit: 192, column: Object.freeze([0, 0, 1152, 1536]), cloud: Object.freeze([1152, 0, 896, 322]) }); // 山腳下用：灰柱細三倍，沒有升起那 24 格
 export const KEYS = Object.freeze([0.25, 0.5, 0.8, 1.2, 1.6, 2.1, 2.7, 3.4, 4.2, 5.2, 6.4, 7.8, 9.4, 11.2, 13.2, 15.5, 18, 21, 24, 27.5, 31, 35, 40, 45]); // 升起的 24 格各在第幾秒
 export const PEAK = 1.45, UNIT = 25; // 山高
 // mouth 火口（地圖座標）或 dir＋dist 固定方向（隔海，走幾步看不出差別）；base 山腳高度（格）；wide 傘雲橫向放寬；cover 爆發後幾秒開始、幾秒蓋滿頭頂（沒寫＝不蓋）；lift 夜裡的煙調亮幾倍（離得近才看得清）；after 爆發後幾秒才接手
