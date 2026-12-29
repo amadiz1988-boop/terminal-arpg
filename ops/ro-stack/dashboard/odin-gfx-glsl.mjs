@@ -173,8 +173,8 @@ const EDGE_FADE = [
 ].join(NL);
 export function injectGround(vs, fs) {
   const v = chain(vs, [
-    ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos; ${PUDDLE_NEED}${NL}${EDGE_FADE}`],
-    ['uniform vec3 uLightDirection;', `${SKY_AT_VS}${NL}uniform vec3 uLightDirection;`],
+    ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos; ${PUDDLE_NEED}`],
+    ['uniform vec3 uLightDirection;', `${SKY_AT_VS}${NL}${EDGE_FADE}${NL}uniform vec3 uLightDirection;`], // 都用到鏡頭的矩陣：要在它宣告之後
     ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition; vG211Need = g211Need(aPosition, aVertexNormal); vG211Edge = g211Edge(aPosition); vG211Sky = g211Sky(aPosition);`],
     ['out vec2 vTextureCoord;', 'centroid out vec2 vTextureCoord;'], // 畫布有多重取樣時（電腦、玻璃關）地磚接縫不取樣到圖集隔壁那張：平視遠方時是一排虛線
   ]);
