@@ -7,7 +7,7 @@ import { CELLS, FOLIAGE_GLSL, LEAF_PACK, cellTable, createFoliage } from '../ops
 import { installDrift } from '../ops/ro-stack/dashboard/odin-gfx-drift.mjs';
 import { createDrift, gustsOf } from '../ops/ro-stack/dashboard/odin-weather-drift.mjs';
 
-const pickOf = glsl => { const air = glsl.match(/LEAF_AIR\[13\] = int\[13\]\(([^)]*)\)/)[1], body = glsl.slice(glsl.indexOf('int leafPick('), glsl.indexOf('float leafHalf(')).replace('int leafPick(float r, bool leaf, bool low)', '').replace(/\bint\(/g, 'Math.floor(').replace(/\bint i\b/g, 'let i'); return new Function('LEAF_AIR', `return (r, leaf, low) => ${body}`)(air.split(',').map(Number)); };
+const pickOf = glsl => { const air = glsl.match(/LEAF_AIR\[13\] = int\[13\]\(([^)]*)\)/)[1], body = glsl.slice(glsl.indexOf('int leafPick('), glsl.indexOf('float leafHalf(')).replace('int leafPick(float r, bool leaf, bool low)', '').replace(/\bint\(/g, 'Math.floor(').replace(/\b(int i|float v)\b/g, m => 'let ' + m.at(-1)); return new Function('LEAF_AIR', `return (r, leaf, low) => ${body}`)(air.split(',').map(Number)); };
 const rates = (pick, leaf, low) => { const n = new Array(CELLS).fill(0), N = 1e5; for (let i = 0; i < N; i++) n[pick((i + 0.5) / N, leaf, low)] += 1 / N; return n; };
 const AIR = new Set([0, 1, 2, 3, 5, 9, 13, 14, 17, 18, 19, 20, 23]); // 格子表「建議用途」有寫空中的
 function check(glsl) {
