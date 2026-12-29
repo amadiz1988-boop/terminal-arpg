@@ -88,6 +88,8 @@ import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent,
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createStateRoutes } from './state-route.mjs';
+import { createPlayerStatsRead } from './player-stats-read.mjs';
+import { createPlayerPreferences } from './player-preferences.mjs';
 import { createAdminRoster } from './admin-roster.mjs';
 import { createAdminFixtureRoutes } from './admin-fixture-routes.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
@@ -168,7 +170,6 @@ import {
   configureCharacterQuery,
   catalogEntry,
   queryEquipment,
-  queryEquipmentForCharacters,
   findInventoryEntry,
   inventoryRequestMatches,
 } from './character-query.mjs';
@@ -288,7 +289,6 @@ import {
   OBSERVATION_POLICY,
   ObservationInterest,
   legacyObservationMode,
-  parseLifeEventFacts,
   publicObservationPolicy,
 } from './web-observation.mjs';
 import {
@@ -431,7 +431,6 @@ const loginClientAttempts = new Map();
 const loginFailures = createLoginFailureGate();
 const sessionCache = new Map();
 const socialRateLimits = new Map();
-const preferenceCache = new Map();
 const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
@@ -439,7 +438,6 @@ const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
 const statDomainRevisionState = new Map();
 const mapFieldResponseCache = new Map();
-const rankingCache = new Map();
 const webViewerRegistry = new SseViewerRegistry(() => stateSseBroker);
 const domainRevisionTracker = new DomainRevisionTracker();
 const characterProjectionCache = new CharacterProjectionCache();
@@ -518,7 +516,6 @@ const rankingClassIds = new Set([
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4046, 4047, 4049, 4054, 4055, 4056, 4057, 4058, 4059, 4060, 4061, 4062, 4063, 4064, 4065, 4066, 4067, 4068, 4069, 4070, 4071, 4072, 4073, 4074, 4075, 4076, 4077, 4078, 4079,
   // job-table:end ranking
 ]);
-const rankingCacheDurationMs = 60000;
 const MAX_INVENTORY = 200; // rAthena mmo.hpp; a bag goes past 100 with the items that take no slot
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
@@ -1267,110 +1264,6 @@ function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
     String(error?.message ?? error),
   );
-}
-
-// Farm Statistics PA projection source (Farm Stats PA Migration). A
-// SERVER_AGENT-owned character has no OpenKore worker text log, so the legacy
-// logProjectionSummary() is always empty for it. This reads the authoritative
-// farm session (FARM_SESSION_STARTED / FARM_SESSION_STOPPED, boundary =
-// start_farm -> stop_farm), the authoritative Event Ledger aggregates and the
-// persisted EXP baseline. It never parses a text log, never starts OpenKore and
-// creates no second statistics engine.
-const farmStatsLootItemName = (itemId) => {
-  const name = localizedItemName(Number(itemId));
-  return name || `Item #${Number(itemId) || 0}`;
-};
-
-async function readNativeFarmStats(characterId) {
-  const charId = Number(characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return { available: false };
-  let startRow;
-  let stopRow;
-  let killsRaw;
-  let deathsRaw;
-  let lootRaw;
-  try {
-    startRow = await sql(
-      `SELECT e.event_id,ROUND(UNIX_TIMESTAMP(e.occurred_at)*1000),e.facts,s.status,` +
-        `ROUND(UNIX_TIMESTAMP(s.ended_at)*1000),e.session_id FROM persistent_life_event e ` +
-        `JOIN persistent_life_session s ON s.session_id=e.session_id ` +
-        `WHERE e.char_id=${charId} AND e.event_type='FARM_SESSION_STARTED' ` +
-        `ORDER BY e.event_id DESC LIMIT 1;`,
-    );
-    const start = (startRow ? startRow.split(/\r?\n/) : []).filter(Boolean)[0];
-    if (!start) return { available: false };
-    const startColumns = start.split('\t');
-    const startId = Number(startColumns[0]);
-    if (!Number.isSafeInteger(startId) || startId <= 0) return { available: false };
-    const startedAt = Number(startColumns[1]);
-    const startFacts = parseLifeEventFacts(startColumns[2]);
-    const sessionStatus = startColumns[3] || '';
-    const sessionEndedAt =
-      startColumns[4] && startColumns[4] !== 'NULL' ? Number(startColumns[4]) : null;
-    stopRow = await sql(
-      `SELECT event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),facts FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='FARM_SESSION_STOPPED' AND event_id > ${startId} ` +
-        `ORDER BY event_id ASC LIMIT 1;`,
-    );
-    const stop = (stopRow ? stopRow.split(/\r?\n/) : []).filter(Boolean)[0];
-    let stopId = 0;
-    let stopMs = null;
-    let stopFacts = {};
-    if (stop) {
-      const stopColumns = stop.split('\t');
-      stopId = Number(stopColumns[0]) || 0;
-      stopMs = stopColumns[1] && stopColumns[1] !== 'NULL' ? Number(stopColumns[1]) : null;
-      stopFacts = parseLifeEventFacts(stopColumns[2]);
-    }
-    const upperBound = stopId ? ` AND event_id <= ${stopId}` : '';
-    killsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='MONSTER_KILL' AND event_id >= ${startId}${upperBound};`,
-    );
-    deathsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='PLAYER_DEATH' AND event_id >= ${startId}${upperBound};`,
-    );
-    lootRaw = await sql(
-      `SELECT CAST(JSON_EXTRACT(facts,'$.itemId') AS UNSIGNED),` +
-        `SUM(CAST(JSON_EXTRACT(facts,'$.amount') AS UNSIGNED)) FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='LOOT_ACQUIRED' ` +
-        `AND event_id >= ${startId}${upperBound} GROUP BY 1;`,
-    );
-    const active = sessionStatus === 'ACTIVE' && !stopId;
-    const endedAt = stopMs ?? (sessionStatus === 'ACTIVE' ? null : sessionEndedAt);
-    const items = (lootRaw ? lootRaw.split(/\r?\n/) : [])
-      .filter(Boolean)
-      .map((line) => {
-        const columns = line.split('\t');
-        return {
-          name: farmStatsLootItemName(columns[0]),
-          amount: Number(columns[1]) || 0,
-        };
-      })
-      .filter((item) => item.amount > 0)
-      .sort((left, right) => right.amount - left.amount);
-    return {
-      available: true,
-      active,
-      sessionId: startColumns[5] || null,
-      sessionStatus,
-      startId,
-      stopId: stopId || null,
-      startedAt: Number.isFinite(startedAt) ? startedAt : null,
-      endedAt: Number.isFinite(endedAt) ? endedAt : null,
-      baseExp: Number(startFacts.baseExp ?? 0),
-      jobExp: Number(startFacts.jobExp ?? 0),
-      endBaseExp: Number.isFinite(Number(stopFacts.baseExp)) ? Number(stopFacts.baseExp) : null,
-      endJobExp: Number.isFinite(Number(stopFacts.jobExp)) ? Number(stopFacts.jobExp) : null,
-      kills: Math.max(0, Number(String(killsRaw).trim()) || 0),
-      deaths: Math.max(0, Number(String(deathsRaw).trim()) || 0),
-      items,
-    };
-  } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error)) return { available: false };
-    throw error;
-  }
 }
 
 // --- SERVER_AGENT authoritative read model (P2F) ---------------------------
@@ -4316,62 +4209,9 @@ async function queryCharacter(accountId, charId = null) {
   };
 }
 
-async function queryClassRanking(classId) {
-  const normalizedClassId = Number(classId);
-  if (!rankingClassIds.has(normalizedClassId))
-    throw new HttpError(400, '尚未開放此職業排行榜');
-  const now = Date.now();
-  const cached = rankingCache.get(normalizedClassId);
-  if (cached && now - cached.generatedAt < rankingCacheDurationMs)
-    return cached;
-  const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.base_level,c.job_level,c.sex,c.hair,c.hair_color,c.clothes_color,c.body,
-      c.weapon,c.shield,c.head_top,c.head_mid,c.head_bottom,c.robe
-    FROM \`char\` c
-    JOIN login l ON l.account_id=c.account_id
-    JOIN web_accounts w ON w.account_id=c.account_id
-    LEFT JOIN web_account_flags f ON f.account_id=c.account_id
-    WHERE c.class=${normalizedClassId}
-      AND c.delete_date=0
-      AND l.state=0
-      AND l.group_id=0
-      AND COALESCE(f.is_test,0)=0
-    ORDER BY c.base_level DESC,c.job_level DESC,c.base_exp DESC,c.job_exp DESC,c.char_id ASC
-    LIMIT 100;`,
-  );
-  const rows = output ? output.split(/\r?\n/) : [];
-  const equipmentByCharacter = await queryEquipmentForCharacters(
-    rows.map((line) => Number(line.split('\t')[0])),
-  );
-  const entries = rows.length
-    ? rows.map((line, index) => {
-        const row = line.split('\t');
-        const charId = Number(row[0]);
-        return {
-          rank: index + 1,
-          name: row[1],
-          classId: Number(row[2]),
-          baseLevel: Number(row[3]),
-          jobLevel: Number(row[4]),
-          appearance: {
-            sex: row[5] === 'F' ? 'F' : 'M',
-            hair: Number(row[6] ?? 1),
-            hairColor: Number(row[7] ?? 0),
-            clothesColor: Number(row[8] ?? 0),
-            body: Number(row[9] ?? 0),
-            look: charLookFromColumns({job: Number(row[2]), hair: Number(row[6] ?? 1), weapon: Number(row[10] ?? 0),
-              shield: Number(row[11] ?? 0), headTop: Number(row[12] ?? 0), headMid: Number(row[13] ?? 0),
-              headBottom: Number(row[14] ?? 0), hairColor: Number(row[7] ?? 0), clothesColor: Number(row[8] ?? 0),
-              robe: Number(row[15] ?? 0), sex: row[5], body: Number(row[9] ?? 0)}),
-          },
-          equipment: equipmentByCharacter.get(charId) ?? [],
-        };
-      })
-    : [];
-  const result = { classId: normalizedClassId, generatedAt: now, entries };
-  rankingCache.set(normalizedClassId, result);
-  return result;
-}
+const { queryClassRanking, readNativeFarmStats } = createPlayerStatsRead({
+  HttpError, charLookFromColumns, localizedItemName, persistentLifeEventSchemaUnavailable, rankingClassIds, sql,
+});
 
 configureCharacterQuery({ localizedItemName, sql, equipmentRestriction });
 // G8L-211 P-INVHYDRATE: catalog facts of one item id (not job dependent), the one rule for /api/state rows
@@ -5280,189 +5120,9 @@ async function setAutomationIntent(accountId, desired) {
     `INSERT INTO web_automation (account_id,desired_running,updated_at) VALUES (${Number(accountId)},${desired ? 1 : 0},${Date.now()}) ON DUPLICATE KEY UPDATE desired_running=VALUES(desired_running),updated_at=VALUES(updated_at);`,
   );
 }
-const defaultPreferences = Object.freeze({
-  musicEnabled: true,
-  soundEnabled: true,
-  musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5; an account with a stored row keeps its own
-  soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5
-  masterVolume: 100,
-  damageFloatsEnabled: true,
-  damageFloatSize: 14,
-  damageFloatScale: 500,
-  damageFloatOpacity: 100,
-  damageFloatWeight: 800,
-  damageFloatFont: 'classic',
-  damageFloatPositionX: 72,
-  damageFloatPositionY: 72,
-  damageFloatArc: 100,
-  petCompanionEnabled: true,
-  petCompanionSpecies: 'bulbasaur',
-  petCompanionSize: 72,
-  petActivityLevel: 'normal',
-  petIdleSleepEnabled: true,
-  petReduceActivityInLog: true,
-  showPetInProfile: false,
-  showPetInRanking: false,
+const { queryPreferences, savePreferences } = createPlayerPreferences({
+  sql,
 });
-const preferenceVolume = (value, fallback) =>
-  Number.isFinite(Number(value))
-    ? Math.max(0, Math.min(100, Math.round(Number(value))))
-    : fallback;
-const preferenceDamageSize = (value, fallback) =>
-  Number.isFinite(Number(value))
-    ? Math.max(10, Math.min(28, Math.round(Number(value))))
-    : fallback;
-const preferenceRange = (value, fallback, minimum, maximum) =>
-  Number.isFinite(Number(value))
-    ? Math.max(minimum, Math.min(maximum, Math.round(Number(value))))
-    : fallback;
-const damageFloatFonts = new Set([
-  'classic',
-  'traditional',
-  'arial',
-  'consolas',
-  'system',
-]);
-const petActivityLevels = new Set(['quiet', 'normal', 'lively']);
-const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight', 'tamadora']);
-async function queryPreferences(accountId) {
-  const cached = preferenceCache.get(Number(accountId));
-  if (cached && Date.now() - cached.at < 60000) return { ...cached.value };
-  const output = await sql(
-    `SELECT music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume FROM web_preferences WHERE account_id=${Number(accountId)} LIMIT 1;`,
-  );
-  if (!output) {
-    const value = { ...defaultPreferences };
-    preferenceCache.set(Number(accountId), { at: Date.now(), value });
-    return value;
-  }
-  const row = output.split('\t');
-  const value = {
-    musicEnabled: row[0] === '1',
-    soundEnabled: row[1] === '1',
-    musicVolume: Number(row[2]),
-    soundVolume: Number(row[3]),
-    damageFloatsEnabled: row[4] === '1',
-    damageFloatSize: Number(row[5]),
-    damageFloatScale: Number(row[6]),
-    damageFloatOpacity: Number(row[7]),
-    damageFloatWeight: Number(row[8]),
-    damageFloatFont: damageFloatFonts.has(row[9]) ? row[9] : 'classic',
-    damageFloatPositionX: Number(row[10]),
-    damageFloatPositionY: Number(row[11]),
-    damageFloatArc: Number(row[12]),
-    petCompanionEnabled: row[13] === '1',
-    petCompanionSpecies: petCompanionSpecies.has(row[14]) ? row[14] : 'bulbasaur',
-    petCompanionSize: preferenceRange(row[15], 72, 48, 1200),
-    petActivityLevel: petActivityLevels.has(row[16]) ? row[16] : 'normal',
-    petIdleSleepEnabled: row[17] === '1',
-    petReduceActivityInLog: row[18] === '1',
-    showPetInProfile: row[19] === '1',
-    showPetInRanking: row[20] === '1',
-    masterVolume: preferenceVolume(row[21], 100),
-  };
-  preferenceCache.set(Number(accountId), { at: Date.now(), value });
-  return { ...value };
-}
-async function savePreferences(accountId, input) {
-  const current = await queryPreferences(accountId),
-    next = {
-      musicEnabled:
-        typeof input.musicEnabled === 'boolean'
-          ? input.musicEnabled
-          : current.musicEnabled,
-      soundEnabled:
-        typeof input.soundEnabled === 'boolean'
-          ? input.soundEnabled
-          : current.soundEnabled,
-      musicVolume: preferenceVolume(input.musicVolume, current.musicVolume),
-      soundVolume: preferenceVolume(input.soundVolume, current.soundVolume),
-      masterVolume: preferenceVolume(input.masterVolume, current.masterVolume),
-      damageFloatsEnabled:
-        typeof input.damageFloatsEnabled === 'boolean'
-          ? input.damageFloatsEnabled
-          : current.damageFloatsEnabled,
-      damageFloatSize: preferenceDamageSize(
-        input.damageFloatSize,
-        current.damageFloatSize,
-      ),
-      damageFloatScale: preferenceRange(
-        input.damageFloatScale,
-        current.damageFloatScale,
-        10,
-        1000,
-      ),
-      damageFloatOpacity: preferenceRange(
-        input.damageFloatOpacity,
-        current.damageFloatOpacity,
-        10,
-        100,
-      ),
-      damageFloatWeight: [400, 500, 600, 700, 800, 900].includes(
-        Number(input.damageFloatWeight),
-      )
-        ? Number(input.damageFloatWeight)
-        : current.damageFloatWeight,
-      damageFloatFont: damageFloatFonts.has(String(input.damageFloatFont))
-        ? String(input.damageFloatFont)
-        : current.damageFloatFont,
-      damageFloatPositionX: preferenceRange(
-        input.damageFloatPositionX,
-        current.damageFloatPositionX,
-        0,
-        100,
-      ),
-      damageFloatPositionY: preferenceRange(
-        input.damageFloatPositionY,
-        current.damageFloatPositionY,
-        0,
-        100,
-      ),
-      damageFloatArc: preferenceRange(
-        input.damageFloatArc,
-        current.damageFloatArc,
-        0,
-        200,
-      ),
-      petCompanionEnabled:
-        typeof input.petCompanionEnabled === 'boolean'
-          ? input.petCompanionEnabled
-          : current.petCompanionEnabled,
-      petCompanionSpecies: petCompanionSpecies.has(String(input.petCompanionSpecies))
-        ? String(input.petCompanionSpecies)
-        : current.petCompanionSpecies,
-      petCompanionSize: preferenceRange(
-        input.petCompanionSize,
-        current.petCompanionSize,
-        48,
-        1200,
-      ),
-      petActivityLevel: petActivityLevels.has(String(input.petActivityLevel))
-        ? String(input.petActivityLevel)
-        : current.petActivityLevel,
-      petIdleSleepEnabled:
-        typeof input.petIdleSleepEnabled === 'boolean'
-          ? input.petIdleSleepEnabled
-          : current.petIdleSleepEnabled,
-      petReduceActivityInLog:
-        typeof input.petReduceActivityInLog === 'boolean'
-          ? input.petReduceActivityInLog
-          : current.petReduceActivityInLog,
-      showPetInProfile:
-        typeof input.showPetInProfile === 'boolean'
-          ? input.showPetInProfile
-          : current.showPetInProfile,
-      showPetInRanking:
-        typeof input.showPetInRanking === 'boolean'
-          ? input.showPetInRanking
-          : current.showPetInRanking,
-    };
-  await sql(
-    `INSERT INTO web_preferences (account_id,music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume,updated_at) VALUES (${Number(accountId)},${next.musicEnabled ? 1 : 0},${next.soundEnabled ? 1 : 0},${next.musicVolume},${next.soundVolume},${next.damageFloatsEnabled ? 1 : 0},${next.damageFloatSize},${next.damageFloatScale},${next.damageFloatOpacity},${next.damageFloatWeight},'${next.damageFloatFont}',${next.damageFloatPositionX},${next.damageFloatPositionY},${next.damageFloatArc},${next.petCompanionEnabled ? 1 : 0},'${next.petCompanionSpecies}',${next.petCompanionSize},'${next.petActivityLevel}',${next.petIdleSleepEnabled ? 1 : 0},${next.petReduceActivityInLog ? 1 : 0},${next.showPetInProfile ? 1 : 0},${next.showPetInRanking ? 1 : 0},${next.masterVolume},${Date.now()}) ON DUPLICATE KEY UPDATE music_enabled=VALUES(music_enabled),sound_enabled=VALUES(sound_enabled),music_volume=VALUES(music_volume),sound_volume=VALUES(sound_volume),damage_floats_enabled=VALUES(damage_floats_enabled),damage_float_size=VALUES(damage_float_size),damage_float_scale=VALUES(damage_float_scale),damage_float_opacity=VALUES(damage_float_opacity),damage_float_weight=VALUES(damage_float_weight),damage_float_font=VALUES(damage_float_font),damage_float_position_x=VALUES(damage_float_position_x),damage_float_position_y=VALUES(damage_float_position_y),damage_float_arc=VALUES(damage_float_arc),pet_companion_enabled=VALUES(pet_companion_enabled),pet_companion_species=VALUES(pet_companion_species),pet_companion_size=VALUES(pet_companion_size),pet_activity_level=VALUES(pet_activity_level),pet_idle_sleep_enabled=VALUES(pet_idle_sleep_enabled),pet_reduce_activity_in_log=VALUES(pet_reduce_activity_in_log),show_pet_in_profile=VALUES(show_pet_in_profile),show_pet_in_ranking=VALUES(show_pet_in_ranking),master_volume=VALUES(master_volume),updated_at=VALUES(updated_at);`,
-  );
-  preferenceCache.set(Number(accountId), { at: Date.now(), value: next });
-  return next;
-}
 
 function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));

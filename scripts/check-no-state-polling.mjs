@@ -272,7 +272,8 @@ export function findRemovedReads(text, file) {
 export const LIVE_EXPORT_READ = /\b(?:FROM|JOIN)\s+`?persistent_agent_live_/; // SQL keywords are upper case here; prose "from" is not a read
 // PK-N5 1c #11: the admin unload / reload and quarantine-recovery transports take resident / revision from the push (adminLive).
 export const LIVE_EXPORT_SCAN_FILES = Object.freeze(['ops/ro-stack/dashboard.mjs',
-  'ops/ro-stack/admin-fixture-routes.mjs', 'ops/ro-stack/admin-roster.mjs', 'ops/ro-stack/social-chat.mjs',
+  'ops/ro-stack/admin-fixture-routes.mjs', 'ops/ro-stack/admin-roster.mjs', 'ops/ro-stack/player-preferences.mjs', 'ops/ro-stack/player-stats-read.mjs',
+  'ops/ro-stack/social-chat.mjs',
   'ops/ro-stack/dashboard/admin-character-lifecycle.mjs', 'ops/ro-stack/dashboard/admin-quarantine-recovery.mjs']);
 export const LIVE_EXPORT_READERS = Object.freeze(['readPersistentAgentLiveStatusRow', 'readServerAgentReadModel',
   'readMerchantSnapshot', 'readKafraSnapshot', 'readStateSseFingerprints']);

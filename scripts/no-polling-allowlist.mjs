@@ -25,7 +25,7 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"ttl-reread::ops/ro-stack/web-auth-session.mjs::const recent = (store.get(key) ?? []).filter((time) => now - time < windowMs);","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
   {"key":"ttl-reread::ops/ro-stack/web-auth-session.mjs::if (!attempts.some((time) => now - time < windowMs))","cls":"③","reason":"登入／指令頻率限制窗，記憶體"},
   {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::now - priorRead.at < OBSERVATION_POLICY.requestCoalescingMs","cls":"③","reason":"同一請求合併窗，不定時重讀"},
-  {"key":"ttl-reread::ops/ro-stack/dashboard.mjs::if (cached && now - cached.generatedAt < rankingCacheDurationMs)","cls":"③","reason":"排行榜快取：玩家開窗才讀（U）"},
+  {"key":"ttl-reread::ops/ro-stack/player-stats-read.mjs::if (cached && now - cached.generatedAt < rankingCacheDurationMs)","cls":"③","reason":"排行榜快取：玩家開窗才讀（U）"},
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::timer = setTimeout(active.abort, 12_000);","cls":"③","reason":"單次請求／素材 12 秒期限","n":2},
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::timer = setTimeout(() => finish(Object.assign(Error('素材載入逾時'), {name: 'TimeoutError'})), 12000);","cls":"③","reason":"單次請求／素材 12 秒期限"},
   {"key":"srv-timer::ops/ro-stack/dashboard/command-tracking.js::const timer = setTimeout(() => finish(failure()), 12_000);","cls":"③","reason":"單次請求／素材 12 秒期限"},
