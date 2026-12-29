@@ -98,12 +98,15 @@ void test('主角和守護神（一半大、半透明）相鄰，誰先畫都一
     const [was, now] = [w.old.captured - from[0], w.now.captured - from[1]]; t.diagnostic(`抓圖層 ${was} → ${now}`); assert.ok(now < was * 0.3, `捷徑沒在走：抓圖層 ${was} → ${now}`);
   } } finally { Date.now = real; }
 });
-void test('真機紀錄：平常都是 0；同一張圖大小變了、主角整格沒畫才各記一次', async () => {
-  Date.now = () => clock; try {
-    clock = 3e7; const w = await world({ files: library(random(9)), same: SAME }), big = new w.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), small = new w.Entity({ at: [1, 0, 0], dir: 0, wear: 0 }); w.alike.odd().sizeBad = w.alike.odd().gone = 0; small.xSize = small.ySize = 2.5; w.list.push(small, big); // 主角排在守護神後面：以前會縮成一半
-    w.Entity = big; for (const e of w.list) e.setAction({ action: ACTION.SIT, repeat: true }); const go = n => { for (let i = 0; i < n; i++) { w.frame(0); w.alike.tally(true); } };
-    go(30); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 0, gone: 0 }); big.ySize = 2.5; go(5); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 1, gone: 0 }); w.list.pop(); go(3); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 1, gone: 3 });
-  } finally { Date.now = real; }
+void test('真機紀錄：換動作圖（高度本來就不同）、面向、腳下圓影開開關關（平衡器換級）、他自己真的變大小都不算；沿用前一個人的大小、主角整格沒畫才算', async () => {
+  const leak = SAME.replace('S.xSize = e.xSize; S.ySize = e.ySize; ', ''); assert.notEqual(leak, SAME); Date.now = () => clock; try { for (const same of [SAME, leak]) {
+    clock = 5e7; const w = await world({ files: library(random(9)), same }), hero = new w.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), pet = new w.Entity({ at: [1, 0, 0], dir: 0, wear: 1 }); pet.xSize = pet.ySize = 2.5; w.list.push(pet, hero); w.Entity = hero;
+    const heights = new Set(), go = n => { for (let i = 0; i < n; i++) { clock += 16; w.frame(0); w.alike.tally(true); for (const d of w.draws) heights.add(d.split('／')[7]); } }, act = action => { for (const e of w.list) e.setAction({ action, repeat: true }); };
+    for (const a of [ACTION.WALK, ACTION.SIT, ACTION.READYFIGHT, ACTION.IDLE]) { act(a); go(60); hero.direction += 2; go(30); } assert.ok(heights.size > 3, '動作圖要真的有不同高度');
+    for (const e of w.list) e.files.shadow = { ...e.files.body }; for (let i = 0; i < 6; i++) { for (const e of w.list) e.hideShadow = i % 2 === 0; go(20); assert.equal(w.draws.length > 2, i % 2 === 1, '圓影真的有開關'); } // 第 0 級不畫圓影，其他級畫；圓影也會設大小
+    if (same === leak) { assert.ok(w.alike.odd().sizeBad >= 5, `每次換級都該記到：${w.alike.odd().sizeBad}`); continue; }
+    for (const e of w.list) e.xSize = e.ySize = 4; go(20); pet.xSize = pet.ySize = 2.5; go(20); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 0, gone: 0 }); w.list.pop(); go(3); assert.deepEqual({ ...w.alike.odd() }, { sizeBad: 0, gone: 3 });
+  } } finally { Date.now = real; }
 });
 void test('替換的地方：錨點各剛好一次，別的檔不動，對不上就丟錯', () => {
   for (const [f, swaps] of Object.entries(ACTOR_SAME_SWAPS)) { assert.notEqual(actorSame.transform(raw[f], `E:/x/vendor/rbl/${f}`), raw[f]); for (const [anchor] of swaps) assert.throws(() => actorSameFill(f, raw[f].replace(new RegExp(anchor.source), 'X')), /anchor moved/, String(anchor)); }

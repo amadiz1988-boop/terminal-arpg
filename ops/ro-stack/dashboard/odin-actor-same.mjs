@@ -11,7 +11,7 @@ const FILES = ['body', 'shield', 'robe', 'weapon', 'weapon_effect', 'weapon_trai
 let L = null, on = true, view = null, owner = null, late = false; // view：正在畫哪個小視窗（null＝主畫面）；owner：這一輪的合成圖記在誰名下；late：這一輪有檔還沒到
 // 真機紀錄（12/29 iPhone 忽大忽小）：同一張圖畫出來的高度卻變了幾次、主角整格沒畫幾次，開頁起累計；隨手機紀錄的水位送（odin-hunt-diary.mjs）
 const odd = { sizeBad: 0, gone: 0 }; let hero = false;
-function drew(e, k) { if (view === null && e === L.Session?.Entity) hero = true; const tall = k.entry.height * L.SpriteRenderer.ySize; if (k.tall !== undefined && k.tall !== tall) odd.sizeBad++; k.tall = tall; }
+function drew(e, k) { if (view === null && e === L.Session?.Entity) hero = true; const tall = k.entry.height * L.SpriteRenderer.ySize; if (k.tall !== tall && k.own === e.ySize) odd.sizeBad++; k.tall = tall; k.own = e.ySize; } // 他自己真的變大小、換了一張圖（note 重記）都不算
 const parts = [], box = [0, 0, 0, 0], looks = new WeakMap(), seats = new WeakMap(); // parts、box：這一輪抓到的部位、各層的外框；looks：owner → 上次的樣子；seats：人 → 小視窗 → owner
 const glowing = e => Boolean(e._virtue || e._enableHalo || e._enableTrail || e._fastMoveTrail || e.remove_tick) || e._castGlow > 0 || e._splitImageAge >= 0;
 
@@ -44,7 +44,7 @@ export function note(e) {
   if (!L || !on) return; const C = L.EntityComposer, entry = C.g8lUsed; if (entry && view === null && e === L.Session?.Entity) hero = true;
   if (late || !entry || !parts.length || glowing(e)) { looks.delete(owner); return; }
   let k = looks.get(owner); if (!k) looks.set(owner, k = { files: FILES.map(n => e.files[n]), names: [], gear: [], color: [], rect: [], size: [], mid: [] });
-  const b = e.boundingRect; k.age = 0; k.action = e.action; k.dir = (L.Camera.direction + e.direction + 8) % 8; k.scale = k.files[0].size; k.entry = entry; k.key = entry.key; k.tall = entry.height * L.SpriteRenderer.ySize; k.parts = parts.slice();
+  const b = e.boundingRect; k.age = 0; k.action = e.action; k.dir = (L.Camera.direction + e.direction + 8) % 8; k.scale = k.files[0].size; k.entry = entry; k.key = entry.key; k.tall = entry.height * L.SpriteRenderer.ySize; k.own = e.ySize; k.parts = parts.slice();
   for (let i = 0; i < 4; i++) k.color[i] = e.effectColor[i]; for (let i = 0; i < GEAR.length; i++) k.gear[i] = e[GEAR[i]];
   for (let i = 0; i < FILES.length; i++) { const f = k.files[i]; k.names[i * 3] = f.spr; k.names[i * 3 + 1] = f.act; k.names[i * 3 + 2] = f.pal; }
   k.rect[0] = b.x1; k.rect[1] = b.y1; k.rect[2] = b.x2; k.rect[3] = b.y2; k.size[0] = box[1] - box[0]; k.size[1] = box[3] - box[2]; k.mid[0] = (box[0] + box[1]) / 2; k.mid[1] = -(box[2] + box[3]) / 2;
