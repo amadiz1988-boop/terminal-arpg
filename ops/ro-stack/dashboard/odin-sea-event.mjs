@@ -19,9 +19,9 @@ export function shoreOf({ map, x, y }) {
     if (d < near) { near = d; best = { o: across ? [s.at, c] : [c, s.at], land, along: [0 - land[1], land[0]], half, free: half < WIDE, dir: s.dir, main: s.main }; }
   } return best;
 }
-// 一道浪：every 幾秒一道、first 高峰後幾秒第一道、calm 瘋狗浪前後幾秒不來別道、gone 打上岸幾秒後換下一道、crest 前坡先漫過岸邊，浪頂晚幾毫秒到牆、ride 浪頭在海上每秒幾格、speed 上了岸每秒幾格、run 前幾成照這個速度跑（再來才慢下來）、sea 給伺服器的中心放在外海幾格
+// 一道浪：every 幾秒一道、first 高峰後幾秒第一道、calm 瘋狗浪前後幾秒不來別道、gone 打上岸幾秒後換下一道、crest 前坡先漫過岸邊，浪頂晚幾毫秒到牆、ride 浪頭在海上每秒幾格、speed 上了岸每秒幾格、run 前幾成照這個速度跑（再來才慢下來）、sea 給伺服器的中心放在外海幾格、early 給伺服器的時刻提早幾秒：現場畫面一律晚 0.2 秒播（combat-timeline.mjs playbackDelayMs），畫面上才會是水到腳邊 0.1 秒左右站不住（下面那篇論文量到 0.10～0.16 秒）
 // wade 岸邊的水多深（格，含氣泡；乘 tall）、thin 往裡每幾格薄掉六成；reach 漫到第幾格、tall 多高（1＝平常打玩家那一道）、slant 斜幾度打上岸、push 沖倒的人推幾格、shove 站不穩的人推幾格
-export const SURGE = Object.freeze({ every: [28, 40], first: 12, calm: [30, 24], gone: 12, crest: 420, ride: 9, speed: 8, run: 0.72, sea: 60, wade: 0.68, thin: 7.9, plain: Object.freeze({ reach: [7.6, 8.8], tall: [0.8, 1], slant: [-4, 4], push: 4, shove: 2 }), rogue: Object.freeze({ reach: [11, 11], tall: [1.2, 1.4], slant: [8, 16], push: 5, shove: 3 }) });
+export const SURGE = Object.freeze({ every: [28, 40], first: 12, calm: [30, 24], gone: 12, crest: 420, ride: 9, speed: 8, run: 0.72, sea: 60, early: 0.12, wade: 0.68, thin: 7.9, plain: Object.freeze({ reach: [7.6, 8.8], tall: [0.8, 1], slant: [-4, 4], push: 4, shove: 2 }), rogue: Object.freeze({ reach: [11, 11], tall: [1.2, 1.4], slant: [8, 16], push: 5, shove: 3 }) });
 // 多深會被沖倒。依據：Van der Meer、Steendam、Bruce、Klein Breteler 2022（doi 10.48438/jchs.2022.0015，表 3）：78 公斤的志願者站在每秒 5～6 公尺的越浪水流裡逐格量，去掉氣泡的水厚 0.13 公尺起腳滑、0.17 退半公尺到一公尺、0.19～0.20 整個人沖走；同一篇：看起來的厚度有三到五成是氣泡。cell：一格幾公尺（人高 2.4 格）
 export const STAND = Object.freeze({ cell: 0.7, air: 0.35, slip: 0.13, swept: 0.19 });
 export const wadeAt = (tall, d) => SURGE.wade * tall * Math.exp(-Math.max(0, d) / SURGE.thin); // 水漫過往裡第 d 格那一下最深幾格（含氣泡）
@@ -40,7 +40,7 @@ export const frontAt = (reach, t) => { const run = SURGE.run * reach, rest = rea
 export function surgeForces(event) {
   const out = []; for (const w of surges(event)) {
     const s = w.shore; if (!s) continue; const n = w.rogue ? 4 : 1, size = 2 * s.half / n; for (let i = 0; i < n; i++) {
-      const s0 = -s.half + i * size, s1 = s0 + size, at = Math.round(w.at + (late(w, (s0 + s1) / 2) - (SURGE.sea + 0.5) / SURGE.speed) * SEC), box = (a, b) => { const c = [[s0, a], [s1, b]].map(([u, d]) => [0, 1].map(k => s.o[k] + s.along[k] * u + s.land[k] * d)), lo = [0, 1].map(k => Math.round(Math.min(c[0][k], c[1][k]))), hi = [0, 1].map(k => Math.round(Math.max(c[0][k], c[1][k])) - 1); return [...lo, ...hi]; };
+      const s0 = -s.half + i * size, s1 = s0 + size, at = Math.round(w.at + (late(w, (s0 + s1) / 2) - (SURGE.sea + 0.5) / SURGE.speed - SURGE.early) * SEC), box = (a, b) => { const c = [[s0, a], [s1, b]].map(([u, d]) => [0, 1].map(k => s.o[k] + s.along[k] * u + s.land[k] * d)), lo = [0, 1].map(k => Math.round(Math.min(c[0][k], c[1][k]))), hi = [0, 1].map(k => Math.round(Math.max(c[0][k], c[1][k])) - 1); return [...lo, ...hi]; };
       const [x, y] = [0, 1].map(k => Math.floor(s.o[k] - s.land[k] * SURGE.sea + (s.land[k] < 0 ? 0 : -1) * Math.abs(s.land[k]))), hit = { act: 'gust', at, speed: SURGE.speed, dir: s.dir, x, y };
       out.push({ ...hit, box: box(0, w.near), cells: w.push, fall: true }); if (w.mid > w.near) out.push({ ...hit, box: box(w.near, w.mid), cells: w.shove });
     }

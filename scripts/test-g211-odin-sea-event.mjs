@@ -1,6 +1,6 @@
 // G8L-211 氣象事件在海上：颱風天大浪（高峰時一道一道打上岸、夾一道瘋狗浪）、夜光海的算式（odin-sea-event.mjs）。水怎麼漫：test-g211-odin-sea-surge.mjs
 import assert from 'node:assert/strict'; import test from 'node:test';
-const D = '../ops/ro-stack/dashboard/', { SHORES, SURGE, blowing, frontAt, inland, lag, late, lead, ramp, shoreOf, surgeForces, surges, swellRamp, trial, watchEvents, withEvents } = await import(D + 'odin-sea-event.mjs'), sky = await import(D + 'odin-gfx-sky.mjs'), { ASHORE, ROAR, HERO, createFury, heroAt, heroHeight } = await import(D + 'odin-sea-crash.mjs'), { createWaves } = await import(D + 'odin-sea-swell.mjs');
+const D = '../ops/ro-stack/dashboard/', { COMBAT_TIMELINE } = await import(D + 'combat-timeline.mjs'), { SHORES, SURGE, blowing, frontAt, inland, lag, late, lead, ramp, shoreOf, surgeForces, surges, swellRamp, trial, watchEvents, withEvents } = await import(D + 'odin-sea-event.mjs'), sky = await import(D + 'odin-gfx-sky.mjs'), { ASHORE, ROAR, HERO, createFury, heroAt, heroHeight } = await import(D + 'odin-sea-crash.mjs'), { createWaves } = await import(D + 'odin-sea-swell.mjs');
 const MIN = 60e3, T0 = 1798130850000, phases = Object.freeze({ announce: T0, warn: T0 + 30 * MIN, peak: T0 + 45 * MIN, fade: T0 + 60 * MIN, clear: T0 + 75 * MIN }), storm = Object.freeze({ id: 'e1', kind: 'typhoon', map: 'alberta', x: 215, y: 188, strength: 1, phases, rogueAt: T0 + 52 * MIN }), glow = { ...storm, id: 'g1', kind: 'noctiluca', rogueAt: null };
 const was = t => sky.weatherAt('alberta', t), now = (list, ms, map = 'alberta') => withEvents(list, map, ms, was(ms), was), every = (from, to, step, f) => { for (let ms = from; ms <= to; ms += step) f(ms); };
 const many = Array.from({ length: 200 }, (_, i) => { const peak = 10 + i % 11, fade = phases.peak + peak * MIN; return { ...storm, id: `e${i}`, x: i % 3 ? 213 : 245, y: i % 3 ? 196 : 95, strength: 0.7 + 0.3 * (i % 7) / 6, phases: { ...phases, fade }, rogueAt: phases.peak + Math.round((0.2 + 0.6 * (i % 17) / 16) * peak * MIN) }; }); // 高峰 10～20 分鐘、兩段岸、各種強度
@@ -34,7 +34,7 @@ test('離事件最近的那段岸：碼頭最前端整段、東邊長堤一次 2
   assert.deepEqual(shoreOf({ map: 'alberta', x: 213, y: 196 }), { o: [216, 196], land: [-1, 0], along: [0, -1], half: 8, free: true, dir: 2, main: 18 }); const east = shoreOf({ map: 'alberta', x: 245, y: 95 }); assert.deepEqual([east.o, east.half, east.free], [[248, 95], 14, false]); assert.deepEqual(shoreOf({ map: 'alberta', x: 245, y: 20 }).o, [248, 47], '靠近頭就貼著頭'); assert.equal(shoreOf({ map: 'izlude', x: 1, y: 1 }), null);
   assert.deepEqual(inland(east, 246, 98), [2, -3]); assert.ok(surges({ ...storm, id: 'i', map: 'izlude' }).every(w => w.shore === null)); assert.deepEqual(surgeForces({ ...storm, id: 'i', map: 'izlude' }), []); for (const s of Object.values(SHORES).flat()) assert.ok(Object.isFrozen(s));
 });
-test('給遊戲伺服器推人的那一份：每場最多 96 筆；框都在陸地、不重疊；近的沖倒、再過去推退、更遠的不動；每一格命中的那一刻＝畫面上水剛好到那一格（差不到 0.15 秒）；一律往陸地推', () => {
+test('給遊戲伺服器推人的那一份：每場最多 96 筆；框都在陸地、不重疊；近的沖倒、再過去推退、更遠的不動；畫面上每個人都是水到腳邊之後 0～0.3 秒站不住（現場畫面晚 0.2 秒播，所以給伺服器的時刻提早一點）；一律往陸地推', () => {
   for (const e of many) {
     const all = surgeForces(e), list = surges(e); assert.ok(all.length <= 96, `${all.length} 筆`); let i = 0; assert.ok(new TextEncoder().encode(JSON.stringify(all)).length < 16384);
     for (const w of list) {
@@ -42,7 +42,7 @@ test('給遊戲伺服器推人的那一份：每場最多 96 筆；框都在陸�
         assert.deepEqual([f.act, f.dir, f.speed], ['gust', 2, SURGE.speed]); assert.ok([f.at, f.x, f.y, ...f.box].every(Number.isInteger)); assert.ok(inland(s, f.x, f.y)[0] < -50, '從外海推過來'); assert.ok(f.at > e.phases.announce); const [x0, y0, x1, y1] = f.box; assert.ok(x0 <= x1 && y0 <= y1);
         for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
           assert.ok(!seen.has(`${x},${y}`), '兩個框重疊'); seen.set(`${x},${y}`, f); const [d, side] = inland(s, x + 0.5, y + 0.5); assert.ok(d > 0 && d < w.mid && Math.abs(side) < s.half, `${x},${y}`); assert.equal(Boolean(f.fall), d < w.near); assert.equal(f.cells, d < w.near ? w.push : w.shove);
-          const hit = f.at + Math.abs(x - f.x) / f.speed * 1e3, t = (hit - w.at) / 1e3 - late(w, side); assert.ok(Math.abs(frontAt(w.reach, t) - d) < 0.15 * SURGE.speed, `${x},${y}：命中時水在第 ${frontAt(w.reach, t).toFixed(2)} 格`);
+          const hit = f.at + Math.abs(x - f.x) / f.speed * 1e3, t = (hit - w.at) / 1e3 - late(w, side); let wet = 0; while (frontAt(w.reach, wet) < d) wet += 0.005; const gap = t + COMBAT_TIMELINE.playbackDelayMs / 1e3 - wet; assert.ok(gap > -0.06 && gap < 0.22, `${x},${y}：水到了 ${gap.toFixed(2)} 秒才倒（伺服器每 0.1 秒算一次，再加 0～0.1）`);
         }
       }
       assert.equal(seen.size, w.mid * 2 * s.half, '那一段的每一格都有');

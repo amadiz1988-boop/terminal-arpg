@@ -27,9 +27,9 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
     if (!(far > 0.05 && far < 9)) { b.glide = null; place(e, x, y); return; } b.glide = { x0, y0, x1: x, y1: y, at: now, ms: glideMs(Math.max(Math.abs(x - x0), Math.abs(y - y0))) }; b.dir = [(x - x0) / far, (y - y0) / far]; b.next = 0; if (b.pose && !b.pose.fall) b.pose.ms = b.glide.ms;
   }
   function force(event) {
-    const e = EntityManager.get(event.id); if (!e?.position) return; const b = body(e), now = tick(), fall = Boolean(event.fall);
+    const e = EntityManager.get(event.id); if (!e?.position || !Number.isInteger(event.x) || !Number.isInteger(event.y)) return; const b = body(e), now = tick(), fall = Boolean(event.fall);
     if (!b.glide && (Math.abs(e.position[0] - event.x) > 0.5 || Math.abs(e.position[1] - event.y) > 0.5)) slide(e, event.x, event.y); // 滑動那一筆還沒到：照這一筆的位置先走
-    b.pose = { fall, at: now, ms: b.glide?.ms ?? BODY.least, lie: Math.max(event.ms, BODY.down), up: Infinity, was: null, anim: null }; b.wet = now; b.soak = 1; b.drop = now + 900; fx(fall ? 'fall' : 'skid', e, b.dir, 1);
+    b.pose = { fall, at: now, ms: b.glide?.ms ?? BODY.least, lie: Math.max(event.ms || 0, BODY.down), up: Infinity, was: null, anim: null }; b.wet = now; b.soak = 1; b.drop = now + 900; fx(fall ? 'fall' : 'skid', e, b.dir, 1);
   }
   function step(b, now) { // 每格一次；回傳還要不要演
     const { e, glide: g, pose: p } = b; if (!e.position || EntityManager.get(e.GID) !== e) return false; // 離場、換圖（每次進圖人都是新的）：收掉
