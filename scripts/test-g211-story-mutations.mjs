@@ -76,6 +76,8 @@ const SUITES = [
     ['主線支線分反', "found.includes(true) ? 'main'", "found.includes(false) ? 'main'"],
     ['沒開選擇也標', 'choose ? a.choices.get(id) ?? [] : []', 'a.choices.get(id) ?? []'],
     ['到不了的人也算', "row['狀態'] !== '到得了' || ", ''],
+    ['每一題都當成解開整章', 'text.chapters[z.chapter]?.puzzle === z.id && ', ''],
+    ['結局沒開還說去世界樹', "canChoose ? 'end' : 'soon'", "'end'"],
     ['線索夠了卻不說後續準備中', 'if (ready) soon = true;', ''],
     ['不能解謎還說可以想想', 'if (ready && canSolve)', 'if (ready)'],
     ['第一次就說人名', 'depth === 2 ?', 'depth ?'],

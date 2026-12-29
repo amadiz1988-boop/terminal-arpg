@@ -110,7 +110,8 @@ function solve(text, p, clues, now) {
     const less = z.needs.filter(c => !clues.includes(c)).length, more = clues.filter(c => !z.needs.includes(c)).length;
     if (less && more) continue;
     if (!less && !more && (z.ordered !== true || z.needs.every((c, i) => c === clues[i]))) {
-      const { p: next, gained } = gain(text, p, [z.gives], now); return { progress: next, push: { line: { text: z.text ?? '', mood: 'calm' }, gained }, save: true, asked: null };
+      const { p: next, gained } = gain(text, p, [z.gives], now); return { progress: next, push: { line: { text: z.text ?? '', mood: 'calm' }, gained,
+        solved: { chapter: isSide(text, z) ? 0 : z.chapter, ...(text.chapters[z.chapter]?.puzzle === z.id && { done: true }), ...daysLeft(text, next) } }, save: true, asked: null };
     }
     if (!best || less + more < best.off) best = { off: less + more, less, more }; // 頁數對、順序不對是 0，最接近，所以不附數字
   }
@@ -180,7 +181,7 @@ export function marksOn(text, map, p, options) {
 }
 
 // 玩家要一點方向：只說城名，step 2 才說人名；不說線索、不說要問哪一題。here＝玩家現在的地圖；isOpen(編號)＝那位現在開放了沒；solve＝能不能把線索放在一起想
-export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve }) {
+export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve, choose: canChoose = true }) {
   const a = about(text), townOf = id => text.towns[text.townOf[id]]?.name ?? '', home = text.townOf[peopleOn(text, here)[0]?.id];
   const near = id => home !== undefined && text.townOf[id] === home, can = id => { const n = text.npcs[id], row = text.bind.rows[id]; return live(n) && row?.['狀態'] === '到得了'; };
   const main = Object.values(text.chapters).filter(live).sort((x, y) => x.chapter - y.chapter).map(c => text.puzzles[c.puzzle]).filter(live);
@@ -211,6 +212,6 @@ export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, s
     const open = found.filter(isOpen).sort((x, y) => near(y) - near(x) || (x < y ? -1 : x > y ? 1 : 0)); if (found.length > open.length) closed = true;
     if (open.length) return depth === 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '' } : { say: 'town', town: townOf(open[0]) };
   }
-  if (!left.length && kind !== 'side' && main.length && !p.endings.length) return { say: 'end' };
+  if (!left.length && kind !== 'side' && main.length && !p.endings.length) return { say: canChoose ? 'end' : 'soon' };
   return { say: soon ? 'soon' : closed ? 'closed' : 'none' };
 }

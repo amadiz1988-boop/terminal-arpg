@@ -91,7 +91,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     try {
       if (!s.progress) await load(id, s, story);
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(s, story, place.map, open) }; }
-      const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve') });
+      const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
       if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
       result = step(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, body, now(), turn);
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」

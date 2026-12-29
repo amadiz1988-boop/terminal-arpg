@@ -53,7 +53,7 @@ const ON = { enabled: true, towns: ['testmap'] };
 async function rig({ config = ON, edit, db = fakeDb(), dir = join(root, `r${made++}`), ...rest } = {}) {
   const set = c => { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'config.json'), typeof c === 'string' ? c : JSON.stringify(c)); };
   write(edit, join(dir, 'v1')); writeFileSync(join(dir, 'current.json'), JSON.stringify({ v: 1, version: 'v1' })); if (config) set(config);
-  const w = { db, dir, set, sent: [], logs: [], at: { map: 'testmap', x: 10, y: 10 }, me: { accountId: 7, characterId: 70 } };
+  const w = { edit, db, dir, set, sent: [], logs: [], at: { map: 'testmap', x: 10, y: 10 }, me: { accountId: 7, characterId: 70 } };
   w.api = await createNpcStory({ dir, sql: db.sql, where: () => w.at, warn: (...a) => w.logs.push(a.join(' ')), send: (to, data) => w.sent.push({ to, data: JSON.parse(JSON.stringify(data)) }), ...rest });
   w.post = (body, me = w.me) => w.api.handle(me, { commandId: randomUUID(), ...body });
   w.do = async (body, me) => { const r = w.post(body, me); assert.equal(r.status, 202, JSON.stringify(r)); for (const t = Date.now(); Date.now() - t < 3000;) { const hit = w.sent.findLast(m => m.data.commandId === r.body.commandId); if (hit) return hit.data; await turn(); } throw new Error('沒有結果'); };
@@ -124,8 +124,8 @@ void test('推送：look 給整份名單和記號；問到線索時，同一則�
   w.at = { map: 'nextmap' }; assert.deepEqual([(await w.do({ op: 'look' })).error, (await w.do({ op: 'book' })).marks], ['story_off', undefined]); w.at = null; assert.equal((await w.do({ op: 'look' })).error, 'story_busy');
   w.at = { map: 'testmap', x: 10, y: 10 }; const back = await w.do({ op: 'open', npc: 'TST-002' }); assert.deepEqual(back.marks, { map: 'testmap', all: true, on: {} }, '沒先 look 也補一整份');
 });
-void test('這一版沒有解謎、選擇、結局：指令不收；走到選擇那一題不提選擇；問到會結束的那一題不說結局、不記', async () => {
-  const w = await rig(); for (const body of [{ op: 'solve', clues: ['C001', 'C002'] }, { op: 'choose', choice: 'K1', option: 'a' }]) assert.deepEqual(w.post(body), { status: 422, body: { error: 'story_op' } });
+void test('這一版沒有選擇、結局：指令不收；走到選擇那一題不提選擇；問到會結束的那一題不說結局、不記', async () => {
+  const w = await rig(); for (const body of [{ op: 'choose', choice: 'K1', option: 'a' }]) assert.deepEqual(w.post(body), { status: 422, body: { error: 'story_op' } });
   w.db.progress.set(70, { run: 1, clues: '[["C003",1,1]]', choices: '{}', endings: '[]', rev: 4 }); const r = await w.ask('TST-002', 'q2'); assert.equal(r.line.id, 'q2'); assert.ok(!('choice' in r));
   await w.ask('TST-003', 'q2'); const end = await w.ask('TST-003', 'q3'); assert.equal(end.status, 'CONFIRMED'); assert.ok(!('ending' in end)); await settle(); assert.equal(w.db.progress.get(70).endings, '[]');
 });
@@ -185,10 +185,25 @@ void test('手札：離期滿還有幾天只看解開幾題大謎題；沒寫 da
   assert.deepEqual([days('C001'), days('C003'), days('C004'), days('C003', 'C004')], [undefined, 18, 18, 0]); assert.equal(step(base, { ...emptyProgress(), clues: [['C003', 1, 1]] }, { op: 'book' }, 1).push.book.daysLeft, undefined);
 });
 
-void test('手札：主線接下來要的還沒開放時帶 soon（畫面寫「後續準備中」）；還有事能做時不帶；沒有劇情內容', async () => {
-  const w = await rig({ edit: wide }), book = async () => (await w.do({ op: 'book' })).book;
-  assert.equal('soon' in await book(), false, '一開始有人可以問'); for (const [n, a] of [['TST-001', 'q1'], ['TST-001', 'q2'], ['TST-002', 'q1'], ['TST-003', 'q1'], ['TST-003', 'q2']]) await w.ask(n, a);
-  const end = await book(); assert.equal(end.soon, true); assert.deepEqual((await w.do({ op: 'guide', step: 1 })).guide, { say: 'soon' });
+void test('手札：主線接下來要的還沒開放時帶 soon（畫面寫「後續準備中」）；還有事能做時不帶；沒開的城和結局都算', async () => {
+  const go = async (w, ...asks) => { for (const [n, a] of asks) await w.ask(n, a); }, both = [['TST-001', 'q1'], ['TST-001', 'q2'], ['TST-003', 'q1']], see = async w => [(await w.do({ op: 'book' })).book.soon, (await w.do({ op: 'guide', step: 1 })).guide.say];
+  const far = await rig({ edit: s => { wide(s); s.c.puzzles[1].needs = ['C003', 'C006']; } }); assert.deepEqual(await see(far), [undefined, 'town'], '一開始有人可以問');
+  await go(far, ...both); assert.deepEqual(await see(far), [undefined, 'think']); await far.do({ op: 'solve', clues: ['C001', 'C002'] }); assert.deepEqual(await see(far), [true, 'closed'], '下一步在還沒開的城');
+  const all = await rig(); await go(all, ...both); await all.do({ op: 'solve', clues: ['C001', 'C002'] }); assert.deepEqual((await all.do({ op: 'solve', clues: ['C003', 'C001'] })).solved, { chapter: 2, done: true }); assert.deepEqual(await see(all), [true, 'soon'], '只剩結局，結局還沒開');
+});
+void test('把線索放在一起想：合得起來給新線索、說解開哪一章、熄掉和亮起記號；合不起來只說差幾頁、什麼都不扣；換機還在；一分鐘最多 20 次', async () => {
+  const w = await rig({ edit: s => { s.c.clues.push({ id: 'C005', name: '多的', chapter: 1, page: '多的內文', hint: '多的提示' }); s.t.npcs[1].asks[1].gives = ['C005']; } }); assert.equal(w.api.capability(w.me).story.solve, true); await w.do({ op: 'look' });
+  const solve = (...clues) => w.do({ op: 'solve', clues }), book = async () => (await w.do({ op: 'book' })).book;
+  const none = await solve('C001', 'C002'); assert.deepEqual([none.status, none.error, none.less, none.more], ['REJECTED', 'story_no_link', undefined, undefined], '沒有的線索：不說它存在');
+  for (const [n, a] of [['TST-001', 'q1'], ['TST-001', 'q2'], ['TST-002', 'q1'], ['TST-002', 'q2'], ['TST-003', 'q1']]) await w.ask(n, a);
+  const before = await book(); assert.equal('soon' in before, false, '現在有事能做：去想'); assert.deepEqual((await w.do({ op: 'guide', step: 1 })).guide, { say: 'think' });
+  const has = new Set(before.clues.map(c => c.id)); assert.ok(has.has('C001') && has.has('C002'));
+  const good = await solve('C002', 'C001'); assert.equal(good.status, 'CONFIRMED'); assert.deepEqual(good.gained.map(c => c.id), ['C003']); assert.deepEqual(good.solved, { chapter: 1, done: true }); assert.ok(good.line.text); assert.deepEqual(Object.values(good.marks.on).length, 1, '新問題亮起來');
+  const after = await book(); assert.equal(after.puzzles.some(z => z.solved), true); assert.equal(after.clues.find(c => c.id === 'C003').from, null);
+  const again = await rig({ db: w.db, edit: w.edit }); assert.deepEqual((await again.do({ op: 'book' })).book, after, '重開之後一樣');
+  assert.deepEqual(step(big, { ...emptyProgress(), clues: [['C005', 1, 1], ['C006', 1, 1]] }, { op: 'solve', clues: ['C005', 'C006'] }, 1).push.solved, { chapter: 0 }, '支線謎題不換章');
+  let busy = 0; for (let i = 0; i < 25; i++) { const r = await solve('C001', 'C003'); if (r.error === 'story_busy') busy++; else assert.equal(r.error, 'story_no_link'); } assert.equal(busy, 7, '20 次裡已經用掉 2 次');
+  assert.deepEqual(await book(), after);
 });
 void test('走完一條線索，整段網路內容裡找不到還沒拿到的線索、還不能問的問題、別的城', async () => {
   const w = await rig({ edit: wide }), hidden = () => JSON.stringify(w.sent.map(m => m.data)), none = words => { for (const s of words) assert.equal(hidden().includes(s), false, s); };

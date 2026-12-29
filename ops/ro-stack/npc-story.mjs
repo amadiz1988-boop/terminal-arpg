@@ -10,7 +10,7 @@ import { mapsOf } from './story-engine.mjs';
 import { createStory } from './story-service.mjs';
 import { createStoryText } from './story-text.mjs';
 
-const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide']; // 還沒開：solve（把線索放在一起想）、choose（關鍵選擇和結局）
+const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve']; // 還沒開：choose（關鍵選擇和結局）
 const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false });
 
 // 同時最多幾句，其他的排著：伺服器重開後大家一起回來，不能把整個網站的連線佔滿
@@ -79,7 +79,7 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
   return {
     reload, forget: story.forget, stats: story.stats,
     handle: (account, body) => story.handle(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, body),
-    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open] } } : {}; }, // 沒開的帳號完全沒有這一欄
+    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true } } : {}; }, // 沒開的帳號完全沒有這一欄
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {
       const t = current(), open = maps(account); if (!t || !open.size) return false;
