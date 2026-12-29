@@ -16,7 +16,7 @@ const D = 'ops/ro-stack/dashboard/';
 const AUDIO = D + 'combat-audio.mjs', PREFS = D + 'audio-prefs.mjs', APP = D + 'app.js', TABLES = D + 'player-tables.js', EYE = D + 'odin-eye.js', INDEX = D + 'index.html';
 const PLAYER_COMBAT_LOG = D + 'player-combat-log.js'; // G8L-211: app.js declarations moved verbatim here
 const PLAYER_AUDIO = D + 'player-audio.js'; // G8L-211: app.js declarations moved verbatim here
-const SERVER = 'ops/ro-stack/dashboard.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
+const SERVER = 'ops/ro-stack/player-preferences.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
 const NODE = './test-g211-q4-audio.mjs', BROWSER = './test-g211-q4-audio-browser.mjs', ACCOUNT = './test-master-volume-preferences.mjs';
 
 const STATE_LINE = '    stateView: () => odinDamageView?.isOpen() ? null : stateSoundView(minimapLive, Number(gameEntryBootstrap?.character?.accountId)),\n';
