@@ -26,8 +26,8 @@ export const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam
 // DIM：夜深時平均天色剩幾成（照片自己也壓暗，odin-sky.mjs PHOTO.night）；STARS：星雲夜的平均天色
 const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0, [0.513, 0.579, 0.709]], cloudy: [0.600, 43.1, [0.9, 0.85, 0.75], 0.01, [0.594, 0.649, 0.647]], overcast: [0.467, 35, [0.04, 0.04, 0.04], 0.03, [0.573, 0.562, 0.543]], dusk: [0.647, 3.6, [0.62, 0.36, 0.14], 0.010, [0.581, 0.541, 0.577]], night: [0.600, 14, [0.050, 0.060, 0.085], 0.002, [0.410, 0.566, 0.667]] }, DIM = [0.20, 0.295, 0.443], STARS = [0.11, 0.125, 0.23];
 const NONE = new Float32Array(4), FAR = new Float32Array([1]), RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.4, OUTER = 8, FADE = 2.5, BLOW = 5.5, LATE = [4, 3], UNDER = [2], STIR = 0.42, MIRROR = 128, BED = 128, HULL = BOATS_MAX * 8; // CALM 海況到這裡為止走短的那支；WET 雨量從這裡開始畫水花；SAVE 省電檔最高的海況；OUTER 最外面幾圈（到海平線）；BLOW 風把撞牆的水往岸上吹多快；LATE、UNDER 第二批的哪幾種畫在人物之後、之前；STIR 要起到這麼大的浪才準備第二批；BED 水底的照片幾格見方（一格一點）
-// 大浪撞完牆前留一片白：hold 秒全滿、之後每 fade 秒剩三成七；一開始鋪到離岸 near 格，每秒往外 grow 格、最遠 far 格（離岸表到 16 格）。實片：聖塞巴斯提安的海堤（youtube 5fy1WTU52a8，0:20 撞、0:28 還是一整條實心白，寬約 15 公尺）；552 個碎浪 0.2～10.4 秒散掉、越大片留越久（Callaghan 等 2012，doi 10.1029/2012JC008147）
-const AFTER = Object.freeze({ hold: 5, fade: 5, near: 5, grow: 1.8, far: 15 });
+// 大浪撞完牆前留一片白：hold 秒全滿、之後每 fade 秒剩三成七；一開始鋪到離岸 near 格，每秒往外 grow 格、最遠 far 格（離岸表到 16 格）。實片：聖塞巴斯提安的海堤（youtube 5fy1WTU52a8，0:20 撞、0:28 還是一整條實心白，寬約 15 公尺）、夏威夷 Kona（RaEeQ7pNBUs，1:09 撞、1:18 近岸仍幾乎全白）；552 個碎浪 0.2～10.4 秒散掉、越大片留越久（Callaghan 等 2012，doi 10.1029/2012JC008147）
+const AFTER = Object.freeze({ hold: 8, fade: 4, near: 6, grow: 1.8, far: 15 });
 const GLOW = [0.01, 0.26, 1.0], TREAD = 1.2, FOOT = 0.16; // 夜光海（夜光藻被攪動才發的光，約 470 奈米）的顏色，和水色同一種單位；越亮越偏青（實片 youtube dz6ApIUNT3w 0:53～0:59：最亮 0,224～253,255，中間 21～45,94～212,158～243）。主角在淺水裡每走幾格踩一步、左右腳離中線幾格
 const HAZE = [30, 380]; // 平常的霾從幾格開始、到幾格全是天邊的顏色
 const TILE = [47, 11.3, 2.45], CHOP = 2.6, TURN = [18, 47, -13].map(a => [Math.cos(a * RAD), Math.sin(a * RAD)]), DRIFT = [[0.13, 0.05], [0.09, -0.07], [-0.05, 0.06]]; // 三層小浪：一張圖鋪幾格、轉幾度、每秒漂幾格；下雨時最細那層換成雨打出來的（CHOP）
