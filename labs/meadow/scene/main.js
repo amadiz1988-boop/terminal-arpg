@@ -119,8 +119,8 @@ const SLIM = 48;
 const i16 = v => Math.round(clamp(v, -1, 1) * 32767), slim = (d, order) => { const b = new ArrayBuffer(order.length * SLIM), f = new Float32Array(b), u = new Uint16Array(b), s = new Int16Array(b); order.forEach((i, n) => { for (let k = 0; k < 4; k++) { f[n * 12 + k] = d[i + k]; s[n * 24 + 8 + k] = i16(d[i + 4 + k] / 16); s[n * 24 + 12 + k] = i16(d[i + 8 + k] / 16); s[n * 24 + 16 + k] = i16(d[i + 12 + k]); u[n * 24 + 20 + k] = Math.round(clamp(d[i + 16 + k], 0, 1) * 65535); } }); return new Uint8Array(b); };
 /** 一份會換的編號清單；set 收幾段編號，內容沒變就不重送 */
 const roll = (most, part) => { const live = new Uint16Array(most), buf = L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); let was = ''; return { n: 0, m: L.mesh([part, { buf, stride: 2, div: 1, at: { aLeaf: [1, 0, gl.UNSIGNED_SHORT] } }], part === squarePart ? six : leafIx), set(key, runs) { if (key === was) return; was = key; let n = 0; for (const r of runs) { live.set(r, n); n += r.length; } this.n = n; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, n); } } }; };
-/** 樹冠：每組照四個水平方向各排一份順序，畫的時候挑最接近鏡頭的那份，外面的葉片先畫，裡面的就被擋掉不用算 */
-const WAYS = 4, trees = [], leafs = model ? null : (() => {
+/** 樹冠：每組照八個水平方向各排一份順序（一份只有 38 KB 的編號），畫的時候挑最接近鏡頭的那份，外面的葉片先畫，裡面的就被擋掉不用算 */
+const WAYS = 8, trees = [], leafs = model ? null : (() => {
   const parts = []; let base = 0; [plants.bushes, plants.crowns, plants.groves].forEach((p, k) => {
     const d = p.data.subarray(0, leafy(p.count) * 20), cell = [9, 1, 18][k], by = new Map(), all = []; for (let i = 0; i < d.length; i += 20) { all.push(i); const q = floor(d[i] / cell) + ',' + floor(d[i + 2] / cell); by.has(q) ? by.get(q).push(i) : by.set(q, [i]); }
     const ids = list => Uint16Array.from(list, i => base + i / 20);
