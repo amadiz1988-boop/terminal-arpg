@@ -28,7 +28,7 @@ export function createRainbow() {
       for (const p of people) { const was = feet.get(p.id); if (was && Math.hypot(p.x - was[0], p.z - was[1]) < BOW.stride) continue; feet.set(p.id, [p.x, p.z]); if (!was || Math.hypot(p.x - was[0], p.z - was[1]) > 4) continue; // 剛看到、瞬移：不算踩
         if (pools.some(q => Math.hypot(p.x - q[0], p.z - q[1]) < q[2])) { ripples.push({ x: p.x, z: p.z, at: ms }); if (ripples.length > BOW.ripples) ripples.shift(); } }
       if (feet.size > 200) feet.clear();
-      const now = !found && aim > 0.95 && c.strength > 0.3; if (now) found = true;
+      const now = !found && aim > 0.95 && c.strength * low > 0.3; if (now) found = true;
       return { ms, ...c, strength: c.strength * low, aim, found: now, pools: low > 0 && c.wipe < 1.1 ? pools : [], ripples, reduced: Boolean(i.reduced), sun: i.sun, hero, reacts: reactions(people, `${e.id}two`, c.from + BOW.softMs / 2, 2500, last, ms, 'look') };
     } };
 }
@@ -50,7 +50,8 @@ void main() {
 }`;
 export function installRainbow(kit) {
   const { gl } = kit, logic = createRainbow(), water = createPatches(kit, kit.height, POOL_FS, ['uEye', 'uAnti', 'uBow', 'uRipple', 'uTime']), spots = new Float32Array(BOW.ripples * 3);
-  return { step: i => logic.step(i), clear: () => logic.clear(),
+  return { step(i) { const o = logic.step(i); if (o && i.level < 4) { water.warm(); } return o; }, // 事件一開始就先編好
+     clear: () => logic.clear(),
     ground(o, view, proj) { // 地面（水窪）畫完、人物之前
       if (!o?.pools.length || !(o.strength > 0.01)) return 0; const eye = [0, 1, 2].map(r => -(view[r * 4] * view[12] + view[r * 4 + 1] * view[13] + view[r * 4 + 2] * view[14]));
       spots.fill(-1); o.ripples.forEach((r, i) => spots.set([r.x, r.z, (o.ms - r.at) / 1000], i * 3));

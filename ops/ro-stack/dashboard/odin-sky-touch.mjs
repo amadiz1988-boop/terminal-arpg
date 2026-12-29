@@ -42,14 +42,14 @@ export function createTick() { let last = null; return { step(ms) { const gap = 
 // ---- 畫 ----
 const HEAD = '#version 300 es\nprecision highp float;\n';
 export const HASH_GLSL = 'float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }\n';
-// kit：{ gl, glState, WebGL }（同漏斗、沙牆；glState＝odin-gfx.mjs trackGlState）。第一次要畫才送出去編；還沒編好＝這一格不畫
+// kit：{ gl, glState, WebGL }（同漏斗、沙牆；glState＝odin-gfx.mjs trackGlState）。warm()：事件進行中每格叫一次，提早編好（沒有平行編譯的瀏覽器要先等 20 秒，等到要畫才編，一閃就過的火流星會整顆畫不出來）；還沒編好＝這一格不畫
 export function createPainter({ gl, glState, WebGL }, vertex, fragment, uniforms) {
-  let made = null, vao = null, loc = null, draws = 0;
-  return {
+  let made = null, vao = null, loc = null, draws = 0; const warm = () => (made ??= buildLater(gl, WebGL, HEAD + vertex, HEAD + fragment)).ready();
+  return { warm,
     get draws() { return draws; }, get busy() { return made !== null && !made.ready(); }, // busy：送出去編了、還沒好
     // blend：[顏色來源, 顏色目的]；depth：要不要被地形和人擋住。畫完全部還原
     draw(blend, depth, fill) {
-      made ??= buildLater(gl, WebGL, HEAD + vertex, HEAD + fragment); if (!made.ready()) return 0;
+      if (!warm()) return 0;
       vao ??= gl.createVertexArray(); loc ??= Object.fromEntries(uniforms.map(n => [n, gl.getUniformLocation(made.prog, n)]));
       const blending = glState.on[gl.BLEND], testing = glState.on[gl.DEPTH_TEST], cull = glState.on[gl.CULL_FACE], func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
       gl.useProgram(made.prog); gl.bindVertexArray(vao); gl.enable(gl.BLEND); gl.blendFuncSeparate(blend[0], blend[1], gl.ZERO, gl.ONE); gl.depthMask(false); if (depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST); if (cull) gl.disable(gl.CULL_FACE);
@@ -73,7 +73,7 @@ export function patchMesh(list, height, lift = 0.05) {
 export const PATCH_VS = 'layout(location = 0) in vec3 aPos; layout(location = 1) in vec4 aIn; uniform mat4 uView, uProj; out vec3 vPos; out vec4 vIn;\nvoid main() { vPos = aPos; vIn = aIn; gl_Position = uProj * uView * vec4(aPos, 1.0); }'; // vIn：塊裡的位置（-1～1）、半徑、種類
 export function createPatches(kit, height, fragment, uniforms) {
   const { gl } = kit, paint = createPainter(kit, PATCH_VS, fragment, ['uView', 'uProj', ...uniforms]); let buffer = null, key = null, count = 0;
-  return {
+  return { warm: () => paint.warm(),
     get draws() { return paint.draws; }, get busy() { return paint.busy; },
     draw(list, view, proj, blend, fill) {
       if (!list.length) return 0;
@@ -106,7 +106,7 @@ const STAR_FS = 'in vec3 vTint; in float vSoft; out vec4 color;\nvoid main() { f
 export const STARS = Object.freeze({ fog: 200, stars: 3000, plain: 1500 });
 export function createStars(kit) {
   const { gl } = kit, paint = createPainter(kit, STAR_VS, STAR_FS, ['uView', 'uProj', 'uSky', 'uTurn', 'uMoon']);
-  return { get draws() { return paint.draws; }, get busy() { return paint.busy; }, free: () => paint.free(), lost: () => paint.lost(),
+  return { warm: () => paint.warm(), get draws() { return paint.draws; }, get busy() { return paint.busy; }, free: () => paint.free(), lost: () => paint.lost(),
     draw(view, proj, stars, milky = 0, share = 1, turn = 0, moon = null) { // turn：銀河朝哪個方位（度）；moon：月亮方向
        if (!(stars > 0.004 || milky > 0.004) || facingUp(view, proj) <= 0) return 0; const fog = milky > 0.004 ? STARS.fog : 0;
       return paint.draw([gl.ONE, gl.ONE], true, loc => { gl.uniformMatrix4fv(loc.uView, false, view); gl.uniformMatrix4fv(loc.uProj, false, proj); gl.uniform3f(loc.uMoon, ...(moon ? unitOf(moon) : [0, 0, 0])); gl.uniform2f(loc.uTurn, Math.cos(turn * RAD), Math.sin(turn * RAD)); gl.uniform4f(loc.uSky, milky, stars, gl.drawingBufferHeight, fog); gl.drawArrays(gl.POINTS, 0, Math.round(fog + (fog ? STARS.stars : STARS.plain) * share)); }); } };

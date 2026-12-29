@@ -21,9 +21,15 @@ export function cameraOf(yaw, pitch, fov = 60, aspect = 390 / 844) {
   const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, f = [Math.sin(a) * Math.cos(b), -Math.sin(b), Math.cos(a) * Math.cos(b)], r = [Math.cos(a), 0, -Math.sin(a)], u = [-Math.sin(a) * Math.sin(b), -Math.cos(b), -Math.cos(a) * Math.sin(b)], F = 1 / Math.tan(fov * Math.PI / 360);
   return { view: [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1], proj: [F / aspect, 0, 0, 0, 0, F, 0, 0, 0, 0, -1.002, -1, 0, 0, -1, 0] };
 }
+// 沒有平行編譯的瀏覽器（buildLater 要先等 20 秒）：事件開始後 seconds 秒、還沒畫過任何東西，已經編好幾支
+export function warmed(t, install, input, seconds) {
+  let now = 1000, built = 0; const seen = t.mock.method(performance, 'now', () => now), touch = install({ gl: { getExtension: () => null }, glState: {}, WebGL: { createShaderProgram: () => ({ n: ++built }) }, height: () => 0 });
+  try { for (let s = 0; s <= seconds; s++) { now = 1000 + s * 1000; touch.step(input(s * 1000)); } return built; } finally { seen.mock.restore(); }
+}
 export async function openLab(kind, check, swap = null) {
-  const { chromium } = await import('playwright'), site = await serve(), browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errors = [];
+  const { chromium } = await import('playwright'), site = await serve(), errors = []; let browser = null;
   try {
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     if (swap) await page.route(`**/${swap[0]}`, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: changed(...swap) }));
     await page.goto(`${site.url}?kind=${kind}&ui=0&stop=1&people=6`); await page.waitForFunction(() => globalThis.lab, null, { timeout: 20000 });
@@ -32,5 +38,5 @@ export async function openLab(kind, check, swap = null) {
       const sum = [0, 0, 0]; let bright = 0; for (let i = 0; i < px.length; i += 4) { for (let c = 0; c < 3; c++) sum[c] += px[i + c]; if (px[i] + px[i + 1] + px[i + 2] > 330) bright++; }
       return { rgb: sum.map(v => v / (px.length / 4)), bright, diag: f.diag, error: f.error, out: JSON.parse(JSON.stringify(f.out ?? null)), state: { blend: g.isEnabled(g.BLEND), depth: g.isEnabled(g.DEPTH_TEST), mask: g.getParameter(g.DEPTH_WRITEMASK), vao: g.getParameter(g.VERTEX_ARRAY_BINDING) === null } }; }, [stage, o]);
     return await check({ page, shot, errors });
-  } finally { await browser.close(); await site.close(); }
+  } finally { await browser?.close(); await site.close(); }
 }

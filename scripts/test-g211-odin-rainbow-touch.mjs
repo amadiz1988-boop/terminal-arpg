@@ -1,7 +1,7 @@
 // G8L-211 彩虹互動。瀏覽器不在預設位置時用環境變數 CHROMIUM_PATH
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraOf, event, openLab, withMutant } from './sky-interact-lab/test-kit.mjs';
+import { cameraOf, event, openLab, withMutant, warmed } from './sky-interact-lab/test-kit.mjs';
 
 const FILE = 'odin-rainbow-touch.mjs', load = () => import(`../ops/ro-stack/dashboard/${FILE}`), sunAt = up => [0, -Math.sin(up * Math.PI / 180), -Math.cos(up * Math.PI / 180)], SUN = sunAt(15), POOLS = Array.from({ length: 12 }, (_, i) => [i * 6, 0, 2]); // 太陽在南邊
 const input = (e, ms, more = {}) => ({ event: e, ms, hero: { x: 0, z: 0 }, people: [], ...cameraOf(0, -50), sun: SUN, pools: POOLS, level: 1, reduced: false, ...more });
@@ -20,8 +20,10 @@ const CHECKS = {
   同一刻提醒雙虹(m) { const e = event(), c = m.bowClock(e, 0), people = Array.from({ length: 40 }, (_, i) => ({ id: i, x: 0, z: 0 })), run = () => play(m, e, c.from, c.from + 9e3, { people }).reacts, a = run(); assert.equal(a.length, 24); assert.deepEqual(a, run()); },
   沒有事件回空(m) { const e = event(), s = m.createRainbow(); assert.equal(s.step(input(null, 1)), null); assert.equal(s.step(input(e, e.phases.clear)), null); },
 };
+CHECKS.太陽降下來才算找到 = m => { const e = event(), t = e.phases.peak, a = play(m, e, t, t + 2e3, { sun: sunAt(43) }); assert.equal(a.found, 0, '沒有虹不能算找到'); assert.equal(play(m, e, t + 2050, t + 4e3, {}, a.state).found, 1); };
 for (const [name, check] of Object.entries(CHECKS)) test(name, async () => check(await load()));
 const MUTANTS = [
+  ['沒有虹也算找到', FILE, 'c.strength * low > 0.3', 'c.strength > 0.3', '太陽降下來才算找到'],
   ['雙虹太久', FILE, 'doubleMs: 90e3', 'doubleMs: 400e3', '雙虹九十秒'], ['整條一起沒', FILE, '(ms - p.fade) / (p.clear - p.fade)) * 1.15', '0)', '從一端擦掉'], ['都從同一端', FILE, "unit(event.id, 'side') < 0.5", 'true', '從一端擦掉'], ['面向太陽也看得到', FILE, '-(f[0] * sun[0] + f[2] * sun[2])', '(f[0] * sun[0] + f[2] * sun[2])', '背對太陽才看得到'],
   ['一直說找到', FILE, 'if (now) found = true;', '', '找到只算一次'], ['太陽多高都有', FILE, 'smooth(41, 36, ', '1 || smooth(41, 36, ', '太陽太高沒有虹'], ['乾地也有水圈', FILE, 'if (pools.some(q => Math.hypot(p.x - q[0], p.z - q[1]) < q[2]))', 'if (true)', '踩水窪才有水圈'], ['瞬移也算踩', FILE, ' || Math.hypot(p.x - was[0], p.z - was[1]) > 4', '', '踩水窪才有水圈'],
   ['不會聚回來', FILE, 'ms - r.at < BOW.rippleMs', 'true', '會再聚回來'], ['水圈沒上限', FILE, 'if (ripples.length > BOW.ripples) ripples.shift();', '', '水圈有上限留最新'], ['丟掉最新的', FILE, 'ripples.shift()', 'ripples.pop()', '水圈有上限留最新'], ['水窪不挑最近', FILE, '.sort((a, b) =>', '.toSorted((b, a) =>', '水窪挑最近的'], ['第四級還在畫', FILE, 'full = i.level < 4', 'full = true', '水窪挑最近的'],
@@ -40,3 +42,8 @@ async function drawn({ shot, errors }) {
 }
 test('真瀏覽器：水窪裡有虹，面向太陽就沒有', () => openLab('rainbow', drawn));
 test('改壞會紅：水窪裡沒有畫出虹', () => openLab('rainbow', async k => { await assert.rejects(drawn(k), /水窪裡要有虹/); }, [FILE, '- 0.8 * broken) * 0.40'.replace('- 0.8 * broken)', '- min(1.0, 1.25 * broken))'), '- min(1.0, 1.25 * broken)) * 0.0']));
+
+// 沒有平行編譯的瀏覽器：事件開始就先備好，不等第一次要畫
+const early = (t, m) => { const e = event(), run = (s, level) => warmed(t, m.installRainbow, ms => input(e, e.phases.warn + ms, { level }), s); assert.equal(run(19, 1), 0, '進場 20 秒內不搶'); assert.equal(run(21, 1), 1, '還沒畫之前就要編好'); assert.equal(run(21, 4), 0, '第 4 級不編'); };
+test('沒有平行編譯也提早編好', async t => early(t, await load()));
+test('改壞會紅：等到要畫才編', t => withMutant(FILE, [FILE, 'if (o && i.level < 4) { water.warm(); }', ''], async m => assert.throws(() => early(t, m), /還沒畫之前就要編好/)));
