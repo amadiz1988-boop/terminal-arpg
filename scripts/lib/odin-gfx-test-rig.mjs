@@ -1,8 +1,8 @@
 // G8L-211 畫面增強測試共用：假 gl＋假 Legacy 物件（rig）、地面著色器單像素跑法（runShade）。
 // R41 整合（12/15）：test-g211-odin-gfx.mjs 合併 rain／weather／glass 後超過 800 行（structure-budget），原樣搬出、兩檔共用（test-g211-odin-gfx-rain.mjs）。
 import { installGfx } from '../../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { injectGround } from '../../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { lensOf, rainField } from '../../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
+import { PUDDLE_NEED, injectGround } from '../../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { lensOf, puddleGive, rainField } from '../../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import groundVs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
@@ -99,29 +99,30 @@ export function gfxCallLog(install) {
 
 export const SHADE_FS = (() => { const fs = injectGround(groundVs, groundFs).fs; return fs.slice(fs.indexOf('uniform float uG211Grade;'), fs.indexOf('vec3 posterize(vec3 c) {')); })();
 export async function runShade(cases) {
+  cases = cases.map(c => ({ ...c, pud: c.pud?.[1] ? c.pud : puddleGive(c.pud?.[0] ?? 0, c.water ?? null, (c.tint ?? [1, 1, 1]).map(x => x - 1)) })); // 只給水位的：其他三個數照正式程式那支函式（water＝這張圖的水面）
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage();
-    return await page.evaluate(({ src, cases }) => {
+    return await page.evaluate(({ src, need, cases }) => {
       const gl = document.createElement('canvas').getContext('webgl2');
       const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nuniform vec3 uPos; out vec3 vG211Pos; void main() { vG211Pos = uPos; gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es\nuniform vec3 uPos; uniform float uTilt; out vec3 vG211Pos; ${need} void main() { vG211Pos = uPos; vG211Need = g211Need(uPos, vec3(0.0, uTilt - 1.0, 0.0)); gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }`));
       gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\n${src}\nuniform float uA; uniform vec3 uC; uniform float uMode; out vec4 o;\nvoid main() { vec3 s = g211Shade(uA); o = vec4(uMode < 0.5 ? s : uMode < 1.5 ? g211Grade(uC) : uMode < 2.5 ? g211Knee(uC) : uMode < 3.5 ? g211Grade(s) : uMode < 4.5 ? g211Grade(g211Knee(uC)) : g211Grade(g211Knee(uC * s) + g211Sheen), 1.0); }`)); // R10：3＝地面明暗乘完時段色、4＝壓亮後乘完時段色、5＝地面整串（貼圖×明暗→壓亮→水窪反光→調色）
       gl.linkProgram(p); gl.useProgram(p);
-      const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); };
+      const U = n => gl.getUniformLocation(p, n), tex = (unit, rgba) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, rgba.length / 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); };
       gl.viewport(0, 0, 1, 1);
       return cases.map(c => {
-        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [...c.noise ?? [0, 0, 0], 255]);
+        tex(0, [...c.bake ?? [0, 0, 128], 255]); tex(1, [...c.noise ?? [0, 0, 0], 255, ...(c.over ? [0, c.over, 0, 255] : [])]); // over：從上面看水窪，映的那朵雲多亮（起伏與雲讀同一張圖：左半起伏、右半雲）；沒給＝和起伏同一個數
         gl.uniform1i(U('uG211Bake'), 0); gl.uniform1i(U('uG211Noise'), 1);
-        gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, 0, 0);
+        gl.uniform1f(U('uG211On'), c.on ?? 1); gl.uniform1f(U('uG211HasBake'), 1); gl.uniform4f(U('uG211Rect'), 0, 0, 1, 1); gl.uniform4f(U('uG211Cloud'), 0, 1, c.over ? 0.5 : 0, 0);
         gl.uniform3fv(U('uG211Sun'), c.sun ?? [0.75, 0.6, 0.41]); gl.uniform3fv(U('uG211Sky'), c.sky ?? [0.38, 0.46, 0.6]); gl.uniform1f(U('uG211Comp'), 1);
         const L = c.light ?? [0, 0, 0, 1, 0, 0, 0]; gl.uniform4fv(U('uG211Lp[0]'), L.slice(0, 4)); gl.uniform4fv(U('uG211Lc[0]'), [...L.slice(4), 0]); gl.uniform1i(U('uG211Ln'), c.light ? 1 : 0);
         gl.uniform1f(U('uA'), c.a ?? 0); gl.uniform3fv(U('uC'), c.c ?? [0, 0, 0]); gl.uniform1f(U('uMode'), c.mode ?? 0); gl.uniform1f(U('uG211Grade'), c.grade ?? 0); gl.uniform3fv(U('uG211TintD'), (c.tint ?? [1, 1, 1]).map(x => x - 1)); gl.uniform1f(U('uG211Wet'), c.wet ?? 0); gl.uniform1f(U('uG211Gray'), c.gray ?? 0);
-        gl.uniform4fv(U('uG211Pud'), c.pud ?? [0, 0, 0, 0]); gl.uniform3fv(U('uG211Eye'), c.eye ?? [0.5, -50, 0.5]); gl.uniform3fv(U('uPos'), c.pos ?? [0.5, 0, 0.5]); // R4：地面這一點的世界座標（預設同舊夾具） // 雨 R4 水窪：(水位, 雨量, 秒, 0)、眼睛（預設正上方）
+        gl.uniform4fv(U('uG211Pud'), c.pud ?? [0, 0, 0, 0]); gl.uniform3fv(U('uG211Eye'), c.eye ?? [0.5, -50, 0.5]); gl.uniform3fv(U('uPos'), c.pos ?? [0.5, 0, 0.5]); gl.uniform1f(U('uTilt'), c.tilt ?? 0); // R4：地面這一點的世界座標（預設同舊夾具） // 雨 R4 水窪：四個數（puddleGive）、眼睛（預設正上方）、這裡多斜
         gl.drawArrays(gl.POINTS, 0, 1); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0] / 255, px[1] / 255, px[2] / 255];
       });
-    }, { src: SHADE_FS, cases });
+    }, { src: SHADE_FS, need: PUDDLE_NEED, cases });
   } finally { await browser.close(); }
 }
