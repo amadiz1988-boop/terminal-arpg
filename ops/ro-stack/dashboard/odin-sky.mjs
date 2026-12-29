@@ -33,7 +33,8 @@ export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR
 export const farTop = () => Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower); // 天邊的霧爬多高（仰角正弦）
 // 這一格畫不畫得到天邊（沉浸、空拍機、抬頭；odin-cinema-stage.mjs 每格說一次）。畫得到＝地平線下的東西該收成什麼顏色；null＝俯視，照原本的霧色。
 // 城鎮空拍機沒有「空氣」（airOn），霧色是固定的淺灰，下雨時天是暗的：自己畫的海面鋪到地平線，那裡就是一條筆直的橫線（使用者 12/29 正式機艾爾貝塔）
-let horizon = false; export const setHorizon = on => { horizon = on; };
+let horizon = false, tour = null; // tour：看得到天邊時，這一格天邊的顏色、眼睛離水面多高（水面的霧用，seaFog）
+export const setHorizon = (on, mv = null) => { horizon = on; tour = on && mv ? { rgb: skyAir(mv), high: Math.max(0, (farMap.level ?? 0) + mv[4] * mv[12] + mv[5] * mv[13] + mv[6] * mv[14]) } : null; };
 export const skyline = mv => { if (!horizon || look.cave === true) return null; const rgb = sky?.rgb ?? skyAir(mv); return farMap.mapped ? farHaze(rgb) : rgb; };
 const NO_FAR = Object.freeze([0, 0, 0, 0]);
 // 地面、房子的遠處照這個淡（odin-gfx-glsl.mjs SKY_AT）：[天邊的顏色, 霧爬多高]；最後一個數 0＝沒有這片天
@@ -43,7 +44,11 @@ export const edged = fog => airOn || Boolean(horizon && look.cave !== true && fo
 export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs EDGE_FADE）；0＝不淡（?sky=old）
 export const farShore = () => farMap; // 換圖就換一份：shore 四個邊外是不是海、level 水位
 // 水面吃的霧：顏色＝天邊，和旁邊的地一樣（farInto）；平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠
-export const seaFog = fog => (airOn && fog?.use && fog.exist ? { ...fog, use: true, exist: true, color: sky && farMap.mapped && look.cave !== true ? farHaze(sky.rgb) : fog.color, near: Math.max(4, fog.near - 28), far: Math.max(60, fog.far - 75) } : fog);
+// 城鎮空拍機：陸地的霧照城鎮的（很遠才開始），水面照狩獵沉浸的遠近淡；不然還沒淡完就到地圖邊，圖外一條藍帶、邊上一條線
+export function seaFog(fog) {
+  if (!edged(fog) || !fog?.use || !fog.exist || !(airOn || tour)) return fog; const rgb = airOn ? sky?.rgb : tour.rgb, { near, far } = airOn ? fog : { near: Math.min(fog.near, AIR.near + tour.high), far: Math.min(fog.far, AIR.far + tour.high) };
+  return { ...fog, use: true, exist: true, color: rgb && farMap.mapped && look.cave !== true ? farHaze(rgb) : fog.color, near: Math.max(4, near - 28), far: Math.max(60, far - 75) };
+}
 export function farUniforms(gl, loc, ground) {
   const fog = seaFog(ground);
   gl.uniform4f(loc('uFarFog'), fog.color[0], fog.color[1], fog.color[2], fog.use && fog.exist ? 1 : 0);
