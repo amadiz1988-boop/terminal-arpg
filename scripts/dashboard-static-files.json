@@ -415,6 +415,7 @@
     "odin-event-guard.mjs",
     "odin-gfx-glsl.mjs",
     "odin-gfx-light.mjs",
+    "odin-gfx-seafog-touch.mjs",
     "odin-gfx-seafog.mjs",
     "odin-gfx-stage.mjs",
     "odin-hunt-director.mjs",
