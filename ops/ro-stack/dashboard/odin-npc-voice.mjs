@@ -12,7 +12,7 @@ const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 // ask(編號, 那句話) → { audioUrl } 或沒有；on()：這個帳號聽得到固定語音；silence()：一小段無聲的網址（iPhone 只准「在手勢裡播過的同一個元素」之後自己出聲）
 // askAll([[編號, 那句話], …]) → 一次問完，照順序的網址或 null；沒給就一句一句問
 export function createNpcVoice({ ask, askAll = null, on, silence, win = window, doc = document, rules = VOICE }) {
-  let audio = null, ready = false, held = false, now = null, timer = 0, known = new Map(), since = 0, wanted = '';
+  let audio = null, ready = false, opening = null, held = false, now = null, timer = 0, known = new Map(), since = 0, wanted = '';
   const stop = () => { win.clearTimeout(timer); if (now) { if (now.loading) npcClips(win).cancel(); now = null; audio.pause(); audio.removeAttribute('src'); } };
   const other = () => [...doc.querySelectorAll('audio:not(#bgm),video')].some(m => !m.paused && !m.ended && !m.muted);
   const may = () => { if (!ready || held || doc.hidden || !on() || other()) return false; applySoundVolume(audio, 0.35); return !audio.muted; };
@@ -31,13 +31,14 @@ export function createNpcVoice({ ask, askAll = null, on, silence, win = window, 
     if (ready || !on()) return;
     audio ??= voiceElement(win); if (!audio.canPlayType('audio/ogg; codecs=opus')) return;
     audio.src = silence();
-    void audio.play().then(() => { if (ready) return; ready = true; audio.pause(); for (const type of GESTURES) doc.removeEventListener(type, unlock, true); }, () => {}); // 被擋：下一次碰畫面再試
+    const mine = opening = audio.play().then(() => { if (ready) return; ready = true; audio.pause(); for (const type of GESTURES) doc.removeEventListener(type, unlock, true); }, () => {}).then(() => { if (opening === mine) opening = null; }); // 被擋：下一次碰畫面再試
   }
   async function speak(id, text) { // id 空的＝別說了
     if (id === null) { stop(); return; }
     if (now && now.id !== String(id)) return;
-    stop(); if (!/[^\p{P}\s]/u.test(text ?? '') || !may()) return;
-    const mine = now = { id: String(id) }; wanted = '';
+    stop(); if (!/[^\p{P}\s]/u.test(text ?? '')) return;
+    const mine = now = { id: String(id) }; while (!ready && opening) await opening; if (now !== mine) return; // 進遊戲後第一次碰畫面就是點他：等聲音打開再說
+    if (!may()) { now = null; return; } wanted = '';
     const url = await Promise.race([find(id, text).catch(() => null), new Promise(done => { timer = win.setTimeout(() => { if (now === mine) noteVoice('lost'); done(); }, rules.late); })]); win.clearTimeout(timer);
     if (now !== mine) return;
     if (!url || !may()) { now = null; return; }

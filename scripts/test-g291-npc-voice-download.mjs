@@ -97,6 +97,10 @@ test('第一句先載：點的時候還沒載完，接著等同一個檔，不�
   let w = browser({ slow: 30 }), m = mouth(w); m.voice.unlock(); await later(5); const near = m.voice.near([[1, '你好']]); await later(8); await m.voice.speak(1, '你好'); await near; assert.deepEqual([w.plays, w.net.length, w.done.length], [1, 1, 1]);
   let tries = 0; w = browser(); m = mouth(w, { askAll: async () => { tries++; throw new Error('503'); } }); m.voice.unlock(); await later(5); for (let k = 0; k < 4; k++) await m.voice.near([[1, '你好']]); assert.deepEqual([tries, w.net.length], [1, 0], '同一批人：壞了也不會每半秒再問一次'); await m.voice.speak(1, '你好'); assert.deepEqual([w.plays, m.asked], [1, [[[1, '你好']]]]);
 });
+test('進遊戲後第一次碰畫面就是點人：聲音還在打開，等它開好照樣說第一句；一直開不了就只有字', async () => {
+  const w = browser(), m = mouth(w); m.voice.unlock(); m.voice.unlock(); await m.voice.speak(1, '你好'); assert.equal(w.plays, 1);
+  const shut = browser(), n = mouth(shut); shut.win.Audio.prototype.play = () => Promise.reject(new Error('NotAllowed')); n.voice.unlock(); await n.voice.speak(1, '你好'); assert.deepEqual([shut.plays, n.asked], [0, []]);
+});
 test('第一句不先載：靜音、音效關、音量零、背景、省流量、聊天窗開著', async () => {
   for (const [name, set] of [['靜音', w => { w.prefs.muted = true; }], ['音效關', w => { w.prefs.soundEnabled = false; }], ['音效零', w => { w.prefs.soundVolume = 0; }], ['總音量零', w => { w.prefs.masterVolume = 0; }], ['背景', w => { w.doc.hidden = true; }], ['省流量', w => { w.win.navigator.connection = { saveData: true }; }], ['聊天', (w, m) => m.voice.hold(true)]]) {
     const w = browser(), m = mouth(w); set(w, m); assert.equal(m.voice.can(), false, name); await m.voice.near([[1, '你好']]); assert.deepEqual([m.asked, w.net], [[], []], name);
