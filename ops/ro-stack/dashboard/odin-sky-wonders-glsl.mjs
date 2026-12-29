@@ -222,7 +222,7 @@ const MOON_FS = glsl(
   '    float face = 0.90 - 0.36 * dark + 0.13 * (grid(vAt * 11.0 + 50.0) - 0.5) + 0.10 * (grid(vAt * 27.0 + 90.0) - 0.5) + 0.16 * rays;',
   '    face *= 0.80 + 0.20 * sqrt(max(1.0 - r * r, 0.0));',
   '    vec3 lit = vec3(1.0, 0.975, 0.92) * face * mix(1.0, 0.55, (1.0 - smoothstep(uSun.z, uSun.z + 0.9, d))); // 半影：先灰一點',
-  '    vec3 blood = mix(vec3(0.60, 0.255, 0.140), vec3(0.235, 0.066, 0.044), smoothstep(0.02, 0.80, deep)) * (0.30 + 0.90 * face) * (0.42 + 0.58 * uSun.w); // 影子裡：邊緣銅橘、越深越暗紅，不是鮮紅；還沒全蝕時亮的那一側搶眼，影子裡只剩暗褐',
+  '    vec3 blood = mix(vec3(0.98, 0.33, 0.12), vec3(0.42, 0.090, 0.040), smoothstep(0.02, 0.80, deep)) * (0.30 + 0.90 * face) * (0.42 + 0.58 * uSun.w); // 影子裡：邊緣銅橘、越深越暗紅，不是鮮紅；還沒全蝕時亮的那一側搶眼，影子裡只剩暗褐',
   '    blood += vec3(0.08, 0.20, 0.28) * (1.0 - smoothstep(0.0, 0.2, deep)) * face; // 影子最外圈一點點藍灰（臭氧層透過來的光）',
   '    c = mix(lit, blood, umbra) * disc;',
   '  }',
