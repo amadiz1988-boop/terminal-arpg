@@ -1540,6 +1540,7 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
+  if (odinExploreField?.viewSpot) settlePushedStateWaiters(); // the trip to a view spot waits for this field, which comes after the frame's map
   // R1d: an explorable map (Native's explore.mapExplorable, eye open or not; allowed for a Native without it) locks the eye full;
   // a closed stream is not a map change (no unlock flicker).
   if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);
@@ -3914,8 +3915,10 @@ function showWorldMapArrival(name) {
 
 function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場（odin-weather-live.mjs），同一條路，只換說明和落點
   clearInterval(worldMapCooldownTimer);
-  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId);
+  // 觀賞區（kind 'view'）和同名的狩獵圖同一個地圖名：到了沒有看 Native 的 explore.viewSpot
+  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId) ?? farmMapAvailabilityData?.viewSpots?.find((row) => row.map === mapId);
   if (!town) { if (scene) showWorldMapNotice('彩虹橋到不了這個地方'); return; }
+  const view = town.kind === 'view';
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
@@ -3939,10 +3942,10 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
   if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = `前往${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmTitle').textContent = view ? `前往${town.name}觀賞區？抵達後可以自由走動，不會遇到怪物。` : `前往${town.name ?? town.map}？抵達後回城待機。`;
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
-  submit.textContent = '前往城鎮';
+  submit.textContent = view ? '去看看' : '前往城鎮';
   if (scene) { $('#worldMapConfirmTitle').textContent = scene.title; $('#worldMapConfirmCost').textContent = scene.note; submit.textContent = scene.submit; }
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
@@ -3958,7 +3961,7 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
     submit.disabled = true;
     try {
       const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-      const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId, 30000, {commandId, charId}, travelSignal);
+      const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && (!view || odinExploreField?.viewSpot === true), 30000, {commandId, charId}, travelSignal);
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
@@ -3989,7 +3992,7 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       scene?.arrived();
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
-        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
+        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || town.name || arrival.player.currentMap);
     } catch (error) {
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       settleWorldMapPressFailure(error);

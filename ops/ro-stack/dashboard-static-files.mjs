@@ -353,6 +353,7 @@ const browserFiles = [
   "native-log-presentation.js",
   "no-storage-items.mjs",
   "npc-caption-timing.mjs",
+  "npc-clips.mjs",
   "npc-visual-manifest.js",
   "odin-actor-relief.mjs",
   "odin-actor-same.mjs",

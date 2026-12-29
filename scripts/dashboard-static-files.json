@@ -369,6 +369,7 @@
     "native-log-presentation.js",
     "npc-visual-manifest.js",
     "npc-caption-timing.mjs",
+    "npc-clips.mjs",
     "odin-entities.js",
     "odin-eye-damage.js",
     "odin-eye-glow.js",

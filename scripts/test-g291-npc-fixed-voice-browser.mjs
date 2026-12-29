@@ -61,7 +61,7 @@ document.querySelector('#start').onclick = () => window.chat = openNpcChat({
   } } : null, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
 });
 </script>`;
-const files = new Set(['game-glass.css', 'hero-card.css', 'odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'npc-caption-timing.mjs', 'audio-prefs.mjs']);
+const files = new Set(['game-glass.css', 'hero-card.css', 'odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'npc-caption-timing.mjs', 'npc-clips.mjs', 'audio-prefs.mjs']);
 const server = createServer(async (req, res) => {
   try {
     if (req.url === '/' || req.url === '/?card') { res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); res.end(html); }
@@ -89,7 +89,7 @@ try {
     const errors = [];
     const requests = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('request', r => { if (r.url().includes('/npc-fixed/')) requests.push(r.url()); });
+    page.on('request', r => { if (r.url().includes('/npc-fixed/')) { requests.push(r.url()); if (r.headers().range) errors.push('Range ' + r.url()); } });
     await page.goto('http://127.0.0.1:' + server.address().port);
     assert.deepEqual(requests, [], 'page load must not request NPC clips');
     await page.click('#start');
@@ -158,7 +158,7 @@ try {
     assert.ok(await page.evaluate(() => clipAudio.paused));
     await another();
     await say('測試缺檔仍有字幕',missing);
-    await page.waitForFunction(() => window.media.includes('clip-error'));
+    assert.ok(requests.some(request => request.endsWith(missing)));
     await another();
     await say('這句維持純字幕');
     await another();
@@ -196,6 +196,7 @@ try {
       await page.evaluate(() => chat.close());
     }
     assert.ok(await page.evaluate(() => !chat.state().open && clipAudio.paused));
+    assert.equal(requests.filter(request => request.endsWith(url)).length, 1, 'the same clip is downloaded once');
     console.log('PASS', profile.viewport, timing, 'Opus decoded, punctuation skipped, missing clip continued');
     await page.close();
     const card = await browser.newPage({ ...profile, viewport: { width: 390, height: 844 } });
