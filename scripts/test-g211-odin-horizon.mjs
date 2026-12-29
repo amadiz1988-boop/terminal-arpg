@@ -159,7 +159,7 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far =
   const rough = await shot({ wave: 220 }), blown = await shot({ gust: 90 }), later = await shot({ gust: 90, tick: T + 11e3 }), band = Array.from({ length: row(far - 7) - edge }, (_, i) => edge + i), seam = [blown, later].map(v => gap(v.all[edge], v.sky[edge - 1])), lap = Math.max(...band.map(y => gap(blown.all[y], on.all[y])));
   assert.ok(gap(rough.all[edge], on.all[edge]) <= 1, '波紋到圖邊剛好沒有：圖外沒有波紋，還有的話就是一條線'); assert.ok(Math.max(...seam) <= 4, `圖裡圖外是同一張風斑：${seam}`);
   for (let y = edge + 1; y <= inner; y++) assert.ok(gap(on.all[y], on.all[y - 1]) <= 20, `一路漸變，沒有第二條線：第 ${y} 列 ${on.all[y - 1]}／${on.all[y]}`); /* 這裡的一列等於手機上 6～7 列 */ assert.ok(inner < 250); assert.deepEqual(on.all.slice(inner), off.all.slice(inner), `離眼睛 ${keep} 格以內逐點不變`);
-  const SOFT = 'near = step(2.5, uFarSea.z) * (1.0 - g8lCalm(p))', narrow = { mouth: 2, size: [200, 102 + far] }, river = await shot(narrow), soft = await shot({ ...narrow, src: swapOnce(SKY_SRC, SOFT, 'near = 0.0') }), off50 = row(far + 53); // 窄河口、水鋪到離圖邊 2 格：交界抹柔以後只剩一兩成是水
+  const SOFT = 'near = 1.0 - g8lCalm(p)', narrow = { mouth: 2, size: [200, 102 + far] }, river = await shot(narrow), soft = await shot({ ...narrow, src: swapOnce(SKY_SRC, SOFT, 'near = 0.0') }), off50 = row(far + 53); // 窄河口、水鋪到離圖邊 2 格：交界抹柔以後只剩一兩成是水
   assert.ok(gap(river.sky[edge - 1], river.all[edge]) <= 3, `窄河口也接得上：${river.sky[edge - 1]}／${river.all[edge]}`); assert.deepEqual(river.sky.slice(0, off50), soft.sky.slice(0, off50), '離圖 50 格以外照抹柔的');
   if (far < 50) { // 站遠了霧濃，看不出來
     assert.ok(lap >= 2, `圖裡靠邊那一帶也看得到風斑：${lap}`);
@@ -172,8 +172,8 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far =
 void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同色，一路漸變；遠的那條邊只動最後 16 格，站在圖邊附近腳前的水不動（附變異）', { timeout: 600000 }, async () => {
   const [vs, fs] = freshCode(KINDS.lake, 0), near = { high: 4, far: 20, keep: 10 }; await rimRules(SKY_SRC); await rimRules(SKY_SRC, [vs, fs], near);
   const own = 'w = g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z)), ', sky = conf => (from, to) => rimRules(swapOnce(SKY_SRC, from, to), [vs, fs], conf), water = conf => (from, to) => rimRules(SKY_SRC, vs.includes(from) ? [swapOnce(vs, from, to), fs] : [vs, swapOnce(fs, from, to)], conf);
-  assert.deepEqual(await survivors([['圖外直接畫風斑那張圖', `if (own > 0.5) ${own}`, `if (false) ${own}`], ['每一邊都當成圖邊', '(v < 16 ? v : -1e6)', 'v'], ['海也跟著改', 'own = step(2.5, uFarSea.z)', 'own = step(1.5, uFarSea.z)'], ['海也去讀圖', 'if (uFarSea.z != 2.0) w', 'if (true) w'], ['窄河口照抹柔的', 'step(2.5, uFarSea.z) * (1.0 - g8lCalm(p))', '0.0'], ['海也不抹柔', 'step(2.5, uFarSea.z) * ', '']], sky()), [], '天空那一半：變異全被抓到');
-  assert.deepEqual(await survivors([['圖外看得多斜都一樣亮', own, 'w = g8lOwn(uFarBody, 1.0, '], ['圖外沒有風斑', '1.0 + ${GUST.lap}', '1.0'], ['風斑一遠就糊掉', 'mix(20.0, 2.0, own)', '20.0'], ['風斑不會漂', 'own ? tick * GUST.speed % 1 : 0', '0'], ['一路都不抹柔', ' * (1.0 - g8lCalm(p))', '']], sky(near)), [], '天空那一半，站近才看得出來的（遠處霧濃）：變異全被抓到');
+  assert.deepEqual(await survivors([['圖外直接畫風斑那張圖', `if (own > 0.5) ${own}`, `if (false) ${own}`], ['每一邊都當成圖邊', '(v < 16 ? v : -1e6)', 'v'], ['海也跟著改', 'own = step(2.5, uFarSea.z)', 'own = step(1.5, uFarSea.z)'], ['海也去讀圖', 'if (uFarSea.z != 2.0) w', 'if (true) w'], ['窄河口照抹柔的', 'near = 1.0 - g8lCalm(p)', 'near = 0.0'], ['海也不抹柔', 'if (uFarSea.z > 2.5) near', 'near']], sky()), [], '天空那一半：變異全被抓到');
+  assert.deepEqual(await survivors([['圖外看得多斜都一樣亮', own, 'w = g8lOwn(uFarBody, 1.0, '], ['圖外沒有風斑', '1.0 + ${GUST.lap}', '1.0'], ['風斑一遠就糊掉', 'mix(20.0, 2.0, own)', '20.0'], ['風斑不會漂', 'own ? tick * GUST.speed % 1 : 0', '0'], ['一路都不抹柔', 'near = 1.0 - g8lCalm(p)', 'near = 1.0']], sky(near)), [], '天空那一半，站近才看得出來的（遠處霧濃）：變異全被抓到');
   assert.deepEqual(await survivors([['圖裡少一層霧', 'c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return', 'return'], ['一下子就換', 'clamp(0.1 * far, 4.0, 15.0)', '3.0'], ['淡到圖中間去', 'clamp(0.1 * far, 4.0, 15.0)', '37.0']], water()), [], '水那一半：變異全被抓到');
   assert.deepEqual(await survivors([['站在圖邊附近，腳前的清水也被蓋掉', 'clamp(0.1 * far, 4.0, 15.0)', '15.0'], ['波紋到圖邊還在', '4.8 * k * (1.0 - k)', '1.2 * k'], ['圖邊那一帶一片平', 'if (vN.z > 0.0)', 'if (false)'], ['風斑和圖外漂得不一樣', ' + uFarDrift, 0.0)', ', 0.0)'], ['風斑和圖外不一樣深', 'k * 2.0 * (', 'k * 4.0 * ('], ['風斑和圖外不一樣大', 'p * 0.1111111111111111', 'p * 0.1']], water(near)), [], '近的那條邊：變異全被抓到');
 });
@@ -194,7 +194,7 @@ async function lineRules(src) {
 }
 void test('自己的水在圖外：兩岸直直伸出去、越遠越散，不是兩條直立的線；多重取樣的畫布在圖邊也沒有細線（附變異）', { timeout: 300000 }, async () => {
   await sideRules(SKY_SRC); await lineRules(SKY_SRC); const sky = rules => (from, to) => rules(swapOnce(SKY_SRC, from, to));
-  assert.deepEqual(await survivors([['照方位看', 'mix(uFar.xy + d.xz * s, clamp(p, vec2(0.0), uFarMap.xy), near)', 'uFar.xy + d.xz * s'], ['不會越遠越散', 'e / uFarMap.xy, blur)', 'e / uFarMap.xy, 0.0)'], ['整齊的直線', '1.5 * blur * sin(', '0.0 * blur * sin(']], sky(sideRules)), [], '兩邊：變異全被抓到');
+  assert.deepEqual(await survivors([['照方位看', 'mix(e, clamp(p, vec2(0.0), uFarMap.xy), near)', 'e'], ['不會越遠越散', 'e / uFarMap.xy, blur)', 'e / uFarMap.xy, 0.0)'], ['整齊的直線', '1.5 * blur * sin(', '0.0 * blur * sin(']], sky(sideRules)), [], '兩邊：變異全被抓到');
   assert.deepEqual(await survivors([['水底的顏色畫到圖邊', 'v + (i < 2 ? 1 : -1)', 'v']], sky(lineRules)), [], '細線：變異被抓到');
 });
 // 使用者 12/29：遠處霧裡兩根淺色直條、一塊白色平台；黃昏地平線上左右各一塊直角色塊

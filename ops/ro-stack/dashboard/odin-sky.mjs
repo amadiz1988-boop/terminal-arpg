@@ -196,7 +196,8 @@ const SEA = [
   'float leave(vec3 d) { vec2 m = max(-uFar.xy / d.xz, (uFarMap.xy - uFar.xy) / d.xz); return max(min(m.x, m.y), 0.01); }',
   // 那一點有沒有水（borderMap）。河湖池自己的水：圖邊那裡照原樣（窄河口、兩岸才和圖裡接得上），離圖 50 格內慢慢換成上面那種。中間這一段看的是離它最近的那一點圖邊，
   // 岸往外直直伸出去、越遠越窄（照方位看的話，兩邊在畫面上是兩條直立的線，水像被切成一塊）；越往外讀越小張的縮圖、多擺動兩三格，兩邊散進霧裡（blur）
-  'float border(vec3 d, float s, vec2 p) { float near = step(2.5, uFarSea.z) * (1.0 - g8lCalm(p)), blur = near * min(0.1 * g8lOut(p), 1.5); vec2 e = mix(uFar.xy + d.xz * s, clamp(p, vec2(0.0), uFarMap.xy), near) + 1.5 * blur * sin(p.yx * 0.23 + p * 0.07);',
+  'float border(vec3 d, float s, vec2 p) { vec2 e = uFar.xy + d.xz * s; float near = 0.0, blur = 0.0; if (uFarSea.z > 2.5) near = 1.0 - g8lCalm(p); // 海、陸地和 50 格外都不必算下面這一行',
+  '  if (near > 0.0) { blur = near * min(0.1 * g8lOut(p), 1.5); e = mix(e, clamp(p, vec2(0.0), uFarMap.xy), near) + 1.5 * blur * sin(p.yx * 0.23 + p * 0.07); }',
   '  vec2 w = textureLod(uFarWet, e / uFarMap.xy, blur).rg; return smoothstep(0.1, 0.6, mix(w.r, w.g, near)); }',
 ];
 // 沒有海的那幾邊：照片照原來的比例一路到地平線（不拉長，雲底才不會拖出直絲），低空淡成 uFarAir，地平線以下整片是它；地圖邊的地面也淡成它，所以看不到外框
