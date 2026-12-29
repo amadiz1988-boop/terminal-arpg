@@ -30,6 +30,10 @@ test('兩筆誰先到都一樣；已經站在新位置就不滑；一次跳太�
   const run = order => { const s = stage(), e = s.who(1, 100, 50), out = []; for (const v of order) assert.equal(s.bodies.take(v), true); for (let i = 0; i < 160; i++) { const [d] = s.frame(); out.push([e.position[0].toFixed(3), d.action, d.angle.toFixed(2)].join()); } return out; }; const F = gust(1, 96, 50, true), S = slide(1, 96, 50); assert.deepEqual(run([S, F]), run([F, S]));
   const s = stage(), e = s.who(1, 100, 50); s.bodies.take(gust(1, 100, 50, false)); s.frame(); assert.deepEqual(e.position.slice(0, 2), [100, 50]); s.bodies.take(slide(1, 130, 50)); assert.deepEqual(e.position.slice(0, 2), [130, 50]);
 });
+test('沒寫位置（已經自己走開了）：一樣演站不穩、弄濕，但不移動他', () => {
+  const s = stage(), e = s.who(1, 100, 50), { x: _x, y: _y, ...told } = gust(1, 0, 0, false); assert.equal(s.bodies.take(told), true); assert.deepEqual(s.bodies.diagnostics().map(b => [b.glide, b.pose]), [[false, 'skid']]);
+  let hurt = 0; for (let i = 0; i < 40; i++) { const [d] = s.frame(); hurt += d.action === ACTION.HURT; } assert.ok(hurt > 10); assert.deepEqual(e.position.slice(0, 2), [100, 50]);
+});
 test('不關它的事一律還給原廠：沒有天氣在作用的圖上打怪的擊退、捲走（龍捲風那一份）、別的現場動作、不認得的人', () => {
   const s = stage({ blow: false }), e = s.who(1, 100, 50); assert.equal(s.bodies.take(slide(1, 97, 50)), false); assert.equal(s.bodies.take(stop(1, 97, 50)), false); assert.equal(s.bodies.take({ ...gust(1, 97, 50, false), act: 'carry' }), false); assert.equal(s.bodies.take({ e: 'act', id: 1 }), false); assert.equal(s.bodies.take({ e: 'mv', id: 1 }), false); assert.equal(s.bodies.size, 0); assert.deepEqual(e.position.slice(0, 2), [100, 50]); assert.equal(s.bodies.take(gust(9, 1, 1, true)), true, '人還沒進畫面：收走就好'); assert.equal(stage().bodies.take(slide(9, 1, 1)), false);
   const own = s.EntityManager.render, [d] = s.frame(); assert.deepEqual([d.angle, d.offset, d.size, d.color], [0, [0, -40], [60, 80], [1, 1, 1, 1]], '沒事的人：一個數字都沒動'); assert.equal(own, s.EntityManager.render);

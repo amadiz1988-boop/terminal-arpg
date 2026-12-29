@@ -29,14 +29,14 @@ export function createTimeline({ delayMs = COMBAT_TIMELINE.playbackDelayMs, maxQ
   const own = event => (event.e === 'mv' || event.e === 'stop') && event.id === self;
   // 自然力：同一拍被陣風推到的人，Native 併成一則（clif_sight.inc clif_sight_force_end；一人三則的話，同畫面 41 人就超過它每秒 120 則）。
   // who 一人一列：[編號, 推了幾格] 或再加 [x, y]＝推到哪。沒有 x、y 的不移：已經自己走開，mv 先到了。這裡攤回一人一則，後面照原廠擊退（slide＋stop）走。
-  // 自己只用 stop：它不等播放延遲，slide 會晚到、把已經走開的自己拉回來。看不懂的原樣交給 validate 退掉，等下一張完整畫面。
+  // 自己那一組都不等播放延遲（下面 ingest）：晚到的 slide 會把已經走開的自己拉回來。看不懂的原樣交給 validate 退掉，等下一張完整畫面。
   const row = r => Array.isArray(r) && (r.length === 2 || r.length === 4) && r.every(Number.isSafeInteger);
   function spread(event) {
     if (event?.e !== 'force' || !Array.isArray(event.who) || !event.who.length || !event.who.every(row)) return [event];
     const { who, ...told } = event;
     return who.flatMap(([id, cells, x, y]) => {
       const force = { ...told, id, cells }; if (x === undefined) return [force];
-      const stop = { e: 'stop', id, x, y, at: event.at }; return id === self ? [stop, force] : [{ ...stop, e: 'slide' }, stop, force];
+      const stop = { e: 'stop', id, x, y, at: event.at }; return [{ ...stop, e: 'slide' }, stop, force];
     });
   }
   // applied: one-shots since the last due() (at most maxQueued, past that counted lost); events: the list the last due() took.
@@ -83,7 +83,7 @@ export function createTimeline({ delayMs = COMBAT_TIMELINE.playbackDelayMs, maxQ
       let list = [];
       if (frame.k === 'ev') {
         if (!Array.isArray(frame.ev)) return reject('invalid_events');
-        list = frame.ev.flatMap(spread);
+        list = frame.ev.some(event => event?.who) ? frame.ev.flatMap(spread) : frame.ev;
         if (list.length + pending.length + cues.length + ready.length > maxQueued)
           return reject('queue_budget', list.length);
         for (const event of list) {
@@ -95,7 +95,7 @@ export function createTimeline({ delayMs = COMBAT_TIMELINE.playbackDelayMs, maxQ
       if (frame.k === 'end') {
         store.reset(); pending = []; cues = []; ready = []; fast = []; blocked = true; clearEvents();
       } else {
-        for (const event of list) (own(event) ? fast : pending).push({ at: event.at, event });
+        for (const event of list) (own(event) || (event.id === self && !frame.ev.includes(event)) ? fast : pending).push({ at: event.at, event });
       }
     }
     serverClock.observe(frame.ts, receivedAt);

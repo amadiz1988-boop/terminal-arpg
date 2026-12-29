@@ -12,8 +12,8 @@ const { createTimeline } = await import(process.env.GUST_CORE ?? CORE.href);
 if (process.argv.includes('--mutations')) {
   const source = readFileSync(CORE, 'utf8'), copy = new URL('./rift-core.gust-mutant.js', CORE), self = fileURLToPath(import.meta.url);
   const rows = [
-    ['攤開後不移', "[{ ...stop, e: 'slide' }, stop, force]", '[force]'], ['自己也等延遲', "id === self ? [stop, force] :", 'false ? [] :'],
-    ['已走開的也移', 'if (x === undefined) return [force];', ''], ['不攤開', 'list = frame.ev.flatMap(spread);', 'list = frame.ev;'],
+    ['攤開後不移', "[{ ...stop, e: 'slide' }, stop, force]", '[force]'], ['自己也等延遲', ' || (event.id === self && !frame.ev.includes(event))', ''], ['技能的滑動也不等', '&& !frame.ev.includes(event)', ''],
+    ['已走開的也移', 'if (x === undefined) return [force];', ''], ['不攤開', 'frame.ev.some(event => event?.who) ? frame.ev.flatMap(spread) : frame.ev', 'frame.ev'],
     ['壞的列也收', ' || !event.who.every(row)', ''], ['空的也收', ' || !event.who.length', ''], ['推幾格不見', '{ ...told, id, cells }', '{ ...told, id }'],
   ];
   let alive = 0; const { NODE_TEST_CONTEXT: _nested, ...env } = process.env;
@@ -46,11 +46,16 @@ for (const n of [1, 40, 120, 300]) test(`${n} 人同時被推：每個人都在�
   const view = s.line.view(T + 200);
   assert.equal(view.blocked, false); assert.equal(view.lost, 0); assert.equal(view.diagnostics.rejected, 0); assert.equal(view.entities.length, n);
   for (let id = 1; id <= n; id++) assert.deepEqual(s.at(id), cell(id), `第 ${id} 位`);
-  assert.deepEqual(s.seen.filter(e => e.e === 'force').map(e => [e.id, e.act, e.fall, e.ms, e.cells, e.ev]), rows.map(r => [r[0], 'gust', true, 1500, 1, 'w1-0']), '每人一則給畫面演，順序照伺服器');
+  assert.deepEqual(s.seen.filter(e => e.e === 'force').sort((a, b) => a.id - b.id).map(e => [e.id, e.act, e.fall, e.ms, e.cells, e.ev]), rows.map(r => [r[0], 'gust', true, 1500, 1, 'w1-0']), '每人剛好一則給畫面演');
 });
 test('走到一半靠牆沖倒（推 0 格）：停在伺服器說的那格，不會繼續走', () => {
   const s = scene(3); s.send([{ e: 'mv', id: 3, at: T, fx: 103, fy: 100, tx: 103, ty: 110, t0: T }], T); s.send([gust([[3, 0, 103, 101]])]);
   s.line.view(T + 100); s.line.view(T + 1500); assert.deepEqual(s.at(3), [103, 101]);
+});
+test('自己那一組馬上演（滑、停、站不穩同一刻）；技能的衝刺照舊等播放延遲', () => {
+  const s = scene(2, 300); s.line.view(T + 300); s.seen.length = 0; s.send([gust([[ME, 1, 100, 101], [2, 1, 102, 101]]), { e: 'slide', id: ME, x: 100, y: 101, at: T + 100 }]); s.line.view(T + 310);
+  assert.deepEqual(s.seen.map(e => [e.e, e.id]), [['slide', ME], ['stop', ME], ['force', ME]]);
+  s.line.view(T + 500); assert.deepEqual(s.seen.slice(3).map(e => [e.e, e.id]), [['slide', 2], ['stop', 2], ['force', 2], ['slide', ME]]);
 });
 test('沒有落點、已經自己走開的：不移，只告訴畫面', () => {
   const s = scene(3); s.send([{ e: 'mv', id: 3, at: T + 100, fx: 103, fy: 101, tx: 103, ty: 110, t0: T + 100, spd: 150 }, gust([[2, 0], [3, 1]])]);
