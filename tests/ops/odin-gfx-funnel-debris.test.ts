@@ -2,11 +2,13 @@
 // G8L-211 龍捲風把怪物和東西捲進去（odin-gfx-funnel-debris.mjs）：同一刻人人一樣、繞回來不跳、每級件數、真怪事後完全歸位、忙的怪不捲、狀態還原與重疊上限。
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import type {Browser, Page} from 'playwright';
+import * as soilModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel-soil.mjs';
+import * as skyModule from '../../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import * as funnelModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
 import * as debrisModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
 import * as serveModule from '../../tools/weather-funnel/serve.mjs';
 
-const {LOOP, funnelAt, funnelShape, funnelSky, stormWeather}: any = funnelModule;
+const {LOOP, funnelAt, funnelShape, funnelSky, groundLook, GROUNDS, stormWeather}: any = funnelModule, {skyLookOf}: any = skyModule;
 const {DEBRIS_TIERS, THEMES, createLift, debrisAt, debrisMesh, gustOn, installDebris}: any = debrisModule;
 const {BROWSER, serve}: any = serveModule;
 
@@ -126,7 +128,32 @@ describe('龍捲風期間的天空', () => {
     for (const s of [funnelSky(null, 300000), funnelSky(event(), 700000), funnelSky(event({kind: 'devil'}), 300000)]) expect(s).toBeNull();
   });
   it('只加雲、減太陽，雨雪風不動；本來就更陰的不會變亮', () => {
-    const w = {cloud: 0.42, sunDim: 1, rain: 0, wind: 0.25, kind: 'clear'}; expect(stormWeather(w, null)).toBe(w); expect(stormWeather(w, {dark: 1})).toEqual({...w, cloud: 0.95, sunDim: 0.4, torch: expect.closeTo(0.08)}); expect(stormWeather({...w, cloud: 0.99, sunDim: 0.2}, {dark: 1})).toMatchObject({cloud: 0.99, sunDim: 0.2});
+    const w = {cloud: 0.42, sunDim: 1, rain: 0, wind: 0.25, kind: 'clear'}; expect(stormWeather(w, null)).toBe(w); expect(stormWeather(w, {dark: 1})).toEqual({...w, cloud: 0.95, sunDim: 0.4, torch: expect.closeTo(0.08), strip: 1}); expect(stormWeather({...w, cloud: 0.99, sunDim: 0.2}, {dark: 1})).toMatchObject({cloud: 0.99, sunDim: 0.2});
+  });
+});
+
+it('烏雲下地平線的亮帶：平常沒有、白天是白的、黃昏偏橘、夜裡很暗', () => {
+  const at = (strip: number, elev: number, night: number) => skyLookOf({sun: {elev}, tod: {night}, weather: {cloud: 0.9, strip, kind: 'cloudy'}, indoor: false}, [0.5, -0.5, 0.7]).strip;
+  expect(at(0, 60, 0)).toBeNull(); const day = at(0.8, 60, 0), dusk = at(0.8, 2, 0), night = at(0.8, -30, 1);
+  expect(day[3]).toBe(0.8); expect(Math.min(...day.slice(0, 3))).toBeGreaterThan(0.85); expect(dusk[0] - dusk[2]).toBeGreaterThan(day[0] - day[2] + 0.05); expect(night[0]).toBeLessThan(0.2);
+});
+
+describe('場地外觀：同一支程式只換參數，走過邊界慢慢過渡', () => {
+  const ev = event({dots: Array.from({length: 601}, (_, i) => [i, 0])}), near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
+  it('沒給地面：水龍捲＝海、沙漠＝裹沙、其他＝土', () => {
+    near(groundLook(event({kind: 'spout'}), 300000, 'sea', null, [1, 1, 1]).look, GROUNDS.sea); near(groundLook(event(), 300000, 'desert', null, [1, 1, 1]).look, GROUNDS.sand); near(groundLook(event(), 300000, 'meadow', null, [1, 1, 1]).look, GROUNDS.land);
+  });
+  it('地面色取自那張地圖；腳下是沙、海還是土看地面資料，圖外不出錯', () => {
+    const {soilOf, groundOf}: any = soilModule, [r, g, b] = soilOf('moc_fild07.gat'), grass = soilOf('prt_fild08'); expect(r > g && g > b && r > 0.6).toBe(true); expect(grass[1]).toBeGreaterThanOrEqual(grass[0]); expect(soilOf('沒有這張')).toBeNull();
+    const at = groundOf('prt_fild08', {kinds: [0, 1, 0, 0], width: 2, height: 2}, (x: number, z: number) => x > 90 && z > 90);
+    expect(at(0, 0)).toEqual({kind: 'land', soil: grass}); expect(at(2.5, 1).kind).toBe('sand'); expect(at(99, 99)).toEqual({kind: 'sea'}); expect(at(-5, 50).kind).toBe('land'); expect(groundOf('x', null)(1, 1)).toEqual({kind: 'land', soil: undefined});
+    const look = groundLook(event(), 300000, 'meadow', at, [0, 0, 0]).soil; expect(look[0]).toBeGreaterThan(look[1]); // 草地捲起來的是土色，不是綠煙
+  });
+  it('水花上岸：六秒內從海換成土，一步一步、不一格切換；顏色取腳下那塊地', () => {
+    let edge = 0; for (let t = 60000; t < 540000 && !edge; t += 250) if (funnelAt(ev, t).pos[0] > 300) edge = t; expect(edge).toBeGreaterThan(0);
+    const shore = (x: number) => (x < 300 ? {kind: 'sea'} : {kind: 'land', soil: [0.5, 0.4, 0.2]}), at = (t: number) => groundLook(ev, t, 'sea', shore, [0, 0, 0]);
+    expect(at(edge - 500).sea).toBeCloseTo(1); expect(at(edge + 8000).sea).toBeCloseTo(0); near(at(edge + 8000).soil, [0.5, 0.4, 0.2]);
+    for (let t = edge - 500; t < edge + 8000; t += 100) expect(Math.abs(at(t + 100).sea - at(t).sea)).toBeLessThan(0.05);
   });
 });
 

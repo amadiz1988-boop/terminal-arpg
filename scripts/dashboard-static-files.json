@@ -1026,6 +1026,7 @@
     "odin-gfx-funnel.mjs",
     "odin-gfx-funnel-debris.mjs",
     "odin-gfx-funnel-path.mjs",
+    "odin-gfx-funnel-soil.mjs",
     "odin-gfx-vortex.mjs",
     "odin-wild-mobs.mjs",
     "odin-wild-spawns.mjs",
