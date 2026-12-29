@@ -30,3 +30,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 產生貼圖用的工具（不隨網頁發佈）
+
+- astc-encoder-py 0.1.12（K0lb3），MIT：https://github.com/K0lb3/astc-encoder-py ，內含 Arm 的 astcenc，Apache-2.0：https://github.com/ARM-software/astc-encoder
+- 只在 `tools/textures.py` 產生 `scene/tex/*.astc` 時使用，沒有把它的程式放進倉庫。

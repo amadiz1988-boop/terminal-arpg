@@ -4,7 +4,7 @@ import { HULL, HULL_N } from './hull.js';
 import * as G from './glsl.js';
 import { DEEP, MAN, NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
 import { growPlants } from './plants.js';
-import { readStones } from './stones.js';
+import { readStones, unzip } from './stones.js';
 import { collar, disc, distance, drift, flowers, flowerShape, layRocks, meadow, patch, tuft } from './things.js';
 
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), hud = document.getElementById('hud'), touch = matchMedia('(pointer: coarse)').matches;
@@ -15,13 +15,15 @@ const K = lite ? { near: 5500, far: 4500, leaf: .5, fuller: 1.32, hills: .5, flo
 const L = glOf(canvas), { gl, U } = L; L.stats.check = Q.has('check'); const B8 = gl.BYTE, UB = gl.UNSIGNED_BYTE;
 const pic = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), json = async u => (await fetch(u)).json();
 async function stones() { const [info, a, b] = await Promise.all([json('tex/rocks.json'), fetch('tex/rocks-lite.bin'), K.rock ? fetch('tex/rocks.bin') : null]); return [info, await readStones(a, info, 'lite'), b && await readStones(b, info, 'full')]; }
-const t0 = performance.now(), [edges, [shapes, stonesLite, stonesFull], ...pics] = await Promise.all([json('tex/edges.json'), stones(), ...['cover', 'leaves', 'rock', 'rockface', 'life', lite ? 'clouds-lite' : 'clouds', 'hero'].map(n => pic(`tex/${n}.png`))]);
 // 圖片格式的貼圖要自己上下翻（ImageBitmap 不吃 UNPACK_FLIP_Y）
 const flipRaw = b => { const t = gl.createTexture(), f = gl.createFramebuffer(), w = b.width, h = b.height, d = new Uint8Array(w * h * 4), o = new Uint8Array(w * h * 4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, UB, b); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, UB, d); for (let y = 0; y < h; y++) o.set(d.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4); gl.deleteFramebuffer(f); gl.deleteTexture(t); return new ImageData(new Uint8ClampedArray(o.buffer), w, h); };
+/** 貼圖：晶片讀得懂壓縮檔就拿壓縮檔（已經翻好、縮好），否則拿原圖；?png 強迫用原圖，比對用 */
+const paint = async n => L.astc && !Q.has('png') && n !== 'clouds' ? { packed: await unzip(await fetch(`tex/${n}.astc`)) } : n === 'life' ? pic(`tex/${n}.png`) : flipRaw(await pic(`tex/${n}.png`));
+const t0 = performance.now(), [edges, [shapes, stonesLite, stonesFull], ...pics] = await Promise.all([json('tex/edges.json'), stones(), pic('tex/cover.webp'), ...['leaves', 'rock', 'rockface', 'life', lite ? 'clouds-lite' : 'clouds'].map(paint), pic('tex/hero.png')]);
 const [cover, leaves, strokes, face, life, clouds, hero] = pics;
 Object.assign(U, {
   uSun: SUN, uSunTint: SUN_TINT, uShade: SHADE, uHaze: HAZE, uMist: [.62, .85, .95], uTime: 0, uMid: [0, 0, 0], uWalker: [0, 0, 0], uFuller: K.fuller, uRich: 1, uFine: 0, uTexel: [0, 0], uSplit: [0, 0, 0, 1], uClip: [0, 0, 0], uGhost: 0, uHull: new Float32Array(model ? [0, 1, 2, 3].flatMap(() => Array.from({ length: HULL_N }, (_, i) => [[-1, -1], [1, -1], [1, 1], [-1, 1]][min(3, i)]).flat()) : HULL),
-  uCover: L.texture(cover, { repeat: true, mip: false }), uLeaves: L.texture(flipRaw(leaves), { aniso: lite ? 2 : 4 }), uStrokes: L.texture(flipRaw(strokes), { repeat: true, aniso: 4 }), uFace: L.texture(flipRaw(face), { repeat: true, aniso: 4 }), uLife: L.texture(life), uClouds: L.texture(flipRaw(clouds)), uHero: L.texture(hero, { mip: false }),
+  uCover: L.texture(cover, { repeat: true, mip: false }), uLeaves: L.texture(leaves, { aniso: lite ? 2 : 4 }), uStrokes: L.texture(strokes, { repeat: true, aniso: 4 }), uFace: L.texture(face, { repeat: true, aniso: 4 }), uLife: L.texture(life), uClouds: L.texture(clouds), uHero: L.texture(hero, { mip: false }),
 });
 
 /* ---------- 著色器 ---------- */

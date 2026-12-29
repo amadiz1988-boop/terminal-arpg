@@ -69,9 +69,14 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   }
   const tri = mesh([{ buf: buffer(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0])), stride: 12, at: { position: [3, 0] } }], new Uint16Array([0, 1, 2]));
   let bytes = 0;
+  /** 顯示晶片直接能讀的壓縮貼圖（ASTC）。沒有支援就是 null，改用原本的圖片 */
+  const astc = gl.getExtension('WEBGL_compressed_texture_astc');
+  /** 檔案開頭 4 格：一塊幾格、幾層、寬高是 2 的幾次方；後面從大到小一層接一層 */
+  function pour(b) { const [k, n, x, y] = b; let at = 4; for (let i = 0; i < n; i++) { const w = Math.max(1, 1 << x >> i), h = Math.max(1, 1 << y >> i), size = Math.ceil(w / k) * Math.ceil(h / k) * 16; gl.compressedTexImage2D(gl.TEXTURE_2D, i, astc[`COMPRESSED_RGBA_ASTC_${k}x${k}_KHR`], w, h, 0, b.subarray(at, at + size)); at += size; } return at - 4; }
   function texture(src, { flip = false, repeat = false, mip = true, aniso: q = 0 } = {}) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mip) gl.generateMipmap(gl.TEXTURE_2D);
-    const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (q && aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, q); bytes += src.width * src.height * 4 * (mip ? 4 / 3 : 1); return t;
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (src.packed) bytes += pour(src.packed); else { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mip) gl.generateMipmap(gl.TEXTURE_2D); bytes += src.width * src.height * 4 * (mip ? 4 / 3 : 1); }
+    const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (q && aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, q); return t;
   }
   const HALF = { inner: gl.RGBA16F, form: gl.RGBA, type: gl.HALF_FLOAT, b: 8 }, BYTE = { inner: gl.RGBA8, form: gl.RGBA, type: gl.UNSIGNED_BYTE, b: 4 }, DEPTH = { inner: gl.DEPTH_COMPONENT24, form: gl.DEPTH_COMPONENT, type: gl.UNSIGNED_INT, b: 4 };
   function plane(w, h, k, linear = true) { const t = gl.createTexture(), f = linear ? gl.LINEAR : gl.NEAREST; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, k.inner, w, h); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; }
@@ -89,7 +94,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   /** 多重取樣 → 貼圖（顏色與深度），用完的樣本丟掉 */
   function resolve(T) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (T.depth) gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
   const pass = (P, T) => { into(T); use(P); draw(P, tri); };
-  return { gl, U, stats, program, ready, use, give, buffer, mesh, draw, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
+  return { gl, U, stats, astc, program, ready, use, give, buffer, mesh, draw, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
 }
 // 4×4 矩陣（直行排列）
 export const mul4 = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
