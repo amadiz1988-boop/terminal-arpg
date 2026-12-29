@@ -44,7 +44,8 @@ async function check(kind, change) {
     }
     assert.deepEqual(posts, ['service_enter'], 'nothing but the entry goes out');
     assert.equal(await page.locator(`#${kind}.active`).count(), 1, 'the page is not left while the entry is on its way');
-    await page.waitForFunction(id => document.querySelector(`#${id} .service-entry-host`)?.inert === false, kind, {timeout: 10000});
+    await page.waitForFunction(id => { const panel = document.querySelector('#' + id); return panel.dataset.serviceState === 'ERROR' || panel.querySelector('.service-entry-host')?.inert === false; }, kind, {timeout: 10000});
+    assert.equal(await page.locator('#' + kind).getAttribute('data-service-error'), null, 'the page opens');
     if (kind === 'job_change') { // its page is as high as its choices need: the room is there from the first picture on
       await page.locator('#job_change button.job-change-choice').first().waitFor();
       const high = await page.locator('#job_change .svc-board').evaluate(board => Math.round(board.getBoundingClientRect().height));
@@ -59,4 +60,5 @@ for (const [name, change, kind = 'kafra'] of [
   ['not locked', ["view.host.inert=true;view.host.setAttribute('aria-busy','true');", '']],
   ['the page opens only after the answer', ['controllerHint:here,', '']],
   ['no room kept for the job choices', ["body.append(create('p', 'job-change-empty', '讀取中'), room); footer.hidden = false; return;", "body.append(create('p', 'job-change-empty', '讀取中')); return;", '/job-change-ui.mjs'], 'job_change'],
+  ['a film without a first picture stops the page', ["poster ? root.querySelector('.svc-film') : null", "poster && root.querySelector('.svc-film')", '/service-ahead.mjs'], 'auction'],
 ]) test(`broken on purpose must fail: ${name}`, {timeout: 60000}, () => assert.rejects(check(kind, change), {code: 'ERR_ASSERTION'}));

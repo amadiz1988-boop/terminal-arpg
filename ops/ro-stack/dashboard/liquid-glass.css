@@ -218,6 +218,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-row small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
 #game .svc-note { flex: none; margin: 0; padding: 0 4px; font-size: 12px; line-height: 17px; color: var(--lg-ink-soft); }
 #game .svc-note:empty { display: none; }
+#game .svc-list > .svc-note { padding: 12px 0; } /* clear of the frame, in line with the rows */
 #game .svc-title { flex: none; margin: 0; padding: 2px 4px 0; font: 700 14px/20px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; }
 #game .svc-title small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
 #game .svc .town-service-item-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }

@@ -16,7 +16,7 @@ export async function picture(kind) {
 // The film's first picture is not here yet: the small one of its World Tree card, which the device has, stands there out of focus (it is a closer crop, so sharp it
 // would jump to the film's framing) until the film covers it.
 export function stillBehind(root, poster = root.querySelector('.svc-film video')?.poster) {
-  const film = poster && root.querySelector('.svc-film'), video = film?.querySelector('video');
+  const film = poster ? root.querySelector('.svc-film') : null, video = film?.querySelector('video');
   if (!film || film.querySelector('.svc-still') || video?.readyState >= 2) return;
   const still = document.createElement('div');
   still.className = 'svc-still'; still.style.backgroundImage = `url("${thumbOf(poster)}")`; film.prepend(still);

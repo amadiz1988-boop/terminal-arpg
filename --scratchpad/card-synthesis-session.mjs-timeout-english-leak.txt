@@ -1,0 +1,141 @@
+✔ refine default GET fetch deadline settles despite ignored abort (50.1266ms)
+✔ refine default GET body deadline settles despite ignored abort (66.9537ms)
+✔ refine actual fetch read cancels on detach; same-character manual read is fresh (348.0884ms)
+✔ refine actual body read cancels on detach; same-character manual read is fresh (16.3337ms)
+✔ refine command GET timeout preserves original pending and allows manual check (10.9893ms)
+✔ refine command fetch GET detaches without late pending deletion or error writes (2.9777ms)
+✔ refine command body GET detaches without late pending deletion or error writes (169.8951ms)
+✔ refine POST is bounded by the shared 12s request deadline (1.3542ms)
+✔ refine existing HTTP error envelope and success survive GET helper (5.4103ms)
+✖ card default GET fetch deadline settles despite ignored abort (2.9893ms)
+✖ card default GET body deadline settles despite ignored abort (1.9292ms)
+✔ card actual fetch read cancels on detach; same-character manual read is fresh (1.7267ms)
+✔ card actual body read cancels on detach; same-character manual read is fresh (1.3522ms)
+✖ card command GET timeout preserves original pending and allows manual check (7.7112ms)
+✔ card command fetch GET detaches without late pending deletion or error writes (14.2401ms)
+✔ card command body GET detaches without late pending deletion or error writes (13.7914ms)
+✔ card POST is bounded by the shared 12s request deadline (2.8794ms)
+✔ card existing HTTP error envelope and success survive GET helper (0.4215ms)
+✔ merchant default GET fetch deadline settles despite ignored abort (1.4651ms)
+✔ merchant default GET body deadline settles despite ignored abort (0.7219ms)
+✔ merchant actual fetch read cancels on detach; same-character manual read is fresh (1.5895ms)
+✔ merchant actual body read cancels on detach; same-character manual read is fresh (0.8109ms)
+✔ merchant command GET timeout preserves original pending and allows manual check (1.1748ms)
+✔ merchant command fetch GET detaches without late pending deletion or error writes (0.7916ms)
+✔ merchant command body GET detaches without late pending deletion or error writes (0.7407ms)
+✔ merchant POST is bounded by the shared 12s request deadline (1.1278ms)
+✔ merchant existing HTTP error envelope and success survive GET helper (0.3409ms)
+✔ kafra default GET fetch deadline settles despite ignored abort (1.1106ms)
+✔ kafra default GET body deadline settles despite ignored abort (1.9784ms)
+✔ kafra actual fetch read cancels on detach; same-character manual read is fresh (0.8918ms)
+✔ kafra actual body read cancels on detach; same-character manual read is fresh (0.637ms)
+✔ kafra command GET timeout preserves original pending and allows manual check (2.153ms)
+✔ kafra command fetch GET detaches without late pending deletion or error writes (0.677ms)
+✔ kafra command body GET detaches without late pending deletion or error writes (0.5977ms)
+✔ kafra POST is bounded by the shared 12s request deadline (0.5096ms)
+✔ kafra existing HTTP error envelope and success survive GET helper (0.2239ms)
+✔ world default GET fetch deadline settles despite ignored abort (0.8634ms)
+✔ world default GET body deadline settles despite ignored abort (0.5385ms)
+✔ world actual fetch read cancels on detach; same-character manual read is fresh (0.785ms)
+✔ world actual body read cancels on detach; same-character manual read is fresh (0.592ms)
+✔ world command GET timeout preserves original pending and allows manual check (1.0632ms)
+✔ world command fetch GET detaches without late pending deletion or error writes (0.6044ms)
+✔ world command body GET detaches without late pending deletion or error writes (0.6626ms)
+✔ world POST remains unbounded and has no scope/read deadline (0.3749ms)
+✔ world existing HTTP error envelope and success survive GET helper (0.3009ms)
+✔ kafra submit accepted command GET timeout never starts fallback GET (4.7359ms)
+✔ kafra submit confirmed readback timeout never starts fallback GET (23.8456ms)
+✔ merchant category read is bounded, leaves no inflight cache and can be manually retried (1.649ms)
+✔ merchant confirmed receipt completes without a state read before the read deadline (1.3297ms)
+✔ merchant confirmed receipt completes without a state read before close (4.9558ms)
+✔ merchant malformed JSON keeps legacy empty-body fallback; other services still reject (1.3755ms)
+✔ refine pre-POST default read timeout releases loading without pending or POST; manual read remains possible (9.9167ms)
+✖ card pre-POST default read timeout releases loading without pending or POST; manual read remains possible (3.8157ms)
+✔ world pre-POST default read timeout releases loading without pending or POST; manual read remains possible (2.7094ms)
+✔ refine actual render describes preflight timeout without claiming Native rejection (2.0445ms)
+✔ world actual render describes preflight timeout without claiming Native rejection (1.4889ms)
+✔ card actual render describes preflight timeout without claiming Native rejection (2.05ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 53
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1606.5988
+
+✖ failing tests:
+
+test at scripts\test-g211-fix7-service-get.mjs:40:42
+✖ card default GET fetch deadline settles despite ignored abort (2.9893ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:49:14)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:40:42
+✖ card default GET body deadline settles despite ignored abort (1.9292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:49:14)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:73:3
+✖ card command GET timeout preserves original pending and allows manual check (7.7112ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(h.events.some(event => event.includes('讀取逾時，請手動重新讀取')))
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:82:45)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-read-ui.mjs:15:3
+✖ card pre-POST default read timeout releases loading without pending or POST; manual read remains possible (3.8157ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-read-ui.mjs:31:14)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

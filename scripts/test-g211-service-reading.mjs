@@ -87,3 +87,9 @@ test('倉庫：第一次讀取還沒回來寫「讀取中」，不叫人按「�
   const mount = readFileSync(new URL('../ops/ro-stack/dashboard/kafra-surface.mjs', import.meta.url), 'utf8');
   assert.match(mount, /controller\.arriving=pending;/); assert.match(mount, /activate=fresh=>\{controller\.arriving=false;/);
 });
+test('影片沒有封面的服務（拍賣場）：不墊小圖，也不把整頁弄成「服務尚未就緒」', async () => {
+  const { stillBehind } = await import('../ops/ro-stack/dashboard/service-ahead.mjs');
+  const drawn = [], film = { querySelector: sel => (sel === 'video' ? video : null), prepend: n => drawn.push(n) }, video = { poster: '', readyState: 0 };
+  stillBehind({ querySelector: sel => (sel === '.svc-film' ? film : video) });
+  assert.deepEqual(drawn, []);
+});

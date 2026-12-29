@@ -1,0 +1,160 @@
+✔ refine default GET fetch deadline settles despite ignored abort (24.9847ms)
+✔ refine default GET body deadline settles despite ignored abort (1.5486ms)
+✔ refine actual fetch read cancels on detach; same-character manual read is fresh (2.2184ms)
+✔ refine actual body read cancels on detach; same-character manual read is fresh (1.4884ms)
+✔ refine command GET timeout preserves original pending and allows manual check (2.4477ms)
+✔ refine command fetch GET detaches without late pending deletion or error writes (1.537ms)
+✔ refine command body GET detaches without late pending deletion or error writes (2.5274ms)
+✔ refine POST is bounded by the shared 12s request deadline (1.1324ms)
+✔ refine existing HTTP error envelope and success survive GET helper (2.0194ms)
+✔ card default GET fetch deadline settles despite ignored abort (1.6067ms)
+✔ card default GET body deadline settles despite ignored abort (1.0344ms)
+✔ card actual fetch read cancels on detach; same-character manual read is fresh (1.3395ms)
+✔ card actual body read cancels on detach; same-character manual read is fresh (1.9329ms)
+✔ card command GET timeout preserves original pending and allows manual check (3.595ms)
+✔ card command fetch GET detaches without late pending deletion or error writes (1.0298ms)
+✔ card command body GET detaches without late pending deletion or error writes (0.8602ms)
+✔ card POST is bounded by the shared 12s request deadline (0.523ms)
+✔ card existing HTTP error envelope and success survive GET helper (0.4665ms)
+✔ merchant default GET fetch deadline settles despite ignored abort (8.409ms)
+✔ merchant default GET body deadline settles despite ignored abort (0.9048ms)
+✔ merchant actual fetch read cancels on detach; same-character manual read is fresh (1.4636ms)
+✔ merchant actual body read cancels on detach; same-character manual read is fresh (1.4624ms)
+✔ merchant command GET timeout preserves original pending and allows manual check (1.4422ms)
+✔ merchant command fetch GET detaches without late pending deletion or error writes (0.9064ms)
+✔ merchant command body GET detaches without late pending deletion or error writes (2.3656ms)
+✔ merchant POST is bounded by the shared 12s request deadline (0.825ms)
+✔ merchant existing HTTP error envelope and success survive GET helper (0.333ms)
+✖ kafra default GET fetch deadline settles despite ignored abort (2.6943ms)
+✖ kafra default GET body deadline settles despite ignored abort (1.9836ms)
+✔ kafra actual fetch read cancels on detach; same-character manual read is fresh (3.7858ms)
+✔ kafra actual body read cancels on detach; same-character manual read is fresh (1.5536ms)
+✖ kafra command GET timeout preserves original pending and allows manual check (8.3151ms)
+✔ kafra command fetch GET detaches without late pending deletion or error writes (2.1132ms)
+✔ kafra command body GET detaches without late pending deletion or error writes (0.9013ms)
+✔ kafra POST is bounded by the shared 12s request deadline (0.6953ms)
+✔ kafra existing HTTP error envelope and success survive GET helper (1.7844ms)
+✔ world default GET fetch deadline settles despite ignored abort (6.8033ms)
+✔ world default GET body deadline settles despite ignored abort (0.9985ms)
+✔ world actual fetch read cancels on detach; same-character manual read is fresh (4.0832ms)
+✔ world actual body read cancels on detach; same-character manual read is fresh (1.4305ms)
+✔ world command GET timeout preserves original pending and allows manual check (1.7511ms)
+✔ world command fetch GET detaches without late pending deletion or error writes (0.9934ms)
+✔ world command body GET detaches without late pending deletion or error writes (2.2405ms)
+✔ world POST remains unbounded and has no scope/read deadline (0.869ms)
+✔ world existing HTTP error envelope and success survive GET helper (0.7964ms)
+✖ kafra submit accepted command GET timeout never starts fallback GET (5.4749ms)
+✖ kafra submit confirmed readback timeout never starts fallback GET (3.014ms)
+✔ merchant category read is bounded, leaves no inflight cache and can be manually retried (1.8848ms)
+✔ merchant confirmed receipt completes without a state read before the read deadline (1.0772ms)
+✔ merchant confirmed receipt completes without a state read before close (0.841ms)
+✔ merchant malformed JSON keeps legacy empty-body fallback; other services still reject (2.635ms)
+✔ refine pre-POST default read timeout releases loading without pending or POST; manual read remains possible (8.5117ms)
+✔ card pre-POST default read timeout releases loading without pending or POST; manual read remains possible (2.927ms)
+✔ world pre-POST default read timeout releases loading without pending or POST; manual read remains possible (4.6486ms)
+✔ refine actual render describes preflight timeout without claiming Native rejection (2.0581ms)
+✔ world actual render describes preflight timeout without claiming Native rejection (1.3739ms)
+✔ card actual render describes preflight timeout without claiming Native rejection (2.6762ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 52
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 305.4103
+
+✖ failing tests:
+
+test at scripts\test-g211-fix7-service-get.mjs:40:42
+✖ kafra default GET fetch deadline settles despite ignored abort (2.6943ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:49:14)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:40:42
+✖ kafra default GET body deadline settles despite ignored abort (1.9836ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:49:14)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:73:3
+✖ kafra command GET timeout preserves original pending and allows manual check (8.3151ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(h.events.some(event => event.includes('讀取逾時，請手動重新讀取')))
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:82:45)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:129:40
+✖ kafra submit accepted command GET timeout never starts fallback GET (5.4749ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:146:59)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-g211-fix7-service-get.mjs:129:40
+✖ kafra submit confirmed readback timeout never starts fallback GET (3.014ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'READ_TIMEOUT'
+  - '讀取逾時，請手動重新讀取'
+  
+      at TestContext.<anonymous> (file:///E:/codex-task-data/g211-service-wait/wt3/scripts/test-g211-fix7-service-get.mjs:146:59)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'READ_TIMEOUT',
+    expected: '讀取逾時，請手動重新讀取',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
