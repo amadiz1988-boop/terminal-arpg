@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { parse } from 'parse5';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -119,10 +120,17 @@ export async function discoverPlayerActions(root, entry = 'ops/ro-stack/dashboar
     if (type && type !== 'module' && !/^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/.test(type.trim())) continue;
     actions.push(...scanClientSource(match[2], `${entry}#inline${index}`).actions);
   }
-  for (const [index, match] of [...html.matchAll(/\bon([a-z]+)=["']([^"']+)["']/gi)].entries()) {
-    const scanned = scanClientSource(`element.on${match[1]} = event => { ${match[2]} };`, `${entry}#handler${index}`);
-    actions.push(...scanned.actions);
+  let handlerIndex = 0;
+  function scanHandlers(node) {
+    for (const { name, value } of node.attrs ?? []) {
+      if (!/^on[a-z]+$/.test(name)) continue;
+      const file = entry + '#handler' + handlerIndex++;
+      const scanned = scanClientSource('element.' + name + ' = event => {\n' + value + '\n};', file);
+      actions.push(...scanned.actions);
+    }
+    for (const child of node.childNodes ?? []) scanHandlers(child);
   }
+  scanHandlers(parse(html));
   while (pending.length) {
     const absolute = pending.shift();
     if (visited.has(absolute)) continue;
