@@ -426,6 +426,7 @@
     "odin-look-stage.mjs",
     "odin-gold-poring.mjs",
     "odin-rbl-missing.mjs",
+    "odin-skip.mjs",
     "odin-strike.mjs",
     "odin-strike-aura.mjs",
     "odin-strike-camera.mjs",

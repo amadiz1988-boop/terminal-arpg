@@ -872,6 +872,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-skip.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-strike.mjs",
     "kind": "前端需要"
   },

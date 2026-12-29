@@ -295,6 +295,11 @@ test('打擊聲：用角色目前武器的檔、換武器跟著換；同時最�
   { const n = played.length, k = DRUM.layers.length; assert.equal(await a.drum(0), true); assert.equal(await a.drum(5), true); const d = played.slice(n); assert.equal(d.length, 2 * k); assert.equal(d[0].buffer, d[k].buffer, '六下同一顆鼓（R22）'); assert.equal(d[0].playbackRate.value, d[k].playbackRate.value); assert.ok(low.length === 2 * k && low.every(f => f.type === 'lowpass' && f.frequency.value === DRUM.low)); assert.equal(DRUM.gain.length, 6); }
   assert.equal(await a.play('cut', 1400), true); const cut = played.at(-1); assert.equal(await a.play('heal', 2000), false); assert.equal(cut.stopped, true, '癒合一開始就收掉上一拍'); assert.equal(await a.play('still'), false); e.vol = 0; assert.equal(await a.play('seal', 900), false); assert.equal(await a.hit(true), false);
 });
+test('玩家按跳過：正在響的每一聲都在 0.4 秒內淡掉並停掉，還沒載到的那一拍不再補響；之後總傷害的鼓照響（使用者 12/29「聲音一起淡出」）', async () => {
+  const wait = [], e = ears(), { a, played } = e; await a.play('cut', 1400); await a.drum(5); await a.hit(true, 0.5); const now = played.slice(); a.hush(400); for (const v of now.filter(x => x.at !== undefined)) { assert.equal(v.stopped, true); }
+  assert.ok(now.length >= 5); const n = played.length; assert.equal(await a.drum(0, 'digit'), true); assert.ok(played.length > n && played.slice(n).every(v => !v.stopped), '總傷害的鼓不受影響'); a.hush(400); a.hush(400);
+  const slow = ears({ get: () => new Promise(ok => { wait.push(() => ok(new ArrayBuffer(8))); }) }), late = slow.a.play('shatter', 2400); await new Promise(ok => { setImmediate(ok); }); slow.a.hush(400); for (const go of wait.splice(0)) go(); assert.equal(await late, false); assert.equal(slow.played.length, 0);
+});
 test('鼓在手機喇叭上聽得到：每一種都疊了中頻的那層、沒有把它濾掉；全是 RO 原音；鼓的本體不變、還是悶的（R42-2、R22）', () => {
   for (const kit of [DRUM, DIGIT_DRUM, BIG_DRUM, STEP_DRUM, STEP_BACK, LUB_DRUM, COUNT_DRUM]) { assert.equal(kit.layers[0].file, 'golem_attack2.wav', '同一顆鼓'); assert.ok(kit.layers.some(l => l.file === 'nightmare_step2.wav' && l.gain >= kit.layers[0].gain), '中頻那層不能比本體小聲'); assert.ok(kit.low >= 1500 && kit.low <= 2800, '300～1500 Hz 要留著、再高就不悶了'); for (const l of kit.layers) assert.ok(l.take * 1000 / l.rate <= 600, '短'); }
   assert.deepEqual([DRUM, DIGIT_DRUM].map(k => k.layers.some(l => l.file === '_attack_mace.wav')), [true, true]);

@@ -80,7 +80,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
 
   let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
     ...(splat = splatAfterStrike(parts, { win, quality, audioContext, mine: entity => !owners.theirs(entity.GID) })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）；沉浸狩獵的近景擊殺也是它
-    ...STRIKE_ART, lean: leanChoice(), hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
+    ...STRIKE_ART, lean: leanChoice(), hud, hidden, floor: () => { const r = doc.getElementById('chatDockToggle')?.getBoundingClientRect(); return r?.height ? r.bottom : Infinity; }, /* 跳過鈕和左下的聊天鈕同一條底線：它已經閃開底部選單與手機橫條 */ quality, audioContext, prey: entity => owners.mine(entity.GID),
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
     onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) { hold.release(q.id); if (late.size()) inner?.feed({ e: 'out', id: q.id, why: DEAD }); } /* 牠的死亡在收著的那一批裡：照樣在第 10 段倒 */ }, onEnd() { hold.letGo(); cast = null; if (late.size()) queueMicrotask(late.flush); /* 這時還在畫這一格：畫完再換場景 */ }, onTap({ grade, dt, gesture, kind, pace, set, look }) { taps.push(`${grade}${Number.isFinite(dt) ? Math.round(dt) : ''}`); taps.style = [gesture, kind, pace, set, look].filter(Boolean).join('-'); if (taps.length > 16) taps.shift(); },
     onHeard(snd) { noteDiary('strike', { snd: `${played} ${snd}`.slice(0, 400), tap: `${taps.style ?? ''}:${taps.join(' ')}` }); taps = []; }, // 真機日記一筆：演哪一版、有沒有演名稱（play:std-word｜std-bare），每一聲有沒有響、沒響的原因。400：那一欄的上限
