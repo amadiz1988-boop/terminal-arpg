@@ -1,6 +1,7 @@
 // G8L-291 居民跑來打招呼時出聲：頭上的話出現的那一刻，放同一位錄好的那一句。固定語音開著才載入（app.js）；聊天窗自己的聲音在 odin-npc-chat.mjs。
 // 一次只有一個聲音：正在聊天、別的影音在播、別人正在說，就只出字；靜音、畫面在背景、還沒碰過畫面也是。要播的那一句才下載。
 import { applySoundVolume, onAudioPrefs } from './audio-prefs.mjs';
+import { npcClips } from './npc-clips.mjs';
 
 export const VOICE = Object.freeze({ late: 900, load: 3000 }); // 問伺服器超過多久就算了（話都快收掉了）；開播最多等多久
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
@@ -8,7 +9,7 @@ const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 // ask(編號, 那句話) → { audioUrl } 或沒有；on()：這個帳號聽得到固定語音；silence()：一小段無聲的網址（iPhone 只准「在手勢裡播過的同一個元素」之後自己出聲）
 export function createNpcVoice({ ask, on, silence, win = window, doc = document, rules = VOICE }) {
   let audio = null, ready = false, held = false, now = null, timer = 0;
-  const stop = () => { win.clearTimeout(timer); if (now) { now = null; audio.pause(); audio.removeAttribute('src'); } };
+  const stop = () => { win.clearTimeout(timer); if (now) { if (now.loading) npcClips(win).cancel(); now = null; audio.pause(); audio.removeAttribute('src'); } };
   const other = () => [...doc.querySelectorAll('audio:not(#bgm),video')].some(m => !m.paused && !m.ended && !m.muted);
   const may = () => { if (!ready || held || doc.hidden || !on() || other()) return false; applySoundVolume(audio, 0.35); return !audio.muted; };
   function unlock() {
@@ -25,8 +26,8 @@ export function createNpcVoice({ ask, on, silence, win = window, doc = document,
     const clip = await Promise.race([Promise.resolve(ask(id, text)).catch(() => null), new Promise(done => { timer = win.setTimeout(done, rules.late); })]); win.clearTimeout(timer);
     if (now !== mine) return;
     if (!/^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/.test(clip?.audioUrl ?? '') || !may()) { now = null; return; }
-    audio.src = clip.audioUrl; timer = win.setTimeout(stop, rules.load);
-    try { await audio.play(); if (now === mine) win.clearTimeout(timer); } catch { if (now === mine) stop(); }
+    timer = win.setTimeout(stop, rules.load); mine.loading = true;
+    try { const src = await npcClips(win).load(clip.audioUrl); mine.loading = false; if (now !== mine) return; if (!may()) { stop(); return; } audio.src = src; await audio.play(); if (now === mine) win.clearTimeout(timer); } catch { mine.loading = false; if (now === mine) stop(); }
   }
   for (const type of GESTURES) doc.addEventListener(type, unlock, true);
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) stop(); });
