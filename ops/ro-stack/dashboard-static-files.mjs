@@ -450,6 +450,7 @@ const browserFiles = [
   "odin-npc-sys-lines.mjs",
   "odin-number-queue.mjs",
   "odin-occluder-ask.mjs",
+  "odin-potion-fx.mjs",
   "odin-rail.mjs",
   "odin-rain-audio.mjs",
   "odin-rbl-adapter.mjs",
