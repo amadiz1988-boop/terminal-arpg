@@ -20,8 +20,8 @@ const M0 = await load(read(SRC));
 const at = deg => [-30 * Math.sin(deg * Math.PI / 180), -30 * Math.cos(deg * Math.PI / 180)];
 const LEFT = at(90), UP = at(0), RIGHT = at(-90);
 // thumb(t)：秒 → 位移，null＝放開；grab(t)：玩家的手指這一格把鏡頭轉幾度。人物每 150 毫秒走一格（x 東、y 北）。path：[秒, 鏡頭, 目標, 走的方向, x, y]
-function play(M, { thumb, secs, fps = 60, yaw = 0, grab = () => 0, tune }) {
-  const grip = M.createGrip(stickDir), turn = M.createTurn(tune), cam = { yaw, final: yaw }, sends = [], path = []; let want = null, down = false, x = 0, y = 0;
+function play(M, { thumb, secs, fps = 60, yaw = 0, grab = () => 0 }) {
+  const grip = M.createGrip(stickDir), turn = M.createTurn(), cam = { yaw, final: yaw }, sends = [], path = []; let want = null, down = false, x = 0, y = 0;
   for (let n = 0; n <= Math.round(secs * fps); n++) {
     const t = n / fps, p = thumb(t), pull = grab(t), next = n ? turn.frame(1 / fps, cam.final, pull !== 0) : null; let dir = null; // 先畫過去這一格，再讀現在的拇指
     if (next !== null) cam.final = next; cam.final += pull; if (n) cam.yaw += (cam.final - cam.yaw) * Math.min(6 / fps, 1) * 2;
@@ -33,7 +33,7 @@ function play(M, { thumb, secs, fps = 60, yaw = 0, grab = () => 0, tune }) {
   return { sends, path, end: path.at(-1), when: t => path.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a)) };
 }
 const near = (a, b, by, why) => assert.ok(Math.abs(a - b) <= by, `${why}：${a}，要 ${b}±${by}`);
-const rate = (M, deg, tune) => { const r = play(M, { thumb: () => at(deg), secs: 2, tune }); return (r.end[2] - r.when(1)[2]) / (r.end[0] - r.when(1)[0]); }; // 轉穩之後每秒幾度
+const rate = (M, deg) => { const r = play(M, { thumb: () => at(deg), secs: 2 }); return (r.end[2] - r.when(1)[2]) / (r.end[0] - r.when(1)[0]); }; // 轉穩之後每秒幾度
 const steps = r => r.sends.map((s, i) => (i ? M0.wrap((s[1] - r.sends[i - 1][1]) * 45) : 0)).slice(1);
 
 const CASES = {
@@ -55,7 +55,6 @@ const CASES = {
     const v = [30, 45, 60, 75, 90].map(d => rate(M, d)); assert.ok(v.every((x, i) => !i || x > v[i - 1]), `越偏越快 ${v.join(' ')}`); near(v[1], 14, 3, '斜前方'); near(v[4], 55, 0.01, '正左'); near(rate(M, -90), -55, 0.01, '正右');
     assert.ok(rate(M, 135) > 2 && rate(M, 135) < v[1], '斜後方轉得慢');
   },
-  '慢 35、中 55、快 80 度／秒': M => { near(rate(M, 90, { max: 35 }), 35, 0.01, '慢'); near(rate(M, 90), 55, 0.01, '中'); near(rate(M, 90, { max: 80 }), 80, 0.01, '快'); },
   '停 0.1 秒才轉；點一下不轉；慢慢加快；放開 0.3 秒平順停下': M => {
     const r = play(M, { thumb: t => (t < 3 ? LEFT : null), secs: 5, fps: 120 }), goal = t => r.when(t)[2], start = r.path.find(p => p[2] > 0)[0]; assert.ok(start >= 0.1 && start < 0.12, `開始 ${start}`);
     assert.equal(play(M, { thumb: t => (t < 0.09 ? LEFT : null), secs: 2 }).end[1], 0, '點一下'); assert.ok(play(M, { thumb: t => (t < 0.15 ? LEFT : null), secs: 2 }).end[1] < 1, '按久一點點也看不出來');
@@ -63,7 +62,7 @@ const CASES = {
   },
   '放開後不再送方向': M => { for (let end = 1; end < 3; end += 0.07) { const r = play(M, { thumb: t => (t < end ? LEFT : null), secs: 5 }); assert.equal(r.sends.at(-1)[1], null); assert.equal(r.sends.filter(s => s[1] === null).length, 1); } },
   '放開再推正上方：照鏡頭停下來的方向走，不左右換': M => { for (let end = 1; end < 3; end += 0.07) { const r = play(M, { thumb: t => (t < end ? LEFT : UP), secs: 5 }), up = r.sends.filter(s => s[0] >= end); assert.equal(up.length, 1, `${end}：${JSON.stringify(up)}`); assert.ok(Math.abs(M0.wrap(up[0][1] * 45 - r.end[1])) <= 25.5); } },
-  '按住不放每秒最多 3 次指令（最快、拇指會抖）': M => { for (const deg of [30, 60, 75, 90, 120]) { const r = play(M, { thumb: t => at(deg + 6 * Math.sin(t * 40)), secs: 20, tune: { max: 80 } }), ts = r.sends.map(s => s[0]); assert.ok(ts.every((t, i) => i < 3 || t - ts[i - 3] > 1), `${deg}：${ts}`); } },
+  '按住不放每秒最多 3 次指令（拇指會抖）': M => { for (const deg of [30, 60, 75, 90, 120]) { const r = play(M, { thumb: t => at(deg + 6 * Math.sin(t * 40)), secs: 20 }), ts = r.sends.map(s => s[0]); assert.ok(ts.every((t, i) => i < 3 || t - ts[i - 3] > 1), `${deg}：${ts}`); } },
   '拇指抖動不亂送指令；鏡頭在中線上晃也不換': M => {
     for (const base of [0, 10, 180, 165]) { const r = play(M, { thumb: t => at(base + 8 * Math.sin(t * 40)), secs: 6 }); assert.equal(r.sends.length, 1, `${base} 度：${JSON.stringify(r.sends)}`); }
     assert.equal(play(M, { thumb: () => UP, secs: 4, yaw: 22.5, grab: t => 2 * Math.cos(t * 60) }).sends.length, 1);
@@ -98,14 +97,14 @@ const MUTANTS = [
   ['正下方也轉', 'back: 30', 'back: 0', RATE],
   ['拇指偏多少都一樣快', 'Math.sign(deg) * smooth(', 'Math.sign(deg) * Math.ceil(', RATE],
   ['左右相反', 'goal = deg === null ? 0 : max * share(deg)', 'goal = deg === null ? 0 : -max * share(deg)', RATE],
-  ['三種速度都一樣', 'max = FOLLOW.max } = {}', 'other = 0 } = {}, max = FOLLOW.max', '慢 35、中 55、快 80 度／秒'],
+  ['速度不是定案的 55', 'max: 55', 'max: 80', RATE],
   ['不等 0.1 秒', 'wait: 0.1', 'wait: 0', EASE],
   ['沒有慢慢加速', 'ramp: 0.2', 'ramp: 0.001', EASE],
   ['硬起步、硬停', 'ease: 0.1', 'ease: 0.001', EASE],
   ['放開還在轉', 'want = held ? goal', 'want = held || v ? goal', EASE],
   ['照現在的角度走，鏡頭滑一下又換一次', 'rest: final => final + v * FOLLOW.ease', 'rest: final => final', '放開再推正上方：照鏡頭停下來的方向走，不左右換'],
   ['中線上來回換', 'slack: 3', 'slack: -3', '拇指抖動不亂送指令；鏡頭在中線上晃也不換'],
-  ['拇指不防抖', 'pick(dx, dy, 0, thumb)', 'pick(dx, dy, 0, null)', '按住不放每秒最多 3 次指令（最快、拇指會抖）'],
+  ['拇指不防抖', 'pick(dx, dy, 0, thumb)', 'pick(dx, dy, 0, null)', '按住不放每秒最多 3 次指令（拇指會抖）'],
   ['換邊直接甩過去', '1 - Math.exp(-t / FOLLOW.ease)', '1', '快速左右來回不甩鏡頭'],
   ['每格轉固定的量', 'const t = Math.min(0.25, Math.max(0, dt))', 'const t = 1 / 60', '每秒 30、60、120 格結果一致'],
   ['手動不優先', '> 0.01))) yours = true;', '> 0.01))) wrote = null;', '玩家用手指轉鏡頭：這次按住不再自動轉，走的方向照新的鏡頭；放開再按才恢復'],
@@ -113,9 +112,9 @@ const MUTANTS = [
 ];
 for (const [why, from, to, name] of MUTANTS) void test(`改壞會紅：${why}`, async () => { const M = await load(change(SRC, from, to)); assert.throws(() => CASES[name](M), { code: 'ERR_ASSERTION' }); });
 
-void test('開關：預設關；?follow=1 打開；減少動態效果時預設關；按過的記得', async () => {
-  const view = (search, kept, calm) => ({ location: { search }, localStorage: { getItem: () => kept, setItem() {} }, matchMedia: () => ({ matches: calm }), CustomEvent: class {}, dispatchEvent() {} }), on = (...a) => M0.followOn(view(...a.slice(0, 3)), a[3]);
-  assert.deepEqual([on('', null, false), on('?follow=1', null, false), on('?follow=1', 'off', true), on('?nofollow=1', null, false), on('', 'on', true), on('', 'off', false, true), on('', null, false, true), on('', null, true, true)], [false, true, true, false, true, false, true, false]);
+void test('開關：預設開；減少動態效果時預設關，?follow=1 打開；按過的記得', async () => {
+  const view = (search, kept, calm) => ({ location: { search }, localStorage: { getItem: () => kept, setItem() {} }, matchMedia: () => ({ matches: calm }), CustomEvent: class {}, dispatchEvent() {} }), on = (...a) => M0.followOn(view(...a));
+  assert.deepEqual([on('', null, false), on('', null, true), on('?follow=1', null, true), on('?follow=1', 'off', true), on('?nofollow=1', null, true), on('', 'on', true), on('', 'off', false)], [true, false, true, true, false, true, false]);
   const M = await load(`${read(SRC)}\n// 另一份`); M.followSet(view('?follow=1'), false); assert.equal(M.followOn(view('?follow=1', 'on', false)), false, '這一頁按過關，網址不再打開');
 });
 
@@ -148,7 +147,7 @@ try {
   x.update({ allowed: true, dir: null, near: [] }); Object.assign(window, { Camera, stage, ready: true });
 } catch (error) { window.ready = String(error.stack); }
 </script>`;
-async function open(run, { query = '?follow=1', overrides = {}, page: html = null, calm = false } = {}) {
+async function open(run, { query = '', overrides = {}, page: html = null, calm = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: calm ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), asked = [], errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route => {
@@ -185,19 +184,23 @@ const STAGE = {
     for (const key of ['KeyS', 'KeyW']) { await page.keyboard.down(key); await page.clock.runFor(1500); near((await cam(page)).yaw, a.yaw, 0.1, `${key} 不轉`); await page.keyboard.up(key); await page.clock.runFor(300); }
   },
   still: async page => { await push(page, LEFT); await page.clock.runFor(3000); const n = await cam(page); near(n.yaw, 0, 1e-6, '鏡頭不動'); assert.deepEqual(n.dirs, [2]); await page.mouse.up(); },
+  asked: async page => { await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '減少動態效果，網址打開了'); await page.mouse.up(); },
+  off: async page => { await page.evaluate(() => import('/odin-stick-follow.mjs').then(m => m.followSet(window, false))); await STAGE.still(page); },
   windowed: async page => { await page.evaluate(() => document.documentElement.classList.remove('odin-fs')); await STAGE.still(page); },
   afk: async page => { await push(page, LEFT); await page.clock.runFor(600); await page.evaluate(() => window.x.update({ allowed: false, dir: null, near: [] })); await page.clock.runFor(900); const a = (await cam(page)).yaw; await page.clock.runFor(1500); near((await cam(page)).yaw, a, 0.1, '掛機：停下來'); assert.ok(a < 60); await page.mouse.up(); },
   director: async page => { await page.evaluate(() => { window.stage.immersive(true); }); assert.equal(await page.evaluate(() => window.stage.cameraYaw()), null, '沉浸運鏡開著：不是玩家的鏡頭'); },
 };
-const QUERY = { still: '' };
+const CALM = { still: true, asked: true }, QUERY = { asked: '?follow=1' }; // 減少動態效果
 const PAGES = []; // 各開各的頁面，互不相干：四個一起跑
-for (const [name, run] of Object.entries(STAGE)) PAGES.push([`真的舞台 ${name}`, () => open(run, { query: QUERY[name] ?? '?follow=1' })]);
+for (const [name, run] of Object.entries(STAGE)) PAGES.push([`真的舞台 ${name}`, () => open(run, { query: QUERY[name], calm: CALM[name] })]);
 const BROKEN = [
   ['舞台不推鏡頭', 'odin-look-stage.mjs', 'if (yaw !== null) {', 'if (false) {', 'walk'],
   ['一圈不退', 'odin-look-stage.mjs', 'yaw > 270 ? -360', 'yaw > 9999 ? -360', 'walk'],
   ['換圖不清', 'odin-look-stage.mjs', 'reset() { turn.cancel(); ', 'reset() { ', 'map', "if (held && (finger || (wrote !== null && Math.abs(wrap(final - wrote)) > 0.01)))", 'if (held && finger)'],
   ['室內也轉（R144 上線後的樣子）', 'odin-rbl-stage.mjs', 'indoorMap(map) ? null', 'DB.isIndoor(Camera.currentMap) ? null', 'indoor'],
-  ['預設開', SRC, 'DEFAULT_ON = false', 'DEFAULT_ON = true', 'still'],
+  ['預設關', SRC, 'DEFAULT_ON = true', 'DEFAULT_ON = false', 'walk'],
+  ['減少動態效果也預設開', SRC, "view.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true", 'true', 'still'],
+  ['設定關了不理', SRC, 'if (here !== null) return here;', '', 'off'],
   ['視窗裡也轉', 'odin-explore.mjs', '&& screen() ? follow.yaw()', '? follow.yaw()', 'windowed'],
   ['掛機不放手', 'odin-explore.mjs', "    unlead();\n    zone.classList.remove('is-float');", "    zone.classList.remove('is-float');", 'afk'],
   ['鍵盤沒接', 'odin-explore.mjs', 'if (!keys.size) { unlead(); return undefined; }', 'return undefined;', 'keys'],
@@ -205,13 +208,12 @@ const BROKEN = [
 ];
 for (const [why, file, from, to, name, also, alsoTo] of BROKEN) PAGES.push([`改壞會紅：${why}`, async () => {
   const text = change(file, from, to);
-  await assert.rejects(open(STAGE[name], { query: QUERY[name] ?? '?follow=1', overrides: { [file]: text, ...(also ? { [SRC]: change(SRC, also, alsoTo) } : {}) } }), { code: 'ERR_ASSERTION' });
+  await assert.rejects(open(STAGE[name], { query: QUERY[name], calm: CALM[name], overrides: { [file]: text, ...(also ? { [SRC]: change(SRC, also, alsoTo) } : {}) } }), { code: 'ERR_ASSERTION' });
 }]);
 
-PAGES.push(['試玩頁：免登入、零請求、同一支搖桿、四種速度可切換', () => open(async (page, { asked, errors }) => {
+PAGES.push(['試玩頁：免登入、零請求、同一支搖桿', () => open(async (page, { asked, errors }) => {
   const seen = () => page.evaluate(() => ['going', 'facing', 'count'].map(id => document.getElementById(id).textContent)); await page.clock.runFor(100); assert.deepEqual(await seen(), ['停', '北', '0']);
-  const c = await push(page, LEFT); await page.clock.runFor(1800); const [going, facing, count] = await seen(); assert.deepEqual([facing, count], ['西', '3']); assert.equal(going, '南'); await page.mouse.up(); await page.clock.runFor(300); assert.equal((await seen())[0], '停');
-  await page.getByLabel('不跟轉').check(); await page.mouse.move(c.x + LEFT[0], c.y + LEFT[1]); await page.mouse.down(); await page.clock.runFor(1800); assert.deepEqual((await seen()).slice(0, 2), ['南', '西'], '不跟轉：鏡頭留在原處'); await page.mouse.up();
+  await push(page, LEFT); await page.clock.runFor(1800); const [going, facing, count] = await seen(); assert.deepEqual([facing, count], ['西', '3']); assert.equal(going, '南'); await page.mouse.up(); await page.clock.runFor(300); assert.equal((await seen())[0], '停');
   assert.deepEqual(errors, []); assert.ok(asked.every(p => /\.(html|mjs|js|css)$/.test(p)), String(asked.filter(p => !/\.(html|mjs|js|css)$/.test(p)))); assert.doesNotMatch(read('stick-follow-lab.html'), /<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/);
 }, { page: 'stick-follow-lab.html', query: '' })]);
 void test('瀏覽器', { concurrency: 4, timeout: 300000 }, t => Promise.all(PAGES.map(([name, run]) => t.test(name, { timeout: 90000 }, run))));
