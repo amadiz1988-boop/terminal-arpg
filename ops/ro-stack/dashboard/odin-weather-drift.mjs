@@ -25,9 +25,10 @@ export function gustsOf(event) {
 // 現在在不在最強的那一瞬：env 0～1（頭尾各 0.7 秒漸進漸出）、go 0～1（從哪掃到哪）
 export function bigAt(gusts, ms) { for (const at of gusts) { const e = ms - at; if (e >= 0 && e < DRIFT.big) return { env: ease(e / 700) * ease((DRIFT.big - e) / 700), go: e / DRIFT.big }; } return { env: 0, go: 0 }; }
 // 平常的風：now 0～1 這一刻吹多大；air 空中的已經被帶了幾格；slide 地上的被推了幾格；amount 空中剩幾成。全部是連續的，任何時候打開畫面都接得上
+const past = { id: null, k: 0, sum: 0 }; // 前面幾陣已經推了幾格：記著，不必每格從頭加
 export function windAt(event, ms) {
   const K = DRIFT.kinds[event.kind], t = Math.max(0, (ms - event.phases.announce) / 1000), P = DRIFT.puff, k = Math.floor(t / DRIFT.every), push = i => K.slide[0] + (K.slide[1] - K.slide[0]) * unit(event.id, 'push', i);
-  const e = t - k * DRIFT.every - 1 - (DRIFT.every - P - 2) * unit(event.id, 'puff', k), u = clamp01(e / P), done = u - Math.sin(TAU * u) / TAU, now = Math.sin(Math.PI * u) ** 2; let slide = push(k) * done; for (let i = 0; i < k; i++) slide += push(i);
+  const e = t - k * DRIFT.every - 1 - (DRIFT.every - P - 2) * unit(event.id, 'puff', k), u = clamp01(e / P), done = u - Math.sin(TAU * u) / TAU, now = Math.sin(Math.PI * u) ** 2; if (past.id !== event.id || past.k > k) { past.id = event.id; past.k = past.sum = 0; } while (past.k < k) past.sum += push(past.k++); const slide = past.sum + push(k) * done;
   return { now, air: K.base * t + K.gust * P / 2 * (k + done), slide, amount: DRIFT.calm + (1 - DRIFT.calm) * now };
 }
 // 葉堆：觀賞點附近約 10 堆，優先靠牆（open 說不能站的旁邊）；彼此隔 4 格
