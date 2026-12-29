@@ -116,8 +116,8 @@ function putRocks(P, pick) { for (const h of heaps) if (h) { lie(h); L.use(P); L
 /** 石腳陰影：每種石頭的輪廓放進一張小表，同一圈三角形畫全部 */
 const hoop = collar(), rims = L.table(32, NR, L.ONE, new Float32Array(rocks.flatMap(r => r.outline))), skirt = L.mesh([inter(hoop.v, 6, [['aWay', 2, 0], ['aRing', 4, 2]])], hoop.i); U.uRims = rims.tex; U.uWhich = [0, 0, 0, 0];
 function putCollars() { for (const h of heaps) if (h) { lie(h); L.use(P.collar); L.draw(P.collar, skirt, h.big); } }
-let rockAt = [1e9, 0, 0, 0, 0]; function pickRocks(cam) { let sun = null; const eye = cam.eye, turn = cam.ahead[0] * rockAt[2] + cam.ahead[1] * rockAt[3] + cam.ahead[2] * rockAt[4]; if (hypot(eye[0] - rockAt[0], eye[2] - rockAt[1]) < 1.5 && turn > .995) return; rockAt = [eye[0], eye[2], ...cam.ahead]; sun = spans().map((c, i) => sunFor(cam, ...c, suns[i])); // 影子照得到的排前面，投影時只送那幾顆
-  heaps.forEach((h, k) => { if (!h) return; let n = 0; h.big = 0; rocks.forEach((r, q) => { h.start[q * 4] = n; const from = n; for (const cast of [true, false]) { for (let i = 0; i < r.n; i++) { const o = i * 8, d = hypot(r.all[o] - eye[0], r.all[o + 2] - eye[2]); if ((K.rock ? d < K.rock : false) !== !k) continue; if (r.pebble && d > (lite ? 14 : 45)) continue; if (!seen(cam, r.all[o], r.all[o + 1], r.all[o + 2], r.reach * r.all[o + 4] * 1.2 + (r.pebble ? 1.6 : 5), .1)) continue; if (sun.some(s => s.has(r.all[o], r.all[o + 1], r.all[o + 2], r.reach * r.all[o + 4] * 1.2 + 6)) !== cast) continue; h.live.set(r.all.subarray(o, o + 8), n * 12); h.live[n * 12 + 8] = q; h.live[n * 12 + 9] = r.wide; n++; } if (cast) h.dark[q] = r.pebble ? 0 : n - from; } h.n[q] = n - from; if (!r.pebble) h.big = n; }); if (n) h.puts.set(h.live, n); }); }
+let rockAt = [1e9, 0, 0, 0, 0]; function pickRocks(cam) { let sun = null; const eye = cam.stand, turn = cam.ahead[0] * rockAt[2] + cam.ahead[1] * rockAt[3] + cam.ahead[2] * rockAt[4]; if (hypot(eye[0] - rockAt[0], eye[2] - rockAt[1]) < 1.5 && turn > .995) return; rockAt = [eye[0], eye[2], ...cam.ahead]; sun = spans().map((c, i) => sunFor(cam, ...c, suns[i])); // 影子照得到的排前面，投影時只送那幾顆
+  heaps.forEach((h, k) => { if (!h) return; let n = 0; h.big = 0; rocks.forEach((r, q) => { h.start[q * 4] = n; const from = n; for (const cast of [true, false]) { for (let i = 0; i < r.n; i++) { const o = i * 8, d = hypot(r.all[o] - eye[0], r.all[o + 2] - eye[2]); if ((K.rock ? d < K.rock : false) !== !k) continue; if (r.pebble && d > (lite && !cam.arm ? 14 : 45)) continue; /* 從上往下看時 14 米正好在畫面中間，會看到它冒出來 */ if (!seen(cam, r.all[o], r.all[o + 1], r.all[o + 2], r.reach * r.all[o + 4] * 1.2 + (r.pebble ? 1.6 : 5), .1)) continue; if (sun.some(s => s.has(r.all[o], r.all[o + 1], r.all[o + 2], r.reach * r.all[o + 4] * 1.2 + 6)) !== cast) continue; h.live.set(r.all.subarray(o, o + 8), n * 12); h.live[n * 12 + 8] = q; h.live[n * 12 + 9] = r.wide; n++; } if (cast) h.dark[q] = r.pebble ? 0 : n - from; } h.n[q] = n - from; if (!r.pebble) h.big = n; }); if (n) h.puts.set(h.live, n); }); }
 let nNear = 1, flowerAt = [1e9, 0]; function pickFlowers(eye) { const all = floor(nFlower * K.flowers); if (hypot(eye[0] - flowerAt[0], eye[2] - flowerAt[1]) < 1.2) return; flowerAt = [eye[0], eye[2]]; let n = 0; for (let i = 0; i < all && n < 700; i++) { const o = i * 8, x = F8[o] - eye[0], z = F8[o + 1] - eye[2], reach = 8 + (F8[o + 3] === 4 ? 9 : 0); if (x * x + z * z <= reach * reach) nearF.set(F8.subarray(o, o + 8), n++ * 8); } nNear = n; gl.bindBuffer(gl.ARRAY_BUFFER, nearPart.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nearF, 0, n * 8); }
 let balls = null; if (model) { const p = [], ix = [], A = 48, R = 24; for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) { const a = i / A * TAU, b = j / R * Math.PI; p.push(sin(b) * cos(a), cos(b), sin(b) * sin(a)); if (i < A && j < R) { const k = j * (A + 1) + i; ix.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); } } const m = plants.demo, q = m.masses.slice(0, 11); balls = Object.assign(L.mesh([inter(new Float32Array(p), 3, [['position', 3, 0]]), inter(new Float32Array(q.flatMap(b => [m.x + b.x, m.y + b.y, m.z + b.z, b.r, b.h, 0])), 6, [['aBall', 4, 0], ['aHigh', 2, 4]], 1)], new Uint16Array(ix)), { count: q.length }); }
 
@@ -125,8 +125,8 @@ let balls = null; if (model) { const p = [], ix = [], A = 48, R = 24; for (let j
 let samples = null; if (model) { const d = plants.crowns.data, m = plants.demo, q = m.masses[3], out = []; for (let i = 0; i < d.length && out.length < 100; i += 20) { if (abs(d[i] - m.x) > .01 || abs(d[i + 2] - m.z) > .01 || abs(d[i + 4] - q.x) > .01 || abs(d[i + 6] - q.z) > .01) continue; const n = [d[i + 12], d[i + 13], d[i + 14]]; if (n[0] * .4 + n[2] * .75 + n[1] * .2 < .25) continue; const at = [d[i + 8], d[i + 9], d[i + 10]].map(v => v * 1.42); let far = true; for (let k = 0; k < out.length; k += 20) if (hypot(out[k + 8] - at[0], out[k + 9] - at[1], out[k + 10] - at[2]) < .95) far = false; if (far) out.push(...d.subarray(i, i + 8), ...at, .95, ...d.subarray(i + 12, i + 20)); } samples = L.mesh([inter(card, 3, [['position', 3, 0]]), inter(new Float32Array(out.concat(Array(100 - out.length).fill(0))), 20, [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], 1)], leafIx); }
 
 /* ---------- 看不到的不畫 ---------- */
-/** 球（中心、半徑）碰不碰得到鏡頭的視野；slack 是多留的角度，給隔幾格才重算的清單用 */
-const seen = (cam, x, y, z, r, slack = 0) => { const dx = x - cam.eye[0], dy = y - cam.eye[1], dz = z - cam.eye[2], on = v => dx * v[0] + dy * v[1] + dz * v[2], d = on(cam.ahead), h = Math.tan(cam.fov * Math.PI / 360) + slack, w = h * cam.aspect + slack; return d > -r && abs(on(cam.right)) - max(0, d) * w <= r * hypot(1, w) && abs(on(cam.up)) - max(0, d) * h <= r * hypot(1, h); };
+/** 球（中心、半徑）碰不碰得到鏡頭的視野；slack 是多留的角度（窄視角的鏡頭照比例少留），給隔幾格才重算的清單用 */
+const seen = (cam, x, y, z, r, slack = 0) => { const dx = x - cam.eye[0], dy = y - cam.eye[1], dz = z - cam.eye[2], on = v => dx * v[0] + dy * v[1] + dz * v[2], d = on(cam.ahead), spare = slack * cam.slim, h = Math.tan(cam.fov * Math.PI / 360) + spare, w = h * cam.aspect + spare; return d > -r && abs(on(cam.right)) - max(0, d) * w <= r * hypot(1, w) && abs(on(cam.up)) - max(0, d) * h <= r * hypot(1, h); };
 const LEAF = [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], cardPart = inter(card, 3, [['position', 3, 0]]), squarePart = inter(square, 3, [['position', 3, 0]]);
 /** 一片葉子 20 個數（80 位元組）壓成 48：腳照舊，其餘用 16 位元整數（球心、離球心以 16 米為滿格，誤差 0.25 公釐） */
 const SLIM = 48;
@@ -163,27 +163,28 @@ function onceOver() { gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.int
 /** 挑草：走超過半米或轉超過 2 度就重挑。一趟約兩萬叢拆成四格做，全部挑完才一起換上；轉得快的時候照轉速先看「換上來之後」的方向。
  *  轉太急、跳太遠，手上那份蓋不住了，就當格挑完 */
 const STEP = 1, SPLIT = 4, flocks = [[herds.near, herds.near2], [herds.far], [herds.hills], [herds.sprig, herds.sprig2]], flock = flocks.reduce((a, [h]) => a + h.count, 0); let grass = null, reap = null, lastCam = null, looked = 0;
-const swing = (cam, d, n) => { const a = d * n, c = cos(a), s = sin(a), spin = v => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]; return { ...cam, ahead: spin(cam.ahead), right: spin(cam.right), up: spin(cam.up) }; };
+/** 鏡頭照轉速再轉 n 格會看哪裡；隔著人看的鏡頭（arm）是繞著人轉，不是原地轉 */
+const swing = (cam, d, n) => { const a = d * n, c = cos(a), s = sin(a), spin = v => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]; const ahead = spin(cam.ahead), go = (p, far) => far ? p.map((v, k) => v + (cam.ahead[k] - ahead[k]) * far) : p; return { ...cam, eye: go(cam.eye, cam.arm), stand: go(cam.stand, cam.arm - cam.back), ahead, right: spin(cam.right), up: spin(cam.up) }; };
 function* reaping(cam, r) {
-  const e = cam.eye, mx = U.uMid[0], mz = U.uMid[2]; let left = r.pace;
+  const e = cam.stand, mx = U.uMid[0], mz = U.uMid[2]; let left = r.pace;
   for (const pair of flocks) {
     const [h] = pair, { data: d, size, span } = h, slack = STEP + h.wide + .6, ns = pair.map(() => 0); let x, z;
-    const on = (x, z, y, to) => { const g = hypot(x - e[0], z - e[2]); if (g >= to + slack || g <= h.from - slack || (h.soil && !h.soil(x, z))) return false; const at = (y ?? landHeight(x, z)) + h.tall / 2; return r.eyes.some(c => seen(c, x, at, z, slack + h.tall / 2, .1)); };
+    const on = (x, z, y, to) => { if (h.soil && !h.soil(x, z)) return false; let at; return r.eyes.some(c => { const g = hypot(x - c.stand[0], z - c.stand[2]); return g < to + slack && g > h.from - slack && seen(c, x, at ??= (y ?? landHeight(x, z)) + h.tall / 2, z, slack + h.tall / 2, .1); }); };
     for (let i = 0; i < h.count; i++) {
       if (!left--) { yield; left = r.pace - 1; } looked++; const o = i * size; let ok;
       if (size === 7) ok = on(x = d[o], z = d[o + 2], d[o + 1], 58 * max(1, abs(d[o + 4]) * 4.5)); else if (!span) ok = on(x = d[o], z = d[o + 1], undefined, h.to);
       else { x = d[o] + floor((mx - d[o]) / span + .5) * span; z = d[o + 1] + floor((mz - d[o + 1]) / span + .5) * span; const ex = abs(x - mx) > span / 2 - STEP ? x - Math.sign(x - mx) * span : x, ez = abs(z - mz) > span / 2 - STEP ? z - Math.sign(z - mz) * span : z; ok = on(x, z, undefined, h.to) || (ex !== x && on(ex, z, undefined, h.to)) || (ez !== z && (on(x, ez, undefined, h.to) || (ex !== x && on(ex, ez, undefined, h.to)))); } // 快要繞到對面的，兩頭都看
-      if (!ok) continue; const w = pair.length > 1 && hypot(x - e[0], z - e[2]) >= pair[1].split[0] ? 1 : 0, live = pair[w].live; let n = ns[w]++ * size; for (let k = 0; k < size; k++) live[n + k] = d[o + k];
+      if (!ok) continue; const w = pair.length > 1 && hypot(x - e[0], z - e[2], cam.arm ? e[1] - U.uHeroAt[1] : 0) >= pair[1].split[0] ? 1 : 0, live = pair[w].live; let n = ns[w]++ * size; for (let k = 0; k < size; k++) live[n + k] = d[o + k];
     }
     r.ns.push([pair, ns]);
   }
 }
 const angle = (a, b) => Math.acos(clamp(a.ahead[0] * b.ahead[0] + a.ahead[1] * b.ahead[1] + a.ahead[2] * b.ahead[2], -1, 1));
 function pickGrass(cam) {
-  const e = cam.eye, yaw = v => atan2(v[0], v[2]), turn = lastCam ? Math.asin(clamp(sin(yaw(cam.ahead) - yaw(lastCam.ahead)), -1, 1)) : 0, quick = abs(turn) > .004, far = g => hypot(e[0] - g.eye[0], e[2] - g.eye[2]); lastCam = cam;
+  const e = cam.stand, yaw = v => atan2(v[0], v[2]), turn = lastCam ? Math.asin(clamp(sin(yaw(cam.ahead) - yaw(lastCam.ahead)), -1, 1)) : 0, quick = abs(turn) > .004, far = ({ eyes: [{ stand: a }, { stand: b } = { stand: a }] }) => { const x = b[0] - a[0], z = b[2] - a[2], k = clamp(((e[0] - a[0]) * x + (e[2] - a[2]) * z) / (x * x + z * z || 1), 0, 1); return hypot(e[0] - a[0] - x * k, e[2] - a[2] - z * k); }; lastCam = cam;
   const apart = ({ eyes: [a, b = a] }) => (angle(a, cam) + angle(b, cam) - angle(a, b)) / 2; // 兩個方向之間都算蓋得住，只算超出去的角度
   const lost = !grass || far(grass) > STEP || apart(grass) > .09; if (lost) reap = null; if (!reap && !lost && grass.eyes.length === 1 && !quick && far(grass) < STEP / 2 && apart(grass) < .035) return;
-  if (!reap) { reap = { eye: e.slice(), eyes: quick ? [lost ? cam : swing(cam, turn, SPLIT), swing(cam, turn, SPLIT * 2)] : [cam], pace: lost ? 1e9 : Math.ceil(flock / SPLIT), ns: [] }; reap.go = reaping(cam, reap); }
+  if (!reap) { reap = { eyes: quick ? [lost ? cam : swing(cam, turn, SPLIT), swing(cam, turn, SPLIT * 2)] : [cam], pace: lost ? 1e9 : Math.ceil(flock / SPLIT), ns: [] }; reap.go = reaping(cam, reap); }
   if (!reap.done && !(reap.done = reap.go.next().done)) return; if (job && !lost && !quick) return; // 影子正在分格重畫就等它畫完，不擠在同一格上傳
   for (const [pair, ns] of reap.ns) pair.forEach((h, i) => { h.n = ns[i]; if (h.n) { gl.bindBuffer(gl.ARRAY_BUFFER, h.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, h.live, 0, h.n * h.size); } }); grass = reap; reap = null;
 }
@@ -194,6 +195,7 @@ const pair = () => Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow
 const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
 /** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
 function sunFor(cam, a, b, map, loose = 0, push = [0, 0, 0]) {
+  a += cam.back; b += cam.back;
   const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8 + loose, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z + push[i]), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w, x, y, c, size: s };
 }
 const spans = () => K.cascades === 1 ? [[.1, K.reach]] : [[.1, 5.9], [5.9, K.reach]];
@@ -225,7 +227,7 @@ function shadows(cam, time) {
     const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);
     begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); U.uSunMan = mul4(BIAS, mul4(proj, view));
   }
-  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.eye[0] + cam.ahead[1] * cam.eye[1] + cam.ahead[2] * cam.eye[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.stand[0] + cam.ahead[1] * cam.stand[1] + cam.ahead[2] * cam.stand[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
 }
 
 /* ---------- 畫一格 ---------- */
@@ -239,9 +241,9 @@ U.uCrowns = new Float32Array(TREES.flatMap(t => { const s = [[5.3, 3.5], [5.3, 3
 U.uStep = [0, 0]; U.uWide = 0; U.uFrame = [0, 0, 9, 8]; U.uFace2 = [1, 0, 0]; U.uHeroAt = [0, 0, 0]; U.uAir = 1; U.uDrift = [0, 0]; U.uRange = [.1, 480]; U.uFrom = [1, 1]; U.uTo = [1, 1];
 function frame(cam, time) {
   sizes(); L.stats.draws = L.stats.tris = 0; L.stats.by = {}; const T = S.scene, high = Math.tan(cam.fov * Math.PI / 360), scale = T.h / S.h;
-  Object.assign(U, { uTime: time, uMid: [cam.eye[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.eye[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
-  pickRocks(cam); pickFlowers(cam.eye); pickGrass(cam); shadows(cam, time); onceOver();
-  U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, .1, 480);
+  Object.assign(U, { uTime: time, uMid: [cam.stand[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.stand[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uStand: cam.stand, uBack: cam.back, uRange: [.1 + cam.back / 2, 480 + cam.back], uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
+  pickRocks(cam); pickFlowers(cam.stand); pickGrass(cam); shadows(cam, time); onceOver();
+  U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, ...U.uRange);
   L.into(T, true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(...(model ? [.0425, .0425, .0425] : [.62, .85, .95]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const put = (p, m, n) => { L.use(p); L.draw(p, m, n); }; gl.disable(gl.CULL_FACE);
   put(P.hero, person, still ? 0 : 1);
@@ -259,7 +261,10 @@ function frame(cam, time) {
 }
 
 /* ---------- 鏡頭與走路 ---------- */
-const lookFrom = (x, y, z, yaw, pitch, fov = 50) => { const cp = cos(pitch), ahead = [-sin(yaw) * cp, sin(pitch), -cos(yaw) * cp], right = [cos(yaw), 0, -sin(yaw)]; return { eye: [x, y, z], ahead, right, up: cross(right, ahead), flat: [-sin(yaw), 0, -cos(yaw)], fov, aspect: innerWidth / max(1, innerHeight), yaw }; };
+/** 遊戲的鏡頭離人很遠、視角很窄。草長到多遠、影子到多遠、霧多濃，都改從「站位」算：在鏡頭和人（離鏡頭 arm 米）之間，用 50 度視角看人會一樣大的地方。
+ *  真的投影、看不看得到、朝向還是照真的鏡頭。視角 50 度時站位就是鏡頭，畫面不變 */
+const standOff = (cam, arm) => { const slim = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), back = arm * (1 - slim); return back > .01 ? { ...cam, arm, back, slim, stand: cam.eye.map((v, k) => v + cam.ahead[k] * back) } : { ...cam, arm }; };
+const lookFrom = (x, y, z, yaw, pitch, fov = 50) => { const cp = cos(pitch), ahead = [-sin(yaw) * cp, sin(pitch), -cos(yaw) * cp], right = [cos(yaw), 0, -sin(yaw)]; return { eye: [x, y, z], stand: [x, y, z], back: 0, arm: 0, slim: 1, ahead, right, up: cross(right, ahead), flat: [-sin(yaw), 0, -cos(yaw)], fov, aspect: innerWidth / max(1, innerHeight), yaw }; };
 const PLACES = { path: [-2, 1.4, -22, 0, .10], gold: [-9, 1.2, -8, -.6, .08], flowers: [-3.2, .9, 14, -.12, .07], boulder: [9, 1.4, -12, .35, .08], clearing: [-14, 1.5, 6, -1.2, .05], first: [.4, 3.9, 19, .06, -.045] };
 if (model) { const m = plants.demo, y = .62, D = 19.4, R = 3.9; U.uClip = [m.x, m.z, 8]; PLACES.leaves = [m.x + sin(y) * D - cos(y) * R, 5.2, m.z + cos(y) * D + sin(y) * R, y, -.085, 38]; }
 const man = { x: .3, z: 12.5, dir: 0, go: 0, step: 0, yaw: .06, pitch: -.16 }, keys = new Set(), stick = { on: false, x: 0, y: 0 }; Object.assign(man, { x: +(Q.get('x') ?? man.x), z: +(Q.get('z') ?? man.z), yaw: +(Q.get('yaw') ?? man.yaw) });
@@ -275,7 +280,7 @@ function walk(dt) {
   if (man.go) { x /= n; y /= n; const v = 3.4 * man.go, s = sin(man.yaw), c = cos(man.yaw), dx = -s * y + c * x, dz = -c * y - s * x; man.x += dx * v * dt; man.z += dz * v * dt; man.dir = atan2(dx, dz); man.step += dt * v * 3.1;
     const out = (ox, oz, r) => { const ax = man.x - ox, az = man.z - oz, d = hypot(ax, az); if (d < r && d > .001) { man.x = ox + ax / d * r; man.z = oz + az / d * r; } }; for (const t of TREES) out(t.x, t.z, (GIRTH[t.kind] + .06) * t.size + .35); for (const r of ROCKS) out(r.x, r.z, r.r * .95 + .35); const f = hypot(man.x, man.z); if (f > 44) { man.x *= 44 / f; man.z *= 44 / f; } }
   const g = landHeight(man.x, man.z), rel = man.dir - man.yaw, d = ((Math.round(-rel / (TAU / 8)) % 8) + 8) % 8; U.uFrame = [man.go ? floor(man.step) % 8 : 8, d, 9, 8]; U.uWalker = [man.x, 0, man.z]; U.uHeroAt = [man.x, g, man.z];
-  if (EYE) { const [back, down, fov] = EYE, a = down * Math.PI / 180, cam = lookFrom(man.x + sin(man.yaw) * back * cos(a), g + 1 + sin(a) * back, man.z + cos(man.yaw) * back * cos(a), man.yaw, -a, fov); U.uFace2 = cam.right; return cam; }
+  if (EYE) { const [back, down, fov] = EYE, a = down * Math.PI / 180, cam = standOff(lookFrom(man.x + sin(man.yaw) * back * cos(a), g + 1 + sin(a) * back, man.z + cos(man.yaw) * back * cos(a), man.yaw, -a, fov), Q.has('raw') ? 0 : back); U.uFace2 = cam.right; return cam; }
   const back = 5.6, cp = cos(man.pitch), ex = man.x + sin(man.yaw) * back * cp, ez = man.z + cos(man.yaw) * back * cp, ey = max(landHeight(ex, ez) + .45, g + 1.55 - sin(man.pitch) * back); const cam = lookFrom(ex, ey, ez, man.yaw, man.pitch, 50); U.uFace2 = cam.right; return cam;
 }
 

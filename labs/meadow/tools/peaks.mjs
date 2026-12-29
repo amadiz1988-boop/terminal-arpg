@@ -2,7 +2,7 @@
 // 用法：node tools/peaks.mjs <scene>　（舊版沒有挑草計數就印 -）
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const load = () => { for (const at of [import.meta.url, '/usr/lib/node_modules/', '/opt/node22/lib/node_modules/']) try { return createRequire(at)('playwright'); } catch { } return createRequire('/')('playwright'); };
-const dir = process.argv[2], TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
+const dir = process.argv[2], more = process.argv[3] ? '&' + process.argv[3] : '', TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
 const server = http.createServer((q, r) => { const f = path.join(dir, new URL(q.url, 'http://x').pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
 const hook = () => {
   const G = WebGL2RenderingContext.prototype, C = window.__c = { shade: 0, all: 0, sent: 0, calls: 0, names: null }, ix = new Map(), elOf = new Map(), memo = new Map(); let vao = null, cur = null; const wrap = (n, f) => { const o = G[n]; G[n] = function (...a) { return f.call(this, o, ...a); }; };
@@ -16,7 +16,7 @@ const hook = () => {
 };
 const b = await load().chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const run = async ([name, go, turn]) => {
-  const p = await b.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: .1 }); await p.addInitScript(hook); p.on('pageerror', e => console.log('壞了', String(e))); await p.goto(`http://localhost:${server.address().port}/index.html?lite=1&hold&t=4&clean&x=-4&z=9&yaw=.9`); await p.waitForFunction(() => window.__meadow?.ready || window.__bad?.length, null, { timeout: 60000 });
+  const p = await b.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: .1 }); await p.addInitScript(hook); p.on('pageerror', e => console.log('壞了', String(e))); await p.goto(`http://localhost:${server.address().port}/index.html?lite=1&hold&t=4&clean&x=-4&z=9&yaw=.9${more}`); await p.waitForFunction(() => window.__meadow?.ready || window.__bad?.length, null, { timeout: 60000 });
   const rows = await p.evaluate(({ go, turn }) => { const S = __meadow, C = __c, out = []; C.names = S.names; S.stick.y = go; for (let i = 0; i < 30; i++) S.step(1 / 60); for (let i = 0; i < 60; i++) { S.man.yaw += turn / 60; C.shade = C.all = C.sent = C.calls = 0; const l = S.looked?.() ?? NaN; S.step(1 / 60); out.push([C.shade, (S.looked?.() ?? NaN) - l, C.sent, C.all, C.calls]); } return out; }, { go, turn }); await p.close();
   const col = k => rows.map(r => r[k]), most = k => Math.max(...col(k)), mean = k => Math.round(col(k).reduce((a, v) => a + v, 0) / 60); return `${name}\n  最重一格　影子頂點 ${most(0)}　挑草 ${most(1)} 叢　上傳 ${most(2)}　整格頂點 ${most(3)}　呼叫 ${most(4)}\n  平均　　　影子頂點 ${mean(0)}　挑草 ${mean(1)} 叢　上傳 ${mean(2)}　整格頂點 ${mean(3)}　呼叫 ${mean(4)}`;
 };

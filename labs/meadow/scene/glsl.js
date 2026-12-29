@@ -20,9 +20,9 @@ uniform vec3 uHaze;
 vec3 sunlit(vec3 paint, float light) { return paint * mix(uShade, uSunTint, light); }
 /** Haze lies low, so far hills stand clear at the top and melt at the foot. */
 vec3 inHaze(vec3 c, vec3 world) {
-    vec3 ray = world - cameraPosition; float d = length(ray);
+    vec3 ray = world - cameraPosition; float d = distance(world, uStand);
     float thick = 1.0 - exp(-pow(d / 150.0, 1.35) * mix(0.55, 1.25, exp(-max(0.0, world.y) / 26.0)));
-    float glow = pow(max(0.0, dot(ray / max(d, 0.001), uSun)), 6.0);
+    float glow = pow(max(0.0, dot(ray / max(length(ray), 0.001), uSun)), 6.0);
     c = mix(c, uHaze + vec3(0.30, 0.22, 0.10) * glow, clamp(thick, 0.0, 1.0));
     // The last of the land melts into the mist on the horizon.
     return mix(c, vec3(${MIST.r}, ${MIST.g}, ${MIST.b}) + vec3(0.30, 0.22, 0.10) * glow, smoothstep(165.0, 228.0, length(world.xz)) * 0.9);
@@ -189,13 +189,13 @@ void main() {
     // It is worked out for each spot: taken from the corners of these long triangles, the edge would be a row of spikes. Far off the squares would be single pixels, so there it is a plain edge.
     float age = uWave, hot = 0.0;
     if (uWave < 60.0) {
-        vec2 square = floor(vWorld.xz * 2.0), q = abs(fract(vWorld.xz * 2.0) - 0.5); float side = max(q.x, q.y), plain = smoothstep(32.0, 46.0, length(vView));
+        vec2 square = floor(vWorld.xz * 2.0), q = abs(fract(vWorld.xz * 2.0) - 0.5); float side = max(q.x, q.y), plain = smoothstep(32.0, 46.0, distance(uStand, vWorld));
         age = mix(wakeAge((square + 0.5) * 0.5) - hash1(square + 3.1) * 0.34, wakeAge(vWorld.xz), plain);
         if (age < 0.0 || (plain < 0.5 && side > 0.5 * smoothstep(-0.02, 0.13, age))) discard;
         hot = (1.0 - plain) * (0.34 * exp(-age * 9.0) + 0.95 * smoothstep(0.38, 0.49, side) * exp(-age * 6.0));
     }
     vec2 p = vWorld.xz; vec3 cover = coverAt(p);
-    float near = 1.0 - smoothstep(25.0, 60.0, length(vView));
+    float near = 1.0 - smoothstep(25.0, 60.0, distance(uStand, vWorld));
     // Dabs of a flat brush laid three ways, each way in its own patches. Turning the brush itself would wind the strokes into whorls.
     vec2 q0 = mat2(0.94, 0.34, -0.34, 0.94) * p, q1 = mat2(0.42, -0.91, 0.91, 0.42) * p;
     float lay = smoothstep(0.40, 0.60, noise2(p * 0.42 + 21.0));
@@ -331,7 +331,7 @@ void main() {
     // 明暗照原本方形卡片的四個角算再拉平，換成多邊形之後才會一模一樣。
     bool low = corner.x >= corner.y; vec2 at = corner * 0.5 + 0.5; vec3 toSun = vec3(sunOn(n - (ax + ay) * 0.32), sunOn(n + (low ? ax - ay : ay - ax) * 0.32), sunOn(n + (ax + ay) * 0.32));
     float mass1 = toSun.x + (toSun.y - toSun.x) * (low ? at.x : at.y) + (toSun.z - toSun.y) * (low ? at.y : at.x);
-    vLight = vec4(mass1 * aSkin.w, 1.0 - abs(dot(n, look)), casting ? -1.0 : smoothstep(14.0, 60.0, distance(cameraPosition, p)), exp(-own * 4.2) * step(uWave, 60.0));
+    vLight = vec4(mass1 * aSkin.w, 1.0 - abs(dot(n, look)), casting ? -1.0 : smoothstep(14.0, 60.0, distance(uStand, p)), exp(-own * 4.2) * step(uWave, 60.0));
     vPaint = aPaint.rgb;
     vUv = (cell + corner * 0.5 + 0.5) * 0.5;
     vec3 anchor = p + n * 0.25 + uSun * aFoot.w * 1.9;
@@ -434,7 +434,7 @@ varying vec3 vMagic;
 varying vec2 vAge;
 varying float vKind;
 void main() {
-    float near = 1.0 - smoothstep(12.0, 40.0, distance(cameraPosition, vWorld));
+    float near = 1.0 - smoothstep(12.0, 40.0, distance(uStand, vWorld));
     // Long strokes run up the wood, twisting a little. The pattern is read across the grain, so it closes round the trunk.
     vec2 q = vBark.xy + vec2(vBark.z * 0.17, vBark.z * -0.21) + 20.0; float high = vAge.y;
     float broken = smoothstep(0.30, 0.70, noise2(vec2(vBark.z * 1.1, (q.x + q.y) * 0.9)));
@@ -489,7 +489,7 @@ float gustAt(vec2 at) { return smoothstep(0.42, 0.86, noise2(at * 0.085 - vec2(u
 void main() {
 ${span ? `    float b = floor(gl_FragCoord.x - vFrom), a = b * 2.399 + 0.4, r = ${spread.toFixed(3)} * sqrt((b + 0.35) / ${blades.toFixed(1)});
     vec2 mid = vTuft.xy + floor((uMid.xz - vTuft.xy) / ${span.toFixed(1)} + 0.5) * ${span.toFixed(1)}; float c0 = cos(vTuft.z), s0 = sin(vTuft.z);
-    vec2 at = mid + mat2(c0, s0, -s0, c0) * (vec2(cos(a), sin(a)) * r); float seed = fract(vTuft.w + fract(b * 0.618 + 0.13) * 7.31), away = distance(cameraPosition.xz, at);
+    vec2 at = mid + mat2(c0, s0, -s0, c0) * (vec2(cos(a), sin(a)) * r); float seed = fract(vTuft.w + fract(b * 0.618 + 0.13) * 7.31), away = distance(uStand.xz, at);
     if (coverAt(at).x + (seed - 0.5) * 0.16 > 0.551 || away > ${outer.toFixed(1)} || away + seed * 3.0 < ${(inner * .72).toFixed(1)}) { gl_FragColor = vec4(0.0); return; }
     float high = landHeight(at); gl_FragColor = vec4(shadeAt(vec3(at.x, high + 0.07, at.y)), gustAt(at), noise2(at * 0.55 + 4.0), high);` : `    gl_FragColor = vec4(shadeAt(vTuft.xyz + vec3(0.0, 0.068, 0.0)), gustAt(vTuft.xz), 0.0, 0.0);`}
 }`;
@@ -521,7 +521,7 @@ void main() {
     vec2 mid = aTuft.xy + floor((uMid.xz - aTuft.xy) / ${span.toFixed(1)} + 0.5) * ${span.toFixed(1)};
     float c0 = cos(aTuft.z), s0 = sin(aTuft.z);
     vec2 at = mid + mat2(c0, s0, -s0, c0) * aBlade.xy;
-    float seed = fract(aTuft.w + aBlade.w * 7.31), away = distance(cameraPosition.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.z)) / ${(span / 2).toFixed(1)};
+    float seed = fract(aTuft.w + aBlade.w * 7.31), away = distance(uStand.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.z)) / ${(span / 2).toFixed(1)};
     float age = wakeAge(at) - seed * 0.28;
     vec3 cov = coverAt(at);
     // Sparse on soil, thick on turf. Heights fall away at the rim of the patch and of the soil.
@@ -612,7 +612,7 @@ void main() {
     vec4 mvPosition = vec4(0.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
     float c0 = cos(aForm.z), s0 = sin(aForm.z), top = step(aForm.x, 0.0), seed = fract(aSpot.w + aBlade.w * 7.31);
     vec2 at = aSpot.xz + mat2(c0, s0, -s0, c0) * aBlade.xy * aForm.y;
-    float away = distance(cameraPosition.xz, at), age = wakeAge(aSpot.xz) - seed * 0.28 - 0.6 * top;
+    float away = distance(uStand.xz, at), age = wakeAge(aSpot.xz) - seed * 0.28 - 0.6 * top;
     float size = sprout(age * 1.15) * (1.0 - smoothstep(40.0, 58.0, away / max(1.0, abs(aForm.x) * 4.5))) * smoothstep(0.30, 1.1, distance(cameraPosition, vec3(at.x, aSpot.y, at.y)));
     if (size < 0.03 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     float high = abs(aForm.x) * (0.70 + 0.60 * seed) * size, t = position.y, turn = aBlade.z + aForm.z;
@@ -640,7 +640,7 @@ varying vec3 vPetal;
 varying vec2 vAt;
 void main() {
     vAt = position.xy;
-    vec2 at = aSpot.xy; float age = wakeAge(at) - fract(aSpot.z * 5.3) * 0.75, away = distance(cameraPosition.xz, at);
+    vec2 at = aSpot.xy; float age = wakeAge(at) - fract(aSpot.z * 5.3) * 0.75, away = distance(uStand.xz, at);
     float size = sprout(age * 0.95) * smoothstep(38.0, 48.0, away) * (0.075 + 0.075 * fract(aSpot.z * 3.7)) * (1.0 + away * 0.006);
     vWorld = vec3(at.x, landHeight(at) + 0.42 + 0.30 * aSpot.z, at.y);
     vPetal = aSpot.w < 0.50 ? vec3(0.93, 0.92, 0.84) : aSpot.w < 0.84 ? vec3(0.96, 0.74, 0.12) : vec3(0.36, 0.58, 0.95);
@@ -735,7 +735,7 @@ void main() {
     vFoot = vec3(0.0); vTip = vec3(0.0); vHeart = vec3(0.0); vWorld = vec3(0.0); vMagic = vec3(0.0);
     vec4 mvPosition = vec4(0.0), gone = vec4(2.0, 2.0, 2.0, 1.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
     vec4 root = aRoot; float seed = root.z;
-    float kind = root.w, away = distance(cameraPosition.xz, root.xy), swap = ${CLOSE.toFixed(1)} + 1.2 * seed + ${SPIKES_ON.toFixed(1)} * step(3.5, kind);
+    float kind = root.w, away = distance(uStand.xz, root.xy), swap = ${CLOSE.toFixed(1)} + 1.2 * seed + ${SPIKES_ON.toFixed(1)} * step(3.5, kind);
     vKind = kind;
     if (away ${close ? ">" : "<="} swap) { gl_Position = gone; return; }
     vec3 base, cov; vec2 lean; float high, age;
@@ -922,7 +922,7 @@ void main() {
     vec3 w = pow(abs(flat1), vec3(6.0)); w /= w.x + w.y + w.z;
     const float size = 0.33;
     vec3 t = texture2D(uStrokes, p.zy * size).rgb * w.x + texture2D(uStrokes, p.xz * size).rgb * w.y + texture2D(uStrokes, p.xy * size + 0.37).rgb * w.z;
-    float away = distance(cameraPosition, vWorld), near = 1.0 - smoothstep(12.0, 55.0, away), broad = t.r - 0.5, fine = (t.b - 0.5) * near, wide = noise2(p.xz * 0.8 + p.y * 0.6);
+    float away = distance(uStand, vWorld), near = 1.0 - smoothstep(12.0, 55.0, away), broad = t.r - 0.5, fine = (t.b - 0.5) * near, wide = noise2(p.xz * 0.8 + p.y * 0.6);
     // The chiselled face, laid on in the same way: how it leans turns the light, facet by facet; its cracks and a few of its crests are painted.
     const float tile = 0.38462;
     vec3 r1 = texture2D(uFace, p.zy * tile).rgb - 0.5, r2 = texture2D(uFace, p.xz * tile).rgb - 0.5, r3 = texture2D(uFace, p.xy * tile + vec2(0.37, 0.21)).rgb - 0.5;
@@ -986,8 +986,8 @@ void main() {
     // A little farther out on the side away from the sun.
     at += vec2(0.845, -0.535) * (1.0 - aSoft) * 0.10 * min(1.0, aBase.x);
     // A few millimetres over the ground, which itself lies 0.012 low: whatever of a rock is lower than this is darkened too. On the hills the ground is made of large triangles, so there it needs more.
-    vec3 p = vec3(at.x, landHeight(at) - 0.008 + 0.0004 * distance(cameraPosition.xz, at) + 0.05 * smoothstep(25.0, 34.0, length(at)), at.y);
-    vDark = aSoft * (0.45 + 0.55 * smoothstep(0.05, 0.30, aBase.x)) * smoothstep(0.1, 0.7, age) * mix(1.0, 0.45, smoothstep(25.0, 34.0, length(at))) * (1.0 - smoothstep(60.0, 90.0, distance(cameraPosition.xz, at)));
+    vec3 p = vec3(at.x, landHeight(at) - 0.008 + 0.0004 * distance(uStand.xz, at) + 0.05 * smoothstep(25.0, 34.0, length(at)), at.y);
+    vDark = aSoft * (0.45 + 0.55 * smoothstep(0.05, 0.30, aBase.x)) * smoothstep(0.1, 0.7, age) * mix(1.0, 0.45, smoothstep(25.0, 34.0, length(at))) * (1.0 - smoothstep(60.0, 90.0, distance(uStand.xz, at)));
     gl_Position = age <= 0.1 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 export const COLLAR_F = `
@@ -1003,7 +1003,7 @@ export const FAR0 = `
 uniform vec3 uMist;
 uniform float uTime;
 vec3 farAir(vec3 c, vec3 world, float born) {
-    vec3 ray = world - cameraPosition; float d = length(ray), toward = pow(max(0.0, dot(ray / d, uSun)), 5.0);
+    vec3 ray = world - cameraPosition; float d = distance(world, uStand), toward = pow(max(0.0, dot(normalize(ray), uSun)), 5.0);
     vec3 blue = vec3(0.150, 0.440, 0.670) + vec3(0.30, 0.22, 0.10) * toward;
     c = mix(c, blue, mix(0.34, 0.80, smoothstep(235.0, 365.0, d)) + 0.10 * toward);
     float az = atan(ray.x, -ray.z), roll = around(az, 9.0, uTime * 0.020, d * 0.03) * 0.65 + around(az, 26.0, -uTime * 0.035, d * 0.05 + world.y * 0.10) * 0.35;
@@ -1153,7 +1153,7 @@ void main() {
     float pace = pollen ? 0.22 + 0.20 * own : seedling ? 0.55 + 0.35 * own : 1.05 + 0.75 * own, fall = pollen ? 0.0 : seedling ? -0.05 : 0.13 + 0.10 * own;
     float curl = t * (pollen ? 0.5 + 0.5 * own : 1.1 + 0.8 * own) + s, wide = pollen ? 0.30 : seedling ? 0.16 : 0.30;
     vec3 p = aSpot.xyz * vec3(${SPAN.toFixed(1)}, ${TALL.toFixed(1)}, ${SPAN.toFixed(1)}) + vec3(0.93, 0.0, 0.37) * (pace * t + 0.5 * sin(t * 0.43 + s)) + vec3(-0.37 * cos(curl), 0.0, 0.93 * cos(curl)) * wide;
-    vec2 mid = cameraPosition.xz + (uMid.xz - cameraPosition.xz) * 0.72;
+    vec2 mid = uStand.xz + (uMid.xz - uStand.xz) * 0.72;
     vec2 in1 = fract((p.xz - mid) / ${SPAN.toFixed(1)} + 0.5) - 0.5; p.xz = mid + in1 * ${SPAN.toFixed(1)};
     float up = fract((p.y - fall * t) / ${TALL.toFixed(1)});
     float rim = smoothstep(0.5, 0.40, max(abs(in1.x), abs(in1.y))) * smoothstep(0.0, 0.10, up) * smoothstep(1.0, 0.86, up);
@@ -1168,7 +1168,7 @@ void main() {
         float wink = pow(0.5 + 0.5 * sin(t * (1.3 + 1.6 * own) + s * 5.0), 6.0), toward = pow(max(0.0, dot(normalize(p - cameraPosition), uSun)), 2.0);
         vLit = (0.26 + 1.15 * wink) * (0.75 + 1.1 * toward); vShow = show;
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), over = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        q = (right * position.x + over * position.y) * aWhat.y * (0.7 + 0.8 * wink) * (1.0 + 0.05 * away);
+        q = (right * position.x + over * position.y) * aWhat.y * (0.7 + 0.8 * wink) * (1.0 + 0.05 * distance(uStand, p));
     } else if (seedling) {
         vec3 to = normalize(vec3(cameraPosition.x - p.x, 0.0, cameraPosition.z - p.z)), side = vec3(to.z, 0.0, -to.x);
         vec3 tall = normalize(vec3(0.0, 1.0, 0.0) + side * 0.30 * sin(t * 0.9 + s) + vec3(0.93, 0.0, 0.37) * 0.22);
@@ -1304,6 +1304,7 @@ uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uAhead;
 uniform vec2 uRange;
+uniform float uBack;
 varying vec2 vUv;
 /** How far in front of the lens, in metres. Depth is reversed: 1 near, 0 far. */
 float metres(vec2 at) { float d = texture2D(tDepth, at).r; return uRange.x * uRange.y / (uRange.x + d * (uRange.y - uRange.x)); }
@@ -1341,7 +1342,7 @@ float leaks(vec2 q, float fine) {
 void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
     if (uAir <= 0.0) { gl_FragColor = vec4(c, 1.0); return; }
-    vec3 ray = uAhead + uRight * (vUv.x * 2.0 - 1.0) + uUp * (vUv.y * 2.0 - 1.0); float z = metres(vUv), stretch = length(ray), far = z * stretch;
+    vec3 ray = uAhead + uRight * (vUv.x * 2.0 - 1.0) + uUp * (vUv.y * 2.0 - 1.0); float z = metres(vUv), stretch = length(ray), far = z * stretch - uBack; // 從站位算起的遠近
     bool sky = z > uRange.y * 0.985; vec3 at = uEye + ray * z, way = ray / stretch;
     float toward = max(0.0, dot(way, uSun)), light = dot(c, vec3(0.30, 0.59, 0.11));
     if (!sky) {
@@ -1363,7 +1364,7 @@ void main() {
     if (end > start) {
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         for (float i = 0.0; i < STEPS; i += 1.0) {
-            vec3 p = uEye + way * mix(start, end, (i + jitter) / STEPS); float s = shaded(p, 1.0);
+            vec3 p = uEye + way * (uBack + mix(start, end, (i + jitter) / STEPS)); float s = shaded(p, 1.0);
             if (s > 0.0) { vec2 q = along(p); sum += s * smoothstep(0.52, 0.70, noise2(q * 0.52 + vec2(3.0 + 0.05 * uTime, 8.0))) * smoothstep(-0.2, 0.8, p.y) * (1.0 - smoothstep(3.5, 6.5, p.y)); }
         }
         sum *= (end - start) / STEPS;
