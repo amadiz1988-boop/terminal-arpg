@@ -5,7 +5,10 @@
 // real, unmodified permit context module. No Dashboard, SQL, Native or runtime.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { fixture } from './test-check-no-handler-native-wait.mjs?fixtures-only';
@@ -329,4 +332,37 @@ test('ROOT_TEXT: every code form of Server is a root, prose is not, and no brows
   for (const prose of ['Error(`Server returned HTML page`)', '// Server only (dashboard.mjs)', "'Server Agent session started'"])
     assert.ok(!guard.ROOT_TEXT.test(prose), prose);
   assert.deepEqual(guard.loadTree(root).filter(file => file.text.length > 1_000_000 && guard.ROOT_TEXT.test(file.text)).map(file => file.path), []);
+});
+
+test('the same call written twice in one branch is two rows, told apart by rank', () => {
+  const call = '  await waitForCommandResult({}, 1, 2, "c");\n';
+  const rows = identities(fixture({ body: call + call })).filter(row => /call:waitForCommandResult$/.test(row.site));
+  assert.equal(rows.length, 2);
+  assert.equal(new Set(rows.map(row => row.at)).size, 2, rows.map(row => row.at).join(' | '));
+});
+
+test('a member stored after the object was made is what a later call reads', () => {
+  assert.deepEqual(missesFor('late store', fixture({ body: '  const o = { go: plain };\n  o.go = waitForCommandResult;\n  await o.go({}, 1, 2, "c");' }),
+    [`${S}handle::call:o.go`]), []);
+});
+
+// The real script on a tiny copied tree: a new wait must reach the exit code, not only the message.
+test('the CLI exits 1 on a new wait and 0 without it', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'native-wait-cli-'));
+  try {
+    for (const name of ['check-no-handler-native-wait', 'handler-native-wait-graph', 'handler-native-wait-ast', 'handler-native-wait-holder', 'lib/handler-native-wait-cache', 'lib/main-baseline'])
+      cpSync(join(root, `scripts/${name}.mjs`), join(copy, `scripts/${name}.mjs`));
+    symlinkSync(join(root, 'node_modules'), join(copy, 'node_modules'), 'junction');
+    writeFileSync(join(copy, 'package.json'), '{"type":"module"}');
+    writeFileSync(join(copy, 'scripts/handler-native-wait-allowlist.json'), JSON.stringify({ positionFormat: guard.POSITION_FORMAT, entries: [] }));
+    const run = body => {
+      for (const { path, text } of fixture({ body })) { mkdirSync(dirname(join(copy, path)), { recursive: true }); writeFileSync(join(copy, path), text); }
+      return spawnSync(process.execPath, [join(copy, 'scripts/check-no-handler-native-wait.mjs')], { cwd: copy, encoding: 'utf8' });
+    };
+    const red = run('  await waitForCommandResult({}, 1, 2, "c");');
+    assert.equal(red.status, 1, red.stdout + red.stderr);
+    assert.match(red.stderr, /NEW Native wait .*handle::call:waitForCommandResult/);
+    const green = run('  plain();');
+    assert.equal(green.status, 0, green.stdout + green.stderr);
+  } finally { rmSync(copy, { recursive: true, force: true }); }
 });
