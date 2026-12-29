@@ -3381,6 +3381,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-finger-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "phone-lab-finger.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "phone-lab-result.mjs",
     "kind": "前端需要"
   },

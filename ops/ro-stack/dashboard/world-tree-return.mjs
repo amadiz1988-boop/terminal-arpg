@@ -183,12 +183,7 @@ function domOverlay() {
     hide() { if (node) node.hidden = true; document.body.classList.remove('world-tree-travel-active'); },
   };
 }
-function toast(text) {
-  const node = document.querySelector('#worldMapArrivalToast');
-  if (!node) return;
-  node.textContent = text; node.classList.remove('hidden');
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.add('hidden'), 3000);
-}
+const toast = text => globalThis.StateDelta?.toast?.(text);
 export const worldTreeReturn = typeof document === 'undefined' ? null
   : createHubReturn({overlay:domOverlay(), notify:toast, lock:teleportLock});
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());

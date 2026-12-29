@@ -23,7 +23,7 @@ const timingJobs = new Set();
 let timings = 0, stale = 0;
 await mkdir(audio, { recursive: true });
 await mkdir(manifest, { recursive: true });
-for (const { npc_id, text, reference_id, file } of jobs) {
+for (const { npc_id, text, reference_id, file, when } of jobs) {
   if (!/^[a-f0-9]{32}$/.test(reference_id)) throw new Error('Invalid NPC voice: ' + npc_id);
   if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id) { stale++; continue; } // 換了聲音或停用：舊的不播
   if (typeof text !== 'string' || !/[^\p{P}\s]/u.test(text)) continue;
@@ -46,7 +46,7 @@ for (const { npc_id, text, reference_id, file } of jobs) {
     if (sidecar.sha256 === recorded && sidecar.text === text && sidecar.reference_id === reference_id &&
         validCaptionStarts(text, sidecar.starts)) { starts = sidecar.starts; from = sidecar.source ?? 'fish'; }
   } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
-  const clip = { npc_id, text, reference_id, sha256 };
+  const clip = { npc_id, text, reference_id, sha256, ...(when && { when }) }; // when：劇情條件（章節、選擇）原樣帶著，何時能說由劇情那邊判斷
   if (starts) { clip.captionStarts = starts; clip.captionSource = from; timings++; }
   clips.push(clip);
   if (!starts && ffmpeg) {
