@@ -12,7 +12,7 @@ import {readCell,saveCell} from './service-rotation.mjs';
 
 const categories={Healing:'消耗',Usable:'消耗',DelayConsume:'消耗',Cash:'消耗',Weapon:'裝備',Armor:'裝備',Card:'卡片'};
 // The rows of the shared list (trade-list.mjs). A key is the item itself, not its slot: Native sorts the storage between two trades. `row` stays the snapshot's own object.
-const identityKey=row=>{const {internalId,equip,equipSwitch,favorite,...own}=row.itemIdentity;return JSON.stringify([row.itemId,own]);};
+const identityKey=row=>{const {internalId:_internalId,equip:_equip,equipSwitch:_equipSwitch,favorite:_favorite,...own}=row.itemIdentity;return JSON.stringify([row.itemId,own]);};
 // rAthena storage_additem: the item, or a card in one of its slots, is NoStorage, or it is bound to more than the account (BOUND_ACCOUNT 1).
 const unstorable=(row,asset)=>NO_STORAGE_ITEMS.has(row.itemId)||Number(row.itemIdentity.bound)>1||(row.itemIdentity.cards??[]).slice(0,asset?.slots??0).some(card=>NO_STORAGE_ITEMS.has(card));
 export function kafraLines(snapshot,operation,display=displayItem){
