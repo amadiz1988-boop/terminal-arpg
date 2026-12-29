@@ -47,6 +47,7 @@ test('岸上看哪一班：快到的、剛到的（留 3 秒）、下一班；�
 });
 test('素材：檔名和記錄一致、不進公開 Git；開關關著時甲板地圖照原樣', async () => {
   for (const [name, url] of [['ship-v1', PACK], ['ship-voice-v1', VOICES]]) { const l = list(name); assert.equal(url, `/${l.relativeRoot}/${l.pack}`); assert.ok(read('.gitignore').split('\n').includes(`/public/${l.relativeRoot}/`)); assert.ok(l.files.some(f => f.path === l.pack)); }
+  for (const n of ['ein', 'yuno', 'lhz', 'izl']) for (const k of ['city', 'top', 'wall']) assert.ok(list('ship-v1').files.some(f => f.path.startsWith(`${n}-${k}.`)), `四站都要有城：${n}-${k}`); for (const n of ['ein-yuno', 'lhz', 'izl']) assert.ok(list('ship-v1').files.some(f => f.path.startsWith(`land-${n}.`)), `四站都要有大地：${n}`);
   const { FLIGHTS_ON } = await import('../ops/ro-stack/dashboard/odin-ship-on.mjs'); assert.equal(FLIGHTS_ON, false);
   // 地面兩格：一格在甲板範圍裡、一格在外面；船：泊位旁的拿掉，遠處同款的留著
   const quad = x => [0, 1, 2, 3, 4, 5].flatMap(i => [x + (i > 2 ? 2 : 0), 0, 50 + (i > 2 ? 2 : 0), ...Array(9).fill(0)]), run = (on, map, list) => { class L { loadGroundTextures(world, ground) { return [world.models.length, ground.mesh.length / 72, ground.index.length]; } } bareShips(L, on); return new L().loadGroundTextures({ files: { gnd: `data\\${map}.gnd` }, models: list.map(([filename, x, y]) => ({ filename, position: [x - 100, 0, y - 100] })) }, { width: 100, height: 100, mesh: new Float32Array([...quad(230), ...quad(80)]), index: Uint32Array.from({ length: 12 }, (_, i) => i) }); };

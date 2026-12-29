@@ -3,7 +3,7 @@
 // 座標：x 東、y 北、z 往上（同 odin-ship-motion.mjs）；Legacy 的世界是 (x, -z, y)，轉換只在 worldView。
 import { NL, kit } from './odin-gfx-weather-kit.mjs';
 
-export const ROOT = '/ro/client/ship/', PACK = `${ROOT}pack.0b569b13a0d064b5.json`; // 檔名由 g211-ship-events/tools/gamepack.py 印出來（測試核對私有素材清單）
+export const ROOT = '/ro/client/ship/', PACK = `${ROOT}pack.41d3402500633126.json`; // 檔名由 g211-ship-events/tools/gamepack.py 印出來（測試核對私有素材清單）
 const RAD = Math.PI / 180, SHADOW = 1024, UNIT = Object.freeze({ tex: 12, nr: 13, decal: 14, env: 15, noise: 11, shadow: 10, stack: 9 }), FLAT = Object.keys(UNIT).filter(k => k !== 'stack');
 // ── 矩陣 ──
 export const rot = (h, p, r) => { const [a, q, s] = [h * RAD, p * RAD, r * RAD], c = Math.cos, n = Math.sin, m = (A, B) => A.map(x => [0, 1, 2].map(j => x[0] * B[0][j] + x[1] * B[1][j] + x[2] * B[2][j])); return m(m([[c(a), -n(a), 0], [n(a), c(a), 0], [0, 0, 1]], [[c(q), 0, -n(q)], [0, 1, 0], [n(q), 0, c(q)]]), [[1, 0, 0], [0, c(s), -n(s)], [0, n(s), c(s)]]); }; // 船頭逆時針 h 度、抬 p 度、右傾 r 度；三列
@@ -56,21 +56,21 @@ ${LIT} ${SHADE}
 in vec3 p, n, uv; uniform sampler2DArray stack; uniform float clipY; out vec4 o; void main() { if (p.y > clipY) discard; vec4 t = texture(stack, uv); if (t.a < .45) discard; vec3 N = normalize(n), v = eye - p; if (dot(N, v) < 0.) N = -N; vec3 al = pow(t.rgb, vec3(2.2)); o = vec4(far(tone(al * (skyC * (.75 + .25 * N.z) + sunC * max(dot(N, sun), 0.) * shade(p + N * .05) * .85)), length(v)), 1.); }`;
 const DARK_FS = `${HEAD}
 void main() {}`;
-// 遠處的城市：俯視圖＋牆面圖，光已經烤在裡面，只乘時段色；edge 0＝漂在空中的島（沒有大地接邊）
+// 遠處的城市：俯視圖＋牆面圖，光已經烤在裡面，只乘時段色；edge＝地圖寬、高；0＝漂在空中的島（沒有大地接邊）
 const CITY_VS = `${HEAD}
 layout(location=0) in vec3 P; layout(location=1) in vec2 U; uniform mat4 VP; out vec3 p; out vec2 uv; void main() { p = P / 32.; uv = U; gl_Position = VP * vec4(p, 1.); }`;
 const CITY_FS = `${HEAD}
 ${LIT}
-in vec3 p; in vec2 uv; uniform sampler2D tex; uniform float wall, edge; out vec4 o; void main() { vec4 t = texture(tex, uv); if (t.a < .5) discard; if (edge > .5) { float e = min(min(p.x, 343. - p.x), min(p.y, 380. - p.y)); if (wall < .5 ? e + (fb(p.xy / 14.) - .45) * 40. < 26. : e < 6.) discard; } vec3 c = t.rgb * tint * (1. - .3 * ss(.42, .6, fb(p.xy / 70. + vec2(T * .02, 0.)))); o = vec4(far(c, length(p - eye)), 1.); }`;
+in vec3 p; in vec2 uv; uniform sampler2D tex; uniform float wall; uniform vec2 edge; out vec4 o; void main() { vec4 t = texture(tex, uv); if (t.a < .5) discard; if (edge.x > .5) { float e = min(min(p.x, edge.x - p.x), min(p.y, edge.y - p.y)); if (wall < .5 ? e + (fb(p.xy / 14.) - .45) * 40. < 26. : e < 6.) discard; } vec3 c = t.rgb * tint * (1. - .3 * ss(.42, .6, fb(p.xy / 70. + vec2(T * .02, 0.)))); o = vec4(far(c, length(p - eye)), 1.); }`;
 // 水平的大面。kind 0 大地、1 雲、2 塵土
 const PLANE_VS = `${HEAD}
 uniform mat4 VP; uniform vec4 rect; uniform float z; out vec3 p; void main() { p = vec3(rect.xy + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * rect.zw, z); gl_Position = VP * vec4(p, 1.); }`;
 const PLANE_FS = `${HEAD}
 ${LIT}
-in vec3 p; uniform sampler2D tex, decal; uniform int kind; uniform vec4 box; uniform vec3 ship; uniform vec2 drift; uniform float amt, lo, seed, home, push; out vec4 o;
+in vec3 p; uniform sampler2D tex, decal; uniform int kind; uniform vec4 box; uniform vec3 ship; uniform vec2 drift; uniform float amt, lo, seed, push; uniform vec3 home; out vec4 o; // home：城的貼圖邊長、地圖寬、高（格）
 void main() { vec2 X = p.xy; float d = length(p - eye);
   if (kind == 0) { vec2 q = (X - box.xy) / box.z; vec4 l = texture(tex, vec2(q.x, 1. - q.y)); float has = l.a * step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y))), fine = fb(X * .9) - .47; vec3 c = l.rgb / max(l.a, .02) * (1. + (fb(X / 260.) - .45) * .35 + fine * .30 * exp(-d / 500.));
-    if (home > 0.) { float ed = min(min(X.x, 343. - X.x), min(X.y, 380. - X.y)); vec2 u = vec2(X.x / home, 1. - X.y / home); c = mix(c, textureGrad(decal, u, dFdx(X) / home * vec2(1, -1), dFdy(X) / home * vec2(1, -1)).rgb, ss(4., 34., ed + (fb(X / 14.) - .45) * 40.)); }
+    if (home.x > 0.) { float ed = min(min(X.x, home.y - X.x), min(X.y, home.z - X.y)); vec2 u = vec2(X.x / home.x, 1. - X.y / home.x); c = mix(c, textureGrad(decal, u, dFdx(X) / home.x * vec2(1, -1), dFdy(X) / home.x * vec2(1, -1)).rgb, ss(4., 34., ed + (fb(X / 14.) - .45) * 40.)); }
     c *= 1. - .3 * ss(.42, .6, fb(X / 70. + vec2(T * .02, 0.))); vec4 n = texture(noise, (X / 120.) / 8.); vec3 cl = vec3(.90, .92, .94) * clamp(.86 + (n.g - .5) * .55, .7, 1.05); o = vec4(far(mix(cl, c, smoothstep(.25, .75, has + (n.r - .47) * .9)) * tint, d), 1.); return; }
   if (kind == 1) { vec2 Y = (X + drift) / 95. + seed; vec4 a = texture(noise, Y / 8.), b2 = texture(noise, (mat2(.8, .6, -.6, .8) * Y * 2.7 + 3.1) / 8.); float n = a.r * .86 + b2.r * .14, ph = 1. - push * .85 * exp(-pow(length(X - ship.xy) / 34., 2.)) * exp(-pow((ship.z + 10. - p.z) / 34., 2.)), k = ss(lo, lo + .19, n + .02) * .92 * ph * exp(-d / 1600.) * amt * (push > 0. ? exp(-dot(X - ship.xy, X - ship.xy) / 48400.) : 1.), li = clamp(.77 + (a.g - .5) * .775 + (b2.g - .5) * .3, .52, 1.05); k *= ss(0., 26., d);
     vec3 c = (vec3(.98, .977, .969) * li + vec3(.043, .075, .12) * (1. - li)) * tint; o = vec4(far(c, d) * k, k); return; }
@@ -136,8 +136,8 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
   const assets = {
     air: () => want('air', p => all({ geo: mesh(p.air.geo, 'ship'), c: texture(p.air.c), nr: texture(p.air.nr), decal: texture(p.air.d), detail: texture(p.air.detail, true), env: texture(p.sky, false, true) })),
     plates: () => want('plates', p => { const r = packRails(); return all({ geo: mesh(p.plates.geo, 'prop'), tex: texture(p.plates.tex, true), rail: Promise.resolve({ ...buffers(r.data, r.data.byteLength, 'prop'), count: r.count }) }); }),
-    city: map => want(`city:${map}`, async p => { const c = p[map]; if (!c) return { none: true }; const v = await all({ geo: mesh(c.geo, 'city'), top: texture(c.top), wall: texture(c.wall), tower: c.tower && mesh(c.tower.geo, 'prop'), towerTex: c.tower && texture(c.tower.tex, true) }); return { ...v, size: c.size, floating: c.floating === true }; }),
-    land: map => want('land', async p => { const l = p.land.find(q => q.maps[map]); return l ? { tex: await texture(l.tex), box: l.box, maps: l.maps } : { none: true }; }),
+    city: map => want(`city:${map}`, async p => { const c = p[map]; if (!c) return { none: true }; const v = await all({ geo: mesh(c.geo, 'city'), top: texture(c.top), wall: texture(c.wall), tower: c.tower && mesh(c.tower.geo, 'prop'), towerTex: c.tower && texture(c.tower.tex, true) }); return { ...v, size: c.size, map: c.map, floating: c.floating === true }; }),
+    land: map => { for (const n of [...things.keys()]) if (/^(city|land):/.test(n) && !n.endsWith(`:${map}`)) drop(n); return want(`land:${map}`, async p => { const l = p.land.find(q => q.maps[map]); return l ? { tex: await texture(l.tex), box: l.box, at: l.maps[map] } : { none: true }; }); }, // 續飛下一站：上一座城的貼圖先還掉
   };
   // 雜訊表與影子圖：第一次畫才做
   function table() {
@@ -168,9 +168,9 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
     // 船（岸上看用 1.5 倍；甲板用 2.9／2.7／2.7 倍）。plates：甲板的登船板與欄杆
     ship(o) { const a = assets.air(); if (!a) return false; const boat = boatOf(o), SM = castShadow(a, boat, o.sun, o.focus, o.radius, o.plates); solid(); use('ship', SHIP_VS, SHIP_FS, boat, { VP: o.VP, SM, sun: o.sun, sunAz: o.sunAz, seen: o.seen ?? [0, 0, 0, 0], roof: o.roof ?? 1e6 }); bind('nr', a.nr); bind('decal', a.decal); bind('env', a.env); bind('stack', a.detail); hull(a, boat); if (o.plates) props(o.plates, o.VP); return true; },
     // 城外：大地 → 城市 → 登艇塔。gz＜0＝城浮在空中，大地在很下面
-    land(o) { const l = assets.land(o.map), c = assets.city(o.map); if (!l || !c) return false; solid(); const at = l.none ? [0, 0, 0] : l.maps[o.map], e = o.eye, sheet = l.tex ?? noise; gl.depthMask(false); bind('tex', sheet); bind('decal', c.top ?? sheet);
-      use('plane', PLANE_VS, PLANE_FS, { VP: o.VP, kind: 0, rect: [e[0], e[1], 7000, 7000], z: at[2], box: l.none ? [1e6, 1e6, 1, 0] : [l.box[0] + at[0], l.box[1] + at[1], l.box[2], 0], home: c.none || c.floating ? 0 : c.size }); go(4, 1, gl.TRIANGLE_STRIP); gl.depthMask(true); return true; },
-    city(o) { const c = assets.city(o.map); if (!c || c.none) return Boolean(c); solid(); gl.bindVertexArray(c.geo.vao); for (const k of [0, 1]) { bind('tex', k ? c.wall : c.top); use('city', CITY_VS, CITY_FS, { VP: o.VP, wall: k, edge: c.floating ? 0 : 1 }); elements(c.geo, k); }
+    land(o) { const l = assets.land(o.map), c = assets.city(o.map); if (!l || !c) return false; solid(); const at = l.at ?? [0, 0, 0], e = o.eye, sheet = l.tex ?? noise; gl.depthMask(false); bind('tex', sheet); bind('decal', c.top ?? sheet);
+      use('plane', PLANE_VS, PLANE_FS, { VP: o.VP, kind: 0, rect: [e[0], e[1], 7000, 7000], z: at[2], box: l.none ? [1e6, 1e6, 1, 0] : [l.box[0] + at[0], l.box[1] + at[1], l.box[2], 0], home: c.none || c.floating ? [0, 0, 0] : [c.size, ...c.map] }); go(4, 1, gl.TRIANGLE_STRIP); gl.depthMask(true); return true; },
+    city(o) { const c = assets.city(o.map); if (!c || c.none) return Boolean(c); solid(); gl.bindVertexArray(c.geo.vao); for (const k of [0, 1]) { bind('tex', k ? c.wall : c.top); use('city', CITY_VS, CITY_FS, { VP: o.VP, wall: k, edge: c.floating ? [0, 0] : [...c.map] }); elements(c.geo, k); }
       if (c.tower && o.near) { bind('stack', c.towerTex); if (smap) bind('shadow', smap.t); use('prop', PROP_VS, PROP_FS, { VP: o.VP, unit: 32, one: -1, off: [0, 0, 0], clipY: 1e6, SM: FAR_SM }); gl.bindVertexArray(c.tower.vao); elements(c.tower); } return true; },
     clouds(o, list) { clear(); use('plane', PLANE_VS, PLANE_FS, { VP: o.VP, kind: 1, ship: o.ship, push: o.push ?? 0, drift: o.drift ?? [0, 0] }); for (const [z, lo, amt, seed] of list) { set({ rect: [o.eye[0], o.eye[1], o.reach ?? 6000, o.reach ?? 6000], z, lo, amt, seed }); go(4, 1, gl.TRIANGLE_STRIP); } },
     dust(o, amt) { clear(); use('plane', PLANE_VS, PLANE_FS, { VP: o.VP, kind: 2, ship: o.ship, push: 0, drift: [0, 0], seed: 0 }); for (const k of [0, 2, 4]) { set({ rect: [o.ship[0], o.ship[1], 110, 110], z: o.ground + 0.6 + k * k * 0.45, lo: 0.36 + k * 0.02, amt: amt * (0.85 - k * 0.1) }); go(4, 1, gl.TRIANGLE_STRIP); } },

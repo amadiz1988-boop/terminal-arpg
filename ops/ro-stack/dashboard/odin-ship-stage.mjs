@@ -30,7 +30,7 @@ export function installShip(P, { fetch, now = null } = {}) {
   // 這一刻：人在哪一種地方、船在哪
   function scene() {
     const map = on ? clean(P.map()) : '', deck = isDeck(map); if (map !== held) { if (held !== null) drop(); held = map; spots = null; } if (!map || (!deck && !BERTH.air[map])) return null;
-    const ms = clock(), f = flightAt('air', ms, GAME_EPOCH), l = flightLeg(f, ms); return deck || l.map === map ? { map, deck, ms, f, l } : { map, deck, ms, f, l: null };
+    const ms = clock(), f = flightAt('air', ms, GAME_EPOCH), l = flightLeg(f, ms); last.over = l.map; return deck || l.map === map ? { map, deck, ms, f, l } : { map, deck, ms, f, l: null };
   }
   const base = (VP, eye, sun, o = {}) => { const env = gfx.shadowLight.env, look = P.skyLook(), L = lightOf(env.tod), dim = env.weather.sunDim ?? 1; return { VP, eye, sun, sunC: L.sunC.map(c => c * dim), skyC: L.skyC, lowC: L.lowC, tint: L.tint, expo: L.expo, night: L.night, rim: look.horizon ?? [0.74, 0.87, 0.98], haze: 1500, T: clock() / 1000 % 3600, wind: [0.8, 0.45], ...o }; };
   const sunNow = () => { const S = gfx.shadowLight.sun, n = Math.hypot(...S) || 1, v = [S[0] / n, S[2] / n, Math.max(0.12, -S[1] / n)], m = Math.hypot(...v); return v.map(c => c / m); };
@@ -101,7 +101,7 @@ export function installShip(P, { fetch, now = null } = {}) {
     // 手指點到空服員了嗎（畫面座標）
     tap(x, y) { const a = on && isDeck(clean(P.map())) ? crew.at() : null; if (!a) return false; const V = worldView(Camera.modelView), P0 = Camera.projection, q = [...a, Altitude.getCellHeight(...a) + 1.4, 1], [u, v, w] = V.map(r => r.reduce((n, c, i) => n + c * q[i], 0)), b = Renderer.canvas.getBoundingClientRect(); return w < 0 && Math.hypot(b.left + b.width * (0.5 - P0[0] * u / w / 2) - x, b.top + b.height * (0.5 + P0[5] * v / w / 2) - y) < Math.max(26, b.height * P0[5] * 1.6 / -w / 2); },
     me, crew, spots: () => (isDeck(clean(P.map())) && Session.Entity ? spots ??= deckSpots(walkable) : null), // 空服員（odin-ship-crew.mjs）；甲板上能站的格子與欄杆邊
-    diagnostics: () => ({ on, faults, map: held, ready: ['air', 'plates', 'land', `city:${held}`].filter(n => draw?.ready(n)), ...last }),
+    diagnostics: () => ({ on, faults, map: held, ready: ['air', 'plates', `land:${last.over}`, `city:${last.over}`].filter(n => draw?.ready(n)), ...last }),
   };
 }
 // 就地改這一格的鏡頭矩陣：turn＝大招震動的 { x, y }（× 畫面寬），wide＝畫面寬在一格遠處有幾格
