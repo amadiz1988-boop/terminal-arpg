@@ -5,7 +5,8 @@
 // 每格固定要做的只有查；三件重的（混間接光、畫影子圖、算進地面）太陽走了、鏡頭走遠才做，而且輪流，一格最多一件。著色器在 odin-gfx-world-glsl.mjs。
 import { BAKE_LIGHT, covers, LOOK_PACK, NONE, QUAD_VS, WORLD_PACK, worldOf, worldUrl } from './odin-gfx-glsl.mjs';
 import { createStone, LOOK, lookGround, lookLight, lookModels, lookRead } from './odin-gfx-look.mjs';
-import { COMPOSE_FS, HALO_FS, HALO_VS, MERGE_FS, RESOLVE_FS, RESOLVE_VS, worldAnimated, worldGround, worldModels, worldRead } from './odin-gfx-world-glsl.mjs';
+import { COMPOSE_FS, HALO_FS, HALO_VS, MERGE_FS, RESOLVE_FS, RESOLVE_VS, wetModels, worldAnimated, worldGround, worldModels, worldRead } from './odin-gfx-world-glsl.mjs';
+import { SEAS } from './odin-water-pack.mjs';
 
 export const WORLD = Object.freeze({ warm: 0.6, gray: 0.22, wall: 1.4, vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, tile: 256, cpu: 256, stepTau: 0.00075, units: Object.freeze({ near: 29, verts: 30, depth: 31 }), // units：只有這裡用的貼圖格，綁一次就一直在（0～28 都有人用：odin-map-stacks.mjs、odin-actor-shadow.mjs；手機最多 32 格）。間接光放第 3 格（原本的烘焙圖）、大面的光影圖放第 8 格（原本的頂點分類表，開著時已併進 verts），主檔每格綁
   shadow: Object.freeze({ size: 1536, blur: 1.1, lift: 0.16, step: 0.15, drift: 0.12, max: 90, near: 18 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）、平視時近層的半徑
@@ -198,7 +199,7 @@ const OFF = Object.freeze({ on: false, kind: '', look: NONE, now: null, atlas: n
 export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () => 1, gl, WebGL, glState, programs, put, uni, hero, Altitude, GraphicsSettings, EffectManager, Ground, Models, AnimatedModels, fetchBlob, frame }) {
   if (!on) return OFF;
   const world = createWorld({ gl, WebGL, glState, fetchBlob, floorMesh: () => Ground.g8lMesh ?? null }), render = Ground.render, drawAnim = AnimatedModels?.render, addAnim = AnimatedModels?.add, halo = EffectManager.render, bent = { ...ARC, ...LOOK.arc }, stone = look.stone ? createStone({ gl, WebGL, glState, vs: QUAD_VS }) : null;
-  let here = NONE, even = 0, kind = on === true ? 'world' : '', rough = 1, now = null, sun = null, winSeen = null, animTick = 0, crc = 0, modelsIn = () => {}, error = null, mine = false, stamp = 0, rect = null, dark = 0, mat = null, air = null, legacy = null; // rect：這張圖的範圍；dark：夜的程度；mat、air、legacy：這一格原廠給的法線矩陣、霧、光（畫影子圖照傳）； crc：這張圖模型頂點的指紋；stamp：光、範圍、矩陣換過第幾次，每支程式收過就不再送
+  let here = NONE, even = 0, kind = on === true ? 'world' : '', rough = 1, soaked = 0, now = null, sun = null, winSeen = null, animTick = 0, crc = 0, modelsIn = () => {}, error = null, mine = false, stamp = 0, rect = null, dark = 0, mat = null, air = null, legacy = null; // rect：這張圖的範圍；dark：夜的程度；mat、air、legacy：這一格原廠給的法線矩陣、霧、光（畫影子圖照傳）； crc：這張圖模型頂點的指紋；stamp：光、範圍、矩陣換過第幾次，每支程式收過就不再送
   const tone = [1, 1, 1], seen = new Map(), bare = new WeakSet(), AWAY = new Float32Array(12).fill(-9), U = WORLD.units, S = WORLD.shadow, floorY = () => { const h = hero()?.position; return h ? -Altitude.getCellHeight(h[0], h[1]) : 0; };
   if (drawAnim) { AnimatedModels.render = function (...a) { animTick = a[6]; return drawAnim.apply(this, a); }; AnimatedModels.add = function (g, data) { if (!kind) return addAnim.call(this, g, data); if (leafy(data)) data.alpha += 2; return addAnim.call(this, g, soften(data)); }; } // 會動的模型：載入時先把法線平滑；animTick：原廠給它的時刻
   EffectManager.render = function (...a) { if (a[5] && now) world.halos(a[1], a[2], here.lamp ? dark * LOOK.lamp.halo : dark); return halo.apply(this, a); }; // 房屋之後、角色之前（MapRenderer.js:390）
@@ -221,10 +222,10 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
   const cast = (v, p) => { const was = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { render.call(Ground, gl, v, p, mat, air, legacy); Models.render(gl, v, p, mat, air, legacy); drawAnim?.call(AnimatedModels, gl, v, p, mat, air, legacy, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } };
   return {
     on: true, get now() { return now; }, get kind() { return kind; }, get look() { return here; },
-    enter(name) { const packed = covers(on, name); here = look.on && packed && covers(LOOK_PACK.maps, name) ? look : NONE; even = LOOK.even.maps[name] ?? 0; kind = !packed ? '' : here.on ? 'town' : 'world'; if (!here.stone) stone?.leave(); stamp++; }, get atlas() { return world.pack?.atlas ?? null; }, bind: () => world.bind(), ground: toGround, models: toModels,
+    enter(name) { const packed = covers(on, name); soaked = SEAS[name]?.curb ? SEAS[name].level : 0; here = look.on && packed && covers(LOOK_PACK.maps, name) ? look : NONE; even = LOOK.even.maps[name] ?? 0; kind = !packed ? '' : here.on ? 'town' : 'world'; if (!here.stone) stone?.leave(); stamp++; }, get atlas() { return world.pack?.atlas ?? null; }, bind: () => world.bind(), ground: toGround, models: toModels,
     anim() { if (programs.anim && seen.get(programs.anim) !== stamp) { gl.useProgram(programs.anim); toModels(programs.anim); } },
     // 編著色器：地面、房屋、會動的模型換成光影包那一版；影子、人物影子只換讀烘焙圖的那一行。編好先把取樣單元指定好（編好的那一格就會畫，不同種類的貼圖不能同在第 0 格）
-    shaders(what, v, f) { if (what && !kind) { mine = false; return [v, f]; } const w = { ground: worldGround, models: worldModels, anim: worldAnimated }[what]?.({ vs: v, fs: f }), t = w?.fs ?? worldRead(f); mine = t !== f; return [w?.vs ?? v, !what ? (look.on ? lookRead(t) : t) : what === 'ground' && w ? lookGround(t, here) ?? t : what === 'models' && here.depth ? lookModels(t) ?? t : t]; },
+    shaders(what, v, f) { if (what && !kind) { mine = false; return [v, f]; } const w = { ground: worldGround, models: worldModels, anim: worldAnimated }[what]?.({ vs: v, fs: f }), t = w?.fs ?? worldRead(f); mine = t !== f; return [w?.vs ?? v, !what ? (look.on ? lookRead(t) : t) : what === 'ground' && w ? lookGround(t, here) ?? t : what === 'models' && here.depth ? lookModels(t) ?? t : what === 'models' && soaked ? wetModels(t, soaked) ?? t : t]; },
     compiled(p, what) { if (!mine) { if (what) bare.add(p); return; } const was = glState.program; gl.useProgram(p); toModels(p); gl.useProgram(was); },
     // 載入：模型和四個檔都到了才用；失敗回 null，呼叫端往下載原本那張
     // scene：只有光影包的地圖，植物／燈的清單放在 world.scene（關著的時候舊畫法才會和沒有這一欄一樣）

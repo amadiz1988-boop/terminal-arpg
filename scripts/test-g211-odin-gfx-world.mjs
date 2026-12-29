@@ -14,7 +14,7 @@ import { BAKE_INDEX, BAKE_LIGHT, injectAnimated, injectGround, injectModels, inj
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { boundary, GAME_DAY, gameSun, sunVector, WEATHER, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { ARC, PLANES, PUNCH, WORLD, shadowOf, createWorld, leafy, overcast, punch, TONE, trueTone, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
-import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { wetModels, worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
 import { sharedVertices, transferOwned } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
@@ -40,6 +40,7 @@ void test('著色器：原文與打包替換後的原文都接得上；地面不
     for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('? g211GradeW(fragColor.rgb) : g211Grade(fragColor.rgb)') && s.fs.indexOf('vec3 g211GradeW') > s.fs.indexOf('uniform float uG211Gray;'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.equal(s.fs.split('uniform float uG211World;').length, 2, `${name}：開關只宣告一次`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
     assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(endsFirst(ground.fs), '雲影：有光影包的，在第一次讀它之前就算完結束；沒有的照樣往下讀');
     const late = ground.fs.replace(/\n( *if \(uG211World > 0\.5\) \{ vec2 k[^\n]*)\n( *float cl = g211Cloud[^\n]*)/, '\n$2\n$1'), always = ground.fs.replace('  if (uG211World > 0.5) { vec2 k', '  { vec2 k'); assert.ok(late !== ground.fs && always !== ground.fs && !endsFirst(late) && !endsFirst(always), '故意改壞：結束點搬到讀雲影之後、不管有沒有光影包都結束，這一句都看得出來');
+    const wet = wetModels(models.fs, 8); assert.ok(wet?.includes('-8.00 - vWorldPos.y') && wet.indexOf('slime') < wet.indexOf('vec3 g211Base = textureSample.rgb;') && !models.fs.includes('slime'), '泡在海裡的模型有水痕（在打光之前）；別張圖沒有這一段');
     assert.ok(/if \(vG211A\.x >= 0\.0\) \{ vec3 q = textureLod\(uG211Atlas/.test(models.fs), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
   }
   assert.notEqual(worldRead(SHADOW_FS), SHADOW_FS, '影子讀烘焙圖的那一行換了'); assert.ok(worldRead('void main() {}') === 'void main() {}', '沒有那一行就原樣');

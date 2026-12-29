@@ -131,3 +131,11 @@ export const RESOLVE_FS = [HEAD, 'in vec3 vP; in float vN; out vec4 o; uniform s
 export const HALO_VS = ['#version 300 es', 'in vec4 aLamp; in vec3 aColor; uniform mat4 uView, uProj; uniform vec2 uK; out vec3 vC;',
   'void main() { gl_Position = uProj * uView * vec4(aLamp.xyz, 1.0); gl_PointSize = clamp(aLamp.w * uProj[1][1] * uK.x / max(gl_Position.w, 0.5), 0.0, 500.0); gl_Position.z -= 0.0015 * gl_Position.w; vC = aColor * uK.y * smoothstep(1.0, 4.0, gl_Position.w); }'].join(NL);
 export const HALO_FS = [HEAD, 'in vec3 vC; out vec4 o;', 'void main() { float r = length(gl_PointCoord * 2.0 - 1.0); if (r >= 1.0) discard; float k = 1.0 - r; o = vec4(vC * (0.34 * k * k * k + 0.5 * exp(-r * r * 70.0)) + vec3(1.0, 0.9, 0.7) * 0.45 * exp(-r * r * 220.0) * vC.r, 0.0); }'].join(NL);
+// 模型（橋柱、斷柱、石頭）泡在海裡的那一圈：水線上一截是濕的、邊緣參差，貼水一條暗綠，再一條斷斷續續的細沫（深淺照碼頭的牆，odin-sea-glsl.mjs shoreCode）。
+// 沒有這一段，柱子像一塊積木擺在水面上（使用者那邊 12/30 看出來的）。水位寫死在著色器裡：只有要的那幾張圖編進去，別張圖一個指令都不多
+const WET_AT = 'vec3 g211Base = textureSample.rgb;';
+export const WET = level => [`{ float h = ${(-level).toFixed(2)} - vWorldPos.y; if (h < 1.7) {`,
+  '  float l = vWorldPos.x + vWorldPos.z, n = 0.5 + 0.28 * sin(l * 2.3 + 2.0 * sin(l * 0.7)) + 0.22 * sin(l * 6.1 + 1.7 * sin(l * 1.9 + h * 2.0)), f = 0.5 + 0.3 * sin(l * 3.7 + 2.0 * sin(l * 1.1)) + 0.2 * sin(l * 9.1 + 2.0 * sin(l * 2.7));',
+  '  float damp = clamp((0.45 + 0.95 * n - h) * 2.2, 0.0, 1.0), slime = 1.0 - clamp((h + n * 0.45) * 2.2 - 0.5, 0.0, 1.0), foam = clamp((0.10 + 0.30 * f * f - h) * 3.5, 0.0, 1.0) * f * 0.75;',
+  '  textureSample.rgb = mix(textureSample.rgb * mix(vec3(1.0), 0.52 * mix(vec3(1.0), vec3(0.62, 0.82, 0.64), slime), damp), vec3(0.80, 0.86, 0.88), foam); } }'].join(NL);
+export const wetModels = (fs, level) => replaceOnce(fs, WET_AT, `${WET(level)}${NL}\t${WET_AT}`);
