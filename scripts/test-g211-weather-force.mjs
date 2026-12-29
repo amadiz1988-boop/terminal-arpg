@@ -51,7 +51,7 @@ export function accepted(m) {
     if (f.path) { assert.ok(f.act !== 'gust' && f.path.length >= 1 && f.path.length <= 120); f.path.forEach(([t, x, y, r], i) => { assert.ok(!i || t > f.path[i - 1][0]); assert.ok([x, y].every(v => v >= -200 && v <= 1000) && r >= 0 && r <= (carry ? 4 : 40)); }); }
     else if (f.box) assert.ok(!carry && f.box.length === 4 && f.box.every(Number.isInteger) && f.box[0] <= f.box[2] && f.box[1] <= f.box[3]); else int(f.r, 1, carry ? 4 : 40, 'r');
     if (!carry && !['in', 'out'].includes(f.dir)) int(f.dir, 0, 7, 'dir');
-    if (f.act === 'gust') { int(f.cells, 1, 5, 'cells'); assert.ok(f.at >= m.from && f.at < m.until, 'at'); if ('speed' in f) int(f.speed, 1, 200, 'speed'); } else if (!carry) int(f.every, 600, 5000, 'every');
+    if (f.act === 'gust') { int(f.cells, 1, 5, 'cells'); assert.ok(f.at >= m.from && f.at < m.until, 'at'); if ('speed' in f) int(f.speed, 1, 200, 'speed'); } else if (!carry) for (const [key, low, high] of [['walk', 300, 1000], ['fight', 100, 200]]) if (key in f || key === 'walk') { assert.equal(f[key]?.length, 2, key); f[key].forEach(v => int(v, low, high, key)); }
     if ('rest' in f) int(f.rest, 1000, 120000, 'rest'); for (const way of f.safe ?? []) assert.ok(['sit', 'lee', 'crowd'].includes(way));
   }
 }
