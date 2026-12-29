@@ -200,7 +200,7 @@ const BROKEN = [
   ['室內也轉（R144 上線後的樣子）', 'odin-rbl-stage.mjs', 'indoorMap(map) ? null', 'DB.isIndoor(Camera.currentMap) ? null', 'indoor'],
   ['預設關', SRC, 'DEFAULT_ON = true', 'DEFAULT_ON = false', 'walk'],
   ['減少動態效果也預設開', SRC, "view.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true", 'true', 'still'],
-  ['設定關了不理', SRC, 'if (here !== null) return here;', '', 'off'],
+  ['設定關了不理', 'odin-explore.mjs', 'view.addEventListener(STICK_FOLLOW, followChanged);', '', 'off'],
   ['視窗裡也轉', 'odin-explore.mjs', '&& screen() ? follow.yaw()', '? follow.yaw()', 'windowed'],
   ['掛機不放手', 'odin-explore.mjs', "    unlead();\n    zone.classList.remove('is-float');", "    zone.classList.remove('is-float');", 'afk'],
   ['鍵盤沒接', 'odin-explore.mjs', 'if (!keys.size) { unlead(); return undefined; }', 'return undefined;', 'keys'],
