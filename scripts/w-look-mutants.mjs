@@ -10,7 +10,7 @@ const spec = process.env.W_LOOK_MUTANT ? JSON.parse(process.env.W_LOOK_MUTANT) :
 const mutants = [
   ['tuple length', 'dashboard/state-delta.js', 'value.length !== 12', 'value.length !== 11'],
   ['tuple integers', 'dashboard/state-delta.js', '!Array.from(value).every(Number.isInteger)', 'false'],
-  ['tuple field order', 'dashboard/state-delta.js', "'job','hair','weapon','shield'", "'job','weapon','hair','shield'"],
+  ['tuple field order', 'dashboard/state-delta.js', "'job', 'hair', 'weapon', 'shield'", "'job', 'weapon', 'hair', 'shield'"],
   ['client projection', 'dashboard/state-delta.js', 'if (look) character.look = look;', 'if (false) character.look = look;'],
   ['server retains invalid', 'dashboard-push-read-model.mjs', 'if (look) entry.look = look;', 'entry.look = look;'],
   ['server projection', 'dashboard-push-read-model.mjs', 'if (look) result.look = look;', 'if (false) result.look = look;'],
@@ -23,7 +23,7 @@ const mutants = [
   ['hair zero rig', 'dashboard/paperdoll-fit.js', 'look?.hair === 0', 'false'],
   ['hair zero passed to rig', 'dashboard/player-showcase.js', 'look: c.look, sources:', 'sources:'],
   ['hair zero renderer', 'dashboard/player-showcase.js', ') || c.look?.hair === 0;', ');'],
-  ['cancel pending rig on cache hit', 'dashboard/app.js', 'const generation = ++characterShowcase.preloadGeneration;', 'const generation = characterShowcase.preloadGeneration;'],
+  ['cancel pending rig on cache hit', 'dashboard/player-showcase.js', 'const generation = ++characterShowcase.preloadGeneration;', 'const generation = characterShowcase.preloadGeneration;'],
   ['hidden full stage', 'dashboard/player-showcase.js', "stage.style.visibility = c.look?.job === 32767 ? 'hidden' : '';", "stage.style.visibility = '';"],
 ];
 if (spec) {

@@ -291,7 +291,7 @@ function entryTimeoutContext() {
     loadGameplayModules: async () => {}, loadOfficialDamageAssets() {}, applyChatReadiness() {}, selectChatChannel() {}, selectChatSendChannel() {}, currentChatChannel: 'a', currentChatSendChannel: 'a', gameEntryBootstrap: {},
     applyGameEntryLeanState: (x) => x, normalizeGameEntryState: (x) => x, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, sessionStorage: { removeItem() {}, setItem() {} }, releaseReauthPendingKey: 'k',
     refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
-    loadDeferredScript: async () => {}, // app.js enterGameUnguarded awaits the asset resolver script; not this test's subject
+    loadDeferredScript: async () => {}, loadRoAssetResolver: async () => {}, // app.js enterGameUnguarded awaits the asset resolver script; not this test's subject
     accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
   runClassic(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);

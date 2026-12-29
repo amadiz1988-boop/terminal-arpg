@@ -81,7 +81,7 @@ function page(broker) {
   const node = key => {
     if (!nodes.has(key)) {
       const classes = new Set(key === '#worldMapOverlay' ? ['hidden'] : []);
-      nodes.set(key, { key, textContent: key === '#worldLamp' ? '連線確認中' : '', className: '', dataset: {}, style: {},
+      nodes.set(key, { key, textContent: key === '#worldLamp' ? '連線確認中' : '', className: '', dataset: {}, style: { setProperty() {} },
         classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
           toggle: (c, on) => (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c) },
         setAttribute() {}, removeAttribute() {}, replaceChildren() {}, append() {}, focus() {} });
@@ -121,7 +121,7 @@ function page(broker) {
     console, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask, setInterval: () => 0, clearInterval() {},
     crypto: { randomUUID: (() => { let n = 0; return () => `page-token-${++n}`; })() },
     Event: class {}, CustomEvent: class {}, EventSource: Source, fetch, Headers, AbortController, performance, STATE_LATENCY_TRACE: false,
-    GhostIslandItemOptimistic: undefined, stateWriter: undefined, CommandTracking: undefined,
+    GhostIslandItemOptimistic: undefined, stateWriter: undefined, CommandTracking: undefined, roOpeningPreload: undefined, ChatRoom: undefined,
     location: { assign() {}, href: 'http://fixture/' },
     window: { addEventListener() {}, dispatchEvent() {}, ServiceEntryContext: undefined },
     document: { hidden: false, visibilityState: 'visible', addEventListener() {}, activeElement: null, body: { children: [] },
@@ -160,6 +160,8 @@ function page(broker) {
     ${fn(app, 'currentWebInterest')}
     ${slice(app, 'const characterBaseStatKeys = ', 'function characterCommandMeta(')}
     ${slice(app, 'function stateStreamHealthy()', 'function setCharacterHeader(')}
+    ${slice(app, 'const inventoryBaseSlots = ', 'function renderGearBag(')}
+    function renderInventory() { renderBagCount(); } // of the drawn bag only the count is read here
     ${['refreshOnce', 'applyStateBody', 'applyPushed', 'refresh', 'applyGameEntryLeanState', 'normalizeGameEntryState',
       'hydrateGameEntryBackground', 'setInventoryLoading', 'setInventory', 'setServices'].map(name => fn(app, name)).join('\n')}
     this.inspect = () => ({ lastState, inventoryLoading, inventoryItems });
@@ -263,14 +265,13 @@ test('an item first seen on the push and five inventory tab clicks keep the cate
   const before = stateReads(browser);
   for (let i = 1; i <= 5; i++) {
     await browser.tab('hunt');
-    await browser.tab('inventory'); // reopens the stream for INVENTORY_PAGE; the relay mirror answers with a full
+    await browser.tab('inventory');
     await flush(); await flush();
     assert.equal(browser.context.inspect().inventoryLoading, false, `tab click ${i} loaded`);
     assert.deepEqual(browser.counts(), { ...expected(all), total: `背包 ${all.length}／100` }, `tab click ${i}`);
   }
   assert.equal(stateReads(browser), before, 'tab clicks read no /api/state');
-  // Each switch to the inventory tab reopens the stream (interest in the URL; P-INTEREST scope, listed in STATUS).
-  assert.equal(browser.sources.filter(source => source.url.includes('interest=INVENTORY_PAGE')).length, 5);
+  assert.equal(browser.sources.length, 1, 'a tab switch does not reopen the stream (connection rule 1)');
   assert.equal(reads(), 0, 'the broker served the bag from the relay mirror');
   close();
 });
@@ -340,7 +341,7 @@ test('a 200-slot bag draws every category on the screen at entry and after five 
   const big = Array.from({ length: 200 }, (_, i) => ({ slot: { i, id: i % 4 === 3 ? others[i % others.length] : equipment[(i * 7) % equipment.length], n: 1 + (i % 5) } }));
   const expectedRows = serverContext.serverAgentInventoryItems({ inventory: big.map(row => ({ inventoryIndex: row.slot.i, itemId: row.slot.id,
     amount: row.slot.n, equipMask: 0, identified: true, refine: 0, cardIds: [], inventoryGeneration: GEN })) }, 0);
-  const want = { ...expected(expectedRows), total: `背包 ${big.length}／100` };
+  const want = { ...expected(expectedRows), total: '背包 100／100' }; // every row is drawn; the count stops at the bag's size
   const { browser, finish, close } = await enterGame({ bag: big });
   await finish();
   assert.deepEqual(browser.counts(), want);
