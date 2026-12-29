@@ -2,12 +2,12 @@
 // 原廠對照：roBrowserLegacy 的水是一張 32 格循環的貼圖鋪滿、半透明疊上去（Renderer/Map/Water.fs），水底照樣畫出來；沒有倒影、沒有靠岸變化。
 // 座標：x 東、y 上（格）、z 北；地面與模型的頂點座標 y 往下為正（原廠）。長浪的式子和 odin-sea-swell.mjs 一字不差（改一邊要改兩邊）。
 // 手機成本（PERF-RULES）：能事先算的都在圖裡（浪形、泡沫、水圈、岸邊），平滑變化的量在頂點算；看不到底、離牆遠的海面不查岸邊表；只有真的有白沫的地方才讀泡沫圖。條件裡面讀圖一律自己給縮圖級數（vM.z），不靠相鄰像素相減（蘋果晶片在分支裡相減會出雜點，textureGrad 又慢）。
-import { HERO_GLSL } from './odin-sea-crash.mjs';
+import { HERO, HERO_GLSL } from './odin-sea-crash.mjs';
 import { SHAPE, WRAP } from './odin-sea-swell.mjs';
 export const NL = JSON.parse('"\\n"');
 export const SEGS = 28, RINGS = 100, TROD = 8; // 跟著鏡頭的扇形網格：左右幾格、前後幾圈
 // 全部參數排在同一個陣列，一次送完（uniform4fv）。名字＝著色器裡的 #define，順序＝格子
-const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2', 'uLap', 'uNet', 'uGlow', 'uTrod', ...Array(TROD - 1).fill('')];
+const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2', 'uLap', 'uNet', 'uGlow', 'uAft', 'uTrod', ...Array(TROD - 1).fill('')];
 export const AT = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i * 4]).filter(([n]) => n))), COUNT = NAMES.length;
 const f3 = v => v.toFixed(3), turns = n => (n / WRAP).toFixed(9), SAMPLERS = ['uWave', 'uHigh', 'uChop', 'uSkyR', 'uLut', 'uShore', 'uFoam', 'uGust', 'uMir', 'uTone', 'uDrop', 'uSplash', 'uOpen', 'uMarble'];
 export const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2DArray;', `uniform vec4 U[${COUNT}];`,
@@ -151,6 +151,8 @@ const FRAGMENT = [
   '  vec2 m1 = vec2(0.16, 0.148), m2 = vec2(0.2); if (uOpenK.w > 0.0) { vec2 wq = vec2(dot(xf, uGale.xy), dot(xf, vec2(-uGale.y, uGale.x))) + gn.yx * vec2(2.0, 1.5) - vec2(uLevel.w * 0.32, 0.0); m1 = mix(m1, textureLod(uMarble, wq * vec2(0.0208333, 0.0416667), vM.z - 2.6).ra, uOpenK.w); if (D < 70.0) m2 = mix(textureLod(uMarble, wq * vec2(0.0555556, 0.1111111) + 0.37, vM.z - 1.2).ra, m2, max(smoothstep(45.0, 70.0, D), 1.0 - uOpenK.w)); }',
   // lip：小浪朝風那一面很陡就翻白，一道一道細白邊
   '  float lip = clamp(0.86 * gn.z - 3.9 * dot(s, uGale.xy) - 0.9, 0.0, 1.0), silk = uGale.z * ((0.42 + 1.1 * gn.z + 0.55 * old) * (m1.r + m2.r * 0.40) + (m1.g * 0.6 + m2.g * 0.4) * (0.15 + 0.9 * old)); cov = uGale.w * (fresh * 1.30 + lip * (0.30 + 0.75 * m1.g + 0.5 * m2.r) + 0.45 * old * m1.g);',
+  // 大浪撞完，牆前那一片是白的：從牆邊往外散開，越散越薄、從低的地方先破洞。uAft：撞在哪、還剩多白、散到離牆幾格（odin-sea.mjs AFTER）
+  `  if (uAft.z > 0.01 && near < 7.9) { vec2 v = xz - uAft.xy; float e = near + (gn.x + 0.6 * gn.y) * 4.5; cov = max(cov, 1.25 * uAft.z * exp(-dot(v, v) * ${(1 / HERO.wide ** 2).toFixed(6)}) * (1.0 - smoothstep(0.35 * uAft.w, uAft.w, e)) * (1.0 - smoothstep(6.6, 7.9, near))); }`,
   '#endif',
   '#if SURF',
   // 沙灘的拍岸浪：soft 這裡多像沙灘、col 水有多厚。越大的浪越早破；浪頭過了以後留一片碎沫，慢慢散
