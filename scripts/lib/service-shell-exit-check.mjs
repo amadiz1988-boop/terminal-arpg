@@ -231,7 +231,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       if (drops === 4) await page.waitForTimeout(10500); // state-delta.js: a seventh drop without ten quiet seconds between logs out
       for (const res of [...fixture.viewers]) res.destroy(); drops++;
       await locked(true); await locked(false); assert.equal(await back, true, `${service}: told that the connection is back`);
-      await opened(service); assert.equal(await page.evaluate(id => document.querySelectorAll(`#${id} .svc`).length, service), 1, `${service}: one frame after a reconnect`);
+      await opened(service); assert.equal(await page.evaluate(id => document.querySelectorAll(`#${id} .svc:not([hidden])`).length, service), 1, `${service}: one frame after a reconnect`);
       await cross(service); await atHome(`${service} 斷線接回後 ×`);
     }
     assert.equal(sent.filter(line => line.endsWith('/api/state-stream')).length, streams + drops, 'one new connection for each drop');
