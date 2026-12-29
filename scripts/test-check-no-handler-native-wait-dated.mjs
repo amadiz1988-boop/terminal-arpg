@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const script = fileURLToPath(new URL('./check-no-handler-native-wait.mjs', import.meta.url));
 const guard = await import('./check-no-handler-native-wait.mjs');
 const { fixture } = await import('./test-check-no-handler-native-wait.mjs?fixtures-only');
-const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-allowlist.json', import.meta.url), 'utf8'));
+const realAllowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-allowlist.json', import.meta.url), 'utf8'));
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const analyze = files => guard.analyze(files, { root });
 const checkWith = (analysis, list, options = {}) => guard.check(analysis, list, options);
@@ -25,39 +25,33 @@ const HELPER = 'ops/ro-stack/fixture-helper.mjs';
 const RESCUE_HELPER = (body) => ({ [HELPER]: `export async function handleRescue(deps) { ${body} }\n` });
 const unexpectedSites = files => checkWith(analyze(files), { entries: [] }).unexpected.map(site => site.site);
 
-// The only rows that may exist besides the original ones are dated exceptions the control owner approved (DECISIONS.md), each pinned by
-// site + batch + I number + deadline: I-59 (2026-10-19, queueManualRainbowIntentPrepared awaitLiveRevision, until 2027-01-31 after the 11/28 control extension).
-const APPROVED_EXCEPTIONS = Object.freeze([
-  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'W-HUNT-a', 'I-59', '2027-01-31'])),
-]);
+// The dated exceptions the control owner approved (DECISIONS.md), pinned by site + batch + I number + deadline. None is left: I-59 (the
+// manual-travel wait for the next live revision) was removed together with its wait on 2026-12-17 (PK-W4 PR-1).
+const APPROVED_EXCEPTIONS = Object.freeze([]);
 test('dated exceptions are exactly the approved ones (site, batch, I number, deadline); nothing else is added', () => {
-  const rows = allowlist().entries.filter(entry => entry.exceptionId !== undefined);
+  const rows = realAllowlist().entries.filter(entry => entry.exceptionId !== undefined);
   assert.deepEqual(rows.map(row => sha256(JSON.stringify([row.site, row.removeIn, row.exceptionId, row.deadline]))).sort(), [...APPROVED_EXCEPTIONS].sort());
-  assert.deepEqual(allowlist().entries.filter(entry => entry.removeIn === 'W-HUNT-a').map(row => row.exceptionId), ['I-59'], 'W-HUNT-a holds only the dated exception')
+  assert.deepEqual(realAllowlist().entries.filter(entry => entry.removeIn === 'W-HUNT-a'), [], 'W-HUNT-a holds only dated exceptions, and none is approved now');
   assert.ok(!guard.REMOVAL_BATCHES.includes('P-ASYNC-Q'), 'P-ASYNC-Q is not a batch any more')
   assert.ok(guard.REMOVAL_BATCHES.includes('W-HUNT-a'));
   assert.ok(!guard.REMOVAL_BATCHES.includes('W-NEXTDEST'), 'W-NEXTDEST (#293) was closed: the batch is gone, nothing may point at it');
-  assert.ok(allowlist().entries.every(row => row.removeIn !== 'W-NEXTDEST'));
+  assert.ok(realAllowlist().entries.every(row => row.removeIn !== 'W-NEXTDEST'));
 });
 
-// ---- sync main (2026-10-20, DECISIONS 2026-10-19 「P-ASYNC-1 守門在 W2 抓到的 2 列」): the time-limited exception I-59 ----
-// W2 fix26 waits for the next live revision inside the manual-travel handler (queueManualRainbowIntentPrepared). That is a real
-// handler wait, approved as a dated exception: it belongs to W-HUNT-a (DECISIONS 補給中下一站 PLAN §8 point 2), carries its I number and deadline, and the guard turns red
-// by itself once the deadline has passed.
-const I59_SITE = `${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`;
-const i59Rows = list => list.entries.filter(row => row.site === I59_SITE && row.exceptionId === 'I-59');
-test('I-59: the manual-travel live-revision wait is one approved exception row (W-HUNT-a, deadline 2027-01-31)', () => {
-  assert.ok(guard);
-  const rows = i59Rows(allowlist());
-  assert.equal(rows.length, 1, 'exactly one I-59 row');
-  assert.equal(rows[0].removeIn, 'W-HUNT-a');
-  assert.doesNotMatch(rows[0].why, /P-ASYNC-Q/);
-  assert.match(rows[0].why, /W-HUNT-a/);
-  assert.equal(rows[0].deadline, '2027-01-31');
-  assert.equal(rows[0].deadline, '2027-01-31', 'TT §3: reason deadline equals its owner completion day; D62 / 11/05 D8 extended W-HUNT and I-59 to 2026-11-17, 11/28 control lean to 2027-01-31');
-  assert.match(rows[0].why, /MASTER-PLAN §5\.2.*2026-11-17/);
-  assert.match(rows[0].at, /^\(charId,current\.revision\)/);
-  assert.match(rows[0].why, /I-59/);
+// ---- the time limit itself: the guard turns red by itself once a dated exception's deadline has passed ----
+// No real row is dated any more, so the rule is shown on the real tree with one real row (the manual-travel wait after a confirmed stop)
+// dated in memory; the file on disk is never changed.
+const DATED_SITE = `${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`;
+const DATED = Object.freeze({ removeIn: 'W-HUNT-a', exceptionId: 'I-59', deadline: '2027-01-31', extendedBy: '11/28 中控 lean' });
+const allowlist = () => {
+  const list = realAllowlist(), rows = list.entries.filter(row => row.site === DATED_SITE);
+  assert.equal(rows.length, 1, 'exactly one row to date');
+  Object.assign(rows[0], DATED);
+  return list;
+};
+test('I-59: the retired wait is gone from the handler, and so is its row', () => {
+  assert.doesNotMatch(read('../ops/ro-stack/dashboard.mjs'), /awaitLiveRevision\(charId, current\.revision\)/);
+  assert.ok(realAllowlist().entries.every(row => !(row.site === DATED_SITE && row.at.startsWith('(charId,current.revision)'))));
 });
 test('I-59: the real tree is clean up to and including the deadline day', () => {
   assert.ok(guard);
@@ -68,15 +62,20 @@ test('I-59: the day after the (11/28 extended) deadline the guard is red by itse
   assert.ok(guard);
   const analysis = analyze(tree());
   const outcome = checkWith(analysis, allowlist(), { today: '2027-02-01' });
-  assert.deepEqual(outcome.expired.map(row => [row.site, row.exceptionId, row.deadline]), [[I59_SITE, 'I-59', '2027-01-31']]);
+  assert.deepEqual(outcome.expired.map(row => [row.site, row.exceptionId, row.deadline]), [[DATED_SITE, 'I-59', '2027-01-31']]);
   assert.deepEqual(clean({ ...outcome, expired: [] }), NONE, 'nothing else changes');
 });
+const DATED_CLI = ['--import', `data:text/javascript,${encodeURIComponent(`import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+const real = fs.readFileSync;
+fs.readFileSync = (path, ...rest) => { const text = real(path, ...rest); if (!String(path).replaceAll('\\\\', '/').endsWith('scripts/handler-native-wait-allowlist.json')) return text;
+  const list = JSON.parse(text); Object.assign(list.entries.find(row => row.site === ${JSON.stringify(DATED_SITE)}), ${JSON.stringify(DATED)}); return JSON.stringify(list); };
+syncBuiltinESMExports();`)}`];
 test('I-59: the CLI exits 1 after the deadline and names the exception; it exits 0 before', () => {
   assert.ok(guard);
-  const late = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2027-02-01'], { cwd: root, encoding: 'utf8' });
+  const late = spawnSync(process.execPath, ['--max-old-space-size=2048', ...DATED_CLI, script, '--today', '2027-02-01'], { cwd: root, encoding: 'utf8' });
   assert.equal(late.status, 1, late.stdout + late.stderr);
   assert.match(late.stderr, /EXPIRED exception I-59 .*2027-01-31/);
-  const early = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2027-01-31'], { cwd: root, encoding: 'utf8' });
+  const early = spawnSync(process.execPath, ['--max-old-space-size=2048', ...DATED_CLI, script, '--today', '2027-01-31'], { cwd: root, encoding: 'utf8' });
   assert.equal(early.status, 0, early.stdout + early.stderr);
 });
 test('I-59: a W-HUNT-a row needs an I number and a deadline; any deadline must be a date', () => {
@@ -98,7 +97,7 @@ test('I-59: a W-HUNT-a row needs an I number and a deadline; any deadline must b
 });
 // W-HUNT-a removes the wait and its row in the same PR. The guard accepts exactly that: against a base that still has the row, a list
 // without it is not "loosened" (it shrank), and the tree without the wait is not "stale". Keeping the row after the wait is gone is stale.
-const I59_CALL = /\n[^\n]*awaitLiveRevision\(charId, current\.revision\)[^\n]*/;
+const I59_CALL = /\n[^\n]*queueManualRainbowIntentPrepared::call:awaitLiveRevision[^\n]*/;
 test('I-59: W-HUNT-a can remove the wait and the row together; the guard stays green and the shrink check passes', () => {
   assert.ok(guard);
   const base = allowlist();

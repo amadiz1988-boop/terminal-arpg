@@ -13,6 +13,8 @@ const universe = JSON.parse(readFileSync(LOOK_UNIVERSE_PATH, 'utf8'));
 const client = JSON.parse(readFileSync(LOOK_CLIENT_PATH, 'utf8'));
 const job = (id: number): Job | undefined => universe.jobs.find((j: Job) => j.id === id);
 const nativeRoot = process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT ?? '';
+const itNative = it.skipIf(!nativeRoot && !process.env.CI); // CI without Native stays red (needNative)
+if (!nativeRoot) console.warn('SKIP 缺素材：Native 原始碼（設 G108_NATIVE_ROOT 指到 manifest.nativeSha 那一版）');
 const needNative = () => expect(nativeRoot, 'set G108_NATIVE_ROOT to the Native snapshot (CI: manifest.nativeSha)').not.toBe('');
 
 describe('committed look universe', () => {
@@ -98,7 +100,7 @@ describe('derivation from Native', () => {
     expect([b.id, b.view, b.hat, b.at]).toEqual([5002, 0, [], 'db/x.yml:13']);
   });
 
-  it('a weapon with AliasName is converted through the alias nameid (itemdb.cpp view_id)', async () => {
+  itNative('a weapon with AliasName is converted through the alias nameid (itemdb.cpp view_id)', async () => {
     needNative();
     const native = readNative(nativeRoot);
     const alias = '  - Id: 990001\n    AegisName: Alias_Of_Jur\n    Name: Alias\n    Type: Weapon\n    AliasName: Jur\n';
@@ -106,12 +108,12 @@ describe('derivation from Native', () => {
     expect(u.weapon.find((r: Row) => r.view === 16)?.items).toContain(990001);
   }, 120_000);
 
-  it('real Native snapshot regenerates the committed file byte for byte', async () => {
+  itNative('real Native snapshot regenerates the committed file byte for byte', async () => {
     needNative();
     expect(formatJson(await buildLookUniverse(nativeRoot, client))).toBe(readFileSync(LOOK_UNIVERSE_PATH, 'utf8').replaceAll('\r\n', '\n'));
   }, 120_000);
 
-  it('mutant: deleting one e_job row from Native makes the universe stale (--check would be red)', async () => {
+  itNative('mutant: deleting one e_job row from Native makes the universe stale (--check would be red)', async () => {
     needNative();
     const native = readNative(nativeRoot);
     const row = /^\s*JOB_GUILLOTINE_CROSS,?.*\n/m.exec(native.enum);
@@ -123,7 +125,7 @@ describe('derivation from Native', () => {
     expect(JSON.stringify(mutated.jobs)).not.toBe(JSON.stringify(universe.jobs));
   }, 120_000);
 
-  it('a Native weapon missing from the client extract fails loudly instead of guessing a view', async () => {
+  itNative('a Native weapon missing from the client extract fails loudly instead of guessing a view', async () => {
     needNative();
     const classNum = { ...client.classNum }; delete classNum[1250];
     await expect(deriveLookUniverse(readNative(nativeRoot), { ...client, classNum })).rejects.toThrow(/rerun with --client/);
