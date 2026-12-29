@@ -46,6 +46,6 @@ start({
 const { shot, probe } = window.lab, aim = o => { const p = crowd(START + Math.min(0.99999, Math.max(0, o.u ?? 0)) * LENGTH + (o.ms ?? 0), o.act ?? pick.act, 1)[0]; held = [p.x, p.z]; }; // 截圖：鏡頭先對準這一刻的主角
 Object.assign(window.lab, { shot: (o, plain) => { aim(o); return shot(o, plain); }, probe: o => { aim(o); return probe(o); } });
 const ui = document.getElementById('ui'), rows = [['主角', 'act', [['walk', '走動'], ['stand', '站著'], ['light', '燈塔前']]], ['假人', 'n', [1, 6, 12, 24].map(n => [n, String(n)])], ['互動', 'touch', [[true, '開'], [false, '關']]]], all = [];
-for (const [label, key, list] of rows) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span>${label}</span>`; for (const [v, t] of list) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { pick[key] = v; mark(); }; all.push([b, key, v]); r.append(b); } ui.append(r); }
+for (const [label, key, list] of rows) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span>${String(label)}</span>`; for (const [v, t] of list) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { pick[key] = v; mark(); }; all.push([b, key, v]); r.append(b); } ui.append(r); }
 function mark() { for (const [b, k, v] of all) b.setAttribute('aria-pressed', String(pick[k] === v)); }
 mark();

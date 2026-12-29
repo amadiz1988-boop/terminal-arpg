@@ -4,7 +4,7 @@
 //   巨人影子和表情的光合起來一次繪製：影子只有晚上、清晨、燈塔的光正掃到人的時候才有，最多 4 個；光團最多 4 個。沒有就不畫。
 // 時間只從 now（伺服器時刻）來，沒有亂數：燈塔、影子每個人同一刻。人身邊的洞照「看得到的人站在哪、停多久」由每支手機自己算，剛進場的人從頭開始。
 import { SEAFOG, installSeafog, seafogVisibility } from './odin-gfx-seafog.mjs';
-import { HEAD, NL, clamp, eyeOf, kit, mix, outOfSight, progressOf, smooth, tierOf, turns } from './odin-gfx-weather-kit.mjs';
+import { HEAD, NL, clamp, eyeOf, kit, mix, outOfSight, smooth, tierOf, turns } from './odin-gfx-weather-kit.mjs';
 
 export const FOG_TOUCH = Object.freeze({
   size: 64, cell: 1.5, every: 50, // 小圖幾點、一點幾格、最快幾毫秒算一次
