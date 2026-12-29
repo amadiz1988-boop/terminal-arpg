@@ -12,8 +12,8 @@ const { createTimeline } = await import(process.env.GUST_CORE ?? CORE.href);
 if (process.argv.includes('--mutations')) {
   const source = readFileSync(CORE, 'utf8'), copy = new URL('./rift-core.gust-mutant.js', CORE), self = fileURLToPath(import.meta.url);
   const rows = [
-    ['攤開後不移', "[{ ...stop, e: 'slide' }, stop, force]", '[force]'], ['自己也等延遲', ' || (event.id === self && !frame.ev.includes(event))', ''], ['技能的滑動也不等', '&& !frame.ev.includes(event)', ''],
-    ['已走開的也移', 'if (x === undefined) return [force];', ''], ['不攤開', 'frame.ev.some(event => event?.who) ? frame.ev.flatMap(spread) : frame.ev', 'frame.ev'],
+    ['攤開後不移', '[slide, stop, force]', '[force]'], ['自己也等延遲', ' || gust.has(event)', ''], ['技能的滑動也不等', '|| gust.has(event)', "|| event.e === 'slide' || event.e === 'force'"],
+    ['已走開的也移', 'if (x === undefined) return [force];', ''], ['不攤開', 'if (frame.ev.some(event => event?.who))', 'if (false)'],
     ['壞的列也收', ' || !event.who.every(row)', ''], ['空的也收', ' || !event.who.length', ''], ['推幾格不見', '{ ...told, id, cells }', '{ ...told, id }'],
   ];
   let alive = 0; const { NODE_TEST_CONTEXT: _nested, ...env } = process.env;
