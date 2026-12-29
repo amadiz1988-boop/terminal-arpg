@@ -13,7 +13,7 @@ import { publicObservationPolicy } from './web-observation.mjs';
 export function createDashboardReadRoutes({
   characterProjectionCache, combatSseBroker, databaseMetrics, databasePool, databaseWriteAdmission, decodeHexText,
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
-  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
+  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, npcStory, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
   voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 }) {
@@ -177,7 +177,7 @@ async function serveSocialFeed(url, account, response, json) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account), ...weatherCapability(),
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(),
         },
       });
 }
