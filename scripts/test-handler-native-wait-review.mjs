@@ -318,3 +318,15 @@ test('S3: every allowlist row keeps its pinned migrated position (delete only, n
   }
   assert.deepEqual(foreign, [], 'rows whose site+position is not a pinned migrated one');
 });
+
+// Which files are analysis roots: every way to write the class in code, never a sentence that starts with the word. One error
+// text in a 3.6 MB browser bundle made each analysis take two minutes.
+test('ROOT_TEXT: every code form of Server is a root, prose is not, and no browser bundle is analyzed as a server', () => {
+  for (const code of ['new Server(handle)', 'new http.Server (handle)', 'class A extends Server {}', 'class Server extends Base {}',
+    "import { Server } from 'node:http';", 'import { Server as S }', "import Server from './s.mjs';", 'x instanceof Server', 'Server instanceof Function',
+    'Server in table', 'for (const Server of list)', 'Server\nstart()', 'const Server = http.Server;', 'Server?.create()', 'createServer(handle)',
+    "server.on('request', handle)"]) assert.ok(guard.ROOT_TEXT.test(code), code);
+  for (const prose of ['Error(`Server returned HTML page`)', '// Server only (dashboard.mjs)', "'Server Agent session started'"])
+    assert.ok(!guard.ROOT_TEXT.test(prose), prose);
+  assert.deepEqual(guard.loadTree(root).filter(file => file.text.length > 1_000_000 && guard.ROOT_TEXT.test(file.text)).map(file => file.path), []);
+});

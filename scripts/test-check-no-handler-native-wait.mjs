@@ -9,22 +9,29 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import nodeTest from 'node:test';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
+import { withoutTargetPermits } from './lib/handler-native-wait-permit-peel.mjs';
 
 // Only an explicit fixtures-only import opts out; normal imports and every test-runner entry register the suite.
 const fixturesOnly = new URL(import.meta.url).searchParams.has('fixtures-only');
 const test = fixturesOnly ? () => {} : nodeTest;
+// One whole-server analysis leaves several hundred MB of garbage, which V8 would let pile up to the heap limit. Collecting
+// after every 5% of growth, and completely before each such analysis, keeps this file under 600 MB.
+if (!fixturesOnly) for (const flag of ['--heap-growing-percent=5', '--semi-space-growth-factor=1', '--expose-gc']) v8.setFlagsFromString(flag);
+const collectGarbage = fixturesOnly ? null : vm.runInNewContext('gc');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = fileURLToPath(new URL('./check-no-handler-native-wait.mjs', import.meta.url));
 const guard = fixturesOnly ? null : await import('./check-no-handler-native-wait.mjs').catch(() => null);
-const ts = fixturesOnly ? null : (await import('typescript')).default;
 const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-allowlist.json', import.meta.url), 'utf8'));
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 // A build without analyze() (the regex guard) still runs, and fails on what it finds rather than on a crash.
 const analyses = new WeakMap();
 const analyze = files => {
+  if (!analyses.has(files) && files.length > 100) collectGarbage({ type: 'major', execution: 'sync', flavor: 'last-resort' });
   if (!analyses.has(files)) analyses.set(files,
     guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
   return structuredClone(analyses.get(files));
@@ -72,6 +79,20 @@ export function fixture({ top = '', body = '', extra = {}, register = 'createSer
   return [...Object.entries(SEEDS), [SERVER, server], ...Object.entries(extra)].map(([path, text]) => ({ path, text }));
 }
 const unexpectedSites = files => result(files, { entries: [] }).unexpected.map(site => site.site);
+
+// First, while this process is still small: it is the one test here that starts a second process.
+test('CLI --base: an unknown base commit fails closed; a base without the allowlist is the first introduction', () => {
+  assert.ok(guard);
+  const unknown = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--base', '0'.repeat(40)], { cwd: root, encoding: 'utf8' });
+  assert.equal(unknown.status, 2, unknown.stdout + unknown.stderr);
+  assert.match(unknown.stderr, /BASE_UNAVAILABLE/);
+  const git = (missingFile) => args => args[0] === 'cat-file' ? { status: 0, stdout: '' }
+    : missingFile ? { status: 128, stderr: "fatal: path 'scripts/handler-native-wait-allowlist.json' does not exist" }
+      : { status: 0, stdout: JSON.stringify(allowlist()) };
+  assert.equal(guard.readBaseAllowlist(root, 'base', git(true)), null);
+  assert.deepEqual(guard.readBaseAllowlist(root, 'base', git(false)), allowlist());
+  assert.throws(() => guard.readBaseAllowlist(root, 'base', () => ({ status: 128, stderr: 'bad object' })), /BASE_UNAVAILABLE/);
+});
 
 const S = 'ops/ro-stack/fixture-server\\.mjs::';
 const LEGACY_BYPASSES = [
@@ -228,36 +249,33 @@ test('generic callback plumbing: only the actual handler injection is a wait sit
 });
 
 // ---- table 2: the real tree, a new route calling what already waits ----
+// Each case is the only statement of its own new route, so one analysis of the real tree serves all of them: a row names its
+// route, and every value a case makes is local to that route's block.
 const KAFRA = "    if (url.pathname === '/api/kafra' && request.method === 'GET') {\n";
-const intoKafra = statement => text => { assert.ok(text.includes(KAFRA)); return text.replace(KAFRA, `${KAFRA}      ${statement}\n`); };
-const R = `${DASH}::handleDashboardRequest>dispatch>route\\[/api/kafra\\]::`.replace(/\./g, '\\.');
+const newRoute = index => `/api/zz-native-wait-case-${index}`;
+const newRouteScope = index => `${DASH}::handleDashboardRequest>dispatch>route[${newRoute(index)}]::`;
 const REAL = [
-  ['queueCanaryAutomation (waits up to 12 s for start_farm)', 'await queueCanaryAutomation(account, null, { action: "stop" });', `${R}call:queueCanaryAutomation$`],
-  ['configureSavedNativeSupplyPolicy', 'await configureSavedNativeSupplyPolicy(account, {});', `${R}call:configureSavedNativeSupplyPolicy$`],
-  ['ensureIdleFarmSupplyPolicy', 'await ensureIdleFarmSupplyPolicy(account, null);', `${R}call:ensureIdleFarmSupplyPolicy$`],
-  ['stopCharacterActivityForRelease', 'await stopCharacterActivityForRelease(account, 2);', `${R}call:stopCharacterActivityForRelease$`],
-  ['queueCharacterReset', 'await queueCharacterReset(account, "stat", "c");', `${R}call:queueCharacterReset$`],
-  ['farmOperations.run with a callback that waits', 'await farmOperations.run(2, () => waitForResetCommand(account, 2, "c"));', `${R}call:waitForResetCommand$`],
-  ['W?.()', 'await waitForResetCommand?.(account, 2, "c");', `${R}call:waitForResetCommand$`],
-  ['W.call', 'await waitForResetCommand.call(null, account, 2, "c");', `${R}call:waitForResetCommand$`],
-  ['alias of W', 'const settle = waitForResetCommand; await settle(account, 2, "c");', `${R}call:settle$`],
+  ['queueCanaryAutomation (waits up to 12 s for start_farm)', 'await queueCanaryAutomation(account, null, { action: "stop" });', `call:queueCanaryAutomation$`],
+  ['configureSavedNativeSupplyPolicy', 'await configureSavedNativeSupplyPolicy(account, {});', `call:configureSavedNativeSupplyPolicy$`],
+  ['ensureIdleFarmSupplyPolicy', 'await ensureIdleFarmSupplyPolicy(account, null);', `call:ensureIdleFarmSupplyPolicy$`],
+  ['stopCharacterActivityForRelease', 'await stopCharacterActivityForRelease(account, 2);', `call:stopCharacterActivityForRelease$`],
+  ['queueCharacterReset', 'await queueCharacterReset(account, "stat", "c");', `call:queueCharacterReset$`],
+  ['farmOperations.run with a callback that waits', 'await farmOperations.run(2, () => waitForResetCommand(account, 2, "c"));', `call:waitForResetCommand$`],
+  ['W?.()', 'await waitForResetCommand?.(account, 2, "c");', `call:waitForResetCommand$`],
+  ['W.call', 'await waitForResetCommand.call(null, account, 2, "c");', `call:waitForResetCommand$`],
+  ['alias of W', 'const settle = waitForResetCommand; await settle(account, 2, "c");', `call:settle$`],
 ];
 
 test('table 2: the real tree, every existing wrapper and form called from a new route is a new row', () => {
   assert.ok(guard);
-  const misses = [];
-  for (const [label, statement, pattern] of REAL) {
-    const sites = result(edit(tree(), DASH, intoKafra(statement))).unexpected.map(site => site.site);
-    if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
-  }
-  assert.deepEqual(misses, []);
+  assert.deepEqual(newRouteMisses(REAL), []);
 });
 
+const STAT_QUEUE_CONTROL = ['the stat queue', 'await queueServerAgentStatPoint(account, "str", {});'];
 // G8L-211 P-ASYNC-Q merge: the stat queue no longer waits (no lock, read or W), so calling it from a new route is no row.
 test('table 2 control: the real tree, the stat queue called from a new route is no row (P-STAT waits removed)', () => {
   assert.ok(guard);
-  const sites = result(edit(tree(), DASH, intoKafra('await queueServerAgentStatPoint(account, "str", {});'))).unexpected.map(site => site.site);
-  assert.ok(!sites.some(site => /call:queueServerAgentStatPoint$/.test(site)), sites.join('\n'));
+  assert.deepEqual(newRouteRows(STAT_QUEUE_CONTROL[0]), []);
 });
 
 test('table 2: one more farm.waitCommand( (W injected into admin-rescue) is a new row', () => {
@@ -388,26 +406,54 @@ test('table 3 controls: closed tables and plain values are no row', () => {
 // Real tree (review R1-R4 and the hand-made waits around the two seeds: the result-wake subscription and a promise that
 // resolves on a relay / result-wake event).
 const LEGACY_REAL_FAIL_CLOSED = [
-  ['R1 the result-wake primitive: subscribe().wait()', 'const sub = persistentAgentResultWake.subscribe(2); await sub.wait(12000); sub.close();', `${R}call:sub\\.wait$`],
-  ['R1 the same, chained', 'await persistentAgentResultWake.subscribe(2).wait(12000);', `${R}call:persistentAgentResultWake\\.subscribe\\(2\\)\\.wait$`],
+  ['R1 the result-wake primitive: subscribe().wait()', 'const sub = persistentAgentResultWake.subscribe(2); await sub.wait(12000); sub.close();', `call:sub\\.wait$`],
+  ['R1 the same, chained', 'await persistentAgentResultWake.subscribe(2).wait(12000);', `call:persistentAgentResultWake\\.subscribe\\(2\\)\\.wait$`],
   ['a promise resolved by a relay event (hand-made live-revision wait)',
-    'await new Promise((resolve) => { stateSseBroker.relay?.onEvent((event) => { if (Number(event?.cid) === 2) resolve(true); }); });', `${R}call:new Promise$`],
-  ['a promise resolved by a result wake', 'await new Promise((resolve) => persistentAgentResultWake.listen(resolve));', `${R}call:new Promise$`],
-  ['R2 thunk via a parameter', 'const viaGet = (g) => { const f = g(); return f(account, 2, "c"); }; await viaGet(() => waitForResetCommand);', `${R}pass:viaGet#0$`],
-  ['R3 computed key from a const', 'const K = "go"; const o = { [K]: waitForResetCommand }; await o.go(account, 2, "c");', `${R}call:o\\.go$`],
-  ['R4 catch binding', 'try { throw queueCanaryAutomation; } catch (e) { await e(account, null, { action: "stop" }); }', `${R}escape:throw$`],
+    'await new Promise((resolve) => { stateSseBroker.relay?.onEvent((event) => { if (Number(event?.cid) === 2) resolve(true); }); });', `call:new Promise$`],
+  ['a promise resolved by a result wake', 'await new Promise((resolve) => persistentAgentResultWake.listen(resolve));', `call:new Promise$`],
+  ['R2 thunk via a parameter', 'const viaGet = (g) => { const f = g(); return f(account, 2, "c"); }; await viaGet(() => waitForResetCommand);', `pass:viaGet#0$`],
+  ['R3 computed key from a const', 'const K = "go"; const o = { [K]: waitForResetCommand }; await o.go(account, 2, "c");', `call:o\\.go$`],
+  ['R4 catch binding', 'try { throw queueCanaryAutomation; } catch (e) { await e(account, null, { action: "stop" }); }', `escape:throw$`],
   ['dispatch table with computed keys', 'const table = { ["stop"]: queueCanaryAutomation }; await table[url.searchParams.get("a")](account, null, {});',
-    `${R}call:table\\[url\\.searchParams\\.get\\("a"\\)\\]$`],
+    `call:table\\[url\\.searchParams\\.get\\("a"\\)\\]$`],
 ];
 const REAL_RESOLVABLE = LEGACY_REAL_FAIL_CLOSED.filter(([label]) => label !== 'R4 catch binding');
 test('table 3: the real tree, resolvable cases and hand-made waits around the seeds are new rows', () => {
   assert.ok(guard);
-  const misses = [];
-  for (const [label, statement, pattern] of REAL_RESOLVABLE) {
-    const sites = result(edit(tree(), DASH, intoKafra(statement))).unexpected.map(site => site.site);
-    if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
-  }
-  assert.deepEqual(misses, []);
+  assert.deepEqual(newRouteMisses(REAL_RESOLVABLE), []);
+});
+// The one analysis behind tables 2-4 on the real tree; `rows` are all unexpected rows, not only those of the new routes.
+let newRoutes;
+function analyzeNewRoutes() {
+  if (newRoutes) return newRoutes;
+  const cases = [...REAL, STAT_QUEUE_CONTROL, ...LEGACY_REAL_FAIL_CLOSED];
+  assert.equal(new Set(cases.map(([label]) => label)).size, cases.length, 'case labels are unique');
+  const files = edit(tree(), DASH, text => {
+    assert.equal(text.split(KAFRA).length - 1, 1, 'unique route anchor');
+    const routes = cases.map(([, statement], index) =>
+      `    if (url.pathname === '${newRoute(index)}' && request.method === 'GET') {\n      ${statement}\n    }\n`).join('');
+    return text.replace(KAFRA, () => routes + KAFRA);
+  });
+  return newRoutes = { labels: cases.map(([label]) => label), outcome: result(files) };
+}
+function newRouteRows(label) {
+  const { labels, outcome } = analyzeNewRoutes(), index = labels.indexOf(label), scope = newRouteScope(index);
+  assert.ok(index >= 0, `case ${label} is in the analyzed tree`);
+  return outcome.unexpected.map(row => row.site).filter(site => site.startsWith(scope)).map(site => site.slice(scope.length));
+}
+function newRouteMisses(cases) {
+  return cases.flatMap(([label, , pattern]) => {
+    const rows = newRouteRows(label);
+    return rows.some(row => new RegExp(`^(?:${pattern})`).test(row)) ? [] : [`${label}: no row ${pattern} in [${rows.join(' | ')}]`];
+  });
+}
+test('tables 2-4: the new routes on the real tree add rows only where a case expects one, and no old row goes stale', () => {
+  assert.ok(guard);
+  const { labels, outcome } = analyzeNewRoutes();
+  const expected = [...REAL, ...REAL_RESOLVABLE].map(([label]) => newRouteScope(labels.indexOf(label)));
+  assert.deepEqual(outcome.unexpected.map(row => row.site).filter(site => !expected.some(scope => site.startsWith(scope))),
+    [`${DASH}::handleDashboardRequest>dispatch>route>viaGet::call:f`], 'only the call inside the helper that the R2 case declares');
+  assert.deepEqual({ ...clean(outcome), unexpected: [] }, NONE);
 });
 
 // ---- table 4: UNKNOWN belongs to runtime even when its module imports a wait ----
@@ -475,7 +521,7 @@ test('table 4: opaque execution is not a static violation; old cases are exporte
     .map(({ label, spec }) => [label, unexpectedSites(fixture(spec))]).filter(([, sites]) => sites.length);
   assert.deepEqual(found, []);
   const realCatch = RUNTIME_NATIVE_WAIT_CASES.find(row => row.kind === 'real');
-  assert.deepEqual(result(edit(tree(), DASH, intoKafra(realCatch.statement))).unexpected, []);
+  assert.deepEqual(newRouteRows('R4 catch binding'), []);
   assert.equal(RUNTIME_NATIVE_WAIT_CASES.length,
     OPAQUE_BYPASS_LABELS.size + OPAQUE_FLOW_LABELS.size + OPAQUE_TARGETS.length + 1,
     'every migrated case stays available to the runtime suite');
@@ -483,29 +529,7 @@ test('table 4: opaque execution is not a static violation; old cases are exporte
 
 // ---- review rv-276-r2 MINOR-2: a row is one call, not a count of equal texts in a scope ----
 const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
-const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId) };\n';
 const RESET_COMMAND = '    const command = await queueOwnershipCommand(account, charId, {\n';
-// Mutation setup only: peel the trusted runtime permit in the named target so the original literal anchors retain
-// their meaning. The real-tree and permit-transparency tests above always analyze the live wrapped source.
-function withoutTargetPermits(text, target) {
-  const sf = ts.createSourceFile(DASH, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS), names = new Set(), replacements = [];
-  for (const node of sf.statements) if (ts.isImportDeclaration(node)
-    && node.moduleSpecifier.text === './persistent-agent/handler-native-wait-context.mjs') {
-    for (const binding of node.importClause?.namedBindings?.elements ?? [])
-      if ((binding.propertyName ?? binding.name).text === 'withLegacyHandlerNativeWaitPermit') names.add(binding.name.text);
-  }
-  (function walk(node, inside = false) {
-    inside ||= ts.isFunctionDeclaration(node) && node.name?.text === target;
-    if (inside && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) {
-      const callback = node.arguments[3];
-      assert.ok(node.arguments.length === 4 && ts.isArrowFunction(callback) && !ts.isBlock(callback.body));
-      replacements.push([node.getStart(sf), node.end, callback.body.getText(sf)]);
-    }
-    ts.forEachChild(node, child => walk(child, inside));
-  })(sf);
-  for (const [start, end, replacement] of replacements.sort((a, b) => b[0] - a[0])) text = text.slice(0, start) + replacement + text.slice(end);
-  return text;
-}
 function editReset(text, change) {
   text = withoutTargetPermits(text, 'queueCharacterReset');
   const marker = 'async function queueCharacterReset(account, type, commandId) {';
@@ -535,12 +559,13 @@ test('review MINOR-2: removing one wait and adding another in the same scope is 
 test('review MINOR-2: the same call text moved into another branch is one new row and one stale row', () => {
   assert.ok(guard);
   const moved = edit(tree(), DASH, text => editReset(text, reset => {
-    const removed = replaceOnce(reset, RESET_PRIOR_WAIT, '      return { command: prior };\n');
-    return replaceOnce(removed, RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`);
+    return replaceOnce(reset, RESET_STOP_WAIT, "      const stopped = { status: 'CONFIRMED' };\n"
+      + '      if (state.revision) await waitForResetCommand(account, charId, stop.commandId);\n');
   }));
   const outcome = result(moved);
   assert.equal(outcome.unexpected.length, 1, outcome.unexpected.map(site => `${site.site} ${site.at}`).join('\n'));
   assert.equal(outcome.stale.length, 1, outcome.stale.map(row => `${row.site} ${row.at}`).join('\n'));
+  assert.equal(outcome.unexpected[0].site, outcome.stale[0].site, 'same call text and scope: only the branch tells them apart');
 });
 test('review MINOR-2: every allowlist row names one call (no two rows share site and position)', () => {
   assert.ok(guard);
@@ -673,10 +698,15 @@ test('review MINOR-1 / W-HUNT-a: the town and farm route edges were separate row
   }
 });
 
-test('the CLI exits 0 on the real tree and prints the per-batch count', () => {
-  const run = spawnSync(process.execPath, ['--max-old-space-size=2048', script], { cwd: root, encoding: 'utf8' });
-  assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /OK .*P-ASYNC-2/);
+// main() in this process shares the analysis above; the spawned CLI tests (--base below, --today in the dated suite) prove
+// that the script hands main()'s value to the exit code.
+test('the CLI exits 0 on the real tree and prints the per-batch count', context => {
+  const lines = [];
+  for (const stream of ['log', 'error']) context.mock.method(console, stream, line => lines.push(line));
+  const status = guard.main([]);
+  context.mock.restoreAll();
+  assert.equal(status, 0, lines.join('\n'));
+  assert.match(lines.join('\n'), /OK .*P-ASYNC-2/);
 });
 
 test('allowlist rules: missing or unknown removal batch, P-RETIRE without deadline fail', () => {
@@ -705,13 +735,14 @@ const RELEASE_CHAIN = [
   `${DASH}::releaseCharacter::call:stopCharacterActivityForRelease`,
   `${DASH}::stopCharacterActivityForRelease::call:waitForResetCommand`,
 ];
+let releaseTree;
+const releaseWithoutWait = () => releaseTree ??= edit(tree(), DASH, text => {
+  text = withoutTargetPermits(text, 'stopCharacterActivityForRelease');
+  assert.ok(text.includes(W_IN_RELEASE)); return text.replace(W_IN_RELEASE, NO_W_IN_RELEASE);
+});
 test('allowlist rules: a row whose wait is gone is stale, and so is every edge into a function that stopped waiting', () => {
   assert.ok(guard);
-  const files = edit(tree(), DASH, text => {
-    text = withoutTargetPermits(text, 'stopCharacterActivityForRelease');
-    assert.ok(text.includes(W_IN_RELEASE)); return text.replace(W_IN_RELEASE, NO_W_IN_RELEASE);
-  });
-  assert.deepEqual(result(files).stale.map(row => row.site).sort(), RELEASE_CHAIN);
+  assert.deepEqual(result(releaseWithoutWait()).stale.map(row => row.site).sort(), RELEASE_CHAIN);
 });
 
 test('allowlist rules against the base: a new row or a moved batch is loosening; deleting rows is fine', () => {
@@ -727,8 +758,7 @@ test('allowlist rules against the base: a new row or a moved batch is loosening;
   assert.equal(checkWith(sites, moved, { base }).loosened.length, 1, 'a later batch');
   const shrunk = structuredClone(base);
   shrunk.entries = shrunk.entries.filter(row => !RELEASE_CHAIN.includes(row.site));
-  const removed = edit(tree(), DASH, text => withoutTargetPermits(text, 'stopCharacterActivityForRelease').replace(W_IN_RELEASE, NO_W_IN_RELEASE));
-  assert.deepEqual(clean(result(removed, shrunk, base)), NONE);
+  assert.deepEqual(clean(result(releaseWithoutWait(), shrunk, base)), NONE);
 });
 
 test('a seed that disappears fails (renaming the Native wait is not a way out)', () => {
@@ -736,19 +766,6 @@ test('a seed that disappears fails (renaming the Native wait is not a way out)',
   const seed = 'ops/ro-stack/persistent-agent/stat-command-queue.mjs';
   const files = edit(tree(), seed, text => text.replace('export async function waitForCommandResult(', 'export async function waitForCommandOutcome('));
   assert.deepEqual(result(files).missingSeeds, [`${seed}#waitForCommandResult`]);
-});
-
-test('CLI --base: an unknown base commit fails closed; a base without the allowlist is the first introduction', () => {
-  assert.ok(guard);
-  const unknown = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--base', '0'.repeat(40)], { cwd: root, encoding: 'utf8' });
-  assert.equal(unknown.status, 2, unknown.stdout + unknown.stderr);
-  assert.match(unknown.stderr, /BASE_UNAVAILABLE/);
-  const git = (missingFile) => args => args[0] === 'cat-file' ? { status: 0, stdout: '' }
-    : missingFile ? { status: 128, stderr: "fatal: path 'scripts/handler-native-wait-allowlist.json' does not exist" }
-      : { status: 0, stdout: JSON.stringify(allowlist()) };
-  assert.equal(guard.readBaseAllowlist(root, 'base', git(true)), null);
-  assert.deepEqual(guard.readBaseAllowlist(root, 'base', git(false)), allowlist());
-  assert.throws(() => guard.readBaseAllowlist(root, 'base', () => ({ status: 128, stderr: 'bad object' })), /BASE_UNAVAILABLE/);
 });
 
 // ---- pins: changing what the guard looks at is a reviewed change of this test, not a quiet pass ----
@@ -762,7 +779,7 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
   assert.deepEqual([...guard.SKIP_DIRS], ['node_modules', 'poc', 'tests', 'vendor']);
   assert.deepEqual([...guard.ROOT_EVENTS], ['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
   assert.equal(guard.ROUTER_MIN_ROUTES, 3);
-  assert.equal(guard.ROOT_TEXT?.source, String.raw`createServer|\bServer\b|\.(?:on|once|addListener|prependListener)\(\s*['"${'`'}](?:request|checkContinue|checkExpectation|connect|upgrade)['"${'`'}]`);
+  assert.equal(guard.ROOT_TEXT?.source, String.raw`createServer|\bServer\b(?![ \t]+(?!(?:as|extends|from|in|instanceof|of|satisfies)\b)[A-Za-z])|\.(?:on|once|addListener|prependListener)\(\s*['"${'`'}](?:request|checkContinue|checkExpectation|connect|upgrade)['"${'`'}]`);
   assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE', 'W-HUNT-a']);
   for (const name of ['WAIT_NAMES', 'WAIT_SEEDS', 'SCAN_ROOTS', 'SKIP_DIRS', 'ROOT_EVENTS', 'REMOVAL_BATCHES']) assert.ok(Object.isFrozen(guard[name]), name);
 });
