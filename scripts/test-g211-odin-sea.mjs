@@ -14,7 +14,7 @@ import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-s
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { HERO, ROAR } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { SURGE } from '../ops/ro-stack/dashboard/odin-sea-event.mjs';
-import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode, stepAt } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { DRIP_POINTS, FLOOD, FLOOD_POINTS } from '../ops/ro-stack/dashboard/odin-sea-surge.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
@@ -315,11 +315,11 @@ test('夜光海：換下一波的那一刻亮度接得起來——上一波留�
 });
 test('氣象事件「夜光海」：夜裡才亮、慢慢亮慢慢暗、走了真的歸零；不多抓、不多編、不多畫一筆', async () => {
   const g = game(), sea = { ms: 0, swell: 0, glow: 1, rogue: null }, night = (dark, glow) => ({ ...CLEAR, weather: { ...CLEAR.weather, ...(glow && { sea }) }, tod: { night: dark } }), lit = () => [...g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2].slice(AT.uGlow, AT.uGlow + 4)]; g.enter(); await ready(g); const held = g.kinds(); assert.deepEqual(lit(), [0, 0, 0, 0], '沒有事件');
-  g.set.env = night(0, true); for (let i = 0; i < 200; i++) g.frame(33); assert.deepEqual(lit(), [0, 0, 0, 0], '白天不亮'); g.set.env = night(1, true); let last = 0; for (let i = 0; i < 700; i++) { g.frame(33); const k = lit()[3]; assert.ok(k >= last && k - last < 0.02, `${last} → ${k}`); last = k; } assert.ok(last > 0.99); assert.ok(lit()[2] > 3 * lit()[1] && lit()[1] > 5 * lit()[0], '藍的');
+  g.set.env = night(0, true); for (let i = 0; i < 200; i++) g.frame(33); assert.deepEqual(lit(), [0, 0, 0, 0], '白天不亮'); g.set.env = night(1, true); let last = 0; for (let i = 0; i < 700; i++) { g.frame(33); const k = lit()[3]; assert.ok(k >= last && k - last < 0.02, `${last} → ${k}`); last = k; } assert.ok(last > 0.99); { const [r, g, more, b] = /#define shine\(h\) \(vec3\(([\d.]+), ([\d.]+) \+ ([\d.]+) \* \(h\), ([\d.]+)\)/.exec(seaCode().join('\n')).slice(1).map(Number); assert.ok(b > 3 * g && g > 5 * r && g + more < 0.6 * b, '藍的，最亮處偏青'); }
   assert.deepEqual([g.draws().length, g.urls.length, g.kinds()], [1, 3, held], '和平常的海一模一樣，只多一個數'); g.set.env = night(1, false); for (let i = 0; i < 800; i++) { g.frame(33); assert.ok(last - lit()[3] < 0.02); last = lit()[3]; } assert.deepEqual(lit(), [0, 0, 0, 0]);
 });
 test('夜光海的腳步照實片：踩下那一刻最亮、貼著腳一團，一圈往外擴，1.2 秒內全暗，沒有突然斷掉的一格', () => {
-  const src = seaCode(1).join('\n'), [, b, lit] = /float b = ([^;]+); lit \+= q\.w \* ([^;]+);/.exec(src), hot = new Function('r', 'a', 'exp', `const b = ${b}; return 1 - exp(-(${lit}))`), at = (r, a) => hot(r, a, Math.exp), row = a => Array.from({ length: 151 }, (_, i) => at(i / 100, a)), far = a => { const v = row(a); return v.indexOf(Math.max(...v)) / 100; };
+  const src = seaCode(1).join('\n'), [, b, lit] = /float b = ([^;]+); lit \+= q\.w \* ([^;]+);/.exec(src), sum = new Function('r', 'q', 'exp', `const b = ${b}; return q.w * (${lit})`), at = (r, a) => { const q = stepAt(a); return q ? 1 - Math.exp(-sum(r, { z: q[0], w: q[1] }, Math.exp)) : 0; }, row = a => Array.from({ length: 151 }, (_, i) => at(i / 100, a)), far = a => { const v = row(a); return v.indexOf(Math.max(...v)) / 100; };
   assert.ok(at(0, 0) > 0.9, `腳下 ${at(0, 0)}`); assert.ok(at(0, 0.33) < 0.6 * at(0, 0)); assert.ok(Math.max(...row(0.9)) < 0.06, '一秒左右就暗'); assert.ok(Math.max(...row(1.199)) < 2e-3); assert.ok(at(1.5, 1) < 2e-3 && at(1.5, 0) < 1e-3, '圈外沒有邊'); assert.ok(far(0) < 0.15 && far(0.6) > 0.5 && far(0.6) < 0.7, `一圈擴到 ${far(0.6)} 格`); assert.ok(at(0, 0.6) < 0.5 * at(far(0.6), 0.6), '中間先空');
 });
 test('夜光海：主角走過淺水那裡亮一下（站著不動、瞬移、沒有事件都不亮；碼頭的圖踩不到水、不記）；雲遮住月亮的夜裡亮三成', async () => {
@@ -327,7 +327,7 @@ test('夜光海：主角走過淺水那裡亮一下（站著不動、瞬移、�
   for (const [map, steps] of [['cmd_fild04', 3], ['alberta', 0]]) {
     let at = [120.5, 96.5]; const g = game(map, { me: () => at }), U = () => g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2], trod = () => Array.from({ length: 8 }, (_, i) => [...U().slice(AT.uTrod + i * 4, AT.uTrod + i * 4 + 4)]).filter(v => v[3] > 0); g.enter(); await ready(g);
     at = [122.5, 96.5]; g.frame(33); assert.deepEqual(trod(), [], '沒有事件'); g.set.env = dark; for (let i = 0; i < 500; i++) g.frame(33); assert.deepEqual(trod(), [], '站著不動'); const clear = U()[AT.uGlow + 3];
-    for (let i = 0; i < 27; i++) { at = [122.5 + i * 0.17, 96.5]; g.frame(33); } assert.equal(trod().length, steps, map); if (steps) { near(trod()[1][0] - trod()[0][0], 1.2, 0.2, '隔幾格'); near(Math.abs(trod()[1][1] - trod()[0][1]), 0.32, 0.01, '左右腳'); assert.ok(trod()[1][2] > trod()[0][2], '各記各的時刻'); } at = [60, 60]; g.frame(33); assert.equal(trod().length, steps, '瞬移');
+    for (let i = 0; i < 27; i++) { at = [122.5 + i * 0.17, 96.5]; g.frame(33); } assert.equal(trod().length, steps, map); if (steps) { near(trod()[1][0] - trod()[0][0], 1.2, 0.2, '隔幾格'); near(Math.abs(trod()[1][1] - trod()[0][1]), 0.32, 0.01, '左右腳'); assert.notEqual(trod()[1][2], trod()[0][2], '各走各的時刻'); const [x, z, r2] = U().slice(AT.uGlow, AT.uGlow + 3); for (const v of trod()) assert.ok(Math.hypot(v[0] - x, v[1] - z) + 1.49 < Math.sqrt(r2), '外框包得住每一圈'); } at = [60, 60]; g.frame(33); assert.equal(trod().length, steps, '瞬移'); for (let i = 0; i < 40; i++) g.frame(33); assert.deepEqual([trod().length, ...U().slice(AT.uGlow, AT.uGlow + 3)], [0, 0, 0, 0], '站住一秒多：全暗，像素整段跳過');
     setSkyLook({ ...DEFAULT_LOOK, cover: 1, night: 1 }); try { for (let i = 0; i < 700; i++) g.frame(33); near(U()[AT.uGlow + 3] / clear, 1.3, 0.02, '月光弱'); } finally { setSkyLook({ ...DEFAULT_LOOK }); } g.sea.leave();
   }
 });

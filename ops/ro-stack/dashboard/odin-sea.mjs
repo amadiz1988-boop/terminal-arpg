@@ -12,7 +12,7 @@ import { SEA_SEE, seesBall } from './odin-map-chunks.mjs';
 import { FRESH, FRESH_UNIT, createFresh, freshAt, freshMaps } from './odin-fresh.mjs';
 import { CARD_POINTS, cardCode, crashCode, crashCount, createFury, heroAt, layCode } from './odin-sea-crash.mjs';
 import { SHORES, SURGE } from './odin-sea-event.mjs';
-import { AT, BOATS_MAX, COUNT, HEAD, LAP_WAVES, RINGS, SEGS, SURF_WAVES, TROD, bedCode, injectBoats, mirrorCode, seaCode, crownCode, crownMesh, shoreCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
+import { AT, BOATS_MAX, COUNT, HEAD, LAP_WAVES, RINGS, SEGS, SURF_WAVES, TROD, bedCode, injectBoats, mirrorCode, seaCode, crownCode, crownMesh, shoreCode, splashCode, stepAt, stormTop } from './odin-sea-glsl.mjs';
 import { DRIP_POINTS, FLOOD_POINTS, dripCode, floodCode } from './odin-sea-surge.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
 import { SKY_SHADERS, airOn, photoOf, skyLook, skyMirror } from './odin-sky.mjs';
@@ -28,7 +28,7 @@ const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0, [0.513, 0.579, 0.709]],
 const NONE = new Float32Array(4), FAR = new Float32Array([1]), RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.4, OUTER = 8, FADE = 2.5, BLOW = 5.5, LATE = [4, 3], UNDER = [2], STIR = 0.42, MIRROR = 128, BED = 128, HULL = BOATS_MAX * 8; // CALM 海況到這裡為止走短的那支；WET 雨量從這裡開始畫水花；SAVE 省電檔最高的海況；OUTER 最外面幾圈（到海平線）；BLOW 風把撞牆的水往岸上吹多快；LATE、UNDER 第二批的哪幾種畫在人物之後、之前；STIR 要起到這麼大的浪才準備第二批；BED 水底的照片幾格見方（一格一點）
 // 大浪撞完牆前留一片白：hold 秒全滿、之後每 fade 秒剩三成七；一開始鋪到離岸 near 格，每秒往外 grow 格、最遠 far 格（離岸表到 16 格）。實片：聖塞巴斯提安的海堤（youtube 5fy1WTU52a8，0:20 撞、0:28 還是一整條實心白，寬約 15 公尺）、夏威夷 Kona（RaEeQ7pNBUs，1:09 撞、1:18 近岸仍幾乎全白）；552 個碎浪 0.2～10.4 秒散掉、越大片留越久（Callaghan 等 2012，doi 10.1029/2012JC008147）
 const AFTER = Object.freeze({ hold: 8, fade: 4, near: 6, grow: 1.8, far: 15 });
-const GLOW = [0.01, 0.26, 1.0], TREAD = 1.2, FOOT = 0.16; // 夜光海（夜光藻被攪動才發的光，約 470 奈米）的顏色，和水色同一種單位；越亮越偏青（實片 youtube dz6ApIUNT3w 0:53～0:59：最亮 0,224～253,255，中間 21～45,94～212,158～243）。主角在淺水裡每走幾格踩一步、左右腳離中線幾格
+const TREAD = 1.2, FOOT = 0.16; // 夜光海：主角在淺水裡每走幾格踩一步、左右腳離中線幾格
 const HAZE = [30, 380]; // 平常的霾從幾格開始、到幾格全是天邊的顏色
 const TILE = [47, 11.3, 2.45], CHOP = 2.6, TURN = [18, 47, -13].map(a => [Math.cos(a * RAD), Math.sin(a * RAD)]), DRIFT = [[0.13, 0.05], [0.09, -0.07], [-0.05, 0.06]]; // 三層小浪：一張圖鋪幾格、轉幾度、每秒漂幾格；下雨時最細那層換成雨打出來的（CHOP）
 const KD = [0.62, 0.26, 0.22], CLEAR = [0.013, 0.086, 0.122], ROUGH = [0.034, 0.098, 0.102]; // 每格吃掉多少紅綠藍；平常與暴風的水色（暴風照 NOAA 照片 wea00816：深灰綠、濁）
@@ -126,7 +126,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   const covers = name => (salt && Object.hasOwn(SEAS, name)) || (fresh && Object.hasOwn(FRESH, name));
   function enter(name) {
-    const at = SEAS[name] ?? freshAt(name); M = { name, at, still: null, tone: null, air: null, asked: null, ready: false, failed: null, tier: 1, data: null, queue: null, pending: [], cold: [], seas: {}, mirror: null, deep: null, shore: null, drops: null, slap: null, edge: null, pier: null, piers: 0, foamy: null, crash: null, cards: null, flood: null, drips: null, fury: null, sheet: null, blow: null, gale: 0, galeAt: 0, warmAt: -Infinity, fierce: 0, rich: 1, glow: 0, trod: [NaN, NaN, 0], surge: null, aft: null, eye: [0, 0, 0], sent: false, low: null, textures: [], buffers: [], vaos: [], fbos: [], fbo: null, bed: null, bedFb: null, floor: null, pit: null, deeps: 0, spot: [0, 0], shot: { x: NaN, z: NaN, t: 0, n: 0 }, now: 0, view: null, proj: null, grid: null, face: null, empty: null,
+    const at = SEAS[name] ?? freshAt(name); M = { name, at, still: null, tone: null, air: null, asked: null, ready: false, failed: null, tier: 1, data: null, queue: null, pending: [], cold: [], seas: {}, mirror: null, deep: null, shore: null, drops: null, slap: null, edge: null, pier: null, piers: 0, foamy: null, crash: null, cards: null, flood: null, drips: null, fury: null, sheet: null, blow: null, gale: 0, galeAt: 0, warmAt: -Infinity, fierce: 0, rich: 1, glow: 0, trod: { x: NaN, z: NaN, n: 0, steps: [], near: [0, 0, 0] }, surge: null, aft: null, eye: [0, 0, 0], sent: false, low: null, textures: [], buffers: [], vaos: [], fbos: [], fbo: null, bed: null, bedFb: null, floor: null, pit: null, deeps: 0, spot: [0, 0], shot: { x: NaN, z: NaN, t: 0, n: 0 }, now: 0, view: null, proj: null, grid: null, face: null, empty: null,
       box: null, balls: null, hulls: [], hit: 0, boats: [], hull: Float32Array.from({ length: HULL }, (_, i) => Number(i % 8 === 4)), sailed: true, waves: null, height: null, sunk: false, mix: null, tick: 0, fresh: true, last: 0, lookAt: -Infinity,
       spare: true, got: null, since: null, S: 0, wind: 0.25, rain: 0, mist: 0, storm: { segment: NaN, kind: '', before: 0, after: 0 }, yaw: 0, half: 0.5, steep: 0, points: 0, sky: null, skyAt: -Infinity, mixUntil: -Infinity, kind: undefined, k: 0, sun: [0, 1, 0], color: [0, 0, 0], goal: [0, 0, 0], spread: 0 };
     if (mode() !== 'off') load(M); // 畫面增強關著：不下載、不編；進圖後才打開的話 step 會補。gale：第二批 0 還不用、1 準備中、2 好了、-1 抓不到
@@ -165,8 +165,13 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     if (!m.sky) return; const first = m.kind === undefined; if (first || (m.kind !== m.sky.kind && m.k < 0.06)) { m.kind = m.sky.kind; aim(m); if (first) { m.k = m.sky.k; for (let i = 0; i < 3; i++) m.color[i] = m.goal[i]; } }
     m.k = ease(m.k, m.kind === m.sky.kind ? m.sky.k : 0, dt, 0.3); for (let i = 0; i < 3; i++) m.color[i] = ease(m.color[i], m.goal[i], dt, 2);
   }
-  function tread(m, secs) { // 夜光：主角走過的淺水亮一下（記最近 TROD 步），站著不動就暗回去。只有踩得到水的沙灘要算（碼頭上的人碰不到水）；一次跳太遠是瞬移，不算
-    const at = me?.(), s = m.trod; if (!at) return; const d = Math.hypot(at[0] - s[0], at[1] - s[1]); if (d < TREAD) return; const side = (s[2] & 1 ? FOOT : -FOOT) / d, dx = at[0] - s[0], dz = at[1] - s[1]; s[0] = at[0]; s[1] = at[1]; if (d < 4) put(AT.uTrod + 4 * (s[2]++ % TROD), at[0] - dz * side, at[1] + dx * side, secs % WRAP, 1);
+  // 夜光：主角走過的淺水亮一下（記最近 TROD 步），站著不動就暗回去。只有踩得到水的沙灘要算（碼頭上的人碰不到水）；一次跳太遠是瞬移，不算。
+  // 每一步現在多亮、圈多大在這裡先算好，連同圍住它們的圓：圓外的像素整段跳過，站著不動就一個都不算
+  function tread(m, secs) {
+    const at = me?.(), s = m.trod; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    if (at) { const dx = at[0] - s.x, dz = at[1] - s.z, d = Math.hypot(dx, dz); if (!(d < TREAD)) { s.x = at[0]; s.z = at[1]; const k = (s.n & 1 ? FOOT : -FOOT) / d; if (d < 4) s.steps[s.n++ % TROD] = [at[0] - dz * k, at[1] + dx * k, secs]; } }
+    for (const [x, z, t0] of s.steps) { const q = stepAt(secs - t0); if (!q) continue; put(AT.uTrod + 4 * n++, x, z, ...q); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if (n < TROD) put(AT.uTrod + 4 * n, 0, 0, 0, 0); s.near = n ? [(x0 + x1) / 2, (z0 + z1) / 2, (Math.hypot(x1 - x0, z1 - z0) / 2 + 1.5) ** 2] : [0, 0, 0];
   }
   function sail(m, t, dt) { // 甲板上有人：那艘船慢慢停下來（人的位置不能跟著船動）
     if (t - m.lookAt > 500) { m.lookAt = t; for (const b of m.boats) b.crew = false; EntityManager.forEach(e => { if (!WALKER.has(e.objecttype) || e.hideEntity || e.job === 45 || !e.position) return; for (const b of m.boats) if (!b.crew && b.has(e.position[0] + 0.5, e.position[1] + 0.5) && Altitude.getCellHeight(e.position[0], e.position[1]) > m.at.level + 2.5) b.crew = true; }); }
@@ -189,7 +194,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const dirt = Math.min(1, 1.15 * S); put(AT.uDeep, CLEAR[0] + (ROUGH[0] - CLEAR[0]) * dirt, CLEAR[1] + (ROUGH[1] - CLEAR[1]) * dirt, CLEAR[2] + (ROUGH[2] - CLEAR[2]) * dirt, SEA_SEE / at.depthK); put(AT.uPx, H, pr[5], S < 0.7 ? 110 : 1e-3, 1 / (1 + smooth(2.8, 5, pr[5]) * (pr[5] / 1.92 - 1))); // 110：中間那層浪畫到幾格（暴風時被長浪和白沫蓋住，看不出來，不畫）；最後一格：望遠鏡頭（一般俯視 15 度）換算成沉浸鏡頭（55 度）看起來多遠
     if (at.look) return pool.frame(m, U, secs, fog); // 河湖池：沒有長浪
     for (let i = 0; i < 5; i++) { const { w, g, period, steep } = m.waves[i]; put(AT.uW0 + i * 4, w[0], w[1], w[2], w[3]); put(AT.uG0 + i * 4, g[0], g[1], g[2], 0); if (i) { U[AT.uFade + i - 1] = period / 1.7; U[AT.uBrk + i - 1] = Math.max(0.35, 0.86 - 14 * steep + 0.45 * (1 - S)); } }
-    put(AT.uGlow, GLOW[0] * m.glow, GLOW[1] * m.glow, GLOW[2] * m.glow, m.glow); put(AT.uStorm, tall, bigWave(S), data.top, rise(S)); put(AT.uGale, -data.came[0], -data.came[1], 1.12 * smooth(0.42, 1.02, S), smooth(0.15, 0.4, S)); put(AT.uOpenK, 1 / data.size[0], 1 / data.size[1], 1 / (1 + 0.55 * bigWave(S)), smooth(0.42, 0.56, S)); // 風和浪同方向；最後一格：順風的泡沫絲，雨天的海況（0.4）還沒有
+    { const c = m.trod.near; put(AT.uGlow, c[0], c[1], m.glow ? c[2] : 0, m.glow); } put(AT.uStorm, tall, bigWave(S), data.top, rise(S)); put(AT.uGale, -data.came[0], -data.came[1], 1.12 * smooth(0.42, 1.02, S), smooth(0.15, 0.4, S)); put(AT.uOpenK, 1 / data.size[0], 1 / data.size[1], 1 / (1 + 0.55 * bigWave(S)), smooth(0.42, 0.56, S)); // 風和浪同方向；最後一格：順風的泡沫絲，雨天的海況（0.4）還沒有
   }
   function rage(m, secs, dt) { // 第二批每格推一次：要在 frame 之後（用它算好的鏡頭），畫之前（浪牆的位置放進同一份參數）。降級、和原廠水交疊、省電：一秒左右淡掉
     const ok = live && m.tier > 0 && amount('sea') >= 1; m.fierce = ease(m.fierce, ok ? 1 : 0, dt, 0.4); m.sent = false; mad = live && m.gale === 2 && m.fierce > 0.01 && m.S > 0.45; for (let i = 0; i < 3; i++) m.eye[i] = U[AT.uEye + i];
