@@ -5,7 +5,7 @@ const loadImage = img => { if (!img.getAttribute('src') && img.dataset.src) img.
 const dropImage = img => img.removeAttribute('src');
 
 export function createPages({ sheet, body, prev, next, number, arrange = () => {}, ready = () => true, win = window }) { // arrange(攤開兩頁？)：量之前先把右頁的空白排滿
-  const doc = sheet.ownerDocument, events = new AbortController(), { signal } = events, still = () => win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const doc = sheet.ownerDocument, events = new AbortController(), { signal } = events;
   let now = 0, count = 1, wide = 1, turning = [], swiped = false, from = null, top = null; // top：這一頁最前面的那一段，轉向之後翻回它
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
   const level = () => { if (sheet.scrollLeft) sheet.scrollLeft = 0; if (sheet.scrollTop) sheet.scrollTop = 0; }; // 不支援 overflow: clip 的瀏覽器會為了焦點自己捲
@@ -25,7 +25,7 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
   function paper(n, half) { const layer = doc.createElement('div'), copy = body.cloneNode(true); layer.className = 'story-leaf'; if (half) layer.dataset.half = half; layer.inert = true; layer.setAttribute('aria-hidden', 'true'); copy.style.transform = `translateX(${-n * wide - (half === 'right' ? wide / 2 : 0)}px)`; copy.style.width = `${wide}px`; layer.append(copy); return layer; }
   function lay(layer, a, b, delay, ms, ease) { sheet.append(layer); const run = a === b ? null : layer.animate([{ transform: `perspective(1600px) rotateY(${a}deg)` }, { transform: `perspective(1600px) rotateY(${b}deg)` }], { duration: ms, delay, easing: ease, fill: 'both' }); turning.push({ layer, run }); return run; }
   function go(n, flat = false) {
-    n = Math.min(count - 1, Math.max(0, n)); if (n === now) return; settle(); const was = now, fore = n > was, two = spread(), papers = flat || still() || !sheet.animate ? null : two ? [paper(was, fore ? 'left' : 'right'), paper(was, fore ? 'right' : 'left'), null] : [paper(was)];
+    n = Math.min(count - 1, Math.max(0, n)); if (n === now) return; settle(); const was = now, fore = n > was, two = spread(), papers = flat || !sheet.animate ? null : two ? [paper(was, fore ? 'left' : 'right'), paper(was, fore ? 'right' : 'left'), null] : [paper(was)];
     place(n); images(); note(); if (!papers) return; let last;
     if (two) { // 攤開兩頁：這一邊掀到一半換成下一張的背面，落在另一邊
       const s = fore ? -1 : 1; lay(papers[0], 0, 0); lay(papers[1], 0, s * 90, 0, TURN / 2, 'ease-in'); last = lay(paper(n, fore ? 'left' : 'right'), -s * 90, 0, TURN / 2, TURN / 2, 'ease-out');
@@ -51,10 +51,10 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
 // 換上做好的小件（相紙、膠帶、書籤、火漆、封面）：樣式裡有給 --journal-* 才去載，載到了才在 data-art 記一筆、由樣式換上；沒給、載不到就一直是佔位。
 // 內頁兩張（--journal-page／--journal-spread）不經過這裡：整張不透明，樣式直接蓋在佔位的紙上，載不到就看到佔位。
 let covered = false; // 封面只在這次開網頁第一次翻開時出現
-export function dressBook({ page, still = false, win = window }) {
+export function dressBook({ page, win = window }) {
   const doc = page.ownerDocument, style = win.getComputedStyle(page), since = win.performance.now(), up = win.innerHeight > win.innerWidth;
   const load = name => { const [, , url] = /^url\((["']?)(.+)\1\)$/.exec(style.getPropertyValue(`--journal-${name}`).trim()) ?? []; if (!url) return Promise.reject(new Error('none')); const img = new win.Image(); img.src = url; return img.decode(); };
   for (const name of ['frame', 'tape', 'tab', 'seal']) load(name).then(() => { page.dataset.art = `${page.dataset.art ?? ''} ${name}`.trim(); }, () => {});
-  if (covered || still || !up) return; covered = true;
+  if (covered || !page.animate || !up) return; covered = true;
   load('cover').then(() => { if (!page.isConnected || page.querySelector('.story-found, .story-cover') || win.performance.now() - since > 700) return; const cover = doc.createElement('div'); cover.className = 'story-cover'; cover.textContent = '鬼島手札'; cover.setAttribute('aria-hidden', 'true'); cover.addEventListener('animationend', () => cover.remove()); page.append(cover); }, () => {}); // 載太慢就不出來了，不擋已經在看的人
 }

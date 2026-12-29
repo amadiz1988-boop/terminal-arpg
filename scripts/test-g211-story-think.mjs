@@ -22,7 +22,7 @@ const PAGE = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><m
 let browser; before(async () => { browser = await chromium.launch(); }); after(async () => { await browser?.close(); });
 
 async function open(view, script, { served = {}, can = true } = {}) {
-  const ctx = await browser.newContext({ viewport: view, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce' }), page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.setDefaultTimeout(4000);
+  const ctx = await browser.newContext({ viewport: view, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce' }), page = await ctx.newPage(), errors = []; await page.addInitScript(() => { Element.prototype.animate = undefined; }); /* 直接換頁，不等翻頁動畫 */ page.on('pageerror', e => errors.push(e.message)); page.setDefaultTimeout(4000);
   await page.route('http://localhost/**', route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)); if (!path) return route.fulfill({ contentType: 'text/html', body: PAGE });
     try { return route.fulfill({ contentType: TYPES[extname(path)] ?? 'application/octet-stream', body: served[path] ?? readFileSync(join(path.startsWith('ro/') ? join(ROOT, 'public') : DASH, path)) }); } catch { return route.fulfill({ status: 404, body: '' }); }

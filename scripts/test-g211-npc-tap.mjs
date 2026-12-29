@@ -13,7 +13,9 @@ import { createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
 import { bubble } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { line } from './npc-chat-report.mjs';
 
-const WORDS = JSON.parse(readFileSync(new URL('../public/ro/data/town-tap.json', import.meta.url), 'utf8')), IDS = [19009, 19005, 19000, 19007], FRAME = 50, tick = () => new Promise(r => setImmediate(r));
+// 假台詞：真的那一份是私有資料，隨語音包上線（deploy-211/npc-voice-release.mjs 逐句核對錄音）
+const says = id => Object.fromEntries(Object.entries({ hi: 3, door: 2, gate: 1, shop: 2, friend: 2, meet: 2, chat: 2, free: 1, cold1: 1, cold2: 1, cold3: 1 }).map(([k, n]) => [k, Array.from({ length: n }, (_, i) => `${id}測試${k}第${i}句${['friend', 'chat'].includes(k) ? '{誰}' : ''}。`)]));
+const WORDS = Object.fromEntries([19009, 19005, 19000, 19007].map(id => [id, says(id)])), IDS = [19009, 19005, 19000, 19007], FRAME = 50, tick = () => new Promise(r => setImmediate(r));
 function town({ ids = IDS, spots = [[103, 100], [97, 100], [100, 108], [100, 92]], hint = null } = {}) {
   let t = 0, seed = 7; const w = { hero: [100, 100], allowed: true, open: null, log: [], paused: [], mind: { why: 'free' }, t: () => t, asked: 0 }, roll = () => (seed = seed * 16807 % 2147483647) / 2147483647, store = new Map();
   const actors = w.actors = ids.map((id, k) => ({ p: { c: { id } }, x: spots[k][0], y: spots[k][1], guest: null })), dist = q => Math.max(Math.abs(q.x - w.hero[0]), Math.abs(q.y - w.hero[1]));
@@ -59,11 +61,12 @@ test('不能點的時候（掛機、野外、開著頁面）就當沒點到；�
 });
 test('第一次的提示：進城六秒後、附近有閒著的人才亮，幾秒就收；點過人就不再提示；沒開功能時什麼都不做', async () => {
   const L = [], s = town({ hint: (at, done) => L.push(at ? 'on' : done ? 'done' : 'off') }); await s.run(5000); assert.equal(L.length, 0); await s.run(3000); assert.ok(L.includes('on')); await s.run(7000); assert.equal(L.at(-1), 'off'); s.g.leave(); s.g.enter(); await s.run(7500); s.g.tap(0, 0, {}); assert.equal(L.at(-1), 'done');
-  let n = 0; const w = tapWords(async () => { n++; if (n === 1) throw Error('斷線'); return { 1: 'a' }; }); assert.equal(await w(1), null); assert.equal(await w(1), 'a'); assert.equal(await w(2), null); assert.equal(n, 2);
+  let n = 0; const w = tapWords(undefined, async () => { n++; if (n === 1) throw Error('斷線'); return { 1: 'a' }; }); assert.equal(await w(1), null); assert.equal(await w(1), 'a'); assert.equal(await w(2), null); assert.equal(n, 2);
 });
-test('★台詞：每一位能聊的居民都有，每種情況備足、不重複、長度放得下；要帶名字的才有名字', () => {
-  const N = { hi: 3, door: 2, gate: 1, shop: 2, friend: 2, meet: 2, chat: 2, free: 1, cold1: 1, cold2: 1, cold3: 1 }, people = ['people', 'locals'].flatMap(f => JSON.parse(readFileSync(new URL(`../ops/ro-stack/npc-chat-${f}.json`, import.meta.url), 'utf8'))), MEOW = new Set(people.filter(p => p.mute).map(p => String(p.id)));
-  assert.ok(people.filter(p => !p.mute).every(p => WORDS[p.id])); for (const [id, w] of Object.entries(WORDS)) for (const [k, n] of Object.entries(N)) { assert.equal(w[k]?.length, n, `${id} ${k}`); assert.equal(new Set(w[k]).size, n, `${id} ${k} 重複`); for (const s of w[k]) assert.ok(s && [...s].length <= 24 && !/[「」<>A-Za-z]/.test(s) && (['friend', 'chat'].includes(k) && !MEOW.has(id) ? s.includes('{誰}') : k === 'meet' || !s.includes('{')), `${id} ${k} ${s}`); }
+test('台詞檔：伺服器說哪一份就抓哪一份（和錄音同一批）；沒說就抓正式機留著的舊檔', async () => {
+  const was = globalThis.fetch, asked = []; globalThis.fetch = async (...a) => { asked.push(a); return { ok: true, json: async () => ({ 1: 'a' }) }; };
+  try { let url; const late = tapWords(() => url); url = '/ro/data/town-tap.x.json'; assert.equal(await late(1), 'a', '點的時候才問是哪一份'); await tapWords()(1); await tapWords(() => undefined)(1); } finally { globalThis.fetch = was; }
+  assert.deepEqual(asked, [['/ro/data/town-tap.x.json', {}], ['/ro/data/town-tap.json', { cache: 'no-cache' }], ['/ro/data/town-tap.json', { cache: 'no-cache' }]]);
 });
 
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: [], re: { crisis: '不想活', internal: '金鑰', ident: '是不是真人', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };

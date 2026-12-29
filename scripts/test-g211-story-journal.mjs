@@ -29,7 +29,7 @@ const flips = async overrides => {
   const count = page => page.evaluate(() => { document.querySelector('.story-corner-next').click(); return [document.querySelectorAll('.story-leaf').length, document.getAnimations().filter(a => a.effect.target?.className === 'story-leaf').length]; });
   await Promise.all([run({ overrides }, async page => { const [leaf, moving] = await count(page); assert.ok(leaf >= 1 && moving === 1); assert.ok(await page.evaluate(() => { const a = document.getAnimations().find(a => a.effect.target?.className === 'story-leaf'); a.pause(); a.currentTime = 200; const r = a.effect.target.getBoundingClientRect(), b = document.querySelector('.story-book-sheet').getBoundingClientRect(), ok = Math.abs(r.left - b.left) < 2 && r.right < b.right - 20; a.play(); return ok; }), '紙從右邊掀起、往左翻'); await quiet(page); }), run({ view: SIDE }, async page => { const [leaf, moving] = await count(page); assert.ok(leaf >= 2 && moving === 2); await quiet(page); }), run({ still: true }, async page => { assert.deepEqual(await count(page), [0, 0]); assert.equal(await at(page), 2); })]);
 };
-test('翻頁看得到紙往左翻、動完不留東西；減少動態就直接換頁', TIME, () => flips());
+test('翻頁看得到紙往左翻、動完不留東西；不會動畫的舊瀏覽器直接換頁', TIME, () => flips());
 // 左頁放圖和人、右頁放字：整頁都沒有圖時才左右都排字
 const spreads = overrides => run({ view: SIDE, overrides }, async page => {
   const pages = await through(page); assert.ok(shown(pages).has('磁鐵路過廚房') && shown(pages).has('更早的幾頁')); await page.keyboard.press('Home'); await quiet(page);
