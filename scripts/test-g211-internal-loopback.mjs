@@ -124,7 +124,7 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
     reloadRoAssetIndexes: () => { calls.push(['items']); return 'v2'; },
     assetVersions: { scan: async () => { calls.push(['assets']); } },
     rolloutGate: { reload: async () => { calls.push(['policy']); return { revision: 5 }; } },
-    weatherForce: { refresh: () => calls.push(['weather']) },
+    weatherForce: { refresh: () => calls.push(['weather']) }, tellShips: () => {},
     npcChat: { reload: async () => { calls.push(['chat']); return 'on'; } }, npcStory: { reload: async () => { calls.push(['story']); return { enabled: false }; } }, npcLore: { refresh: async () => { calls.push(['lore']); } },
   });
   assert.equal(reply.status, 200);
