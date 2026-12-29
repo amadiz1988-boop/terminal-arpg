@@ -8,7 +8,7 @@
 import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
 import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
-import { WEB_OWN_ACTIONS } from './command-table.mjs';
+import { WARDROBE_ACTIONS, WEB_OWN_ACTIONS } from './command-table.mjs';
 
 const webOwnActions = new Set(WEB_OWN_ACTIONS);
 const isWebOwnSettled = row => webOwnActions.has(row.action) && ['CONFIRMED', 'REJECTED'].includes(row.status);
@@ -24,8 +24,9 @@ export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAG
 // changed cell on the push: N-STAT {stat,value,points,applied}, skill {skillId,level,points,up} (Native result_json).
 // odin_strike: a page back from a cut line within the seconds before it lands still learns what was struck.
 // odin_strike_land: whether the skip brought the damage forward, {landed}.
+// The wardrobe ones (G8L-289): the cells, page bits, scheme or star the command changed.
 // use_item: what a box gave, {got:[[itemId,amount],...]}; every other item has none.
-export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point', 'odin_strike', 'odin_strike_land', 'use_item', 'portable_transact',
+export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point', 'odin_strike', 'odin_strike_land', 'use_item', 'portable_transact', ...WARDROBE_ACTIONS,
   'service_job_change', 'service_shop_buy', 'service_shop_sell',
   'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS), ...WEB_OWN_ACTIONS]);

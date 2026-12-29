@@ -12,11 +12,14 @@ import {PORTABLE_KINDS} from './portable-window.mjs';
 import {refineWindow} from './refine-read-model.mjs';
 import {loadCardSynthesisCatalog} from './card-synthesis-read-model.mjs';
 import {cardSynthesisSnapshot} from '../dashboard/card-synthesis-contract.mjs';
+import {WARDROBE_KIND, parseWardrobe} from '../dashboard/wardrobe-contract.mjs';
 
-export const WINDOW_KINDS = Object.freeze(['REFINE', 'CARD_SYNTHESIS']);
+export const WINDOW_KINDS = Object.freeze(['REFINE', 'CARD_SYNTHESIS', WARDROBE_KIND]);
 // The storage and the shop: a notice only (the storage alone can be 600 rows). The portable window reads its content once per notice (portable-window.mjs).
 
 export function serviceWindow(body, maxAgeMs, catalog = loadCardSynthesisCatalog()) {
+  // G8L-289 時裝圖鑑: the whole content is in the pushed body (3,243 costumes are 53 page words); checked here once, sent as Native wrote it.
+  if (body?.serviceKind === WARDROBE_KIND) return parseWardrobe(body.wardrobe) && {consistent: true, charId: body.charId, accountId: body.accountId, revision: body.revision, wardrobe: body.wardrobe};
   if (!body?.character || !body.status) return null;
   const charId = body.charId, accountId = body.accountId, live = snapshotLiveRow(body, 0);
   const state = {charId, accountId, revision: body.revision, agentEnabled: true, controlOwner: live.controlOwner, ownershipState: live.ownershipState};

@@ -1,0 +1,26 @@
+// G8L-289 時裝圖鑑：這一頁目前角色的那一份資料（wardrobe-model.mjs），背包、角色頁和圖鑑共用。
+// 資料只從兩處來：狀態推送的 f.cw（app.js 轉過來）和進圖鑑時推來的整份快照（native:service）。沒有輪詢、不讀伺服器。
+import {createWardrobeModel} from './wardrobe-model.mjs';
+import {WARDROBE_KIND} from './wardrobe-contract.mjs';
+import {costumeSlots} from './wardrobe-slots.generated.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
+
+const listeners = new Set();
+let model = null;
+const changed = () => { for (const listener of listeners) listener(model); };
+
+// 這個角色的那一份；換了角色就換一份新的（舊的不再等，也不再畫）。畫面一律用角色編號來拿。
+export function wardrobeOf(charId) {
+  const id = Number(charId);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  if (model?.charId !== id) { model?.close(); model = createWardrobeModel({charId: id, slotsOf: costumeSlots, onChange: changed}); }
+  return model;
+}
+export const currentWardrobe = () => model;
+// listener(model)：有變就叫；回傳停止聽的函式。
+export function watchWardrobe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+export const wardrobeField = (charId, cw) => wardrobeOf(charId)?.field(cw);
+// 給玩家看的原因；空的是被換掉或離開了，不用說。
+export const wardrobeReason = answer => (answer.ok || answer.replaced ? '' : answer.text ?? (answer.reason ? ReasonText.text(answer.reason, 'wardrobe') : ''));
+
+globalThis.addEventListener?.('native:service', ({detail}) => { if (detail?.serviceKind === WARDROBE_KIND) wardrobeOf(detail.cid)?.page(detail); });

@@ -81,6 +81,7 @@ import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-r
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
 import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
+import {WARDROBE_ACTIONS, wardrobePayload} from './dashboard/wardrobe-contract.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
@@ -947,6 +948,7 @@ const rolloutGatedActions = new Set([
   'service_storage_withdraw',
   'portable_open',
   'portable_transact',
+  ...WARDROBE_ACTIONS,
   'run_server_command',
 ]);
 // CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
@@ -2744,6 +2746,7 @@ async function queueOwnershipCommand(
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
   const strike = action === 'odin_strike', land = action === 'odin_strike_land';
   const portable = action === 'portable_open' || action === 'portable_transact';
+  const wardrobe = action.startsWith('wardrobe_') || action === 'costume_register' || action === 'costume_display'; // G8L-289: no revision either; Native checks the slot or costume named
   const viewSwitch = action === 'odin_eye' || strike || land; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
@@ -2752,9 +2755,9 @@ async function queueOwnershipCommand(
       throw new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
   }
   // Native allocation uses domain admission; expected_revision is audit only, not a world CAS.
-  const stateRevision = !allocation && !viewSwitch && !portable && body.expectedRevision === STATE_REVISION;
+  const stateRevision = !allocation && !viewSwitch && !portable && !wardrobe && body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
-  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : portable ? 0 : Number(body.expectedRevision);
+  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : portable || wardrobe ? 0 : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -2778,6 +2781,9 @@ async function queueOwnershipCommand(
     payloadObject = portablePayload(action, body, { body: serviceSnapshots.latest(charId, kind), view: serviceSnapshots.view(charId, kind) });
     if (!payloadObject) throw new HttpError(422, 'invalid_payload', 0, '', 'refused');
     if (payloadObject.moved) throw new HttpError(409, PORTABLE_MOVED, 0, PORTABLE_MOVED, 'refused');
+  } else if (wardrobe) {
+    payloadObject = wardrobePayload(action, body);
+    if (!payloadObject) throw new HttpError(422, 'invalid_payload', 0, '', 'refused');
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
