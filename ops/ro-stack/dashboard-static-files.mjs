@@ -506,6 +506,7 @@ const browserFiles = [
   "odin-sea-swell.mjs",
   "odin-sea-wash.mjs",
   "odin-sea.mjs",
+  "odin-ship-lines.mjs",
   "odin-ship-motion.mjs",
   "odin-sight-link.mjs",
   "odin-sight-states.mjs",

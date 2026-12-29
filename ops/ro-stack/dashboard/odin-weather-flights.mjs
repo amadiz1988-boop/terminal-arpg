@@ -4,7 +4,8 @@
 //   人在別處（含掛機中）：不出聲，只在開放搭乘時跳一次條，30 分鐘最多一次，飛空艇和海船輪流。每天第一次遇到的那一班例外：播一句。
 //   大型天氣正在發生：航班全部讓位，之後也不補。
 import { GAME_EPOCH } from './odin-gfx-sky.mjs';
-import { flight, flightAt } from './odin-ship-motion.mjs';
+import { BOARD_CLOSE } from './odin-ship-lines.mjs';
+import { DOCK, flight, flightAt } from './odin-ship-motion.mjs';
 import { FLIGHT_LINES } from './odin-flight-lines.mjs';
 import { eventsAt, nextNotice, noticesNow } from './odin-weather-events.mjs';
 
@@ -14,7 +15,8 @@ export const PORTS = Object.freeze({
   air: Object.freeze({ einbroch: { name: '艾音布羅克', key: 'ein', board: [92, 278], view: [119, 226] }, yuno: { name: '朱諾', key: 'yuno', board: [52, 207] }, lighthalzen: { name: '里希塔樂', key: 'lhz', board: [265, 76] }, izlude: { name: '依斯魯得', key: 'izl', board: [200, 73] } }),
   ship: Object.freeze({ alberta: { name: '艾爾貝塔', key: 'alb', board: [243, 82], view: [243, 119] }, izlude: { name: '依斯魯得', key: 'izl', board: [197, 210] } }),
 });
-export const STEPS = Object.freeze({ pre: [-180, 0], open: [3, 480], last: [480, 540], go: [548, 568] }); // 秒，從停妥那一刻算；[開始, 結束]
+const CLOSE = DOCK - BOARD_CLOSE; // 停止登船那一刻：最後一分鐘在它之前播，播完還來得及走上去
+export const STEPS = Object.freeze({ pre: [-180, 0], open: [3, CLOSE - 60], last: [CLOSE - 60, CLOSE], go: [548, 568] }); // 秒，從停妥那一刻算；[開始, 結束]
 const FRESH = 12e3, NEAR = 40, REST = 30 * 60e3, SEEN = 'g8l-flight-seen', LEGS = { air: 4, ship: 2 }, BAR = { pre: 'soon', open: 'open', last: 'last', go: 'gone' };
 const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }, day = ms => new Date(ms).toDateString();
 const numberOf = f => Number(f.id.slice(f.kind.length + 1));
@@ -29,7 +31,7 @@ export function flightNotice(f, step, ms, who) {
   const lines = FLIGHT_LINES[`${f.kind}-${port.key}-${step}`], late = { pre: `即將進站，請稍候。`, open: `現在開放${ship ? '登船' : '登艇'}，免費搭乘。`, last: `最後一分鐘，請把握時間。`, go: `已經${ship ? '開船' : '起飛'}。` };
   const text = fresh ? lines[Math.floor(numberOf(f) / LEGS[f.kind]) % lines.length] : late[step], after = f.departAt + LEGS[f.kind] * (f.arriveAt - f.openAt);
   return { id: `${f.id}:${step}`, moment: 'now', at: ms, host: 0, grade: 'wonder', words: [{ text, voice }],
-    flight: { code: f.code, from: port.name, to: PORTS[f.kind][f.to].name, step: BAR[step], at: step === 'pre' ? f.openAt : f.departAt, arrive: f.arriveAt, ship, next: `${hhmm(after)} ${ship ? '開船' : '起飛'}` },
+    flight: { code: f.code, from: port.name, to: PORTS[f.kind][f.to].name, step: BAR[step], at: step === 'pre' ? f.openAt : step === 'last' ? until : f.departAt, arrive: f.arriveAt, ship, next: `${hhmm(after)} ${ship ? '開船' : '起飛'}` },
     event: { id: `${f.id}:${step}`, name: ship ? '海船' : '飛空艇', map: f.from, placeName: port.name, to: placeAt(f, step), phases: { clear: until } } };
 }
 // 點下去飛到哪：進站前去岸上看，開放後到登船口旁；出發後不能去
