@@ -465,9 +465,9 @@ const stateSseBroker = new StateSseBroker({
 });
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
-const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
-stateSseBroker.relay?.onForce(tellShips, () => stateSseBroker.settings.ships !== undefined); // 設定檔從來沒寫過 ships＝不問；寫 false 仍要說，甲板上的人才會被送下船
+const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
+stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});

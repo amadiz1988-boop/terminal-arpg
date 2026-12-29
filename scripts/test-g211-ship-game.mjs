@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { flight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
-import { SWELL, bump, rush, stagger, swell, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
+import { SWELL, bump, rush, setBumps, stagger, swell, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
 import { CREW, cueNow, cuesOf, crewOf } from '../ops/ro-stack/dashboard/odin-ship-voyage.mjs';
 import { createCrew } from '../ops/ro-stack/dashboard/odin-ship-crew.mjs';
 import { VOICES, shoreFlight } from '../ops/ro-stack/dashboard/odin-ship-desk.mjs';
@@ -13,6 +13,7 @@ import { bareShips } from '../ops/ro-stack/dashboard/odin-ship-bare.mjs';
 import { LAST, shutAt } from '../ops/ro-stack/dashboard/odin-ship-lines.mjs';
 import { STEPS, flightView } from '../ops/ro-stack/dashboard/odin-weather-flights.mjs';
 import { gangway } from '../ops/ro-stack/dashboard/odin-ship-stage.mjs';
+setBumps(true); // 顛簸、湧浪擱置中：算式照測
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), list = p => JSON.parse(read(`docs/project-control/${p}-private-assets.json`)), trips = (fn, count = 240) => { for (let n = 0; n < count; n++) for (const storm of [false, true]) for (const legs of [0, 1]) fn(flight('air', n, GAME_EPOCH), { storm, legs }); };
 

@@ -59,17 +59,15 @@ export function readAhead(fetchImpl, url, options) {
   return read.catch(() => null);
 }
 export function dropAhead() { ahead = null; }
-export function requestResponseJson(fetchImpl, url, options = {}) {
-  const own = () => responseJson(fetchImpl, url, options);
-  if (ahead?.url !== url || (options.method ?? 'GET') !== 'GET') return own();
-  const {read, at} = ahead; ahead = null;
-  if (Date.now() - at > AHEAD_MS) return own();
-  return read.then(got => (got.response.ok && !options.signal?.aborted ? got : own()), own);
-}
+export function requestResponseJson(fetchImpl, url, options = {}) { return responseJson(fetchImpl, url, options); }
 export function readResponseJson(fetchImpl, url, options = {}) {
   if (String(options.method ?? 'GET').toUpperCase() !== 'GET')
     return Promise.reject(new Error('READ_METHOD_INVALID'));
-  return responseJson(fetchImpl, url, {...options, method: 'GET'}, true);
+  const own = () => responseJson(fetchImpl, url, {...options, method: 'GET'}, true);
+  if (ahead?.url !== url) return own();
+  const {read, at} = ahead; ahead = null;
+  if (Date.now() - at > AHEAD_MS) return own();
+  return read.then(got => (got.response.ok && !options.signal?.aborted ? got : own()), own);
 }
 const checked = ({response, data}) => {
   if (!response.ok) throw Object.assign(new Error(data?.error || 'READ_UNAVAILABLE'), {

@@ -70,7 +70,8 @@ for (const row of inventory.records) {
     name: mapNames[row.id] ?? row.id,
     category: classifyEvidence(e, instances.get(row.id), row.configuredForLoad).category,
     // Habitat is a UI grouping hint. It never admits or rejects a farm map.
-    habitat: habitats.find(Boolean) ?? (redMapIds.has(row.id)
+    // lasa_dun01-03 stand in rAthena's fields folder.
+    habitat: /^lasa_dun\d/.test(row.id) ? 'NORMAL_DUNGEON' : habitats.find(Boolean) ?? (redMapIds.has(row.id)
       ? 'NORMAL_DUNGEON' : 'NORMAL_FIELD'),
     blockedFlags: e.flags
       .map((flag) => flag.value)

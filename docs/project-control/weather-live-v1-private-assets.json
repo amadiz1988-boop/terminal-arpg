@@ -6,8 +6,8 @@
  ],
  "publicRoot": "public",
  "relativeRoot": "ro/client/weather",
- "pack": "pack.136e55256d8918a6.json",
- "totalBytes": 18911804,
+ "pack": "pack.f815c8b80113cb37.json",
+ "totalBytes": 18922353,
  "files": [
   {
    "path": "board-air-ein-go-1-7.fbdb94cd5410fb62.ogg",
@@ -20,9 +20,9 @@
    "sha256": "1a1b8ca1a63006951d8682e30e632ff0f65e1d42b4010ec829fbc5562e3d51f6"
   },
   {
-   "path": "board-air-ein-last-1-7.42e184c143b4ec4e.ogg",
-   "bytes": 46916,
-   "sha256": "42e184c143b4ec4e93a2895e1d4f9fcbac15f08ce2f101f142427fa4e3195399"
+   "path": "board-air-ein-last-1-7.da757171cd28ed94.ogg",
+   "bytes": 49114,
+   "sha256": "da757171cd28ed94160181543663378d60fc50f0c8eb7d82517d90bc9770ef76"
   },
   {
    "path": "board-air-ein-last-2-7.975d8a75b0fa6c80.ogg",
@@ -65,9 +65,9 @@
    "sha256": "794d2d7915d15293e7e6ef7332bcae73d7a6d7212502d858a65550d82506fad9"
   },
   {
-   "path": "board-air-izl-last-1-6.31bdb456eb22913b.ogg",
-   "bytes": 43403,
-   "sha256": "31bdb456eb22913bea4e63cd9438bcd240894c0ac4881052c4c09c69769e5932"
+   "path": "board-air-izl-last-1-6.82bd76d7090ebdab.ogg",
+   "bytes": 46249,
+   "sha256": "82bd76d7090ebdab6ba99c89da876da2f71577994a365c63e918d75dc03ccda3"
   },
   {
    "path": "board-air-izl-last-2-6.0cde1af18611ed45.ogg",
@@ -110,9 +110,9 @@
    "sha256": "ccb17da7575b7d59a3ed70505b8265c04adb8371b739bf559cd93ad895500b87"
   },
   {
-   "path": "board-air-lhz-last-1-2.4c176e056985842f.ogg",
-   "bytes": 44948,
-   "sha256": "4c176e056985842f784086a3fbb58ee20ff0983a0d9f94674b70dc252067fa35"
+   "path": "board-air-lhz-last-1-2.eb91e9d0551f42aa.ogg",
+   "bytes": 47180,
+   "sha256": "eb91e9d0551f42aaa57cb85abd52749a5bf58434971822800f48c7e93600ee41"
   },
   {
    "path": "board-air-lhz-last-2-2.44cfb50170cc6740.ogg",
@@ -155,9 +155,9 @@
    "sha256": "c3aeefa244319ae07b88773171e6138d9ba65df2b26cefd18336ad9b32ebc748"
   },
   {
-   "path": "board-air-yuno-last-1-1.cc8eb3e211e8d012.ogg",
-   "bytes": 45137,
-   "sha256": "cc8eb3e211e8d012e60965e698e7ce9c3afd4a603021b08f7b932cbc5bfaf798"
+   "path": "board-air-yuno-last-1-1.5f3b6a19df9c39bd.ogg",
+   "bytes": 46071,
+   "sha256": "5f3b6a19df9c39bdc93065293462803abdf105920fb5b66feb9596b577e0cf6d"
   },
   {
    "path": "board-air-yuno-last-2-1.c23d25391b953565.ogg",
@@ -200,9 +200,9 @@
    "sha256": "08a44e1c15a51e219820e2236824e9801c3e1e491b00c3339648309b39f21d8e"
   },
   {
-   "path": "board-ship-alb-last-1-4.f38672bf6e7948bf.ogg",
-   "bytes": 45232,
-   "sha256": "f38672bf6e7948bf10b64ecda1e254f7fb4131c5407408e1eca2fec91b4fc200"
+   "path": "board-ship-alb-last-1-4.4da6d67864eee013.ogg",
+   "bytes": 46053,
+   "sha256": "4da6d67864eee0132508f2e4b627104dca87e16ddde509a8876a551a3501175f"
   },
   {
    "path": "board-ship-alb-last-2-4.1cbe219e69c52bce.ogg",
@@ -245,9 +245,9 @@
    "sha256": "ac3753957ecf6f6a9b7ff911e8dd31de73c3f7799a3dce8700ef1fc0f6e98cfa"
   },
   {
-   "path": "board-ship-izl-last-1-6.a1ccd8a5ab04d8e4.ogg",
-   "bytes": 45266,
-   "sha256": "a1ccd8a5ab04d8e4d62087cb17aca3adbcc60a277f8f8fe6991e9f8873faca01"
+   "path": "board-ship-izl-last-1-6.1c20c99b4240500a.ogg",
+   "bytes": 46638,
+   "sha256": "1c20c99b4240500ab75c36d758359741474b2dd0d1d7f5c2f4f70f642f642a1e"
   },
   {
    "path": "board-ship-izl-last-2-6.bf201ed82d790bfd.ogg",
@@ -425,9 +425,9 @@
    "sha256": "ede2f133f4027b299784963980ab2b1e155a6dbfd662d25832288d890743ded1"
   },
   {
-   "path": "pack.136e55256d8918a6.json",
-   "bytes": 233714,
-   "sha256": "136e55256d8918a6c4aa18de3ebef9a5faf3563b4a0b0f79671b24f58e6001bc"
+   "path": "pack.f815c8b80113cb37.json",
+   "bytes": 233860,
+   "sha256": "f815c8b80113cb37554a9635dd9106fece3907ff8bf284d9152ad4e1a24d31b2"
   },
   {
    "path": "view-air-01-1.865e47415f16e36e.ogg",

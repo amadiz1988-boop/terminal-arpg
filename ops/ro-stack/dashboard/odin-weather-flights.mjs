@@ -31,7 +31,7 @@ export function flightNotice(f, step, ms, who) {
   const lines = FLIGHT_LINES[`${f.kind}-${port.key}-${step}`], late = { pre: `即將進站，請稍候。`, open: `現在開放${ship ? '登船' : '登艇'}，免費搭乘。`, last: `最後一分鐘，請把握時間。`, go: `已經${ship ? '開船' : '起飛'}。` };
   const text = fresh ? lines[Math.floor(numberOf(f) / LEGS[f.kind]) % lines.length] : late[step], after = f.departAt + LEGS[f.kind] * (f.arriveAt - f.openAt);
   return { id: `${f.id}:${step}`, moment: 'now', at: ms, host: 0, grade: 'wonder', words: [{ text, voice }],
-    flight: { code: f.code, from: port.name, to: PORTS[f.kind][f.to].name, step: BAR[step], at: step === 'pre' ? f.openAt : f.departAt, arrive: f.arriveAt, ship, next: `${hhmm(after)} ${ship ? '開船' : '起飛'}` },
+    flight: { code: f.code, from: port.name, to: PORTS[f.kind][f.to].name, step: BAR[step], at: step === 'pre' ? f.openAt : step === 'last' ? until : f.departAt, arrive: f.arriveAt, ship, next: `${hhmm(after)} ${ship ? '開船' : '起飛'}` },
     event: { id: `${f.id}:${step}`, name: ship ? '海船' : '飛空艇', map: f.from, placeName: port.name, to: placeAt(f, step), phases: { clear: until } } };
 }
 // 點下去飛到哪：進站前去岸上看，開放後到登船口旁；出發後不能去

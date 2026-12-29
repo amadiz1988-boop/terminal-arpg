@@ -71,7 +71,7 @@ void test('純函式：設定預設關、索引只收自己網站；字數照時
 });
 void test('航班：開放時刻、起飛時刻與倒數照時鐘算；時間到了不會出現負數', () => {
   const at = new Date(2026, 11, 30, 14, 25).getTime(), open = { step: 'open', at, ship: false, from: '艾音布羅克', to: '朱諾', arrive: at + 250e3 };
-  assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.equal(flightText({ ...open, step: 'last' }, at - 8e3).left, '剩 0:08');
+  assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.deepEqual(flightText({ ...open, step: 'last' }, at - 8e3), { when: '14:25 停止登艇', left: '剩 0:08' });
   assert.deepEqual(flightText({ ...open, step: 'soon', ship: true }, at - 60e3), { when: '14:25 開放登船', left: '剩 1:00' }); assert.deepEqual(flightText(open, at + 5e3), { when: '飛往朱諾', left: '約 4 分後抵達' });
   assert.deepEqual(flightText({ ...open, step: 'gone', next: '下一班 朱諾 14:50' }, at + 8e3), { when: '飛往朱諾', left: '約 4 分後抵達' }); assert.deepEqual(flightText({ ...open, step: 'gone', next: '朱諾 → 里希塔樂 14:50' }, at + 15e3), { when: '下一班', left: '朱諾 → 里希塔樂 14:50' }); assert.deepEqual(flightText({ ...open, step: 'gone', ship: true, to: '依斯魯得' }, at + 270e3), { when: '航向依斯魯得', left: '已抵達' });
 });

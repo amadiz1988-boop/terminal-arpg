@@ -1,6 +1,7 @@
 // G8L-211 航程搖晃：平常微微的、偶爾一次亂流或大浪、起降一下輕顛。由班次時刻直接算，大家看到同一次，不用推送、不存狀態。
 // 幅度依真實影片（g211-ship-events/航程設計.md 第九節）；畫面拿去轉鏡頭與外面的世界，視窗、按鈕、文字不套。
 import { TRAVEL } from './odin-ship-motion.mjs';
+import { BUMPS_ON } from './odin-ship-on.mjs';
 
 const TAU = Math.PI * 2, ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const dice = (n, salt) => { let h = Math.imul(n + 7919, 2654435761) ^ Math.imul(salt + 1, 1597334677); h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -15,7 +16,9 @@ export function swell(f, ms, { storm = false } = {}) {
 }
 // 這一班的亂流或大浪：warn 提醒、from～to 搖、calm 說沒事了（都是起飛後第幾秒）；沒有就是 null
 // jolts：被風頂到的三下，交給大招那支 odin-strike-quake.mjs 的 quakeAt（原廠 setQuake 細抖＋會衰減的低頻大擺）
+let bumps = BUMPS_ON; export const setBumps = on => { bumps = on; }; // 測試與看樣片用
 export function bump(f, { storm = false } = {}) {
+  if (!bumps) return null;
   const n = Number(f.id.split('-')[1]) * 2 + (f.kind === 'ship' ? 1 : 0); if (dice(n, 1) >= (storm ? CHANCE.storm : CHANCE.fair)) return null;
   const warn = SLOT[f.kind][dice(n, 2) < 0.5 ? 0 : 1], from = warn + WARN, to = from + (f.kind === 'ship' ? 12 : 5) + 2 * dice(n, 3);
   return { warn, from, to, calm: to + 1, jolts: f.kind === 'air' ? [0.35, 0.4 * (to - from), 0.7 * (to - from)].map((d, i) => ({ at: from + d, amp: 0.011 + 0.005 * dice(n, 6 + i), jit: 0.003, dur: 1.3, dir: [dice(n, 9 + i) < 0.5 ? -0.5 : 0.5, 1] })) : [] };

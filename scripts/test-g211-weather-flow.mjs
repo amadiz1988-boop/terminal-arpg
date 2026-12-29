@@ -11,14 +11,14 @@ import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
 import { PUSH_A, openPage } from './lib/top-bar-browser-checks.mjs';
 
 const SHOTS = process.env.WEATHER_SHOTS, ASSETS = process.env.WEATHER_PUBLIC, MIN = 60e3, TALL = { width: 390, height: 844, mobile: true, insets: { top: 47, bottom: 34, left: 0, right: 0 } };
-const info = JSON.parse(readFileSync(new URL('../public/ro/data/map-info.json', import.meta.url), 'utf8')), HOME = 'pay_fild01';
+const info = JSON.parse(readFileSync(new URL('../public/ro/data/map-info.json', import.meta.url), 'utf8')), HOME = 'pay_fild01', field = m => /_fild\d/.test(m);
 const summaries = Object.fromEntries([...new Set(info.worldMap.regions.flatMap(r => r.mapIds))].filter(id => info.maps[id]).map(id => [id, info.maps[id]])), townIds = new Set(info.worldMap.regions.filter(r => r.labelKind === 'town').flatMap(r => r.mapIds)); for (const t of ['prontera', 'geffen', 'izlude']) townIds.add(t);
 const towns = [...townIds].filter(id => summaries[id]).map(map => ({ map, name: summaries[map].name, kind: 'town', buttonState: 'AVAILABLE', townTeleportAvailable: true })), maps = Object.values(summaries).filter(m => !townIds.has(m.id)).map(m => ({ map: m.id, name: m.name, farmSelectionAvailable: true, buttonState: 'AVAILABLE', minLevel: 1, cost: 0, cooldownSeconds: 0 }));
 const viewSpots = Object.keys(VIEW_SPOTS).map(map => ({ map, name: summaries[map].name, kind: 'view', buttonState: 'AVAILABLE', townTeleportAvailable: true, cost: 0 }));
 const DATA = { maps, towns, viewSpots, cooldownSeconds: 60, player: { currentMap: HOME, phase: 'AUTO_FARM', savedTown: { map: 'prontera', name: '普隆德拉' }, savedTownSetupRequired: false }, worldMap: { ...info.worldMap, maps: summaries }, destinationList: { towns, wild: maps, caves: [] } };
-// 進行中的一件事與那一刻；三十天內都沒有＝排程改了，直接說，不要一直找下去
-const live = (what, ok) => { for (let t = Date.UTC(2026, 11, 29), end = t + 30 * 864e5; t < end; t += 5 * MIN) { const e = eventsAt(t, 0).current.find(e => t > e.phases.peak && t < e.phases.fade - 3 * MIN && ok(e.map)); if (e) return [t, e]; } if (what) throw new Error(`三十天內沒有${what}`); return [0, null]; };
-const [AT, CITY] = live('城鎮的事', m => townIds.has(m)), [WILD_AT, WILD] = live(null, m => /_fild\d/.test(m) && !VIEW_SPOTS[m]) /* 目前每個野外都有觀賞區；規則本身在 test-g211-weather-live.mjs */, [SEEN_AT, SEEN] = live('有觀賞區的野外', m => VIEW_SPOTS[m]);
+// CITY、SEEN＝城鎮、有觀賞區的野外各一件正在進行的事；排程裡找不到就紅，不准空轉（12/30：每張野外都有觀賞區之後，原本找「沒有觀賞區的野外」的迴圈永遠停不下來）
+const live = ok => { for (let t = Date.UTC(2026, 11, 29), end = t + 60 * 24 * 60 * MIN; t < end; t += 5 * MIN) { const e = eventsAt(t, 0).current.find(x => ok(x) && t > x.phases.peak && t < x.phases.fade - 3 * MIN); if (e) return [t, e]; } throw Error('排程 60 天內沒有這種事件'); };
+const [AT, CITY] = live(e => townIds.has(e.map)), [SEEN_AT, SEEN] = live(e => field(e.map) && VIEW_SPOTS[e.map]);
 
 let fixture; before(async () => { fixture = await createDashboardFixture(); if (SHOTS) mkdirSync(SHOTS, { recursive: true }); }); after(async () => { await fixture?.close(); });
 async function game(script, { query = '?weatherart=1', capabilities = { weather: { on: true } }, hunting = true, refuse = null, at = AT } = {}) {
@@ -67,9 +67,8 @@ void test('掛機中：大地圖小頭像 → 點了才出文字 → 先問一�
     await page.evaluate(m => push(m, 'AUTO_FARM'), HOME); await page.waitForFunction(() => !document.querySelector('.weather-back')); assert.equal(await page.evaluate(() => localStorage.getItem('g8l-weather-home')), null);
   });
 });
-void test('沒在掛機：不說暫停、到了沒有回去的鈕；沒有觀賞區的野外＝只有字、沒有按鈕；伺服器說結束了要看得懂', async () => {
+void test('沒在掛機：不說暫停、到了沒有回去的鈕；伺服器說結束了要看得懂', async () => {
   await game(async ({ page }) => { await bridge(page); await tapPin(page, CITY); await page.click('.weather-card button:first-child'); await page.waitForSelector('#worldMapConfirm:not(.hidden)'); assert.match(await page.textContent('#worldMapConfirmTitle'), /^飛到/); await page.click('#worldMapConfirmSubmit'); await sent(page, 1); await page.evaluate(m => push(m, 'IDLE'), CITY.map); await page.waitForTimeout(500); assert.equal(await page.locator('.weather-back').count(), 0); }, { hunting: false });
-  if (WILD) await game(async ({ page, shot }) => { await bridge(page); await tapPin(page, WILD); assert.match(await page.textContent('.weather-card'), new RegExp(WILD.name)); assert.deepEqual(await page.locator('.weather-card button').allTextContents(), ['關閉']); await shot('map-3-野外只有字.png'); }, { at: WILD_AT });
   await game(async ({ page }) => { await bridge(page); await tapPin(page, CITY); await page.click('.weather-card button:first-child'); await page.click('#worldMapConfirmSubmit'); await page.waitForFunction(() => /已經結束/.test(document.querySelector('#worldMapNotice').textContent)); assert.equal(await page.locator('.weather-back').count(), 0); }, { refuse: 'WEATHER_EVENT_OVER' });
 });
 void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進了觀賞區才算到、才有回去的鈕', async () => {

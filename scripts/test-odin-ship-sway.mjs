@@ -1,8 +1,12 @@
 // 航程搖晃：不超過使用者怕暈的上限、大搖晃夠久才一次、沒有突跳、大家算出來一樣
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bump, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
+import { bump, setBumps, sway } from '../ops/ro-stack/dashboard/odin-ship-sway.mjs';
 import { flight, TRAVEL } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
+import { flight as anyFlight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
+import { GAME_EPOCH as T0 } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+for (const kind of ['air', 'ship']) for (let n = 0; n < 60; n++) if (bump(anyFlight(kind, n, T0), { storm: true })) throw Error('顛簸應該預設關著');
+setBumps(true); // 顛簸、湧浪擱置中：算式照測
 
 const E = Date.UTC(2026, 11, 29), N = 400, each = fn => { for (const kind of ['air', 'ship']) for (let n = 0; n < N; n++) fn(flight(kind, n, E), kind); };
 test('機率：平常約四成、壞天氣約八成；離起降至少 90 秒、亂流搖 5～7 秒、長浪 12～14 秒、提醒在前', () => {
