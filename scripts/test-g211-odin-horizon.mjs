@@ -147,8 +147,11 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0)) {
   const shot = (o = {}) => inChrome(rimRun, { src, code, size, box, body: m.still.beyond, fog, air: { rgb: fog.color, top: 0.12 }, look: lookWith({ sun: sunAt(40) }), cam, U: sent.U, F: sent.uF, tick: T, on: true, ...o }), [on, off] = [await shot(), await shot({ code: [swapOnce(code[0], 'float k = rim(p);', 'float k = 0.0;'), code[1]] })], gap = (a, b) => Math.max(...a.map((v, j) => Math.abs(v - b[j])));
   const row = d => Math.ceil(129.5 + 20 / d * 130 / Math.tan(0.45)), edge = row(88), inner = row(62); // 眼睛高 20 格、離那條邊 88 格：畫面上從哪一列開始是圖裡的水；再往裡 26 格是哪一列
   assert.deepEqual([on.error, off.error, on.rim], [0, 0, [-1e6, 4, 190, 188]], '畫得出來；只有離地圖邊 16 格內的那幾邊要接');
-  return { on, off, gap, edge, inner };
+  assert.deepEqual(on.all.slice(0, edge), on.sky.slice(0, edge), '圖外那一片沒有動到'); assert.ok(gap(off.sky[edge - 1], off.all[edge]) > 60, '不接的話：一條直邊'); assert.ok(gap(on.sky[edge - 1], on.all[edge]) <= 3, `接起來了：${on.sky[edge - 1]}／${on.all[edge]}`);
+  for (let y = edge + 1; y <= inner; y++) assert.ok(gap(on.all[y], on.all[y - 1]) <= 14, `一路漸變，沒有第二條線：第 ${y} 列 ${on.all[y - 1]}／${on.all[y]}`); assert.deepEqual(on.all.slice(inner), off.all.slice(inner), '離邊 26 格以上逐點不變');
 }
 void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同色，一路漸變；離邊 26 格以上逐點不變（附變異）', { timeout: 600000 }, async () => {
-  const { on, off, gap, edge, inner } = await rimRules(SKY_SRC); console.log(edge, inner, '接縫', gap(on.sky[edge - 1], on.all[edge]), '以前', gap(off.sky[edge - 1], off.all[edge]), '每列', on.all.slice(edge, inner + 3).map((c, i) => gap(c, on.all[edge + i - 1])).join(' ')); console.log(JSON.stringify(on.all.slice(edge - 2, inner + 3)), JSON.stringify(off.all.slice(edge - 2, inner + 3)));
+  await rimRules(SKY_SRC); const [vs, fs] = freshCode(KINDS.lake, 0);
+  assert.deepEqual(await survivors([['圖外看得多斜都一樣亮', 'g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z)))', 'g8lOwn(uFarBody, 1.0)'], ['圖外照舊一種顏色', '? g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z))) :', '? uFarBody :'], ['每一邊都當成圖邊', '(v < 16 ? v : -1e6)', 'v']], (from, to) => rimRules(swapOnce(SKY_SRC, from, to))), [], '天空那一半：變異全被抓到');
+  assert.deepEqual(await survivors([['圖裡少一層霧', 'c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return', 'return'], ['一下子就換', '1.0 - smoothstep(3.0, 26.0,', '1.0 - smoothstep(3.0, 6.0,'], ['淡到圖中間去', '1.0 - smoothstep(3.0, 26.0,', '1.0 - smoothstep(3.0, 40.0,']], (from, to) => rimRules(SKY_SRC, [swapOnce(vs, from, to), fs])), [], '水那一半：變異全被抓到');
 });
