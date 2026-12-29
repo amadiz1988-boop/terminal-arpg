@@ -4378,7 +4378,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
         );
         if (rankingJobIds.includes(currentClassId))
-          $('#rankingJob').value = String(currentClassId);
+          $('#rankingJob').value = String(rankingSameJob[currentClassId] ?? currentClassId);
         void loadRanking();
       } else if (!characterShowcase.manifest) {
         const scope = captureClassicAccountScope();
