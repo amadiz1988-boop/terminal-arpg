@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
-import { DEFAULT_LOOK, FAR, PHOTO, skyChoice, waterMask } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { borderMap, DEFAULT_LOOK, FAR, PHOTO, skyChoice, waterMask } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { injectGround } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
@@ -43,15 +43,16 @@ async function skyRun({ src, patterns, steps }) {
     return p === 'fail' ? Promise.reject(new Error('HTTP 404')) : p === 'hang' ? new Promise(() => {}) : pano(p);
   } });
   const one = (w, h, fmt, type, px) => { const t = ct(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, type, gl.UNSIGNED_BYTE, new Uint8Array(px)); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-  const sea = o => ({ width: 200, height: 200, level: 0, mask: one(2, 1, gl.R8, gl.RED, o.wet), box: o.box, sheet: () => ({ texture: one(1, 1, gl.RGBA8, gl.RGBA, [...o.rgb, 255]), opacity: 0.64, wave: [0, 50, 0] }) }); // 200×200 的圖：左半、右半的邊有沒有水；水面圖是單色
+  const edgeOf = wet => { const b = mod.borderMap(Uint8Array.from({ length: 4096 }, (_, k) => wet[k % 64 < 32 ? 0 : 1]), () => 0, 200, 200); return { ...b, mask: one(64, 64, gl.RG8, gl.RG, b.edge) }; };
+  const sea = o => ({ mapped: true, width: 200, height: 200, level: 0, ...edgeOf(o.wet), box: o.box, sheet: () => (o.dry ? null : { texture: one(1, 1, gl.RGBA8, gl.RGBA, [...o.rgb, 255]), opacity: 0.64, wave: o.wave ?? [0, 50, 0] }) }); // 200×200 的圖：左半、右半的邊有沒有水；水面圖是單色
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
-    mod.setSkyLook(s.look); mod.setSkyAir(s.air ?? null); if (s.sea) mod.setFarMap(sea(s.sea)); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7], s.fog ?? null);
-    let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
+    mod.setAir(Boolean(s.on)); mod.setSkyLook(s.look); mod.setSkyAir(s.air ?? null); if (s.sea) mod.setFarMap(sea(s.sea)); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7], s.fog ?? null);
+    let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(s.cols ? px.filter((_, i) => (i >> 2) % W % s.cols === 0) : px); } // cols：每幾行取一行（每一列都有），少搬一點
     if (s.flush) await new Promise(r => setTimeout(r, 30));
     out.push({ px, diag: sky.diagnostics(), made, freed, rim: mod.skyAir(s.mv), sun: mod.photoSun() });
   }
-  return { W, H, out, urls };
+  return { W, H, out, urls, lows: globalThis.lows ?? 0, parts: globalThis.parts ?? [] };
 }
 const skyCam = (yaw, pitch = 30) => { // 從 (100, -20, 100) 往水平角 yaw、仰角 pitch 看（世界 y 往下）；手機直式 120×260
   const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180, eye = [100, -20, 100];
@@ -73,34 +74,52 @@ function groundPoint({ list, cases }) {
     const U = n => gl.getUniformLocation(p, n), A = (n, ...v) => { const i = gl.getAttribLocation(p, n); if (i >= 0) gl.vertexAttrib4f(i, ...v, ...[0, 0, 0, 1].slice(v.length)); }, pos = gl.getAttribLocation(p, 'aPosition'); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW); gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 0, 0);
     return cases.map(c => { tex(0, c.px); tex(1, c.tile); gl.uniform1i(U('uDiffuse'), 0); gl.uniform1i(U('uTileColor'), 1); A('aTextureCoord', ...c.uv); A('aTileColorCoord', ...(c.wall ? [0, 0] : [0.5, 0.5]));
       gl.uniformMatrix4fv(U('uModelViewMat'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.uniformMatrix4fv(U('uProjectionMat'), false, [c.d, 0, 0, 0, 0, c.d, 0, 0, 0, 0, 1, 0, 0, 0, c.d * 0.9998, c.d]); // 深度＝視窗 z × w ≈ d
-      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform2f(U('uG211Edge'), ...(c.edge ?? [0, 0])); gl.uniform4fv(U('uG211Blank[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]); gl.uniform1f(U('uG211Deep'), c.deep ?? 0); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); // 沒畫到＝桃紅
+      gl.uniform3f(U('uLightAmbient'), 1, 1, 1); gl.uniform3f(U('uLightEnv'), 1, 1, 1); gl.uniform1i(U('uFogUse'), 1); gl.uniform1f(U('uFogNear'), 30); gl.uniform1f(U('uFogFar'), 190); gl.uniform3f(U('uFogColor'), 0.2, 0.4, 0.8); gl.uniform1f(U('uG211Air'), c.air ?? 0); gl.uniform3f(U('uG211RimTo'), 0.2, 0.4, 0.8); gl.uniform2f(U('uG211Edge'), ...(c.edge ?? [0, 0])); gl.uniform4fv(U('uG211Blank[0]'), [0, 0, 0.5, 1, 2, 2, 2, 2]); gl.uniform1f(U('uG211Deep'), c.deep ?? 0); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); // 沒畫到＝桃紅
       gl.drawArrays(gl.TRIANGLES, 0, 3); const out = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; }); });
 }
 // ---- 海平線（使用者 12/26）：照片以下、地圖以外 ----
 async function farRules(src) {
   const look = lookWith({ sun: sunAt(40) }), cam = skyCam(0, 0), fog = { use: true, exist: true, near: 30, far: 190, color: [0.2, 0.4, 0.8] }, air = { rgb: fog.color, top: 0.12 }, rgb = [51, 102, 204], SEA = [0, 200, 60], step = (o = {}) => ({ look, tick: T, ...cam, read: true, ...o });
-  const { W, out } = await inChrome(skyRun, { src, patterns: { clear: { type: 'grad' } }, steps: [...showSteps(look, cam), step({ fog, air }), step({ fog, air, sea: { wet: [255, 255], rgb: SEA } }), step({ fog, air, sea: { wet: [0, 255], rgb: SEA } }), step({ fog, sea: { wet: [0, 0], rgb: SEA } }), step({ fog: { ...fog, use: false }, air, sea: { wet: [255, 255], rgb: SEA } }), step({ fog, air, sea: { wet: [255, 255], rgb: SEA, box: [0, 0, 200, 200] } })] });
-  const [plain, bare, sea, half, drone, clear, over] = out.filter(o => o.px), at = (o, x, y) => pxAt(o, W, x, y), off = (a, b) => Math.max(...a.map((v, j) => Math.abs(v - b[j]))), rows = [131, 134, 140, 150, 165, 180, 200, 230];
-  for (const y of [0, 20, 40, 60, 80, 100, 108]) for (const x of [2, 60, 117]) for (const o of [bare, sea, drone]) assert.deepEqual(at(o, x, y), at(plain, x, y), `照片上半逐點不變 (${x},${y})`);
-  for (const y of rows) for (const x of [2, 60, 117]) assert.ok(off(at(bare, x, y), rgb) <= (y < 135 ? 3 : 0.24 * 204), `沒有海：霧色、只有淡淡的起伏 (${x},${y}) ${at(bare, x, y)}`);
-  const tones = new Set(rows.flatMap(y => [2, 30, 60, 90, 117].map(x => at(bare, x, y)[2]))); assert.ok(tones.size > 6, `不是一整塊同色：${tones.size} 種`);
-  for (const y of [131, 133]) assert.ok(off(at(drone, 2, y), at(drone, 117, y)) <= 3, `沒有空氣（城鎮空拍）也沒有直條：第 ${y} 列左右同色`);
+  const { W, out } = await inChrome(skyRun, { src, patterns: { clear: { type: 'grad' } }, steps: [...showSteps(look, cam), step({ fog, air }), step({ fog, air, sea: { wet: [255, 255], rgb: SEA } }), step({ fog, air, sea: { wet: [0, 255], rgb: SEA } }), step({ fog, sea: { wet: [0, 0], rgb: SEA } }), step({ fog: { ...fog, use: false }, air, sea: { wet: [255, 255], rgb: SEA } }), step({ fog, air, sea: { wet: [255, 255], rgb: SEA, box: [0, 0, 200, 200] } }), step({ fog, air, sea: { wet: [0, 0], rgb: SEA, dry: true } }), ...[SEA, [200, 0, 60]].map(rgb => step({ fog, air, on: true, sea: { wet: [255, 255], rgb, box: [4, 4, 180, 180] } }))] });
+  const [plain, bare, sea, half, drone, clear, over, land, short, shorter] = out.filter(o => o.px), at = (o, x, y) => pxAt(o, W, x, y), off = (a, b) => Math.max(...a.map((v, j) => Math.abs(v - b[j]))), rows = [131, 134, 140, 150, 165, 180, 200, 230], haze = rgb.map((c, j) => c + (255 * DEFAULT_LOOK.horizon[j] - c) * FAR.haze), near = haze.map((c, j) => rgb[j] + (c - rgb[j]) * FAR.near);
+  for (const y of [0, 20, 40, 60, 80, 100, 108]) for (const x of [2, 60, 117]) for (const o of y < 86 ? [bare, sea, drone, land] : [sea]) assert.deepEqual(at(o, x, y), at(plain, x, y), `照片上半逐點不變 (${x},${y})`);
+  for (const y of rows) for (const x of [2, 60, 117]) assert.ok(Math.max(off(at(bare, x, y), haze), off(at(bare, x, y), near)) <= off(haze, near) + 2, `沒有海、地圖無邊：天邊的顏色 (${x},${y}) ${at(bare, x, y)}`);
+  // 陸地的天邊：照片照原來的比例一路到地平線、低空淡成更亮的那一帶，再平滑淡成地圖邊的顏色（眼睛高 20 格、離邊 100 格＝仰角正弦 -0.196，約第 183 列），沒有界線
+  const down = Array.from({ length: 180 }, (_, y) => at(land, 60, y)); down.slice(1).forEach((c, y) => assert.ok(off(c, down[y]) <= 8, `第 ${y} 列到下一列沒有界線：${down[y]}／${c}`)); assert.ok(off(at(land, 60, 129), haze) <= 3, `地平線＝最亮的那一帶 ${at(land, 60, 129)}／${haze}`); assert.ok(off(at(land, 60, 110), haze) > 10, '地平線上面還看得到照片'); for (const y of [184, 190, 230]) assert.ok(off(at(land, 60, y), near) <= 1, `地圖邊以下全是地圖邊的顏色 ${at(land, 60, y)}／${near}`);
+  assert.ok(haze.reduce((a, b) => a + b) > rgb.reduce((a, b) => a + b) + 60, '晴天的天邊比原本的霧亮');
+  for (const y of [184, 230]) assert.ok(off(at(drone, 2, y), at(drone, 117, y)) <= 3, `沒有空氣（城鎮空拍）也沒有直條：第 ${y} 列左右同色`);
   assert.ok(off(at(sea, 60, 130), at(sea, 60, 129)) <= 3, `海平線上下接得起來：${at(sea, 60, 129)}／${at(sea, 60, 130)}`); assert.ok(off(at(sea, 60, 131), rgb) <= 6, `最遠的海就是霧色：${at(sea, 60, 131)}`);
   const far = rows.map(y => off(at(sea, 60, y), rgb)); assert.ok(far.every((v, i) => !i || v >= far[i - 1] - 1), `越近越像海、一路漸變：${far}`); assert.ok(far.at(-1) > 60, `圖邊看得到海：${far}`);
   assert.ok(off(at(clear, 60, 131), rgb) <= 6, `原廠的霧關著，最遠的海一樣融進天空：${at(clear, 60, 131)}`);
-  const near = [0, 1, 2].map(j => 255 * FAR.floor[j] * 0.36 + SEA[j] * 0.64); { const k = (230.5 - 130) / 130 * Math.tan(0.45), d = 20 / k, s = Math.min(1, (d - 30) / 160), w = s * s * (3 - 2 * s); assert.ok(d < 100, '這一列在地圖裡'); assert.ok(off(at(sea, 60, 230), near.map((v, j) => v + (rgb[j] - v) * w)) <= 3, `圖邊的海＝原廠的水面圖疊在水底上，再照原廠的霧：${at(sea, 60, 230)}`); }
+  const wave = [0, 1, 2].map(j => 255 * FAR.floor[j] * 0.36 + SEA[j] * 0.64); { const k = (230.5 - 130) / 130 * Math.tan(0.45), d = 20 / k, s = Math.min(1, (d - 30) / 160), w = s * s * (3 - 2 * s); assert.ok(d < 100, '這一列在地圖裡'); assert.ok(off(at(sea, 60, 230), wave.map((v, j) => v + (rgb[j] - v) * w)) <= 3, `圖邊的海＝原廠的水面圖疊在水底上，再照原廠的霧：${at(sea, 60, 230)}`); }
   for (const y of rows) if (y < 180) assert.deepEqual(at(over, 60, y), at(sea, 60, y), `圖外照畫 ${y}`);
   assert.ok(at(over, 60, 230)[1] < 110 && at(sea, 60, 230)[1] > 120, `圖裡的水面自己會蓋上來：只畫水底，不疊兩層 ${at(over, 60, 230)}／${at(sea, 60, 230)}`);
+  assert.ok(off(at(short, 60, 190), at(shorter, 60, 190)) > 10 && off(at(short, 60, 230), at(shorter, 60, 230)) <= 1, `原廠水面比地圖邊早 20 格結束：中間那幾格也要畫海，不能空一條；水面範圍裡只畫水底 ${at(short, 60, 190)}／${at(shorter, 60, 190)}`);
   const seen = [2, 117].map(x => off(at(half, x, 200), rgb)); assert.ok(Math.min(...seen) <= 40 && Math.max(...seen) > 40, `只有一半的邊有水：那一半才有海 ${seen}`);
 }
-void test('海平線：真的 WebGL2——照片上半逐點不變；沒有海的邊整片霧、沒有直條；有海的邊接著鋪到地平線、一路淡成霧（附變異）', { timeout: 240000 }, async () => {
+void test('海平線：真的 WebGL2——照片上半逐點不變；沒有海的邊整片霧、沒有直條；有海的邊接著鋪到地平線、一路淡成霧（附變異）', { timeout: 600000 }, async () => {
   await farRules(SKY_SRC);
   assert.deepEqual(await survivors([
-    ['照舊拉直條', 'if (uFar.w > 0.0) { color', 'if (false) { color'], ['海不淡進霧', 'return mix(c, uFarAir, k * (2.0 - k));', 'return c;'], ['沒有海', 'smoothstep(0.1, 0.6, texture(uFarWet, p / uFarMap.xy).r)', '0.0'], ['到處是海', 'smoothstep(0.1, 0.6, texture(uFarWet, p / uFarMap.xy).r)', '1.0'], ['圖裡疊兩層水', 'if (!under(d)) {', '{'], ['不吃原廠的霧', 'uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)', '0.0'],
+    ['水面和地圖邊之間空一條', 'vec2 m = max((uFarBox.xy - uFar.xy) / d.xz, (uFarBox.zw - uFar.xy) / d.xz); return', 'vec2 m = max(-uFar.xy / d.xz, (uFarMap.xy - uFar.xy) / d.xz); return'], ['照舊拉直條', 'if (uFar.w > 0.0) { float top', 'if (false) { float top'], ['陸地的天邊一條界線', 'smoothstep(0.0, top, h)', 'step(0.5 * top, h)'], ['天邊照舊灰', 'const k = FAR.haze', 'const k = 0 * FAR.haze'], ['海邊圖也改亮', 'if (farMap.coast) return', 'if (false) return'], ['海不淡進霧', 'return mix(c, uFarAir, k * (2.0 - k));', 'return c;'], ['沒有海', 'smoothstep(0.1, 0.6, b.x)', '0.0'], ['到處是海', 'smoothstep(0.1, 0.6, b.x)', '1.0'], ['圖裡疊兩層水', 'if (!under(d)) {', '{'], ['不吃原廠的霧', 'c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return', 'return'],
   ], (from, to) => farRules(swapOnce(SKY_SRC, from, to))), [], '變異全被抓到');
+});
+// 往下看、地平線不在畫面裡：換便宜的那一支（odin-sky.mjs LOW），畫出來要和完整的那一支一樣，換的那一格才不會跳
+async function lowRules(src) {
+  const look = lookWith({ sun: sunAt(40) }), fog = { use: true, exist: true, near: 30, far: 190, color: [0.2, 0.4, 0.8] }, air = { rgb: fog.color, top: 0.12 };
+  const kinds = [{ wet: [255, 255], box: [4, 4, 190, 190], wave: [3, 50, 20] }, { wet: [0, 0], dry: true }, { wet: [0, 255], box: [100, 0, 200, 200] }].map(o => ({ rgb: [0, 200, 60], ...o })), ALL = [0, -10, -24, -28, -34, -45, -60, -85], shots = ALL.flatMap(pitch => kinds.flatMap(sea => [true, false].map(on => ({ pitch, look, tick: T, ...skyCam(0, pitch), read: true, cols: 9, fog, air, sea, on })))), steps = [...showSteps(look, skyCam(0, 0)), ...shots];
+  const SPLIT = '{ wet, out } = far ? wade(modelView, projection) : { wet: -1, out: 1 }, top = down ? out : 1', full = swapOnce(swapOnce(src, 'down = far && dives(modelView, projection)', 'down = false'), SPLIT, '{ wet, top } = { wet: -1, top: 1 }'), used = swapOnce(swapOnce(src, SPLIT, `${SPLIT}, seen = (globalThis.parts ??= []).push([wet, top])`), 'down = far && dives(modelView, projection)', 'down = far && dives(modelView, projection) && (globalThis.lows = (globalThis.lows ?? 0) + 1) > 0');
+  const run = s => inChrome(skyRun, { src: s, patterns: { clear: { type: 'grad' } }, steps }), [a, b] = [await run(full), await run(used)], halves = b.parts, from = steps.length - shots.length;
+  // 水面盡頭那條浪緣上零星一兩點是小數進位，最多放過 3 點
+  shots.forEach((shot, k) => { const x = a.out[from + k].px, y = b.out[from + k].px; const bad = new Set(); for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 1) bad.add(i >> 2); assert.ok(bad.size <= 3, `仰角 ${shot.pitch}、第 ${k} 張：${bad.size} 點不同，在第 ${[...new Set([...bad].map(i => 259 - Math.floor(i / 14)))].slice(0, 9)} 列`); });
+  assert.ok(halves.some(([v]) => v > -0.9 && v < 0.9) && halves.some(([v]) => v === 1) && halves.some(([v, t]) => t < 1 && t > v), `圖裡的水面、水面外各自另外畫：有一部分的、有整個畫面的 ${JSON.stringify(halves)}`); assert.ok(b.lows >= 12 && b.lows < shots.length * 0.75, `往下看才換便宜的那一支 ${b.lows}／${shots.length}`);
+}
+void test('海平線：往下看換便宜的那一支，畫出來一樣（附變異）', { timeout: 600000 }, async () => {
+  await lowRules(SKY_SRC);
+  assert.deepEqual(await survivors([['還看得到陸地的天邊就換', 'Math.max(0.03, drop + 2)', '-1'], ['水底那一塊多畫幾列', 'half(-1, 1, inside)[0]', 'half(-1, 1, inside)[0] + 0.1'], ['水面外那一塊多畫幾列', 'half(wet, 1, v => !outside(v))[1]', 'half(wet, 1, v => !outside(v))[1] - 0.1'], ['永遠不換', 'if (d[1] < 0.03 * flat) return false;', 'return false;'], ['水底那一塊少了霧', "1e-4); color = vec4(bed(t), 1.0); }", "1e-4); color = vec4(bottom(t), 1.0); }"]], (from, to) => lowRules(swapOnce(SKY_SRC, from, to))), [], '變異全被抓到');
 });
 void test('海平線：水在哪裡、?sky= 退回開關、地圖邊的地面淡進霧', { timeout: 120000 }, async () => {
   const quad = (x, z) => Array.from({ length: 6 }, () => [x * 2, 5, z * 2, 0, 0]).flat(), mesh = []; let n = 0; for (let z = 0; z < 32; z++) for (let x = 20; x < 31; x++) { mesh.push(...quad(x, z)); n += 6; } // 64×64 格的圖：右邊是海，最外一圈原廠沒鋪
+  const b = borderMap(new Uint8Array(4096), x => (x > 30 ? 12 : 2), 64, 64); assert.deepEqual([b.low, b.span, b.edge[(5 * 64) * 2 + 1], b.edge[(5 * 64 + 63) * 2 + 1], b.edge[(5 * 64 + 30) * 2 + 1]], [2, 10, 0, 255, 0], '地圖邊有多高：一邊低一邊高，裡面不記'); assert.equal(b.coast, false); const rim = Uint8Array.from({ length: 4096 }, (_, k) => (k < 128 || k % 64 > 60 ? 255 : 0)); assert.equal(borderMap(rim, () => 0, 64, 64).coast, true, '四邊有兩邊是海：海邊的圖'); assert.equal(borderMap(rim.map((v, k) => (k < 9 ? v : 0)), () => 0, 64, 64).coast, false, '邊上只有一小段水（河、池塘）：不算');
   const m = waterMask(mesh, n, 64, 64, 16); assert.deepEqual([m[5 * 16 + 15], m[5 * 16 + 12], m[5 * 16 + 3], m[5 * 16]], [255, 255, 0, 0], '右邊的邊補成海、左邊沒有'); assert.equal(waterMask([], 0, 64, 64).some(Boolean), false);
   const kept = {}, store = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }; assert.deepEqual(['', '?sky=old', '', '?sky=what', '?sky=new', ''].map(q => skyChoice(q, store)), ['new', 'old', 'old', 'old', 'new', 'new'], '預設新的；?sky=old 記在這支裝置上，?sky=new 回來'); assert.equal(skyChoice('?sky=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), 'old');
   const { vs, fs } = injectGround(groundVs, groundFs), base = { px: [200, 180, 90, 255], tile: [255, 255, 255, 255], uv: [0.75, 0.5] }, [got] = await inChrome(groundPoint, { list: [{ vs, fs }], cases: [{ ...base, d: 10, air: 1, edge: [400, 400] }, { ...base, d: 60, air: 1, edge: [400, 400] }, { ...base, d: 60, air: 1 }, { ...base, d: 60, edge: [400, 400] }] }); // 這一點在世界座標 (0, 0)＝圖角

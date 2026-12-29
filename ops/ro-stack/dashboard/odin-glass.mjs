@@ -49,7 +49,7 @@ export function leanChoice(search = globalThis.location?.search ?? '', store = n
   return q === 'new';
 }
 // 疊上去版（FPS-L1 第九階段，12/24）：網址加 ?glass=over 打開；?glass=wet＝只在濕或有霧時用、乾玻璃照舊（乾的舊畫法本來就只有兩筆）。和省力玻璃記在同一格，?glass=old／new 取消。回 'over'／'wet'／null
-// ?glass=dry（12/25 手機變熱；使用者 12/25 起沒選過就是它，?glass=old 關）：玻璃是乾的、這一格沒有人要場景的貼圖時，場景直接畫到畫布，玻璃疊上去；其餘照舊畫法。手機的畫布這時才帶深度（odin-rbl-context.mjs），所以要重開頁
+// ?glass=dry（12/25 手機變熱；使用者 12/25 起沒選過就是它，?glass=old 關）：這一格沒有人要場景的貼圖時，場景直接畫到畫布，玻璃疊上去（12/29 起下雨、起霧也是：原本濕玻璃走舊畫法，佔雨天整格顯示卡一半以上）；有人要貼圖時，乾的照舊畫法、濕的讀貼圖疊上去（over）。手機的畫布這時才帶深度（odin-rbl-context.mjs），所以要重開頁
 const PLANS = new Set(['over', 'wet', 'dry']);
 export function planChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('glass'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
@@ -360,7 +360,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   // 一趟版（FPS-L1 R7，12/24；預設不開，先給樣品頁在手機上量）：plan() 回 'one'＝場景畫完直接在最後那張畫布上一趟畫完（合成＋水珠），中間不換畫布、不上傳；
   // 縮圖（連縮圖鏈）、模糊、光暈圖、乾玻璃的光圖用上一格的，等這一格全部畫完（傷害數字也畫完）才更新給下一格；鏡頭硬切、還沒有圖的那一格照舊當格先畫。
   // 每格上傳的水滴資料提到開始畫最後那一趟之前（路徑圖本來就在前面）。回 'early'＝只有上傳提前那一樣（量原因用）。算式一行沒動；執行中 lean(false) 一樣退回舊玻璃
-  const mode = () => { const m = leanOff ? null : pick === null ? plan() : PLANS.has(pick) ? pick : null; return m === 'wet' ? (dampNow ? 'over' : null) : m === 'dry' ? (direct && !dampNow ? 'direct' : null) : m; }, early = () => { const m = mode(); return m === 'one' || m === 'early'; }; // 'wet'：只在濕或有霧的那幾格當成 'over'，乾的照舊
+  const mode = () => { const m = leanOff ? null : pick === null ? plan() : PLANS.has(pick) ? pick : null; return m === 'wet' ? (dampNow ? 'over' : null) : m === 'dry' ? (direct ? 'direct' : dampNow ? 'over' : null) : m; }, early = () => { const m = mode(); return m === 'one' || m === 'early'; }; // 'wet'：只在濕或有霧的那幾格當成 'over'，乾的照舊
   let after = null; // 一趟版：這一格畫完才做的事（PostProcess.render 的最後）
   // 疊上去版（FPS-L1 R7b～R7e，12/24；預設不開）：plan() 回 'over'＝玻璃不讀當下畫面——水珠、霧光讀主程式拼好送來的小圖（scenery），霧與反光先在 1/4 大小算成「留下幾成＋加多少光」，
   // 全畫面只剩一筆；上傳與小圖都在場景開始畫之前做完（isActive），場景畫完才疊上去。回 'direct'＝連「先把場景畫到別張」都不要：這個模組不算後製（isActive 回 false），
@@ -445,7 +445,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     // 光在濕玻璃、霧上往前散的光暈：太陽或月亮（真的位置）（燈火直接用縮圖裡真的亮著的那幾塊，COMP_FS）
     const F = cameraFrame(view), sun = lightOnGlass(F, p.key.dir, null), lampC = LAMP.map(v => v * 1.5 * p.bokeh);
     let sunny = null; const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? (lag || (ovm && !drops.fresh()) ? drops.mist(g, lampC, true) : drops.mist(g, lampC, part('skip') && !drops.fresh())) : null, glow = small && lit && soft > 0 ? drops.halo(g, sunny = { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX }, lag || (ovm && !layerNow)) : null;
-    if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(() => { drops.shrink(g, input ?? drops.grab(g, W, H), W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); }); // 疊上去版、主程式沒送小圖：每 1/8 秒抄一次縮圖（連縮圖鏈、模糊），排在這一格全部畫完之後；場景不在貼圖裡（direct）就沒得抄
+    const copy = () => { drops.shrink(g, input ?? drops.grab(g, W, H), W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); };
+    if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(copy); // 疊上去版、主程式沒送小圖：每 1/8 秒抄一次縮圖（連縮圖鏈、模糊），排在這一格全部畫完之後
+    const under = damp && mode() === 'direct' && late?.at(-1) === copy ? late.pop() : null; // 濕玻璃直接疊在畫布上：改在玻璃疊上去之前抄。畫完才抄會把霧和水珠自己也抄進去，一次比一次濃
     if (lag && small && !keep) late.push(() => { drops.shrink(g, input, W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); if (glow) drops.halo(g, sunny, false); });
     const veil = glow ? 1.1 * (p.low - 0.6) * p.dew * Math.max(...p.beam) * p.key.front * soft : 0; // 水氣把直射光散掉多少：太陽越低、玻璃越濕越多（逆光時景物變成剪影）
     const half = Math.atan(1 / (projection()?.[5] ?? 2.4)), top = F.back[1] * Math.cos(half) + Math.sqrt(Math.max(0, 1 - F.back[1] ** 2)) * Math.sin(half); // 畫面上緣那條視線的仰角（sin）：大於 0 看得到天
@@ -479,7 +481,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (ovm) { // 疊上去：場景在貼圖裡（input）＝讀場景＋疊合圖直接出結果；場景已經在畫布上＝混色疊上去（一筆、只讀疊合圖）。浮塵那幾個小三角形也用混色
       liteWas = null; ovWas = true; const mixOn = () => { g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); }; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]);
       if (input) { const u = P.overOut.uniform; PostProcess.beforeRenderPass(g, out); g.useProgram(P.overOut); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uScene, 0); g.uniform1i(u.uOver, 1); draw(P.overOut); }
-      else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); if (p.pane > 0.001 && (pick ?? plan()) === 'dry') bend(g, feed); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
+      else { under?.(); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); if (p.pane > 0.001 && (pick ?? plan()) === 'dry') bend(g, feed); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
       if (motes && held) { const m = P.overMote.uniform; mixOn(); g.useProgram(P.overMote); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, held); g.uniform1i(m.uScene, 0); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, Ot.tex[1]); g.uniform1i(m.uAirMap, 2);
         g.uniform1f(m.uAspect, asp); g.uniform2f(m.uDust, t / 1000 % 3600, 1 / H); g.uniform4f(m.uAir, ...float4); g.bindBuffer(g.ARRAY_BUFFER, quad); g.drawArrays(g.TRIANGLES, 6, 3 * motes); }
       g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND); // 還成原廠平常那一種：後面的數字、下一格的樹都照它
@@ -530,7 +532,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       if (!active) freeLayer(); // 省力玻璃的小圖：玻璃沒在畫（關掉、進室內、讓開）才還；換圖不還（大小沒變）
       ovTail = null; ovWas = false;
       const wetish = params.rain > 0.005 || params.dew > 0.005 || params.fog > 0.02 || params.mist > 0.02; dampNow = wetish; direct = deep && !PostProcess.sceneReaders?.some(f => f()); // 有水、有霧才需要小圖（乾玻璃只有浮塵會看它）
-      if (active && overPlan() && !over?.live() && (scn || drops.held() || !wetish) && (mode() === 'over' || scn || drops.scene() || !wetish)) { // 疊上去版：上傳、小圖、疊合圖現在就做（用的是上一格的鏡頭：這一格的還沒更新）。還沒有任何小圖的第一格、direct 而主程式沒送小圖：照舊畫法
+      if (active && overPlan() && !over?.live() && (scn || drops.held() || !wetish) && (mode() === 'over' || scn || drops.scene() || !wetish || (pick ?? plan()) === 'dry')) { // 疊上去版：上傳、小圖、疊合圖現在就做（用的是上一格的鏡頭：這一格的還沒更新）。還沒有任何小圖的第一格、direct 而主程式沒送小圖：照舊畫法
         if (scn) { drops.scenery(gl, scn[0], scn[1], scn[2]); scn = null; } else drops.stale();
         overProg(); params = look(); pass(gl, null, null, params, true); if (mode() === 'direct') return false; // direct：不佔後製那一張，場景直接畫到畫布，疊在 PostProcess.render 的最後
       }

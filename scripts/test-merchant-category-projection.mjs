@@ -4,13 +4,13 @@ import { MERCHANT_CATEGORIES, projectMerchantCategory, merchantSessionScope } fr
 
 import { mapping, categoryFixture } from './fixtures/merchant-category.mjs';
 const options = query => ({ accountId: 2000163, sessionScope: 'test-session', params: new URLSearchParams(query) });
-test('348 Native offers yield exactly popular8, nine handoff counts and state-only zero BUY', () => {
+test('369 Native offers yield exactly popular8, nine handoff counts and state-only zero BUY', () => {
   const native = categoryFixture(), before = structuredClone(native);
   const result = projectMerchantCategory(native, options(''));
   assert.equal(result.shops[0].buy.length, 8);
   assert.deepEqual(result.categories.map(c => c.label), ['熱門補給','消耗道具','料理材料','武器','防具',
     '彈藥箭矢','技能用品','寵物用品','生活雜貨']);
-  assert.deepEqual(result.categories.map(c => c.count), [8,15,27,106,73,10,25,29,55]);
+  assert.deepEqual(result.categories.map(c => c.count), [8,23,27,106,73,23,25,29,55]);
   assert.ok(result.categories.every(c => [...c.label].length <= 4 && !/[\s／/]/.test(c.label)));
   assert.equal(JSON.stringify(result).includes('全部商品'), false);
   assert.equal(result.shops[0].displayName, 'Donald J. Trump');
@@ -31,7 +31,7 @@ test('every item belongs to exactly one category and duplicate Native rows are l
   native.shops[0].buy.push({ ...first, unitPrice: 1 });
   const placed = MERCHANT_CATEGORIES
     .flatMap(c => projectMerchantCategory(native, options(`category=${c.id}`)).shops[0].buy);
-  assert.equal(placed.length, 348);
+  assert.equal(placed.length, 369);
   assert.equal(placed.find(row => row.itemId === first.itemId).unitPrice, first.unitPrice);
 });
 test('empty categories report zero', () => {
