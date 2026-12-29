@@ -23,7 +23,7 @@ export function cuesOf(f, { legs = 0, storm = stormOn(f) } = {}) {
     ...(legs > 0 ? [{ at: dock + 3, id: `deck-${f.kind}-cap-arr-${KEY[f.from]}`, who: 'cap' }, { at: dock + 58, id: `crew-${K[old.from]}-${a}-b-${crewOf(old)}`, who: crewOf(old) }] : []),
     { at: -360, id: `crew-talk-ask-${pick(3, 0)}-${who}`, who, visit: true }, { at: -240, id: `crew-talk-ask-${pick(3, 1)}-${who}`, who, visit: true },
     { at: -120, id: leg('w'), who, ground: sea || see },
-    ...(legs === 0 ? [{ at: 12, id: `deck-${f.kind}-cap-hi-${pick(2, 0)}`, who: 'cap' }] : []),
+    ...(legs === 0 ? [{ at: 12, id: `deck-${f.kind}-cap-hi-${sea ? pick(2, 0) * 2 - 1 : pick(2, 0)}`, who: 'cap' }] : []),
     ...(hit ? [{ at: hit.warn, id: `crew-${f.kind}-bump-${pick(3, 0)}-${who}`, who, urgent: true }, { at: hit.calm, id: `crew-${f.kind}-calm-${pick(3, 0)}-${who}`, who, urgent: true }] : []), ...tour,
   ].filter(c => c.at < TRAVEL[f.kind]).sort((p, q) => p.at - q.at);
 }
