@@ -50,6 +50,9 @@ test('去看看送觀賞圖的代號和第一個點；一般城鎮、按狩獵�
 test('代號不能從網頁直接指定，沒有觀賞區的野外圖也不能當城鎮去', async () => {
   for (const map of ['g8lv_prt08', 'prt_fild01']) await assert.rejects(press('travel.town', map), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
   await assert.rejects(press('hunt.target', 'g8lv_prt08'), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
+  assert.equal(mapRow('farm', 'zz_none'), null);
+  const bare = vm.runInNewContext(`(${mapRow})`, { viewRow, playerWorldMapProjection: { farmRows: new Map(), townRows: new Map() } });
+  assert.equal(bare('farm', 'prt_fild08'), null, '狩獵清單沒有的圖，不能借觀賞區那一列去狩獵');
 });
 
 // 真的產生器建的那一欄（其餘輸入空的）
@@ -99,7 +102,7 @@ ${between(app, 'function odinExploreState(', '\n}\n')}\n}\n${between(app, 'funct
 }
 const settle = () => new Promise(done => setTimeout(done, 5));
 
-test('頁面：在同名的狩獵圖上按去看看，等到伺服器說站在觀賞區才算抵達，名字是中文', async () => {
+test('頁面：在同名的狩獵圖上按去看看，等到伺服器說站在觀賞區才算抵達，名字是中文', { timeout: 5000 }, async () => {
   const h = page();
   h.context.selectTownWorldMap('prt_fild08');
   assert.equal(h.$('#worldMapConfirmTitle').textContent, '前往普隆德拉原野觀賞區？抵達後可以自由走動，不會遇到怪物。');
@@ -115,7 +118,7 @@ test('頁面：在同名的狩獵圖上按去看看，等到伺服器說站在�
   assert.deepEqual(h.arrived.at(-1), ['抵達', 'prt_fild08', '普隆德拉原野']);
 });
 
-test('頁面：一般城鎮的字和到站判斷不變', async () => {
+test('頁面：一般城鎮的字和到站判斷不變', { timeout: 5000 }, async () => {
   const h = page();
   h.context.selectTownWorldMap('prontera');
   assert.equal(h.$('#worldMapConfirmTitle').textContent, '前往普隆德拉？抵達後回城待機。');
