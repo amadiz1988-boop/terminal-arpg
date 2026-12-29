@@ -272,8 +272,8 @@ const MUTANTS = [
 // --- Server side (MAJOR-3, MAJOR-4): the cases run alone under a rewritten source, in a process of their own.
 const DASHBOARD = 'ops/ro-stack/dashboard.mjs', TABLE = 'ops/ro-stack/command-table.mjs', OBSERVATORY = 'ops/ro-stack/web-experience/player-web-observatory.mjs';
 const SERVER_MUTANTS = [
-  ['srv.viewSwitch.cond', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = action !== 'odin_eye';`],
-  ['srv.viewSwitch.false', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = false;`],
+  ['srv.viewSwitch.cond', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = action !== 'odin_eye';`],
+  ['srv.viewSwitch.false', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = false;`],
   ['srv.expected.del', DASHBOARD, `const expectedRevision = allocation || viewSwitch ? 0 : stateRevision`, `const expectedRevision = allocation ? 0 : stateRevision`],
   ['srv.payload.del', DASHBOARD, `  if (viewSwitch) {\n    // Exactly Native's`, `  if (false) {\n    // Exactly Native's`],
   ['srv.validate.del', DASHBOARD, `body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n    payloadObject = strike`, `body.viewerToken.length > 128)\n      void 0;\n    payloadObject = strike`],
@@ -285,11 +285,15 @@ const SERVER_MUTANTS = [
   ['srv.payload.extra', DASHBOARD, `: { on: body.on, viewerToken: body.viewerToken };`, `: { ...body };`],
   ['srv.actionset.del', TABLE, `'stop', 'stop_farm', 'odin_eye',`, `'stop', 'stop_farm',`],
   // 諸神黃昏斷界 (odin_strike)
-  ['srv.strike.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike;`, `const viewSwitch = action === 'odin_eye';`],
+  ['srv.strike.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = action === 'odin_eye' || land;`],
   ['srv.strike.tempo', DASHBOARD, `strike ? !['std', 'slow', 'short'].includes(body.tempo) :`, `strike ? false :`],
   ['srv.strike.short', DASHBOARD, `!['std', 'slow', 'short'].includes(body.tempo)`, `!['std', 'slow'].includes(body.tempo)`],
   ['srv.strike.payload.extra', DASHBOARD, `strike ? { viewerToken: body.viewerToken, tempo: body.tempo } :`, `strike ? { ...body } :`],
-  ['srv.strike.actionset.del', TABLE, `'odin_eye', 'odin_strike', 'explore_move',`, `'odin_eye', 'explore_move',`],
+  ['srv.strike.actionset.del', TABLE, `'odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move',`, `'odin_eye', 'odin_strike_land', 'explore_move',`],
+  ['srv.land.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = action === 'odin_eye' || strike;`],
+  ['srv.land.strikeId', DASHBOARD, `land ? !commandIdPattern.test(String(body.strikeId ?? '')) :`, `land ? false :`],
+  ['srv.land.payload.extra', DASHBOARD, `land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } :`, `land ? { ...body } :`],
+  ['srv.land.actionset.del', TABLE, `'odin_strike', 'odin_strike_land', 'explore_move',`, `'odin_strike', 'explore_move',`],
   ['srv.observatory.domain.del', OBSERVATORY, `'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',`, `'MAIN_THREAD_UI_STALL',`],
   ['srv.observatory.metric.del', OBSERVATORY, `'link_load_failed', 'request_gave_up'],`, `'link_load_failed'],`],
 ];
