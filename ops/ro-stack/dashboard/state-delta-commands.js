@@ -347,6 +347,25 @@
     if (now || (held && Number(state?.character?.charId) !== held.charId)) held = null;
     return held?.text;
   }
+  // One short line over the page for three seconds (已抵達…, 回世界樹, the answer to a hunt press: #automationNotice is below the first
+  // screen on a phone). One node, one timer: an older line never hides a newer one early.
+  let toastTimer = null;
+  function toast(text) {
+    const node = root.document?.querySelector?.('#worldMapArrivalToast');
+    if (!node || !text) return;
+    node.textContent = text; node.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.add('hidden'), 3000);
+  }
+  // A hunt goes on with a full bag (user rule 12/03: never stop for it): said once per full bag, again only after it had real room (95%).
+  let bagTold = null;
+  function tellBagFull(state) {
+    const cid = Number(state?.character?.charId), used = Number(state?.derived?.inventorySlots), max = Number(state?.derived?.inventoryMaxSlots);
+    if (!(max > 0) || !(used >= 0)) return;
+    if (bagTold !== cid || used <= max * 0.95) bagTold = null;
+    if (bagTold !== null || !state.running || used < max) return;
+    bagTold = cid;
+    toast(root.StateDelta.knownReasonText('INVENTORY_STOP_PICKUP_SLOTS'));
+  }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query, resumed = false}) {
@@ -365,7 +384,7 @@
           // final result is still the arv under closedThrough.
           onUpdate: row => { if (!row?.routed) return; unlock(); if (!latest()) return; sync();
             query('#automationNotice').textContent = HUNT_ROUTE_TEXT[row.receipt?.route] ?? HUNT_ROUTE_TEXT.TRAVEL; },
-          onDeadline: () => { unlock(); if (!latest()) return; sync(); query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; }});
+          onDeadline: () => { unlock(); if (!latest()) return; sync(); toast(query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING); }});
     } finally { unlock(); }
     // unlocked: redraw the controls, but a press that is no longer current or no longer the latest draws nothing else
     if (!isCurrent() || !settled || !latest()) { sync(); return false; }
@@ -378,7 +397,7 @@
         sync(); const later = bus.outcome(final);
         const text = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
         if (later === 'REJECTED') held = {charId: own.charId, text}; // a refusal after UNCERTAIN is a refusal too
-        query('#automationNotice').textContent = text;
+        toast(query('#automationNotice').textContent = text);
       });
       throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});
     }
@@ -415,5 +434,5 @@
     const code = String(command?.reasonCode ?? '').trim();
     return root.ReasonText.known(code, 'item') ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, settleItemCommand, itemRefusalText, serverReasonText });
+  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, toast, tellBagFull, createCommandReplay, followResult, settleAutomationCommand, settleItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);

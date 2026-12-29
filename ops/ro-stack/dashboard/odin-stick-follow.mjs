@@ -3,7 +3,7 @@
 //   createTurn：拇指偏多少 → 鏡頭左右角的目標（odin-look-stage.mjs 用）。原廠的路：只改 Camera.angleFinal[1]，每格由原廠自己平滑追過去（vendor/rbl/Renderer/Camera.js update）。
 // 角度：rAthena 方向 d（0 北、2 西、4 南、6 東，逆時針）在畫面正上方時，Legacy 的 Camera.angle[1]＝d×45（Camera.direction 同一條算式）。拇指也一樣：0 正上、90 正左、-90 正右。
 export const FOLLOW = Object.freeze({
-  wait: 0.1, ramp: 0.2, max: 55, // 按下幾秒後才轉；再幾秒加到全速（點一下不轉）；正左正右每秒幾度
+  wait: 0.1, ramp: 0.2, max: 55, // 按下幾秒後才轉；再幾秒加到全速（點一下不轉）；正左正右每秒幾度（使用者 12/29 試過，定案）
   ease: 0.1, // 換轉速、換邊、放開都慢慢來：每 0.1 秒把差距縮成 0.37 倍，放開 0.3 秒就停好
   front: 22.5, back: 30, // 正上方、正下方左右各幾度內不轉
   slack: 3, // 鏡頭要過了兩個方向的中線幾度才換方向（停在中線上不來回換）
@@ -28,7 +28,7 @@ export function createGrip(pick) {
   };
 }
 
-export function createTurn({ max = FOLLOW.max } = {}) {
+export function createTurn() {
   // goal：拇指要的轉速（度／秒）；waited：按住幾秒了；v：現在的轉速；yours：這次按住期間鏡頭是玩家自己的；wrote：上次寫出去的角度
   let goal = 0, held = false, waited = 0, v = 0, yours = false, wrote = null;
   return {
@@ -36,7 +36,7 @@ export function createTurn({ max = FOLLOW.max } = {}) {
     aim(deg, on) {
       if (!on) { held = yours = false; return; }
       if (!held) { held = true; waited = 0; wrote = null; }
-      goal = deg === null ? 0 : max * share(deg);
+      goal = deg === null ? 0 : FOLLOW.max * share(deg);
     },
     // 鏡頭被別人拿走（導演、空拍機、換地圖、歸零）：立刻停，這次按住期間不再轉
     cancel() { v = 0; yours = held; },
@@ -56,8 +56,8 @@ export function createTurn({ max = FOLLOW.max } = {}) {
   };
 }
 
-// 設定（只存在這支裝置）。整體預設關；系統開了「減少動態效果」也是關。網址 ?follow=1 這一頁打開。改了發 window 事件 STICK_FOLLOW，搖桿立刻照新的。
-export const STICK_FOLLOW = 'ghost-island.stick-follow.v1', DEFAULT_ON = false;
+// 設定（只存在這支裝置）。預設開；系統開了「減少動態效果」的預設關。網址 ?follow=1 這一頁打開。改了發 window 事件 STICK_FOLLOW，搖桿立刻照新的。
+export const STICK_FOLLOW = 'ghost-island.stick-follow.v1', DEFAULT_ON = true;
 let here = null; // 這一頁裡玩家自己按過開關
 export function followOn(view, base = DEFAULT_ON) {
   if (here !== null) return here;

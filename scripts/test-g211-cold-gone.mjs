@@ -184,10 +184,12 @@ test('D08 Native idle keeps automation usable and updates only the pushed curren
 test('D08 direct cold automation action is locked without sending an HTTP command', async () => {
   const b = browser(); b.emit('gone', gone(1));
   vm.runInContext(slice(app, 'async function act(', "$('#discordLoginButton')"), b.c);
-  let posts = 0;
+  let posts = 0; const said = [];
   b.c.api = async () => {posts += 1;};
+  b.c.StateDelta.toast = text => said.push(text); // state-delta-commands.js, not loaded here
   await b.c.act('start');
   assert.equal(posts, 0);
+  assert.deepEqual(said, [b.node('#automationNotice').textContent]); assert.ok(said[0], 'the press is answered');
   assertCold(b);
 });
 
