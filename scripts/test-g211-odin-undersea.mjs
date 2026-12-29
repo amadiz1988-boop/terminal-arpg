@@ -5,14 +5,15 @@ import test from 'node:test';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { worldAnimated, worldGround, worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
-import { underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
+import { BUB, HALO, LIFEF, MOTE, SEE, SILT, underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
 import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
 import { SEE_SIZE, UNIT, createDrawer } from '../ops/ro-stack/dashboard/odin-undersea-draw.mjs';
 import { readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
-import { LOOK, UNDERSEA, installUndersea, placesOf, shades, underseaOn } from '../ops/ro-stack/dashboard/odin-undersea.mjs';
+import { LOOK, UNDERSEA, installUndersea, placesOf, shades, stepBack, underseaOn } from '../ops/ro-stack/dashboard/odin-undersea.mjs';
 import { GFX } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { KNOBS } from '../ops/ro-stack/dashboard/odin-balance.mjs';
 import { ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
+import { rig } from './lib/odin-gfx-test-rig.mjs';
 
 const seeded = (seed = 7) => () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
 const store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
@@ -96,10 +97,10 @@ function ledger() { // 建了幾個、刪了幾個；綁定查得到
   return { gl, WebGL, live, calls, programs, kinds: () => [...live.values()].sort().join() };
 }
 const until = async (ok, n = 200) => { for (; n-- && !ok();) await new Promise(r => setTimeout(r, 1)); assert.ok(ok(), 'in time'); };
-function game({ packs = PACKS, amount = { sealife: 1, seacast: 1, undersea: 1 } } = {}) {
+function game({ packs = PACKS, amount = { sealife: 1, seacast: 1, undersea: 1 }, night = () => 0 } = {}) {
   const L = ledger(), log = [], me = { objecttype: 0, position: [50, 50, 0], direction: 0 }, light = { diffuse: [0.5, 0.5, 0.5], ambient: [0.3, 0.3, 0.3], env: new Float32Array([0.6, 0.6, 0.6]) }, fog = { use: false, exist: false, near: 1, far: 2 }, fogs = [], urls = [], TYPE = { HEAL: 1, SP: 2, MISS: 4, CRIT: 8 };
   const o = { Sky: { render: () => log.push('sky') }, Water: { render: () => log.push('water') }, EffectManager: { spam: p => log.push(`spam ${p.effectId}`) }, Damage: { TYPE, render: (...a) => { log.push('damage'); fogs.push(a[3].use); }, add: () => log.push('hit') }, Models: { init: () => log.push('models'), render: () => L.calls.push(['房子']) }, EntityManager: { forEach: f => f(me) }, Altitude: { width: 100, height: 100, getCellHeight: () => 0 }, MapRenderer: { light } };
-  const sea = installUndersea({ gl: L.gl, WebGL: L.WebGL, ...o, hero: () => me, amount: k => amount[k], random: seeded(3), fetchPack: async (entry, astc) => { urls.push(waterUrl(entry, astc)); const p = packs(); return readWater(p[entry.file === 'undersea' ? 0 : 1]); } });
+  const sea = installUndersea({ gl: L.gl, WebGL: L.WebGL, ...o, hero: () => me, amount: k => amount[k], night, random: seeded(3), fetchPack: async (entry, astc) => { urls.push(waterUrl(entry, astc)); const p = packs(); return readWater(p[entry.file === 'undersea' ? 0 : 1]); } });
   let t = 1000; const mv = Float32Array.from([1, 0, 0, 0, 0, 0.7, 0.7, 0, 0, -0.7, 0.7, 0, -50, 20, -60, 1]), pr = Float32Array.from([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
   const frame = () => { t += 16; fog.use = false; sea.step({ modelView: mv, projection: pr, fog, env: {}, state: { sky: true }, level: 1, t }); o.Sky.render(L.gl, mv, pr, fog, t); o.Models.render(L.gl, mv, pr); o.Water.render(L.gl, mv, pr, fog, light, t); o.Damage.render(L.gl, mv, pr, fog, t); };
   return { ...L, ...o, sea, log, light, fog, fogs, urls, frame, amount, me, mv, advance: ms => { t += ms; } };
@@ -118,6 +119,55 @@ test('進圖 → 每格 → 第 3 級慢慢淡回原廠 → 離圖：東西全�
   g.amount.undersea = 0; let last = g.light.diffuse[0]; for (let i = 0; i < 40; i++) { g.frame(); const d = g.light.diffuse[0], u = g.calls.findLast(c => c[0] === 'bufferSubData' && c[1] === 'UNIFORM_BUFFER')[3][0]; assert.ok(Math.abs(d - last) < 0.02 && d >= last && u > 0 && u <= 1, `淡出第 ${i} 格`); last = d; } assert.equal(ownSky, false, '淡的時候原廠天空墊在底下'); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.fog.exist, true); const mid = g.sea.lamps(o); assert.ok(mid.night > 0 && mid.night < 1 && mid.fires.gain > LOOK.hand.gain && mid.fires.gain < GFX.torch.gain);
   for (let i = 0; i < 160; i++) g.frame(); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.light.diffuse[0], 0.5); assert.equal(g.light.env[0], Math.fround(0.6)); assert.equal(g.fog.exist, false); assert.equal(ownSky, false); assert.equal(g.sea.lamps(o), o);
   g.amount.undersea = 1; g.frame(); g.calls.length = 0; g.advance(84); g.frame(); sky(); assert.ok(g.sea.diagnostics().part < 0.05, '回來也用淡的'); for (let i = 0; i < 170; i++) g.frame(); assert.equal(g.sea.diagnostics().part, 1); g.sea.leave(); assert.equal(g.kinds(), dry, '離開地圖 0 件'); assert.deepEqual([...g.light.diffuse, g.fog.near], [0.5, 0.5, 0.5, 1]); assert.equal(ownSky, false); assert.equal(g.sea.diagnostics().bound, 0);
+});
+// ---- 看得清楚（12/29 正式機：主角只剩舊版 26% 的亮度，融進背景）----
+// 遊戲是 15 度長鏡頭，離角色 45～60 格；水色是在 9 格定案的。照真距離算，角色、地面、附近的燈全被水吃掉
+const long = (g, back) => { const s = Math.SQRT1_2, E = [g.me.position[0] + 0.5, -s * back, g.me.position[1] + 0.5 - s * back]; g.mv.set([1, 0, 0, 0, 0, -s, -s, 0, 0, s, -s, 0, -E[0], s * (E[1] - E[2]), s * (E[1] + E[2]), 1]); }; // 從斜上方 45 度看著他，離 back 格
+const sent = g => g.calls.findLast(c => c[0] === 'bufferSubData' && c[1] === 'UNIFORM_BUFFER')[3].slice(), dive = async (g, map = 'iz_dun05') => { g.sea.enter(map); await until(() => !g.sea.busy()); g.frame(); };
+test('長鏡頭：多退的那一段不算水，附近的燈與氣泡口照樣找得到；貼近看照真距離', async () => {
+  const g = game(); long(g, 55); await dive(g); assert.ok(Math.abs(sent(g)[3] - (55 - LOOK.near)) < 1, `離 55 格只算 ${LOOK.near} 格水`);
+  const d = g.sea.diagnostics(); assert.deepEqual([d.near, d.vents], [2, 2], '燈、氣泡口照角色附近找，不是照鏡頭附近'); long(g, 5); g.frame(); assert.equal(sent(g)[3], 0); g.me.position = null; g.frame(); assert.equal(sent(g)[3], 0, '還沒有角色');
+});
+test('長鏡頭：地面、房子補光，晚上少暗一半；貼近看照樣片', async () => {
+  const lit = async (night, back) => { const g = game({ night: () => night }); long(g, back); await dive(g); return g.light.diffuse[0]; }, dim = mixDepth(LOOK.nightDim, ENTRY.depth), near = await lit(0, 5), same = (a, b) => assert.ok(Math.abs(a - b) < 1e-3, `${a} ${b}`);
+  same(near, LOOK.diffuse[0] * mixDepth(LOOK.day, ENTRY.depth)); same(await lit(1, 5) / near, dim); same(await lit(0, 55) / near, 1 + LOOK.far); same(await lit(1, 55) / near, (1 + LOOK.far) * (1 + dim) / 2);
+});
+test('空拍機飛開、角色出了畫面：照真距離，路上不跳', () => {
+  const pr = [2, 0, 0, 0, 0, 1], at = (x, y, z) => { const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x - 0.5, y + 1, -z - 0.5, 1]; return stepBack(m, pr, [0, 0, 0], 9); }; // 角色在鏡頭前 z 格、偏右 x 格、偏上 y 格
+  assert.equal(at(0, 0, 60), 51); assert.equal(at(0, 0, 9), 0); assert.equal(at(0, 0, -20), 0, '在背後'); assert.equal(at(40, 0, 60), 0, '出了畫面'); assert.equal(at(18, 0, 60), 51, '偏一邊還在畫面裡');
+  let last = at(0, 0, 60); for (let x = 0; x <= 40; x += 0.25) { const v = at(x, 0, 60); assert.ok(v <= last + 1e-9 && last - v < 2, `${x}`); last = v; } assert.equal(stepBack([], pr, null, 9), 0);
+});
+test('長鏡頭：大魚游到鏡頭和角色中間就整隻淡掉（影子照樣掃過）；旁邊的、角色後面的照畫；貼近看不變', async () => {
+  const g = game(), seen = (kind, x, y, z) => { const c = g.sea.life().crowd[0]; Object.assign(c, { kind, K: { ...KIND[kind], v: 0, vs: null }, x, y, z, w: 0, from: c.age - 100, end: c.age + 100 }); g.calls.length = 0; g.frame(); assert.equal(c.a, 1, '影子用的濃淡不變'); return +(g.calls.find(k => k[0] === 'uniform4f' && k[1].n === 'uM')?.[2] ?? 0).toFixed(2); };
+  long(g, 55); await dive(g); g.sea.life().send('turtle', [50.5, 50.5], 0); assert.equal(g.sea.life().crowd.length, 1);
+  assert.equal(seen('whale', 50.5, -22, 29.5), 0, '正好擋住'); assert.equal(seen('turtle', 62, -8, 50.5), 1, '旁邊'); assert.equal(seen('turtle', 50.5, -1, 60), 1, '後面'); const half = seen('turtle', 52.7, -6, 45.5); assert.ok(half > 0 && half < 1, `慢慢淡 ${half}`); assert.equal(seen('whale', 75, -29, 50.5), 0, '比潛水的人還靠鏡頭');
+  long(g, 9); assert.equal(seen('manta', 50.5, -10, 50.5), 1, '貼近看：游在頭頂上方的照畫');
+});
+test('長鏡頭：每一支算水的程式都扣掉多退的那一段', async () => {
+  for (const [k, v] of Object.entries({ MOTE, BUB, HALO, SILT })) { assert.match(v, /uwGap\(d\)/, k); assert.doesNotMatch(v, /exp\(-uwK\.rgb \* d\b/, `${k}：不能照真距離`); } assert.match(LIFEF, /float d = uwGap\(gl_FragCoord\.z \/ gl_FragCoord\.w\)/);
+  const [gVs, gFs, mVs, mFs, sVs, sFs] = await Promise.all([vendor('Map/Ground.vs.raw.js', groundVsFill), vendor('Map/Ground.fs.raw.js'), vendor(...model('vs')), vendor(...model('fs')), vendor('SpriteBatch.vs.raw.js'), vendor('SpriteBatch.fs.raw.js')]), g = G.injectGround(gVs, gFs), [f, b] = [underseaShaders('ground', g.vs, g.fs), underseaShaders('models', G.injectModelsVs(mVs), G.injectModels(mFs))];
+  for (const [k, [v, x]] of Object.entries({ 地面: f, 房子: b })) { assert.match(v, /float d = uwWet\(0\.5 \* \(gl_Position\.z \+ gl_Position\.w\)\);/, k); assert.equal(x.includes('uwQ.z'), k === '地面', k); if (k === '地面') assert.match(x, /gl_FragCoord\.w - uwA\.w - 6\.0\) \* uwQ\.z/, '遠處變糊也要扣，不然貼圖整片糊到最糊'); }
+  const s = G.injectSpriteBatch(sVs, sFs, true, true); assert.match(underseaShaders('sprite', s.vs, s.fs)[1], /uwWet\(gl_FragCoord\.z \/ gl_FragCoord\.w\), 0\.0\), uwA\.x\)/, '人物'); assert.match(underseaShaders(null, 'v', sFs.replaceAll('uIndexAtlas', 'x').replaceAll('uUsePal', 'x').replaceAll('vSource', 'x'))[1], /uwFade\(fragColor\.rgb, uwWet\(/, '特效');
+});
+test('長鏡頭：比角色高的牆頂至少隔 6 格水，不會一塊特別亮；角色那裡與更遠照算；貼近看不變', () => {
+  assert.ok(BUB.includes('float x = uwGap(d), y = min(x, 9.0); return max(x, min(uwA.w * 0.1111, 1.0) * (6.0 + y * y * 0.037));') && LOOK.near === 9, '下面照同一條算式算'); const wet = (d, gap) => { const x = Math.max(d - gap, 0), y = Math.min(x, 9); return Math.max(x, Math.min(gap * 0.1111, 1) * (6 + y * y * 0.037)); };
+  for (const d of [0, 1, 4, 9, 30]) assert.equal(wet(d, 0), d); for (const x of [9, 12, 40]) assert.ok(Math.abs(wet(46 + x, 46) - x) < 0.02, `${x}`); assert.equal(wet(20, 46), 6);
+  const lit = d => { const E = Math.exp(-LOOK.absorb[1] * d); return (1 + LOOK.sub[1] * E / (1 + d * d / LOOK.subR ** 2)) * E; }; assert.ok(lit(0) / lit(9) > 1.9 && lit(wet(20, 46)) / lit(wet(55, 46)) < 1.3, '牆頂與地面的亮度差'); let last = 0; for (let d = 0; d < 80; d += 0.25) { const w = wet(d, 46); assert.ok(w >= last - 1e-9 && w - last < 0.3 + 6 * (d === 0)); last = w; }
+});
+test('人物看得清楚：三層樓都不低於原廠被火把照滿時的 85%、比身後的水亮三倍以上；白天晚上一樣亮，只有四周跟著暗', async () => {
+  const [sVs, sFs] = await Promise.all([vendor('SpriteBatch.vs.raw.js'), vendor('SpriteBatch.fs.raw.js')]), s = G.injectSpriteBatch(sVs, sFs, true, true), body = underseaShaders('sprite', s.vs, s.fs)[1];
+  // 下面照著色器同一條算式算；這三句改了，算式要跟著改
+  assert.ok(body.includes('c = mix(vec3(l), c, 0.80) * uwS.rgb * (1.0 + uwS.a * s); return c / (1.0 + 0.70 * max(0.0, max(c.r, max(c.g, c.b)) - 0.72)) + vec3(0.010, 0.040, 0.052) * smoothstep(0.6, 3.0, d);')); assert.ok(body.includes('mix(vec3(1.0), uwOver(uwHere(gl_FragCoord.z / gl_FragCoord.w)), 0.2)'), '鯨魚的影子落在人身上只暗一點點'); assert.ok(SEE.includes('exp(-x * uwK * (who ? 0.5 : 1.0))'));
+  const lum = c => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, torch = 1.35, d = LOOK.near / 2, glow = [0.10, 0.30, 0.36]; // torch：原廠那邊火把最多把角色照到 1.35 倍（odin-gfx-actor.mjs shade）
+  for (const depth of [0, 0.5, 1]) { const k = mixDepth(LOOK.sprite, depth), far = LOOK.horizon.map(v => v * mixDepth(LOOK.lift, depth)), ratio = c => { const p = c.map(v => v / 255 / torch * LOOK.actor), l = p[0] * 0.3 + p[1] * 0.5 + p[2] * 0.2, q = p.map((v, i) => (l + (v - l) * 0.8) * k[i]), over = 1 + 0.7 * Math.max(0, Math.max(...q) - 0.72);
+      const out = q.map((v, i) => { const E = Math.exp(-LOOK.absorb[i] * d); return (v / over + [0.010, 0.040, 0.052][i]) * (1 + LOOK.sub[i] * glow[i] * E / (1 + d * d / LOOK.subR ** 2)) * E + far[i] * (1 - Math.exp(-LOOK.scatter * d)); }); assert.ok(lum(out) > 3 * lum(far), `深 ${depth}：${c} 融進水裡`); return lum(out) / lum(c.map(v => v / 255)); };
+    const all = { 頭髮: [230, 166, 110], 身體: [175, 118, 98], 皮膚: [235, 190, 160], 白衣: [235, 235, 235] }, got = Object.entries(all).map(([n, c]) => [n, +ratio(c).toFixed(2)]); assert.ok(got.every(([, r]) => r >= 0.8) && got.reduce((n, [, r]) => n + r, 0) / got.length >= 0.85, `深 ${depth}：${got.join('｜')}`); }
+  const [day, dark] = [game(), game({ night: () => 1 })]; await dive(day); await dive(dark); const [a, b] = [sent(day), sent(dark)]; assert.deepEqual(a.slice(28, 32), b.slice(28, 32), '夜色不乘在人物上'); const deep = ENTRY.depth; assert.ok(Math.abs(b[9] / a[9] - mixDepth(LOOK.nightDim, deep)) < 1e-3, '四周的水只暗一次');
+});
+test('人物亮度的接線：在水裡用水裡的數字，陸地上照原廠；淡進淡出時跟著淡', async () => {
+  const g = game(); assert.equal(g.sea.feel(0.3), 0.3, '沒有水'); await dive(g); assert.equal(g.sea.feel(0.3), LOOK.actor, '腳下再暗也一樣'); g.amount.undersea = 0; for (let i = 0; i < 60; i++) g.frame(); const f = g.sea.feel(0.3); assert.ok(f > 0.3 && f < LOOK.actor, `${f}`); g.sea.leave(); assert.equal(g.sea.feel(0.3), 0.3);
+  const shade = water => { const hero = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = rig({ io: { hero: () => hero, water } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear'); r.frame(); r.frame(); return r.Ground.getShadowFactor(10, 20); }, wet = { shaders: (_, v, x) => [v, x], enter() {}, leave() {}, ahead() {}, lost() {}, compiled() {} };
+  const dry = shade(null); assert.ok(dry < 0.9, `${dry}`); assert.equal(shade({ ...wet, now: { kind: 'sea' } }), dry, '海面不管人物'); assert.ok(Math.abs(shade({ ...wet, now: { kind: 'undersea', feel: () => LOOK.actor } }) - LOOK.actor) < 1 / 64);
 });
 test('玻璃層中間挖空的八角形：裡面本來就什麼都不加（差不到 1/255），八片剛好蓋滿四周', () => {
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, R = 0.6494, [, gone, edge] = [0, LOOK.glass[1], LOOK.edge[2]];
