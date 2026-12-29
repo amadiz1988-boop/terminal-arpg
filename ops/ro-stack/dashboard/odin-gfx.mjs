@@ -435,8 +435,8 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (!n && !p.g211Lamps) return; // 沒有燈，這支程式上次收到的也是 0 盞（沒收過＝預設值 0）
     p.g211Lamps = n; gl.uniform4fv(uni(p, 'uG211Lp'), a); gl.uniform4fv(uni(p, 'uG211Lc'), b); put(p, 'uG211Ln', gl.uniform1i, n);
   }
-  // 會走動的光（火把、技能）另外給海：水底是隔一陣子才拍的照片，跟不上。even：這一刻空地有多亮；still(true)＝接下來那一筆地面只收不會動的燈（拍照用），still(false) 還原
-  let floorP = null; const moving = () => (floorP && lightsSeen.length ? { list: [...lightsSeen.filter(l => lightsNow.indexOf(l) >= 0 && lightsNow.indexOf(l) < lampFrom), ...lightsSeen.filter(l => !lightsNow.includes(l))], even: lit.now ? Math.max(0.05, lit.now.ks + lit.now.kd) : 1,
+  // 會走動的光（火把、技能）另外給海：水底是隔一陣子才拍的照片，跟不上。even：這一刻空地有多亮（紅綠藍分開：夜裡的底光偏藍，只用一個亮度會少算火光的紅）；still(true)＝接下來那一筆地面只收不會動的燈（拍照用），still(false) 還原
+  let floorP = null; const moving = () => (floorP && lightsSeen.length ? { list: [...lightsSeen.filter(l => lightsNow.indexOf(l) >= 0 && lightsNow.indexOf(l) < lampFrom), ...lightsSeen.filter(l => !lightsNow.includes(l))], even: [0, 1, 2].map(c => (lit.now ? Math.max(0.05, lit.now.open[c]) : 1)),
     still(on) { const was = glState.program, list = on ? lightsSeen.filter(l => lightsNow.indexOf(l) >= lampFrom) : lightsSeen; gl.useProgram(floorP); if (on) packLamps(list, rp, rc); pointUniforms(floorP, list.length, on ? rp : lp, on ? rc : lc); gl.useProgram(was); } } : null);
   // 霧（天氣）：用 Legacy 自己的霧（MapRenderer.fog，地面／模型／精靈著色器都吃，MapRenderer.js:135、:610-615）；這張圖原本的值記下，沒霧時還原。
   let fogBase = null, fogged = false; // fogged：現在的霧是我們寫的（沒霧時要還原）
