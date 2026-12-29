@@ -32,7 +32,7 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
     b.pose = { fall, at: now, ms: b.glide?.ms ?? BODY.least, lie: Math.max(event.ms, BODY.down), up: Infinity, was: null, anim: null }; b.wet = now; b.soak = 1; b.drop = now + 900; fx(fall ? 'fall' : 'skid', e, b.dir, 1);
   }
   function step(b, now) { // 每格一次；回傳還要不要演
-    const { e, glide: g, pose: p } = b; if (!e.position) return false;
+    const { e, glide: g, pose: p } = b; if (!e.position || EntityManager.get(e.GID) !== e) return false; // 離場、換圖（每次進圖人都是新的）：收掉
     if (g) { const k = glideAt((now - g.at) / g.ms); place(e, mix(g.x0, g.x1, k), mix(g.y0, g.y1, k)); if (now >= b.next) { b.next = now + BODY.skid; if (k < 0.96) fx('skid', e, b.dir, 1 - k); } if (now - g.at >= g.ms) { place(e, g.x1, g.y1); b.glide = null; } }
     if (p) { const t = now - p.at; if (p.up === Infinity && p.fall && t >= p.lie && (deep(e.position[0], e.position[1]) < 0.12 || t >= p.lie + BODY.wait || e.action !== e.ACTION.IDLE)) p.up = t; if (t > BODY.down && !b.glide && e.action === e.ACTION.WALK) b.pose = null; else if (poseAt(p, t).done) b.pose = null; } // 自己走動了：不擋
     if (now - b.wet < BODY.wet * 0.7 && now >= b.drop) { b.drop = now + BODY.drip; fx('drip', e, b.dir, b.soak * (1 - (now - b.wet) / (BODY.wet * 0.7))); } return Boolean(b.glide || b.pose || now - b.wet < BODY.wet);
