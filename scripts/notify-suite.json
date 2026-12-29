@@ -94,6 +94,7 @@
     "scripts/test-g211-game-background-idle.mjs",
     "scripts/test-g211-gone-not-disconnect.mjs",
     "scripts/test-g211-ground-cut.mjs",
+    "scripts/test-g211-gust-list.mjs",
     "scripts/test-g211-ground-seams.mjs",
     "scripts/test-g211-hall-covered.mjs",
     "scripts/test-g211-hero-field.mjs",
