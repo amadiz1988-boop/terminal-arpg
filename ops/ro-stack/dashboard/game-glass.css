@@ -286,28 +286,9 @@ body:has(#game:not(.hidden)) {
 /* Service pages (精煉 / 商店 / 倉庫): drop the dark stage so the scene shows. */
 #game .service-entry-host,
 #game .town-service-surface,
-#game .town-service-scene,
-#game .service-entry-transition {
+#game .town-service-scene {
   background: transparent !important;
   background-image: none !important;
-}
-#game .service-entry-transition {
-  margin: 8px 0;
-  padding: 18px;
-  border: 1px solid var(--glass-line);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 45%) !important;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  color: var(--glass-ink);
-}
-#game .service-entry-transition .service-entry-status { color: var(--glass-ink); text-shadow: none; }
-#game .service-entry-retry {
-  border: 0 !important;
-  border-radius: 16px !important;
-  padding: 6px 18px !important;
-  background: var(--glass-blue) !important;
-  color: #fff !important;
 }
 #game .town-service-window { color: var(--glass-ink) !important; }
 #game .town-service-window .town-service-foot {
