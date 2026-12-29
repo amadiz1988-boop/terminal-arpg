@@ -368,6 +368,7 @@
     "mobile-nav.js",
     "native-log-presentation.js",
     "npc-visual-manifest.js",
+    "npc-caption-timing.mjs",
     "odin-entities.js",
     "odin-eye-damage.js",
     "odin-eye-glow.js",

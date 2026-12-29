@@ -78,3 +78,5 @@ ops/ro-stack/gacha-private-assets/
 # Serena MCP per-project state (G8L-172)
 .serena/
 tsconfig.tsbuildinfo
+
+/public/ro/audio/npc-fixed/
