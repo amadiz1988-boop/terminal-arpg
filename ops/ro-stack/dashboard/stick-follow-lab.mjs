@@ -5,10 +5,10 @@ import { createOdinExplore } from './odin-explore.mjs';
 import { createTurn } from './odin-stick-follow.mjs';
 
 const $ = id => document.getElementById(id), canvas = $('floor'), pen = canvas.getContext('2d'), RAD = Math.PI / 180;
-const NAMES = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'], SPEEDS = { slow: { max: 35 }, mid: {}, fast: { max: 80 } };
+const NAMES = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'];
 const DIST = 62.5, TILT = 50 * RAD, CELLS = 1 / 0.15; // 原廠縮放 125 的距離；人物每 150 毫秒走一格
 const cam = { yaw: 0, final: 0 }, hero = { x: 0, y: 0, dir: null, face: 4, step: 0 };
-let mode = 'mid', turn = createTurn(), sent = 0, last = 0, finger = null, tapped = { t: -1e9, x: 0, y: 0 };
+const turn = createTurn(); let sent = 0, last = 0, finger = null, tapped = { t: -1e9, x: 0, y: 0 };
 
 document.documentElement.classList.add('odin-fs'); // 全螢幕探索：只有這時鏡頭能轉
 const direction = () => Math.floor((cam.yaw + 22.5) / 45) % 8;
@@ -20,9 +20,8 @@ const stick = createOdinExplore({ win: $('win'), charId: () => 1, viewerToken: (
     const t = performance.now(); if (t - tapped.t < 500 && Math.hypot(x - tapped.x, y - tapped.y) < 10) cam.final = 0;
     finger = { x, y }; tapped = { t, x, y };
   },
-  follow: { on: () => mode !== 'off', yaw: () => cam.yaw, turn: (deg, held) => turn.aim(deg, held) } });
+  follow: { on: () => true, yaw: () => cam.yaw, turn: (deg, held) => turn.aim(deg, held) } });
 stick.update({ allowed: true, dir: null, near: [] });
-$('speed').addEventListener('change', event => { mode = event.target.value; turn = createTurn(SPEEDS[mode]); });
 
 // 地面上的一點（世界格子，z 往上）→ 畫面 [x, y, 遠近]
 let wide = 0, high = 0, lens = 0, sin = 0, cos = 1;

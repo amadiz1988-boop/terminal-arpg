@@ -18,7 +18,7 @@ import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCo
 import { DRIP_POINTS, FLOOD, FLOOD_POINTS } from '../ops/ro-stack/dashboard/odin-sea-surge.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { DEFAULT_LOOK, PHOTO, createSky, setAir, setSkyLook } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { CLOUD_UNIFORMS, DEFAULT_LOOK, PHOTO, createSky, setAir, setHorizon, setSkyLook, setSkyRide, skyline } from '../ops/ro-stack/dashboard/odin-sky.mjs'; import { cloudRide } from '../ops/ro-stack/dashboard/odin-clouds.mjs';
 import * as W from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
 import { openingPreloadList, seaMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
 const { CAUSTIC, SEAS, readWater, seaChoice, waterUrl } = W;
@@ -247,6 +247,11 @@ test('素材沒有、壞掉、著色器編不過：照原廠，不卡在載入�
   const quick = game(); quick.sea.ahead('alberta'); assert.equal(quick.urls.length, 3); quick.enter(); assert.equal(quick.urls.length, 3, '先抓的那一份直接用'); quick.sea.leave(); await new Promise(r => setTimeout(r, 20)); assert.equal(quick.kinds(), ''); assert.equal(quick.sea.busy(), false);
   const g = game(); g.enter(); await ready(g); g.live.clear(); g.sea.lost(); assert.equal(g.sea.busy(), true); g.frame(); assert.deepEqual(g.log, VENDOR); await ready(g); g.frame(); assert.deepEqual(g.log, OURS);
 });
+test('海面高度給別人用（水龍捲底部跟著浪）：沒有新海面＝null；平靜＝水面；暴風＝和船同一條浪；碼頭邊照迎浪幾成收小；離圖＝null', async () => {
+  const g = game(); assert.equal(g.sea.height(230, 200), null, '還沒進圖'); g.enter(); assert.equal(g.sea.height(230, 200), null, '素材還沒到'); await ready(g); let d = g.frame(); near(g.sea.height(230, 200), SEAS.alberta.level, 0.35, '平靜');
+  g.set.env = STORM; for (let i = 0; i < 400; i++) d = g.frame(1000); const spots = Array.from({ length: 60 }, (_, i) => g.sea.height(230 + i, 60)), low = SEAS.alberta.level; assert.ok(spots.every(Number.isFinite) && Math.max(...spots) - Math.min(...spots) > 1.5, '看得出浪'); near(g.sea.height(230, 60, 0.5) - low, (g.sea.height(230, 60) - low) / 2, 1e-9);
+  const was = g.sea.height(230, 60); g.frame(16); near(g.sea.height(230, 60), was, 0.15, '一格只動一點點'); g.sea.leave(); assert.equal(g.sea.height(230, 60), null, '離圖');
+});
 test('人：都在海面之後畫；站在水裡的前面多畫一次、不寫深度（海面蓋在腿上，身邊不留一圈乾的）；甲板有人那艘船慢慢停，別艘照搖', async () => {
   const who = (name, x, y, z) => ({ name, objecttype: 0, position: [x, y, z], culled: false }), sand = game('cmd_fild04', { people: [who('A', 100, 100, 0), who('B', 120, 60, -2)], touch: gl => { gl.depthMask(true); gl.drawArrays('POINTS', 0, 1); } }); sand.enter(); assert.equal(sand.sea.scene, null); await ready(sand); sand.masks.length = 0; sand.frame(); assert.deepEqual(sand.log, ['clear', 'ground', 'effects under', 'people B', 'people AB', 'effects', 'effects of people']); assert.deepEqual(sand.masks, [false, true, true, true], '先畫的那次不寫深度；海面、全部的人照寫'); const order = sand.calls.map(c => c[0]); assert.ok(order.includes('drawElements'));
   const deck = game('alberta', { people: [who('C', 208, 218, 0)] }); deck.set.env = STORM; deck.enter(); await ready(deck); let d; let most = [0, 0]; for (let i = 0; i < 600; i++) { d = deck.frame(100); most = most.map((v, k) => Math.max(v, Math.abs(d.boats[k].heave))); } assert.equal(d.boats[0].share, 0); assert.ok(Math.abs(d.boats[0].heave) < 0.02 && most[1] > 0.3, JSON.stringify([d.boats, most]));
@@ -352,6 +357,14 @@ test('俯視的光照現在的天氣：天空沒入鏡時，手上那張照片�
   const g = game(), lit = async (n = 60) => { for (let i = 0; i < n; i++) g.frame(300); return g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2][AT.uSunC]; }, flat = () => { let w = null; for (let i = 0; i < 9 && !w; i++) { g.frame(300); w = g.calls.findLast(c => c[0] === 'uniform4f' && c[1].n === 'uAmb'); } return w.slice(2, 6); };
   try {
     look(1); setAir(true); await draw(60); g.enter(); await ready(g); near(await lit(), 0.04, 0.02, '沉浸、陰天'); assert.equal(flat()[3], 0, '照片就是現在這張：照著映'); setAir(false); near(await lit(), 0.04, 0.02, '陰天俯視');
-    look(0); assert.ok(await lit() > 2.4, '放晴的俯視：陰天照片還留著，海照晴天給光'); const noon = flat(); assert.equal(noon[3], 0.85); look(0, 1); const deep = flat(); assert.ok(await lit() < 0.2 && deep[0] < 0.5 * noon[0], '夜裡暗下來'); look(0.5); near(await lit(), 0.9, 0.1, '多雲'); look(0); setAir(true); near(await lit(), 0.04, 0.02, '再進沉浸：畫面上還是那張陰天，跟著它'); assert.equal(flat()[3], 0); g.sea.leave(); assert.equal(g.kinds(), '');
-  } finally { setAir(false); setSkyLook(null); }
+    look(0); assert.ok(await lit() > 2.4, '放晴的俯視：陰天照片還留著，海照晴天給光'); const noon = flat(); assert.equal(noon[3], 0.85);
+    const U4 = () => g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2], far = () => { g.frame(300); return [...U4().slice(AT.uAir, AT.uAir + 4), U4()[AT.uSunD + 3]]; }, plain = far(); setHorizon(true); const seen = far(), edge = skyline(g.set.view); setHorizon(false); for (let i = 0; i < 3; i++) near(seen[i], edge[i], 0.001, '看得到天邊：遠處的海收成天邊的顏色（不然地平線一條橫線）'); assert.ok(Math.max(...seen.slice(0, 3).map((v, i) => Math.abs(v - plain[i]))) > 0.05, '俯視照原本的霧色'); assert.deepEqual([plain[3], plain[4], seen[3] > 0, seen[4]], [0, 0, true, 1], '這張圖沒開霧：看得到天邊時遠海照樣融進去，俯視不加'); assert.deepEqual(far(), plain); look(0, 1); const deep = flat(); assert.ok(await lit() < 0.2 && deep[0] < 0.5 * noon[0], '夜裡暗下來'); look(0.5); near(await lit(), 0.9, 0.1, '多雲'); look(0); setAir(true); near(await lit(), 0.04, 0.02, '再進沉浸：畫面上還是那張陰天，跟著它'); assert.equal(flat()[3], 0); g.sea.leave(); assert.equal(g.kinds(), '');
+  } finally { setAir(false); setHorizon(false); setSkyLook(null); }
+});
+test('雲開著時倒影不是全黑：海面的倒影小圖照舊用照片原樣，雲的參數一個都不送給它（12/29 正式機：收了之後倒影整張變黑，海和白沫跟著黑）', async () => {
+  const L = ledger(), sky = createSky({ load: async () => ({ width: 2048, height: 512, close() {} }), small: () => true }), PR16 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0], ms = 1798130850000, sent = calls => calls.filter(c => c[0].startsWith('uniform') && CLOUD_UNIFORMS.includes(c[1]?.n)).length;
+  try {
+    setSkyRide(() => ({ ride: cloudRide('alberta', ms), ms, sun: [0.5, 0.6, 0.6] })); setSkyLook({ ...DEFAULT_LOOK, cover: 1 }); setAir(true); for (let i = 0, T = 0; i < 60; i++) { sky.draw(L.gl, DOWN, PR16, T += 400); await new Promise(r => setTimeout(r, 0)); } assert.ok(sent(L.calls) > 0, '天空自己照飄');
+    const g = game(); g.enter(); await ready(g); let made = 0, clouds = 0, mix = null; for (let i = 0; i < 30; i++) { g.frame(300); made += g.calls.filter(c => c[0] === 'uniform4f' && c[1].n === 'uAmb').length; clouds += sent(g.calls); mix = g.calls.findLast(c => c[0] === 'uniform4f' && c[1].n === 'uMix') ?? mix; } assert.ok(made >= 3, `倒影更新了 ${made} 次`); near(mix[2] + mix[3], 1, 1e-6, '照片蓋滿'); assert.equal(clouds, 0); g.sea.leave();
+  } finally { setSkyRide(null); setAir(false); setSkyLook(null); }
 });

@@ -69,6 +69,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
@@ -965,7 +966,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
+  mapRow: (kind, mapId) => (kind === 'view' ? viewRow(mapId) : (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });
@@ -978,7 +979,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? null : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? (FLIGHTS_ON ? flightView(id, mapId, Date.now()) : null) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -5573,7 +5574,7 @@ const dashboardReadRoutes = createDashboardReadRoutes({
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
   loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
-  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+  voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 });
 
 async function handleDashboardRequest(request, response) {

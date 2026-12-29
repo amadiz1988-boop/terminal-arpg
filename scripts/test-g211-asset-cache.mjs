@@ -51,6 +51,7 @@ function tree() {
   put('client/fx/%ED%95%9C.wav', 'encoded');
   put('client/items/icon.0123456789abcdef.png', 'hashed');
   put('client/npcs/manifest.json', '{}');
+  put('client/gfx-bake/g8l_hub.t2-models.bin', 'map-pack');
   put('client/rbl/obj/x.bin', 'not scanned');
   put('client/rbl/data/zz.spr', 'only the index names the rbl tree');
   put('assets/ui-themes/rainbow-bridge/art.49fd488c8954.webp', 'art');
@@ -90,6 +91,7 @@ async function serverRules(mod) {
   // 不進表：名字帶雜湊、清單、rbl 底下被略過的資料夾。12 hex 的名字不算雜湊名，進表。
   assert.equal(await versions.verify('/ro/client/items/icon.0123456789abcdef.png', v('hashed')), false, 'hash-named file');
   assert.equal(await versions.verify('/ro/client/npcs/manifest.json', v('{}')), false, 'catalog');
+  assert.equal(await versions.verify('/ro/client/gfx-bake/g8l_hub.t2-models.bin', v('map-pack').slice(0, 12)), true, 'a map pack: a year, not an hour (12/29: the World Tree, 10.6 MB again on each trip)');
   assert.equal(await versions.verify('/assets/ui-themes/rainbow-bridge/art.49fd488c8954.webp', v('art')), true, '/assets media');
   // 版本表：根每次驗證（no-cache＋ETag，304）；片網址不變（immutable），舊雜湊 404。
   const root = fakeResponse();
@@ -361,6 +363,25 @@ async function swRules(source = SW) {
   assert.equal(asked(bake).length, 1, 'two at once: one download');
   assert.equal(await (await bake.request(`${PIC}?v=${short}`)).text(), 'bake-bytes'); assert.equal(asked(bake).length, 1, 'then from the store');
   assert.ok(await bake.request(`${PIC}?v=${'0'.repeat(12)}`)); assert.equal(asked(bake).length, 2, 'another version is asked of the network');
+  // 光影清單（名字帶內容雜湊：m/<場景>.<8 碼>.json、index.<12 碼>.json）：預載兩次、舞台、背景執行緒、進場同時要也只抓一份，不查版本表，之後都由本機給；改版後舊的那份換表時刪掉。
+  const LIST = '/ro/client/gfx-bake/m/g8l_hub.0a5484e3.json', INDEX = '/ro/client/gfx-bake/index.2001c79635f4.json'; contents[LIST] = '{"a":1}'; contents[INDEX] = '{"i":1}';
+  const five = swWorld(fakeServer(contents), source, url => (url.pathname === LIST ? new Promise(resolve => setTimeout(resolve, 30)) : null));
+  await five.request('/', { mode: 'navigate' });
+  assert.deepEqual(await Promise.all((await Promise.all(Array.from({ length: 5 }, () => five.request(LIST)))).map(r => r.text())), Array(5).fill('{"a":1}'));
+  await five.request(INDEX); await five.request(INDEX); await five.request(LIST);
+  assert.deepEqual(assetCalls(five.calls).map(call => call.path), [LIST, INDEX], 'five at once: one download, then from the store');
+  const NEXT = LIST.replace('0a5484e3', 'dd13f70a'); contents[NEXT] = '{"a":2}';
+  assert.equal(await (await five.request(NEXT)).text(), '{"a":2}'); contents['/ro/client/another.png'] = 'n';
+  await five.request('/', { mode: 'navigate' }); await settle();
+  assert.deepEqual([LIST, NEXT, INDEX].map(key => five.caches.stores.get('g8-assets-1').has(key)), [false, true, true], 'the older list of the same map is dropped');
+  // 地圖包只留最近去過的 12 張：去第 14 張時最久沒去的兩張整張刪掉（清單也刪），中間又去過的留著；別的素材不動；存滿（put 失敗）照樣給頁面。
+  const mapFiles = n => ['m/map#.0123abcd.json', 'map#.webp', 'map#.t2-models.bin'].map(file => `/ro/client/gfx-bake/${file.replace('#', n)}`), other = ['/ro/client/other.png', '/ro/client/gfx-bake/water-caustic.bin'];
+  for (const file of [...other, ...Array.from({ length: 14 }, (_, i) => mapFiles(i + 1)).flat()]) contents[file] ??= file;
+  const trips = swWorld(fakeServer(contents), source); await trips.request('/', { mode: 'navigate' });
+  for (const file of [...other, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 13, 14].flatMap(mapFiles)]) await trips.request(file);
+  assert.deepEqual([...trips.caches.stores.get('g8-assets-1').keys()].toSorted(), [...other, ...[1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(mapFiles)].toSorted(), 'the 12 maps visited last, whole; other media and the shared water stay');
+  const full = swWorld(fakeServer(contents), source), openStore = full.caches.open; full.caches.open = async name => ({ ...await openStore(name), ...(name === 'g8-asset-versions-1' ? {} : { put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }) });
+  await full.request('/', { mode: 'navigate' }); assert.equal(await (await full.request(mapFiles(1)[2])).text(), mapFiles(1)[2], 'a full device still shows the map');
   // 中途的段（bytes=N-）照舊走網路，不存。
   const mid = swWorld(fakeServer(contents), source);
   await mid.request('/', { mode: 'navigate' });
@@ -655,6 +676,8 @@ test('page: the opening preload skips files already in the store (no GET, no HEA
 
 // ── 變異：每個判斷點刪掉或改條件，測試必須轉紅 ─────────────────────────
 const SW_MUTANTS = [
+  ['map packs: light left behind', '|webp|png)$/, PACKS', ')$/, PACKS'], ['map packs never dropped', '.slice(0, -PACKS_MAX)', '.slice(0, 0)'],
+  ['map packs dropped by first visit', 'await order.delete(key); await order.put(key', 'if (!await order.match(key)) await order.put(key'], ['dropped map keeps its files', 'if (gone.has(PACK.exec(', 'if (!gone.has(PACK.exec('],
   ['same version served without request', "if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);", ''],
   ['version check dropped', "hit.headers.get('x-asset-v') === v)) return await ranged", "true)) return await ranged"],
   ['store without server confirmation', "const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true)", 'const ok = response.status === 200 && !response.redirected && true'],
@@ -677,6 +700,7 @@ const SW_MUTANTS = [
   ['scope widened', "if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
   ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
+  ['baked light lists asked each time', '|^\\/ro\\/client\\/gfx-bake\\/(?:index', '|^\\/none\\/(?:index'], ['old baked light lists kept', '|\\.[0-9a-f]{8,12}(\\.json)$/', '/'],
   ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {}));\n      return await fetch(request);', 'return await fetch(request);'],
   ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {})); }", 'else release();'],
   ['whole file before the first byte', 'void stored.then(finish); return response;', 'await stored; finish(); return response;'],
@@ -734,6 +758,7 @@ const SERVER_MUTANTS = [
   ['private shard name', 'PRIVATE.exec(key)?.[1] ?? ', ''],
   ['private shard path', '([0-9a-f]{2}|auction|gacha)', '([0-9a-f]{2})'],
   ['catalogs in table', 'if (!VERSIONED_EXT.test(name) || ', 'if ('],
+  ['map packs not in table', '|gr2|imf|bin)', '|gr2|imf)'],
   ['mp3 in table', "if (!key.endsWith('.mp3')) put(", 'put('],
   ['unchanged rehash skip wrong', 'if (prev && prev.size === info.size && prev.mtimeMs === info.mtimeMs) continue;', 'if (prev) continue;'],
   ['deleted kept', 'for (const key of plain.keys()) if (!seen.has(key)) { plain.delete(key); plainVersion++; }', ''],

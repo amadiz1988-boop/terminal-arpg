@@ -31,6 +31,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
+  // 頂點順序：一個三角形共用一個值的變數（flat），WebGL 規定拿最後一個角的，蘋果的顯示晶片只會拿第一個角的，瀏覽器只好每一筆都先重排一次頂點（ANGLE metal ProvokingVertexHelper）。新＝改成拿第一個角，不用排；三個角的值本來就一樣，只有濕玻璃上的細水珠只在一個角算、跟著換過去（glass.corner），所以畫面不變。?ab=corner 兩個場景一次比完
+  cornerrain: { scene: SETUP.rain, use: fresh => corner(fresh) }, cornermobs: { scene: SETUP.mobs, use: fresh => corner(fresh) },
   seam: { scene: { map: FIELD, weather: 'clear', hour: 15, look: false }, use: fresh => seam(fresh) }, // 南門地磚接縫（odin-ground-seams.mjs）；真手機新的比舊的多超過 0.3 毫秒就關掉（中控 12/25）
   ridge: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'ridge' }, use: fresh => ridge(fresh) }, // 遠山（odin-ridge.mjs）：站在南門外平視城牆和後面的妙勒尼
   clouds: { scene: { map: FIELD, weather: 'cloudy', hour: 15, herd: 8, calm: true, pose: 'clouds' }, use: fresh => P.balance.pin({ clouds: fresh ? 1 : 0 }) }, // 雲會飄（odin-clouds.mjs）：抬頭看天，整個畫面大半是雲；舊＝不動、只讀一次
@@ -65,6 +67,7 @@ const TURNS = [false, true, true, false]; const ask = new URLSearchParams(locati
   CAP = 360000, log = list('log', ','), was = list('was', ';'), /* pane：從按下開始最多 6 分鐘；log＝各段秒數（phone-lab-result.mjs took）；was＝變熱的第一輪 */
   so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, Math.max(0, ROUND.length - 1)), side = fresh => (fresh ? 'new' : 'old');
 if (NAME === 'seam') AT[FIELD] = [203, 178]; // 南門接縫最多的地方（窄條占螢幕 14%；平常的位置只有 1%，量不出來）
+const corner = fresh => { const { gl, glass } = P.parts(), x = gl.getExtension('WEBGL_provoking_vertex'); if (!x) throw Error('這支手機的瀏覽器沒有這個開關，不用比'); glass.corner(fresh); x.provokingVertexWEBGL(fresh ? x.FIRST_VERTEX_CONVENTION_WEBGL : x.LAST_VERTEX_CONVENTION_WEBGL); };
 let seamed = false; const seam = fresh => { const { seams } = P.parts().gfx; if (seamed && !seams.strips) throw Error('地面接縫的窄條沒有畫出來，這次不算'); seams.on = seamed = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let hills = 0; const ridge = fresh => { const r = P.parts().ridge, { drawn } = r.diagnostics(); if (hills && drawn === hills - 1) throw Error('遠山沒有畫出來，這次不算'); hills = fresh ? drawn + 1 : 0; r.on = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
@@ -221,7 +224,20 @@ function decide(list) {
 }
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, one, i) => { const ids = PANES ? PANE_TURNS[i].ids : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
+// ?ab=finger：大招影片照真的時間播（phone-lab-finger.mjs），約 2 分半
+async function finger() {
+  $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+  try {
+    if (!stage) { say('載入中，約 10～30 秒'); await open(); } await setup(SETUP.mobs); const F1 = await import('./phone-lab-finger.mjs'), { gl } = P.parts();
+    const r = await F1.runFinger({ L: stage.strike(x => ({ ...x, busy: () => false })), gl, step, beat, now, tell: say, hide: on => { $('panel').hidden = on; }, quiet: on => { swinging = on ? false : hits; }, burst: async each => { const was = swinging; if (each) swinging = each; try { return await burst(); } finally { swinging = was; } } });
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', text = F1.line(r, version, `${stage.canvas.width}x${stage.canvas.height}`), sent = await send(text);
+    $('rows').replaceChildren(...Object.entries(r.rows).map(([id, x]) => { const tr = document.createElement('tr'); for (const v of [F1.NAMES[id], `${x.fps} 格`, x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+    if (!$('replay')) { const b = Object.assign(document.createElement('button'), { id: 'replay', type: 'button', textContent: '再看三次切換的那一下（看有沒有閃）' }); $('result').prepend(b); } $('replay').onclick = () => void r.replay().catch(fail);
+    say(F1.say(r), 'done'); $('line').value = text; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false; lab.done = { line: text, sent, r };
+  } catch (error) { held = false; $('panel').hidden = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }
+}
 async function start() {
+  if (NAME === 'finger') return finger();
   if (ROUND.length && (lab.done || ask.get(KEY) !== ROUND[so.length])) { if (lab.done || !began) { began = clock(); log.length = was.length = 0; } return lab.done ? turn([], false) : turn(so); } // 還沒載對版本，或整輪再來一次
   began ||= clock(); let waited = 0; $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {

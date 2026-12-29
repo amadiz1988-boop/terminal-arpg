@@ -92,7 +92,7 @@ const nowCheck = E => {
     const t = STARTS[1] + i * 7 * MIN, list = E.noticesNow(t), live = E.cycleEvents(E.cycleAt(t)).filter(e => e.phases.announce <= t && t < e.phases.clear); assert.deepEqual(list.map(n => n.event.id).sort(), live.map(e => e.id).sort()); if (!list.length) seen.add('none');
     list.forEach((n, k) => {
       const text = n.words.map(w => w.text).join(''), said = E.cycleNotices(E.cycleAt(t)).find(x => x.id === n.id); seen.add(n.moment); assert.equal(n.host, said.host, '中途進來也是同一位主播'); assert.equal(n.moment, t < said.at || n.moment === 'ahead' ? 'ahead' : 'now');
-      if (n.moment === 'ahead') assert.ok(t < n.event.phases.peak && /預計約\d+分鐘後/.test(text)); else assert.ok(/正在發生/.test(text) && !/即將達到高峰/.test(t < n.event.phases.peak ? '' : text), text); if (k && list[k - 1].moment === 'ahead') assert.equal(n.moment, 'ahead', '正在發生的先播');
+      if (n.moment === 'ahead') assert.ok(t < n.event.phases.peak && /約\d+分鐘後/.test(text), text); else { assert.ok(/正在(形成|進行|減弱)，約(再持續)?\d+分鐘/.test(text), text); assert.ok(text.includes(events.stateText(n.event, t)), '和展開那一行同一句'); } if (k && list[k - 1].moment === 'ahead') assert.equal(n.moment, 'ahead', '正在發生的先播');
     });
   }
   assert.deepEqual([...seen].sort(), ['ahead', 'none', 'now']);
