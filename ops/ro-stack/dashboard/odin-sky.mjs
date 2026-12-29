@@ -150,9 +150,9 @@ export function softShore(wet, size = 64) {
   for (let k = 0; k < all; k++) if (sea(k) && !sea(k + 1)) { let j = 1; while (j <= 9 && !sea(k + j)) j++; if (j <= 9) for (let i = 1; i < j; i++) v[(k + i) % all] = 255; }
   return cells.map((c, k) => { let sum = 0; for (let i = -4; i <= 4; i++) sum += v[(k + i + all) % all]; return [c, Math.round(sum / 9)]; });
 }
-// 給著色器的小圖：有沒有水（一格兩個數，第二個空著；遠山 odin-ridge.mjs 讀同一張）；shore：四個邊各 16 段（左、右、下、上）那段邊外幾成是海，給地面用
+// 給著色器的小圖：有沒有水（一格兩個數：最外圈抹柔的、沒抹過的；遠山 odin-ridge.mjs 讀同一張的第一個）；shore：四個邊各 16 段（左、右、下、上）那段邊外幾成是海，給地面用
 export function borderMap(wet, size = 64) {
-  const out = new Uint8Array(size * size * 2), n = size - 1, q = size / 16, ring = softShore(wet, size); for (let k = 0; k < size * size; k++) out[k * 2] = wet[k];
+  const out = new Uint8Array(size * size * 2), n = size - 1, q = size / 16, ring = softShore(wet, size); for (let k = 0; k < size * size; k++) out[k * 2] = out[k * 2 + 1] = wet[k];
   for (const [k, v] of ring) out[k * 2] = v;
   const side = at => Array.from({ length: 16 }, (_, i) => { let sum = 0; for (let j = 0; j < q; j++) sum += out[at(i * q + j) * 2]; return sum / q / 255; });
   return { edge: out, shore: Float32Array.from([k => k * size, k => k * size + n, k => k, k => n * size + k].flatMap(side)), coast: ring.filter(([k]) => wet[k] > 100).length > 0.3 * ring.length };
@@ -191,7 +191,7 @@ const SEA = [
   '}',
   // 視線離開地圖的那一點（o：沿 d.xz 走幾倍），那裡是水邊就接海，不是就接陸地的天邊；s：圖裡的點看它自己
   'float leave(vec3 d) { vec2 m = max(-uFar.xy / d.xz, (uFarMap.xy - uFar.xy) / d.xz); return max(min(m.x, m.y), 0.01); }',
-  'float border(vec3 d, float s) { return smoothstep(0.1, 0.6, textureLod(uFarWet, (uFar.xy + d.xz * s) / uFarMap.xy, 0.0).r); } // 那一點有沒有水（borderMap）',
+  'float border(vec3 d, float s, vec2 p) { vec2 w = textureLod(uFarWet, (uFar.xy + d.xz * s) / uFarMap.xy, 0.0).rg; return smoothstep(0.1, 0.6, mix(w.r, w.g, step(2.5, uFarSea.z) * (1.0 - g8lCalm(p)))); } // 那一點有沒有水（borderMap）。河湖池自己的水：圖邊那裡照原樣（窄河口、兩岸才和圖裡接得上），離圖 50 格內換成抹柔的',
 ];
 // 沒有海的那幾邊：照片照原來的比例一路到地平線（不拉長，雲底才不會拖出直絲），低空淡成 uFarAir，地平線以下整片是它；地圖邊的地面也淡成它，所以看不到外框
 const LAND = [
@@ -254,7 +254,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  vec3 e = vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0), d = normalize(uToWorld * e);',
   '  float h = -d.y; // how far above the horizon the ray points (1: straight up)',
   '  float t = uFar.z / max(-h, 1e-4); vec2 p = uFar.xy + d.xz * t; vec4 g = vec4(dFdx(p), dFdy(p)) * uFarSea.x;',
-  '  if (uFar.w > 0.0) { float top = uAir.a; if (h < top) { float o = leave(d); if (h < 0.0 && inside(d)) { color = vec4(bed(t / length(e)), 1.0); return; } float wet = border(d, h < 0.0 ? min(t, o) : o); vec3 c = wet < 1.0 ? land(d, h, top) : uFarAir;',
+  '  if (uFar.w > 0.0) { float top = uAir.a; if (h < top) { float o = leave(d); if (h < 0.0 && inside(d)) { color = vec4(bed(t / length(e)), 1.0); return; } float wet = border(d, h < 0.0 ? min(t, o) : o, p); vec3 c = wet < 1.0 ? land(d, h, top) : uFarAir;',
   '    if (wet > 0.0) c = mix(c, h < 0.0 ? sea(d, p, t / length(e), g) : mix(uAir.rgb, sky(d, h, 0.0), smoothstep(0.0, uAir.a, h)), wet); color = vec4(c, 1.0); return; } }',
   '  if (h >= 0.0) { vec3 s = sky(d, min(h, 1.0), 0.0); color = vec4(uAir.a > 0.0 ? mix(uAir.rgb, s, smoothstep(0.0, uAir.a, h)) : s, 1.0); return; }',
   '  if (uBelow > 0.0) { vec2 r = mat2(-0.737, 0.675, -0.675, -0.737) * d.xz; color = vec4(sky(normalize(vec3(r.x, -d.y, r.y)), min(-h, 1.0), 1.0), 1.0); return; } // a cave: the sky below, turned 137.5°',
@@ -268,7 +268,7 @@ const HEAD = FRAGMENT.slice(0, FRAGMENT.indexOf(FAR_GLSL) + 1);
 const LOW = [...HEAD, ...SEA,
   'void main() {',
   '  vec3 e = vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0), d = uToWorld * e; float t = uFar.z / max(d.y, 1e-4), o = leave(d); vec2 p = uFar.xy + d.xz * t; vec4 g = vec4(dFdx(p), dFdy(p)) * uFarSea.x;',
-  '  if (inside(d)) { color = vec4(bed(t), 1.0); return; } float wet = border(d, min(t, o));',
+  '  if (inside(d)) { color = vec4(bed(t), 1.0); return; } float wet = border(d, min(t, o), p);',
   '  color = vec4(wet > 0.0 ? mix(uFarAir, sea(d, p, t, g), wet) : uFarAir, 1.0);',
   '}',
 ].join(NL);
