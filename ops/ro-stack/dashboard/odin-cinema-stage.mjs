@@ -32,8 +32,8 @@ function seaBeyond() {
   const bare = () => ({ mapped: Altitude.width > 0, width: Altitude.width || 1e6, height: Altitude.height || 1e6, sheet: () => null });
   Water.init = function (gl, water, ...rest) {
     const { width, height } = Altitude, { mesh, vertCount, level } = water, sea = vertCount > 0 && mesh; if (!width) setFarMap(bare()); else {
-      const { edge, shore, coast } = borderMap(sea ? waterMask(mesh, vertCount, width, height) : new Uint8Array(4096)); mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const { edge, shore, coast } = borderMap(sea ? waterMask(mesh, vertCount, width, height) : new Uint8Array(4096)); mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.generateMipmap(gl.TEXTURE_2D); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // 縮圖：圖外的水兩邊越遠越糊（odin-sky.mjs border）
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       const land = { ...bare(), edge, shore, coast, mask }, box = [1e6, 1e6, -1e6, -1e6];
       if (sea) for (let v = 0; v < vertCount * 5; v += 5) { const x = mesh[v], z = mesh[v + 2]; if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
       setFarMap(sea ? { ...land, level, box, sheet: Water.g8lSheet } : land);
