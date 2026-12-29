@@ -235,7 +235,6 @@ export class ServiceEntrySession {
         }
       }
       if (current()) {
-        if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         // A resumed intent gets one lookup. A new intent consumes its POST result.
         // A missing admission on an explicit retry may replay the same ID once;
         // its POST response is consumed directly, without a second lookup.
@@ -328,8 +327,7 @@ export class ServiceEntrySession {
             if (!mediaResult) this.emit('WAITING_MEDIA');
             await media;
             if (!current() || mediaResult === 'cancelled') return false;
-            if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
-              throw Error('SERVICE_ANIMATION_INCOMPLETE');
+            // Any other result opens: a film that could not play is no reason to refuse a service the character already stands at (user 12/29).
             // Playback can outlive the fields that admitted it. Rejoin the same ID before opening the menu.
             live = bus?.live?.(charId) ?? live;
             if (!decided(command, live)) {
@@ -391,10 +389,8 @@ export class ServiceEntrySession {
       }
     } catch (error) {
       // Once started, let the one film finish even when admission fails early.
-      // Failed playback is never an alternate path into a service UI.
       if(current() && media)await media;
-      if(current())this.emit('ERROR',media && mediaResult && !['ended','cancelled'].includes(mediaResult)
-        ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
+      if(current())this.emit('ERROR',error.message);
     }
     finally { signal?.removeEventListener('abort', cancel); if (ticket === this.generation) this.busy = false; lifecycle.abort(); abort.abort(); }
     return false;

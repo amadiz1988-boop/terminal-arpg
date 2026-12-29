@@ -566,7 +566,7 @@ test('a failed service to release, or a job change whose account is not known ye
     assert.equal(sent[0],'GET /api/ro/agents/7/ownership',kind);
   }
 });
-test('a service that was left, or whose film failed, keeps no list for another way in',async()=>{
+test('a service that was left keeps no list for another way in; one whose film failed opens with its list',async()=>{
   const real=globalThis.fetch;
   globalThis.fetch=async()=>new Response('{"old":true}',{status:200,headers:{'content-type':'application/json'}});
   const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
@@ -575,9 +575,9 @@ test('a service that was left, or whose film failed, keeps no list for another w
       const f=setup();
       f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
       f.document.querySelector('video').dispatchEvent(new Event(how==='failed'?'error':'ended'));for(let i=0;i<4;i++)await tick();
-      assert.equal(f.panels.merchant.dataset.serviceState,how==='failed'?'ERROR':'READY');
+      assert.equal(f.panels.merchant.dataset.serviceState,'READY',how);
       if(how==='left')f.tabs.quests.click();
-      assert.equal(await fresh(),how==='open',how);
+      assert.equal(await fresh(),how!=='left',how);
     }
   }finally{globalThis.fetch=real;}
 });

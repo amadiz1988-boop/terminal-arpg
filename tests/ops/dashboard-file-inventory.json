@@ -3356,10 +3356,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-gfx-rain-old.mjs",
-    "kind": "前端需要"
-  },
-  {
     "path": "odin-gfx-touch.mjs",
     "kind": "前端需要"
   },
@@ -3593,6 +3589,10 @@
   },
   {
     "path": "service-shell.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-ahead.mjs",
     "kind": "前端需要"
   },
   {
