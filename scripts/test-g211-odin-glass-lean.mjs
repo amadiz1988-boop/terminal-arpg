@@ -54,7 +54,7 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
 });
 
 // ---- 假 GL：這一格畫了哪幾筆 ----
-const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote'], [GLSL.RIM_FS, 'rim']]);
+const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote'], [GLSL.RIM_FS, 'rim'], [GLSL.OVER_RIM_FS, 'overRim']]);
 { const [df, gf, hf] = WATER_GL.forScenery(WATER_GL.DROP_FS, WATER_GL.GLOW_FS, WATER_GL.HAZE_FS, WATER_GL.BEAD_VS, WATER_GL.DROP_VS, WATER_GL.SHADE_VS); NAMES.set(df, 'drop'); NAMES.set(gf, 'glow'); NAMES.set(hf, 'haze'); } // 讀小圖的那一組
 function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, deep = false, readers = null, blind = false, hits = false, yaw = 120 } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
   let east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null, func = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
@@ -233,6 +233,14 @@ function nodeChecks(mod) {
     const flat = names(rig(mod, { ...on, deep: false }).frame(16)); ok(flat.includes('comp') && !flat.includes('rim'), `dry: a screen without depth cannot take the scene (${JSON.stringify(flat)})`);
     const m = new Map(), s3 = { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; ok(mod.planChoice('?glass=dry', s3) === 'dry' && mod.planChoice('', s3) === 'dry' && mod.leanChoice('', s3) === false && mod.planChoice('?glass=old', s3) === null && mod.leanChoice('?glass=old', s3) === false && mod.planChoice('', s3) === null, 'planChoice: ?glass=dry sticks, ?glass=old clears it');
   }
+  { // 10 ?glass=once（12/29 手機上直接疊反而慢）：乾、濕、有沒有人要場景都一樣，場景先進後製那一張，最後一趟畫中間＋四條彎邊（濕玻璃本來就沒有彎邊）；畫布不被抄
+    for (const [say, at, weather, wet] of [['dry', '17:30', 'clear', 0], ['wet', '12:00', 'rain', 1]]) {
+      const R = rig(mod, { at, weather, wet, yaw: SUNNY, lean: () => false, plan: () => 'once', deep: false }); for (let i = 0; i < 12; i++) R.frame(16); R.took();
+      const f = Array.from({ length: 16 }, () => R.frame(16)), asked = R.took(), D = R.g.diagnostics(), seen = f.map(c => { const s = c.map(k => k[3]), a = s.indexOf('screen'), z = c.findLastIndex(k => k[3] === 'screen'); return [names(c.slice(a, z + 1)), s.slice(a, z + 1).every(x => x === 'screen')]; });
+      ok(asked === 16 && D.over && D.plan === 'over' && seen.every(([n, one]) => one && n.filter(x => x.startsWith('over')).slice(0, 5).join() === (wet ? 'overOut' : 'overOut,overRim,overRim,overRim,overRim') && n[0] === 'overOut' && !n.includes('rim') && !n.includes('overMix') && !n.includes('comp')), `once, ${say}: the screen is drawn in one go, the pane with its bent edge first (${asked}, ${JSON.stringify([D.plan, seen[0]])})`);
+    }
+    const m = new Map(), s4 = { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; ok(mod.planChoice('?glass=once', s4) === 'once' && mod.planChoice('', s4) === 'once' && mod.laid('once') === false && mod.laid('dry') && mod.laid('damp') && mod.planChoice('?glass=old', s4) === null, 'planChoice: ?glass=once sticks and asks for no depth on the screen');
+  }
   // 開關：沒說＝舊玻璃；網址 ?glass=new 記在裝置上；?glass=old 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
   ok(mod.leanChoice('', store()) === false && mod.leanChoice('?x=1&glass=new', s) === true && mod.leanChoice('', s) === true && mod.leanChoice('?glass=old', s) === false && mod.leanChoice('', s) === false, 'leanChoice: default old, ?glass=new sticks, ?glass=old clears');
@@ -303,6 +311,8 @@ const NODE_MUTANTS = {
   '乾玻璃不管有沒有人要場景都直接畫': ['direct = deep && !PostProcess.sceneReaders?.some(f => f());', 'direct = deep;'],
   '畫布沒有深度也直接畫': ['direct = deep && !PostProcess', 'direct = !PostProcess'],
   'damp 的濕玻璃又走舊玻璃': ["(direct ? 'direct' : dampNow ? 'over' : null)", "(direct && !dampNow ? 'direct' : null)"],
+  '一次合成沒有彎邊': ["if (p.pane > 0.001 && (pick ?? plan()) === 'once') {", 'if (false) {'],
+  '一次合成沒接上': ["m === 'once' ? 'over' : m; }", 'm; }'],
   '手機雨天又直接疊': ["m === 'dry' ? (direct && !dampNow ? 'direct' : null)", "m === 'dry' ? (direct ? 'direct' : null)"],
   '手機預設回到 damp': [">= 2 ? 'dry' : 'damp'", ">= 2 ? 'damp' : 'damp'"],
   '濕玻璃把自己也抄進小圖': ["const under = damp && mode() === 'direct' &&", 'const under = false &&'],
