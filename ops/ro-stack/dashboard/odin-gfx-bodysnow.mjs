@@ -2,7 +2,7 @@
 // 不另外畫一次角色：加在原本畫角色那一筆的著色器裡（網址有 ?weatherart=1 才注入；沒有＝著色器一個字都沒變）。
 // 雪：從圖的外輪廓找「朝上」和「迎風側」的邊，往內鋪一層碎的白；臉在輪廓裡面、腿在下半身，都蓋不到。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
 import { replaceOnce } from './odin-gfx-glsl.mjs';
-const NL = String.fromCharCode(10), clamp = x => Math.min(1, Math.max(0, x));
+const NL = String.fromCharCode(10);
 // fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
 export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.9, 0.925, 0.96]), sand: Object.freeze([0.87, 0.79, 0.63]) });
 export const coatWanted = (search = globalThis.location?.search ?? '') => /[?&]weatherart=1(&|$)/.test(search);
@@ -41,7 +41,7 @@ export function createCoat() {
     const dt = last === null ? 0 : Math.min(5, Math.max(0, (ms - last) / 1000)); last = ms; if (now) kind = now;
     const here = new Set();
     for (const p of people) {
-      here.add(p.id); let b = book.get(p.id), r = seed(p.id);
+      here.add(p.id); const r = seed(p.id); let b = book.get(p.id);
       if (!b) { if (!now) continue; book.set(p.id, b = { on: p.mine ? 0 : 0.7 * r * level, wet: 0, x: p.x, z: p.z }); } // 早就在那裡的人身上已經有一些；自己剛到是乾淨的
       const walked = Math.min(3, Math.hypot(p.x - b.x, p.z - b.z)); b.x = p.x; b.z = p.z;
       const cap = level * (COAT.cap[0] + (COAT.cap[1] - COAT.cap[0]) * r);
