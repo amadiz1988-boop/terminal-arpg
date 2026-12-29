@@ -5,6 +5,7 @@
 import { HERO, HERO_GLSL } from './odin-sea-crash.mjs';
 import { SHAPE, WRAP } from './odin-sea-swell.mjs';
 export const NL = JSON.parse('"\\n"');
+export const STEP = Object.freeze({ life: 1.2, ring: 0.14, spread: 0.75 }), stepAt = a => (a >= 0 && a < STEP.life ? [STEP.ring + STEP.spread * a, 1.3 * (STEP.life - a) * Math.exp(-2.2 * a)] : null); // 夜光腳步：亮幾秒、一開始那一圈多大、每秒往外幾格；踩下 a 秒後 [圈多大, 多亮]
 export const SEGS = 28, RINGS = 100, TROD = 8; // 跟著鏡頭的扇形網格：左右幾格、前後幾圈
 // 全部參數排在同一個陣列，一次送完（uniform4fv）。名字＝著色器裡的 #define，順序＝格子
 const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2', 'uLap', 'uNet', 'uGlow', 'uAft', 'uTrod', ...Array(TROD - 1).fill('')];
@@ -12,6 +13,7 @@ export const AT = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i * 4
 const f3 = v => v.toFixed(3), turns = n => (n / WRAP).toFixed(9), SAMPLERS = ['uWave', 'uHigh', 'uChop', 'uSkyR', 'uLut', 'uShore', 'uFoam', 'uGust', 'uMir', 'uTone', 'uDrop', 'uSplash', 'uOpen', 'uMarble'];
 export const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2DArray;', `uniform vec4 U[${COUNT}];`,
   ...NAMES.map((n, i) => (!n ? '' : n === 'uVP' ? '#define uVP mat4(U[0], U[1], U[2], U[3])' : `#define ${n} U[${i}]`)).filter(Boolean), `#define SEGS ${SEGS}.0`, `#define SW0 ${NAMES.indexOf('uW0')}`, `#define TROD0 ${NAMES.indexOf('uTrod')}`,
+  '#define shine(h) (vec3(0.01, 0.26 + 0.30 * (h), 1.0) * (uGlow.a * (h)))', // 夜光海：夜光藻被攪動才發的光（約 470 奈米），h 攪得多兇；越亮越偏青。實片 youtube dz6ApIUNT3w 0:53～0:59：最亮 (0, 224～253, 255)、中間 (21～45, 94～212, 158～243)
   `#define SHARP ${f3(SHAPE.sharp)}`, `#define LEAN ${f3(SHAPE.lean)}`, `#define BASE ${f3(SHAPE.base)}`, `uniform sampler2DArray ${SAMPLERS.slice(0, 3).join(', ')}; uniform sampler2D ${SAMPLERS.slice(3).join(', ')};`];
 // turns(n)：半小時剛好漂 n 圈，時鐘歸零那一刻接得起來
 // 拍岸浪的時鐘：海面和沙灘上的水（下面 shoreCode）是同一段字，海上的浪和沖上沙灘的水才是同一波。wob＝便宜的正弦（拋物線）
@@ -83,7 +85,7 @@ const VERTEX = [
   // 這一波、上一波在正對的那段牆多大（am）、沿牆的高低（pk）→ vR：兩波的白沫各幾成（x 雙數波、y 單數波：換下一波的那條線穿過三角形時，同一波還在同一格，內插才接得起來）、除以散多遠、彈回去的水脊幾成。在這裡算好，每個像素只要內插
   '    if (near < 7.0) { float k = floor(vW.x + LAP_EARLY), y = vW.x + LAP_EARLY - k; vec2 am = vec2(lapAmp(vW.w, k), lapAmp(vW.w, k - 1.0)), pk = vec2(lapPeak(q.x + q.y, k), lapPeak(q.x + q.y, k - 1.0)); vec2 two = clamp((am * (0.4 + 0.6 * vN.w) - uLap.z) * 1.35 * (0.45 + 0.75 * pk), 0.0, 1.0); vR = vec4(fract(k * 0.5) < 0.25 ? two : two.yx, 1.0 / ((0.41 + 0.69 * mix(am.y, am.x, y)) * (0.60 + 0.50 * mix(pk.y, pk.x, y))), clamp((am.x * (0.5 + 0.5 * pk.x) - 0.20 - uLap.z) * 1.6, 0.0, 1.0) * smoothstep(0.09, 0.17, y) * exp(-3.4 * max(y - 0.16, 0.0))); } }',
   '#if GALE && !SURF', '  { float d = 16.0 * sh.r * sh.r; if (d > 0.93 * uDeep.w) h = max(h, 0.06 - d - max(off - 2.0 - gap, 0.0)); }', '#endif', // 碼頭的牆只到海底、看不到底的海底不送：小浪和拍牆的退水是 bigSea 夾完才加的，牆邊要再夾一次，不然會從牆底下看穿到黑底。離牆遠的浪谷照樣挖得深
-  '  vP = vec4(p.x, uLevel.x + h, p.y, 0.0);', '#if GALE', `  if (uAft.z > 0.0) { vec2 v = p - uAft.xy; vP.w = uAft.z * exp(-max(dot(v, v) - off * off, 0.0) * ${(1 / HERO.wide ** 2).toFixed(6)}) * (1.0 - smoothstep(0.3 * uAft.w, uAft.w, max(off, 0.0))); }`, '#endif', // 大浪剛撞完：牆前這裡還剩多白。uAft：撞在哪、剩幾成、散到離岸幾格（odin-sea.mjs AFTER）
+  '  vP = vec4(p.x, uLevel.x + h, p.y, 0.0);', '#if GALE', `  if (uAft.z > 0.0) { vec2 v = p - uAft.xy; vP.w = uAft.z * exp(-max(dot(v, v) - off * off, 0.0) * ${(0.4 / HERO.wide ** 2).toFixed(6)}) * (1.0 - smoothstep(0.45 * uAft.w, uAft.w, max(off, 0.0))); }`, '#endif', // 大浪剛撞完：牆前這裡還剩多白。uAft：撞在哪、剩幾成、散到離岸幾格（odin-sea.mjs AFTER）
   `  vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); ${TINT} vLum = 0.85 * dot(uSunC.rgb, vec3(0.3, 0.5, 0.2));`, // 倒影圖存的是調濃過的天色，照明用原本的。vLum 波光多亮開始收：整格都一樣
   // 平滑變化的量都在這裡算好，每個像素只要內插：風斑、各層浪多高、縮圖吃掉的起伏換成多粗糙、霾、水色
   `  vec3 E = uEye.xyz - vP.xyz; float D = length(E); vec3 V = E / D, g = textureLod(uGust, p * vec2(0.0061, 0.0087) + uLevel.w * vec2(${turns(7)}, ${turns(4)}), log2(max(gap * 1.8, 1.0))).rgb; float gust = 0.55 + 0.9 * g.r, N = D * uPx.w;`, // N：畫面上看起來多遠（俯視是望遠鏡頭，62 格外的水和沉浸鏡頭 16 格外一樣大）：細節照它決定
@@ -128,7 +130,7 @@ const FRAGMENT = [
   '#if GALE', '  if (off < -0.7 && past < 0.0) discard;', '#endif', // 浪高時水面可能比碼頭高：陸地那一側不畫（也不能寫深度，不然會把碼頭上的人挖掉）
   '  vec2 w1 = vec2(0.0), s = lay(xz, uM0, uI0, vA.x); if (D < uPx.z) { w1 = lay(xz, uM1, uI1, vA.y); s += w1; } if (D < uFx.z && (HERO < 1 || uHero2.y < 3.0)) s += fine(xz, vA.z);',
   '  float cov = 0.0, up = vP.y - uLevel.x;',
-  '  float near = sh.b * 8.0, dw = 9.0, milk = 0.0, lapF = 0.0, lapT = 0.0, lapB = 0.0, hot = 0.0, stir = 0.25; s += vN.xy;',
+  '  float near = sh.b * 8.0, dw = 9.0, milk = 0.0, lapF = 0.0, lapT = 0.0, lapB = 0.0, hot = 0.0, stir = 0.12; s += vN.xy;',
   // 撞牆的白沫：這一波、上一波散到哪查表（uLut：橫＝離牆幾格、直＝這一波過了幾成；四格＝兩波的白沫、兩波攪白的水），再加貼著牆的一圈；三種共用一次泡沫圖。am：兩波各多大，大的散得遠
   '  if (near < 6.5 && vM.y > 0.0) { dw = max(min(off, near + 0.5) + 0.45, 0.0); if (near < 0.8 || (max(vR.x, vR.y) > 0.02 && near * vR.z < 7.0)) {', // 小浪的時候只有貼牆那一圈要算
   '    vec3 gz = textureLod(uGust, xz * 0.115, max(vM.z - 2.1, 0.0)).rgb; float c = vW.x + LAP_EARLY, x = fract(c);',
@@ -159,8 +161,8 @@ const FRAGMENT = [
   '  float soft = 0.0, col = 8.0; if (sh.a > 0.1) { soft = clamp(sh.a * 3.125 - 0.4375, 0.0, 1.0); col = max(sh.r * sh.r * 16.0 + up, 0.0); if (off < 17.0 && off > -2.0) {',
   '    vec4 sf = surf(vW.w, vM.w, off, vW.x); s += vW.yz * sf.y; float y = sf.z, z = max(y, 0.0), br = min(1.6 + 2.75 * sf.w - 0.5 * off, 1.0);',
   '    if (br > 0.0 && y > -0.55) { stir += 0.75 * exp(-0.7 * z); cov = max(cov, br * soft * (1.0 - 0.55 * smoothstep(24.0, 70.0, D)) * clamp(col * 4.5 - 0.09, 0.0, 1.0) * min(y * 1.5 + 0.825, 1.0) * (exp(z * (0.5 * sf.w - 1.13)) + max(0.38 - 0.0776 * z, 0.0))); } } }', // 平視遠處：浪頭慢慢淡成碎沫，不是一塊塊孤立的白
-  // 夜光：每一步踩下去那一刻最亮，貼著腳一團、再往外擴一圈，1.2 秒全暗（一次最多八步）。實片：youtube RszvExRlfXY 0:18.1～0:19.1（踩淺水，約 1 秒擴完）、SXw6WJ0RCT8 0:02.7（濕沙，0.3～0.8 秒）；沒踩就不亮
-  `  if (uGlow.a > 0.0 && off < 9.0) { float lit = 0.0; for (int i = TROD0; i < TROD0 + ${TROD}; i++) { vec4 q = U[i]; float a = mod(uLevel.w - q.z, ${WRAP}.0), r = distance(xz, q.xy); if (r < 1.5 && a < 1.2) { float b = (r - 0.14 - 0.75 * a) * 7.0; lit += q.w * (1.2 - a) * exp(-2.8 * a) * (2.2 * exp(-9.0 * r * r - 3.0 * a) + 1.3 * exp(-b * b)); } } hot = (1.0 - exp(-lit)) * clamp(0.80 + 2.6 * (s.x + s.y), 0.35, 1.0); }`,
+  // 夜光：每一步踩下去那一刻最亮，貼著腳一團、再往外擴一圈，1.2 秒全暗（一次最多八步）。實片：youtube RszvExRlfXY 0:18.1～0:19.1（踩淺水，約 1 秒擴完）、SXw6WJ0RCT8 0:02.7（濕沙，0.3～0.8 秒）；沒踩就不亮。踩下去＝攪出一小片白沫，交給下面同一套泡沫去畫、去破
+  `  if (off < 9.0 && dot(xz - uGlow.xy, xz - uGlow.xy) < uGlow.z) { float lit = 0.0; for (int i = TROD0; i < TROD0 + ${TROD}; i++) { vec4 q = U[i]; if (q.w <= 0.0) break; vec2 d = xz - q.xy; float r = dot(d, d); if (r < 2.25) { r = sqrt(r); float b = (r - q.z) * 7.0; lit += q.w * (1.7 * exp(-9.0 * r * r - 4.0 * (q.z - ${f3(STEP.ring)})) + exp(-b * b)); } } cov = max(cov, min(1.7 * lit, 1.15) * uGlow.a); stir += 1.0 - exp(-3.0 * lit); }`, // uGlow.xyz：還亮著的那幾步圍成的圓（圓心、半徑平方）；q：哪裡、那一圈多大、多亮（odin-sea.mjs tread）
   '#endif',
   '#if RAIN',
   // crest：圈的迎光面。大浪滿是泡沫，水圈本來就看不見 → 海況 0.75 以上不算（水花照畫）
@@ -203,7 +205,7 @@ const FRAGMENT = [
   '  float veil = foam * 0.9; vec3 lin = mix(body * (1.0 - Tm), refl, F); al -= (1.0 - F) * Tm * (1.0 - veil);',
   // 太陽／月亮的波光：只有波光那一帶才算（vS.xy＝平的水面離「剛好反射到眼睛」差多少坡度）；太亮時收一點，留住光的顏色。外圍一圈淡淡的光暈：沒有它，近處是一塊塊死白的碎片
   '#if RAIN', '  lin += vAmb * (0.55 * max(crest - 0.03, 0.0));', '#else', '  vec2 dz = vS.xy + s; float dd = dot(dz, dz) * vS.w; if (dd < 20.0) { float e = (exp(-dd) + 0.05 * exp(-dd * 0.2)) * vS.z; e /= 1.0 + e * vLum; lin += uSunC.rgb * e; al = max(al, min(e * vLum * 1.4, 1.0)); }', '#endif',
-  '  lin = mix(lin, (lapF > 1e-3 ? mix(vFoam, min(vFoam * 1.45, vec3(0.86, 0.90, 0.91)) * mix(vec3(0.30, 0.47, 0.53), vec3(1.0), smoothstep(-0.9, 0.45, lapT - 0.7 * su)), lapF / foam) : vFoam)', '#if GALE', '    * mix(1.0, thick, min(uStorm.x * 5.0, 1.0))', '#endif', '    , veil);', '  if (uGlow.a > 0.0) { lin += uGlow.rgb * hot; lin.g += 0.30 * uGlow.a * hot * hot; al = max(al, min(uGlow.a * hot, 1.0)); }', // 夜光只加在剛被攪動的白沫上（薄的邊緣比一整團亮）；靜水 hot＝0，一點都不亮
+  '  lin = mix(lin, (lapF > 1e-3 ? mix(vFoam, min(vFoam * 1.45, vec3(0.86, 0.90, 0.91)) * mix(vec3(0.30, 0.47, 0.53), vec3(1.0), smoothstep(-0.9, 0.45, lapT - 0.7 * su)), lapF / foam) : vFoam)', '#if GALE', '    * mix(1.0, thick, min(uStorm.x * 5.0, 1.0))', '#endif', '    , veil);', '  if (uGlow.a > 0.0) { lin += shine(hot); al = max(al, min(uGlow.a * hot, 1.0)); }', // 夜光只加在剛被攪動的白沫上（薄的邊緣比一整團亮）；靜水 hot＝0，一點都不亮
   '  color = vec4(sqrt(min(lin, al) * al) * vA.w + uAir.rgb * vF.w, al * vA.w + vF.w);', '  if (past > 0.0) color = mix(vec4(uAir.rgb, 1.0) * uFx.y, color, clamp(max(1.0 - 16.0 * past, off * off * 0.004), 0.0, 1.0));', // 岸線出了地圖就慢慢化進空氣裡，不會一條筆直的白線接到海平線。存的是開根號的顏色、已乘上不透明度；遠處的空氣和天空低處同一個顏色。vA.w、vF.w：和原廠水交疊時一起變淡
   '}'];
 // 海面一支。TIER 0＝省電（沒有牆的倒影、泡沫一層）、SURF 有沙灘、RAIN 下雨、GALE 有長浪、HERO 正在打玩家的那一道浪（只在那幾秒用這一支）
@@ -269,7 +271,7 @@ export const crownCode = () => [[...HEAD, ...flags({ GALE: 1 }), WOB, ...SHARED,
   '}'].join(NL),
 [...HEAD, 'in vec4 vQ; in vec4 vC; in vec2 vT; out vec4 color;',
   'void main() { vec4 t = texture(uLut, vec2(vQ.x, clamp(vQ.y, 0.5 * vT.x + 0.004, 0.5 * vT.x + 0.496))); float a = vQ.z, cov = (a < 1.0 ? mix(t.r, t.g, clamp((a - 0.45) * 1.818, 0.0, 1.0)) : mix(t.g, t.b, clamp((a - 1.0) * 1.667, 0.0, 1.0))) * vQ.w; cov *= clamp(vT.y * 3.4 + (0.75 * t.a - 0.15) * clamp(3.4 - 3.0 * a, 0.0, 1.0), 0.0, 1.0); if (cov < 0.01) discard;',
-  '  float low = clamp(1.0 - vT.y * 1.5 + max(a - 1.0, 0.0) * 2.0, 0.0, 1.0); vec3 c = vC.rgb * mix(vec3(0.62, 0.78, 0.82), vec3(1.0), clamp(cov * 1.5 + 0.1 + low + vT.x, 0.0, 1.0)) * mix(vec3(0.50, 0.60, 0.65), vec3(1.0), max(t.a, low)); c = sqrt(c * c + uGlow.rgb * (0.95 - 0.45 * min(a, 1.0))); c = mix(c, uAir.rgb, vC.a); color = vec4(min(c, 1.0) * cov, cov); }'].join(NL)];
+  '  float low = clamp(1.0 - vT.y * 1.5 + max(a - 1.0, 0.0) * 2.0, 0.0, 1.0); vec3 c = vC.rgb * mix(vec3(0.62, 0.78, 0.82), vec3(1.0), clamp(cov * 1.5 + 0.1 + low + vT.x, 0.0, 1.0)) * mix(vec3(0.50, 0.60, 0.65), vec3(1.0), max(t.a, low)); c = sqrt(c * c + shine(0.95 - 0.45 * min(a, 1.0))); c = mix(c, uAir.rgb, vC.a); color = vec4(min(c, 1.0) * cov, cov); }'].join(NL)];
 // 天空倒影小圖：天空自己的那一段（odin-sky.mjs SKY_SHADERS），換一個 main：整個上半球攤在一張圓盤上（立體投影，不用 atan），再做縮圖＝不同粗糙度的倒影。顏色濃一點點（像戴偏光鏡看海）在這裡就調好；存的是開根號的值
 export const mirrorCode = sky => [sky.vertex, sky.fragment.slice(0, sky.fragment.indexOf('void main()')) + ['uniform vec4 uAmb;', 'void main() {',
   '  vec2 p = vNdc * 1.05; float r2 = dot(p, p); vec2 q = p * 2.0 / (1.0 + r2); float h = (1.0 - r2) / (1.0 + r2); if (h < 0.0) { h = 0.0; q = normalize(p); }',
@@ -313,7 +315,7 @@ export const shoreCode = surf => [[...FLOOR(surf), ...FLOOR_V, 'out vec4 vP; out
   '  vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; amb *= amb; vec3 Y = vec3(0.3, 0.6, 0.1); vec3 w = max(vec3(0.80, 0.84, 0.85) * (amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75), mix(vec3(1.0), amb / max(dot(amb, Y), 1e-3), 0.45) * dot(vBed.rgb * vBed.rgb, Y) * 1.35); vWhite = vec4(sqrt(min(w, 1.0)), max(dot(w, vec3(0.3333)), 1.0));',
   '  vec3 V = vE * inversesqrt(dot(vE, vE)), H = uSunD.xyz + V; vLace.w = uSunD.y > 0.0 ? max(H.y * inversesqrt(dot(H, H)) - 0.8, 0.0) : 0.0;', // 離太陽在濕沙上的亮點夠近，才算亮點
   '  if (d < 0.0 && (e > wetTo + 4.5 || sh.a < 0.01 || d < -4.5)) gl_Position.z = gl_Position.w;', // 整片都沒沾到水：推到最遠，深度測試就丟掉（位置不動，接鄰的那一片不會歪）
-  '#else', '  float op = textureLod(uOpen, p * uOpenK.xy, 0.0).r; vLap = vec4(uLevel.w / uSurf.y + lapPhase(p) + LAP_EARLY, lapRow(p), 0.55 + 0.45 * op, tide(p, 2.0, op) + lap(0.0, uLevel.w / uSurf.y + lapPhase(p), lapRow(p)).x * (0.55 + 0.45 * op)); vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vFoam = sqrt(min(vec3(0.80, 0.84, 0.85) * (amb * amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75) + uGlow.rgb * 0.35, 1.0));',
+  '#else', '  float op = textureLod(uOpen, p * uOpenK.xy, 0.0).r; vLap = vec4(uLevel.w / uSurf.y + lapPhase(p) + LAP_EARLY, lapRow(p), 0.55 + 0.45 * op, tide(p, 2.0, op) + lap(0.0, uLevel.w / uSurf.y + lapPhase(p), lapRow(p)).x * (0.55 + 0.45 * op)); vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vFoam = sqrt(min(vec3(0.80, 0.84, 0.85) * (amb * amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75) + shine(0.35), 1.0));',
   '#endif',
   '}'].join(NL), [...FLOOR(surf), NET, 'in vec4 vP; in vec4 vBed; out vec4 color;',
   '#if !SURF', WOB, ...LAP, 'in vec4 vLap; flat in vec3 vFoam;', '#endif',
@@ -334,7 +336,7 @@ export const shoreCode = surf => [[...FLOOR(surf), ...FLOOR_V, 'out vec4 vP; out
   '      if (vLace.w > 0.0) { vec3 H = uSunD.xyz + V; float hy = H.y * inversesqrt(dot(H, H)) - 0.02; if (hy > 0.95) K = sqrt(K * K + uSunC.rgb * (F * 9.0 * pow(hy, mix(180.0, 420.0, film)) * min(uSunD.y * 20.0, 1.0))); } }',
   // 白沫：最前緣一圈花邊、後面拖著網（往上沖時整片都是碎沫，接住海面那邊的浪沫）、退走後留一條線；rest：兩波之間水線上留著的碎沫，和海面那一側接起來
   '    float tip = clamp((0.30 + up - dr) * vLace.y, 0.0, 1.0), edge = clamp(dr * 3.4 + 0.30, 0.0, 1.0) * tip * tip * (3.0 - 2.0 * tip) * vLace.x, web = front * exp(max(dr, 0.0) * vLine.w) * vLace.z, left = clamp(1.125 - 7.81 * abs(rag - vLine.x), 0.0, 1.0) * vLine.y, rest = clamp(1.264 + 6.94 * d, 0.0, 1.0) * (0.34 + 0.52 * nz.b), cov = min(max(max(edge, web), max(left, rest)), 1.0) * soft * clamp(1.6 - 20.0 * d, 0.0, 1.0);',
-  `    if (cov > 0.01) { vec2 w = nz.rg * 0.1 + uLevel.w * vec2(${turns(36)}, ${turns(-24)}), fa = textureLod(uFoam, vP.xz * 0.21 + w, vBed.w + 6.75).ra, fb = textureLod(uFoam, vP.xz * 0.39 - w, vBed.w + 7.65).ra; float fn = fa.x * 0.6 + fb.x * 0.32 + fb.y * 0.08, foam = clamp((fn - 1.0 + cov) * 1.667, 0.0, 1.0); foam *= foam * (3.0 - 2.0 * foam) * min(cov * 12.5, 1.0) * (0.62 + 0.3 * fb.y); foam *= (0.55 + 0.45 * foam) * 0.92; foam = min(foam * (1.4 - 0.4 * foam) * vWhite.a, 1.0); A *= 1.0 - foam; K = mix(K, min(vWhite.rgb * (0.70 + 0.44 * smoothstep(0.35, 0.92, fn)), 0.95), foam); if (uGlow.a > 0.0) K = sqrt(K * K + uGlow.rgb * (foam * (0.30 + 2.6 * (vLine.w + 0.45)))); }`,
+  `    if (cov > 0.01) { vec2 w = nz.rg * 0.1 + uLevel.w * vec2(${turns(36)}, ${turns(-24)}), fa = textureLod(uFoam, vP.xz * 0.21 + w, vBed.w + 6.75).ra, fb = textureLod(uFoam, vP.xz * 0.39 - w, vBed.w + 7.65).ra; float fn = fa.x * 0.6 + fb.x * 0.32 + fb.y * 0.08, foam = clamp((fn - 1.0 + cov) * 1.667, 0.0, 1.0); foam *= foam * (3.0 - 2.0 * foam) * min(cov * 12.5, 1.0) * (0.62 + 0.3 * fb.y); foam *= (0.55 + 0.45 * foam) * 0.92; foam = min(foam * (1.4 - 0.4 * foam) * vWhite.a, 1.0); A *= 1.0 - foam; K = mix(K, min(vWhite.rgb * (0.70 + 0.44 * smoothstep(0.35, 0.92, fn)), 0.95), foam); if (uGlow.a > 0.0) { float h = foam * (0.30 + 2.6 * (vLine.w + 0.45)); K = sqrt(K * K + shine(h)); } }`,
   '  }',
   '#endif',
   '#if !SURF',

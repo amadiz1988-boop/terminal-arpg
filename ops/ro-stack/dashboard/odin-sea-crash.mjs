@@ -145,7 +145,7 @@ export function createFury(data, { me = () => null, quiet = () => ({}), splash =
     diagnostics: () => ({ n, m, c, hero: hero && { hit: hero.hit, wet: hero.wet }, flood: flood.on ? +flood.t.toFixed(2) : null, last, roll: +roll.toFixed(2) }) };
 }
 // 浪牆逼到眼前那一秒半，整個畫面都是海：海先畫成長寬各一半的小圖，場景裡同一個網格（頂點那支完全相同，位置、深度一樣）只把它貼上去
-export const layCode = ([vs], at, count) => [vs, ['#version 300 es', `precision highp float; uniform vec4 U[${count}]; uniform sampler2D uShore, uLow; uniform vec4 uAt; in vec3 vP; in vec4 vM; out vec4 color;`,
+export const layCode = ([vs], at, count) => [vs, ['#version 300 es', `precision highp float; uniform vec4 U[${count}]; uniform sampler2D uShore, uLow; uniform vec4 uAt; in vec4 vP; in vec4 vM; out vec4 color;`,
   `void main() { if (vM.y > 0.0 && textureLod(uShore, vP.xz * U[${at.uRect / 4}].zw, 0.0).g < 0.478) discard; color = textureLod(uLow, (gl_FragCoord.xy - uAt.xy) * uAt.zw, 0.0); }`].join(NL)]; // 0.478：同海面 off < -0.7（陸地那一側）
 // ---- 著色器。海面那一支多的一段（odin-sea-glsl.mjs HERO）：前面先退水，後面整面立起來。heroD＝離浪頂幾格（正＝還沒到）、多大
 export const HERO_GLSL = [`#define H_FRONT ${HERO.front.toFixed(3)}`, `#define H_BACK ${HERO.back.toFixed(3)}`, `#define H_PULL ${HERO.pull.toFixed(3)}`, 'vec2 heroD = vec2(99.0, 0.0);', 'vec3 heroWave(vec2 p) {',
