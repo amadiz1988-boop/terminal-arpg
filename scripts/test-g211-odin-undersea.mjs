@@ -128,7 +128,7 @@ test('長鏡頭：多退的那一段不算水，附近的燈與氣泡口照樣�
   const g = game(); long(g, 55); await dive(g); assert.ok(Math.abs(sent(g)[3] - (55 - LOOK.near)) < 1, `離 55 格只算 ${LOOK.near} 格水`);
   const d = g.sea.diagnostics(); assert.deepEqual([d.near, d.vents], [2, 2], '燈、氣泡口照角色附近找，不是照鏡頭附近'); long(g, 5); g.frame(); assert.equal(sent(g)[3], 0); g.me.position = null; g.frame(); assert.equal(sent(g)[3], 0, '還沒有角色');
 });
-test('長鏡頭：地面、房子補光，晚上少暗一半；貼近看照樣片', async () => {
+test('長鏡頭：地面補光，晚上少暗一半；貼近看照樣片', async () => {
   const lit = async (night, back) => { const g = game({ night: () => night }); long(g, back); await dive(g); return g.light.diffuse[0]; }, dim = mixDepth(LOOK.nightDim, ENTRY.depth), near = await lit(0, 5), same = (a, b) => assert.ok(Math.abs(a - b) < 1e-3, `${a} ${b}`);
   same(near, LOOK.diffuse[0] * mixDepth(LOOK.day, ENTRY.depth)); same(await lit(1, 5) / near, dim); same(await lit(0, 55) / near, 1 + LOOK.far); same(await lit(1, 55) / near, (1 + LOOK.far) * (1 + dim) / 2);
 });
@@ -147,6 +147,7 @@ test('長鏡頭：每一支算水的程式都扣掉多退的那一段', async ()
   for (const [k, v] of Object.entries({ MOTE, BUB, HALO, SILT })) { assert.match(v, /uwGap\(d\)/, k); assert.doesNotMatch(v, /exp\(-uwK\.rgb \* d\b/, `${k}：不能照真距離`); } assert.match(LIFEF, /float d = uwGap\(gl_FragCoord\.z \/ gl_FragCoord\.w\)/);
   const [gVs, gFs, mVs, mFs, sVs, sFs] = await Promise.all([vendor('Map/Ground.vs.raw.js', groundVsFill), vendor('Map/Ground.fs.raw.js'), vendor(...model('vs')), vendor(...model('fs')), vendor('SpriteBatch.vs.raw.js'), vendor('SpriteBatch.fs.raw.js')]), g = G.injectGround(gVs, gFs), [f, b] = [underseaShaders('ground', g.vs, g.fs), underseaShaders('models', G.injectModelsVs(mVs), G.injectModels(mFs))];
   for (const [k, [v, x]] of Object.entries({ 地面: f, 房子: b })) { assert.match(v, /float d = uwWet\(0\.5 \* \(gl_Position\.z \+ gl_Position\.w\)\);/, k); assert.equal(x.includes('uwQ.z'), k === '地面', k); if (k === '地面') assert.match(x, /gl_FragCoord\.w - uwA\.w - 6\.0\) \* uwQ\.z/, '遠處變糊也要扣，不然貼圖整片糊到最糊'); }
+  assert.ok(b[0].includes(`if (abs(vG211Cls.x - 1.0) > 0.5) uwMul *= 1.0 - ${(1 - 1 / (1 + LOOK.far)).toFixed(3)} * uwA.x * min(uwA.w * 0.1111, 1.0);`), '長鏡頭補的光只給地面，石頭剛好除回去（珊瑚不減）'); assert.doesNotMatch(f[0], /uwMul \*=/);
   const s = G.injectSpriteBatch(sVs, sFs, true, true); assert.match(underseaShaders('sprite', s.vs, s.fs)[1], /uwWet\(gl_FragCoord\.z \/ gl_FragCoord\.w\), 0\.0\), uwA\.x\)/, '人物'); assert.match(underseaShaders(null, 'v', sFs.replaceAll('uIndexAtlas', 'x').replaceAll('uUsePal', 'x').replaceAll('vSource', 'x'))[1], /uwFade\(fragColor\.rgb, uwWet\(/, '特效');
 });
 test('長鏡頭：比角色高的牆頂至少隔 6 格水，不會一塊特別亮；角色那裡與更遠照算；貼近看不變', () => {

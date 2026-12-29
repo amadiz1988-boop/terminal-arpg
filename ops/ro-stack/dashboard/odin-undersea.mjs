@@ -14,7 +14,7 @@ export const UNDERSEA = Object.freeze({ on: false, block: 7, bytes: 448, // bloc
   maps: Object.freeze(['iz_dun03', 'iz_dun04', 'iz_dun05']) });
 // 樣片定案的數字。三個一組的是 [淺, 中, 深] 三層樓，由 mixDepth 照比例混
 export const LOOK = Object.freeze({
-  near: 9, far: 0.4, absorb: [0.135, 0.036, 0.030], scatter: 0.057, horizon: [0.012, 0.055, 0.088], zenith: [0.004, 0.016, 0.034], below: [0.014, 0.055, 0.072], fog: 0.060, // near：隔著幾格水看角色（樣片定案的距離）。遊戲的長鏡頭離角色 45～60 格，照真距離算的話角色、地面、附近的燈全被水吃掉（12/29 正式機）：多退的那一段不算水；far：長鏡頭時地面、房子多照幾成，晚上也少暗一半（貼近看有鏡頭這邊的燈，長鏡頭照不到、又至少隔 6～9 格水，照原數字接近全黑）；每格吸收（紅最快）、散射；平視、往上、往下的水色
+  near: 9, far: 0.4, absorb: [0.135, 0.036, 0.030], scatter: 0.057, horizon: [0.012, 0.055, 0.088], zenith: [0.004, 0.016, 0.034], below: [0.014, 0.055, 0.072], fog: 0.060, // near：隔著幾格水看角色（樣片定案的距離）。遊戲的長鏡頭離角色 45～60 格，照真距離算的話角色、地面、附近的燈全被水吃掉（12/29 正式機）：多退的那一段不算水；far：長鏡頭時地面多照幾成（房子除回去：odin-undersea-glsl.mjs models），晚上也少暗一半（貼近看有鏡頭這邊的燈，長鏡頭照不到、又至少隔 6～9 格水，照原數字接近全黑）；每格吸收（紅最快）、散射；平視、往上、往下的水色
   caustic: [0.35, 0.10, 0.10], causticScale: [0.13, 0.075, 0.075], causticBlur: [0, 3, 3], causticSlow: 0.02, period: 4, coral: 0.62, fadeMs: 2500, body: 0.09, lit: [0.14, 0.21, 0.21], // 光紋（4、5、6 樓：多亮、多密、多糊；4 樓最淺，使用者選看得出網狀的那種）；lit＝地面原廠光照圖改成的顏色
   ambient: [0.18, 0.26, 0.29], diffuse: [0.14, 0.20, 0.22], sub: [0.58, 0.60, 0.58], subR: 6, silt: 0.62, bump: 1, soft: 0.16, murk: 0.24, shadow: 0.50, contact: 0.70, wind: 0.55,
   hand: Object.freeze({ radius: 5.2, color: [0.80, 1.0, 0.98], gain: 0.14, height: 1.2, hand: [0.6, 0.15], flickerDepth: 0, others: 3, otherGain: 0.4, otherRadius: 3 }), // 角色自己的冷光（取代火把，不閃）
