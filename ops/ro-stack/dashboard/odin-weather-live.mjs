@@ -4,7 +4,7 @@
 import { serverNow } from './odin-gfx-sky.mjs';
 import { eventsAt, noticesNow } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
-import { createWeatherNews, voiceFor, whereText } from './odin-weather-news.mjs';
+import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
 import { FLIGHTS_ON, withFlights } from './odin-weather-flights.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
@@ -24,7 +24,7 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
-  const news = createWeatherNews({ now, ...(FLIGHTS_ON && { source: withFlights({ place: page.state, store }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
+  const news = newsDesk({ now, ...(FLIGHTS_ON && { source: withFlights({ place: page.state, store }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
   // ── 飛過去、回去 ──
   let kept; // 記在這支手機上；每次狀態推過來都會看，所以只讀一次
