@@ -4,12 +4,14 @@
 // 原廠對照：roBrowserLegacy 的水只有一個高度，不會漫上岸。
 import { SURGE, frontAt, inland, late, wadeAt } from './odin-sea-event.mjs';
 import { smooth } from './odin-sea-swell.mjs';
-// 時間都是「水漫過岸邊幾秒後」。back 往海裡退：開始～退完；keep 退完還剩幾成；nose 前緣後面幾格最厚、比後面多幾成（論文第 3.1 節：前緣到了以後 0.1～0.2 秒流最快、最厚）、除以多少最厚那一下才剛好是 wadeAt；sink 漫過去以後每秒淺多快；gone 整片見底；fall 浪頭砸在岸邊那一下：多高、第幾秒、多久、往裡幾格；last 白沫與水膜收完；side 岸還沒完的那兩頭多鋪幾格收掉
-export const FLOOD = Object.freeze({ back: [2.2, 5.2], keep: 0.12, nose: [0.9, 0.35, 1.19], sink: 0.45, gone: [3.2, 5.4], fall: [2.4, 0.35, 0.30, 1.3], last: 9.5, side: 4, far: 45, spray: 5 }); // far：離那段岸幾格以內的人看到的是同一道浪；spray：水到不了、但會被潑到的再往裡幾格
+// 時間都是「水漫過岸邊幾秒後」。hold 一道水在原地流幾秒（乘 tall 的 0.6 次方）：一下子到頂，再直線變薄到沒有——Van der Meer 等 2010（ICCE 32，式 8、10 與圖 10）實測，最厚 0.133·V^0.5 公尺、流 4.4·V^0.3 秒；back 往海裡退：從這段時間的幾成開始～退完；keep 退完還剩幾成；
+// nose 前緣後面幾格最厚、比後面多幾成（Van der Meer 等 2022 第 3 章：前緣到了以後 0.1～0.2 秒流最快）、除以多少最厚那一下才剛好是 wadeAt；fall 浪頭砸在岸邊那一下：多高、第幾秒、多久、往裡幾格；last 白沫與水膜收完；side 岸還沒完的那兩頭多鋪幾格收掉
+export const FLOOD = Object.freeze({ hold: 5.9, back: [0.36, 1.05], keep: 0.12, nose: [0.9, 0.35, 1.17], fall: [2.4, 0.35, 0.30, 1.15], last: 11, side: 4, far: 45, spray: 5 });
+export const holdOf = w => FLOOD.hold * w.tall ** 0.6; // far：離那段岸幾格以內的人看到的是同一道浪；spray：水到不了、但會被潑到的再往裡幾格
 export const windowOf = (w, side) => { const over = Math.abs(side) - w.shore.half; return w.shore.free ? Number(over <= 0) : 1 - smooth(0, FLOOD.side, over); }; // 沿岸偏 side 格的地方，水漫得到幾成遠：碼頭的邊＝到這裡為止；岸還沒完＝慢慢收掉
 export function deepAt(w, t, d, side = 0) { // 往裡 d 格、沿岸偏 side 格：水現在多深（格）。同著色器 deep（那邊再加前緣的參差與浪花的起伏）
-  const at = t - late(w, side), g = d < 0 ? 0 : frontAt(w.reach * windowOf(w, side), at) * (1 - (1 - FLOOD.keep) * smooth(...FLOOD.back, at)) - d; if (!(g > 0)) return 0;
-  const { nose, sink, gone, fall } = FLOOD, r = g / nose[0], body = wadeAt(w.tall, d) / nose[2] * Math.exp(-sink * Math.max(0, at - d / SURGE.speed)) * (1 - smooth(...gone, at)) * (1 + nose[1] * r * Math.exp(1 - r)), down = fall[0] * w.tall * Math.exp(-(((at - fall[1]) / fall[2]) ** 2) - (d / fall[3]) ** 2);
+  const { back, keep, nose, fall } = FLOOD, at = t - late(w, side), T = holdOf(w), g = d < 0 ? 0 : frontAt(w.reach * windowOf(w, side), at) * (1 - (1 - keep) * smooth(back[0] * T, back[1] * T, at)) - d; if (!(g > 0)) return 0;
+  const r = g / nose[0], body = wadeAt(w.tall, d) / nose[2] * Math.min(1, Math.max(0, 1 - (at - d / SURGE.speed) / T)) * (1 + nose[1] * r * Math.exp(1 - r)), down = fall[0] * w.tall * Math.exp(-(((at - fall[1]) / fall[2]) ** 2) - (d / fall[3]) ** 2);
   return (body + down) * (1 - Math.exp(-2.6 * g));
 }
 // ---- 水花與水珠。一份（row）八個數：(x, 高出水面幾格, z, 幾秒前)、(哪一種＋多大, 亂數, 往哪邊 x, z)，每份在著色器裡變成十顆水珠：0 身上滴下來、1 腳邊往旁邊濺、2 整個炸開
@@ -29,33 +31,33 @@ export function createFlood({ ground = () => 0, wet = () => {}, rand = Math.rand
         if (s >= next && s < 1.15) { next = s + 0.11; const side = (rand() * 2 - 1) * shore.half * 0.95, d = Math.max(0.2, frontAt(reach, s - late(w, side)) - 0.5); spot[0] = shore.o[0] + shore.along[0] * side + shore.land[0] * d; spot[1] = shore.o[1] + shore.along[1] * side + shore.land[1] * d; splat(spot[0], spot[1], ground(spot[0], spot[1]), 0.06 + 0.10 * rand() * (1 - s / 1.4)); } // 前緣自己一路濺
       }
       n = 0; for (const r of drips) { const age = now - r.t0; if (age < 0 || age > LIVE[r.kind]) continue; rows.set([r.x, r.y, r.z, age, r.kind + Math.min(r.k, 0.99), r.seed, r.dx, r.dz], n++ * 8); }
-      if (w) { const { o, land, along, half, free } = w.shore, y = ground(o[0] + land[0] * 2.5, o[1] + land[1] * 2.5); uni.set([o[0], o[1], land[0], land[1], along[0], along[1], half, Number(free), since(), w.reach, w.tall, late(w, 1), y, (Math.abs(o[0] * 0.37 + o[1] * 0.73 + w.at * 1e-4) % 1), 1, 0]); }
+      if (w) { const { o, land, along, half, free } = w.shore, y = ground(o[0] + land[0] * 2.5, o[1] + land[1] * 2.5); uni.set([o[0], o[1], land[0], land[1], along[0], along[1], half, Number(free), since(), w.reach, w.tall, late(w, 1), y, (Math.abs(o[0] * 0.37 + o[1] * 0.73 + w.at * 1e-4) % 1), 1, holdOf(w)]); }
     },
     // 小水花接在撞牆水花後面（同一次畫）：同 odin-sea-crash.mjs cards 的八個數，牆面方向是 0＝沒有牆。i：從第幾片開始
     splats(to, i, t) { for (const r of splats) { const age = t - r.t0; if (age < 0 || age > 1.85 * Math.sqrt(r.big)) continue; to.set([r.x, r.z, age, r.big, 0, 0, r.y, r.seed], i++ * 8); } return i; } };
 }
 const NL = JSON.parse('"\\n"'), num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), pair = v => v.map(num).join(', '), COLS = 40, ROWS = 24;
 export const FLOOD_POINTS = COLS * ROWS * 6, DRIP_POINTS = BEADS * 6;
-// ---- 水片。uS：0 (岸邊中間 x, z, 往陸地 x, z)、1 (沿岸 x, z, 半寬, 兩頭是碼頭邊)、2 (漫過岸邊幾秒, 漫到第幾格, 多高, 沿岸每格晚幾秒)、3 (地面高出水面幾格, 亂數, 淡掉剩幾成, -)
+// ---- 水片。uS：0 (岸邊中間 x, z, 往陸地 x, z)、1 (沿岸 x, z, 半寬, 兩頭是碼頭邊)、2 (漫過岸邊幾秒, 漫到第幾格, 多高, 沿岸每格晚幾秒)、3 (地面高出水面幾格, 亂數, 淡掉剩幾成, 一道水流幾秒)
 // 網格：沿岸 COLS 欄、往裡 ROWS 排，排在前緣附近的最密（滾起來的那一道在那裡）。顏色和海面同一套（odin-sea-glsl.mjs TINT），泡沫用同一張圖
 export const floodCode = top => {
-  const { back, keep, nose, sink, gone, fall, side, last } = FLOOD;
+  const { back, keep, nose, fall, side, last } = FLOOD;
   const vs = [...top, 'uniform vec4 uS[4]; out vec4 vA; out vec4 vB; out vec3 vN; out vec3 vP; flat out vec3 vFoam, vOld, vAmb;',
     `float front(float R, float t) { float s = ${num(SURGE.run / SURGE.speed)} * R; return t <= 0.0 ? 0.0 : t < s ? ${num(SURGE.speed)} * t : R - ${num(1 - SURGE.run)} * R * exp(-${num(SURGE.speed)} * (t - s) / max(${num(1 - SURGE.run)} * R, 1e-3)); }`, // 同 odin-sea-event.mjs frontAt
     'float reachOf(float s) { float w = uS[1].w > 0.5 ? 1.0 : 1.0 - smoothstep(0.0, ' + num(side) + ', abs(s) - uS[1].z); return uS[2].y * w * (1.0 + 0.07 * sin(s * 0.61 + uS[3].y * 6.3) + 0.05 * sin(s * 1.37 + uS[3].y * 11.0)); }', // 前緣沿岸有前有後，不是一條直線
     // x 水多深、y 離水體前緣幾格
-    `vec2 deep(float d, float s) { float t = uS[2].x - s * uS[2].w, R = reachOf(s), g = front(R, t) * (1.0 - ${num(1 - keep)} * smoothstep(${pair(back)}, t)) - d; if (g <= 0.0) return vec2(0.0, g); float e = max(d, 0.0), r = g / ${num(nose[0])}, q = (t - ${num(fall[1])}) / ${num(fall[2])}, body = ${num(SURGE.wade / nose[2])} * uS[2].z * exp(-e / ${num(SURGE.thin)} - ${num(sink)} * max(t - e / ${num(SURGE.speed)}, 0.0)) * (1.0 - smoothstep(${pair(gone)}, t)), lump = ${num(nose[1])} * r * exp(1.0 - r), down = ${num(fall[0])} * uS[2].z * exp(-q * q - e * e / ${num(+(fall[3] ** 2).toFixed(4))});`,
+    `vec2 deep(float d, float s) { float t = uS[2].x - s * uS[2].w, R = reachOf(s), g = front(R, t) * (1.0 - ${num(1 - keep)} * smoothstep(${num(back[0])} * uS[3].w, ${num(back[1])} * uS[3].w, t)) - d; if (g <= 0.0) return vec2(0.0, g); float e = max(d, 0.0), r = g / ${num(nose[0])}, q = (t - ${num(fall[1])}) / ${num(fall[2])}, body = ${num(SURGE.wade / nose[2])} * uS[2].z * exp(-e / ${num(SURGE.thin)}) * clamp(1.0 - (t - e / ${num(SURGE.speed)}) / uS[3].w, 0.0, 1.0), lump = ${num(nose[1])} * r * exp(1.0 - r), down = ${num(fall[0])} * uS[2].z * exp(-q * q - e * e / ${num(+(fall[3] ** 2).toFixed(4))});`,
     '  float n = textureLod(uGust, vec2(s, d - 0.85 * front(R, t)) * 0.085 + uS[3].y, 1.0).r - 0.5, m = textureLod(uGust, vec2(s, d - 0.85 * front(R, t)) * 0.21 - uS[3].y, 1.0).g - 0.5; return vec2((body * (1.0 + lump * (1.0 + 2.0 * n)) + down) * (1.0 - exp(-2.6 * g)) * (1.0 + 0.55 * n + 0.45 * m), g); }', // 水面一坨一坨的，跟著水走
     'void main() {',
     `  int k = gl_VertexID / 6, v = gl_VertexID % 6; vec2 e = vec2(v == 1 || v == 4 || v == 5 ? 1.0 : 0.0, v == 2 || v == 3 || v == 5 ? 1.0 : 0.0); float L = uS[1].z + ${num(side)} * (1.0 - uS[1].w), s = mix(-L, L, (float(k % ${COLS}) + e.x) / ${num(COLS)}), t = uS[2].x - s * uS[2].w, R = reachOf(s), F = front(R, t), q = (float(k / ${COLS}) + e.y) / ${num(ROWS)}, d = min(F + 0.45, F * 1.5) * (1.0 - pow(q, 1.6));`,
-    '  vec2 h = deep(d, s); float dd = (deep(d + 0.12, s).x - deep(d - 0.12, s).x) / 0.24, ds = (deep(d, s + 0.2).x - deep(d, s - 0.2).x) / 0.4; vec2 p = uS[0].xy + uS[1].xy * s + uS[0].zw * (d - 0.15); vN = normalize(vec3(-dd * uS[0].z - ds * uS[1].x, 1.0, -dd * uS[0].w - ds * uS[1].y));',
-    '  vP = vec3(p.x, uLevel.x + uS[3].x + 0.05 + h.x, p.y); vA = vec4(s, d, t, h.x); vB = vec4(h.y, F - d, 0.85 * F - 0.42 * max(t - 2.0, 0.0) * max(t - 2.0, 0.0) * step(t, 5.5) - 5.1 * step(5.5, t), (uS[1].w > 0.5 ? smoothstep(0.0, 0.7, uS[1].z - abs(s)) : 1.0) * uS[3].z);', // vB.z：這裡的水到現在總共往裡走了幾格（退的時候越來越快）；vB.w：碼頭兩邊的水掉下去，收掉
+    `  float w = clamp((t / uS[3].w - ${num(back[0])}) / ${num(1 - back[0])}, 0.0, 1.0); vec2 h = deep(d, s); float dd = (deep(d + 0.12, s).x - deep(d - 0.12, s).x) / 0.24, ds = (deep(d, s + 0.2).x - deep(d, s - 0.2).x) / 0.4; vec2 p = uS[0].xy + uS[1].xy * s + uS[0].zw * (d - 0.15); vN = normalize(vec3(-dd * uS[0].z - ds * uS[1].x, 1.0, -dd * uS[0].w - ds * uS[1].y));`,
+    '  vP = vec3(p.x, uLevel.x + uS[3].x + 0.05 + h.x, p.y); vA = vec4(s, d, t, h.x); vB = vec4(h.y, F - d, 0.85 * F - 0.55 * R * w * w, (uS[1].w > 0.5 ? smoothstep(0.0, 0.7, uS[1].z - abs(s)) : 1.0) * uS[3].z);', // vB.z：這裡的水到現在總共往裡走了幾格（退的時候越來越快）；vB.w：碼頭兩邊的水掉下去，收掉
     '  vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); vFoam = vec3(0.80, 0.84, 0.85) * (vAmb * (1.25 + 1.55 * uStorm.x) + lit * 0.75); vOld = vec3(0.20, 0.52, 0.52) * (vAmb + lit * 0.4);', // 同 TINT
     '  gl_Position = uVP * vec4(vP.x, -vP.y, vP.z, 1.0);', '}'].join(NL);
   const fs = [...top, 'uniform vec4 uS[4]; in vec4 vA; in vec4 vB; in vec3 vN; in vec3 vP; flat in vec3 vFoam, vOld, vAmb; out vec4 color;', 'void main() {',
-    '  float t = vA.z, back = smoothstep(1.8, 3.2, t); vec2 q = vec2(vA.x, vA.y - vB.z), sq = vec2(1.0, mix(1.0, 0.36, back)); vec3 g = texture(uGust, q * 0.12 + uS[3].y).rgb, V = uEye.xyz - vP; float D = length(V); V /= D;', // sq：往前衝時一團團、退的時候順著水流拉長
+    '  float t = vA.z, T = uS[3].w, back = smoothstep(0.32 * T, 0.55 * T, t); vec2 q = vec2(vA.x, vA.y - vB.z), sq = vec2(1.0, mix(1.0, 0.36, back)); vec3 g = texture(uGust, q * 0.12 + uS[3].y).rgb, V = uEye.xyz - vP; float D = length(V); V /= D;', // sq：往前衝時一團團、退的時候順著水流拉長
     '  vec2 a = texture(uFoam, q * sq * 0.21 + (g.rg - 0.5) * 0.10).ra, b = texture(uFoam, q * sq * 0.47 + 0.37 - (g.gb - 0.5) * 0.12).ra, m = texture(uMarble, q * sq.yx * vec2(0.13, 0.13) + g.br * 0.05).ra; float fn = a.x * 0.54 + b.x * 0.36 + b.y * 0.10, rag = (g.r - 0.5) * 1.1 + (a.x - 0.5) * 0.8;',
-    `  float in1 = smoothstep(0.0, mix(0.22, 1.7, back), vB.x + rag) * (1.0 - smoothstep(4.6, 5.6, t)), film = smoothstep(0.0, 0.6, vB.y + rag - 0.3) * (1.0 - smoothstep(5.6, ${num(last)}, t + g.b * 1.6));`, // in1 水體；film 退了以後還濕的那一片
+    `  float in1 = smoothstep(0.0, mix(0.22, 1.7, back), vB.x + rag) * (1.0 - smoothstep(0.88 * T, 1.04 * T, t)), film = smoothstep(0.0, 0.6, vB.y + rag - 0.3) * (1.0 - smoothstep(T, ${num(last)}, t + g.b * 1.6));`, // in1 水體；film 退了以後還濕的那一片
     // 白沫幾成：前緣往後三公尺（四格）幾乎全白，再後面是一張張破網（論文圖 10 空拍）、退的時候變成一條條；水走了留在石板上慢慢破掉
     '  float gap = max(vB.x + rag, 0.0), cov = in1 * (1.10 * exp(-gap * 0.28) * (1.0 - 0.75 * back) + 0.66 * exp(-0.22 * t) + 0.5 * exp(-vA.y * 0.45 - t * 0.7)), left = film * 0.50 * exp(-0.34 * max(t - 2.0, 0.0)) * (0.4 + 0.9 * g.g); cov = max(cov, left); float foam = clamp((fn - 1.0 + cov) * 2.3, 0.0, 1.0); foam = max(foam * (0.55 + 0.45 * foam), clamp((m.x + m.y * 0.5) * cov * 1.1 - 0.28, 0.0, 0.8) * max(in1, film * 0.8));',
     '  float e1 = texture(uFoam, q * sq * 0.21 + (g.rg - 0.5) * 0.10 + 0.016 * (V.xz * 0.6 + uSunD.xz * 0.4), 1.2).r, relief = clamp((a.x - e1) * 2.0, -0.6, 0.6);', // 團塊朝鏡頭的那一側暗、背面亮：白裡面要有厚薄
