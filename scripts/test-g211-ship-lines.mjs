@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { TYPE, readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
-import { GATES, inGate, lineOf, shipWarpId } from '../ops/ro-stack/dashboard/odin-ship-lines.mjs';
+import { BOARD_CLOSE, GATES, inGate, lineOf, shipWarpId } from '../ops/ro-stack/dashboard/odin-ship-lines.mjs';
 import { flight, flightAt } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
 import { shipMessage } from '../ops/ro-stack/ship-lines.mjs';
 import { DECKS, sceneOf, viewRow } from '../ops/ro-stack/view-spots.mjs';
@@ -19,7 +19,7 @@ test('一份班次表：伺服器的每一條規則都過（persistent_agent_shi
   const int = (v, a, b) => assert.ok(Number.isInteger(v) && v >= a && v <= b, `${v}`), m = JSON.parse(JSON.stringify(shipMessage(true)));
   assert.equal(m.type, 'ship'); assert.ok(m.lines.length >= 1 && m.lines.length <= 4); assert.ok(Buffer.byteLength(JSON.stringify(m)) < 16384 - 8, '一行放得下');
   for (const l of m.lines) {
-    int(l.id, 1, 99); assert.equal(l.on, true); int(l.epoch, 0, Date.now()); int(l.dockSec, 10, 3600); int(l.travelSec, 10, 3600); int(l.stops.length, 2, 16);
+    int(l.id, 1, 99); assert.equal(l.on, true); int(l.epoch, 0, Date.now()); int(l.dockSec, 10, 3600); int(l.closeSec, 0, l.dockSec - 1); assert.equal(l.closeSec, BOARD_CLOSE); int(l.travelSec, 10, 3600); int(l.stops.length, 2, 16);
     for (const { gate, exit } of l.stops) { assert.equal(gate.length, 4); assert.equal(exit.length, 2); for (const v of [...gate, ...exit]) int(v, 1, 1023); assert.ok(gate[0] <= gate[2] && gate[1] <= gate[3]); }
   }
   assert.deepEqual(m.lines.map(l => [l.id, l.deck]), [[1, 'g8lv_air']]); assert.deepEqual([shipWarpId('air'), shipWarpId('ship')], [900001, 900002]);

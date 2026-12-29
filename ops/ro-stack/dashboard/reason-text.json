@@ -80,6 +80,7 @@
   "EXPLORE_MAP_NOT_ALLOWED": "這張地圖不能探索",
   "EXPLORE_WARP_TOO_FAR": "再靠近一點",
   "EXPLORE_SHIP_AWAY": "船還沒到，請等下一班",
+  "EXPLORE_SHIP_CLOSED": "已截止登船，請等下一班",
   "EXPLORE_EYE_CLOSED": "請先全開奧丁之眼再探索",
   "EXPLORE_RATE_LIMITED": "移動太頻繁，請稍候",
   "MOVE_HUB_BUSY": "移動指令太多，請稍候再試",
