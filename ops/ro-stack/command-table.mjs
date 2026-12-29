@@ -153,7 +153,8 @@ export const COMMAND_TABLE = Object.freeze([
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
   // 諸神黃昏斷界 (Native process_odin_strike) is admitted the same way: its receipt holds every hit and when they land, the power left is the strike field.
-  ...['odin_eye', 'odin_strike'].map(action => Object.freeze({id: `sight.${action.slice(5)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
+  // odin_strike_land is its skip (process_odin_strike_land): the damage lands now; too late or not one's own = CONFIRMED with landed false.
+  ...['odin_eye', 'odin_strike', 'odin_strike_land'].map(action => Object.freeze({id: `sight.${action.slice(5).replace('_l', 'L')}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
     entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
@@ -201,7 +202,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'item_lock', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'explore_move', 'explore_enter', 'portable_open', 'portable_transact',
+    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move', 'explore_enter', 'portable_open', 'portable_transact',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244

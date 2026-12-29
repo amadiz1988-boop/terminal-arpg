@@ -242,7 +242,7 @@ export const nightSeed = ms => nightOf(ms) % 997 / 997;
 export const isCave = (map, { building = false, enclosed = false } = {}) => (climateOf(map) === 'indoor' && building !== true) || enclosed === true;
 // 洞穴的星雲只看地圖名（永久固定）：怪物最高等級 ≥120 的洞穴（public/ro/data/map-info.json fullLevelRange；test-g211-cave-nebula.mjs 逐張比對）用 tarantula，其餘三張平均分。
 export const HIGH_CAVES = new Set(('abbey01 abbey02 abbey03 abyss_01 abyss_02 abyss_03 dic_dun01 dic_dun02 dic_dun03 ecl_tdun01 ecl_tdun02 ecl_tdun03 ein_dun03 gefenia01 gefenia02 gefenia03 ' +
-  'gefenia04 gl_cas02 gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 mag_dun03 moro_vol nameless_n odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
+  'gefenia04 gl_cas02 gl_cas02_ gl_chyard_ gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 lhz_dun04 mag_dun03 moc_prydn1 moc_prydn2 moro_vol nameless_n nyd_dun01 odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
   'oz_dun02 pay_dun04 prt_maze03 ra_san01 ra_san02 ra_san03 ra_san04 ra_san05 tha_t07 tha_t08 tha_t09 tha_t10 tha_t11 tha_t12 thor_v01 thor_v02 thor_v03 ver_tunn').split(' '));
 // 這張圖是不是洞穴（odin-hunt-stage 換圖時（Models.init）用 isCave＋enclosed＋DB.isIndoor 算好放這裡）；還沒算到這張圖時照地圖名的規則（isCave 不含 enclosed）。
 let cavePlace = { map: '', cave: false };
