@@ -17,8 +17,8 @@ const SCENES = Object.keys(VIEW_SPOTS), CODE = /g8lv_/;
 const between = (text, from, to) => { const at = text.indexOf(from); assert.ok(at >= 0, from); return text.slice(at, text.indexOf(to, at + from.length)); };
 
 test('四張圖、十一個點；代號和原圖一對一，換回來就是原圖，其他圖不變', () => {
-  assert.deepEqual(SCENES, ['xmas_fild01', 'prt_fild08', 'pay_fild08', 'prt_fild05']);
-  assert.equal(SCENES.reduce((n, scene) => n + VIEW_SPOTS[scene].spots.length, 0), 11);
+  assert.deepEqual(SCENES, ['xmas_fild01', 'prt_fild08', 'pay_fild08', 'prt_fild05', 'yuno_fild03']);
+  assert.equal(SCENES.reduce((n, scene) => n + VIEW_SPOTS[scene].spots.length, 0), 13);
   for (const scene of SCENES) assert.equal(sceneOf(VIEW_SPOTS[scene].targetMap), scene);
   for (const map of ['prontera', 'prt_fild08', '', null, undefined]) assert.equal(sceneOf(map), map);
   for (const map of ['prontera', 'g8lv_prt08', 'constructor']) assert.equal(viewRow(map), null);
