@@ -740,6 +740,34 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-marks.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-book.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-choice.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-stick-follow.mjs",
     "kind": "前端需要"
   },
@@ -3597,6 +3625,10 @@
   },
   {
     "path": "odin-finger-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-finger-strike.mjs",
     "kind": "前端需要"
   },
   {

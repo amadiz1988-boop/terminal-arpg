@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
+import { allOn } from './lib/weather-all-on.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { LINES, shownText } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { charsAt, flightText, timingFits, variantOf, voiceFor, weatherSetting } from '../ops/ro-stack/dashboard/odin-weather-news.mjs';
@@ -26,7 +27,8 @@ const sharp = browser => ({ newPage: o => browser.newPage({ ...o, deviceScaleFac
 // at：伺服器時刻從哪裡開始走；missing(path)：哪些語音檔 404；tap：先點一下頁面（手機要有手勢才准播）
 async function stage(size, at, script, { missing = () => false, tap = true, setting = { on: true, index: '/weather-voice/index.json' }, before: prepare = null, hosts = false, visit = null, solo = null } = {}) {
   const page = await openPage(SHOTS ? sharp(fixture.browser) : fixture.browser, fixture.server, size), asked = [], all = [];
-  page.on('request', r => all.push(new URL(r.url()).pathname));
+  page.on('request', r => { const p = new URL(r.url()).pathname; if (!p.startsWith('/api/auction/assets/')) all.push(p); }); // 首頁自己慢慢載的圖不算：電腦忙的時候會晚到
+  await page.route('**/odin-weather-spots.mjs*', async route => { const r = await route.fetch(); await route.fulfill({ response: r, body: allOn(await r.text()) }); }); // 頁面和這裡用同一份排程
   await page.route('**/weather-voice/**', route => {
     const path = new URL(route.request().url()).pathname.replace('/weather-voice/', ''); asked.push(path); if (missing(path)) return route.fulfill({ status: 404, body: '' });
     if (path === 'index.json') return route.fulfill({ json: hosts ? { hosts: HOSTS.toReversed(), lines: INDEX.lines.map(l => ({ ...l, variants: l.variants.filter(v => solo?.text !== l.text || v.voice_id === solo.voice).map(v => ({ voice_id: v.voice_id, audio: v.audio, ready: true, starts: Array.from({ length: [...l.text].length }, (_, i) => i * PER) })) })) } : INDEX });

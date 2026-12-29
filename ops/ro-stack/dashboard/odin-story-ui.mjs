@@ -1,0 +1,39 @@
+// G8L-211 劇情在探索畫面上的東西：和有劇情的人說話、新線索的一行提示、手札的入口。伺服器說這個帳號開著才載（app.js applyStory）；沒開什麼都不會有。
+import { createStory } from './odin-story.mjs';
+import { loadSprites } from './chat-emotes.mjs';
+import { createStoryMarks, markIcon, markPicture } from './odin-story-marks.mjs';
+import { REFUSED, openStoryTalk } from './odin-story-talk.mjs';
+import { openStoryBook } from './odin-story-book.mjs';
+
+const NOTE = 4200, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; // 提示留多久；沒有人像的東西
+const BOOK = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 6.2C10 4.7 7.3 4.2 4 4.5v13.3c3.3-.3 6 .2 8 1.7 2-1.5 4.7-2 8-1.7V4.5c-3.3-.3-6 .2-8 1.7Zm0 0v13.3"/></svg>';
+
+// post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；voice()：手勢裡解鎖過的播放器；hush(開著)：對話時打招呼的聲音讓開
+export function mountStory({ post, map, layer, voice = () => null, hush = () => {}, doc = document, win = window }) {
+  let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, fresh = false;
+  const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); }, off: clear });
+  function drop() { clearTimeout(timer); note?.remove(); note = null; }
+  function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
+    drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
+    const b = doc.createElement('b'); b.textContent = title; note.append(b); if (hint) { const s = doc.createElement('span'); s.textContent = hint; note.append(s); } note.addEventListener('pointerdown', event => event.stopPropagation()); home.append(note); timer = setTimeout(drop, NOTE);
+  }
+  function door() { // 手札的入口：有新的一頁就亮一個小點，開過就沒有
+    const want = story.on() && latest !== null, home = layer(); if (!want || !home) { entry?.remove(); entry = null; return; }
+    if (!entry) { entry = doc.createElement('button'); entry.type = 'button'; entry.className = 'story-open'; entry.innerHTML = `<i>${BOOK}</i>`; entry.addEventListener('pointerdown', event => event.stopPropagation()); entry.addEventListener('click', () => read()); }
+    entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
+  }
+  function read() { if (book || !story.on()) return; drop(); book = openStoryBook({ home: doc.body, send: async (op, body) => { const r = await story.call(op, body); return op === 'book' ? r.book : op === 'guide' ? r.guide : r; }, solve: story.solve, icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { book = null; } }); }
+  function gained(list) { fresh = true; door(); say(`鬼島手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
+  function clear() { drop(); book?.close(); fresh = false; door(); }
+  win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
+  return {
+    on: story.on, find: story.find, allow(cap) { story.allow(cap); door(); },
+    stage(stage) { if (!paint && stage?.story) { paint = stage.story(deps => createStoryMarks({ ...deps, picture: () => markPicture({ sprites: loadSprites }) })); paint.set(latest); } },
+    async open({ key, id, sheet, card, stay, done }) { // 點了有劇情的人（odin-greet-bar.mjs）：問到第一句才開小窗；說不成就一行字
+      const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
+      const blank = { color: '#6f7f9a', faces: { calm: BLANK } }, who = first.kind === 'thing' ? blank : sheet; if (!card.show({ id, name: first.name, ...(who && { who: { ...who, name: first.name } }) })) card.show({ id, name: first.name, who: { ...blank, name: first.name } });
+      hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
+    },
+    read, diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), fresh, marks: paint?.diagnostics() ?? null }),
+  };
+}
