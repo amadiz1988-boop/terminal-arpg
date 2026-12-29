@@ -391,7 +391,7 @@ void test('glsl: 雪／櫻花／落葉／霧團在真的 WebGL2 畫出來；顏�
   const [none, snow, petal, leaf, mist, again, later] = out;
   assert.equal(none.n, 0);
   assert.ok(snow.n > 150, `雪 ${snow.n}`); assert.ok(Math.abs(snow.mean[0] - snow.mean[2]) < 0.08, `雪白 ${snow.mean}`);
-  assert.ok(petal.n > 60 && petal.mean[0] > petal.mean[1] + 0.05 && petal.mean[0] > petal.mean[2], `櫻花粉紅 ${petal.n} ${petal.mean}`);
+  assert.ok(petal.n > 60 && Math.abs(petal.mean[0] / petal.mean[1] - 247 / 222) < 0.03 && Math.abs(petal.mean[0] / petal.mean[2] - 247 / 230) < 0.03, `櫻花照圖的顏色、沒有染 ${petal.n} ${petal.mean}`);
   assert.ok(leaf.n > 40 && leaf.mean[0] > leaf.mean[1] && leaf.mean[1] > leaf.mean[2] + 0.05, `楓葉橘紅 ${leaf.n} ${leaf.mean}`);
   assert.ok(mist.n > 500, `霧團大片 ${mist.n}`);
   assert.equal(again.hash, snow.hash, '同一時刻同一張圖（大家看到一樣）');
