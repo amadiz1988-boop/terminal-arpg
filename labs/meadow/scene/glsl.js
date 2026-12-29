@@ -168,41 +168,16 @@ void main() {
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>
 }`;
-export const LAND_F = `
-#include <common>
-#include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
-${SEEK}
-${WAKE}
-${AIR}
-${LAMPS}
-${COVER}
-${LAND}
-${SOIL}
-varying vec3 vWorld;
-varying vec3 vUp;
-varying vec3 vView;
-void main() {
-    if (uWave < 0.0) discard;
-    // While the wave runs, the ground is laid square by square, each from its middle, at the moment the square of the graybox floor there lets go.
-    // It is worked out for each spot: taken from the corners of these long triangles, the edge would be a row of spikes. Far off the squares would be single pixels, so there it is a plain edge.
-    float age = uWave, hot = 0.0;
-    if (uWave < 60.0) {
-        vec2 square = floor(vWorld.xz * 2.0), q = abs(fract(vWorld.xz * 2.0) - 0.5); float side = max(q.x, q.y), plain = smoothstep(32.0, 46.0, distance(uStand, vWorld));
-        age = mix(wakeAge((square + 0.5) * 0.5) - hash1(square + 3.1) * 0.34, wakeAge(vWorld.xz), plain);
-        if (age < 0.0 || (plain < 0.5 && side > 0.5 * smoothstep(-0.02, 0.13, age))) discard;
-        hot = (1.0 - plain) * (0.34 * exp(-age * 9.0) + 0.95 * smoothstep(0.38, 0.49, side) * exp(-age * 6.0));
-    }
-    vec2 p = vWorld.xz; vec3 cover = coverAt(p);
-    float near = 1.0 - smoothstep(25.0, 60.0, distance(uStand, vWorld));
+/** 地面的花色：只看位置、離多遠（near）、一個畫面點有多大（sees），和光、影子、霧無關 */
+export const LAND_PAINT = `
+vec3 landPaint(vec2 p, vec3 cover, float near, float sees) {
     // Dabs of a flat brush laid three ways, each way in its own patches. Turning the brush itself would wind the strokes into whorls.
     vec2 q0 = mat2(0.94, 0.34, -0.34, 0.94) * p, q1 = mat2(0.42, -0.91, 0.91, 0.42) * p;
     float lay = smoothstep(0.40, 0.60, noise2(p * 0.42 + 21.0));
     float dab = mix(noise2(q0 * vec2(0.9, 2.3)), noise2(q1 * vec2(0.9, 2.1) + 7.0), lay);
     float fleck = mix(noise2(q0 * vec2(3.0, 7.0) + 11.0), noise2(q1 * vec2(2.8, 6.4) + 3.0), lay), wide = noise2(p * 0.55 + 4.0);
     // The fine paint of soil.ts fades where it would be smaller than a pixel.
-    float sees = 0.5 * max(length(dFdx(p)), length(dFdy(p))), fine = noise2(p * 9.0 + vec2(q0.x * 3.0, 0.0));
+    float fine = noise2(p * 9.0 + vec2(q0.x * 3.0, 0.0));
     vec3 green = greenAt(p, cover.y + (dab - 0.5) * 0.30 * near + (wide - 0.5) * 0.22);
     green *= 0.90 + 0.20 * fleck * near;
     float edge = cover.x + (wide - 0.5) * 0.20 + (dab - 0.5) * 0.26 + (fleck - 0.5) * 0.20 * near;
@@ -229,6 +204,56 @@ void main() {
     c = mix(c, pale, stone);
     }
     c *= 1.0 - 0.28 * has * smoothstep(0.24, 0.19, slab) * (1.0 - stone) * near;
+    return c;
+}
+`;
+/** 地面小圖：花色先畫好，一塊 PAVE.use 格（外圍多留 PAVE.rim 格，接縫才平順），一格 PAVE.grain 米 */
+export const PAVE = { size: 256, rim: 2, use: 252, grain: .012, wide: 10, loud: 1.25 };
+const PAVE_CELL = (PAVE.use * PAVE.grain).toFixed(4);
+export const PAVED = `
+uniform mediump sampler2DArray uPave; uniform float uPaved[${PAVE.wide ** 2}]; uniform vec3 uPaveAt; // 每塊在第幾張（沒有是 -1）；從哪一塊起算、開不開
+vec4 pavedAt(vec2 p) {
+    if (uPaveAt.z < 0.5) return vec4(0.0);
+    vec2 k = p / ${PAVE_CELL}, cell = floor(k), at = cell - uPaveAt.xy; if (min(at.x, at.y) < 0.0 || max(at.x, at.y) > ${PAVE.wide - 1}.0) return vec4(0.0);
+    float which = uPaved[int(at.x + at.y * ${PAVE.wide}.0 + 0.5)]; if (which < 0.0) return vec4(0.0);
+    return vec4(textureLod(uPave, vec3(((k - cell) * ${PAVE.use}.0 + ${PAVE.rim}.0) / ${PAVE.size}.0, which), 0.0).rgb * ${PAVE.loud}, 1.0);
+}
+`;
+export const PAVE_F = `${SEEK}${COVER}${LAND}${SOIL}${LAND_PAINT}
+uniform vec3 uPaveOne; // 哪一塊、一個畫面點有多大
+void main() { vec2 p = (uPaveOne.xy + (gl_FragCoord.xy - ${PAVE.rim}.0) / ${PAVE.use}.0) * ${PAVE_CELL}; gl_FragColor = vec4(landPaint(p, coverAt(p), 1.0, uPaveOne.z) / ${PAVE.loud}, 1.0); }`;
+export const LAND_F = paved => `
+#include <common>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${SEEK}
+${WAKE}
+${AIR}
+${LAMPS}
+${COVER}
+${LAND}
+${SOIL}
+${LAND_PAINT}
+${paved ? PAVED : 'vec4 pavedAt(vec2 p) { return vec4(0.0); }'}
+varying vec3 vWorld;
+varying vec3 vUp;
+varying vec3 vView;
+void main() {
+    if (uWave < 0.0) discard;
+    // While the wave runs, the ground is laid square by square, each from its middle, at the moment the square of the graybox floor there lets go.
+    // It is worked out for each spot: taken from the corners of these long triangles, the edge would be a row of spikes. Far off the squares would be single pixels, so there it is a plain edge.
+    float age = uWave, hot = 0.0;
+    if (uWave < 60.0) {
+        vec2 square = floor(vWorld.xz * 2.0), q = abs(fract(vWorld.xz * 2.0) - 0.5); float side = max(q.x, q.y), plain = smoothstep(32.0, 46.0, distance(uStand, vWorld));
+        age = mix(wakeAge((square + 0.5) * 0.5) - hash1(square + 3.1) * 0.34, wakeAge(vWorld.xz), plain);
+        if (age < 0.0 || (plain < 0.5 && side > 0.5 * smoothstep(-0.02, 0.13, age))) discard;
+        hot = (1.0 - plain) * (0.34 * exp(-age * 9.0) + 0.95 * smoothstep(0.38, 0.49, side) * exp(-age * 6.0));
+    }
+    vec2 p = vWorld.xz; vec3 cover = coverAt(p);
+    float near = 1.0 - smoothstep(25.0, 60.0, distance(uStand, vWorld));
+    float sees = 0.5 * max(length(dFdx(p)), length(dFdy(p)));
+    vec3 c; vec4 laid1 = pavedAt(p); if (laid1.a > 0.0) c = laid1.rgb; else c = landPaint(p, cover, near, sees);
     vec3 up = normalize(vUp); float light = getShadowMask() * smoothstep(0.05, 0.62, dot(up, uSun));
     c = sunlit(c, light) + c * lamplight(vView, normalize((viewMatrix * vec4(up, 0.0)).xyz));
     // Colour floods in hot behind the wave.

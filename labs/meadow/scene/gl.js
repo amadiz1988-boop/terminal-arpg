@@ -61,7 +61,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   const max0 = v => Math.max(0, v || 0);
   function use(P) {
     gl.useProgram(P.p);
-    for (const { n, t, l } of P.uni) { const v = U[n]; if (v === undefined) throw new Error(`${P.name} 少了 ${n}`); if (t === gl.FLOAT) gl.uniform1f(l, v); else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else if (t === gl.FLOAT_VEC4) gl.uniform4fv(l, v); else if (t === gl.FLOAT_MAT4) gl.uniformMatrix4fv(l, false, v); else if (t === gl.INT) gl.uniform1i(l, v); else { if (!units.has(n)) units.set(n, units.size); const k = units.get(n); gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, v); if (n.startsWith('uDeep')) gl.bindSampler(k, raw); gl.uniform1i(l, k); } }
+    for (const { n, t, l } of P.uni) { const v = U[n]; if (v === undefined) throw new Error(`${P.name} 少了 ${n}`); if (t === gl.FLOAT) v.length ? gl.uniform1fv(l, v) : gl.uniform1f(l, v); else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else if (t === gl.FLOAT_VEC4) gl.uniform4fv(l, v); else if (t === gl.FLOAT_MAT4) gl.uniformMatrix4fv(l, false, v); else if (t === gl.INT) gl.uniform1i(l, v); else { if (!units.has(n)) units.set(n, units.size); const k = units.get(n); gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t === gl.SAMPLER_2D_ARRAY ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, v); if (n.startsWith('uDeep')) gl.bindSampler(k, raw); gl.uniform1i(l, k); } }
   }
   const buffer = (data, kind = gl.ARRAY_BUFFER, how = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(kind, b); gl.bufferData(kind, data, how); return b; };
   /** parts：[{ buf, stride, div, at: { 名字: [幾個數, 位移, 型別?, 正規化?] } }]；ix：索引陣列 */
@@ -103,6 +103,9 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
     if (samples) { T.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); T.rb = [kind.inner, DEPTH.inner].map((f, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; }); T.size += w * h * samples * (kind.b + 4); }
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (ok !== gl.FRAMEBUFFER_COMPLETE) throw new Error('畫面緩衝開不起來 ' + ok); return T;
   }
+  /** 一疊同樣大的小圖，每張都能單獨畫；用螢幕的明暗刻度存，暗處才夠細 */
+  function stack(w, n) { const tex = gl.createTexture(), at = gl.TEXTURE_2D_ARRAY; gl.bindTexture(at, tex); gl.texStorage3D(at, 1, gl.SRGB8_ALPHA8, w, w, n); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(at, a, b);
+    return { tex, w, h: w, size: w * w * 4 * n, each: Array.from({ length: n }, (_, i) => { const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i); return { fb, w, h: w }; }) }; }
   function drop(T) { if (!T) return; for (const t of [T.tex, T.depth]) if (t) gl.deleteTexture(t); for (const f of [T.fb, T.ms]) if (f) gl.deleteFramebuffer(f); for (const r of T.rb ?? []) gl.deleteRenderbuffer(r); }
   const SHADE = { inner: gl.DEPTH_COMPONENT16, form: gl.DEPTH_COMPONENT, type: gl.UNSIGNED_SHORT, b: 2 }; // 影子範圍深約 95 米，16 位元一階 1.5 公釐，夠用
   function shadowMap(n) { const t = plane(n, n, SHADE), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); return { w: n, h: n, tex: t, fb, size: n * n * SHADE.b }; }
@@ -110,7 +113,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   /** 多重取樣 → 貼圖（顏色與深度），用完的樣本丟掉 */
   function resolve(T) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (T.depth) gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
   const pass = (P, T) => { into(T); use(P); draw(P, tri); };
-  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, drawAll, WHICH, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, SLIM, BYTE, SINGLE, get texBytes() { return bytes; } };
+  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, drawAll, WHICH, texture, target, stack, drop, shadowMap, into, resolve, pass, tri, HALF, SLIM, BYTE, SINGLE, get texBytes() { return bytes; } };
 }
 // 4×4 矩陣（直行排列）
 export const mul4 = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
