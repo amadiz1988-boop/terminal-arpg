@@ -25,7 +25,7 @@ export const ACT_VS = [
   '  } else if (k == 3) { // 腳底滑出去的塵',
   '    float e = 1.0 - (1.0 - t) * (1.0 - t), w = (r1 - 0.5) * 2.0; c.xz += -d * (0.2 + f * S) * (1.0 - 0.3 * e) + n * w * (0.25 + 0.7 * e); c.y += 0.12 + 0.6 * r2 * e; z = vec2(0.24 + 0.5 * e) * (0.7 + 0.6 * r3); a *= smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));',
   '  } else if (k == 4) { // 抖下來：先甩開再落地',
-  '    float h = f * 6.2831853 + r0, e = 1.0 - exp(-4.0 * t); c.xz += vec2(cos(h), sin(h)) * (0.2 + 0.75 * e * (0.5 + r1)); c.y += max(0.06, mix(0.7, 1.75, r2) + 0.3 * e - 2.4 * t * t); z = vec2(0.2 + 0.45 * t) * (0.6 + 0.8 * r3); a *= smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.35, 1.0, t));',
+  '    float h = f * 6.2831853 + r0, e = 1.0 - exp(-4.0 * t); c.xz += vec2(cos(h), sin(h)) * (0.2 + 0.75 * e * (0.5 + r1)); c.y += max(0.06, mix(0.7, 1.75, r2) + 0.3 * e - 2.4 * t * t); z = vec2(0.32 + 0.8 * t) * (0.7 + 0.6 * r3); a *= 0.6 * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.35, 1.0, t)); // 大而淡、疊成一團霧，不是一顆顆球',
   '  } else if (k == 5) { // 腳邊的沙往那邊跑',
   '    g = cycle(1.3 + 0.7 * r1, r0, turn); float w = hf(s + uint(turn) * 977u + 7u), h = w * 6.2831853; c.xz += vec2(cos(h), sin(h)) * (0.3 + 0.8 * r2) + d * g * g * S; c.y += 0.08 + 0.1 * r3; z = vec2(0.14 + 0.5 * g, 0.045 + 0.05 * r3); a *= smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(0.6, 1.0, g));',
   '  } else if (k == 6) { // 繞著轉；三片裡一片是葉子紙屑',
