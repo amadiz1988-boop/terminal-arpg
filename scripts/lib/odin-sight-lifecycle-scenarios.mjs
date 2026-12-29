@@ -745,7 +745,7 @@ export const LIFECYCLE_SCENARIOS = [
   }},
   {name: 'a confirmed off ends the request', deps: 'send off', async run(s) {
     await s.openEye();
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     assert.equal((await s.diag()).request.on, false);
     s.receipt(s.posts[1]);
