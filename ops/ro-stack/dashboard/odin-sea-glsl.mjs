@@ -304,7 +304,7 @@ export const shoreCode = surf => [[...FLOOR(surf), ...FLOOR_V, 'out vec4 vP; out
   '#if SURF', WOB, ...SURF, 'out vec4 vRun, vLine, vLace; out vec3 vE; flat out vec3 vDamp, vFilm; out vec4 vWet, vWhite;',
   'float seaRun(float x) { float u = 1.0 - x / 0.24, v = (x - 0.24) / 0.76; return x < 0.24 ? 1.0 - u * u : (1.0 - v * v) * (1.0 - 0.3 * v); }', '#endif', // 衝上來快、退下去慢
   'void main() {',
-  '  gl_Position = PLACE; vec2 p = aPosition.xz; float d = aPosition.y + uLevel.x; vP = vec4(p.x, d, p.y, fogOf(gl_Position)); vBed = vec4(bedOf(p) * fire(aPosition), lodOf(aPosition));',
+  '  gl_Position = PLACE; vec2 p = aPosition.xz; float d = aPosition.y + uLevel.x; vec3 F = fire(aPosition); vP = vec4(p.x, d, p.y, fogOf(gl_Position)); vBed = vec4(bedOf(p) * F, lodOf(aPosition));',
   '#if SURF',
   // 沖上沙灘那一段看「正對的那段岸線」的時鐘：照自己的位置算的話，沿岸的浪有先後，遠處的沙會比水邊先濕，冒出一塊孤立的白沫
   '  vec2 u = (p - uRect.xy) * uRect.zw, k2 = uRect.zw * 2.0, c = p; vec4 sh = textureLod(uShore, u, 0.0); float e = (0.5 - sh.g) * 32.0;',
@@ -314,8 +314,8 @@ export const shoreCode = surf => [[...FLOOR(surf), ...FLOOR_V, 'out vec4 vP; out
   '  vRun = vec4(run, wetTo, up, 0.45 / max(wetTo - 0.2, 0.3)); vLine = vec4(R - 0.05, x > 0.24 ? 0.38 * up : 0.0, e, 0.27 * rush - 0.45); vLace = vec4(0.50 + 0.45 * up, 1.0 / (0.25 + up), (0.60 + 0.30 * rush) * up, 0.0); vE = uEye.xyz - vec3(p.x, -aPosition.y, p.y);',
   // 只有濕沙的地方（佔畫面最多）：輸出的顏色在這裡就先算好，像素只要乘上多濕
   '  vDamp = damp(); vFilm = (1.0 + vDamp) * vec3(0.14, 0.05, 0.02); vWet = vec4((vDamp - vDamp.b) * vBed.rgb * (1.0 - vP.w) - uAir.rgb * (vP.w * vDamp.b), vDamp.b) * uSea[0].x;',
-  // 白沫不會比腳下的乾沙暗，日落時帶一點天色；比全白還亮的那一份（正午）改成蓋得更滿（a）
-  '  vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; amb *= amb; vec3 Y = vec3(0.3, 0.6, 0.1); vec3 w = max(vec3(0.80, 0.84, 0.85) * (amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75), mix(vec3(1.0), amb / max(dot(amb, Y), 1e-3), 0.45) * dot(vBed.rgb * vBed.rgb, Y) * 1.35); vWhite = vec4(sqrt(min(w, 1.0)), max(dot(w, vec3(0.3333)), 1.0));',
+  // 白沫不會比腳下的乾沙暗，日落時帶一點天色、火把旁跟著腳下的沙帶火光（hue：亮度裡有幾成是火光，就往那邊靠幾成）；比全白還亮的那一份（正午）改成蓋得更滿（a）
+  '  vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; amb *= amb; vec3 Y = vec3(0.3, 0.6, 0.1), S = vBed.rgb * vBed.rgb; float lum = max(dot(S, Y), 1e-5); vec3 hue = mix(amb / max(dot(amb, Y), 1e-3), S / lum, 1.0 - dot(S / (F * F), Y) / lum), w = max(vec3(0.80, 0.84, 0.85) * (amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75), mix(vec3(1.0), hue, 0.45) * lum * 1.35); vWhite = vec4(sqrt(min(w, 1.0)), max(dot(w, vec3(0.3333)), 1.0));',
   '  vec3 V = vE * inversesqrt(dot(vE, vE)), H = uSunD.xyz + V; vLace.w = uSunD.y > 0.0 ? max(H.y * inversesqrt(dot(H, H)) - 0.8, 0.0) : 0.0;', // 離太陽在濕沙上的亮點夠近，才算亮點
   '  if (d < 0.0 && (e > wetTo + 4.5 || sh.a < 0.01 || d < -4.5)) gl_Position.z = gl_Position.w;', // 整片都沒沾到水：推到最遠，深度測試就丟掉（位置不動，接鄰的那一片不會歪）
   '#else', '  float op = textureLod(uOpen, p * uOpenK.xy, 0.0).r; vLap = vec4(uLevel.w / uSurf.y + lapPhase(p) + LAP_EARLY, lapRow(p), 0.55 + 0.45 * op, tide(p, 2.0, op) + lap(0.0, uLevel.w / uSurf.y + lapPhase(p), lapRow(p)).x * (0.55 + 0.45 * op)); vec3 amb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vFoam = sqrt(min(vec3(0.80, 0.84, 0.85) * (amb * amb * uSea[2].w + uSunC.rgb * max(uSunD.y, 0.0) * 0.75) + shine(0.35), 1.0));',
