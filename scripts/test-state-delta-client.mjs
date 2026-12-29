@@ -177,9 +177,12 @@ test('flash() replays a missed supply for the minimum time, then shows the curre
 test('app.js wiring: full/delta/resync listeners, reopen with the last id, #status only through the hold', () => {
   const source = playerPageSource();
   assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
-  assert.match(source, /const data = globalThis\.StateDelta\.connectionHealth\.receive\(type, event\.data, lastState\?\.character\?\.charId\);[\s\S]*?data = seen\(type, event\);\s*if \(!data\) return;\s*result = stateDeltaClient\?\.handle\(type, data\)/);
+  assert.match(source, /const data = globalThis\.StateDelta\.connectionHealth\.receive\(type, event\.data, lastState\?\.character\?\.charId \?\? entryCharacterId\(\)\);[\s\S]*?data = seen\(type, event\);\s*if \(!data\) return;\s*result = stateDeltaClient\?\.handle\(type, data\)/);
   assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);
-  assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\) && !connectionLock\?\.isLocked\(\)\)\s*reopenStateStream/);
+  // Foreground (CLAUDE.md rule 1): a live stream is kept, only a page that lost its connection (locked, or no stream) opens one.
+  const shown = source.match(/document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(document\.hidden\) \{\s*stateStreamShown\.clear\(\);[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.match(shown, /\} else if \(!stateStreamSession\.isTaken\(\)\) \{\s*if \(connectionLock\?\.isLocked\(\)\) \{\s*closeStateStreamTemporarily\(\);[\s\S]*?else openStateStream\(stateDeltaClient\?\.lastId\(\) \?\? null\);\s*\} else if \(!stateStream\) stateStreamResubscribe\?\.visible\(\);\s*else if \(!stateStreamWaiting\.waiting\(\)\) stateStreamShown\.shown\(\);/);
+  assert.equal(shown.split('openStateStream(').length - 1, 1, 'nothing else reopens the stream on foreground');
   assert.match(source, /createLabelHold\(\{ write: writeAfkStatus \}\)/);
   const apply = source.slice(source.indexOf('const stateDeltaClient'), source.indexOf('function reopenStateStream'));
   assert.doesNotMatch(apply, /api\(|fetch\(/, 'pushed events never reread /api/state');

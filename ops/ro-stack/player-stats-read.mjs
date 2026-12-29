@@ -6,6 +6,24 @@ export function createPlayerStatsRead({
   HttpError, charLookFromColumns, localizedItemName, persistentLifeEventSchemaUnavailable, rankingClassIds, sql,
 }) {
 const rankingCache = new Map();
+// Two ids, one name (third classes): one ranking for both, whichever id is asked for.
+const rankingSameJob = Object.freeze({
+  // job-table:begin same-name
+  4060: 4054,
+  4061: 4055,
+  4062: 4056,
+  4063: 4057,
+  4064: 4058,
+  4065: 4059,
+  4073: 4066,
+  4074: 4067,
+  4075: 4068,
+  4076: 4069,
+  4077: 4070,
+  4078: 4071,
+  4079: 4072,
+  // job-table:end same-name
+});
 
 const rankingCacheDurationMs = 60000;
 
@@ -114,9 +132,11 @@ async function readNativeFarmStats(characterId) {
 }
 
 async function queryClassRanking(classId) {
-  const normalizedClassId = Number(classId);
-  if (!rankingClassIds.has(normalizedClassId))
+  const askedClassId = Number(classId);
+  if (!rankingClassIds.has(askedClassId))
     throw new HttpError(400, '尚未開放此職業排行榜');
+  const normalizedClassId = rankingSameJob[askedClassId] ?? askedClassId;
+  const classIds = [normalizedClassId, ...Object.keys(rankingSameJob).filter((id) => rankingSameJob[id] === normalizedClassId)];
   const now = Date.now();
   const cached = rankingCache.get(normalizedClassId);
   if (cached && now - cached.generatedAt < rankingCacheDurationMs)
@@ -128,7 +148,7 @@ async function queryClassRanking(classId) {
     JOIN login l ON l.account_id=c.account_id
     JOIN web_accounts w ON w.account_id=c.account_id
     LEFT JOIN web_account_flags f ON f.account_id=c.account_id
-    WHERE c.class=${normalizedClassId}
+    WHERE c.class IN (${classIds.join(',')})
       AND c.delete_date=0
       AND l.state=0
       AND l.group_id=0

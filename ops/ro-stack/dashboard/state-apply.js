@@ -67,6 +67,8 @@
     'derived.sp': {cells: ['vitals']}, 'derived.maxSp': {cells: ['vitals']},
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, 'derived.inventoryMaxSlots': {cells: []}, // shown by bag-tidy.mjs ('inventory-state'), no cell
+    // G8L-287: supply.field / supply.portable are read when the hunt settings (hunt-settings.js) and the bag (gear-bag.js, bag-tidy.mjs) draw, no cell.
+    'derived.fieldSupply': {cells: []}, 'derived.portableService': {cells: []},
     'derived.potion': {cells: []}, // shown by the hunt settings page (hunt-settings.js potions()), no cell
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
     'derived.wallet': {cells: ['wallet']}, 'derived.walletTw': {cells: ['wallet']}, 'derived.walletEnchant': {cells: ['wallet']},
@@ -143,7 +145,8 @@
     walletEnchant: ['derived.walletEnchant'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots', 'derived.inventoryMaxSlots'],
-    supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
+    supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'derived.fieldSupply',
+      'derived.portableService', 'running'],
     cycles: ['derived.cycles'],
     standbyReason: ['derived.standbyReason'], // current state, never inferred from the last arv
     inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration'],

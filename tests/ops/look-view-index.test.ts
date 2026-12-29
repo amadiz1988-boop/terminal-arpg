@@ -106,7 +106,7 @@ describe('committed equipment.json view index', () => {
     expect(index.robe.tw).toHaveLength(303);
   });
   it('the catalog entries are untouched: no row of the index leaks into entries', () => {
-    expect(document.entries).toHaveLength(3182);
+    expect(document.entries).toHaveLength(3187);
     expect(document.entries.every((e: { itemId: unknown }) => Number.isInteger(e.itemId))).toBe(true);
   });
   it('the live loader serves it as its own one-element index, without provenance, and lookAsset reads it', () => {
@@ -114,7 +114,7 @@ describe('committed equipment.json view index', () => {
     expect(indexes.lookViews).toHaveLength(1);
     expect(indexes.lookViews[0].head?.tw).toHaveLength(2805);
     expect(indexes.lookViews[0]).not.toHaveProperty('provenance');
-    expect(indexes.equipment).toHaveLength(3182);
+    expect(indexes.equipment).toHaveLength(3187);
     const api = createLookAssets(indexes as never);
     expect(api.lookAsset('headTop', 74)).toMatchObject({ found: true, clientView: 'tw', itemId: null });
     expect(api.lookAsset('headTop', 2510)).toMatchObject({ found: true, clientView: 'kr' });

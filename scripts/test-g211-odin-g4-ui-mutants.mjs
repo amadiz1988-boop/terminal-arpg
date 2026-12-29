@@ -13,13 +13,15 @@ const fitOnly = options => menuChecks({...options, placement: false}); // the "n
 export const MUTANTS = [
   // top-bar.css, the desktop menu rule: its width declaration, then the whole rule.
   ['menu width: declaration deleted', 'top-bar.css', ` ${WIDTH}`, '', menuChecks, /^desktop-1280 sound: desktop menu is [\d.]+px wide/],
-  ['menu width: back to 440px (the reported crop)', 'top-bar.css', WIDTH, 'width: min(440px, calc(100% - 8px));', menuChecks, /^desktop-1280 sound: controls cut off/],
-  ['menu width: 440px, preview frame only', 'top-bar.css', WIDTH, 'width: min(440px, calc(100% - 8px));', options => fitOnly({...options, tabs: ['combat-display']}), /^desktop-1280 combat-display: controls cut off[^]*div#damageFloatPreview/],
+  ['menu width: back to 440px (the reported crop)', 'top-bar.css', WIDTH, 'width: min(440px, calc(100% - 8px));', menuChecks, /^desktop-1280 sound: desktop menu is 440px wide/],
+  ['menu width: 440px, preview frame only', 'top-bar.css', WIDTH, 'width: min(440px, calc(100% - 8px));', options => fitOnly({...options, tabs: ['combat-display']}), /^desktop-1280 combat-display: preview frame is [\d.]+px wide, two columns need/],
   ['menu width: 550px', 'top-bar.css', WIDTH, 'width: min(550px, calc(100% - 8px));', menuChecks, /^desktop-1280 sound: desktop menu is 550px wide/],
-  ['menu width: 550px has no room for a classic scrollbar (fit checks alone)', 'top-bar.css', WIDTH, 'width: min(550px, calc(100% - 8px));', fitOnly, /^desktop-1280-short-scrollbar combat-display: controls cut off/],
-  ['menu width: 566px is 1px short of a 17px scrollbar (fit checks alone)', 'top-bar.css', WIDTH, 'width: min(566px, calc(100% - 8px));', fitOnly, /^desktop-721-scrollbar-17 combat-display: preview frame margins differ, left 13 right 12$/],
+  ['menu width: 550px has no room for a classic scrollbar (fit checks alone)', 'top-bar.css', WIDTH, 'width: min(550px, calc(100% - 8px));', fitOnly, /^desktop-1280-short-scrollbar combat-display: preview frame is [\d.]+px wide, two columns need/],
+  ['menu width: 564px is 1px short of a 17px scrollbar (fit checks alone)', 'top-bar.css', WIDTH, 'width: min(564px, calc(100% - 8px));', fitOnly, /^desktop-721-scrollbar-17 combat-display: preview frame is 509px wide, two columns need 510/],
   ['menu width: wider, 700px', 'top-bar.css', WIDTH, 'width: min(700px, calc(100% - 8px));', menuChecks, /^desktop-1280 sound: desktop menu is 700px wide/],
-  ['menu width: screen margin 8px -> 200px', 'top-bar.css', WIDTH, 'width: min(568px, calc(100% - 200px));', menuChecks, /^desktop-721-scrollbar-17 sound: controls cut off/],
+  ['menu width: screen margin 8px -> 200px', 'top-bar.css', WIDTH, 'width: min(568px, calc(100% - 200px));', menuChecks, /^desktop-721-scrollbar-17 sound: desktop menu is 521px wide/],
+  // The page now shrinks into a narrow menu instead of being cropped, so the width checks catch the rows above; this one keeps the crop check itself proven.
+  ['preview frame wider than the menu: cut off', 'top-bar.css', RULE, `${RULE}  #damageFloatPreview { min-width: 640px; }\n`, fitOnly, /^desktop-1280 combat-display: controls cut off/],
   ['desktop menu rule deleted', 'top-bar.css', RULE, '', menuChecks, /^desktop-1280 sound: desktop menu is 1272px wide/],
   // index.html, the switch's accessible name.
   ['switch: aria-label deleted', 'index.html', LABEL, '', toggleChecks, /^phone-375-safe: one button named 奧丁之眼, not pressed/],

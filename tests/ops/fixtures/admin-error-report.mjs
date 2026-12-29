@@ -113,6 +113,7 @@ if (mode === 'page') {
   writeFileSync(fakeDb, `
 export function formatMysqlResult() { return ''; }
 export function isRetryableDatabaseError() { return false; }
+export async function ensureDashboardSchema() {}
 export function createDashboardDatabase() {
   const pool = new Proxy({}, { get: () => async () => [[], []] });
   return { pool, close: async () => {}, config: Object.freeze({ poolSize: 1 }), async queryText() { return ''; } };

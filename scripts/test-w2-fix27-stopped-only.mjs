@@ -30,7 +30,7 @@ const NATIVE_SETTLES_AFTER_MS = 700; // r6: +696 .. +1173 ms after the stop was 
 // r6 N1: the stop is CONFIRMED with resultingRevision 42; the state row is at 42 too, the live row is at 42 with phase `phase`.
 // `settle` (Native's later tick) moves both rows to 44 / IDLE after NATIVE_SETTLES_AFTER_MS of REAL time, never before the route has finished reading.
 function press({ phase = 'SUPPLY', hp = 100, liveExtra = {}, stateMode = 'PERSISTENT_IDLE', settledPhase = 'IDLE' } = {}) {
-  const queued = [], waits = [], teleported = [], stopRows = new Map(), reads = { state: 0, live: 0 };
+  const queued = [], waits = [], teleported = [], stopRows = new Map(), reads = { state: 0, live: 0, mirror: 0 };
   let state = { mode: 'AUTO_FARM', revision: 41 }, live = { revision: 41, runtimePhase: 'SUPPLY' }, settledAt = null, timer = null;
   const store = new Map();
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
@@ -47,6 +47,9 @@ function press({ phase = 'SUPPLY', hp = 100, liveExtra = {}, stateMode = 'PERSIS
     readCharacterControllerStatus: async () => { reads.state++; return { available: true, controller: 'SERVER_AGENT', revision: state.revision, agentMode: state.mode,
       liveStatus: { fresh: true, map: 'g8l_hub' } }; },
     pushedLiveStatusRow: async () => { reads.live++; return { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...(stopRows.size ? liveExtra : {}) }; },
+    // W-S-12: after the wait the controller is the entry read with the pushed fields laid over it (0 SQL)
+    stateSseBroker: {}, mirrorLiveRow: (_broker, _charId, min) => { reads.mirror++; return Number(live.revision) >= min ? { resident: true, ageMs: 10, hp, map: 'g8l_hub', ...live, ...liveExtra } : null; },
+    mirrorControllerStatus: (base, _charId, min) => (Number(live.revision) >= min ? { ...base, revision: state.revision, agentMode: state.mode } : null),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     // the stop's own live push has arrived already (live row at 42): the wait returns at once and changes nothing
     awaitLiveRevision: async (_charId, revision) => { waits.push(revision); return Number(live.revision) >= revision; },

@@ -83,7 +83,7 @@ export const PERF_SCENARIOS = [
   }},
   {name: 'sim perf closing stops the timeline at once and later packets cost nothing', deps: 'perf:close', countWork: true, async run(s) {
     await s.openEye([mob(100)]);
-    await s.click();
+    await s.toggleBehindLock();
     const closing = await work(s);
     await s.until('close finished', async () => (await s.eyeState()).phase === 'closed');
     const shatter = report('closing-frames', diff(await work(s), closing));
