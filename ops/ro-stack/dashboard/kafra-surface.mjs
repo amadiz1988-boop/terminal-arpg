@@ -67,8 +67,9 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const storages=()=>controller.snapshot.pages??[controller.snapshot,...(controller.snapshot.extensions??[])];
   const unread=()=>controller.snapshot?.consistent?'':controller.arriving||controller.state==='IDLE'&&controller.busy?'讀取中':'倉庫資料尚未核對';
+  const reading=()=>unread()==='讀取中';
   const meter=()=>{
-    if(unread())return {text:unread(),used:0,max:1};
+    if(unread())return {text:reading()?'\u00a0':unread(),used:0,max:1}; // the list says 讀取中, once a page
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
@@ -92,7 +93,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
       places.forEach((place,i)=>{const key=breakdown.children[i];key.dataset.storId=place.storId;key.textContent=`${place.storId?`擴充倉 ${place.storId}`:'主倉'}・${place.usedSlots}/${place.capacity}`;
         key.setAttribute('aria-pressed',String(place.storId===pageOf()));key.disabled=running||controller.busy||Boolean(controller.pending);});
     }
-    refresh.hidden=!needsCheck||unread()==='讀取中';refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
+    refresh.hidden=!needsCheck||reading();refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
   };
   const states={IDLE:'讀取中',READY:'',SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請檢查同一筆交易',CHECKING:'結果確認中',CLOSED:'交易已結案'};
   scene.render=(state,snapshot,detail)=>{
@@ -109,7 +110,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
     }
     parts[side].queue.step();paint();
     // The list tells a batch's progress and why it stopped; this line is for the rest.
-    notice.hidden=!notice.textContent||parts[side].queue.running&&!(state==='WAITING_CONFIRMATION'&&detail)||state==='REJECTED'&&Boolean(parts[side].queue.reason);
+    notice.hidden=!notice.textContent||notice.textContent==='讀取中'&&reading()||parts[side].queue.running&&!(state==='WAITING_CONFIRMATION'&&detail)||state==='REJECTED'&&Boolean(parts[side].queue.reason);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
   scene.dispose=()=>{active=false;for(const {queue,unwatch} of Object.values(parts)){queue.stop('已停止');unwatch();}shell.dispose();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;

@@ -77,7 +77,7 @@ let arriving = false; // opened on arrival, the page is ahead of Native's first 
 const windowMissing = () => liveEntry?.onHub === true && liveEntry.reason === 'GACHA_NATIVE_CONTRACT_PENDING';
 const reading = () => LIVE && gachaHub.recovery() !== 'error' &&
   (!liveEntry || (gachaHub.onHub() !== false && (liveEntry.onHub !== true || (windowMissing() && (arriving || gachaHub.recovery() === 'reading')))));
-const missingText = () => reading() ? '讀取中' : '待同步';
+const missingText = () => reading() ? '—' : '待同步'; // the hint says 讀取中, once a page
 const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !gachaHub.recovery() && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && !client.pending.expired && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));

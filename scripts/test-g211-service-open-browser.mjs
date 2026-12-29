@@ -39,7 +39,7 @@ async function check(kind, change) {
     assert.ok(early.every(f => f.locked), 'locked until Native confirms'); // still on its way: the answer takes DELAY
     for (const [i, f] of early.entries()) {
       assert.equal(f.cover, false, `frame ${i}: no cover`); assert.ok(f.title && f.close, `frame ${i}: the page's own title and ×`);
-      assert.match(f.text, /讀取中/, `frame ${i}`); assert.doesNotMatch(f.text, /沒有東西|沒有可以|等待|尚未|(?:^|[^\d.])0(?:$|[^\d.%])/, `frame ${i}: nothing is claimed before the data`);
+      assert.equal(f.text.split('讀取中').length, 2, `frame ${i}: 讀取中 once a page`); assert.doesNotMatch(f.text, /沒有東西|沒有可以|等待|尚未|(?:^|[^\d.])0(?:$|[^\d.%])/, `frame ${i}: nothing is claimed before the data`);
       assert.notEqual(f.film, 'rgba(0, 0, 0, 0)', `frame ${i}: the scene does not show through the picture's place`);
     }
     assert.deepEqual(posts, ['service_enter'], 'nothing but the entry goes out');

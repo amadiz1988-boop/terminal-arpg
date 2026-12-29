@@ -98,7 +98,7 @@ export const JOB_NAMES = Object.freeze({
   4087: '機械工匠',
   // job-table:end names
 });
-export const jobName = id => id == null ? '讀取中' : JOB_NAMES[id] ?? `職業 ${id}`;
+export const jobName = id => id == null ? '—' : JOB_NAMES[id] ?? `職業 ${id}`;
 const reasonText = r => ReasonText.known(r, 'jobChange') ?? '轉職未完成，職業沒有變更';
 
 // Level gaps and the remaining point blocker come from Native.

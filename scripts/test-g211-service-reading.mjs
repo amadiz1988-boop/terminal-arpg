@@ -15,13 +15,13 @@ const open = (options = {}) => {
 const shown = h => { const text = h.text(); return { reading: text.split('讀取中').length - 1, unsynced: text.includes('待同步'), broken: text.includes('暫時無法使用') }; };
 const hint = h => h.get("closedReason('draw', 'multi')");
 
-test('抵達就開：第一份資料還沒到，價錢、按鈕、說明都是「讀取中」，按鈕不能按；到了就是真的數字', async () => {
+test('抵達就開：第一份資料還沒到，說明寫一次「讀取中」，價錢與數量是「—」，按鈕不能按；到了就是真的數字', async () => {
   const { h } = open();
   try {
     await flush();
     assert.equal(h.get('liveEntry.reason'), 'GACHA_NATIVE_CONTRACT_PENDING');
-    assert.deepEqual(shown(h), { reading: 4, unsynced: false, broken: false }, '每次、抽 1、抽 10、說明');
-    assert.equal(h.get('walletView.render(), document.querySelector("#wallet").children.at(-1).textContent'), '讀取中', '擁有數');
+    assert.deepEqual(shown(h), { reading: 1, unsynced: false, broken: false }, '同一頁只寫一次');
+    assert.equal(h.get('walletView.render(), document.querySelector("#wallet").children.at(-1).textContent'), '—', '擁有數');
     assert.equal(canDraw(h), false);
     h.db.native = nativeModel(5); h.hub.exportGacha(7, { rev: 5, gen: 3 }); await flush();
     assert.deepEqual(shown(h), { reading: 0, unsynced: false, broken: false }); assert.equal(hint(h), ''); assert.equal(canDraw(h), true);
@@ -81,7 +81,7 @@ test('精煉、轉職：資料還沒到寫「讀取中」，不寫「沒有裝�
 });
 test('倉庫：第一次讀取還沒回來寫「讀取中」，不叫人按「核對」；沒讀到照舊', () => {
   const controller = { state: 'IDLE', snapshot: null, detail: null, pending: null, busy: false, arriving: true }, ui = mountKafraSurface(controller);
-  assert.deepEqual([ui.meter(), ui.notice.textContent], ['讀取中', '讀取中']);
+  assert.deepEqual([ui.meter(), ui.notice.hidden], ['\u00a0', true], '清單那一個就夠');
   Object.assign(controller, { arriving: false, state: 'UNCERTAIN' }); controller.update('UNCERTAIN', null, null);
   assert.deepEqual([ui.meter(), /請按「核對」/.test(ui.notice.textContent)], ['倉庫資料尚未核對', true]);
   const mount = readFileSync(new URL('../ops/ro-stack/dashboard/kafra-surface.mjs', import.meta.url), 'utf8');

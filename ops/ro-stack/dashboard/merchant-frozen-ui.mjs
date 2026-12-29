@@ -82,7 +82,7 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
   };
   const paintFoot=()=>{
     const all=sums(),space=bag(),known=lastSnapshot?.consistent;
-    money.textContent=known?`${all.count?'買完剩':'持有'} ${zeny(lastSnapshot.zeny-all.price)}`:'讀取中';
+    money.textContent=known?`${all.count?'買完剩':'持有'} ${zeny(lastSnapshot.zeny-all.price)}`:'\u00a0'; // the note above says 讀取中, once a page
     room.textContent=space?`背包 ${all.slots?`${space.used} → ${space.used+all.slots}`:space.used}／${space.max}`:'';
     pieces.textContent=all.count?`${count(all.count)} 件`:'還沒選';total.textContent=all.count?zeny(all.price):'';
     picked.disabled=!all.count&&!chosen;picked.setAttribute('aria-pressed',String(Boolean(chosen)));picked.setAttribute('aria-label',chosen?'回到商品清單':`只看選好的 ${count(all.count)} 件，合計 ${zeny(all.price)}`);
