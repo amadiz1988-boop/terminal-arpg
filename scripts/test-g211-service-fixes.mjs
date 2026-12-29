@@ -74,7 +74,7 @@ async function selling({page, enter, shot}) {
 }
 async function refining({page, enter, shot}) {
   await enter('refine'); const button = page.locator('#refine .refine-button'); await page.locator('#refine .forge-list-row').first().click(); await key(button, '強化'); await key(page.locator('#refine .refine-ten'), '全身一鍵 +10');
-  const clean = async () => assert.doesNotMatch(await page.locator('#refine .svc-board').innerText(), /costType|[A-Z]+_[A-Z]+/); await clean(); await shot('refine');
+  const clean = async () => assert.doesNotMatch(await page.locator('#refine .service-entry-host .svc-board').innerText(), /costType|[A-Z]+_[A-Z]+/); await clean(); await shot('refine');
   await button.click(); await page.locator('#refineStatus').filter({hasText: /\S/}).filter({hasNotText: '確認中'}).waitFor(); await clean(); assert.match(await page.locator('#refineStatus').innerText(), /[\u4e00-\u9fff]/);
 }
 const run = async (engine, vp, check, change) => { const phone = await open(engine, vp, change); try { await check(phone); assert.deepEqual(phone.errors, []); } finally { await phone.close(); } };

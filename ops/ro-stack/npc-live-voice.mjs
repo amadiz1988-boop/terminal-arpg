@@ -7,7 +7,7 @@ const URL = 'https://api.fish.audio/v1/tts/stream/with-timestamp', MODEL = 's3-p
 export const voiceCost = (text, twd) => Buffer.byteLength(text) * USD_PER_BYTE * twd;
 // prosody：各聲音原本大小聲差到 20 dB。請 Fish 拉平、再加 2 dB，落在預錄的 -18 LUFS 附近（level-npc-voice.mjs；2026-12-29 六個聲音實測）
 const FORM = Object.freeze({ format: 'opus', opus_bitrate: 32000, language: 'zh-TW', prosody: { normalize_loudness: true, volume: 2 } }); // 改了這裡，存在硬碟的舊聲音自然不再用
-const KEEP = 200, KEEP_MS = 30 * 60e3, SHORT = 4; // 最多留幾句、留多久；少於幾個字就跟旁邊的併成一段
+const KEEP = 200, KEEP_MS = 30 * 60e3, SHORT = 4, HEAD = 8, LONG = 16; // 最多留幾句、留多久；少於幾個字就跟旁邊的併成一段；第一句超過 LONG 個字就在逗號切開，先送至少 HEAD 個字
 
 const speakable = c => /[\p{L}\p{N}]/u.test(c);
 export function parseFishTimestampReply(body, text) {
@@ -51,11 +51,13 @@ export function parseFishTimestampReply(body, text) {
   return { bytes, starts };
 }
 
-// 以句子為單位：第一句先出聲。太短的併到下一句，最後剩的併回上一句
+// 以句子為單位：第一句先出聲。太短的併到下一句，最後剩的併回上一句。第一句太長：在逗號切開，先送前面那段（字數一樣，錢也一樣；使用者 12/30：39 個字的一句要等約 2 秒才有聲音）
 export function sentences(text) {
   const out = []; let hold = '';
   for (const part of text.match(/[^。！？!?…]*[。！？!?…]+[」』）)"]*|[^。！？!?…]+$/gu) ?? []) { hold += part; if ([...hold].filter(speakable).length >= SHORT) { out.push(hold); hold = ''; } }
   if (hold) { if (out.length) out[out.length - 1] += hold; else out.push(hold); }
+  const count = s => [...s].filter(speakable).length;
+  if (out.length && count(out[0]) > LONG) for (const { index } of out[0].matchAll(/[，、；,;]/gu)) { const head = out[0].slice(0, index + 1), rest = out[0].slice(index + 1); if (count(head) >= HEAD && count(rest) >= SHORT) { out.splice(0, 1, head, rest); break; } }
   return out;
 }
 // 角色名換成「你」：回要送出去的字，和「原本第幾個字 → 送出去的第幾個字」

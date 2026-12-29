@@ -191,7 +191,7 @@ export function lampOf(view, sun, out = [0, 0, 0]) {
 // 坑的小圖（WebP）：解圖在瀏覽器的背景做，回兩張 [三款坑＋散落的沙塊, 翻亂的沙]
 async function openArt() { const n = CRATER.size, all = await createImageBitmap(new Blob([Uint8Array.from(atob(CRATER_ART), c => c.charCodeAt(0))], { type: 'image/webp' })), two = await Promise.all([createImageBitmap(all, 0, 0, 2 * n, 2 * n), createImageBitmap(all, 0, 2 * n, n, n)]); all.close(); return two; }
 export function installPrints({ gl, glState, WebGL, height, sandy }) {
-  const T = PRINTS, prints = createPrints(height, sandy), prog = WebGL.createShaderProgram.call(WebGL, gl, PRINT_VS, PRINT_FS), loc = {}; let vao = null, buf = null, art = null, asked = false, pit = null, main = true; const aim = [0, 1, 1]; // art：解好的坑圖；pit：印坑、算亮暗用的程式、貼圖、空的頂點設定（進沙地的圖就備好，不等第一次打到才編）；aim：主畫面這一刻大招的光（沉浸的子畫面鏡頭不同，不跟著換）
+  const T = PRINTS, prints = createPrints(height, sandy), prog = WebGL.createShaderProgram.call(WebGL, gl, PRINT_VS, PRINT_FS), loc = {}; let vao = null, buf = null, art = null, asked = false, pit = null, main = true, deepWas = false; const aim = [0, 1, 1]; // art：解好的坑圖；pit：印坑、算亮暗用的程式、貼圖、空的頂點設定（進沙地的圖就備好，不等第一次打到才編）；aim：主畫面這一刻大招的光（沉浸的子畫面鏡頭不同，不跟著換）
   for (const k of ['uMV', 'uP', 'uNow', 'uSun', 'uShade', 'uField', 'uDeep']) loc[k] = gl.getUniformLocation(prog, k);
   function build() {
     vao = gl.createVertexArray(); buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, prints.data.byteLength, gl.DYNAMIC_DRAW); prints.resend();
@@ -234,7 +234,7 @@ export function installPrints({ gl, glState, WebGL, height, sandy }) {
       if (main) { main = false; lampOf(view, sun, aim); } drawn = 0; const live = prints.live(); if (!live.length) return; if (!vao) build();
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
       if (prints.dirty) send(); gl.bindVertexArray(vao);
-      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); const n = Math.hypot(view[2], view[10]) || 1; gl.uniform3f(loc.uSun, ...(deep > 0 ? [-view[2] / n, -view[10] / n] : [sun[0], sun[1]]), ink); /* 深雪是陰天：明暗不看太陽，看洞壁離鏡頭遠近 */ gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11); gl.uniform3f(loc.uDeep, deep, ...wind);
+      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); const n = Math.hypot(view[2], view[10]) || 1; gl.uniform3f(loc.uSun, ...(deep > 0 ? [-view[2] / n, -view[10] / n] : [sun[0], sun[1]]), ink); /* 深雪是陰天：明暗不看太陽，看洞壁離鏡頭遠近 */ gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11); if (deep > 0 || deepWas) { deepWas = deep > 0; gl.uniform3f(loc.uDeep, deep, ...wind); } /* 平常是 0，不用每格送 */
       if (snow) gl.uniform3f(loc.uShade, 1.15, 1, 0.72); else gl.uniform3f(loc.uShade, 0.88, 1, 1.12);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE);
       for (const [first, n] of live) {

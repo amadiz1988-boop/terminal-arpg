@@ -254,7 +254,7 @@ import { supplyWeightCommandEnabled, migratePotionWeights, validatePotionWeights
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
 import {
   buildWorldMapTeleportCatalog,
-  parseBlockedWorldMapFlags,
+  readBlockedWorldMaps,
   parseTownMapFlags,
 } from './persistent-agent/world-map-teleport-catalog.mjs';
 import {
@@ -464,7 +464,7 @@ const stateSseBroker = new StateSseBroker({
 });
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
-stateSseBroker.relay?.onForce(() => weatherForce.resend());
+stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
 const serviceSnapshots = createServiceSnapshots({relay: stateSseBroker.relay, live: stateSseBroker.live});
@@ -613,13 +613,7 @@ worldMapTeleportCatalog = await buildWorldMapTeleportCatalog({
   graph: await serverAgentWarpGraph(),
   publicRoot,
   townFlagMaps: worldMapTownFlagMaps,
-  blockedFlagMaps: new Set((await Promise.all([
-    'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
-    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
-    'npc/mapflag/battleground.txt',
-  ].map(async (path) => [...parseBlockedWorldMapFlags(
-    await readFile(join(rAthenaRuntimeRoot, path), 'utf8').catch(() => ''),
-  )]))).flat()),
+  blockedFlagMaps: await readBlockedWorldMaps(rAthenaRuntimeRoot),
   mapNames: worldMapNames,
 });
 playerWorldMapProjection = buildPlayerWorldMapProjection({
@@ -3357,6 +3351,7 @@ function publicErrorMessage(error) {
     '系統狀態暫時無法讀取，已停止操作以保護角色',
     '無效的技能',
     '遊戲伺服器尚未同步此道具',
+    '這張卡片不能插進裝備',
     '此道具無法使用',
     '此裝備目前',
     '此裝備尚未鑑定',

@@ -50,13 +50,24 @@ function responseJson(fetchImpl, url, {
   });
   return deadline ? deadline.run(work) : work();
 }
-export function requestResponseJson(fetchImpl, url, options = {}) {
-  return responseJson(fetchImpl, url, options);
+// One read asked for before its page is there (service-ahead.mjs): the page's own first read of that URL takes it, once. Not a good answer: the page reads for itself.
+const AHEAD_MS = 30_000; // older than this it is not shown as the page's current list
+let ahead = null;
+export function readAhead(fetchImpl, url, options) {
+  const read = responseJson(fetchImpl, url, options);
+  ahead = {url, read, at: Date.now()};
+  return read.catch(() => null);
 }
+export function dropAhead() { ahead = null; }
+export function requestResponseJson(fetchImpl, url, options = {}) { return responseJson(fetchImpl, url, options); }
 export function readResponseJson(fetchImpl, url, options = {}) {
   if (String(options.method ?? 'GET').toUpperCase() !== 'GET')
     return Promise.reject(new Error('READ_METHOD_INVALID'));
-  return responseJson(fetchImpl, url, {...options, method: 'GET'}, true);
+  const own = () => responseJson(fetchImpl, url, {...options, method: 'GET'}, true);
+  if (ahead?.url !== url) return own();
+  const {read, at} = ahead; ahead = null;
+  if (Date.now() - at > AHEAD_MS) return own();
+  return read.then(got => (got.response.ok && !options.signal?.aborted ? got : own()), own);
 }
 const checked = ({response, data}) => {
   if (!response.ok) throw Object.assign(new Error(data?.error || 'READ_UNAVAILABLE'), {

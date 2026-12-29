@@ -78,9 +78,11 @@ test('連線：先問支不支援，舊伺服器一筆都不送；斷線後重�
   assert.equal(t.sendForce({ type: 'start', id: 'w2-0' }), true); assert.equal(t.sendForce({ type: 'start', id: 'w2-1' }), true); t.requestSnapshot(7); a.ok = true; a.emit('drain'); assert.ok(a.lines.includes('FORCE {"type":"start","id":"w2-0"}') && a.lines.includes('FORCE {"type":"start","id":"w2-1"}'));
   a.emit('close'); assert.equal(t.sendForce({ id: 'w1-0' }), false, '斷線'); t.timer.fn(); const b = sockets.at(-1); assert.notEqual(a, b); b.emit('connect'); assert.equal(t.sendForce({ id: 'w1-0' }), false, '新連線要重新問'); b.emit('data', 'FORCE\n'); assert.equal(asked, 2);
   const quiet = hub(); quiet.t.start(); quiet.t.subscribe(7, 'page.a'); quiet.sockets[0].emit('connect'); assert.ok(!quiet.sockets[0].lines.includes('FORCE'), '沒有人要送就不問');
+  let on = false; const off = hub(); off.t.onForce(() => {}, () => on); off.t.start(); off.t.subscribe(7, 'page.a'); const s = off.sockets[0]; s.emit('connect'); assert.equal(off.t.sendForce({ id: 'w1-0' }), false); assert.ok(!s.lines.some(l => l.startsWith('FORCE')), '開關關著：一個字都不多');
+  on = true; off.t.sendForce({ id: 'w1-0' }); off.t.sendForce({ id: 'w1-0' }); assert.equal(s.lines.filter(l => l === 'FORCE').length, 1, '連著的時候打開：馬上問，只問一次'); assert.ok(!s.lines.some(l => l.startsWith('FORCE ')), '舊伺服器不回答＝一筆都不送');
 });
 test('接線：總開關要兩個都開、伺服器說支援就補送、改設定立刻生效', () => {
   const src = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  assert.match(src, /settings\.weatherArt === true && stateSseBroker\.settings\.weatherForce === true/); assert.match(src, /relay\?\.onForce\(\(\) => weatherForce\.resend\(\)\)/); assert.match(src, /applySettings\(stateSse\); weatherForce\.refresh\(\);/);
+  assert.match(src, /settings\.weatherArt === true && stateSseBroker\.settings\.weatherForce === true/); assert.match(src, /relay\?\.onForce\(\(\) => weatherForce\.resend\(\), \(\) => \{ const s = weatherForce\.state\(\); return s\.on \|\| s\.sent\.length > 0; \}\)/); assert.match(src, /applySettings\(stateSse\); weatherForce\.refresh\(\);/);
   for (const f of ['state-sse.mjs', 'state-sse-rollout.mjs']) assert.match(readFileSync(new URL(`../ops/ro-stack/${f}`, import.meta.url), 'utf8'), /weatherForce === true \? \{ weatherForce: true \}/);
 });

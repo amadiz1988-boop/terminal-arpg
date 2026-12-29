@@ -126,7 +126,9 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   const paint = incoming => {
     render.state = render.mergeDashboardState(render.state, incoming, 'push');
     // G8L-211 hotfix: the guarded counter loop (a counter the body does not carry keeps what the screen shows).
-    vm.runInNewContext(source.match(/for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\\u2014';|for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\u2014';/)[0], render);
+    const counters = source.match(/const write = \(selector, text\) => \{[^\n]*\n\s*for \(const \[selector, value\] of \[\['#kills'[\s\S]*?toLocaleString\(\)\);/)?.[0];
+    assert.ok(counters, 'the counter writer moved');
+    vm.runInNewContext(`{${counters}}`, render);
   };
   const client = context.StateDelta.createDeltaClient({apply: paint, fullState: paint, getState: () => render.state,
     reconnect() {throw Error('unexpected reconnect');}});
@@ -224,7 +226,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
   const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
     lastState: {character: {charId: 7}}, socialCursor: null, chatCapabilities: null,
     seen: (type, event) => globalThis.StateDelta.connectionHealth.receive(type, event.data, 7),
-    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {},
+    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {}, applyWeather() {},
     renderEventDelta: lines => applied.push(...lines), persistentLifeState: {},
     applyPushed: () => applied.push('service-state'), StateDelta: {commands: {deliver: () => applied.push('service-command')}},
     renderPersistentLife() {applied.push('diary');},

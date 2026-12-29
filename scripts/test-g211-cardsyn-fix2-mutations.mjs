@@ -58,6 +58,8 @@ function run(name, target, from, to) {
         delete wording.text[code];
         for (const scope of Object.values(wording.scopes)) delete scope[code];
       }
+      const general = name.startsWith('wording-') && name.slice('wording-'.length);
+      if (general) wording.text[general] = '變異用的另一句。'; // the general text may say the same sentence as the scoped one
       const {data, errors} = project(codes, wording);
       assert.deepEqual(errors, [], 'valid wording mutation');
       writeFileSync(url, render(data).moduleText);

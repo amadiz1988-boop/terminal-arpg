@@ -12,26 +12,21 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { createHash, webcrypto } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createOpeningPreload } from '../ops/ro-stack/dashboard/opening-preload.mjs';
+import { SW, ORIGIN, sha, countedCrypto, settle, fakeCaches, swWorld, fakeServer } from './lib/asset-sw-world.mjs';
 import { clearAssetCache, cachedAsset, registerAssetCache, warmVersions, ASSET_CACHES } from '../ops/ro-stack/dashboard/asset-cache.mjs';
 
 const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const SW = read('asset-sw.js'), VERSIONS = read('asset-versions.mjs');
+const VERSIONS = read('asset-versions.mjs');
 const swap = (source, from, to) => { assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return source.replace(from, () => to); };
 // asset-versions.mjs 的相對 import 換成絕對網址，才能從 data: URL 載入（變異用）。
 const loadVersions = (source = VERSIONS) => import(`data:text/javascript;base64,${Buffer.from(source
   .replace("'./appearance-static.mjs'", `'${pathToFileURL(path.join(DASH, 'appearance-static.mjs')).href}'`)
   .replace("'./rbl-client-static.mjs'", `'${pathToFileURL(path.join(DASH, 'rbl-client-static.mjs')).href}'`)).toString('base64')}`);
-const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-// sweep() 在背景跑、每個檔算一次雜湊（執行緒池，機器忙時會慢）：還有雜湊在算就重數，30 輪都沒有才算停了。
-let digesting = 0;
-const countedCrypto = { subtle: { digest: async (...args) => { digesting += 1; try { return await webcrypto.subtle.digest(...args); } finally { digesting -= 1; } } } };
-const settle = async () => { for (let idle = 0; idle < 30; idle = digesting ? 0 : idle + 1) await new Promise(resolve => setImmediate(resolve)); };
-
 // 假的 http response：記下 writeHead／setHeader／end。
 function fakeResponse() {
   const res = { status: 0, headers: {}, body: undefined, set: {} };
@@ -150,74 +145,6 @@ function pinRules(mod) {
   }
 }
 
-// ── Service Worker（vm 裡跑真的 asset-sw.js，假的 caches／fetch）────────────
-const ORIGIN = 'https://play.example';
-function fakeCaches() {
-  const stores = new Map();
-  const keyOf = request => { const url = new URL(typeof request === 'string' ? request : request.url, ORIGIN); return url.pathname + url.search; };
-  const open = async name => {
-    if (!stores.has(name)) stores.set(name, new Map());
-    const store = stores.get(name);
-    return {
-      match: async request => { const hit = store.get(keyOf(request)); return hit ? hit.clone() : undefined; },
-      put: async (request, response) => { const bytes = new Uint8Array(await response.arrayBuffer()); store.delete(keyOf(request)); store.set(keyOf(request), new Response(bytes, { status: response.status, headers: response.headers })); },
-      delete: async request => store.delete(keyOf(request)),
-      keys: async () => [...store.keys()].map(key => new Request(ORIGIN + key)),
-    };
-  };
-  return { stores, open, delete: async name => stores.delete(name), match: async () => undefined };
-}
-function swWorld(net, source = SW, hold = null) {
-  const handlers = {}, calls = [], caches = fakeCaches();
-  const fetch = async (input, init = {}) => {
-    const url = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
-    const range = typeof input === 'string' ? init.headers?.range : input.headers?.get?.('range');
-    calls.push({ path: url.pathname + url.search, cache: init.cache, range: range ?? null });
-    if (hold) await hold(url);
-    const answer = net(url, range);
-    return answer instanceof Response ? answer : new Response(null, { status: 404 });
-  };
-  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim: async () => {} } };
-  runInNewContext(source, { self, caches, fetch, crypto: countedCrypto, TextEncoder, ReadableStream, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
-  const waits = [];
-  async function request(pathname, { mode = 'cors', method = 'GET', range = null } = {}) {
-    const headers = new Headers(range ? { range } : {});
-    let responded = Promise.resolve(null);
-    const event = { request: { url: ORIGIN + pathname, method, mode, headers, signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) };
-    handlers.fetch(event);
-    await Promise.all(waits.splice(0)); // the navigation's root load
-    const response = await responded;
-    await Promise.all(waits.splice(0)); await settle();
-    return response;
-  }
-  function raw(pathname, range) {
-    let responded = null;
-    handlers.fetch({ request: { url: ORIGIN + pathname, method: 'GET', mode: 'no-cors', headers: new Headers(range ? { range } : {}), signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) });
-    return responded;
-  }
-  const stored = async () => { await Promise.all(waits.splice(0)); await settle(); };
-  async function message(data) { await handlers.message({ data, waitUntil: p => waits.push(p) }); await Promise.all(waits.splice(0)); await settle(); }
-  return { request, raw, stored, calls, caches, handlers, message };
-}
-// 一台假的伺服器：table = { key: 內容 }，版本＝內容的 sha 前 16；?v= 對才帶 x-asset-v。
-function fakeServer(contents, { untracked = new Set(), redirected = new Set() } = {}) {
-  const table = () => { const shards = {}; for (const [key, text] of Object.entries(contents)) { if (untracked.has(key)) continue; const id = /^\/api\/(auction|gacha)\/assets\//.exec(key)?.[1] ?? createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2); (shards[id] ??= {})[key] = sha(text).slice(0, 16); } return shards; };
-  const shardHash = body => sha(JSON.stringify(body)).slice(0, 16);
-  return (url, range) => {
-    const shards = table();
-    if (url.pathname === '/ro/asset-versions.json') return Response.json({ schema: 'g8-asset-versions/1', shards: Object.fromEntries(Object.entries(shards).map(([id, body]) => [id, shardHash(body)])) });
-    const piece = /^\/ro\/asset-versions\/([0-9a-f]{2}|auction|gacha)\.([0-9a-f]{16})\.json$/.exec(url.pathname);
-    if (piece) return shards[piece[1]] && shardHash(shards[piece[1]]) === piece[2] ? Response.json(shards[piece[1]]) : null;
-    const decoded = decodeURIComponent(url.pathname), key = decoded.startsWith('/ro/client/rbl/') ? decoded.toLowerCase() : decoded, text = contents[key];
-    if (text === undefined) return null;
-    const v = url.searchParams.get('v'), ok = v === sha(text).slice(0, 16);
-    if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range), part = text.slice(Number(a), b ? Number(b) + 1 : undefined); // 同 asset-versions.mjs:145：?v= 對的 206 也帶 x-asset-v
-      return new Response(part, { status: 206, headers: { 'content-range': `bytes ${a}-${Number(a) + part.length - 1}/${text.length}`, ...(ok ? { 'x-asset-v': v } : {}) } }); }
-    const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', 'content-length': String(Buffer.byteLength(text)), ...(ok ? { 'x-asset-v': v } : {}) } });
-    if (redirected.has(key)) Object.defineProperty(response, 'redirected', { value: true });
-    return response;
-  };
-}
 const assetCalls = calls => calls.filter(call => !call.path.startsWith('/ro/asset-versions'));
 
 async function swRules(source = SW) {
@@ -374,6 +301,14 @@ async function swRules(source = SW) {
   assert.equal(await (await five.request(NEXT)).text(), '{"a":2}'); contents['/ro/client/another.png'] = 'n';
   await five.request('/', { mode: 'navigate' }); await settle();
   assert.deepEqual([LIST, NEXT, INDEX].map(key => five.caches.stores.get('g8-assets-1').has(key)), [false, true, true], 'the older list of the same map is dropped');
+  // 地圖包只留最近去過的 12 張：去第 14 張時最久沒去的兩張整張刪掉（清單也刪），中間又去過的留著；別的素材不動；存滿（put 失敗）照樣給頁面。
+  const mapFiles = n => ['m/map#.0123abcd.json', 'map#.webp', 'map#.t2-models.bin'].map(file => `/ro/client/gfx-bake/${file.replace('#', n)}`), other = ['/ro/client/other.png', '/ro/client/gfx-bake/water-caustic.bin'];
+  for (const file of [...other, ...Array.from({ length: 14 }, (_, i) => mapFiles(i + 1)).flat()]) contents[file] ??= file;
+  const trips = swWorld(fakeServer(contents), source); await trips.request('/', { mode: 'navigate' });
+  for (const file of [...other, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 13, 14].flatMap(mapFiles)]) await trips.request(file);
+  assert.deepEqual([...trips.caches.stores.get('g8-assets-1').keys()].toSorted(), [...other, ...[1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(mapFiles)].toSorted(), 'the 12 maps visited last, whole; other media and the shared water stay');
+  const full = swWorld(fakeServer(contents), source), openStore = full.caches.open; full.caches.open = async name => ({ ...await openStore(name), ...(name === 'g8-asset-versions-1' ? {} : { put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }) });
+  await full.request('/', { mode: 'navigate' }); assert.equal(await (await full.request(mapFiles(1)[2])).text(), mapFiles(1)[2], 'a full device still shows the map');
   // 中途的段（bytes=N-）照舊走網路，不存。
   const mid = swWorld(fakeServer(contents), source);
   await mid.request('/', { mode: 'navigate' });
@@ -668,6 +603,8 @@ test('page: the opening preload skips files already in the store (no GET, no HEA
 
 // ── 變異：每個判斷點刪掉或改條件，測試必須轉紅 ─────────────────────────
 const SW_MUTANTS = [
+  ['map packs: light left behind', '|webp|png)$/, PACKS', ')$/, PACKS'], ['map packs never dropped', '.slice(0, -PACKS_MAX)', '.slice(0, 0)'],
+  ['map packs dropped by first visit', 'await order.delete(key); await order.put(key', 'if (!await order.match(key)) await order.put(key'], ['dropped map keeps its files', 'if (gone.has(PACK.exec(', 'if (!gone.has(PACK.exec('],
   ['same version served without request', "if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);", ''],
   ['version check dropped', "hit.headers.get('x-asset-v') === v)) return await ranged", "true)) return await ranged"],
   ['store without server confirmation', "const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true)", 'const ok = response.status === 200 && !response.redirected && true'],

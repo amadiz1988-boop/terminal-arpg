@@ -192,7 +192,7 @@ test('journal cap, record bounds, single reader limit and link rejection fail cl
   assert.throws(() => h.journal.query(101), /AUDIT_LIMIT/);
   assert.throws(() => h.journal.start({args: {text: 'x'.repeat(65536)}}), /AUDIT_RECORD_TOO_LARGE/);
   h.journal.close();
-  writeFileSync(h.dir + '/journal.jsonl', ' '.repeat(16 * 1024 * 1024));
+  writeFileSync(h.dir + '/journal.jsonl', ' '.repeat(16 * 1024 * 1024), {mode: 0o600}); // the journal's own mode; a looser file is refused as unsafe first
   const full = new AdminAudit(h.dir);
   assert.throws(() => full.start({command: 'login'}), /AUDIT_FULL/); full.close();
   // A mocked lstat is deterministic on Windows without creating a junction to another directory.

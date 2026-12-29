@@ -10,7 +10,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
-import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {createServiceMedia as realServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 // G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
 const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
 const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
@@ -173,11 +173,27 @@ test('stale service data after film cannot veto a confirmed new arrival',async()
   assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId);
   assert.equal(f.readbacks().length,0);
 });
-test('media failure never opens service and retry reuses the confirmed command',async()=>{
-  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
-  assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ANIMATION_INCOMPLETE');
-  assert.equal(f.events.some(e=>e.state==='READY'),false);
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+// User, 12/29 (R150: 倉庫's film failed 0.8 s in, and then no service opened): the film is only the picture of the trip. Once the server
+// confirmed the arrival the service opens without it, and nothing of this entry is left to refuse the next service.
+for(const film of ['failed','fallback'])test(`a film that cannot play (${film}) opens the confirmed service all the same, and the next service too`,async()=>{
+  const f=fixture();assert.equal(await f.session.enter('MERCHANT',7,async()=>film),true);
+  assert.equal(f.session.state,'READY');assert.equal(f.events.some(e=>e.state==='ERROR'),false);assert.equal(f.posts().length,1);
+  assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  f.session.leave(7);await f.session.enter('REFINE',7,async()=>film);
+  assert.equal(f.posts().length,2);assert.equal(f.events.some(e=>e.detail==='SERVICE_PREVIOUS_ENTRY_PENDING'),false);
+});
+test('a film that cannot play opens nothing before the server confirms the arrival',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent)); // a pending entry plays its film before the answer
+  const f=fixture({storage,push:null,request:path=>path.includes('/commands/')?{command:{...command,status:'ACCEPTED',receipt:null}}:undefined});
+  const run=f.session.enter('MERCHANT',7,async()=>'failed');await flush();await flush();
+  assert.equal(f.session.busy,true);assert.equal(f.events.some(e=>['READY','ERROR'].includes(e.state)),false);
+  f.deliver(pushedResult);assert.equal(await run,true);assert.equal(f.session.state,'READY');assert.equal(f.posts().length,0);
+});
+test('a refused entry says the refusal, whatever the film did',async()=>{
+  const f=fixture({push:{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE',receipt:null}}});
+  const storage=f.storage;storage.setItem('service-entry-pending-7',JSON.stringify(intent));
+  await f.session.enter('MERCHANT',7,async()=>'failed');
+  assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'NO_ROUTE');assert.equal(storage.getItem('service-entry-pending-7'),null);
 });
 test('100 parallel mixed-service calls share a single pending entry and media run',async()=>{
   const media=deferred(),f=fixture();let films=0;
@@ -355,16 +371,18 @@ test('no pushed result: CHECKING with a channel, explicit SERVICE_ENTRY_WAIT_TIM
     assert.equal(f.posts().length,1);assert.equal(f.readbacks().length,0);
   }
 });
+// The film's bytes are test-heimdall-media.mjs's business (wholeFilm); here the address stands for them.
+const createServiceMedia=(video,options)=>realServiceMedia(video,{whole:async url=>url,...options});
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
-  load(){this.loads++;}pause(){}play(){return Promise.resolve();}
+  load(){if(this.src){this.loads++;this.film=this.src;}}removeAttribute(k){delete this[k];}pause(){}play(){return Promise.resolve();}
 }
 test('narrow A2 media uses one preload and waits for real ended; bounded stall fails',async()=>{
   const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
-  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  const firstFilm=v.src;assert.ok(MUSK_FILMS.includes(firstFilm));
+  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');assert.equal(v.src,undefined,'played: its memory is given back');
+  const firstFilm=v.film;assert.ok(MUSK_FILMS.includes(firstFilm));
   // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
-  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
+  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.film));assert.notEqual(v.film,firstFilm);
 });
 // G8L-211 load-opt 5 R2 (使用者 12/15): the film plays out; its one skip shows only when the server confirmed arrival AND nothing is left to load.
 const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
@@ -414,10 +432,19 @@ test('media play is single-flight and ignores a premature ended event',async()=>
   v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
   v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
+// 中控 12/29 B: see test-heimdall-media.mjs — the service film takes the same way.
+test('a service film the element refuses from memory is played once from its own address; refused there too, the page opens without it',async()=>{
+  for(const both of [false,true]){
+    const v=new Video(),srcs=[],m=createServiceMedia(v,{whole:async()=>'blob:a',getAudio:()=>({muted:false,volume:1}),timing:{load:50,playback:50}});
+    v.load=()=>{v.error=null;if(v.src)srcs.push(v.src);};
+    v.play=()=>{if(both||v.src.startsWith('blob:')){v.error={code:4};return Promise.reject(Error('NotSupportedError'));}setTimeout(()=>v.dispatchEvent(new Event('ended')),1);return Promise.resolve();};
+    assert.equal(await m.play(),both?'failed':'ended');assert.equal(srcs.length,2);assert.equal(srcs[0],'blob:a');assert.ok(MUSK_FILMS.includes(srcs[1]));assert.equal(v.src,undefined);m.dispose();
+  }
+});
 test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
   const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
   const first=m.play();await flush();assert.equal(v.loads,1);v.dispatchEvent(new Event('error'));
-  assert.equal(await first,'failed');const retry=m.play();assert.equal(v.loads,2);
+  assert.equal(await first,'failed');const retry=m.play();await flush();assert.equal(v.loads,2);
   for(let i=0;i<30;i++)assert.equal(m.play(),retry);
   v.dispatchEvent(new Event('canplay'));await flush();v.dispatchEvent(new Event('ended'));
   assert.equal(await retry,'ended');m.dispose();
@@ -433,7 +460,7 @@ test('SaveData and weak connections defer idle preload until explicit gesture',a
   for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}]){
     const v=new Video(),m=createServiceMedia(v,{timing:{login:1,readiness:2,load:5,playback:10}});
     m.scheduleLogin(connection);await new Promise(r=>setTimeout(r,3));assert.equal(v.loads,0);
-    m.unlock();assert.equal(v.loads,1);m.dispose();
+    m.unlock();await flush();assert.equal(v.loads,1);m.dispose();
   }
 });
 test('mobile audible-play rejection retries muted once and still waits for ended',async()=>{

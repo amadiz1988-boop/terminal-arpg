@@ -20,7 +20,7 @@ const MUTANTS = [
   ['feed: sub-cell x and y swapped', FEED, 'subX: event.sx, subY: event.sy,', 'subX: event.sy, subY: event.sx,'],
   ['feed: identify lost', FEED, 'IsIdentified: event.idf,', 'IsIdentified: 1,'],
   ['feed: removal not sent', FEED, "itemdel: event => ['ITEM_DISAPPEAR', { ITAID: event.id }],", 'itemdel: () => null,'],
-  ['feed: item cell not shifted', FEED, "cast: [['', 'x', 'y']], item: [['', 'x', 'y']],", "cast: [['', 'x', 'y']], item: [],"],
+  ['feed: item cell moved', FEED, 'xPos: event.x, yPos: event.y, subX: event.sx,', 'xPos: event.x + 100, yPos: event.y, subX: event.sx,'],
   ['store: item refused', STORE, "  item: ['id', 'nid', 'idf', 'x', 'y', 'sx', 'sy', 'n'], itemdel: ['id'],", ''],
   ['store: any src taken', STORE, "if (event.e === 'item' && (!['fall', 'sight'].includes(event.src) ||", "if (event.e === 'item' && (false ||"],
   ['items: comment lines kept', ITEMS, ".replace(/\\n(\\/\\/[^\\n]+)/g, '')", ''],
@@ -44,7 +44,7 @@ if (mutant) {
   });
   process.on('exit', () => { if (hits !== 1) { console.error(`MUTANT ANCHOR ${mutant}: ${hits} hits`); process.exitCode = 3; } });
 }
-const { createRblFeed, COORDS, ROUTES } = await import(`../${FEED}`);
+const { createRblFeed, ROUTES } = await import(`../${FEED}`);
 const { createEntityStore } = await import(`../${STORE}`);
 const { ITEM_SPRITE, messages, msgCsv, msgTxt } = await import(`../${ITEMS}`);
 const { dropRows } = await import(`../${UNIVERSE}`);
@@ -53,10 +53,10 @@ const { rblKey } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs
 const at = 1700000000000;
 const item = (extra = {}) => ({ e: 'item', at, id: 700, nid: 909, idf: 1, x: 31, y: 41, sx: 3, sy: 9, n: 2, src: 'fall', eff: 1, mode: 2, ...extra });
 const NAMES = ['ITEM_ENTRY', 'ITEM_FALL_ENTRY3', 'ITEM_DISAPPEAR'];
-function feedOf(shift = () => null) {
+function feedOf() {
   const got = [];
   const hooks = new Map(NAMES.map(name => [name, pkt => got.push([name, pkt])]));
-  return { got, feed: createRblFeed({ hooks, PACKET: { ZC: Object.fromEntries(NAMES.map(name => [name, name])) }, shift }) };
+  return { got, feed: createRblFeed({ hooks, PACKET: { ZC: Object.fromEntries(NAMES.map(name => [name, name])) } }) };
 }
 const legacy = { ITAID: 700, ITID: 909, IsIdentified: 1, xPos: 31, yPos: 41, subX: 3, subY: 9, count: 2 };
 
@@ -78,12 +78,11 @@ test('pickup, expiry and leaving sight are 0xa1 ITEM_DISAPPEAR of that item', ()
   assert.deepEqual(got, [['ITEM_DISAPPEAR', { ITAID: 700 }]]);
 });
 
-test('on a borrowed map the item cell is moved into Legacy\'s map like every other cell; removal has none', () => {
-  const { got, feed } = feedOf(() => ({ dx: 100, dy: 50 }));
+test('the item cell goes in as the server sent it: no map is borrowed at an offset any more (g8l_hub is its own splendide map, #790)', () => {
+  const { got, feed } = feedOf();
   feed.feed(item());
-  assert.deepEqual([got[0][1].xPos, got[0][1].yPos, got[0][1].subX, got[0][1].subY], [131, 91, 3, 9]);
-  assert.deepEqual(COORDS.itemdel, []);
-  for (const key of ['item', 'itemdel']) assert.ok(Object.hasOwn(ROUTES, key) && Object.hasOwn(COORDS, key), `ROUTES and COORDS rows for ${key}`);
+  assert.deepEqual([got[0][1].xPos, got[0][1].yPos, got[0][1].subX, got[0][1].subY], [31, 41, 3, 9]);
+  for (const key of ['item', 'itemdel']) assert.ok(Object.hasOwn(ROUTES, key), `ROUTES row for ${key}`);
 });
 
 test('the store validates items (every packet field an integer, src fall | sight, optional integer effect) and keeps none: they are Legacy\'s', () => {

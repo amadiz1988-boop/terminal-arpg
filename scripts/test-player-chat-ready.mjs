@@ -68,7 +68,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
     'let authenticated=env.authenticated,currentCharacterName=env.name,chatReady=false,chatTransportReady=false,chatCapabilities=null,',
     "currentChatSendChannel='public',socialLoadActive=false,socialCursor=null,lastState={character:{charId:150105}},classicAuthEpoch=1,classicAuthLifetime=new AbortController(),appCommandCharId=null,appCommandController=null;",
     functionSource('captureClassicAccountScope'),functionSource('appCommandScope'),
-    "function currentWebInterest(){return authenticated===false||els['#game'].isHidden?'NO_WEB':'COMBAT';}",
+    'function applyWeather(){}',"function currentWebInterest(){return authenticated===false||els['#game'].isHidden?'NO_WEB':'COMBAT';}",
     constSource('chatErrorTexts'), functionSource('chatErrorText'), functionSource('chatCapabilityReady'), functionSource('chatChannelUnwired'),
     functionSource('chatPrerequisitesMet'), functionSource('chatChannelHint'),
     functionSource('applyChatReadiness'), functionSource('selectChatSendChannel'),

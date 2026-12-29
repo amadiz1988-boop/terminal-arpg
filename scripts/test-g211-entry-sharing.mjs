@@ -49,7 +49,7 @@ function rig() {
   const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache, sessionCapabilities,
     prepareCanonicalConfig, instancesRoot: mkdtempSync(join(fixtureRoot, 'instances-')),
     restrictChatCapability, pushReadModel: model, webAuthSession: auth,
-    stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}},
+    stateSseBroker: {relay: {onEvent(fn) {const earlier = listener; listener = event => {earlier?.(event); fn(event);};}}, publishChatReadiness() {}}, pushedChatCapabilities() {}, combatSseBroker: {publish() {}},
     discordAccountAuth: {requiresAccessCheck: false},
     publicWorldHealth: read('world'),
     readCharacterResetCooldowns: async id => ({...await read('reset')(id), serverNow: 1, stat: {availableAt: 20}}),
@@ -60,7 +60,7 @@ function rig() {
     globalChatCapability: () => ({}), guildChatCapability: () => ({}),
   });
   vm.runInContext(slice('const connectionObservationCache =', 'async function readPublicChatCapability('), context);
-  vm.runInContext(slice('stateSseBroker.relay?.onEvent((event) => {', '// PA_RESULT_V2'), context);
+  vm.runInContext(slice('stateSseBroker.relay?.onEvent((event) => {', 'let rathenaMapCachePromise'), context);
   const connect = vm.runInContext(slice('async function sessionAccount(request, connect = false)', '// C6:') + '; sessionAccount', context);
   const chat = vm.runInContext('connectionChatCache', context);
   const observation = vm.runInContext('connectionObservationCache', context);

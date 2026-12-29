@@ -10,11 +10,11 @@ import {playerPageSource} from './lib/player-page-source.mjs';
 import {test, before, beforeEach, afterEach, after} from 'node:test';
 
 const CHAR = 150075, D = '../ops/ro-stack/dashboard/';
-const turns = async (n = 12) => { for (let i = 0; i < n; i += 1) await new Promise(r => setImmediate(r)); };
+const turns = async (n = 12) => { for (let i = 0; i < n; i += 1) await new Promise(r => { setTimeout(r, 2); }); };
 const memory = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => m.delete(k)}; };
 const seen = new Set(), nodes = new Map(); // seen: over the whole file (a program is imported once)
 const log = Object.assign([], {push(line) { seen.add(line); return Array.prototype.push.call(this, line); }});
-let gachaDuty, panelClosed, click, treeLoading, treeWaits, opened, disposed, replies, hooks, bus;
+let arrivals, toasts, gachaDuty, panelClosed, click, treeLoading, treeWaits, opened, disposed, replies, hooks, bus;
 
 function element(tag = 'div') {
   const names = new Set(), on = new Map();
@@ -39,18 +39,19 @@ before(async () => {
     const body = replies[path] ? await replies[path](init) : {};
     return new Response(JSON.stringify(body), {status: 200, headers: {'content-type': 'application/json'}});
   };
-  globalThis.serviceWait = {log, open: query => opened.push(query), close: () => { disposed += 1; }};
+  globalThis.serviceWait = {log, open: (query, arrival) => { opened.push(query); arrivals.push(arrival); }, close: () => { disposed += 1; }};
   // Only the gacha page itself is a stand-in: when it is imported and mounted is what these tests are about.
   hooks = registerHooks({load: (url, context, next) => (/\/poc\/gacha-v1\/app\.js/.test(url) ? {format: 'module', shortCircuit: true, source: `const w = globalThis.serviceWait; w.log.push('program');
-    export const mountGacha = (host, options) => { w.log.push('mount'); w.open(options.query); return {dispose() { w.close(); }}; };`} : next(url, context))});
-  globalThis.Image = class { set src(url) { log.push(`image ${url}`); } };
+    export const mountGacha = (host, options) => { w.log.push('mount'); w.open(options.query, options.arrival); return {dispose() { w.close(); }}; };`} : next(url, context))});
+  globalThis.Image = class { set src(url) { log.push(`image ${url}`); queueMicrotask(() => { if (posterHeld) posterHeld = () => this.onload?.(); else this.onload?.(); }); } };
   ({gachaDuty} = await import(D + 'service-rotation.mjs'));
   await import(D + 'gacha-shell.mjs');
 });
 after(() => hooks.deregister());
 beforeEach(() => {
-  log.length = 0; opened = []; disposed = 0; treeLoading = true; treeWaits = 0;
-  globalThis.roWorldTreeAhead = () => { log.push('tree'); };
+  log.length = 0; opened = []; arrivals = []; toasts = []; globalThis.StateDelta.toast = text => { toasts.push(text); }; disposed = 0; treeLoading = true; treeWaits = 0;
+  posterHeld = null; treeAfter = null;
+  globalThis.roWorldTreeAhead = async after => { treeAfter = after; await after; log.push('tree'); };
   globalThis.roWorldTreeReady = async () => { treeWaits += 1; while (treeLoading) await new Promise(r => { setTimeout(r, 5); }); };
   bus.observe(CHAR, 'full', {map: 'prt_fild08', mode: 'AUTO_FARM', rev: 7});
   replies = {'/api/gacha/assets/gods/manifest-r2.json': () => ({machines: [1, 2, 3, 4, 5, 6, 7].map(n => ({poster: `god-${n}.jpg`}))}), '/api/gacha': () => ({onHub: false}), [`/api/ro/agents/${CHAR}/controller`]: () => ({liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'}),
@@ -59,6 +60,7 @@ beforeEach(() => {
 const arrive = () => bus.observe(CHAR, 'delta', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 9});
 // A test that failed half way must not leave its trip (busy card, held lock) to the next one.
 afterEach(async () => { treeLoading = false; arrive(); await new Promise(r => { setTimeout(r, 30); }); });
+let posterHeld = null, treeAfter = null;
 const requests = () => log.filter(line => /^(GET|POST) /.test(line) && !line.includes('/assets/'));
 
 test('按下去就先抓服務頁：程式、樣式、第一頁的檔都在抵達之前', async () => {
@@ -78,8 +80,17 @@ test('抵達就開轉蛋：3D 世界樹還在載（模擬慢 5 秒以上）也�
   arrive(); await turns();
   assert.equal(opened.length, 1, '抵達：服務頁立刻開');
   assert.equal(treeWaits, 0, '不為被蓋住的 3D 世界樹停');
+  assert.match(String(arrivals[0]), /^[0-9a-f-]{36}$/, '告訴轉蛋頁：剛抵達，第一份資料還在路上');
+  assert.deepEqual(toasts, [], '服務頁已經開了：不再跳「已回到世界樹」蓋住它的說明');
   treeLoading = false; await pressed;
   assert.ok(log.includes('tree'), '世界樹照樣在背景先載');
+});
+test('轉蛋自己的檔優先：都到了，3D 世界樹才在背景開始載', async () => {
+  posterHeld = true;
+  const pressed = click(); await turns();
+  assert.ok(treeAfter instanceof Promise); assert.equal(log.includes('tree'), false, '海報還在下載：3D 先不搶');
+  posterHeld(); await turns(); assert.equal(log.includes('tree'), true, '到了：3D 開始');
+  arrive(); await turns(); assert.equal(opened.length, 1); treeLoading = false; await pressed;
 });
 test('推送已經說角色在別張地圖：點下去第一個請求就是傳送，不先問兩趟', async () => {
   const pressed = click(); await turns();
@@ -100,8 +111,8 @@ test('已在世界樹：不傳送、不抓第二份，問一次就開', async ()
 test('回世界樹那張卡照舊：遮罩等 3D 世界樹載完', async () => {
   const {worldTreeReturn} = await import(D + 'world-tree-return.mjs?v=g197-v5');
   let done = false; const running = worldTreeReturn.run(CHAR).then(r => { done = true; return r; }); await turns();
-  arrive(); await turns(); assert.equal(done, false); assert.equal(treeWaits, 1);
-  treeLoading = false; assert.equal((await running).status, 'ARRIVED');
+  assert.ok(!treeAfter, '沒有服務頁：3D 馬上載'); arrive(); await turns(); assert.equal(done, false); assert.equal(treeWaits, 1);
+  treeLoading = false; assert.equal((await running).status, 'ARRIVED'); assert.deepEqual(toasts, ['已回到世界樹']);
 });
 test('世界樹還沒載好就關掉轉蛋：收得乾淨，奧丁還在自己的載入畫面（不是黑的、不是半張地圖）', async () => {
   const pressed = click(); await turns(); arrive(); await turns();

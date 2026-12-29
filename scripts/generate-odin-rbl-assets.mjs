@@ -29,7 +29,7 @@ import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { addTwRows, readTwMobs, readTwNpcs } from './lib/odin-rbl-tw.mjs';
 import MonsterTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
 import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
-import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
+import { applyLookTables, clientNameTables, lookTables, mobShadows, mobTable, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
 import { musicNames } from './lib/odin-rbl-music.mjs';
 import { hatEffectNames } from './lib/odin-rbl-hatfx.mjs';
 import { ITEM_SPRITE, itemNames } from './lib/odin-rbl-items.mjs';
@@ -169,6 +169,10 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // G8L-211 H2: and every 3D monster (look-universe model3d: mob_db ids with a .gr2 body; a script spawns them by variable ids), drawn from its model.
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id),
     ...readUniverse(repo).universe.model3d.map(row => row.id), ...Object.keys(twMobs).map(Number)])].sort((a, b) => a - b);
+  // The client's own names for the monsters the vendored MonsterTable lacks, before any body path is asked. A table of its own for the page: tables.npc's
+  // monster rows are the TW monsters (odin-tw-damage.mjs twMobIds: their damage digits and sounds).
+  const { sources, ...names } = await clientNameTables({ manifest, clientRoot }), mobNames = mobTable({ ids: mobs, names, own: twMobs });
+  applyLookTables(legacyTables, { mob: mobNames });
   // And every TW monster: the heroes (db/import/mob_db_tw_heroes.yml) are on no map's list.
   // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
   const npcs = [...new Set([...readUniverse(repo).universe.npc.map(row => row.id), ...Object.keys(twNpcs).map(Number)])].sort((a, b) => a - b);
@@ -187,12 +191,11 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // G8L-211 A1: every player look Native can push (scripts/data/look-universe.json) through Legacy's own path rules, after the client's
   // lazyInit rows (accname / spriterobename / iteminfo ClassNum) are put into Legacy's tables as lazyInit puts them (scripts/lib/odin-rbl-universe.mjs).
   const { universe, classNum } = readUniverse(repo);
-  const { sources, ...names } = await clientNameTables({ manifest, clientRoot });
   const looks = lookTables({ universe, names, classNum });
   applyLookTables(legacyTables, looks);
   const everyLook = universeNames({ universe, manifest });
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
-    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg, npc: { ...twNpcs, ...twMobs } } };
+    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg, npc: { ...twNpcs, ...twMobs }, mob: mobNames, shadow: mobShadows(Object.keys(mobNames), names) } };
   const skills = skillNames(manifest, clientRoot, mapEffects.ids);
   // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
   const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });

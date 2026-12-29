@@ -17,23 +17,25 @@ const program = () => Promise.all([import('./poc/gacha-v1/app.js'), loadStyle('/
 // (poc/gacha-v1/app.js loadGachaPage, the god's poster), by the same URLs, so it finds them on the device. One that fails is asked for again when the page opens.
 const MEDIA = '/api/gacha/assets/';
 const fetchAhead = async () => {
-  void program().catch(() => {});
+  const page = program(); void page.catch(() => {});
   const [gods] = await Promise.all(['gods/manifest-r2.json', 'gods/pools.json', 'exchange/manifest.json'].map(async file => {
     const response = await fetch(MEDIA + file, { credentials: 'same-origin' });
     return response.json();
   }));
-  new Image().src = MEDIA + 'gods/' + gods.machines[gachaDuty.peek().machine - 1].poster;
+  await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = MEDIA + 'gods/' + gods.machines[gachaDuty.peek().machine - 1].poster; });
+  await page;
 };
-const openGacha = async () => {
+const openGacha = async arrival => {
   const [{ mountGacha }] = await program();
   if (window.ServiceEntryContext?.navigate('gacha') === false) return; // another service is still on its way
-  showPanel(panel => mountGacha(panel, { query: takeLink('gacha') ?? 'machine=' + gachaDuty.take().machine, onClose: toWorldTree }));
+  showPanel(panel => mountGacha(panel, { query: takeLink('gacha') ?? 'machine=' + gachaDuty.take().machine, onClose: toWorldTree, arrival }));
 };
 // Its panel, beside the other services'. Whatever takes the page away (X, a menu key, another service, 上一頁, another character) takes the
 // `active` class with it, and that alone puts the gacha away: film, push listeners, timers and a draw on screen.
 let panel = null, mounted = null;
 function closePanel() { mounted?.dispose(); mounted = null; dropBack(); }
 function showPanel(mount) {
+  globalThis.roNpcTalkEnd?.(); // 正在和 NPC 聊天：好好結束（app.js）
   if (!panel) {
     panel = Object.assign(document.createElement('section'), { id: 'gacha', className: 'panel' });
     document.querySelector('#auction').after(panel);
@@ -57,9 +59,8 @@ button?.addEventListener('click', async () => {
     const entry = awayFromHub(currentCharId()) ? { onHub: false } : await readEntry();
     if (entry?.onHub) { await openGacha(); return; }
     if (entry) {
-      void fetchAhead().catch(() => {});
-      const travel = await worldTreeReturn.run(currentCharId(), { page: true });
-      if (['ARRIVED', 'ALREADY_ON_HUB'].includes(travel.status)) { await openGacha(); return; }
+      const travel = await worldTreeReturn.run(currentCharId(), { page: fetchAhead().catch(() => {}) });
+      if (['ARRIVED', 'ALREADY_ON_HUB'].includes(travel.status)) { await openGacha(travel.commandId); return; }
       if (travel.status !== 'FAILED' && note) note.textContent = UNAVAILABLE;
     } else if (note) note.textContent = UNAVAILABLE;
     setTimeout(() => { if (note) note.textContent = original; }, 3000);
