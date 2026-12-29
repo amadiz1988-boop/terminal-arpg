@@ -157,7 +157,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function potionRows() {
     const copy = potionState(), c = view.combat;
     return [group('藥水・永遠帶在身上'), ...POTIONS.map(({ key, id, name, effect }) => row({ icon: itemIconPath(id), title: name,
-      sub: effect + '<br><span data-potion-line="' + key + '">' + copy.lines[key] + '</span>', ctl: sw('combat.potions.' + key),
+      sub: (key === 'blue' ? '<span data-potion-blue>' + copy.blueEffect + '</span>' : effect) + '<br><span data-potion-line="' + key + '">' + copy.lines[key] + '</span>', ctl: sw('combat.potions.' + key),
       below: key === 'red' && c.potions.red ? slider('combat.potionHp', LIMITS.potionHp, '%') + (copy.showLeft
         ? '<label class="hs-left"><small>這瓶還剩 <span data-potion-left>' + copy.left + '</span>%，喝完才扣下一瓶</small><progress max="100" value="' + copy.left + '"></progress></label>' : '') : '' })),
       '<p class="hs-note" data-potion-note>' + copy.note + '</p>'];
@@ -172,6 +172,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (drawn === 'old') return;
     const copy = potionState(), left = root.querySelector('[data-potion-left]'), bar = root.querySelector('.hs-left progress');
     for (const node of root.querySelectorAll('[data-potion-line]')) node.textContent = copy.lines[node.dataset.potionLine];
+    const blue = root.querySelector('[data-potion-blue]');
+    if (blue) blue.textContent = copy.blueEffect;
     const note = root.querySelector('[data-potion-note]'), head = root.querySelector('.hs-summary');
     if (note) note.textContent = copy.note;
     if (left) left.textContent = copy.left;
