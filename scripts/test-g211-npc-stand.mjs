@@ -69,10 +69,11 @@ test('★開任何一項服務都先結束聊天，順序在拿掉冒險頁之�
   const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); assert.match(app, /globalThis\.roNpcTalkEnd = \(\) => odinGreetBar\?\.end\(\)/); assert.equal(typeof mountGreetBar, 'function');
 });
 test('★人像借同外觀那位的、底色換成這座城的、名字是他自己的；那張人像不在名單上：照樣開橫幅，用他自己的小人，不留空框也不壞掉', () => {
-  const el = () => { const e = { kids: [], hidden: false, parentNode: null, setAttribute() {}, addEventListener() {}, classList: { add() {}, toggle() {} }, style: {}, append(...v) { for (const k of v) { if (k && typeof k === 'object') k.parentNode = e; e.kids.push(k); } }, contains: () => false }; return e; }, doc = { createElement: el, createTextNode: v => v, addEventListener() {}, removeEventListener() {} }, home = el(), calls = [];
+  const el = () => { const e = { kids: [], hidden: false, parentNode: null, setAttribute() {}, addEventListener() {}, classList: { add() {}, toggle() {} }, style: {}, append(...v) { for (const k of v) { if (k && typeof k === 'object') k.parentNode = e; e.kids.push(k); } }, contains: () => false }; return e; }, doc = { createElement: el, createTextNode: v => v, addEventListener() {}, removeEventListener() {} }, home = el(), calls = [], looks = {};
   const face = { name: '別人', color: '#000000', faces: { calm: 'a.webp' }, big: { calm: 'b.webp' } }, card = { faces: { 'prontera:1:1,1': face }, show(v) { calls.push(v); el().append(v.actions); return true; }, close() {} };
-  const view = mountGreetBar({ attach() {}, allowed: () => true, send() {}, chat: { about: () => null, list: () => [1] }, card, layer: () => home, doc, sprites: () => Promise.reject(Error('沒圖')), locals: () => null, stand: { get: id => (id === A ? { name: '小甲', face: PEOPLE[0].face } : null) } }), who = () => { view.open(A, '嗨', () => ({ color: '#abcdef', url: 'data:x' })); view.close(); return calls.at(-1).who; };
+  const view = mountGreetBar({ attach() {}, allowed: () => true, send() {}, chat: { about: () => null, list: () => [1] }, card, layer: () => home, doc, sprites: () => Promise.reject(Error('沒圖')), locals: () => null, stand: { get: id => (id === A ? { name: '小甲', face: PEOPLE[0].face } : null), look: key => looks[key] ?? null } }), who = () => { view.open(A, '嗨', () => ({ color: '#abcdef', url: 'data:x' })); view.close(); return calls.at(-1).who; };
   const w = who(); assert.deepEqual([w.name, w.color, w.faces, w.big], ['小甲', '#123456', face.faces, face.big]); card.faces = {}; assert.deepEqual(who().faces, { calm: 'data:x' }); assert.equal(calls.at(-1).name, '小甲');
+  looks['prontera:1:1,1'] = { color: '#ffffff', faces: { calm: 'n.webp' }, big: { calm: 'nb.webp' } }; const n = who(); assert.deepEqual([n.name, n.color, n.faces, n.big], ['小甲', '#123456', { calm: 'n.webp' }, { calm: 'nb.webp' }], '新人像表（look-faces.json）有就用');
 });
 test('★現場資訊欄位（看風景、搭船的居民，G8L-211）：手機只交代號，句子由伺服器那邊的對照給；格式不對、對照壞掉就當沒有，照樣聊', async () => {
   const got = [], live = (v, c) => { got.push([v, c.npc.id, typeof c.ms]); if (v.state === 'boom') throw Error('壞'); return v.at === 'deck' ? ['你在飛空艇甲板上', '你有點暈船', 5, 'x'.repeat(200)] : null; }, s = await server({ live }), ask = async v => { await s.post({ op: 'open', npc: A, by: 'player', live: v }); return s.asked.at(-1).messages[1].content; };
@@ -83,4 +84,20 @@ test('★現場資訊欄位（看風景、搭船的居民，G8L-211）：手機�
 });
 test('現場資訊從居民那邊帶到開口：點他、他自己來打招呼都帶；沒有就和原來一樣', async () => {
   for (const v of [null, { at: 'deck', leg: 'cruise' }]) { const s = town({ doing: () => v }); s.g.tap(0); await s.run(300); assert.deepEqual(s.open.from, v ? { by: 'player', live: v } : { by: 'player' }); }
+});
+// 使用者 12/30：世界樹其餘居民也能聊；還不能聊的人與動物，點了至少有反應
+const H = 'g8l_hub:85:30,30', C = 'g8l_hub:86:31,31', QUIET = { g8l_hub: [{ ids: [C], hi: ['汪！'], emo: 3 }], geffen: [{ ids: ['geffen:9:1,1', 'prontera:9:1,1', 5], hi: ['（點點頭）'], emo: 2 }, { ids: ['geffen:9:2,2'], hi: [], emo: 2 }, { ids: ['geffen:9:3,3'], hi: ['嗨'] }] };
+test('手機：新人像表第一次進有人的城才抓、只抓一次；抓失敗照舊能聊，下座城再試', async () => {
+  let n = 0, bad = true, maps = []; const talk = createStandTalk({ maps: () => maps, ask: async () => ({}), looks: async () => { n++; if (bad) throw Error('斷線'); return { 85: { faces: {} } }; } }); talk.enter('prontera'); await tick(); assert.equal(n, 0); maps = ['prontera', 'geffen', 'payon']; talk.enter('prontera'); await tick(); await tick(); assert.deepEqual([n, talk.look('85')], [1, null]); bad = false; talk.enter('geffen'); await tick(); await tick(); talk.enter('payon'); await tick(); assert.equal(n, 2); assert.ok(talk.look('85')); assert.equal(talk.look('toString'), null);
+});
+test('★世界樹站著的人：提示詞照「來作客的旅人」，不說他是本地人、一輩子沒出過城', async () => {
+  const s = await server({ file: { v: 1, people: [person(H, '小樹', { city: '世界樹' })] }, place: () => ({ map: 'g8l_hub', name: '世界樹' }) }); await s.post({ op: 'open', npc: H, by: 'player' }); const text = JSON.stringify(s.asked[0].messages); assert.ok(text.includes('作客的旅人') && text.includes('來這裡的原因') && text.includes('小樹的往事')); assert.ok(!/本地人|的家鄉|一輩子/.test(text)); await s.done();
+});
+test('★還不能聊的：手機只拿到一句話和表情，不能開聊；只有這種人的城也會去問；寫壞的、別座城的不收', async () => {
+  const s = await server({ file: { v: 1, people: [person(H, '小樹')], quiet: QUIET } }); assert.deepEqual(s.chat.capability({ accountId: 7 }).stand, ['g8l_hub', 'geffen']); assert.deepEqual((await s.post({ op: 'stand', npc: 'g8l_hub' })).body.people[C], { quiet: true, hi: ['汪！'], emo: 3 }); assert.deepEqual(Object.keys((await s.post({ op: 'stand', npc: 'geffen' })).body.people), ['geffen:9:1,1']);
+  assert.equal((await s.post({ op: 'open', npc: C, by: 'player' })).status, 422); s.write({ tap: true }); await s.chat.reload(); assert.equal(Object.hasOwn(s.chat.capability({ accountId: 7 }), 'stand'), false); assert.deepEqual((await s.post({ op: 'stand', npc: 'geffen' })).body.people, {}); await s.done();
+});
+test('★點還不能聊的：看你一眼、冒表情、說一句，不開橫幅；連點不洗版；這一下不走路', () => {
+  let t = 0; const log = [], q = { stand: true, p: { who: C, c: { id: 86 } }, guest: null, at: { d: 4 } }, g = createGreeter({ lines: () => null, allowed: () => true, now: () => t, roll: () => 0, at: () => ({ q, x: 5, y: 5, d: 4 }), hushed: id => (id === C ? { quiet: true, hi: ['汪！'], emo: 3 } : null), pause: () => log.push('看你'), emo: (_q, id) => log.push(id), say: (_q, text) => log.push(text), people: () => [], busy: () => [], hero: () => [1, 1], walkable: () => true, next: () => null, bar: { open() { throw Error('不能開橫幅'); }, close() {} } });
+  g.enter(); assert.equal(g.tap(0), true); assert.deepEqual(log, ['看你', 3, '汪！']); assert.equal(q.guest, null); t = 2000; assert.equal(g.tap(0), true); assert.equal(log.length, 3); t = 3100; g.tap(0); assert.equal(log.length, 6);
 });
