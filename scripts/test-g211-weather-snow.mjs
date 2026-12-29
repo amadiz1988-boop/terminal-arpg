@@ -1,6 +1,7 @@
 // G8L-211 暴風雪的雪霧與身上積雪：數字與著色器接點（不開瀏覽器）
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './lib/weather-all-on.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as S from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
 import { COAT, coatWanted, createCoat, injectCoat } from '../ops/ro-stack/dashboard/odin-gfx-bodysnow.mjs';
