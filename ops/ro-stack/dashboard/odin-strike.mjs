@@ -622,7 +622,7 @@ export function installStrike(env) {
   }
   const aim = () => { const b = box(), c = middle(); return aimStroke([c.x, c.y], (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h), b.w, b.h); };
   // 沒有任何後製在跑（玻璃、增強都關）時沒有緩衝可借：自己一張縮小的，跳完就刪
-  let own = null; function ownScene() { const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, k = Math.min(1, Math.sqrt(OWN_PX / (W * H))), w = Math.round(W * k), h = Math.round(H * k); if (own && (own.w !== w || own.h !== h)) { gl.deleteTexture(own.tex); own = null; } if (!own) { own = { tex: gl.createTexture(), w, h }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, own.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); } return own; }
+  let own = null; function ownScene() { const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, k = Math.min(1, Math.sqrt(OWN_PX / (W * H))), w = Math.round(W * k), h = Math.round(H * k); if (own && (own.w !== w || own.h !== h)) { gl.deleteTexture(own.tex); own = null; } if (!own) { own = { tex: gl.createTexture(), w, h }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, own.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h); setTex(gl.LINEAR); } return own; }
   function restore() { for (let i = 4; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.useProgram(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); }
   let wounded = 0; // 負片連續出錯三次就不再跳（照樣可以出招）
   function guard(fn) { try { fn(); } catch (error) { console.error('[odin-strike]', error); wounded++; cancel(); restore(); } } // 特效自己出事：收掉、介面還原，遊戲照跑
@@ -649,12 +649,12 @@ export function installStrike(env) {
     if (!S) return; if (S.mode === 'draw') { if (!S.fade && now() - S.moved > STRIKE.holdMs) letGo(); if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; if (!grace) call(env.onEnd); tell(); } return; }
     const ms = now() - S.t0; if (ms >= totalOf(S.T)) { finish(); return; } if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; call(env.heroHide, true); }
   }
-  // 畫面 → 貼圖（同大小直接複製，不同大小用縮放）。電腦（DPR 不到 2）的畫布有 4 倍取樣，不准縮著 blit（貼圖留全黑，同 odin-glass-water-gl.mjs grab）：先原尺寸複製到 flat（會併成一般畫面），再從它縮
+  // 畫面 → 貼圖（同大小直接複製，不同大小用縮放）。電腦（DPR 不到 2）的畫布有 4 倍取樣，不准縮著 blit（貼圖留全黑，同 odin-glass-water-gl.mjs grab）：先原尺寸複製到 flat（會併成一般畫面），再從它縮。放畫面的貼圖一律 RGB：遊戲的畫布沒有 alpha，不准拷進 RGBA（odin-hunt-panes.mjs texture）
   let flat = null; const dropFlat = () => { if (flat) { gl.deleteTexture(flat.tex); gl.deleteFramebuffer(flat.fb); flat = null; } };
   function grab(tex, w, h) {
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (w === W && h === H) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, W, H); return; }
     if (gl.getContextAttributes?.()?.antialias) {
-      if (flat?.W !== W || flat.H !== H) { dropFlat(); flat = { tex: gl.createTexture(), fb: gl.createFramebuffer(), W, H }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flat.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, flat.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flat.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+      if (flat?.W !== W || flat.H !== H) { dropFlat(); flat = { tex: gl.createTexture(), fb: gl.createFramebuffer(), W, H }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flat.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, flat.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flat.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flat.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, W, H); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, flat.fb);
     }
     const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.blitFramebuffer(0, 0, W, H, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
@@ -670,7 +670,7 @@ export function installStrike(env) {
       if (S.mode === 'draw') { drawing(c, lend()); restore(); return; }
       if (S.hidden) { // 放手後的第一幀：定格
         S.hidden = false; S.tried = true; call(env.heroHide, false); S.unfreeze = call(env.freeze, frozen) ?? null;
-        if (S.unfreeze) { ice = S; cutHero(W); let tex = seen, [w, h] = size2; if (!tex) { const k = Math.min(1, Math.sqrt(OWN_PX / (W * H))); w = Math.round(W * k); h = Math.round(H * k); tex = S.own = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); S.ownBytes = w * h * 4; }
+        if (S.unfreeze) { ice = S; cutHero(W); let tex = seen, [w, h] = size2; if (!tex) { const k = Math.min(1, Math.sqrt(OWN_PX / (W * H))); w = Math.round(W * k); h = Math.round(H * k); tex = S.own = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h); setTex(gl.LINEAR); S.ownBytes = w * h * 4; }
           grab(tex, w, h); composeHud(tex, w, h); edges(tex); S.scene = tex; S.sw = w; S.sh = h; S.w = W; S.h = H; S.last = 0; slow.length = 0; say('still'); call(env.duck, 1); } else { S.reduced = true; S.T = calmed(S.T); }
       }
       if (!S.scene || ms >= cutAt(S.T)) chores(true);
