@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import { commandWriteGrant, enqueueCommand, registeredQueue, createSessionCapabilityCache } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = dashboardSourceWithReadRoutes();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function between(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);

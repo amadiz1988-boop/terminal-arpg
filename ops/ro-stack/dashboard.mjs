@@ -8,7 +8,7 @@ import { activeRequestIntent, noteWorldRead, noteWrite, currentDatabaseWriteKey 
 import { createDatabaseWriteAdmission } from './database-write-admission.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, percentile, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric, requestMetricsSummary, summarizeRate} from './dashboard-query-monitor.mjs';
+import {clientAddress, createQueryCounter, createSsePreauthAdmission, databaseQueueFull, DB_QUEUE_FULL_REPLY, directLoopbackRequest, metricDomain, newRateBuckets, queryCounterResponse, queueFullResponse, recordRate, recordRequestMetric} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability, mirrorLiveRow} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 // P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
@@ -63,7 +63,7 @@ import { merchantBuyInputs, merchantSellInputs, merchantSnapshot, parseMerchantR
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, parseRefineTenReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
@@ -77,7 +77,6 @@ import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
-import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {createChatroomSubmit} from './dashboard/chat-room-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
@@ -88,6 +87,7 @@ import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent,
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createStateRoutes } from './state-route.mjs';
+import { createDashboardReadRoutes } from './dashboard-read-routes.mjs';
 import { createPlayerStatsRead } from './player-stats-read.mjs';
 import { createPlayerPreferences } from './player-preferences.mjs';
 import { createAdminRoster } from './admin-roster.mjs';
@@ -163,7 +163,6 @@ import {
   configureSocialChat,
   enforceSocialRateLimit,
   submitPublicChat,
-  readPublicChatFeed,
   queueJobChangeAction,
 } from './social-chat.mjs';
 import {
@@ -302,13 +301,11 @@ import {
 import { StateSseBroker, StateSseRollout, safetyMissLine } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
-  CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
   deploymentIdentity,
 } from './web-experience/production-telemetry.mjs';
 import { createExperienceHealth } from './web-experience/experience-health.mjs';
 import {
-  buildObservatoryReport,
   createPlayerWebObservatory,
 } from './web-experience/player-web-observatory.mjs';
 import {
@@ -322,7 +319,6 @@ import {
 import {
   getRoAssetIndexVersion,
   reloadRoAssetIndexes,
-  getRoAssetPublicSnapshot,
   getItemNames,
   getItemDescriptions,
   getItemIconFiles,
@@ -3910,7 +3906,6 @@ async function readCharacterMeta(charId) {
 const CHARACTER_ORIGINS = new Set(['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN']);
 const CHARACTER_ROLES = new Set(['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN']);
 
-
 const { setCharacterMeta, listAdminCharacters } = createAdminRoster({
   CHARACTER_ORIGINS, CHARACTER_ROLES, HttpError, persistentLifeEventSchemaUnavailable, persistentLifeFactsFromHex,
   readCharacterMeta, sql, stateSseBroker,
@@ -5563,6 +5558,14 @@ async function readStateSseFingerprints(charIds) {
   return fingerprints;
 }
 
+const dashboardReadRoutes = createDashboardReadRoutes({
+  characterProjectionCache, combatSseBroker, databaseMetrics, databasePool, databaseWriteAdmission, decodeHexText,
+  domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
+  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
+  productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
+  voiceMessages, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
+});
+
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
@@ -5741,19 +5744,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/health')
       return json(response, 200, { ok: (await publicWorldHealth()).online });
     if (url.pathname === '/api/ro-assets' && request.method === 'GET') {
-      const assets = getRoAssetPublicSnapshot();
-      if (request.headers['if-none-match'] === `"${assets.version}"`) {
-        response.writeHead(304, {
-          etag: `"${assets.version}"`,
-          'cache-control': 'private, max-age=60, must-revalidate',
-          ...securityHeaders,
-        });
-        return response.end();
-      }
-      return json(response, 200, assets, {
-        etag: `"${assets.version}"`,
-        'cache-control': 'private, max-age=60, must-revalidate',
-      });
+      return await dashboardReadRoutes.serveRoAssets(request, response);
     }
     // G8L-211 U6: item names by ID on demand (Legacy DBManager.js:2895-2900 looks one ID up; the table is not shipped whole).
     if (url.pathname === '/api/ro-item-names' && request.method === 'GET') {
@@ -5795,126 +5786,32 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
-      if (!loopbackRequest(request))
-        return json(response, 404, { error: 'not_found' });
-      return json(response, 200, {
-        services: await serviceHealth(),
-        commandWakeEnabled: notifyPersistentAgentCommand.enabled,
-        serviceSnapshots: serviceSnapshots.summary(), // PK-N5 2b: windows that still read the export tables, by kind and reason
-        runtime: {
-          pid: process.pid,
-          uptimeSeconds: process.uptime(),
-          memory: process.memoryUsage(),
-          cpuUsage: process.cpuUsage(),
-          eventLoopLag: eventLoopLagSummary({ reset: true }),
-          gc: {
-            count: gcMetrics.count,
-            durationMs: gcMetrics.durationMs,
-          },
-          requests: requestMetricsSummary(),
-          database: {
-            total: databaseMetrics.total,
-            errors: databaseMetrics.errors,
-            writeAdmission: databaseWriteAdmission.stats(),
-            moveDirect: moveDirect.stats(),
-            ...summarizeRate(databaseMetrics.rates),
-            p50Ms: percentile(databaseMetrics.latencies, 0.5),
-            p95Ms: percentile(databaseMetrics.latencies, 0.95),
-            p99Ms: percentile(databaseMetrics.latencies, 0.99),
-            pool: databasePool.config,
-            webActivityWrites: webActivityWriter.stats(),
-          },
-          metricsStartedAt: productionMetricsStartedAt,
-        },
-        monitoring: {
-          workerRecovery: {
-            intervalMs: 30_000,
-            signal: 'state.json + pid',
-          },
-          logProjection: {
-            bytesRead: 0,
-            fullScans: 0,
-            incrementalReads: 0,
-            cachedWorkers: 0,
-            lineLimit: logProjectionLineLimit,
-          },
-          webPresence: webPresenceSummary(),
-          projectionCache: characterProjectionCache.summary(),
-          combatSse: combatSseBroker.summary(),
-          observationPolicy: publicObservationPolicy(),
-
-          webExperienceTelemetry: {
-            ...webExperienceTelemetry.status(),
-            actions: WEB_EXPERIENCE_CANARY_ACTIONS,
-          },
-          webExperienceRum: webExperienceHealth.status(),
-        },
-      });
+      return await dashboardReadRoutes.serveInternalHealth(request, response);
     }
 
     if (url.pathname === '/api/admin/web-experience/summary') {
-      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '1h';
-      return json(response, 200, {
-        ...(await webExperienceTelemetry.snapshot({ window })),
-        telemetryStatus: webExperienceTelemetry.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceSummary(url, response);
     }
     if (url.pathname === '/api/admin/web-experience/observatory') {
-      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
-        return json(response, 404, { error: 'not_found' });
-      const snapshot = playerWebObservatory.snapshot({ windowMs: 15 * 60_000 });
-      const activeSessions = webPresenceSummary().viewers;
-      const production = process.env.WEB_DEPLOYMENT_GIT_SHA ?? process.env.GIT_SHA ?? 'CURRENT';
-      return json(response, 200, {
-        ...snapshot,
-        activeSessions,
-        production,
-        report: buildObservatoryReport(snapshot, {
-          production,
-          activeSessions,
-        }),
-      }, { 'cache-control': 'private, no-store' });
+      return await dashboardReadRoutes.serveWebExperienceObservatory(request, response);
     }
     const webExperienceActionMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceActionMatch) {
-      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '1h';
-      return json(response, 200, {
-        ...(await webExperienceTelemetry.actionDetail(
-          webExperienceActionMatch[1],
-          { window },
-        )),
-        telemetryStatus: webExperienceTelemetry.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceAction(url, webExperienceActionMatch, response);
     }
     // WEB_REAL_USER_EXPERIENCE_V1: player-perceived latency health read model.
     // Same admin boundary as the observatory endpoints above (outer Cloudflare
     // Access owns authorization).
     if (url.pathname === '/api/admin/web-experience/health') {
-      const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '5m';
-      return json(response, 200, {
-        ...webExperienceHealth.snapshot({ window }),
-        status: webExperienceHealth.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceHealth(url, response);
     }
     const webExperienceHealthMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/health\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceHealthMatch) {
-      const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
-        ? url.searchParams.get('window')
-        : '5m';
-      return json(response, 200, {
-        ...webExperienceHealth.actionDetail(webExperienceHealthMatch[1], { window }),
-        status: webExperienceHealth.status(),
-      });
+      return await dashboardReadRoutes.serveWebExperienceHealthDetail(url, webExperienceHealthMatch, response);
     }
     // --- Server Ops (C3): ADMIN-only, authorization enforced before mutation ---
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
@@ -6506,34 +6403,7 @@ async function handleDashboardRequest(request, response) {
       return await stateRoutes.serveEvents(url, account, response);
     }
     if (url.pathname === '/api/social' && request.method === 'GET') {
-      // G8L-71: text chat comes only from Native-confirmed public chat
-      // receipts addressed to this viewer. The legacy social.jsonl file is no
-      // longer a text-chat source. Both directions must be ready for chat.
-      if (!account.characterId)
-        return json(response, 409, { error: '請先建立角色' });
-      const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe; G8L-211 chat p2: emotes are never chat lines
-        readPublicChatCapability(account),
-      ]);
-      const socialRevision = domainRevisionTracker.observe(account.characterId, {
-        social: feed.cursor,
-      }).social;
-      return json(response, 200, {
-        cursor: feed.cursor,
-        reset: feed.reset,
-        events: feed.events,
-        socialRevision,
-        capabilities: {
-          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
-          systemText: feed.systemText,
-          partyText: capability.party,
-          privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
-          emotion: emotionCapability(capability), // G8L-239
-          voice: voiceMessages.outbound(capability),
-          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account),
-        },
-      });
+      return await dashboardReadRoutes.serveSocialFeed(url, account, response, json);
     }
     if (url.pathname === '/api/social' && request.method === 'POST') {
       if (!account.characterId)
