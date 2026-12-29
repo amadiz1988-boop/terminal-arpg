@@ -59,7 +59,7 @@ export function onWay(way, t, out = {}) {
 // toward(q) → 他接下來要去的地方 [x, y] 或 null：走出鏡頭時往那邊走；turn()：鏡頭朝哪（0～7）；polite：冷卻與纏人（odin-manners.mjs）；bar.shoo(開關)：只留一顆叉叉
 // at(x, y, 畫布框) → 點到哪一位 { q, x, y }；mind(q) → 照行程他現在在忙什麼 { why: free 閒著／door 進屋／gate 出城／shop 辦事／friend 找人／meet 赴約／chat 正在聊, who, name }；pause(q)：停一下、看玩家，再照原路趕上行程；foot(q, 框) → 他腳下在畫面哪裡；words(編號) → 被搭話時的台詞（Promise）；nameOf(編號)
 // hero() → [x, y]；emo(q, 編號)、say(q, 話)、show(q)；speak(編號, 話)：這句有錄音就出聲，null＝停
-export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, toward = () => null, turn = () => 0, polite = EASY, at = () => null, mind = () => ({ why: 'free' }), pause = () => {}, foot = () => null, words = async () => null, knows = () => false, hushed = () => null, arrived = () => {}, doing = () => null, nameOf = () => null, hero, emo, say: bubble, speak = () => {}, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
+export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, toward = () => null, turn = () => 0, polite = EASY, at = () => null, here = hit => hit, mind = () => ({ why: 'free' }), pause = () => {}, foot = () => null, words = async () => null, knows = () => false, hushed = () => null, arrived = () => {}, doing = () => null, nameOf = () => null, hero, emo, say: bubble, speak = () => {}, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
   const say = (q, text, x = visit?.x, y = visit?.y) => { bubble(q, text); const me = hero(); if (me && cells(x, y, me) <= rules.leash) speak(idOf(q), text); }; // 太遠只出字
   const scene = q => { const v = doing(q); return v ? { live: v } : null; }; // 他現在在做什麼（看風景、搭船）：代號，開口時交給伺服器（npc-chat.mjs liveOf）
   const between = ([a, b]) => a + roll() * (b - a), pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
@@ -157,8 +157,8 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   }
   // ---- 玩家主動搭話（使用者 12/26）：點一下居民。他在忙什麼照他真正的行程：沒空就停一下、說一句、接著走；閒著就停下來聊
   const fresh = (list, key) => { if (!list?.length) return null; const n = list.length, was = used.get(key), k = was === undefined ? Math.floor(roll() * n) % n : (was + 1 + Math.floor(roll() * (n - 1 || 1)) % (n - 1 || 1)) % n; used.set(key, k); return list[k]; }; // 不連著說同一句
-  function tap(x, y, box) { // 回 true＝點到人，這一下不走路
-    if (visit?.held !== undefined && visit.name === 'wait') return false; const hit = allowed() ? at(x, y, box) : null; if (!hit) return false;
+  function tap(x, y, box, aimed) { // 回 true＝點到人，這一下不走路。aimed：按下那一刻點到的（aim），null＝那時沒點到人；沒給就現在看
+    if (visit?.held !== undefined && visit.name === 'wait') return false; const hit = !allowed() ? null : aimed === undefined ? at(x, y, box) : aimed && here(aimed); if (!hit) return false;
     const { q } = hit, id = idOf(q), t = now(); endTip(true);
     if (visit?.q === q && (visit.name === 'hail' || visit.name === 'come' || visit.name === 'wait' || visit.name === 'think')) return true;
     const mine = visit?.q === q ? visit : going.find(v => v.q === q); // 剛聊完、正在走回去的人：又叫住他
@@ -235,7 +235,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     return out;
   }
   return {
-    frame, pose, answer, tap, knows,
+    frame, pose, answer, tap, knows, quiet: q => Boolean(q.stand && hushed(idOf(q))), aim: (x, y, box) => (allowed() ? at(x, y, box) : null),
     end() { if (!facing()) return; if (visit.name === 'wait') part('end'); else { bar.close(); home(); } }, // 玩家開了服務：好好結束，不算不理他
     on: (x, y, box) => visit !== null && at(x, y, box)?.q === visit.q, // 點的就是眼前這一位：不算點旁邊
     spoke: () => (facing() ? now() : spoke), // 上次找玩家是什麼時候（正在找＝現在）：路過的天翼角色照這個讓開（odin-hero-field.mjs）

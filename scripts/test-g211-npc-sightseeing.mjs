@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createSights } from '../ops/ro-stack/dashboard/odin-deck-life.mjs';
 import { GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import * as real from '../ops/ro-stack/dashboard/odin-sight-on.mjs';
 import { lurch } from '../ops/ro-stack/dashboard/odin-sight-plan.mjs';
 import { createTownLife } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
@@ -113,4 +114,14 @@ test('岸上的自言自語：只有有話說的本地人出聲（照「城:編�
   let berths = 0, spoke = 0; for (const f of flights('ship', 12).filter(v => v.from === 'alberta')) { const cues = new Map(), here = new Set(); play(town, f.openAt - 70000, f.departAt, 1000, (p, o, t, st) => { const c = town.data.cast[p]; if (st?.stage === '船到了') here.add(p); if (o?.cue?.stage) cues.set(`${p}:${o.cue.t}`, s.murmur(c.local ? key(c) : c.id, st.f, o.cue)?.text); });
     if (here.size) { berths++; if (cues.size) spoke++; } assert.ok([...cues.values()].every(Boolean), '抽到的人都真的有話'); }
   assert.ok(berths >= 4 && spoke >= berths - 1, `${spoke}/${berths} 班有人出聲`);
+});
+test('★接上真的船班：總開關關著什麼都不載；開著時甲板上有人、岸上的人跟著船轉身；還沒畫出來的海船沒有人等', async () => {
+  let asked = 0; assert.equal(await real.mountShipSights({ on: () => true, open: false, mount: () => { asked++; } }), null); assert.equal(asked, 0);
+  let on = true, got = null; const s = await real.mountShipSights({ on: () => on, open: true, attach: v => { got = v; }, away: travel.away, charId: () => 1, store: null, get: async url => (url.endsWith('sight.json') ? data : book) }); assert.equal(got, s);
+  const deck = Object.keys(real.decks)[0], cells = readCells(deck), town = s.town(deck, null, cells); assert.deepEqual([s.has(deck), s.has('einbroch'), s.has('yuno'), s.has('alberta')], [true, true, true, false]);
+  const first = Number(real.ships.flightAt('air', Date.UTC(2026, 11, 31), GAME_EPOCH).id.split('-')[1]), L = Array.from({ length: 24 }, (_, k) => real.ships.flight('air', first + k, GAME_EPOCH)); let seen = 0, moved = 0;
+  for (const f of L) { const who = new Map(); play(town, f.openAt, f.arriveAt, 5000, (p, o, t, st) => { if (!o || st?.f.id !== f.id) return; assert.ok(cells(Math.round(o.x), Math.round(o.y)), '站在甲板上'); (who.get(p) ?? who.set(p, new Set()).get(p)).add(st.act); }); if (who.size) seen++; if ([...who.values()].every(v => v.size >= 3)) moved++; }
+  assert.ok(seen >= 16, `${seen}/24 班有人搭`); assert.equal(moved, 24, '每個人都換過三種行動');
+  const f = L.find(v => v.from === 'einbroch'), at = real.face('einbroch', f.departAt - 60000), b = real.ships.BERTH.air.einbroch; assert.ok(Math.hypot(at[0] - b.x, at[1] - b.y) < 3); assert.equal(real.face('yuno', f.departAt - 60000), null); assert.ok(real.quiet(f).length > 0 && real.quiet(f).every(([a, z]) => z > a));
+  assert.ok(L.some(v => s.crew(v).length)); on = false; assert.equal(s.has(deck), false);
 });

@@ -1,5 +1,5 @@
 // G8L-211 全服氣象事件在頁面這一端的總管：播報條、小地圖標示、彩虹橋小頭像、「飛到現場看」與「回去繼續狩獵」、舞台畫面。
-// 只有伺服器總開關開著、網址又有 ?weatherart=1，app.js 才會載這一支；沒載＝頁面一個請求都不多。
+// 伺服器總開關開著，app.js 才會載這一支（網址 ?weatherart=0 可以自己關）；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
 import { serverNow } from './odin-gfx-sky.mjs';
 import { eventsAt, noticesNow } from './odin-weather-events.mjs';
@@ -9,7 +9,7 @@ import { FLIGHTS_ON, withFlights } from './odin-weather-flights.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.136e55256d8918a6.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.f815c8b80113cb37.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
@@ -23,8 +23,10 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 // 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, doc = document, store = globalThis.localStorage, now = clock }) {
-  let on = false, art = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
+  let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
   const news = newsDesk({ now, ...(FLIGHTS_ON && { source: withFlights({ place: page.state, store }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
+
+  let voyage = null; if (FLIGHTS_ON) import('./odin-ship-desk.mjs').then(m => { voyage = m.createShipDesk({ page, news, ship: () => ship, doc, now, store }); voyage.set(on); }).catch(error => console.warn('Ship desk unavailable', error)); // 飛空艇：航班條、登艇、機長與空服員
 
   // ── 飛過去、回去 ──
   let kept; // 記在這支手機上；每次狀態推過來都會看，所以只讀一次
@@ -95,12 +97,12 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
 
   // ── 奧丁之眼的舞台：眼睛要開了才載 ──
   function stage() {
-    if (!on) return; if (art) { art.start(); return; }
-    artLoad ??= Promise.all([page.stage(), import('./odin-weather-stage.mjs')]).then(([s, m]) => { art = s?.weather?.(m.installWeatherArt) ?? null; if (!art) { artLoad = null; return; } if (!on) art.stop(); else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
+    if (!on) return; if (art) { art.start(); ship?.start(); return; }
+    artLoad ??= Promise.all([page.stage(), import('./odin-weather-stage.mjs'), FLIGHTS_ON ? import('./odin-ship-stage.mjs') : null]).then(([s, m, sail]) => { art = s?.weather?.(P => { if (!sail) return m.installWeatherArt(P); ship = sail.installShip(P); return m.installWeatherArt({ ...P, tuneEnvironment: ship.tune }); }) ?? null; if (!art) { artLoad = null; return; } if (!on) { art.stop(); ship?.stop(); } else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
   }
   const api = {
-    set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
-    stage, marks, bridge, state() { paintBack(); if (FLIGHTS_ON && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
+    set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); voyage?.set(true); paintBack(); } else { news.set(null); voyage?.set(false); art?.stop(); ship?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    stage, marks, bridge, tap: (x, y) => voyage?.tap(x, y) ?? false, state() { paintBack(); voyage?.look(); if (FLIGHTS_ON && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
   };
   return api;
 }

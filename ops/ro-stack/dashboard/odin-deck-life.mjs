@@ -16,7 +16,7 @@ const FACE = Object.freeze({ 開心: 18, 平靜: null, 驚訝: 0, 害羞: 4, 難
 // data：public/ro/data/town-life/sight.json；book：台詞與個性（私有素材，沒有就只有動作）；ships：船班（odin-ship-*.mjs）；away(編號, 時刻)：正在外出（odin-town-travel.mjs）；walkable(x, y)：現在這張圖的走路格
 // decks：{ 地圖: 哪一種船 }；spots(walkable, 種類) → { cells, rails, from }；face(地圖, 時刻)：船現在在哪 [x, y]（岸上的人跟著轉身）；quiet(班次)：廣播、導覽在說話的時段 [[從, 到], …]
 // room()、count(編號)：今天還能不能主動找玩家、記一次（和路過的人同一份，odin-hero-field.mjs）；speak(編號, 話)：有錄音就出聲
-export function createSights({ data, book = null, ships, away, decks = {}, spots, face = null, quiet = () => [], room = () => true, count = () => {}, speak = null, store = null, charId = () => 0 }) {
+export function createSights({ data, book = null, ships, away, decks = {}, spots, face = null, quiet = () => [], room = () => true, count = () => {}, speak = null, store = null, charId = () => 0, runs = () => ['air', 'ship'] }) { // runs()：現在有哪幾種船看得到；沒有的那種就沒有人搭、沒有人等
   const riders = new Map(data.riders.map(r => [r.id, r])), crews = new Map(), scripts = new Map(), areas = new Map(), number = f => Number(f.id.split('-')[1]);
   const mood = id => book?.moods?.[id] ?? MOOD_NAMES[hash32('mood', id) % MOOD_NAMES.length];
   const keep = (map, key, make, most = 6) => { if (map.has(key)) return map.get(key); const v = make(); map.set(key, v); if (map.size > most) map.delete(map.keys().next().value); return v; };
@@ -25,7 +25,7 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   // 外出的人不多，所以海船先挑：從有人看船的港口開走的那一班帶一位，飛空艇再從剩下的人裡抽；飛空艇單數班次讓開前後兩班的人
   const spare = f => data.riders.map(r => r.id).filter(id => [f.openAt - EARLY, f.departAt, f.arriveAt + LATE].every(t => away(id, t)));
   const crew = f => keep(crews, f.id, () => {
-    const n = number(f), sea = f.kind === 'ship', even = n % 2 === 0, side = [n - 1, n + 1].map(k => ships.flight(f.kind, k, ships.epoch)); if (sea && !data.maps[f.from]) return [];
+    const n = number(f), sea = f.kind === 'ship', even = n % 2 === 0, side = [n - 1, n + 1].map(k => ships.flight(f.kind, k, ships.epoch)); if ((sea && !data.maps[f.from]) || !runs().includes(f.kind)) return [];
     const m = sea ? 0 : number(ships.flightAt('ship', f.openAt, ships.epoch)), other = sea ? [] : [m - 1, m, m + 1, m + 2].map(k => ships.flight('ship', k, ships.epoch)).filter(g => g.openAt - EARLY < f.arriveAt + LATE && f.openAt - EARLY < g.arriveAt + LATE), taken = new Set([...sea || even ? [] : side, ...other].flatMap(crew));
     const free = spare(f).filter(id => !taken.has(id)); return draw(f.id, free, sea ? 1 : even ? Math.max(2, Math.min(SIGHT.riders[0], Math.ceil(free.length / 2))) : SIGHT.riders[0] + hash32('many', f.id) % (SIGHT.riders[1] - SIGHT.riders[0] + 1), id => (book?.kinds?.[id] ? (book.kinds[id] === f.kind ? 0 : 2) : 1));
   }, 60);
@@ -145,7 +145,7 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   }
   const fits = (cond, f, nth, all, dusk) => { if (!cond) return true; const [, k, op, v] = cond.match(/^(.+?)(>=|=)(.+)$/) ?? []; if (k === '次') return op === '=' ? nth === Number(v) : nth >= Number(v); if (k === '下一站') return v === '其他' ? !all.some(w => w.if === `下一站=${NAME[f.to]}`) : v === NAME[f.to]; return k === '時段' && (v === '黃昏') === dusk; };
   return {
-    has: map => Object.hasOwn(decks, map) || Object.hasOwn(data.maps, map), deck: map => Object.hasOwn(decks, map),
+    has: map => runs().includes(decks[map] ?? data.maps[map]?.kind), deck: map => Object.hasOwn(decks, map),
     town: (map, base, walkable) => town(map, base ?? createTown({ map, T: 7200000, nodes: [], seats: [], cast: [], still: [], eggs: [], script: '' }), walkable),
     murmur: (who, f, cue) => { const v = line2(who, f, cue.stage, 'me', times(who, f)); return v && { text: v.t, emo: FACE[v.f] ?? null, id: v.n }; },
     greets: (who, s) => room() && Boolean(line2(who, s.f, s.stage, 'ask', times(who, s.f), s.dusk)),
@@ -162,7 +162,7 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
 }
 
 // 頁面接上（船班、甲板上線後才呼叫）：資料一份、台詞一份（私有素材，抓不到就只有動作不說話）。field：路過的人那一支（每天次數共用）；attach：舞台收下（odin-rbl-stage.mjs sights）
-export async function mountSights({ attach, ships, away, decks, spots, face, quiet, field = () => null, speak, charId, store = globalThis.localStorage, get = url => fetch(url, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))) }) {
+export async function mountSights({ attach, ships, away, decks, spots, face, quiet, runs, field = () => null, speak, charId, store = globalThis.localStorage, get = url => fetch(url, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))) }) {
   const [data, book] = await Promise.all([get('/ro/data/town-life/sight.json'), get('/ro/client/npc-sight/lines.json').catch(error => { console.warn('Sight lines unavailable', error); return null; })]);
-  const sights = createSights({ data, book, ships, away, decks, spots, face, quiet, speak, charId, store, room: () => field()?.room() ?? false, count: id => field()?.count(String(id)) }); attach(sights); return sights;
+  const sights = createSights({ data, book, ships, away, decks, spots, face, quiet, runs, speak, charId, store, room: () => field()?.room() ?? false, count: id => field()?.count(String(id)) }); attach(sights); return sights;
 }
