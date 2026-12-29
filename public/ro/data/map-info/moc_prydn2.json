@@ -1,0 +1,575 @@
+{
+  "id": "moc_prydn2",
+  "name": "夢羅克金字塔地下2樓 夢魘",
+  "category": "SCRIPT_GATED",
+  "dungeon": null,
+  "totalMonsters": 234,
+  "normalMonsterCount": 234,
+  "levelRange": {
+    "min": 115,
+    "max": 141
+  },
+  "fullLevelRange": {
+    "min": 56,
+    "max": 141
+  },
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [
+    {
+      "id": 21754,
+      "name": "怨念獸",
+      "level": 141,
+      "count": 64
+    },
+    {
+      "id": 2355,
+      "name": "木乃伊犬-夢魘",
+      "level": 115,
+      "count": 35
+    },
+    {
+      "id": 21964,
+      "name": "殭屍蘭吉爾",
+      "level": 115,
+      "count": 35
+    },
+    {
+      "id": 2356,
+      "name": "邪惡箱-夢魘",
+      "level": 137,
+      "count": 35
+    }
+  ],
+  "resourceMonsters": [],
+  "bossMonsters": [],
+  "monsters": [
+    {
+      "id": 2752,
+      "aegisName": "C4_MIMIC",
+      "name": "憤怒邪惡箱",
+      "count": 2,
+      "respawnMinMs": 180000,
+      "respawnMaxMs": 180000,
+      "level": 56,
+      "hp": 8535,
+      "baseExp": 2385,
+      "jobExp": 6360,
+      "attackMin": 157,
+      "attackMax": 22,
+      "defense": 63,
+      "magicDefense": 15,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/championmobs.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 15,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        },
+        {
+          "itemId": 603,
+          "aegisName": "Old_Blue_Box",
+          "name": "神秘箱子",
+          "ratePerTenThousand": 115,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
+        },
+        {
+          "itemId": 2626,
+          "aegisName": "Rosary_",
+          "name": "幸運珠鏈",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
+        },
+        {
+          "itemId": 4205,
+          "aegisName": "Mimic_Card",
+          "name": "邪惡箱卡片",
+          "ratePerTenThousand": 5,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "每次擊殺怪物時,有機率會掉落神秘箱子。\n系列: 卡片\n裝備: 飾品\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 675
+        }
+      ]
+    },
+    {
+      "id": 2355,
+      "aegisName": "N_VERIT",
+      "name": "木乃伊犬-夢魘",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20150,
+      "baseExp": 2470,
+      "jobExp": 2038,
+      "attackMin": 766,
+      "attackMax": 142,
+      "defense": 82,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/moc_pryd.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 4658,
+          "aegisName": "Grave_Verit_Card",
+          "name": "滅絕木乃伊犬卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "MATK+5%。\n精煉+7時、MATK+3%。\n精煉+9時、MATK+2%。\n系列: 卡片\n裝備: 鞋類\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 187,
+          "ratePerTenThousand": 9000
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 700
+        },
+        {
+          "amount": 175,
+          "ratePerTenThousand": 1100
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 600
+        },
+        {
+          "amount": 5000,
+          "ratePerTenThousand": 2
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 9000,
+          "ratePerTenThousand": 20
+        }
+      ]
+    },
+    {
+      "id": 21964,
+      "aegisName": "TW_2103633_21964",
+      "name": "殭屍蘭吉爾",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 115,
+      "hp": 20150,
+      "baseExp": 2470,
+      "jobExp": 2038,
+      "attackMin": 766,
+      "attackMax": 142,
+      "defense": 82,
+      "magicDefense": 20,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61132,
+          "aegisName": "TW_Card_C132",
+          "name": "殭屍蘭吉爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由殭屍蘭吉爾掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 238,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2358,
+      "aegisName": "N_ARCLOUSE",
+      "name": "捲甲蟲-夢魘",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 134,
+      "hp": 48013,
+      "baseExp": 2506,
+      "jobExp": 3039,
+      "attackMin": 1104,
+      "attackMax": 341,
+      "defense": 101,
+      "magicDefense": 45,
+      "size": "中型",
+      "race": "昆蟲",
+      "element": "地 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/moc_pryd.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 4653,
+          "aegisName": "Grave_Arclouse_Card",
+          "name": "滅絕捲甲蟲卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "對喵族、動物型、不死型攻擊的抗性+20%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 390,
+          "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 35,
+          "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 224,
+          "ratePerTenThousand": 800
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 1500,
+          "ratePerTenThousand": 20
+        },
+        {
+          "amount": 180,
+          "ratePerTenThousand": 2500
+        }
+      ]
+    },
+    {
+      "id": 2356,
+      "aegisName": "N_MIMIC",
+      "name": "邪惡箱-夢魘",
+      "count": 35,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 137,
+      "hp": 63101,
+      "baseExp": 3201,
+      "jobExp": 3568,
+      "attackMin": 1345,
+      "attackMax": 413,
+      "defense": 210,
+      "magicDefense": 40,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/moc_pryd.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 6,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        },
+        {
+          "itemId": 603,
+          "aegisName": "Old_Blue_Box",
+          "name": "神秘箱子",
+          "ratePerTenThousand": 50,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
+        },
+        {
+          "itemId": 2626,
+          "aegisName": "Rosary_",
+          "name": "幸運珠鏈",
+          "ratePerTenThousand": 2,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
+        },
+        {
+          "itemId": 4654,
+          "aegisName": "Grave_Mimic_Card",
+          "name": "滅絕邪惡箱卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "對喵族、動物型、不死型的魔法傷害+5%。\n搭配滅絕捲甲蟲卡片時,\n對喵族、動物型、不死型攻擊的抗性+5%。\n無視喵族、動物型、不死型的MDEF50%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 1,
+          "ratePerTenThousand": 1200
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 270
+        }
+      ]
+    },
+    {
+      "id": 2360,
+      "aegisName": "N_ANCIENT_MUMMY",
+      "name": "狂暴木乃伊-夢魘",
+      "count": 23,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 90157,
+      "baseExp": 4712,
+      "jobExp": 5281,
+      "attackMin": 1841,
+      "attackMax": 347,
+      "defense": 142,
+      "magicDefense": 51,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/moc_pryd.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2624,
+          "aegisName": "Glove_",
+          "name": "防禦手套",
+          "ratePerTenThousand": 2,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "古代的手套\nDEX+1。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 90\n裝載: 初學者以外的全職業"
+        },
+        {
+          "itemId": 4657,
+          "aegisName": "Grave_A_Mummy_Card",
+          "name": "滅絕狂暴木乃伊卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "對無屬性攻擊的抗性+ 15%。\n當精煉值每+1時,對火屬性魔法攻擊造成的傷害+3%。\n搭配滅絕木乃伊卡片時,對無屬性攻擊的抗性+5%。\n系列: 卡片\n裝備: 披肩\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 175,
+          "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 300,
+          "ratePerTenThousand": 1800
+        },
+        {
+          "amount": 10000,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 1,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 150
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 100
+        }
+      ]
+    },
+    {
+      "id": 21753,
+      "aegisName": "TW_2100494_21753",
+      "name": "魂之冤魔",
+      "count": 17,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 90157,
+      "baseExp": 4712,
+      "jobExp": 5281,
+      "attackMin": 1841,
+      "attackMax": 347,
+      "defense": 142,
+      "magicDefense": 51,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61355,
+          "aegisName": "TW_Card_C355",
+          "name": "魂之冤魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由魂之冤魔掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21754,
+      "aegisName": "TW_2100495_21754",
+      "name": "怨念獸",
+      "count": 64,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 141,
+      "hp": 90157,
+      "baseExp": 4712,
+      "jobExp": 5281,
+      "attackMin": 1841,
+      "attackMax": 347,
+      "defense": 142,
+      "magicDefense": 51,
+      "size": "中型",
+      "race": "不死",
+      "element": "不死 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61367,
+          "aegisName": "TW_Card_C367",
+          "name": "怨念獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由怨念獸掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 290,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    }
+  ]
+}
