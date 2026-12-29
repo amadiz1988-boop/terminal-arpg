@@ -258,16 +258,27 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   const said = (chat, out, extra = {}) => ({ text: traditional(out.text), mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
-  function begin(account, npc, { where, beaten, by, cold, live: scene } = {}) {
-    const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
-    const u = usage(), asked = config.tap === true && by === 'player', me = u.people[account.accountId], used = me ? me.chats - me.asks : 0;
-    if ((!asked && used >= config.chatsPerDay) || (!spare(p) && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
-    mine(account.accountId).chats++; if (asked) mine(account.accountId).asks++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
-    const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now(), asked, cold: asked && [1, 2, 3].includes(cold) ? cold : 0 }, out = where === 'field' || where === 'town', at = out ? place(account) : null;
+  function setting(account, p, npc, { where, beaten, by, cold, live: scene } = {}) { // 這場在哪裡、什麼情況：開口時定下
+    const asked = config.tap === true && by === 'player', chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now(), asked, cold: asked && [1, 2, 3].includes(cold) ? cold : 0 }, out = where === 'field' || where === 'town', at = out ? place(account) : null;
     if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = [...fieldFacts(now(), at, beaten === true, where === 'town'), tripFact(p)]; } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
     if (townOf(p)) { chat.field = false; const at = place(account); chat.map = at?.map ?? p.town; chat.facts = [`在「${at?.name ?? p.city ?? TOWNS[p.town] ?? '這座城'}」城裡，${p.sex === '男' ? '你' : '妳'}${p.guest ? '現在待的地方' : '的家鄉'}，現在是${partOf(now())}，${WEATHER(weatherAt(chat.map, now()))}`]; } // RO 本地人：在自己的城裡，不是出門在外
     else if (!out) { const at = place(account); if (at?.map && at.map !== 'g8l_hub') { chat.field = true; chat.map = at.map; chat.facts = fieldFacts(now(), at, false, true); } } // 居民在普隆德拉打招呼：手機沒帶 where，照伺服器查到的地方
     const codes = liveOf(scene); if (codes) try { const L = (live(codes, { npc: p, account, ms: now() }) ?? []).filter(s => typeof s === 'string' && s.length > 0 && s.length <= 80).slice(0, 5); if (L.length) chat.facts = [...(chat.facts ?? nowFacts(now())), ...L]; } catch (error) { warn('NPC live facts failed', error?.message); }
+    return chat;
+  }
+  // 剛開口打招呼、還沒按「要聊聊嗎」：先算好按下去他第一句會說什麼，有錄音就把網址給手機先載。不算聊天次數、不叫模型、不留痕跡；真的按了就是同一句
+  const peeked = new Map(); // 帳號 → 先算好的 { npc, ahead, at }
+  function peek(account, npc, opts) {
+    const p = byId.get(npc); if (!hears(account) || !p || p.mute || !spare(p) || chats.has(account.accountId)) return []; const chat = setting(account, p, npc, opts); if (chat.cold) return [];
+    const line = backup.ahead(p, chat, { msg: '', last: false, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: news(p, chat), account: account.accountId }, !rich() || Boolean(resting(p))), clip = line && lookupVoice(p.id, traditional(line.text)); if (!line) return [];
+    if (peeked.size > 2000) peeked.clear(); peeked.set(account.accountId, { npc, ahead: chat.ahead, at: now() }); return clip ? [clip.audioUrl ?? clip] : [];
+  }
+  function begin(account, npc, opts = {}) {
+    const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
+    const u = usage(), asked = config.tap === true && opts.by === 'player', me = u.people[account.accountId], used = me ? me.chats - me.asks : 0;
+    if ((!asked && used >= config.chatsPerDay) || (!spare(p) && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
+    mine(account.accountId).chats++; if (asked) mine(account.accountId).asks++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
+    const chat = setting(account, p, npc, opts), seen = peeked.get(account.accountId); peeked.delete(account.accountId); if (seen?.npc === npc && now() - seen.at < 120000) chat.ahead = seen.ahead;
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
     chats.set(account.accountId, chat);
     return { chat, reply: async () => { const out = await speak(account, p, chat, '', false); chat.turns.push({ npc: true, text: out.text }); return said(chat, out); } };
@@ -319,7 +330,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }
   const fail = (status, error) => ({ status, body: { error } });
-  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜hush｜stand, npc, text, hear }；錄音用 audio/wav＋x-command-id
+  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜peek｜hush｜stand, npc, text, hear }；錄音用 audio/wav＋x-command-id
   async function handle(account, request, { requestBody, requestBinary }) {
     if (!account?.characterId) return fail(401, 'login_required');
     if (!open()) return fail(503, 'npc_chat_off');
@@ -333,15 +344,20 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const ms = wavMs(wav); if (ms < 250 || ms > config.voiceMs + 100) return fail(422, 'npc_voice_format');
       return accept(account, id, { reply: () => hear(account, chat, wav, ms) });
     }
-    const body = await requestBody(request, 2048);
+    const body = await requestBody(request, 16384);
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
     if (body.op === 'stand') return { status: 200, body: { commandId: body.commandId, people: Object.fromEntries((Object.hasOwn(hushed, body.npc) ? Object.entries(hushed[body.npc]) : []).concat(standing.filter(p => p.town === body.npc).map(p => [p.id, { name: p.name, face: p.face ?? null, hi: p.stand.hi, bye: p.stand.bye, re: p.stand.re, tap: p.stand.tap }]))) } }; // 這座城有誰站著可以聊：只有名字、招呼、人像
-    if (body.op !== 'voice') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
+    if (body.op !== 'voice' && body.op !== 'peek') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
     if (body.op === 'hush') return { status: 200, body: { commandId: body.commandId } };
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
       chats.delete(account.accountId); const p = byId.get(chat?.npc);
       return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null }, chat?.npc, body.hear === true);
     }
+    if (body.op === 'voice' && Array.isArray(body.lines)) { // 整座城的第一句，一批一批問（odin-npc-voice.mjs learn）
+      const urls = body.lines.slice(0, 40).map(([npc, text] = []) => { const p = hears(account) ? byId.get(npc) ?? byId.get(Number(npc)) : null, clip = p && !p.mute && typeof text === 'string' ? lookupVoice(p.id, text) : null; return clip?.audioUrl ?? clip ?? null; });
+      return { status: 200, body: { commandId: body.commandId, urls } };
+    }
+    if (body.op === 'peek') return { status: 200, body: { commandId: body.commandId, urls: peek(account, byId.has(body.npc) ? body.npc : Number(body.npc), body) } };
     if (body.op === 'voice') { // 居民自己跑來說的固定台詞（odin-npc-voice.mjs）：只查有沒有錄音，直接回；不算聊天次數、不佔「一次一句」
       const p = hears(account) ? byId.get(body.npc) ?? byId.get(Number(body.npc)) : null, clip = p && !p.mute && typeof body.text === 'string' ? lookupVoice(p.id, body.text) : null;
       return { status: 200, body: { commandId: body.commandId, ...(clip && { audioUrl: clip.audioUrl ?? clip }) } };
@@ -358,6 +374,6 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return accept(account, body.commandId, say(account, chat, text), chat.npc, body.hear === true);
   }
   await mkdir(dir, { recursive: true }); await reload();
-  return { handle, reload, enabled: open, clip: (account, id, text) => (hears(account) ? lookupVoice(id, text) : undefined), ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
+  return { handle, reload, enabled: open, clip: (account, id, text) => (hears(account) ? lookupVoice(id, text) : undefined), face: id => byId.get(id)?.face, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
     capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }), ...((standing.length || Object.keys(hushed).length) && { stand: [...new Set([...standing.map(p => p.town), ...Object.keys(hushed)])] }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
 }
