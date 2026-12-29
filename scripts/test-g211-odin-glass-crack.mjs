@@ -1,6 +1,6 @@
 // G8L-211 擋風玻璃裂痕（odin-glass-crack.mjs；使用者 12/29：大招很強，擋風玻璃的邊緣也要碎裂、無限貼近真實）。規則（出處＝中控 12/29 第三輪工作單）：
 // 1 沒在裂：和沒裝這一層一模一樣（顯示卡收到的每一個呼叫都相同），不編程式、不下載。
-// 2 只有 start／shock／heal／stop 四個入口；裂開只花兩三步、之後不動；復原的光環從外圍往主角收（使用者 12/29 改），環一進畫面裂線就從末端往撞擊點縮回，只看環的位置、不看秒數；補完自己收掉、東西全還。
+// 2 只有 start／shock／heal／stop 四個入口；裂開只花兩三步、之後一路維持到最後（使用者 12/29：「碎的時間維持到最後，在最後一刻再恢復就好」）；heal() 叫一次，0.47 秒從末端縮回撞擊點、帶星雲光，補完自己收掉、東西全還；stop() 馬上收。
 // 3 玻璃的每一種畫法（舊、over、wet、dry、damp、direct）× 乾、雨：裂的時候每格剛好多一筆、收完回到原樣。
 // 4 換了新的 WebGL 環境：重編、重抓，接著原來的時間演。5 圖抓不到、大小不對、著色器編不過＝不畫，說一次。6 畫面增強關、效能模式＝不下載、不畫。
 // 7 和怪物噴到玻璃、海浪共用同一個掛點，互不影響。每條下面都有變異。畫面長怎樣：離線對照（REPORT）；手機、瀏覽器另外驗。
@@ -15,7 +15,7 @@ import { GAME_DAY, GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs
 import { seaManners, wearWash } from '../ops/ro-stack/dashboard/odin-sea-wash.mjs';
 import * as CRACK from '../ops/ro-stack/dashboard/odin-glass-crack.mjs';
 
-const { CRACKS, CRACK_FS, CRACK_VS, KINDS, SPAN, crackMesh, crackUrl, edgeAt, growth, pick } = CRACK, DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), SOURCE = readFileSync(join(DASH, 'odin-glass-crack.mjs'), 'utf8');
+const { CRACKS, CRACK_FS, CRACK_VS, HEAL, KINDS, crackMesh, crackUrl, growth, pick } = CRACK, DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), SOURCE = readFileSync(join(DASH, 'odin-glass-crack.mjs'), 'utf8');
 const NIGHT = GAME_EPOCH + (4100 + 23 / 24) * GAME_DAY, tick = () => new Promise(r => { setImmediate(r); });
 // 假的顯示卡：記下每一次呼叫；live＝還沒還的東西；good＝著色器編得過、done＝編好了沒
 function paper(size = [390, 844]) {
@@ -56,16 +56,17 @@ const RULES = {
       assert.equal(R.glass.crack.start('tall', 0, 300), true); for (let i = 0; i < 12; i++) { assert.equal(cracks(R.frame()), i && R.told.some(c => c[0] === 'viewport' && c[1] === -2) ? 1 : 0, `${name}：還沒開始裂，只有暖機那一次`); was.frame(); await tick(); }
       assert.equal(R.glass.crack.diagnostics().ready, true, name); assert.equal(R.glass.crack.diagnostics().live, false); R.skip(200); was.skip(200); busy = true;
       const on = () => { was.frame(); const c = R.frame(); assert.equal(cracks(c), 1, `${name}：一格一筆`); return c; }; let c = on(); assert.ok(c.some(x => x[0] === 'bindTexture' && x[2] === 'scene'), `${name}：看得到後面的景`); assert.deepEqual(c.findLast(x => x[0] === 'blendFunc').slice(1), ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA'], `${name}：混色還原`);
-      R.glass.crack.shock(); on(); R.glass.crack.shock(); on(); R.glass.crack.heal(1.5); on(); R.glass.crack.heal(0.6); on(); R.glass.crack.heal(0.45); busy = false; was.frame(); was.frame(); R.frame(); c = R.frame(); assert.equal(cracks(c), 0, `${name}：補完就不畫`); assert.equal(R.glass.crack.diagnostics().set, null);
+      R.glass.crack.shock(); on(); R.glass.crack.shock(); on(); R.skip(9000); was.skip(9000); on(); R.glass.crack.heal(); on(); R.skip(HEAL); was.skip(HEAL); busy = false; was.frame(); was.frame(); R.frame(); c = R.frame(); assert.equal(cracks(c), 0, `${name}：補完就不畫`); assert.equal(R.glass.crack.diagnostics().set, null);
       const sum = X => { let n = 0; for (let i = 0; i < 80; i++) { const d = X.frame(); if (i >= 40) n += draws(d); } return n; }, [now, before] = [sum(R), sum(was)]; assert.ok(Math.abs(now - before) <= 2, `${name}：回到原樣（40 格 ${now} 筆，原本 ${before}）`); assert.equal(R.live.size, was.live.size, `${name}：東西都還了`);
     }
   },
   async heals(mod) { // 2
-    const at = async (size, kind) => { const R = rig({ mod, size }); R.glass.crack.start(kind, 0); await R.ready(); R.glass.crack.shock(); R.glass.crack.shock(); R.skip(500); return R; }, sent = (R, name) => R.told.slice(R.told.findIndex(c => c[1] === 'uCrack')).find(c => c[1] === name)?.slice(2), look = (R, r, ms = 16) => { if (r !== undefined) R.glass.crack.heal(r); return cracks(R.frame(ms)) ? sent(R, 'uGrow')[0] : null; };
     for (const [size, kind] of [[[390, 844], 'tall'], [[844, 390], 'wide']]) {
-      const edge = edgeAt(kind), R = await at(size, kind); assert.deepEqual([look(R), look(R, edge + 0.4), look(R, edge)], [1, 1, 1], `${kind}：環還在畫面外，不動`); assert.deepEqual(sent(R, 'uHeal'), [0]);
-      const half = look(R, edge - SPAN / 2); assert.ok(Math.abs(half - 0.5) < 1e-9, `走一半縮一半：${half}`); assert.deepEqual(sent(R, 'uHeal'), [1]); assert.equal(look(R, undefined, 4000), half, '環停著＝裂痕也停著，不看秒數'); assert.equal(look(R, edge), half, '補好的不會再裂開'); assert.ok(look(R, edge - SPAN * 0.9) < 0.11); assert.equal(look(R, edge - SPAN - 1e-6), null); assert.equal(R.glass.crack.diagnostics().set, null, '環還沒走到主角，裂痕已經補完');
-      const L = await at(size, kind); assert.equal(look(L, 0.4), 1, '環一出現就在畫面裡：從那裡算起，不會整片突然不見'); assert.ok(Math.abs(look(L, 0.4 - SPAN / 2) - 0.5) < 1e-9);
+      const R = rig({ mod, size }), sent = name => R.told.slice(R.told.findIndex(c => c[1] === 'uCrack')).find(c => c[1] === name)?.slice(2), look = ms => (cracks(R.frame(ms)) ? sent('uGrow') : null);
+      R.glass.crack.start(kind, 0); await R.ready(); R.glass.crack.shock(); R.glass.crack.shock(); for (const ms of [500, 4000, 9000]) { assert.deepEqual(look(ms), [1, 1], `${kind}：一路維持`); assert.deepEqual(sent('uHeal'), [0]); }
+      R.glass.crack.heal(); assert.ok(look(16)[0] > 0.99, '不會突然不見'); let was = 1; for (let i = 0; i < 6; i++) { const [a, b] = look(HEAL / 8); assert.equal(a, b); assert.ok(a < was, `${kind}：一路縮回`); was = a; R.glass.crack.heal(); } // 重複叫不會重來
+      assert.deepEqual(sent('uHeal').map(x => x > 0.5), [true], '尖端亮著星雲光'); assert.equal(look(HEAL / 3), null, '0.47 秒補完'); assert.equal(R.glass.crack.diagnostics().set, null);
+      R.glass.crack.heal(); assert.equal(look(16), null, '沒在裂時叫：沒事'); R.glass.crack.start(kind, 0); await R.ready(); R.glass.crack.shock(); assert.deepEqual(look(500), [1, 0], '下一次大招從頭來'); R.glass.crack.heal(); look(HEAL / 2); R.glass.crack.stop(); assert.equal(look(1), null, '補到一半取消：馬上收');
     }
   },
   async restore(mod) { // 4
@@ -74,7 +75,7 @@ const RULES = {
   },
   async absent(mod) { // 5
     const control = rig({ crack: false }); control.frame(); control.frame();
-    for (const get of [() => { throw new Error('404'); }, () => ({ width: 1, height: 1, close() {} })]) { const R = rig({ mod, get }); R.frame(); R.frame(); const said = await quiet(async () => { R.glass.crack.start('tall', 0); await R.ready(); R.glass.crack.shock(); R.glass.crack.heal(0.1); await R.ready(); }); assert.equal(cracks(R.frame()), 0); assert.equal(said.length, 1, '說一次'); assert.equal(R.glass.crack.diagnostics().set, null); for (let i = 0; i < 24; i++) control.frame(); assert.equal(R.live.size, control.live.size, '編好的程式也還掉'); }
+    for (const get of [() => { throw new Error('404'); }, () => ({ width: 1, height: 1, close() {} })]) { const R = rig({ mod, get }); R.frame(); R.frame(); const said = await quiet(async () => { R.glass.crack.start('tall', 0); await R.ready(); R.glass.crack.shock(); R.glass.crack.heal(); await R.ready(); }); assert.equal(cracks(R.frame()), 0); assert.equal(said.length, 1, '說一次'); assert.equal(R.glass.crack.diagnostics().set, null); for (let i = 0; i < 24; i++) control.frame(); assert.equal(R.live.size, control.live.size, '編好的程式也還掉'); }
     const R = rig({ mod }); R.set.good = false; const said = await quiet(async () => { R.glass.crack.start('tall', 0); await R.ready(); }); assert.equal(said.length, 1); assert.equal(cracks(R.frame()), 0);
     const L = rig({ mod }); L.set.done = false; L.glass.crack.start('tall', 0); await L.ready(); assert.equal(cracks(L.frame()), 0, '還在編：不等、不畫'); L.set.done = true; await L.ready(4); assert.equal(cracks(L.frame()), 1, '晚一點好：從現在該有的樣子畫起');
   },
@@ -97,13 +98,13 @@ void test('時間軸：手指壓近停在四成、觸地裂滿、震波到才有
   assert.deepEqual([-1, 0, S + 1, 2 * S + 1, 900].map(t => at({}, t)[0]), [0, 0.18, 0.34, 0.40, 0.40]); assert.deepEqual([1000, 1000 + S + 1, 9000].map(t => at({ touch: 1000 }, t)), [[0.75, 0], [1, 0], [1, 0]]); assert.deepEqual([1599, 1600, 1601 + S, 1601 + 2 * S].map(t => at({ touch: 1000, shock: 1600 }, t)[1]), [0, 0.35, 0.80, 1]);
 });
 void test('套別與種子：照畫面直橫、四直兩橫、橫的才左右鏡像；網址帶內容指紋；方格表和圖對得起來', async () => {
-  assert.deepEqual([0, 1, 2, 3, 4, -1, NaN].map(n => pick('tall', n).name), ['tall-5', 'tall-2', 'tall-3', 'tall-11', 'tall-5', 'tall-2', 'tall-5']); assert.ok([...Array(20).keys()].every(n => !pick('tall', n).flip), '直的鏡像會碰到傷害數字'); assert.deepEqual([0, 1, 2, 3].map(n => { const p = pick('wide', n); return [p.name, p.flip]; }), [['wide-5', false], ['wide-8', false], ['wide-5', true], ['wide-8', true]]);
-  for (const [size, name] of [[[390, 844], 'tall-5'], [[844, 390], 'wide-5']]) { const R = rig({ size }); R.glass.crack.start(undefined, 0); assert.equal(R.glass.crack.diagnostics().set, name); }
+  assert.deepEqual([0, 1, 2, 3, 4, -1, NaN].map(n => pick('tall', n).name), ['tall-2', 'tall-8', 'tall-3', 'tall-7', 'tall-2', 'tall-8', 'tall-2']); assert.ok([...Array(20).keys()].every(n => !pick('tall', n).flip), '直的鏡像會碰到傷害數字'); assert.deepEqual([0, 1, 2, 3].map(n => { const p = pick('wide', n); return [p.name, p.flip]; }), [['wide-5', false], ['wide-9', false], ['wide-5', true], ['wide-9', true]]);
+  for (const [size, name] of [[[390, 844], 'tall-2'], [[844, 390], 'wide-5']]) { const R = rig({ size }); R.glass.crack.start(undefined, 0); assert.equal(R.glass.crack.diagnostics().set, name); }
   for (const [kind, { size: [W, H], sets, first }] of Object.entries(KINDS)) for (const name of sets) for (const flip of [false, true]) {
-    const c = CRACKS[name], { out, count } = crackMesh({ kind, name, flip }); assert.equal(count, c.tiles * 6); assert.equal(out.length, count * 5); assert.match(c.sha256, /^[0-9a-f]{64}$/); assert.equal(crackUrl(name), `/ro/client/sky/crack-${name}.webp?v=${c.sha256.slice(0, 12)}`); assert.ok(c.tiles * 256 / W / H < 0.095, `${name} 蓋住的面積`); let one = 0;
-    for (let i = 0; i < out.length; i += 5) { const [x, y, u, v, wave] = out.subarray(i, i + 5), X = flip ? W - x : x; assert.ok(X >= 0 && X <= W + 16 && y >= 0 && y <= H + 16 && u >= 1 && u <= c.size[0] / 2 - 1 && v >= 1 && v <= c.size[1] - 1); if (wave === 0) { one++; assert.ok(X >= W / 2 && y <= H * first + 16); } } assert.ok(one > count * 0.25 && one < count * 0.8, `${name} 兩波都有`);
-    // 不准蓋到的地方（設計像素）：直式傷害數字與總傷害字、搖桿與按鈕；橫式中間與下面四成。方格 16 一格，邊上的那一格可以碰到線
-    if (!flip || KINDS[kind].mirror) for (const [a, b, x1, y1] of kind === 'tall' ? [[0, 320, 662, 1045], [0, 1300, 720, 1560]] : [[300, 110, 1260, 720], [0, 430, 1560, 720]]) for (let i = 0; i < out.length; i += 30) { const x = Math.min(out[i], out[i + 5]) + 8, y = out[i + 1] + 8; assert.ok(!(x > a + 24 && x < x1 - 24 && y > b + 24 && y < y1 - 24), `${name} ${flip} 有一格在 ${x},${y}`); }
+    const c = CRACKS[name], { out, count } = crackMesh({ kind, name, flip }); assert.equal(count, c.tiles * 6); assert.equal(out.length, count * 5); assert.match(c.sha256, /^[0-9a-f]{64}$/); assert.equal(crackUrl(name), `/ro/client/sky/crack-${name}.webp?v=${c.sha256.slice(0, 12)}`); assert.ok(c.tiles * 256 / W / H < 0.19, `${name} 蓋住的面積`); let one = 0;
+    for (let i = 0; i < out.length; i += 5) { const [x, y, u, v, wave] = out.subarray(i, i + 5), X = flip ? W - x : x; assert.ok(X >= 0 && X <= W + 16 && y >= 0 && y <= H + 16 && u >= 1 && u <= c.size[0] / 2 - 1 && v >= 1 && v <= c.size[1] - 1); if (wave === 0) { one++; assert.ok(X >= W * first[0] && y <= H * first[1] + 16); } } assert.ok(one > count * 0.25 && one < count * 0.8, `${name} 兩波都有`);
+    // 不准蓋到的地方（設計像素）：直式傷害數字與總傷害字、左下搖桿、右下按鈕（下緣中間那一片在兩者之間）；橫式中間與下面四成。方格 16 一格，邊上的那一格可以碰到線
+    if (!flip || KINDS[kind].mirror) for (const [a, b, x1, y1] of kind === 'tall' ? [[0, 320, 662, 1045], [150, 1045, 662, 1150], [0, 1300, 285, 1560], [590, 1300, 720, 1560]] : [[300, 110, 1260, 720], [0, 430, 1560, 720]]) for (let i = 0; i < out.length; i += 30) { const x = Math.min(out[i], out[i + 5]) + 8, y = out[i + 1] + 8; assert.ok(!(x > a + 24 && x < x1 - 24 && y > b + 24 && y < y1 - 24), `${name} ${flip} 有一格在 ${x},${y}`); }
   }
 });
 void test('著色器：沒有漏字、讀圖次數、反著寫的 smoothstep 一個都沒有；接線：舞台裝上、關著的條件三樣都看', () => {
@@ -113,14 +114,16 @@ void test('著色器：沒有漏字、讀圖次數、反著寫的 smoothstep 一
 
 // ---- 變異：改壞一處，對應的那條一定要紅 ----
 const MUTANTS = [
-  ['idle', "if (!run) return; if (run.healed", "if (!run) { if (!G) build(); return; } if (run.healed"],
+  ['idle', "if (!run) return; if (healed(", "if (!run) { if (!G) build(); return; } if (healed("],
   ['plans', "live: () => crack.live() || Boolean(other?.live())", "live: () => Boolean(other?.live())"],
   ['plans', "g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);", "g.disable(g.BLEND);"],
   ['plans', "if (G.tex) gl.deleteTexture(G.tex);", ""],
-  ['heals', "run.healed = Math.max(run.healed, ", "run.healed = Math.max(0, "],
-  ['heals', "run.from ??= Math.min(radius, edgeAt(run.kind));", "run.from ??= edgeAt(run.kind);"],
-  ['heals', "run.from ??= Math.min(radius, edgeAt(run.kind));", "run.from ??= radius;"],
-  ['heals', ".map(g => g * (1 - healed))", ""],
+  ['heals', "if (run) run.heal ??= now();", "if (run) run.heal = now();"],
+  ['heals', "if (run) run.heal ??= now();", "stop();"],
+  ['heals', "run.heal ??= now();", "run.heal ??= run.at;"],
+  ['heals', "if (healed(run, now()) >= 1 ||", "if ("],
+  ['heals', "z > 0 ? Math.min(1, (1 - z) * 6) : 0", "0"],
+  ['heals', ".map(g => g * (1 - healed(r, t)))", ""],
   ['restore', "lost: () => { G = null;", "lost: () => {"],
   ['restore', "run.picture = null; run.asked = false; }", "run.picture = null; }"],
   ['absent', "if (img.width !== w || img.height !== h)", "if (false)"],
