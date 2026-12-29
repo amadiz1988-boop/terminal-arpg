@@ -61,7 +61,7 @@ const FRAGMENT = [
   '  float d = dot(s, vE.xy), tip = vE.z * d, f = 1.0 - max(vE.z - tip, 0.03), f2 = f * f, edge = clamp(vW.x + vW.y * s.x, 0.0, 1.0), F = (vF.y + f2 * f2 * vF.x) * edge, Tm = 1.0 - edge * vW.z; vec3 refl = vAmb * (0.55 + 0.68 * f2);',
   `  if (vK.y > 0.0) { float front = max(vE.y + vK.x * s.y, 0.02), high = max(1.0 - vK.x * d, 0.05); vec4 k = textureLod(uBank, vec2(uF[7].y + uF[5].z * (vE.x + vK.x * s.x) / front, high / (high + ${BANK.bend} * front)), 0.0) * vK.y; refl = refl * (1.0 - k.a) + k.rgb * (${FIRE('f')}); }`, // 算法同下面室外那一段：上下同除以眼睛的高度，照著距離直接內插就是準的
   '  float net = 0.7 + 0.57 * clamp(0.5263 + 1.7544 * (FLOW > 0 ? 0.5 * SWELL * tip : vK.w * d), 0.0, 1.0); if (vC.a > 0.01) { vec2 c = textureLod(uCau, vec3(vQ.xy * uF[8].z + s * 0.35, uF[8].x), vK.z).ra; float n = 1.0 - vC.a * (0.48 - min(mix(c.x, c.y, uF[8].y), 0.66)); Tm *= n; net *= n; }',
-  '  float body = vF.z - F; color = vec4(vC.rgb * (body * (1.0 - Tm) * net) + refl * F + uAir.rgb * (uFx.y - vF.z), uFx.y - body * Tm);', '}', '#else', 'in vec4 vP, vS; in vec3 vV, vA, vR, vN;',
+  '  float body = vF.z - F; color = vec4(vC.rgb * (body * (1.0 - Tm) * net) + refl * F + uAir.rgb * (uFx.y - vF.z), uFx.y - body * Tm);', '}', '#else', 'in vec4 vP, vS; in vec3 vV, vA, vR, vN; uniform vec4 uRim;',
   // 雨圈只一層，圈大小不一（雨滴強的大、弱的小）：原本兩層疊起來，光這兩層就佔 0.17～0.43 G，比原廠整片水還貴
   '#if RAIN', ...DROP,
   'vec2 ringOf(vec2 g, float P) { vec4 d = dropAt(floor(g), P); vec2 v = g - d.xy; float r = length(v) + 1e-4; return v * ((textureLod(uDrop, vec2(min(r * (4.6 - 1.4 * d.w / uRain.y), 1.0) * 0.984 + 0.008, (64.5 + 31.0 * d.z / P) / 96.0), 0.0).r - 0.502) * 2.0 / r * step(d.w, uRain.y) * (0.6 + 0.6 * d.w / uRain.y)); }', '#endif',
@@ -81,8 +81,8 @@ const FRAGMENT = [
   ' vec3 lin = mix(vC.rgb * ((1.0 - Tm) * net * (0.5 + 1.1 * clamp(0.4545 + 0.9091 * (FLOW > 0 ? SWELL * tip : dot(s, vF.zw)), 0.0, 1.0))), refl, F); float al = 1.0 - (1.0 - F) * Tm;',
   '#if RAIN', '  lin += vAmb * (0.6 * max(crest - 0.03, 0.0));',
   '#else', '  { vec2 g = vS.xy + s; float e = exp(-dot(g, g) * vS.w) * vS.z * edge; e /= 1.0 + e; lin += uSunC.rgb * (e * uF[13].z); al = clamp(al + e, 0.0, 1.0); }', '#endif',
-  `  float lap = 1.0 + vW.y * tip; vec2 gx = dFdx(vN.xy), gy = dFdy(vN.xy); if (vN.z > 0.0) { vec3 w = textureGrad(uGust, vN.xy, gx, gy).rgb; lap += vN.z * ${GUST.lap}; }`,
-  '  color = vec4(sqrt(min(lin, al) * al) * vW.x + vR * lap, al * vW.x + uFx.y - vW.x);',
+  `  vec3 over = uAir.rgb * (uFx.y - vW.x); if (uRim.z > 0.0) { float lap = 1.0 + vW.y * tip; vec2 gx = dFdx(vN.xy), gy = dFdy(vN.xy); if (vN.z > 0.0) { vec3 w = textureGrad(uGust, vN.xy, gx, gy).rgb; lap += vN.z * ${GUST.lap}; } over = vR * lap; }`, // 蓋在水上面的那一層。沒有接到圖外（一般俯視）就和以前一樣，一條都不多算
+  '  color = vec4(sqrt(min(lin, al) * al) * vW.x + over, al * vW.x + uFx.y - vW.x);',
   '}', '#endif'];
 export const freshCode = (look, rain) => { const top = [...HEAD, `#define ROOM ${Number(look.room ?? false)}`, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uBank; uniform sampler2DArray uCau;`, `#define RAIN ${rain}`, `#define NET ${Number(look.net > 0 && !rain)}`, `#define FLOW ${Number(look.flow)}`, `#define SWELL ${look.swell.toFixed(1)}`, `#define DROP ${look.room ? '3.0' : '8.0'}`]; return [[...top, ...VERTEX].join(NL), [...top, ...FRAGMENT].join(NL)]; };
 
