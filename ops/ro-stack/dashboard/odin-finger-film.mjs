@@ -28,7 +28,7 @@ export function createFilm({ gl, blast = BLASTS.cathead, canvas = gl.canvas, doc
   // 影片一直放在頁面上、墊在畫布後面，要直接看時才換到前面：有的手機對不在頁面上或藏起來的影片不給畫面
   function put(r) { const { style } = r.video; Object.assign(style, { position: 'fixed', objectFit: 'cover', pointerEvents: 'none', margin: '0', zIndex: '-1', background: 'transparent' }); const b = canvas.getBoundingClientRect(); for (const [k, v] of [['left', b.left], ['top', b.top], ['width', b.width], ['height', b.height]]) style[k] = `${v}px`; canvas.after(r.video); }
   const self = {
-    get ready() { return state === 'ready'; }, get current() { return cur?.c.name ?? null; }, get at() { return cur ? cur.at + cur.c.from / FPS : null; }, // at：現在給出來的那一格是大招第幾秒
+    get ready() { return state === 'ready'; }, get texture() { return tex; }, get current() { return cur?.c.name ?? null; }, get at() { return cur ? cur.at + cur.c.from / FPS : null; }, // at：現在給出來的那一格是大招第幾秒
     load() { if (state !== 'idle') return; state = 'loading'; Promise.all(reels.map(open)).then(() => { if (state === 'loading') state = 'ready'; }, fail); },
     // 每格一次：對時、換片
     sync(q) {
