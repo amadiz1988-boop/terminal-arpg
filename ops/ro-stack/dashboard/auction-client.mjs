@@ -6,6 +6,8 @@ import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
 
+// The board's keys: the page (poc/auction-v1/live-bootstrap.mjs) and its frame before the page is allowed in (auction-shell.mjs).
+export const AUCTION_TABS = [['market', '市場'], ['sell', '寄售'], ['orders', '收購'], ['mail', '郵件']].map(([id, label]) => ({id, label}));
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
 function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();

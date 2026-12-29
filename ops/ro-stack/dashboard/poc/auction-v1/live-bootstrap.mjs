@@ -1,4 +1,4 @@
-import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
+import { AUCTION_TABS, createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import {ReasonText} from '../../reason-text.generated.mjs';
 import {createServiceShell, mountScope, connectPagePush} from '../../service-shell.mjs';
 import {auctionPage} from './app.js';
@@ -6,12 +6,12 @@ import {auctionPage} from './app.js';
 // 世界樹拍賣場：遊戲頁裡的服務面板（auction-shell.mjs 掛上）。關掉就整份收掉，再開重新掛。
 export function mountAuction(root, {query = '', onClose = () => {}, connectServicePush = connectPagePush} = {}) {
   let page = null;
-  const shell = createServiceShell({title: '拍賣場', tabs: [['market', '市場'], ['sell', '寄售'], ['orders', '收購'], ['mail', '郵件']].map(([id, label]) => ({id, label})),
+  const shell = createServiceShell({title: '拍賣場', tabs: AUCTION_TABS,
     onTab: id => page?.showTab(id), onClose});
   shell.root.dataset.service = 'auction'; shell.aside.id = 'zenyText'; shell.body.id = 'panel';
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
   shell.nav.lastChild.append(make('i', {id: 'mailBadge', className: 'svc-dot', hidden: true}));
-  shell.body.before(make('p', {className: 'svc-note preview-note', textContent: '正在讀取伺服器資料…'}));
+  shell.body.before(make('p', {className: 'svc-note preview-note', textContent: '讀取中'}));
   const sheet = make('div', {id: 'sheet', className: 'sheet', hidden: true});
   sheet.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><b id="sheetTitle"></b>' +
     '<button class="svc-round svc-x lg-rim" id="sheetClose" type="button" aria-label="關閉"></button></header><div id="sheetBody" class="sheet-body"></div></div>';
