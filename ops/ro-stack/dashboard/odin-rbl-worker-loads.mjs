@@ -79,7 +79,7 @@ class Floats {
 export function dropFrame({ width, height, surfaces, tiles }) {
   for (let d = 0; d < 4; d++) for (let y = d; y < height - d; y++) for (let x = d; x < width - d; x += y === d || y === height - 1 - d ? 1 : Math.max(1, width - 1 - 2 * d)) {
     const cell = surfaces[x + y * width], c = tiles[cell.tile_up]?.color, bare = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => { const X = x + i, Y = y + j; return X < 0 || Y < 0 || X >= width || Y >= height || (Math.min(X, Y, width - 1 - X, height - 1 - Y) < d && surfaces[X + Y * width].tile_up < 0); });
-    if (c && bare && !c[0] && !c[1] && !c[2]) cell.tile_up = -1;
+    if (c && bare && !c[0] && !c[1] && !c[2]) { cell.tile_up = cell.tile_right = cell.tile_front = -1; if (x) surfaces[x - 1 + y * width].tile_right = -1; if (y) surfaces[x + (y - 1) * width].tile_front = -1; } // 四面連著的側牆也不鋪（從海底豎到水面上一點，一樣是黑的）
   }
 }
 export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
