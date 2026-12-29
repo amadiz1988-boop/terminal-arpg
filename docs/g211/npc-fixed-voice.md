@@ -4,7 +4,7 @@ G8L-291 沿用既有 NPC 聊天推送。固定台詞以 NPC ID、原文與現行
 
 ## 候選素材
 
-在獨立 staging 目錄執行 `node scripts/pack-npc-fixed-voice.mjs <索引資料夾> <npc-voices.json> <staging> [ffmpeg]`。打包器核對現行聲線與 Opus 檔頭，將音檔依內容雜湊命名。素材與生成清單走現有 Web 私有素材發布流程。
+在獨立 staging 目錄執行 `node scripts/pack-npc-fixed-voice.mjs <索引資料夾> <npc-voices.json> <staging> [ffmpeg]`。打包器核對現行聲線與 Opus 檔頭，將音檔依內容雜湊命名。索引裡有 `when`（什麼時候才能說）的句子，條件原樣帶到字幕索引。素材與生成清單走現有 Web 私有素材發布流程。
 
 - `public/ro/audio/npc-fixed/*.ogg` 走既有靜態交付。
 - `.local/ro-stack/npc-chat/fixed-voice.json` 是字幕索引，留在伺服器端。先核對檔案與清單成對，再啟用。
