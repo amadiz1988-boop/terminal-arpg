@@ -7,7 +7,7 @@ import * as debrisModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debr
 import * as serveModule from '../../tools/weather-funnel/serve.mjs';
 
 const {LOOP, funnelAt, funnelShape, funnelSky, stormWeather}: any = funnelModule;
-const {DEBRIS_TIERS, THEMES, createLift, debrisAt, debrisMesh, installDebris}: any = debrisModule;
+const {DEBRIS_TIERS, THEMES, createLift, debrisAt, debrisMesh, gustOn, installDebris}: any = debrisModule;
 const {BROWSER, serve}: any = serveModule;
 
 const event = (o = {}) => ({id: 'storm-7', kind: 'tornado', pos: [100, 80], ground: 3, strength: 1, start: 1000, end: 601000, wind: [0.8, 0.6], ...o});
@@ -76,11 +76,20 @@ describe('位置只由事件＋時間＋編號決定', () => {
   });
 });
 
+describe('站在旁邊的人', () => {
+  it('越近風越大、歪 2～4 度、風往順著轉的方向吹；遠了就沒有', () => {
+    const e = {kind: 'tornado', pos: [100, 100], ground: 0, strength: 1, start: 0, end: 240000, wind: [0, 0]}, t = 90000, [cx, cz] = funnelShape(e, t).at.pos;
+    const near = gustOn(e, t, cx + 4, cz), mid = gustOn(e, t, cx + 10, cz); expect(gustOn(e, t, cx + 20, cz)).toBe(null); expect(gustOn(null, t, 0, 0)).toBe(null);
+    expect(near.k).toBeGreaterThan(mid.k); expect(near.dir[0]).toBeLessThan(0); expect(Math.hypot(...near.dir)).toBeCloseTo(1);
+    const lean = Array.from({length: 240}, (_, i) => gustOn(e, t + i * 33, ...(p => [p[0] + 3, p[1]])(funnelShape(e, t + i * 33).at.pos)).lean); expect(Math.min(...lean)).toBeGreaterThan(1.5); expect(Math.max(...lean)).toBeLessThan(4.1);
+    for (let i = 1; i < lean.length; i++) expect(Math.abs(lean[i] - lean[i - 1])).toBeLessThan(0.35);
+  });
+});
 describe('四級降級與成本', () => {
   const run = (o: object) => { const gl = fakeGl(), fx = installDebris({gl}), order: string[] = []; const n = fx.frame({event: event(), now: 270000, level: 1, view, proj, ...o}, () => { order.push(`${gl.calls.filter(([c]: Call) => c === 'drawArrays').length}`); }); return {n, order, gl, draws: gl.calls.filter(([c]: Call) => c === 'drawArrays'), d: fx.diagnostics()}; };
   it('件數逐級變少；最多多畫 2 次，第 4 級 1 次、只剩大件；漏斗夾在中間畫', () => {
     for (const key of ['mobs', 'mid', 'fly', 'ray']) for (let i = 1; i < 4; i++) expect(DEBRIS_TIERS[i][key]).toBeLessThan(DEBRIS_TIERS[i - 1][key]);
-    expect(DEBRIS_TIERS[3]).toEqual({mobs: 2, big: 3, mid: 0, fly: 0, ray: 0}); for (const t of DEBRIS_TIERS) expect(t.big).toBeGreaterThanOrEqual(3);
+    expect(DEBRIS_TIERS[3]).toEqual({mobs: 2, big: 3, mid: 0, fly: 0, ray: 0, gust: 0}); for (const t of DEBRIS_TIERS) expect(t.big).toBeGreaterThanOrEqual(3);
     let last = Infinity;
     for (const level of [1, 2, 3, 4]) for (const mobs of [sheet, null]) { const r = run({level, mobs}); expect(r.n).toBe(level === 4 ? 1 : 2); expect(r.draws.length).toBe(r.n); expect(r.order).toEqual(['1']); if (mobs) { expect(r.d.vertices).toBeLessThan(last); last = r.d.vertices; } }
     expect(run({performanceMode: true}).draws[1][3]).toBe(run({level: 3}).draws[1][3]);
@@ -117,7 +126,7 @@ describe('龍捲風期間的天空', () => {
     for (const s of [funnelSky(null, 300000), funnelSky(event(), 700000), funnelSky(event({kind: 'devil'}), 300000)]) expect(s).toBeNull();
   });
   it('只加雲、減太陽，雨雪風不動；本來就更陰的不會變亮', () => {
-    const w = {cloud: 0.42, sunDim: 1, rain: 0, wind: 0.25, kind: 'clear'}; expect(stormWeather(w, null)).toBe(w); expect(stormWeather(w, {dark: 1})).toEqual({...w, cloud: 0.95, sunDim: 0.4}); expect(stormWeather({...w, cloud: 0.99, sunDim: 0.2}, {dark: 1})).toMatchObject({cloud: 0.99, sunDim: 0.2});
+    const w = {cloud: 0.42, sunDim: 1, rain: 0, wind: 0.25, kind: 'clear'}; expect(stormWeather(w, null)).toBe(w); expect(stormWeather(w, {dark: 1})).toEqual({...w, cloud: 0.95, sunDim: 0.4, torch: expect.closeTo(0.08)}); expect(stormWeather({...w, cloud: 0.99, sunDim: 0.2}, {dark: 1})).toMatchObject({cloud: 0.99, sunDim: 0.2});
   });
 });
 

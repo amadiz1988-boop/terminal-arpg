@@ -250,6 +250,27 @@ node scripts/generate-dashboard-static-files.mjs --write
 | 走多快 | 每秒 0～27 公尺 | 每秒 0.1～2.2 格（1 格約 13 公尺），平均 1～1.2 |
 | 成形→消散 | 5～10 分鐘 | 170 秒（濃縮 3 倍） |
 
+### 沙漠的柱子是什麼顏色（2026-12-29，只看不下載）
+
+| 影片 | 量到的（畫面高度由上到下，RGB） |
+|---|---|
+| 德州海爾郡 2026-05-22（Live Storms Media）<https://www.youtube.com/watch?v=KE4e46HsHrc> 100 秒 | 柱心從畫面頂到地面都是同一種沙土色：168/142/117 → 157/126/97 → 162/128/96 → 162/127/95；旁邊的天空 201/192/186 |
+| 同上 140 秒 | 199/165/132 → 197/152/114 → 180/137/98 → 175/132/92 |
+| 墨西哥（CTV News）<https://www.youtube.com/shorts/71j9oLY8-_E> 2 秒 | 背光：中段 107/99/96、下段 78/70/67，偏褐不偏藍；接近雲底才變成雲的灰 148/152/158 |
+| 新墨西哥卡爾斯巴德 2025-05-29 靜照（FOX Weather）<https://www.foxweather.com/extreme-weather/landspout-threatens-homes-carlsbad-new-mexico> | 看得到的整段都是沙土色（目視，沒有量） |
+
+所以沙漠（`theme: 'desert'`）的沙色從地面帶到約三分之二高，再慢慢回到雲的灰；草原照舊只有下段帶土色。
+
+### 柱身的雲團（`FUNNELS.tornado.billow`）
+
+使用者 12/29：「稍微參考它的質感，加一點」。只學手法：一團一團翻捲、有受光面和凹縫、邊緣鬆、頂端有雲絲匯入。用現有雜訊圖，像素與頂點多讀幾次，不加貼圖、不加繪製次數；離鏡頭 80～160 格淡掉，第 4 級不做。`event.billow` 可臨時指定。
+
+## 站在旁邊的人（`gustOn(event, now, x, z)`，`odin-gfx-funnel-debris.mjs`）
+
+離中心 16 格內開始有風，回 `{ k 多強, dir 風往哪吹, lean 往風的方向歪幾度（2～4）, dust 身上蒙多少塵 }`；`installDebris().frame({ …, hero: [x, z] })` 會讓沙粒從身上掠過（併在原本那一次繪製裡）。接線那邊要做兩件事：傳 `hero`；畫主角時照 `lean` 繞腳底歪、照 `dust` 往沙色染一點。只影響畫面，不動真正的位置。
+
+烏雲下的火把：`stormWeather()` 多回一個 `torch`（最暗時 0.08），`odin-gfx.mjs torchAmount` 會乘上去；夜裡照常點。
+
 ## 會走的路線（`odin-gfx-funnel-path.mjs`）
 
 `funnelTrips(event)` 回這場會來的 1～3 趟，每一筆直接當 `installFunnel` 的 `event` 用（再加 `groundAt`）。`tornadoForce(event)` 是給伺服器的那一格；`funnelGap(event, 毫秒, x, y)` 問某格離中心多遠（落點要 ≥14）。頁面和伺服器吃同一份，不必傳路線。
