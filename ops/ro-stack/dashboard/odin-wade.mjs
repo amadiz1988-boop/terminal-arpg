@@ -56,6 +56,7 @@ export function createWade({ gl, glState, SpriteBatch = null, units, splash = ()
     const { e, own } = w, q = SpriteBatch?.active ? SpriteBatch.g8lMain : null, from = q ? q.count : 0, kind = Object.getPrototypeOf(e), hide = !low && !e.hideShadow; if (hide) kind.hideShadow = true;
     try { own.apply(e, args); } finally { if (hide) kind.hideShadow = false; } if (q) tag(q, from, w);
   }
+  const end = () => { for (const w of list) w.e.renderEntity = w.own; list.length = 0; };
   const tell = mode => { if (!at) return; const was = glState.program; low = mode === 1; U[0] = mode; gl.useProgram(prog); gl.uniform4fv(at, U); gl.useProgram(was); };
   return {
     shaders: injectWade,
@@ -63,7 +64,7 @@ export function createWade({ gl, glState, SpriteBatch = null, units, splash = ()
     get ready() { return at !== null; },
     // 這一格誰泡在水裡（people：[人, 多深] 排成一條）。secs 秒；glow 夜光；surf、clock、size：拍岸浪；lit 太陽的光
     begin(people, { secs, glow = 0, surf = null, clock = 0, size = [1, 1], lit = [0, 0, 0] }) {
-      U[1] = secs % 3600; U[2] = glow; U.fill(0, 4, 8); if (surf) U.set(surf, 4); U[8] = clock; U[9] = 1 / size[0]; U[10] = 1 / size[1]; U.set(lit, 12); list.length = 0;
+      U[1] = secs % 3600; U[2] = glow; U.fill(0, 4, 8); if (surf) U.set(surf, 4); U[8] = clock; U[9] = 1 / size[0]; U[10] = 1 / size[1]; U.set(lit, 12); end(); // 上一格畫到一半出錯、沒收尾：先還原，不會一層包一層
       for (let i = 0; i < people.length; i += 2) {
         const e = people[i], deep = people[i + 1], [x, z] = e.position; let g = gait.get(e); const first = !g; if (first) gait.set(e, g = { x, z, t: -Infinity, stir: 0, foot: NaN, dx: 0, dz: 0 }); const dt = secs - g.t, foot = Math.floor(((e.walk?._motionPhase ?? NaN) - WADE.land[0]) / WADE.land[1]); // 走到第幾張：原廠 EntityRender.js calcAnimation 記在 walk 上
         if (dt > 0) { const go = Math.hypot(x - g.x, z - g.z), v = dt < 0.5 && go < 4 ? Math.min(1, go / dt / WADE.fast) : e.ACTION && e.action === e.ACTION.WALK ? 1 : 0; g.stir += (v - g.stir) * Math.min(1, dt / (v > g.stir ? 0.08 : 0.35)); if (go > 0.01) { g.dx = (x - g.x) / go; g.dz = (z - g.z) / go; } g.x = x; g.z = z; g.t = secs; if (dt < 0.5 && v > 0.4 && foot > g.foot) splash(x + 0.5, z + 0.5, g.dx, g.dz, foot & 1 ? 1 : -1, v, deep); g.foot = foot; }
@@ -72,6 +73,6 @@ export function createWade({ gl, glState, SpriteBatch = null, units, splash = ()
       }
     },
     below() { tell(1); }, above() { tell(2); }, // 接下來畫的是水面以下、以上那一截
-    end() { for (const w of list) w.e.renderEntity = w.own; list.length = 0; },
+    end,
   };
 }
