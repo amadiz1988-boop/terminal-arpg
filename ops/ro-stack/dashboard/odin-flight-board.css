@@ -1,0 +1,38 @@
+/* G8L-211 航班顯示（odin-flight-board.mjs）。玻璃和登入畫面同一套：半透明、白字、亮邊、藍色主按鈕；排法照國際機場。390 寬為準。 */
+.fb { --fb-rim: linear-gradient(144deg, rgb(255 255 255 / 88%), rgb(255 255 255 / 24%) 34%, rgb(255 255 255 / 15%) 64%, rgb(255 255 255 / 52%)); position: relative; box-sizing: border-box; border: 0; border-radius: 18px; color: #fff; text-align: left; font-family: var(--glass-font, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif); font-variant-numeric: tabular-nums; line-height: 1.2;
+  background: rgb(66 72 104 / 52%); -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(0.62); backdrop-filter: blur(24px) saturate(190%) brightness(0.62); box-shadow: 0 8px 22px rgb(10 20 40 / 28%); }
+.fb::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; background: var(--fb-rim); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.fb-name { font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); white-space: nowrap; }
+.fb-field { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; } .fb-value { font-size: 14px; font-weight: 700; }
+.fb-chip { --c: #5f7fb8; display: inline-block; box-sizing: border-box; min-width: 62px; padding: 3px 7px; border-radius: 6px; background: var(--c); color: #fff; font-size: 12px; font-weight: 700; line-height: 15px; text-align: center; white-space: nowrap; }
+.fb-chip[data-state='open'], .fb-chip[data-state='there'] { --c: #14804a; } .fb-chip[data-state='last'], .fb-chip[data-state='late'] { --c: #b85a00; }
+.fb-chip[data-state='closed'], .fb-chip[data-state='cancel'] { --c: #c3271b; } .fb-chip[data-state='gone'] { --c: #69707e; } .fb-chip[data-state='near'], .fb-chip[data-state='due'] { --c: #2f63b8; }
+
+/* 上方航班條 */
+.fb-strip { display: block; width: 100%; height: 52px; padding: 6px 12px 5px; cursor: pointer; }
+.fb-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 21px; }
+.fb-route { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.fb-line { position: relative; flex: 1; min-width: 34px; height: 14px; } .fb-strip[data-mode='gate'] .fb-line { flex: 0 1 44px; }
+.fb-line::before, .fb-line::after { content: ''; position: absolute; left: 0; top: 6.5px; height: 0; border-top: 1.5px dashed rgb(255 255 255 / 60%); width: 100%; } .fb-line::after { width: calc(var(--go) * 100%); border-top: 2px solid #fff; top: 6px; }
+.fb-craft { position: absolute; z-index: 1; left: calc(var(--go) * (100% - 24px)); top: -1px; width: 24px; height: 16px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cg fill='%23fff' stroke='%23303a55' stroke-width='.8'%3E%3Cpath d='M1 1.6l3.4 1.5v5L1 9.6z'/%3E%3Cellipse cx='13' cy='5.6' rx='10' ry='4.9'/%3E%3Cpath d='M8.5 11.4h9l-1.6 3.4h-5.6z'/%3E%3C/g%3E%3C/svg%3E"); }
+.fb-strip[data-mode='gate'] .fb-craft { left: calc(50% - 12px); }
+.fb-strip[data-kind='ship'] .fb-craft { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cg fill='%23fff' stroke='%23303a55' stroke-width='.8'%3E%3Cpath d='M2 11h20l-3 4.4H5z'/%3E%3Cpath d='M11.4.8v9.4H4.2z'/%3E%3Cpath d='M13 2.4l6.6 7.8H13z'/%3E%3C/g%3E%3C/svg%3E"); }
+.fb-row { display: flex; align-items: baseline; justify-content: space-between; height: 18px; margin-top: 2px; }
+.fb-strip[data-mode='there'] { padding-right: 84px; } .fb-strip[data-mode='there'] .fb-line { flex: 0 1 34px; }
+.fb-off { position: absolute; right: 7px; top: 4px; width: 70px; height: 44px; border-radius: 14px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%); font-size: 16px; font-weight: 700; line-height: 44px; text-align: center; }
+
+/* 登機門牌＋登艇鈕 */
+.fb-gate { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; width: 196px; padding: 10px; }
+.fb-no { display: grid; justify-items: center; align-content: center; width: 58px; height: 58px; border-radius: 12px; background: #fff; color: #1c2a3a; } .fb-no .fb-name { color: #44546a; } .fb-big { font-size: 28px; font-weight: 800; line-height: 30px; }
+.fb-to { display: grid; align-content: center; gap: 3px; } .fb-to .fb-dest { font-size: 20px; font-weight: 700; white-space: nowrap; } .fb-code { font-size: 14px; font-weight: 700; color: rgb(255 255 255 / 86%); }
+.fb-times { grid-column: 1 / -1; display: flex; justify-content: space-between; padding: 0 2px; } .fb-times .fb-value { font-size: 16px; }
+.fb-key { grid-column: 1 / -1; height: 46px; border: 0; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%); color: #fff; font: 700 18px var(--glass-font, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif); letter-spacing: 0.1em; } .fb-key:disabled { background: rgb(255 255 255 / 18%); }
+
+/* 完整看板 */
+.fb-board { width: 100%; padding: 12px 10px 6px; border-radius: 22px; background: rgb(52 57 84 / 68%); }
+.fb-title { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; } .fb-logo { width: 34px; height: 34px; border-radius: 50%; background: #fff; object-fit: cover; }
+.fb-h { font-size: 20px; font-weight: 700; } .fb-sub { flex: 1; font-size: 14px; color: rgb(255 255 255 / 86%); } .fb-now { font-size: 22px; font-weight: 700; }
+.fb-board table { width: 100%; border-collapse: collapse; } .fb-board th { padding: 4px 4px 5px; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); text-align: left; white-space: nowrap; }
+.fb-board td { height: 42px; padding: 0 4px; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 14px; white-space: nowrap; } .fb-board td:first-child { font-size: 17px; font-weight: 700; } .fb-board :is(th, td):last-child { width: 1%; text-align: right; }
+.fb-board .fb-dest { display: block; font-size: 16px; font-weight: 700; } .fb-from { display: block; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); } .fb-gateno { font-weight: 700; } .fb-pier { margin-right: 3px; font-size: 11px; font-weight: 400; }
+.fb-board .is-here td { background: rgb(255 255 255 / 13%); }

@@ -1,0 +1,30 @@
+// G8L-211 航程搖晃：平常微微的、偶爾一次亂流或大浪、起降一下輕顛。由班次時刻直接算，大家看到同一次，不用推送、不存狀態。
+// 幅度依真實影片（g211-ship-events/航程設計.md 第九節）；畫面拿去轉鏡頭與外面的世界，視窗、按鈕、文字不套。
+import { TRAVEL } from './odin-ship-motion.mjs';
+
+const TAU = Math.PI * 2, ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const dice = (n, salt) => { let h = Math.imul(n + 7919, 2654435761) ^ Math.imul(salt + 1, 1597334677); h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+export const CHANCE = Object.freeze({ fair: 0.4, storm: 0.8 }); // storm：真的有颱風或大雷雨
+const SLOT = Object.freeze({ air: [112, 162], ship: [112, 160] }), WARN = 3; // 起飛後第幾秒提醒；提醒 3 秒後才搖。離起飛、降落都超過 90 秒
+
+// 這一班的亂流或大浪：warn 提醒、from～to 搖、calm 說沒事了（都是起飛後第幾秒）；沒有就是 null
+export function bump(f, { storm = false } = {}) {
+  const n = Number(f.id.split('-')[1]) * 2 + (f.kind === 'ship' ? 1 : 0); if (dice(n, 1) >= (storm ? CHANCE.storm : CHANCE.fair)) return null;
+  const warn = SLOT[f.kind][dice(n, 2) < 0.5 ? 0 : 1], from = warn + WARN, to = from + 5 + 2 * dice(n, 3);
+  return { warn, from, to, calm: to + 1 };
+}
+const jolt = t => t < 0 || t > 2 ? 0 : Math.sin(TAU * 1.6 * t) * Math.exp(-t / 0.55) * (1 - ss(1.4, 2, t));
+// roll、pitch 度，heave 格（人高 2.6 格，頭約 0.9 格）。k：1 正常、0.5 系統減少動態、0.3 正在打字、0 關閉
+export function sway(f, ms, { storm = false, k = 1 } = {}) {
+  const s = (ms - f.departAt) / 1000, end = TRAVEL[f.kind], sea = f.kind === 'ship', n = Number(f.id.split('-')[1]), out = { roll: 0, pitch: 0, heave: 0, big: 0 }; if (!k || s < 0 || s > end + 2) return out;
+  const p = dice(n, 4) * TAU, awake = ss(0.1, 0.75, 0.5 + 0.5 * Math.sin(TAU * s / 47 + p)) * ss(4, 12, s) * (1 - ss(end - 12, end - 4, s)); // 一半左右的時間完全平穩
+  if (sea) { out.roll = 0.55 * Math.sin(TAU * s / 10 + p); out.pitch = 0.18 * Math.sin(TAU * s / 8.3); out.heave = 0.05 * Math.sin(TAU * s / 8.3 + 1); } else { out.roll = 0.2 * Math.sin(TAU * s / 11 + p); out.pitch = 0.1 * Math.sin(TAU * s / 8.7); out.heave = 0.03 * Math.sin(TAU * s / 7.1); }
+  for (const q of ['roll', 'pitch', 'heave']) out[q] *= awake;
+  const b = bump(f, { storm }); if (b && s > b.from && s < b.to) {
+    const t = s - b.from, L = b.to - b.from, w = ss(0, 0.9, t) * (1 - ss(L - 1.4, L, t)), a = dice(n, 5) * TAU; out.big = w; for (const q of ['roll', 'pitch', 'heave']) out[q] *= 1 - w;
+    if (sea) { const u = t / L; out.pitch += 1.35 * w * Math.sin(TAU * u); out.heave += 0.29 * w * Math.sin(TAU * u - 0.5); out.roll += 0.4 * w * Math.sin(TAU * u * 1.5 + a); } // 一個大浪：抬起來、落下去
+    else { out.heave += 0.29 * w * (0.62 * Math.sin(TAU * 0.83 * t + a) + 0.38 * Math.sin(TAU * 1.31 * t + 2 * a)); out.roll += 1.25 * w * (0.6 * Math.sin(TAU * 0.61 * t + a + 1) + 0.4 * Math.sin(TAU * 1.07 * t)); out.pitch += 0.45 * w * Math.sin(TAU * 0.74 * t + 3 * a); }
+  }
+  const j = jolt(s) + jolt(s - end); out.heave += (sea ? 0.06 : 0.14) * j; out.roll += (sea ? 0.7 : 0.3) * j; // 離地、著地輕顛；離岸、靠岸碰一下
+  for (const q of ['roll', 'pitch', 'heave']) out[q] *= k; return out;
+}
