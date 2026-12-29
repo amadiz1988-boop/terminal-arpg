@@ -5,7 +5,9 @@ import { VIEW_CELLS } from './dashboard/odin-view-camera.mjs'; // 站位（和�
 const CODES = { xmas_fild01: 'g8lv_xmas1', prt_fild08: 'g8lv_prt08', pay_fild08: 'g8lv_pay08', prt_fild05: 'g8lv_prt05', yuno_fild03: 'g8lv_yuno3' };
 export const VIEW_SPOTS = Object.freeze(Object.fromEntries(Object.entries(CODES).map(([scene, targetMap]) => [scene,
   Object.freeze({ targetMap, spots: Object.freeze(VIEW_CELLS[scene].map(({ x, y }) => Object.freeze({ x, y }))) })])));
-const SCENES = new Map(Object.entries(VIEW_SPOTS).map(([scene, view]) => [view.targetMap, scene]));
+// 船的甲板：只能從登船口上去（ship-lines.mjs），不是「去看看」的地方，所以不在上面那張表。海船等地圖做好再加
+export const DECKS = Object.freeze({ air: Object.freeze({ targetMap: 'g8lv_air', scene: 'airplane2' }) });
+const SCENES = new Map([...Object.entries(VIEW_SPOTS).map(([scene, view]) => [view.targetMap, scene]), ...Object.values(DECKS).map(deck => [deck.targetMap, deck.scene])]);
 // 指令要的那一列（command-admission.mjs mapRow('view', …)，請求要帶 view: true）；不是觀賞區的圖回 null
 export const viewRow = map => (Object.hasOwn(VIEW_SPOTS, map)
   ? { map, targetMap: VIEW_SPOTS[map].targetMap, landing: VIEW_SPOTS[map].spots[0], townTeleportAvailable: true } : null);
