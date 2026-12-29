@@ -408,6 +408,7 @@ const browserFiles = [
   "odin-gfx-world-glsl.mjs",
   "odin-gfx-world.mjs",
   "odin-gfx.mjs",
+  "odin-glass-crack.mjs",
   "odin-glass-glsl.mjs",
   "odin-glass-splat-body.mjs",
   "odin-glass-splat-gl.mjs",
