@@ -177,8 +177,28 @@ function cut(stream, from, to) {
   });
 }
 
+// 地圖包（一張圖中位 3.7 MB、最大 31 MB）只留最近去過的 12 張，久沒去的整張刪掉。順序是 PACKS 裡條目的先後，用到就移到最後。
+const PACK = /^\/ro\/client\/gfx-bake\/(?:m\/)?(?!index\.)([^./]+)\.(?:[^/]+\.[a-z0-9]+|webp|png)$/, PACKS = 'g8-map-packs-1', PACKS_MAX = 12;
+let packLast = null, packTurn = Promise.resolve();
+function usedPack(pathname) {
+  const map = PACK.exec(pathname)?.[1];
+  if (!map || map === packLast) return packTurn;
+  packLast = map;
+  packTurn = packTurn.then(async () => {
+    const order = await caches.open(PACKS), key = `/${map}`;
+    await order.delete(key); await order.put(key, new Response(''));
+    const old = (await order.keys()).slice(0, -PACKS_MAX);
+    if (!old.length) return;
+    const gone = new Set(old.map(request => new URL(request.url).pathname.slice(1))), cache = await caches.open(CACHE);
+    for (const request of await cache.keys()) if (gone.has(PACK.exec(new URL(request.url).pathname)?.[1])) await cache.delete(request);
+    for (const request of old) await order.delete(request);
+  }).catch(() => {});
+  return packTurn;
+}
+
 async function answer(event, url) {
   const { request } = event, pathname = url.pathname;
+  event.waitUntil(usedPack(pathname));
   try {
     const hashed = HASHED.test(pathname);
     if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request); // 公開的清單不在版本表裡，不必先花一趟去查
