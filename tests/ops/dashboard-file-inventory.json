@@ -636,6 +636,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "npc-voice-player.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-clouds.mjs",
     "kind": "前端需要"
   },
@@ -817,6 +821,10 @@
   },
   {
     "path": "map-zoom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "media-volume.js",
     "kind": "前端需要"
   },
   {

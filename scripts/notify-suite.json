@@ -121,6 +121,7 @@
     "scripts/test-g211-native-events-pins.mjs",
     "scripts/test-g211-no-select-browser.mjs",
     "scripts/test-g211-npc-lore.mjs",
+    "scripts/test-g211-npc-stand-service.mjs",
     "scripts/test-g211-npc-tap-fullscreen.mjs",
     "scripts/test-g211-number-queue.mjs",
     "scripts/test-g211-odin-actor-shadow-browser.mjs",
@@ -224,6 +225,7 @@
     "scripts/test-g211-refusal-text.mjs",
     "scripts/test-g211-review6.mjs",
     "scripts/test-g211-safety-inflight.mjs",
+    "scripts/test-g211-service-open-browser.mjs",
     "scripts/test-g211-service-wait.mjs",
     "scripts/test-g211-sight-mutations.mjs",
     "scripts/test-g211-sight-relay.mjs",
@@ -740,6 +742,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-ios-volume-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-q4-audio-mutations.mjs"
   ],
   [
@@ -854,6 +861,7 @@
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-npc-chat.mjs",
     "scripts/test-g211-npc-manners.mjs",
+    "scripts/test-g211-npc-stand.mjs",
     "scripts/test-g211-npc-tap.mjs",
     "scripts/test-g211-odin-actor-relief.mjs",
     "scripts/test-g211-odin-actor-shadow.mjs",
@@ -957,6 +965,7 @@
     "scripts/test-g211-runtime-probe.mjs",
     "scripts/test-g211-safety-recheck.mjs",
     "scripts/test-g211-service-fixes.mjs",
+    "scripts/test-g211-service-reading.mjs",
     "scripts/test-g211-sight-entities.mjs",
     "scripts/test-g211-sight-entity-mutations.mjs",
     "scripts/test-g211-sight-gap.mjs",
