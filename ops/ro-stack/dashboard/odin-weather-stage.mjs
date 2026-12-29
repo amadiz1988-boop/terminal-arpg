@@ -3,7 +3,7 @@
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
-import { FUNNELS, LIGHT, funnelAt, installFunnel, stormWeather } from './odin-gfx-funnel.mjs';
+import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { WALL, dustAir } from './odin-gfx-dustwall.mjs';
@@ -81,7 +81,7 @@ export function aimOf(e, ms, sky) {
 export function tuned(env, e, ms, at = null) {
   const q = e && LOCAL[e.kind] && !env.indoor ? sway(e, ms) : 0; if (!(q > 0)) return env;
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
-  if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); target.cloud = mix(target.cloud, 0.97, dust?.inside ?? 0); target.sunDim = mix(target.sunDim, 0.5, dust?.inside ?? 0); } // 在牆裡看不到藍天，也沒有直射的影子
+  if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); target.cloud = mix(target.cloud, 0.97, dust?.inside ?? 0); target.sunDim = mix(target.sunDim, 0.5, dust?.cover ?? 0); } // 在牆裡看不到藍天；太陽被牆擋住幾成，影子就淡幾成
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
   const storm = FUNNEL_OF[e.kind] ? stormOf(e, ms) : null; if (storm) Object.assign(weather, stormWeather(weather, storm)); // 漏斗頂端是一片低雲底：天空要跟著變陰，不然像一塊雲掛在藍天裡
   if (q > 0.5) weather.kind = kind;
@@ -89,8 +89,9 @@ export function tuned(env, e, ms, at = null) {
   if (kind === 'storm') { weather.wet = Math.max(weather.wet, q); weather.puddle = Math.max(weather.puddle, 0.8 * q); }
   const out = { ...env, weather, wind: gust(weather.wind, ms / 1000) }, by = (c, k) => c.map((v, i) => v * k[i]), { tod } = env;
   if (e.kind === 'blizzard') { out.shroud = { k: q, near: -3, far: 40, sight: sightAt, rgb: WHITE }; out.tod = { ...tod, sky: by(tod.sky, BLANCH.map(c => mix(1, c, q * (1 - tod.night)))), sprite: by(tod.sprite, [0.86, 0.9, 0.95].map(c => mix(1, c, q))) }; } // 白茫：太陽直射幾乎沒有（人和樹沒有清楚的影子），改由整片天光照亮；一陣濃一陣淡，濃的時候十格外看不見（實錄 g211-weather-evidence/tables/暴風雪.md 第 2～4 項）
-  if (dust?.inside > 0) out.shroud = { k: q * dust.inside, near: -8, far: Math.max(24, dust.visibility * 1.4), rgb: dust.fog.rgb };
-  if (dust) { const k = dust.sun.color.map(c => c * dust.sun.dim); const warm = [1.75, 1.2, 0.6].map(c => mix(1, c, dust.inside)); out.tod = { ...tod, sun: by(tod.sun, k), sky: by(by(tod.sky, k.map(c => mix(1, c, 0.35))), warm) }; } // 牆裡近處的地也是橘的
+  if (e.kind === 'blizzard') out.direct = 1 - q; if (dust) out.direct = 1 - q * dust.cover; // 人影剩幾成直射的那一條（odin-actor-shadow.mjs）；0＝只剩腳邊一小團
+  if (dust) { const gone = smooth(62, 42, dust.distance) * dust.amount ** 0.25, far = Math.min(dust.visibility * 1.4, dust.distance > 0 ? Math.max(15, dust.distance - 12) : Infinity); if (gone > 0) out.shroud = { k: q * gone, sky: q * dust.inside, near: Math.max(-0.3 * dust.visibility, far * 0.35 - 6), far, rgb: dust.fog.rgb }; } // 牆前十來格的樹、帳篷先整棵化進沙裡，不會被牆切成半片浮在空中
+  if (dust) { const k = dust.sun.color.map(c => c * dust.sun.dim); const warm = [1.75, 1.2, 0.6].map(c => mix(1, c, dust.inside)); out.tod = { ...tod, sun: by(tod.sun, k), sky: by(by(tod.sky, k.map(c => mix(1, c, 0.35))), warm.map(c => c * (1 - 0.3 * dust.fresh))), sprite: by(tod.sprite, [0.8, 0.74, 0.7].map(c => mix(1, c, dust.fresh))) }; } // 牆裡近處的地也是橘的
   if (e.kind === 'tornado') { // 形成時母雲下著雨，漏斗下來就停、地還濕著；散掉之後雲破，金色斜陽照著濕路面兩分鐘（同一張表第 5 項）
     const { warn, peak, clear } = e.phases, gold = ease((ms - clear + 4 * MIN) / MIN) * ease((clear - 45e3 - ms) / MIN), green = GREEN.map(c => mix(1, c, (storm?.dark ?? 0) * (1 - gold))), wet = 0.7 * ease((ms - warn) / (2 * MIN)) * ease((clear - ms) / 60e3);
     weather.rain = Math.max(weather.rain, 0.4 * ease((ms - warn) / MIN) * ease((peak - ms) / (2 * MIN))); weather.wet = Math.max(weather.wet, wet); weather.puddle = Math.max(weather.puddle, wet);
@@ -147,13 +148,13 @@ export function installWeatherArt(P) {
   const fresh = ms => (shed = shed.filter(s => ms - s.at < 1000)).map(s => ({ ...s, x: s.x + 0.5, z: s.z + 0.5, ground: high(s.x + 0.5, s.z + 0.5) })); // 剛抖下來的沙
   function dress(e) {
     const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, devil = devilOf(e, ms), k = !e || !env || env.indoor ? 0 : devil ? 1 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
-    sunk = e?.kind === 'blizzard' ? k : 0; // 靴底陷進雪裡幾成
+    sunk = e?.kind === 'blizzard' ? k : 0; // 腳陷進雪裡幾成
     if (!(k > 0) && !coat.size) { crowd = []; return; } if (!me) return;
     crowd = near(me); for (const s of coat.step(ms, crowd, k > 0.2 ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, devil ? q => dustRate(devil, { x: q.x + 0.5, z: q.z + 0.5 }) : k)) { shed.push(s); if (shed.length > 8) shed.shift(); }
   }
   gfx.coat.paint = (p, uni) => {
     const n = on ? coat.pack(bodies) : 0, gl = Renderer.gl; if (!n && !sent) return; sent = n; gl.uniform1i(uni(p, 'uG211CoatN'), n); if (!n) return;
-    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0.4 * sunk]));
+    gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0])); gl.uniform1f(uni(p, 'uG211Sunk'), FIELD.sunk * sunk);
   };
   // 推開霧的人（第一個是主角）
   const foggers = () => { const me = heroAt(); return me ? near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, h: Altitude.getCellHeight(q.x, q.z) || 0 })) : []; };
@@ -203,13 +204,13 @@ export function installWeatherArt(P) {
   const lift3 = (x, z) => field.at(x, z); let under = 0, clung = null; const snowing = () => on && live?.kind === 'blizzard';
   function floor([gl, view, proj]) {
     const e = now(), me = heroAt(), ms = gfx.clock(), env = gfx.shadowLight.env; if (!e || !me || !env || env.indoor) return 0;
-    const k = sway(e, ms), snow = e.kind === 'blizzard'; if (snow || e.kind === 'sandstorm') gfx.coat.blow = snow ? 0 : 3 * k; // 腳印被吹平：沙六秒左右；雪的洞深，照 FIELD.print.fill
+    const k = sway(e, ms), snow = e.kind === 'blizzard'; const sand = e.kind === 'sandstorm' ? env.shroud?.k ?? 0 : 0; gfx.coat.dusted = sand > 0.3; if (sand) gfx.coat.blow = 2 * k; // 腳印被吹平：沙六秒左右；雪的洞深，照 FIELD.print.fill
     if (snow && k > 0) { const w = env.weather.windDir, n = Math.hypot(...w) || 1, step = Math.round(k * 20) / 20; if (clung !== step) { clung = step; gfx.coat.wind = [w[0] / n, w[1] / n]; gfx.coat.cling = [...gfx.coat.wind, FIELD.cling * step]; } gfx.coat.deep = k; gfx.coat.size = FIELD.print.size; gfx.coat.step = FIELD.print.step; gfx.coat.fill = FIELD.print.fill; gfx.coat.kick = FIELD.print.kick; gfx.coat.lift = lift3; }
     if (e.kind === 'blizzard') return (veil ??= installWhiteout(kitOf(gl))).ground(snowAir(e, ms, view, proj));
     const event = e.kind === 'sandstorm' ? shaped(e, ms, groundOf(e)) : null; if (!event) return 0;
     return (wall ??= installSand(kitOf(gl))).ground({ e, place: placeOf(e), o: { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj }, night: env.tod.night, groundAt: high, hero: { x: me[0], z: me[1] }, people: folk() });
   }
-  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
+  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.dusted = false; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次

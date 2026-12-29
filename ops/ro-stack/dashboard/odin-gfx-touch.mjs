@@ -132,7 +132,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     p.gone += d; if (!on.step || p.gone < T.stride || t - p.stepAt < T.stepMs) return; // 踩起來的水花、塵
     p.gone = 0; p.stepAt = t; p.lead = -p.lead; const cx = x + 0.5 - fz * p.lead * T.side, cz = z + 0.5 + fx * p.lead * T.side, look = lookAt(cx, cz); if (look < 0) return;
     if (look === LOOK.water) { if (t - p.ringAt < T.ringMs) return; p.ringAt = t; }
-    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : clamp(p.half * 1.5, 0.7, 1.5) * (look === LOOK.snow ? world.kick?.() ?? 1 : 1), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
+    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : clamp(p.half * 1.5, 0.7, 1.5) * (look === LOOK.water ? 1 : world.kick?.() ?? 1), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
   }
   // 頭肩水花：從現在畫的這張圖的上緣挑一點（就在邊上），順著那裡的坡往外彈；只挑頭和肩。chance：這個雨量的機率；few：平衡器給幾成（主角與目標不減）
   function splash(t, dt, chance, few) {
@@ -217,8 +217,9 @@ export function buildLater(gl, WebGL, vs, fs) {
 export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, field = { deep: 0, size: 1, step: 1, wind: [0, 0] }, now = () => performance.now(), clock = () => Date.now() }) { // field：雪地多深、腳印放大幾倍（暴風雪，odin-gfx.mjs coat）
   const T = TOUCH, made = buildLater(gl, WebGL, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(3), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
   const usable = () => { if (!loc.uMV && made.ready()) for (const name of ['uMV', 'uP', 'uT', 'uV', 'uGlow', 'uN', 'uAt', 'uCrown', 'uStep', 'uHit', 'uWave', 'uTint', 'uSun', 'uGrid', 'uSurf', 'uNoise']) loc[name] = gl.getUniformLocation(made.prog, name); return Boolean(loc.uMV); }; // 還在編：這一格先不畫
-  const prints = installPrints({ gl, glState, WebGL, height, sandy: (x, z) => look(x, z) === LOOK.sand }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, soil = null, scans = 0, given = 1;
-  const look = (x, z) => { const k = soil ? soil.kinds[Math.min(soil.height - 1, Math.max(0, z >> 1)) * soil.width + Math.min(soil.width - 1, Math.max(0, x >> 1))] : 0; return !k || wade(x, z) ? -1 : k; }; // 那裡是什麼地（LOOK；-1＝沒有反應）：地圖檔一塊地＝2×2 走路格
+  const prints = installPrints({ gl, glState, WebGL, height, sandy: (x, z) => soilAt(x, z) === LOOK.sand }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, soil = null, scans = 0, given = 1;
+  const soilAt = (x, z) => { const k = soil ? soil.kinds[Math.min(soil.height - 1, Math.max(0, z >> 1)) * soil.width + Math.min(soil.width - 1, Math.max(0, x >> 1))] : 0; return !k || wade(x, z) ? -1 : k; }, look = (x, z) => { const k = soilAt(x, z); return k < 0 && field.dusted && soil && !wade(x, z) ? LOOK.sand : k; }; // dusted：沙塵暴在石板上鋪了一層薄沙，也踩得出腳印（但挖不出坑）
+  // // 那裡是什麼地（LOOK；-1＝沒有反應）：地圖檔一塊地＝2×2 走路格
   // 輪廓：同一組檔（身體、頭、頭飾）共用一本，一張動作圖只掃一次（COMMON「算一次大家用」：同一種怪共用），一格最多掃 TOUCH.scans 張新的，沒輪到回 null。posed＝false 站著第一張（判斷大小、會不會飛）；true＝現在畫的那一張
   function shapeOf(e, posed) {
     const f = e.files, pc = PLAYER.has(e.objecttype); if (!f?.body?.act || !f.body.spr) return null; let s = looks.get(e); if (!s) looks.set(e, s = { names: ['', '', '', '', ''], book: null, parts: null });
@@ -228,7 +229,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     let shape = s.book.get(code); if (shape === undefined) { if (scans >= T.scans) return null; scans++; shape = outline(s.parts, a, turn, frames); if (shape) s.book.set(code, shape); } return shape;
   }
   const seen = (x, up, z) => { const m = clip, w = m[3] * x - m[7] * up + m[11] * z + m[15]; if (w < 0.5) return false; const cx = (m[0] * x - m[4] * up + m[8] * z + m[12]) / w, cy = (m[1] * x - m[5] * up + m[9] * z + m[13]) / w; return Math.abs(cx) < 1.15 && cy > -1.4 && cy < 1.15; }; // 腳在畫面下緣外、身體在畫面裡的也算
-  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), kick: () => (field.deep > 0 ? field.kick : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
+  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), kick: () => (field.deep > 0 ? field.kick : field.dusted ? 1.5 : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
   // 誰放了哪一招、幾級、落在哪：Legacy 收到封包時叫的三支（MapEngine/Entity.js:1683、1729，MapEngine/Skill.js:142），包一層記下來、原函式照呼叫
   const casts = new Map(), note = (from, id) => { const key = from + '|' + id; let c = casts.get(key); if (!c) { if (casts.size > 200) casts.clear(); casts.set(key, c = { level: 0, at: -Infinity, x: 0, z: 0 }); } return c; };
   function area(id, from) { const c = note(from?.GID, id), r = areaOf(id, c.level); return !r ? null : now() - c.at < 15000 ? { r, x: c.x, z: c.z } : { r }; } // 地面技能：十五秒內那一次的落點

@@ -145,9 +145,9 @@ export const LAY_VS = ['#version 300 es',
   '}'].join(NL);
 // 只扣掉「被擋住的那一份光」：太陽月亮那一份在樹影、雲影裡本來就少，燈那一份出了光圈就沒有 → 影子自然淡掉，不會在樹影裡再黑一次。
 export const LAY_FS = ['#version 300 es', 'precision highp float;',
-  'in vec3 vG211Pos; in vec2 vM; in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec2 uRoom; uniform float uK; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃)
+  'in vec3 vG211Pos; in vec2 vM; in float vDeck; out vec4 o; uniform sampler2D uMask; uniform vec3 uFog; uniform vec3 uRoom; uniform float uK; uniform vec3 uG211TintD;', LIGHT, POINT, // uFog＝(有沒有霧, 起, 迄)；uRoom＝(沒有烘焙檔時的底光, 燈影最少多濃, 太陽那一條剩幾成：沙牆、暴風雪擋住太陽時只剩腳下那一圈)
   'void main() {',
-  '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard; else {', // 後面要包在 else 裡：iPhone 的 discard 只是標記丟掉、照樣往下跑（Metal 2.3 起；WebKit 的翻譯層 ANGLE EmitMetal.cpp 只輸出 discard_fragment()，不加 return）
+  '  vec2 m = texture(uMask, vM).rg; if (max(m.r, m.g) < 0.004) discard; else { m.r = max(m.r * uRoom.z, min(m.r, m.g));', // 後面要包在 else 裡：iPhone 的 discard 只是標記丟掉、照樣往下跑（Metal 2.3 起；WebKit 的翻譯層 ANGLE EmitMetal.cpp 只輸出 discard_fragment()，不加 return）
   '  float cl = g211Cloud(vG211Pos.xz); vec3 sun = vec3(0.5 * cl * uRoom.x), sky = vec3(uRoom.x) - sun, lamp = g211Lights(vG211Pos);', // 沒有烘焙檔的地圖：太陽算一半（同舊影子 SHADOW_FS）
   '  if (uG211HasBake > 0.5) { vec3 s = mix(g211Bake(vG211Pos.xz), vec3(1.0), vDeck); sun = uG211Sun * s.r * cl * s.b; sky = uG211Sky * s.g * s.b; }',
   '  if (vDeck > 0.5) { vec3 w = vec3(0.2126, 0.7152, 0.0722); sun = vec3(dot(sun, w)); sky = vec3(dot(sky, w)); }', // 模型不吃夕陽的顏色（injectModels 只乘時段色）：影子也用中性的，不然傍晚橋上的影子是藍的
@@ -393,7 +393,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const u = layP.uniform, blend = gl.isEnabled(gl.BLEND), [a, b, c, d] = glState.blend, mask = glState.depthMask, program = glState.program;
     gl.useProgram(layP); gl.uniformMatrix4fv(u.uMV, false, modelView); gl.uniformMatrix4fv(u.uP, false, projection);
     gl.uniform3f(u.uRect, x0, z0, 1 / S); gl.uniform3f(u.uFog, fog?.use && fog.exist ? 1 : 0, fog?.near ?? 0, fog?.far ?? 1);
-    if (light.env?.indoor) gl.uniform2f(u.uRoom, A.caveBase, A.caveLamp); else gl.uniform2f(u.uRoom, 1, 0);
+    if (light.env?.indoor) gl.uniform3f(u.uRoom, A.caveBase, A.caveLamp, 1); else gl.uniform3f(u.uRoom, 1, 0, light.env?.direct ?? 1);
     gl.activeTexture(gl.TEXTURE0 + UNIT.mask); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMask, UNIT.mask); gl.uniform1f(u.uK, amount());
     light.uniforms(layP);
     gl.bindVertexArray(layVao);
