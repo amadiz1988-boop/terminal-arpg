@@ -2,14 +2,35 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error 純 JS 模組
 import { rideOf } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
 // @ts-expect-error 純 JS 模組
-import { funnelGap, funnelPath, funnelTrips, girth, tornadoForce, walkAt, WALKS } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs';
+import { PULL, funnelGap, funnelPath, funnelSpark, funnelTrips, girth, pullAt, tornadoForce, walkAt, WALKS } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs';
 // @ts-expect-error 純 JS 模組
-import { funnelShape } from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
+import { foamTail, funnelShape } from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
 // @ts-expect-error 純 JS 模組
 import { createHerd, mobFrame, mobSheet, MOST, wildKinds } from '../../ops/ro-stack/dashboard/odin-wild-mobs.mjs';
 
 const P = Date.UTC(2026, 11, 29), event = (o = {}): any => ({ id: 'w9-0', kind: 'tornado', x: 208, y: 190, view: { x: 220, y: 189 }, strength: 1, phases: { peak: P, fade: P + 15 * 60e3 }, ...o });
 const ids = Array.from({ length: 60 }, (_, i) => `w${i}-0`);
+
+describe('考察後補的出現順序與水龍捲', () => {
+  it('雲盤在警戒最後 3 分鐘先轉，漏斗晚點才下來；接上時不跳', () => {
+    const [t, next] = funnelTrips(event()), at = (ms: number) => funnelShape(t, t.start + ms)?.look; expect(at(-181e3)).toBeUndefined(); const early = at(-60e3); expect(early.deck).toBeGreaterThan(0.6); expect([early.down, early.dust]).toEqual([0, 0]); expect(next.lead).toBe(0);
+    let last = at(-179e3); for (let ms = -178e3; ms < 20e3; ms += 250) { const L = at(ms); for (const k of ['alpha', 'deck', 'down', 'dust']) expect(Math.abs(L[k] - last[k]), `${k}@${ms}`).toBeLessThan(0.05); last = L; }
+  });
+  it('水龍捲：平常下段透、成熟才接上；結束由下往上縮回雲裡；白沫帶 13 格往回拖、最後散掉', () => {
+    const [t] = funnelTrips(event({ kind: 'waterspout' })), at = (u: number) => funnelShape(t, t.start + u * (t.end - t.start)).look; expect([at(0.3).thin, at(0.53).thin, at(0.75).thin]).toEqual([1, 0, 1]); expect(at(0.86).down).toBe(1); expect(at(0.93).down).toBeLessThan(0.65); expect(at(0.93).alpha).toBe(1); expect(at(0.985).down).toBeLessThan(0.02);
+    const now = t.start + 100e3, T = foamTail(t, now, 1, 0, null), P0 = walkAt(t, now); expect([T[0], T[1]]).toEqual([Math.fround(P0[0]), Math.fround(P0[1])]); let long = 0, top = 0; for (let i = 1; i < 21; i++) { long += Math.hypot(T[i * 4] - T[i * 4 - 4], T[i * 4 + 1] - T[i * 4 - 3]); top = Math.max(top, T[i * 4 + 3]); } expect(long).toBeGreaterThan(10); expect(long).toBeLessThan(16); expect(top).toBeGreaterThan(0.6); expect(T[83]).toBeLessThan(0.01);
+  });
+  it('藍青電弧：只有龍捲風、在漏斗腳、兩次至少隔 3 秒', () => {
+    let seen = 0, off = -1e9; for (const id of ids.slice(0, 12)) { off = -1e9; for (const t of funnelTrips(event({ id }))) { let on = false; for (let ms = t.start; ms < t.end; ms += 50) { const q = funnelSpark(event({ id }), ms); if (q && !on) { seen++; expect(ms - off).toBeGreaterThan(3000); expect(q.pos).toEqual(walkAt(t, ms)); } if (q) off = ms; on = Boolean(q); } } } expect(seen).toBeGreaterThan(20); expect(funnelSpark(event({ kind: 'waterspout' }), P + 100e3)).toBeNull();
+  });
+});
+
+describe('吸力', () => {
+  it('範圍外沒事；越近越快、連續；玩家走開的速度永遠比龍捲風快', () => {
+    expect(pullAt(9, 9)).toBeNull(); expect(pullAt(12, 9)).toBeNull(); expect(pullAt(1, 0)).toBeNull(); let last = pullAt(8.99, 9)!; expect(last.ms).toBeCloseTo(1000, -1);
+    for (let d = 8.98; d > 2.5; d -= 0.01) { const q = pullAt(d, 9)!; expect(q.ms).toBeLessThanOrEqual(last.ms); expect(last.ms - q.ms).toBeLessThan(2); expect(q.grab).toBe(d <= 3); expect(1000 / (150 * q.fight)).toBeGreaterThan(3.6); last = q; } expect(PULL.lift).toBe(2400);
+  });
+});
 
 describe('會走的龍捲風：路線', () => {
   it('同一場事件每次算都一樣；換一場就不同', () => { const a = funnelTrips(event()), b = funnelTrips(JSON.parse(JSON.stringify(event({ x: 208 })))); expect(b.map((t: any) => funnelPath(t, 9))).toEqual(a.map((t: any) => funnelPath(t, 9))); expect(funnelPath(funnelTrips(event({ id: 'x' }))[0], 9)).not.toEqual(funnelPath(a[0], 9)); });
@@ -18,7 +39,7 @@ describe('會走的龍捲風：路線', () => {
   it('給伺服器的格式：毫秒一路變大、最多 120 點、半徑在範圍內、整行放得進 16 KB，和畫面差不到一格', () => { for (const id of ids) { const force = tornadoForce(event({ id, phases: { peak: P, fade: P + 20 * 60e3 } })); expect(JSON.stringify(force).length).toBeLessThan(14000); for (const f of force) { expect(f.path.length).toBeLessThanOrEqual(120); f.path.forEach((p: number[], i: number) => { if (i) expect(p[0]).toBeGreaterThan(f.path[i - 1][0]); expect(p[3]).toBeGreaterThanOrEqual(0); expect(p[3]).toBeLessThanOrEqual(f.act === 'pull' ? 9 : 3); }); } }
     const t = funnelTrips(event())[0], path = funnelPath(t, 9); for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], w = walkAt(t, (a[0] + b[0]) / 2); expect(Math.hypot((a[1] + b[1]) / 2 - w[0], (a[2] + b[2]) / 2 - w[1])).toBeLessThan(1); } });
   it('粗細：成形細、成熟最寬、最後細如繩；四種長相都會抽到，上寬下窄', () => { expect(girth(0.02)).toBeLessThan(0.45); expect(girth(0.5)).toBeGreaterThan(0.95); expect(girth(0.95)).toBeLessThan(0.2); const seen = new Set(); for (const id of ids) for (const t of funnelTrips(event({ id }))) { seen.add(t.build); const G = funnelShape(t, t.start + 85000); expect(G.radius(0.8)).toBeGreaterThan(1.6 * G.radius(0.05)); } expect([...seen].sort()).toEqual(['cone', 'rope', 'stove', 'wedge']); });
-  it('同一高度的粗細 10 秒內會脹縮；上面落後底部，變繩時落後最多', () => { const t = funnelTrips(event())[0], r = Array.from({ length: 20 }, (_, i) => funnelShape(t, t.start + 80000 + i * 500).radius(0.4)); expect(Math.max(...r) / Math.min(...r)).toBeGreaterThan(1.12); const lag = (s: number) => Math.hypot(...(funnelShape(t, t.start + s * 1000).trail.at(-1) as [number, number])); expect(lag(80)).toBeGreaterThan(2); });
+  it('同一高度的粗細 10 秒內會脹縮；上面落後底部，變繩時落後最多', () => { const t = funnelTrips(event())[0], r = Array.from({ length: 20 }, (_, i) => funnelShape(t, t.start + 80000 + i * 500).radius(0.4)); expect(Math.max(...r) / Math.min(...r)).toBeGreaterThan(1.12); const lag = (s: number) => Math.hypot(...(funnelShape(t, t.start + s * 1000).trail.at(-1) as [number, number])); expect(lag(80)).toBeGreaterThan(1.2); });
   it('落點到場前可以先問離中心幾格；沒有漩渦＝無限遠', () => { const t = funnelTrips(event())[0]; expect(funnelGap(event(), t.start + 80000, 220, 189)).toBeLessThan(12); expect(funnelGap(event(), P - 1, 220, 189)).toBe(Infinity); expect(funnelTrips({ kind: 'aurora' })).toEqual([]); expect(WALKS.tornado.secs / 3).toBeLessThan(120); });
 });
 

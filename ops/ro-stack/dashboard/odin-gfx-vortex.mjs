@@ -6,44 +6,44 @@ import { HEAD, NOISE_SIZE, VS_COMMON, funnelLevel, kit, noiseTexture, smooth } f
 import { ITEMS, SOLID_FS, SOLID_VS, debrisMesh } from './odin-gfx-funnel-debris.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), fract = x => x - Math.floor(x);
 const hash = (...n) => { let h = 0x9e3779b9; for (const x of n) { h = Math.imul(h ^ (x | 0), 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16; } return (h >>> 0) / 4294967296; };
-export const VORTEX = Object.freeze({ lift: 1.8, wipe: 0.5, inside: 9.5, out: 2, total: 11.5 }); // 秒：在外面被捲起來、塵土蓋住鏡頭（前後各一段）、裡面、失去意識（轉更快→灰白→全黑）
+export const VORTEX = Object.freeze({ lift: 2.4, wipe: 0.5, inside: 7, out: 2, total: 9 }); // 秒：在外面被捲起來、塵土蓋住鏡頭（前後各一段）、裡面、失去意識（轉更快→灰白→全黑）
 // steps 風牆由裡到外幾層、scale 風牆解析度、big／mid 一起轉的東西、bits 塵絲草屑
 export const VORTEX_TIERS = Object.freeze([
   Object.freeze({ steps: 6, scale: 0.5, mid: 14, bits: 150 }), Object.freeze({ steps: 5, scale: 0.4, mid: 10, bits: 90 }), Object.freeze({ steps: 4, scale: 0.33, mid: 6, bits: 40 }), Object.freeze({ steps: 3, scale: 0.25, mid: 0, bits: 0 }),
 ]);
 // 鏡頭低頭／抬頭：[第幾秒, 往上看幾度]。先低頭看地面遠去 → 抬頭看井口 → 平視，怪物從面前飄過 → 被往上抽
-const LOOK = Object.freeze([[0, -66], [1.3, -58], [3.4, 66], [5.2, 62], [6.6, 8], [9.4, 14], [11.5, 50]]);
+const LOOK = Object.freeze([[0, -66], [1.1, -58], [2.8, 66], [4.1, 62], [5.2, 8], [7.2, 14], [9, 50]]);
 const keys = (list, t) => { let i = 1; while (i < list.length - 1 && t > list[i][0]) i++; const [a, x] = list[i - 1], [b, y] = list[i]; return mix(x, y, smooth(a, b, t)); };
-const FLASHES = Object.freeze([[1.1, 0.4, 0.62, 5], [4.3, 1, 0.12, 22], [6.1, 0.35, 0.8, -6], [8.3, 1, 0.45, 8]]); // [第幾秒, 多亮, 在哪個方位（圈）, 多高]：兩次強閃相隔 4 秒
+const FLASHES = Object.freeze([[0.9, 0.4, 0.62, 5], [3.2, 1, 0.12, 22], [4.9, 0.35, 0.8, -6], [6.9, 1, 0.45, 8]]); // [第幾秒, 多亮, 在哪個方位（圈）, 多高]：兩次強閃相隔 3.7 秒
 const strike = d => (d < 0 ? 0 : Math.exp(-d * 9) + (d > 0.17 ? 0.3 * Math.exp(-(d - 0.17) * 6) : 0));
 // 這一刻的一切：鏡頭、主角、風牆、閃電、淡出。t＝捲進來幾秒；不在 0～total＝null
 // 還在外面、被捲起來的那一下：from 腳下、center 漏斗腳下（都是 [x, z]），t 0～VORTEX.lift → 身體在哪（height＝離地幾格）、轉幾度。先貼地被掃一圈，再繞著越轉越快往上
-export function carryAt(t, from, center) {
-  const k = clamp(t / VORTEX.lift), dx = from[0] - center[0], dz = from[1] - center[1], r0 = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + 1.5 * t + 1.25 * t * t, r = mix(r0, 2.7, smooth(0, 0.6, k)); // 轉的方向和漏斗一樣
-  return { x: center[0] + Math.sin(a) * r, z: center[1] + Math.cos(a) * r, height: 9.5 * k * k * (0.35 + 0.65 * k), roll: 1.2 * t + 1.1 * t * t };
+export function carryAt(t, from, center) { // 每一項都只往一個方向變：越轉越快、越轉越近、越來越高，不回頭
+  const k = clamp(t / VORTEX.lift), dx = from[0] - center[0], dz = from[1] - center[1], r0 = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + 0.25 * t + 1.25 * t * t, r = mix(r0, Math.min(r0, 1.8), 1 - (1 - k) ** 2); // 轉的方向和漏斗一樣；開頭的速度接得上原本走過去的速度
+  return { x: center[0] + Math.sin(a) * r, z: center[1] + Math.cos(a) * r, height: 10 * k ** 2.4, roll: 1.35 * t * t };
 }
 // 塵土蓋住鏡頭：t＝離進到裡面幾秒（前面是負的）。0＝全蓋住，外面和裡面就在這時候換
 export const vortexWipe = t => (t < 0 ? smooth(-VORTEX.wipe, -0.05, t) : smooth(VORTEX.wipe, 0.08, t));
 export function vortexShot(t) {
   if (!(t >= 0 && t < VORTEX.total)) return null;
-  const late = Math.max(0, t - 8.6), run = t + 0.42 * late * late, yaw = 0.95 * run, pitch = keys(LOOK, t) * Math.PI / 180, roll = 0.16 * Math.sin(t * 1.9) + 0.09 * Math.sin(t * 3.7 + 1), end = smooth(9.6, 11, t);
+  const late = Math.max(0, t - 6.5), run = t + 0.42 * late * late, yaw = 0.95 * run, pitch = keys(LOOK, t) * Math.PI / 180, roll = 0.16 * Math.sin(t * 1.9) + 0.09 * Math.sin(t * 3.7 + 1), end = smooth(7.3, 8.6, t);
   const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = [f[1] * r0[2] - f[2] * r0[1], f[2] * r0[0] - f[0] * r0[2], f[0] * r0[1] - f[1] * r0[0]], c = Math.cos(roll), s = Math.sin(roll);
   const right = r0.map((v, i) => v * c + u0[i] * s), up = u0.map((v, i) => v * c - r0[i] * s), eye = [-1.3 * Math.sin(yaw) + 0.25 * Math.sin(t * 2.3), 0.2 * Math.sin(t * 2.9), -1.3 * Math.cos(yaw) + 0.25 * Math.cos(t * 1.7)];
   let flash = 0, at = FLASHES[0]; for (const F of FLASHES) { const v = F[1] * strike(t - F[0]); if (v > flash) { flash = v; at = F; } }
   const lift = smooth(30, 62, keys(LOOK, t)), x = 0.55 * Math.sin(t * 1.35 + 0.6), y = mix(-0.35, -1.45, lift) + 0.3 * Math.sin(t * 2.1), z = mix(5.2, 4.7, lift) + 0.5 * Math.sin(t * 1.1) - 1.2 * smooth(1.2, 0, t);
-  return { t, run, eye, right, up, forward: f, fov: 74 + 5 * Math.sin(t * 0.9) + 14 * end, hero: { pos: eye.map((v, i) => v + right[i] * x + up[i] * y + f[i] * z), roll: 1.15 * run + 0.75 * Math.sin(t * 0.95 + 0.4), face: Math.floor(t * 1.5 + 0.8 * Math.sin(t * 0.8)) & 7 },
-    ground: -mix(5, 58, 1 - (1 - clamp(t / 9)) ** 1.6), top: mix(44, 30, clamp(t / 10)), radius: 6.6 * mix(1, 0.55, end), dirt: mix(1, 0.62, smooth(0.3, 2.6, t)), flash, bolt: at, pale: smooth(9.4, 10.6, t), black: smooth(10.5, 11.35, t) };
+  return { t, run, eye, right, up, forward: f, fov: 74 + 5 * Math.sin(t * 0.9) + 14 * end, hero: { pos: eye.map((v, i) => v + right[i] * x + up[i] * y + f[i] * z), roll: 1.15 * run + 0.75 * Math.sin(t * 0.95 + 0.4), face: 0 },
+    ground: -mix(5, 58, 1 - (1 - clamp(t / 7)) ** 1.6), top: mix(44, 30, clamp(t / 7.8)), radius: 6.6 * mix(1, 0.55, end), dirt: mix(1, 0.62, smooth(0.3, 2.6, t)), flash, bolt: at, pale: smooth(7.1, 8.2, t), black: smooth(8.1, 8.9, t) };
 }
 // 鏡頭 → Legacy 的矩陣（高度往上為正，進矩陣才換成 y 往下）
 export function vortexCamera(S, aspect) {
   const { right: r, up: u, forward: f, eye: e } = S, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / Math.tan(S.fov * Math.PI / 360), n = 0.2, z = 200;
   return { view: [r[0], u[0], -f[0], 0, -r[1], -u[1], f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1], proj: [k / aspect, 0, 0, 0, 0, k, 0, 0, 0, 0, -(z + n) / (z - n), -1, 0, 0, -2 * z * n / (z - n), 0] };
 }
-// 一起轉的東西：第 id 件（0～4 怪物、5～9 大件、10～23 中層）在哪裡。貼著牆轉、慢慢往上爬、偶爾靠近中間；4 號怪在第 6～8.4 秒從鏡頭前面慢慢飄過
-export const GUSTS = Object.freeze([[0.75, 0.9], [2.7, 1], [5.35, 0.85], [8.6, 1]]); // [第幾秒, 多濃]：整片塵土斜著掃過鏡頭，一次 1.1 秒
+// 一起轉的東西：第 id 件（0～4 怪物、5～9 大件、10～23 中層）在哪裡。貼著牆轉、慢慢往上爬、偶爾靠近中間；4 號怪在第 4.7～6.9 秒從鏡頭前面慢慢飄過
+export const GUSTS = Object.freeze([[0.75, 0.9], [2.3, 1], [4.1, 0.85], [6.7, 1]]); // [第幾秒, 多濃]：整片塵土斜著掃過鏡頭，一次 1.1 秒
 export function vortexGust(t) { for (const [i, [at, k]] of GUSTS.entries()) { const q = (t - at) / 1.1; if (q > 0 && q < 1) return { q, k: k * Math.sin(Math.PI * q), side: i % 2 ? -1 : 1 }; } return null; }
 export function vortexItem(S, id) {
-  if (id === 4) { const q = (S.t - 5.9) / 2.5; if (!(q > 0 && q < 1)) return null; const x = mix(-2.3, 2.3, q), y = 0.35 + 0.35 * Math.sin(q * 5), z = 2.75; return { pos: S.eye.map((v, i) => v + S.right[i] * x + S.up[i] * y + S.forward[i] * z), roll: -0.9 + 1.9 * q, show: 1, turn: 0 }; }
+  if (id === 4) { const q = (S.t - 4.7) / 2.2; if (!(q > 0 && q < 1)) return null; const x = mix(-2.3, 2.3, q), y = 0.35 + 0.35 * Math.sin(q * 5), z = 2.75; return { pos: S.eye.map((v, i) => v + S.right[i] * x + S.up[i] * y + S.forward[i] * z), roll: -0.9 + 1.9 * q, show: 1, turn: 0 }; }
   const k = hash(id, 1), a = hash(id, 2) * TAU + S.run * mix(1.55, 2.5, hash(id, 3)), climb = fract(hash(id, 4) + S.t * mix(0.035, 0.07, k)), r = S.radius * (id < 5 ? 0.52 : id < 10 ? 0.6 : mix(0.42, 0.95, hash(id, 6))) * (1 + 0.14 * Math.sin(S.t * 1.3 + id)), y = id < 10 ? mix(-9, 15, climb) : mix(-20, 26, climb);
   return { pos: [Math.sin(a) * r, y, Math.cos(a) * r], roll: S.t * mix(1.6, 3.4, k) * (id % 2 ? 1 : -1) + id, show: smooth(0, 0.04, climb) * smooth(1, 0.96, climb), turn: S.t * mix(2, 4.5, k) + id };
 }
@@ -102,15 +102,27 @@ export const BITS_FS = [HEAD, 'in vec2 vQ; in vec4 vC; flat in vec4 vG; out vec4
 
 export function installVortex({ gl, glState = null, WebGL = null }) {
   const K = kit(gl, glState, WebGL), X = new Float32Array(ITEMS * 12), R = new Float32Array(20); let made = null, broken = null, half = null, last = { draws: 0 };
-  function prepare() { // 被吸到中心附近時先叫一次，捲進去那一刻才不會卡
-    if (made || broken) return !broken; const s = K.save();
-    try {
-      const { data, ends } = debrisMesh('meadow'), was = gl.getParameter(gl.ARRAY_BUFFER_BINDING), vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      [3, 3, 3, 1].forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, i * 12); }); gl.bindBuffer(gl.ARRAY_BUFFER, was);
-      made = { wall: K.build(WALL_VS, WALL_FS), copy: K.build(WALL_VS, COPY_FS), solid: K.build(SOLID_VS, SOLID_FS), hero: K.build(HERO_VS, HERO_FS), bits: K.build(BITS_VS, BITS_FS), noise: noiseTexture(gl), none: gl.createVertexArray(), vao, vbo, ends };
-    } catch (e) { broken = String(e?.message ?? e); }
-    K.restore(s); return !broken;
+  // 準備工作拆成一步一步（五支著色器、東西的網格、俯視圖），被拉過去的那兩秒每格做一步；捲進去時還沒做完的才一次補完
+  const parts = { noise: () => noiseTexture(gl), none: () => gl.createVertexArray(), wall: () => K.build(WALL_VS, WALL_FS), copy: () => K.build(WALL_VS, COPY_FS), solid: () => K.build(SOLID_VS, SOLID_FS), hero: () => K.build(HERO_VS, HERO_FS), bits: () => K.build(BITS_VS, BITS_FS), mesh() {
+    const { data, ends } = debrisMesh('meadow'), was = gl.getParameter(gl.ARRAY_BUFFER_BINDING), vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    [3, 3, 3, 1].forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, i * 12); }); gl.bindBuffer(gl.ARRAY_BUFFER, was); return { vao, vbo, ends };
+  } }, names = Object.keys(parts);
+  function part() { // 做下一件；都好了回 false
+    const name = names.find(n => !made?.[n]); if (!name || broken) return false; const s = K.save();
+    try { (made ??= {})[name] = parts[name](); } catch (e) { broken = String(e?.message ?? e); } K.restore(s); return true;
   }
+  const prepare = () => { while (part()); return !broken; };
+  // 井底看到的當地地圖：從正上方拍 SURVEY 格見方。draws＝要畫的東西，一格畫一樣（地面、模型…），最後一格做縮圖層級
+  let land = null; const SURVEY = 44, PX = 512;
+  function survey(at, draws, background = [0.36, 0.33, 0.24]) {
+    if (land?.done) return false; const s = K.save();
+    if (!land) { const tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); land = { tex, fb, rb, n: 0, size: SURVEY, at: [...at] }; gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 10, gl.RGBA8, PX, PX); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); const was = gl.getParameter(gl.RENDERBUFFER_BINDING); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, PX, PX); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.bindRenderbuffer(gl.RENDERBUFFER, was); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(...background, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    } else if (land.n < draws.length) { const [x, z] = land.at; gl.bindFramebuffer(gl.FRAMEBUFFER, land.fb); gl.viewport(0, 0, PX, PX); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); draws[land.n++](new Float32Array([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, -x, -z, -100, 1]), new Float32Array([2 / SURVEY, 0, 0, 0, 0, 2 / SURVEY, 0, 0, 0, 0, -0.01, 0, 0, 0, -1, 1]), new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); }
+    else { gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.generateMipmap(gl.TEXTURE_2D); gl.deleteFramebuffer(land.fb); gl.deleteRenderbuffer(land.rb); land.done = true; }
+    K.restore(s); return true;
+  }
+  const forget = () => { if (land) { gl.deleteTexture(land.tex); if (!land.done) { gl.deleteFramebuffer(land.fb); gl.deleteRenderbuffer(land.rb); } land = null; } };
   const small = (w, h) => { if (half?.w === w && half.h === h) return half; if (half) { gl.deleteTexture(half.tex); gl.deleteFramebuffer(half.fb); } const tex = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return half = { tex, fb, w, h }; };
   const free = () => { if (half) { gl.deleteTexture(half.tex); gl.deleteFramebuffer(half.fb); half = null; } };
   function bits(S, o, t, count, lit) { // 塵絲、草屑、掃過鏡頭的塵土、整片蓋住
@@ -121,17 +133,19 @@ export function installVortex({ gl, glState = null, WebGL = null }) {
   return {
     // 還在外面被捲起來時，把整個人（含頭飾武器的那張圖）轉著畫在 pos（[x, 高度, z]，身體中心）。外面自己的角色這時不要畫
     fly({ view, proj, hero, pos, roll, light = [1, 1, 1] }) { if (!prepare()) return 0; const s = K.save(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); body(view, proj, hero, pos, roll, [...light, 0], [0, 0, 0, 0]); K.restore(s); return 1; },
-    prepare, lost() { made = half = broken = null; }, diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    dispose() { free(); if (made) { for (const k of ['wall', 'copy', 'solid', 'hero', 'bits']) gl.deleteProgram(made[k]); gl.deleteTexture(made.noise); gl.deleteVertexArray(made.none); gl.deleteVertexArray(made.vao); gl.deleteBuffer(made.vbo); } made = null; },
-    // o：{ t（捲進來幾秒）, width, height（畫到的那塊幾像素）, fb（畫到哪，預設畫布）, x?, y?（左下角）, level, performanceMode, hero: { tex（上下正立、透明底）, w, h 幾格 }, ground: { tex（當地地圖從正上方拍的，要有縮圖層級）, size 幾格寬 }（沒給＝一片土色）, mobs（同 installDebris） }。整塊蓋掉（顏色與深度），外面的地圖這時不必畫。回畫了幾次；0＝沒畫（還沒好、已經演完）
+    // 被拉過去時每格叫一次，還有事沒做完回 true。at＝漏斗腳 [x, z]；draws＝[(視角, 投影, 法線矩陣) => 畫地面, … => 畫模型]（用 Legacy 自己的 Ground.render、Models.render，畫到目前綁好的那張圖上）
+    warm: (at, draws = []) => part() || (at && draws.length ? survey(at, draws) : false),
+    prepare, lost() { made = half = land = broken = null; }, diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
+    dispose() { free(); forget(); if (made) { for (const k of ['wall', 'copy', 'solid', 'hero', 'bits']) gl.deleteProgram(made[k] ?? null); gl.deleteTexture(made.noise ?? null); gl.deleteVertexArray(made.none ?? null); if (made.mesh) { gl.deleteVertexArray(made.mesh.vao); gl.deleteBuffer(made.mesh.vbo); } } made = null; },
+    // o：{ t（捲進來幾秒）, width, height（畫到的那塊幾像素）, fb（畫到哪，預設畫布）, x?, y?（左下角）, level, performanceMode, hero: { tex（上下正立、透明底）, w, h 幾格 }（井底的地圖用 warm() 拍好的；沒拍＝一片土色）, mobs（同 installDebris） }。整塊蓋掉（顏色與深度），外面的地圖這時不必畫。回畫了幾次；0＝沒畫（還沒好、已經演完）
     // t 在 -VORTEX.wipe～0：只畫蓋住鏡頭的塵土，疊在外面的畫面上
     frame(o) {
       const tier = funnelLevel(o?.level, o?.performanceMode), V = VORTEX_TIERS[tier]; if (V && o.t < 0 && o.t > -VORTEX.wipe) { if (!prepare()) return 0; const s = K.save(); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb ?? null); gl.viewport(o.x ?? 0, o.y ?? 0, o.width, o.height); bits(vortexShot(0), o, o.t, 2, 0.62); K.restore(s); return 1; }
-      const S = V && vortexShot(o.t); if (!S) { free(); return 0; } if (!prepare()) return 0;
-      const { width: w, height: h } = o, x = o.x ?? 0, y = o.y ?? 0, C = vortexCamera(S, w / h), s = K.save(), hw = Math.max(8, Math.round(w * V.scale)), hh = Math.max(8, Math.round(h * V.scale)), H = small(hw, hh), ty = Math.tan(S.fov * Math.PI / 360), tx = ty * w / h, spin = S.run * 0.36; let p = made.wall, draws = 2; const U = n => K.at(p, n);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, H.fb); gl.viewport(0, 0, hw, hh); K.begin(made.none, made.noise, null); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(p); gl.uniform1i(U('uN'), 12); gl.uniform1i(U('uM'), 13); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, o.ground?.tex ?? made.noise);
+      const S = V && vortexShot(o.t); if (!S) { free(); if (o?.t >= VORTEX.total) forget(); return 0; } if (!prepare()) return 0;
+      const ground = land?.done ? land : null, { width: w, height: h } = o, x = o.x ?? 0, y = o.y ?? 0, C = vortexCamera(S, w / h), s = K.save(), hw = Math.max(8, Math.round(w * V.scale)), hh = Math.max(8, Math.round(h * V.scale)), H = small(hw, hh), ty = Math.tan(S.fov * Math.PI / 360), tx = ty * w / h, spin = S.run * 0.36; let p = made.wall, draws = 2; const U = n => K.at(p, n);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, H.fb); gl.viewport(0, 0, hw, hh); K.begin(made.none, made.noise, null); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(p); gl.uniform1i(U('uN'), 12); gl.uniform1i(U('uM'), 13); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, ground?.tex ?? made.noise);
       gl.uniform3f(U('uE'), ...S.eye); gl.uniform3f(U('uX'), ...S.right.map(v => v * tx)); gl.uniform3f(U('uY'), ...S.up.map(v => v * ty)); gl.uniform3f(U('uZ'), ...S.forward); gl.uniform4f(U('uR'), S.radius, S.ground, S.top, S.dirt);
-      gl.uniform4f(U('uS'), fract(spin), fract(spin * 0.8), S.run * 0.075, S.run * 0.21); gl.uniform4f(U('uF'), S.flash, S.bolt[2], S.bolt[3], S.pale); gl.uniform4f(U('uG'), S.t * 0.7, S.t * 0.55 + 1, S.run * 1.7, NOISE_SIZE * 2 * ty / hh); gl.uniform4f(U('uA'), 1 / V.steps, S.black, o.ground?.tex ? 4.2 / o.ground.size : 0, 0); gl.uniform1i(U('uI'), V.steps);
+      gl.uniform4f(U('uS'), fract(spin), fract(spin * 0.8), S.run * 0.075, S.run * 0.21); gl.uniform4f(U('uF'), S.flash, S.bolt[2], S.bolt[3], S.pale); gl.uniform4f(U('uG'), S.t * 0.7, S.t * 0.55 + 1, S.run * 1.7, NOISE_SIZE * 2 * ty / hh); gl.uniform4f(U('uA'), 1 / V.steps, S.black, ground ? 4.2 / ground.size : 0, 0); gl.uniform1i(U('uI'), V.steps);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb ?? null); gl.viewport(x, y, w, h); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, H.tex); p = made.copy; gl.useProgram(p); gl.uniform1i(U('uD'), 13); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
@@ -143,9 +157,9 @@ export function installVortex({ gl, glState = null, WebGL = null }) {
         else { const a = hash(id, 5) * TAU, m = Math.hypot(1, 0.6), hs = Math.sin(q.turn / 2) / m; X.set([...q.pos, id < 10 ? 1.05 : mix(0.55, 1, hash(id, 7)), Math.cos(a) * hs, 0.6 * hs, Math.sin(a) * hs, Math.cos(q.turn / 2), q.show, 0.12], at); }
       }
       if (n) {
-        p = made.solid; gl.bindVertexArray(made.vao); K.common(p, { view: C.view, proj: C.proj, eye: S.eye, now: S.t * 1000, light: { dir: [0.3, 0.9, 0.2], sun, sky }, fog: { rgb: [0.33, 0.31, 0.29].map((v, i) => mix(v, 0.74, S.pale) * (1 - S.black)), near: mix(5, -30, S.pale), far: mix(34, 2, S.pale) } });
+        p = made.solid; gl.bindVertexArray(made.mesh.vao); K.common(p, { view: C.view, proj: C.proj, eye: S.eye, now: S.t * 1000, light: { dir: [0.3, 0.9, 0.2], sun, sky }, fog: { rgb: [0.33, 0.31, 0.29].map((v, i) => mix(v, 0.74, S.pale) * (1 - S.black)), near: mix(5, -30, S.pale), far: mix(34, 2, S.pale) } });
         gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, made.noise); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, sheets.length ? o.mobs.tex : made.noise);
-        gl.uniform4fv(U('uX[0]'), X); if (sheets.length) gl.uniform4fv(U('uR[0]'), R); gl.uniform3f(U('uDust'), 0.42, 0.35, 0.27); const from = sheets.length ? 0 : made.ends[4]; gl.drawArrays(gl.TRIANGLES, from, made.ends[to - 1] - from); draws++;
+        gl.uniform4fv(U('uX[0]'), X); if (sheets.length) gl.uniform4fv(U('uR[0]'), R); gl.uniform3f(U('uDust'), 0.42, 0.35, 0.27); const from = sheets.length ? 0 : made.mesh.ends[4]; gl.drawArrays(gl.TRIANGLES, from, made.mesh.ends[to - 1] - from); draws++;
       }
       gl.bindVertexArray(made.none);
       if (o.hero?.tex) { body(C.view, C.proj, o.hero, S.hero.pos, S.hero.roll, [0.92 * lit, 0.9 * lit, 0.88 * lit, S.black], [0.5 * S.flash, 0.62 * S.flash, 0.85 * S.flash, S.pale]); draws++; }
