@@ -24,7 +24,7 @@ const slice = (from, to) => {const start = app.indexOf(from); assert.ok(start >=
 function rig({page = 'gacha', onHub = false, request} = {}) {
   const timer = clock(), requests = [], listeners = new Map(), buttons = [], renderings = [];
   const entry = {charId: 7, accountId: 8, onHub, available: true, native: {admission: {service_gacha_redeem: true}}};
-  const ctx = {AbortController, gachaMachineIndex, gachaRowsReached, pushWait: {wake() {}}, redeemBatchRunning: false, machineKeys: () => [], LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
+  const ctx = {AbortController, gachaMachineIndex, gachaRowsReached, pushWait: {wake() {}}, redeemBatchRunning: false, READ_FAILED_TEXT: '結果讀取失敗，請按「再確認一次」', machineKeys: () => [], LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
     pools: {}, cardCatalog: null, redeemSnapshot: null, transactionMessage: '', client: createGachaClient({storage: memory(), request: (...args) => ctx.fetch(...args)}),
     fetch: (url, options) => {requests.push({url, options}); return request ? request(url, options) : Promise.resolve(reply({...entry, onHub: true}));},
     // The current product has no helper. This fallback is its existing unbounded GET, so pre-fail is an assertion, not import failure.
