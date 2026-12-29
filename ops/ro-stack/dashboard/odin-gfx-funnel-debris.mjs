@@ -2,7 +2,7 @@
 // 樣子＝f(事件, 伺服器時間, 編號)：每個編號一趟趟重來「吸著在地上滑 → 離地繞圈、越升越高圈越大、翻滾 → 甩出去 → 落地彈一下」，任何時候進場都一樣；LOOP 秒整數趟，繞回來不跳。
 // 每格 2 次繪製：① 漏斗之前畫實心的（怪物＋大小物件，寫深度），漏斗接著畫，所以轉到後面真的被塵壁蓋住；② 漏斗之後一次畫完半透明的（殘影、外圍碎屑、地上往中心拉的塵線）。第 4 級只剩 ①。
 // 大件算一次大家用：形狀開事件時建好一份頂點，每格只送每件的位置和轉角（最多 24 件，CPU 算）；碎屑和塵線全在頂點著色器裡算。
-import { DESERT, FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
+import { groundLook, FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 // 每一級：mobs 怪物、big 大件（沒有怪物時；有怪物時最多 2 件）、mid 中層、fly 外圍碎屑、ray 地上塵線、gust 掠過主角身上的沙粒
 export const DEBRIS_TIERS = Object.freeze([
@@ -25,8 +25,8 @@ const idNumber = id => { const n = Number(id); if (Number.isFinite(n)) return n 
 // ---- 一趟的路線。前兩段用極座標（繞著漏斗的軸），回 { r 半徑, a 角度, y 離地, w 角速度, vr, vy }；接縫處位置與速度都連續
 function swirl(L, s) {
   if (s < L.slide) { const x = s / L.slide, e = x * x * (3 - 2 * x); return { r: mix(L.start, L.near, e), a: L.a0 - L.quick * L.slide * x * x * x / 3, y: 0, w: L.quick * x * x, vr: 0, vy: 0 }; }
-  const z = Math.min(1, (s - L.slide) / L.orbit); // 升高時圈越大、轉得慢一點
-  return { r: mix(L.near, L.wide, z * z), a: L.a0 - L.quick * (L.slide / 3 + L.orbit * (z - 0.16 * z * z)), y: L.top * z * z * (2 - z), w: L.quick * (1 - 0.32 * z), vr: (L.wide - L.near) * 2 * z / L.orbit, vy: L.top * (4 * z - 3 * z * z) / L.orbit };
+  const z = Math.min(1, (s - L.slide) / L.orbit); // 升高時圈越大、轉得越慢（裡圈快、外圈慢才看得出在轉）
+  return { r: mix(L.near, L.wide, z * z), a: L.a0 - L.quick * (L.slide / 3 + L.orbit * (z - 0.28 * z * z)), y: L.top * z * z * (2 - z), w: L.quick * (1 - 0.56 * z), vr: (L.wide - L.near) * 2 * z / L.orbit, vy: L.top * (4 * z - 3 * z * z) / L.orbit };
 }
 function lane(kind, name, seed, ...more) { const L = LANE[name], K = KIND[kind], pick = (key, i) => mix(...L[key], hash(seed, i, ...more)); return { slide: pick('slide', 1), orbit: pick('orbit', 2), start: pick('start', 3) * K.reach, near: pick('near', 4) * K.reach, wide: pick('wide', 5) * K.reach, top: pick('top', 6) * K.high, quick: pick('quick', 7) * K.quick, a0: hash(seed, 8, ...more) * TAU, seed: hash(seed, 9, ...more) }; }
 // 極座標 → 世界：軸會彎，塵壁上寬下窄，所以圈要跟著讓開
@@ -220,7 +220,7 @@ export const DUST_VS = [
   '  p -= uM.x;',
   '  if (p < uM.y) { // 外圍一群碎的：越靠中心越快，沿著飛的方向拉長',
   '    float life = 2.6 * (0.75 + 0.6 * r1), g = cycle(life, r0, turn); uint t = hu(s + uint(turn) * 7919u); float k = hf(t), r = uC.z + mix(0.5, 9.0, k * k) * uQ.x, w = uQ.z * 5.6 / (0.75 + 0.22 * r / uQ.x), a = hf(t + 1u) * 6.2831853 - w * g * life, y = uQ.y * (0.03 + 1.1 * hf(t + 2u)) * (0.25 + 0.75 * g);',
-  '    vec3 e = vec3(cos(a), 0.0, sin(a)), c = vec3(uO.x, uO.z + y, uO.y); c.xz += (uC.xy - uO.xy) * min(y / uZ.x, 1.4) + e.xz * r; vec4 v = eyeSpace(c), b = eyeSpace(c - vec3(e.z, 0.0, -e.x) * (r * w * 0.045)); if (v.z > -2.0) { hide(); return; }',
+  '    vec3 e = vec3(cos(a), 0.0, sin(a)), c = vec3(uO.x, uO.z + y, uO.y); c.xz += (uC.xy - uO.xy) * min(y / uZ.x, 1.4) + e.xz * r; vec4 v = eyeSpace(c), b = eyeSpace(c - vec3(e.z, 0.0, -e.x) * (r * w * 0.065)); if (v.z > -2.0) { hide(); return; }',
   '    float size = mix(0.05, 0.12, r1 * r1) * mix(0.6, 1.0, uQ.x), px = size * uZ.y / -v.z, flap = 0.35 + 0.65 * abs(sin(hf(t + 3u) * 6.0 + g * life * 9.0)); size *= max(1.0, 0.8 / px); vec2 d = v.xy - b.xy; float L = max(length(d), 1e-4); d /= L; v.xy += d * q.x * (size + L * 0.5) + vec2(-d.y, d.x) * q.y * size * uQ.w * flap;',
   '    vD = -v.z; gl_Position = uP * v; vP = uQ.w > 0.75 ? 3 : 1; vC = vec4(mix(uFa, uFb, step(0.5, hf(t + 4u))) * (0.75 + 0.5 * r0), uO.w * 0.95 * min(1.0, px / 0.8) * smoothstep(0.0, 0.1, g) * (1.0 - smoothstep(0.75, 1.0, g)) * veil(c, v)); return;',
   '  }',
@@ -284,7 +284,7 @@ export function installDebris({ gl, glState = null, WebGL = null }) {
       last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
       const tier = funnelLevel(o?.level, o?.performanceMode), S = DEBRIS_TIERS[tier], G = S && o.view && o.proj ? funnelShape(o.event, o.now) : null, theme = themeOf(o?.theme, o?.event?.kind);
       if (!G || leadOf(o.event, o.now) !== null || !prepare(theme, o.event.kind)) { drawFunnel(); return 0; }
-      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = o.event.soil ?? (o.theme === 'desert' ? DESERT.soil : G.F.dust), c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
+      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = G.F.puff[4] ? G.F.dust : groundLook(o.event, o.now, o.theme, o.groundOf, G.F.dust).soil, c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
       const U = n => K.at(p, n);
       if (at.n) {
         s = K.save(); p = made.solid; K.begin(M.vao, made.noise, o.mobs); gl.depthMask(true); K.common(p, c);

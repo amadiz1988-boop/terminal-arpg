@@ -60,6 +60,12 @@ describe('位置只由事件＋時間＋編號決定', () => {
     expect(Object.keys(fast)).toEqual(['mob', 'big', 'mid']);
     expect(fast.mid).toBeGreaterThan(fast.big * 1.3);
   });
+  it('全部沿同一個方向繞；同一件裡圈的角速度是外圈的 1.8 倍以上', () => {
+    for (const [name, k] of SLOTS) for (let i = 0; i < Math.min(k, 5); i++) {
+      const w: number[] = []; for (let t = 100000; t < 160000; t += 50) { const p = debrisAt(event(), name, i, t); if (p?.stage === 'orbit') w.push(p.w); }
+      expect(Math.min(...w)).toBeGreaterThan(0); expect(Math.max(...w) / Math.min(...w)).toBeGreaterThan(1.8);
+    }
+  });
   it('LOOP 繞回來接得上，不跳', () => {
     const start = Date.UTC(2026, 11, 29), ev = event({start, end: start + 9 * 3600e3}), wrap = start + LOOP * 1000 * 20; expect(wrap % (LOOP * 1000)).toBe(0); let seen = 0;
     for (const [n, k] of SLOTS) for (let i = 0; i < k; i++) { const a = debrisAt(ev, n, i, wrap - 1), b = debrisAt(ev, n, i, wrap + 1); expect(Boolean(a)).toBe(Boolean(b)); if (a) { seen++; expect(far(a, b)).toBeLessThan(0.08); expect(a.lap).toBe(b.lap); } }
