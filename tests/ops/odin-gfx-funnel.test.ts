@@ -47,6 +47,13 @@ describe('強度 0／事件外：零動作', () => {
     expect(fx.frame({event: event(kind), now: 300000, level: 1, view: null, proj})).toBe(0);
     expect(gl.calls).toEqual([]);
   });
+  it('水龍捲底部跟著浪：高度與斜度照海面算；沒給海面＝平的，算不出來的點不亂跳', () => {
+    const {wavePlane} = funnelModule as any;
+    expect(wavePlane([10, 20], -8, undefined)).toEqual([0, 0, 0]);
+    const [up, east, north] = wavePlane([10, 20], -8, (x: number, z: number) => -8 + 1 + 0.1 * (x - 10) - 0.05 * (z - 20));
+    expect(up).toBeCloseTo(1); expect(east).toBeCloseTo(0.1); expect(north).toBeCloseTo(-0.05);
+    expect(wavePlane([10, 20], -8, () => NaN)).toEqual([0, 0, 0]);
+  });
   it('沒有事件時沙塵暴不改霧、曝光、太陽', () => {
     expect(dustAir(null, 1, [0, 0])).toBeNull();
     expect(dustAir(event('wall', {strength: 0}), 300000, [0, 0])).toBeNull();
@@ -168,6 +175,7 @@ describe('真的 WebGL2（無頭 Chromium、SwiftShader）', () => {
       expect(r.glError, kind).toBe(0); expect(r.stateLeaks, kind).toEqual([]); expect(r.draws).toBeLessThanOrEqual(3);
       expect(r.changed, `${kind} 有畫東西`).toBeGreaterThan(0.004);
       expect((await lab({kind, u: 0.42, dist: 'mid', cam: 'level', strength: 0})).changed, `${kind} 強度 0`).toBe(0);
+      expect(await page.evaluate(() => (document.getElementById('c') as HTMLCanvasElement).getContext('webgl2')!.isContextLost()), `${kind} 顯示環境沒有中斷`).toBe(false);
     }
     expect(errors).toEqual([]);
   }, 120_000);

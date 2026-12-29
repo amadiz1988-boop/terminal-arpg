@@ -134,17 +134,16 @@ const SHAPES = Object.freeze({
   tile: T => { for (let i = 0; i < 4; i++) { const p = (k, z) => [Math.cos(k / 4 * Math.PI) * 0.24, Math.sin(k / 4 * Math.PI) * 0.17, z]; T.quad(p(i, -0.3), p(i, 0.3), p(i + 1, 0.3), p(i + 1, -0.3), i % 2 ? [0.7, 0.33, 0.22] : [0.62, 0.28, 0.19], true); } },
   hat: T => { T.tube(10, [[0, 0.44, STRAW], [0.05, 0.22, STRAW], [0.1, 0.21, RED], [0.16, 0.2, STRAW], [0.32, 0.14, [0.78, 0.63, 0.38]]]); },
   bigfish: T => fish(T, 1.55, [0.2, 0.42, 0.6], [0.82, 0.88, 0.9]), redfish: T => fish(T, 1.25, [0.86, 0.38, 0.2], [0.96, 0.8, 0.62]), fish: T => fish(T, 0.75, [0.38, 0.55, 0.66], [0.88, 0.92, 0.94]),
-  log: T => { T.tube(14, [[-0.95, 0.19, [0.55, 0.47, 0.38]], [0.1, 0.23, [0.47, 0.4, 0.33]], [0.95, 0.16, [0.6, 0.53, 0.44]]], [0, 0, 0], [0, 0, 1.45]); T.tube(5, [[0, 0.08, [0.5, 0.43, 0.35]], [0.4, 0.04, [0.5, 0.43, 0.35]]], [0.3, 0.1, 0], [0.5, 0, -0.5]); },
-  splash: T => { for (let k = 0; k < 4; k++) T.at([hash(k, 21) - 0.5, hash(k, 22) - 0.5, hash(k, 23) - 0.5].map(x => x * 0.9), [k, 0, k], () => T.ball([0.2, 0.13, 0.13].map(x => x * (1.2 - k * 0.2)), 0.2, k + 30, [0.72, 0.86, 0.92], [0.9, 0.96, 1])); },
+  log: T => { T.tube(14, [[-0.95, 0.21, [0.4, 0.33, 0.26]], [0.1, 0.19, [0.44, 0.37, 0.3]], [0.95, 0.17, [0.42, 0.35, 0.28]]], [0, 0, 0], [0, 0, 1.45]); T.tube(5, [[0, 0.08, [0.5, 0.43, 0.35]], [0.4, 0.04, [0.5, 0.43, 0.35]]], [0.3, 0.1, 0], [0.5, 0, -0.5]); },
   drift: T => T.ball([0.8, 0.55, 0.66], 0.3, 12, SNOW, SNOW2), lump: T => T.ball([0.34, 0.26, 0.3], 0.3, 14, SNOW, SNOW2), snowbranch: T => { branch(T, 2.1, [SNOW, SNOW2]); T.box(1.5, 0.05, 0.13, SNOW, [0, 0.11, 0], [0, 0, -0.07]); }, snowtwig: T => branch(T, 1, [SNOW]),
   pine: T => { T.tube(5, [[-1, 0.1, BARK], [-0.5, 0.1, BARK]]); for (let k = 0; k < 3; k++) { T.tube(7, [[-0.62 + k * 0.45, 0.58 - k * 0.14, [0.2, 0.36, 0.26]], [-0.3 + k * 0.45, 0.34 - k * 0.1, SNOW], [0.02 + k * 0.45, 0.05, SNOW2]]); } },
 });
-// 每種地面捲什麼：big 依編號輪流、mid 依編號輪流；fly 外圍碎屑的兩種顏色＋長寬比；soft 地上塵線的濃淡
+// 每種地面捲什麼：big 依編號輪流、mid 依編號輪流；fly 外圍碎屑的兩種顏色＋長寬比（0.8＝水珠、雪粒：邊緣是軟的）；soft 地上塵線的濃淡
 export const THEMES = Object.freeze({
   meadow: Object.freeze({ big: ['fence', 'barrel', 'branch', 'planks', 'barrel'], mid: ['plank', 'leaves', 'twig', 'bucket', 'leaves'], fly: [[0.36, 0.44, 0.17], [0.34, 0.25, 0.16], 0.5] }),
   desert: Object.freeze({ big: ['tumble', 'rock', 'sheet', 'cactus', 'tumble'], mid: ['weed', 'stone', 'rag', 'stick', 'stone'], fly: [[0.66, 0.53, 0.36], [0.45, 0.34, 0.22], 0.7] }),
   town: Object.freeze({ big: ['sign', 'crate', 'awning', 'barrel', 'sign'], mid: ['tile', 'hat', 'box', 'plank', 'tile'], fly: [[0.62, 0.3, 0.2], [0.78, 0.7, 0.56], 0.6] }),
-  sea: Object.freeze({ big: ['bigfish', 'log', 'redfish', 'barrel', 'bigfish'], mid: ['fish', 'splash', 'stick', 'splash', 'fish'], fly: [[0.88, 0.94, 0.97], [0.66, 0.8, 0.86], 0.8] }),
+  sea: Object.freeze({ big: ['bigfish', 'log', 'redfish', 'barrel', 'bigfish'], mid: ['fish', 'stick', 'plank', 'fish', 'stick'], fly: [[0.88, 0.94, 0.97], [0.66, 0.8, 0.86], 0.8] }),
   snow: Object.freeze({ big: ['drift', 'snowbranch', 'pine', 'drift', 'snowbranch'], mid: ['lump', 'snowtwig', 'lump', 'plank', 'lump'], fly: [[0.95, 0.97, 1], [0.8, 0.87, 0.95], 0.8] }),
 });
 const themeOf = (theme, kind) => (THEMES[theme] ? theme : kind === 'spout' ? 'sea' : kind === 'devil' ? 'desert' : 'meadow');
@@ -199,7 +198,7 @@ export const DUST_VS = [
   '    float life = 2.6 * (0.75 + 0.6 * r1), g = cycle(life, r0, turn); uint t = hu(s + uint(turn) * 7919u); float k = hf(t), r = uC.z + mix(0.5, 9.0, k * k) * uQ.x, w = uQ.z * 5.6 / (0.75 + 0.22 * r / uQ.x), a = hf(t + 1u) * 6.2831853 - w * g * life, y = uQ.y * (0.03 + 1.1 * hf(t + 2u)) * (0.25 + 0.75 * g);',
   '    vec3 e = vec3(cos(a), 0.0, sin(a)), c = vec3(uO.x, uO.z + y, uO.y); c.xz += (uC.xy - uO.xy) * min(y / uZ.x, 1.4) + e.xz * r; vec4 v = eyeSpace(c), b = eyeSpace(c - vec3(e.z, 0.0, -e.x) * (r * w * 0.045)); if (v.z > -2.0) { hide(); return; }',
   '    float size = mix(0.05, 0.12, r1 * r1) * mix(0.6, 1.0, uQ.x), px = size * uZ.y / -v.z, flap = 0.35 + 0.65 * abs(sin(hf(t + 3u) * 6.0 + g * life * 9.0)); size *= max(1.0, 0.8 / px); vec2 d = v.xy - b.xy; float L = max(length(d), 1e-4); d /= L; v.xy += d * q.x * (size + L * 0.5) + vec2(-d.y, d.x) * q.y * size * uQ.w * flap;',
-  '    vD = -v.z; gl_Position = uP * v; vP = 1; vC = vec4(mix(uFa, uFb, step(0.5, hf(t + 4u))) * (0.75 + 0.5 * r0), uO.w * 0.95 * min(1.0, px / 0.8) * smoothstep(0.0, 0.1, g) * (1.0 - smoothstep(0.75, 1.0, g)) * veil(c, v)); return;',
+  '    vD = -v.z; gl_Position = uP * v; vP = uQ.w > 0.75 ? 3 : 1; vC = vec4(mix(uFa, uFb, step(0.5, hf(t + 4u))) * (0.75 + 0.5 * r0), uO.w * 0.95 * min(1.0, px / 0.8) * smoothstep(0.0, 0.1, g) * (1.0 - smoothstep(0.75, 1.0, g)) * veil(c, v)); return;',
   '  }',
   `  p -= uM.y; int k = p / ${SEGS}, i = p % ${SEGS}; vec4 C = uG[k * 2], V = uG[k * 2 + 1], X = uX[k * 3]; if (C.w <= 0.0) { hide(); return; }`,
   `  vec4 E[2]; vec3 P; for (int j = 0; j < 2; j++) { float b = float(i + j) / ${SEGS.toFixed(1)} * 0.26; if (C.z > 0.0) { vec2 d = X.xz - C.xy; float c = cos(C.z * b), n = sin(C.z * b); P = vec3(C.xy + mat2(c, n, -n, c) * d, 0.0).xzy; } else P = vec3(X.x - V.x * b, 0.0, X.z - V.z * b); P.y = X.y - V.y * b; E[j] = eyeSpace(P); }`,
@@ -210,7 +209,7 @@ export const DUST_VS = [
 export const DUST_FS = [
   HEAD, 'in vec2 vQ; in vec4 vC; in float vD; flat in int vP; out vec4 o; uniform vec3 uSun; uniform vec3 uSky; uniform vec4 uFog; uniform vec2 uFr;',
   'void main() {',
-  '  float a = vC.a * (vP == 1 ? smoothstep(1.0, 0.75, abs(vQ.x) + 0.3 * abs(vQ.y)) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
+  '  float a = vC.a * (vP == 3 ? smoothstep(1.0, 0.1, dot(vQ, vQ)) : vP == 1 ? smoothstep(1.0, 0.75, abs(vQ.x) + 0.3 * abs(vQ.y)) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
   '  o = vec4(mix(vC.rgb * (uSky + uSun * 0.5), uFog.rgb, uFog.a * smoothstep(uFr.x, uFr.y, vD)) * a, a);',
   '}',
 ].join(NL);
