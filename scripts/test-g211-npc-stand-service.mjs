@@ -20,7 +20,7 @@ test('★聊到一半開七項服務，每一項都開得起來、聊天好好�
   const seen = {}, sent = []; let on = false;
   await runServiceExitChecks({
     before: async (page, service) => {
-      if (!on) { on = true; page.on('request', r => { if (r.method() === 'POST') sent.push([new URL(r.url()).pathname, r.postDataJSON()?.action ?? null]); }); await click(page, '#game .tabs > button[data-tab="hunt"]'); await page.evaluate(() => { document.querySelector('#hunt .combat-window').dataset.odinEye = 'open'; }); await page.evaluate(mount); }
+      if (!on) { on = true; page.on('request', r => { if (r.method() === 'POST') sent.push([new URL(r.url()).pathname, r.postDataJSON()?.action ?? null]); }); await click(page, '#game .tabs > button[data-tab="hunt"]'); await page.evaluate(() => { const win = document.querySelector('#hunt .combat-window'); win.classList.add('odin-eye-full'); win.dataset.odinEye = 'open'; }); await page.evaluate(mount); }
       else await click(page, '#game .tabs > button[data-tab="hunt"]');
       await page.waitForFunction(() => window.npcTalk.bar.tap(200, 300) === true); await page.waitForFunction(() => document.querySelector('.odin-greet:not([hidden])')?.textContent.includes('嘿，你好。')); await page.waitForTimeout(400);
       if (process.env.NPC_STAND_SHOTS && service === 'kafra') await page.screenshot({ path: `${process.env.NPC_STAND_SHOTS}/service-before.png` });
