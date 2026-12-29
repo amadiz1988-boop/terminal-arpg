@@ -22,6 +22,7 @@ try {
     const transport=new FakeTransport(), relay=new PaNotifyRelay({transport,clock:Date.now});
     transport.up(healthy);
     const broker=new StateSseBroker({relay,clock:Date.now,loadState:async()=>{reads++;return{};},log(){}});
+    broker.loadState=async()=>{reads++;return{};}; // PK-W4 (5b494838f) retired the broker's own reader; one that comes back is still counted
     broker.applySettings({delta:true});
     const response=Object.assign(new EventEmitter(),{writeHead(){},write(frame){
       frames.push(frame.match(/^event: (.+)$/m)?.[1]);return true;},end(){}});

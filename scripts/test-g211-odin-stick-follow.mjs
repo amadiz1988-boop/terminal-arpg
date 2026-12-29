@@ -112,9 +112,9 @@ const MUTANTS = [
 ];
 for (const [why, from, to, name] of MUTANTS) void test(`改壞會紅：${why}`, async () => { const M = await load(change(SRC, from, to)); assert.throws(() => CASES[name](M), { code: 'ERR_ASSERTION' }); });
 
-void test('開關：預設開；減少動態效果時預設關，?follow=1 打開；按過的記得', async () => {
+void test('開關：預設開，系統的減少動態效果不影響；?follow=1 打開；按過的記得', async () => {
   const view = (search, kept, calm) => ({ location: { search }, localStorage: { getItem: () => kept, setItem() {} }, matchMedia: () => ({ matches: calm }), CustomEvent: class {}, dispatchEvent() {} }), on = (...a) => M0.followOn(view(...a));
-  assert.deepEqual([on('', null, false), on('', null, true), on('?follow=1', null, true), on('?follow=1', 'off', true), on('?nofollow=1', null, true), on('', 'on', true), on('', 'off', false)], [true, false, true, true, false, true, false]);
+  assert.deepEqual([on('', null, false), on('', null, true), on('?follow=1', null, true), on('?follow=1', 'off', true), on('?nofollow=1', null, true), on('', 'on', true), on('', 'off', false), on('', 'off', true)], [true, true, true, true, true, true, false, false]);
   const M = await load(`${read(SRC)}\n// 另一份`); M.followSet(view('?follow=1'), false); assert.equal(M.followOn(view('?follow=1', 'on', false)), false, '這一頁按過關，網址不再打開');
 });
 
@@ -147,8 +147,9 @@ try {
   x.update({ allowed: true, dir: null, near: [] }); Object.assign(window, { Camera, stage, ready: true });
 } catch (error) { window.ready = String(error.stack); }
 </script>`;
-async function open(run, { query = '', overrides = {}, page: html = null, calm = false } = {}) {
+async function open(run, { query = '', overrides = {}, page: html = null, calm = false, kept = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: calm ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), asked = [], errors = [];
+  if (kept) await page.addInitScript(v => localStorage.setItem('ghost-island.stick-follow.v1', v), kept);
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)); asked.push(path);
@@ -184,22 +185,24 @@ const STAGE = {
     for (const key of ['KeyS', 'KeyW']) { await page.keyboard.down(key); await page.clock.runFor(1500); near((await cam(page)).yaw, a.yaw, 0.1, `${key} 不轉`); await page.keyboard.up(key); await page.clock.runFor(300); }
   },
   still: async page => { await push(page, LEFT); await page.clock.runFor(3000); const n = await cam(page); near(n.yaw, 0, 1e-6, '鏡頭不動'); assert.deepEqual(n.dirs, [2]); await page.mouse.up(); },
-  asked: async page => { await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '減少動態效果，網址打開了'); await page.mouse.up(); },
+  calm: async page => { await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '系統開了減少動態效果，照樣跟轉'); await page.mouse.up(); await page.clock.runFor(700); const a = (await cam(page)).yaw; await page.evaluate(() => import('/odin-stick-follow.mjs').then(m => m.followSet(window, false))); await push(page, LEFT); await page.clock.runFor(3000); near((await cam(page)).yaw, a, 0.1, '遊戲裡關掉就不轉'); await page.mouse.up(); },
+  asked: async page => { await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '這支裝置記著關，網址打開了'); await page.mouse.up(); },
   off: async page => { await page.evaluate(() => import('/odin-stick-follow.mjs').then(m => m.followSet(window, false))); await STAGE.still(page); },
   windowed: async page => { await page.evaluate(() => document.documentElement.classList.remove('odin-fs')); await STAGE.still(page); },
   afk: async page => { await push(page, LEFT); await page.clock.runFor(600); await page.evaluate(() => window.x.update({ allowed: false, dir: null, near: [] })); await page.clock.runFor(900); const a = (await cam(page)).yaw; await page.clock.runFor(1500); near((await cam(page)).yaw, a, 0.1, '掛機：停下來'); assert.ok(a < 60); await page.mouse.up(); },
   director: async page => { await page.evaluate(() => { window.stage.immersive(true); }); assert.equal(await page.evaluate(() => window.stage.cameraYaw()), null, '沉浸運鏡開著：不是玩家的鏡頭'); },
 };
-const CALM = { still: true, asked: true }, QUERY = { asked: '?follow=1' }; // 減少動態效果
+const CALM = { calm: true }, KEPT = { still: 'off', asked: 'off' }, QUERY = { asked: '?follow=1' }; // 系統開了減少動態效果／這支裝置記著的開關
 const PAGES = []; // 各開各的頁面，互不相干：四個一起跑
-for (const [name, run] of Object.entries(STAGE)) PAGES.push([`真的舞台 ${name}`, () => open(run, { query: QUERY[name], calm: CALM[name] })]);
+for (const [name, run] of Object.entries(STAGE)) PAGES.push([`真的舞台 ${name}`, () => open(run, { query: QUERY[name], calm: CALM[name], kept: KEPT[name] })]);
 const BROKEN = [
   ['舞台不推鏡頭', 'odin-look-stage.mjs', 'if (yaw !== null) {', 'if (false) {', 'walk'],
   ['一圈不退', 'odin-look-stage.mjs', 'yaw > 270 ? -360', 'yaw > 9999 ? -360', 'walk'],
   ['換圖不清', 'odin-look-stage.mjs', 'reset() { turn.cancel(); ', 'reset() { ', 'map', "if (held && (finger || (wrote !== null && Math.abs(wrap(final - wrote)) > 0.01)))", 'if (held && finger)'],
   ['室內也轉（R144 上線後的樣子）', 'odin-rbl-stage.mjs', 'indoorMap(map) ? null', 'DB.isIndoor(Camera.currentMap) ? null', 'indoor'],
   ['預設關', SRC, 'DEFAULT_ON = true', 'DEFAULT_ON = false', 'walk'],
-  ['減少動態效果也預設開', SRC, "view.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true", 'true', 'still'],
+  ['又去讀系統的減少動態效果', SRC, "(kept !== 'off' && base)", "(kept !== 'off' && base && view.matchMedia('(prefers-reduced-motion: reduce)').matches !== true)", 'calm'],
+  ['記著關也轉', SRC, "(kept !== 'off' && base)", 'base', 'still'],
   ['設定關了不理', 'odin-explore.mjs', 'view.addEventListener(STICK_FOLLOW, followChanged);', '', 'off'],
   ['視窗裡也轉', 'odin-explore.mjs', '&& screen() ? follow.yaw()', '? follow.yaw()', 'windowed'],
   ['掛機不放手', 'odin-explore.mjs', "    unlead();\n    zone.classList.remove('is-float');", "    zone.classList.remove('is-float');", 'afk'],
@@ -208,7 +211,7 @@ const BROKEN = [
 ];
 for (const [why, file, from, to, name, also, alsoTo] of BROKEN) PAGES.push([`改壞會紅：${why}`, async () => {
   const text = change(file, from, to);
-  await assert.rejects(open(STAGE[name], { query: QUERY[name], calm: CALM[name], overrides: { [file]: text, ...(also ? { [SRC]: change(SRC, also, alsoTo) } : {}) } }), { code: 'ERR_ASSERTION' });
+  await assert.rejects(open(STAGE[name], { query: QUERY[name], calm: CALM[name], kept: KEPT[name], overrides: { [file]: text, ...(also ? { [SRC]: change(SRC, also, alsoTo) } : {}) } }), { code: 'ERR_ASSERTION' });
 }]);
 
 PAGES.push(['試玩頁：免登入、零請求、同一支搖桿', () => open(async (page, { asked, errors }) => {

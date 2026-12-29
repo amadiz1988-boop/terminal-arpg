@@ -355,6 +355,7 @@ class ConsumerElement extends EntryElement {
     const list = super.classList;
     return {...list, toggle: (name, force = !list.contains(name)) => { if (force) list.add(name); else list.remove(name); return force; }};
   }
+  toggleAttribute(name, on) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); return on; }
   get isConnected() { return this.tag === 'document' || this.parent?.isConnected === true; }
   get parentElement() { return this.parent; }
   prepend(...nodes) { for (const node of [...nodes].reverse()) { node.remove(); node.parent = this; this.children.unshift(node); } }
@@ -370,7 +371,10 @@ registerHooks({load: (url, context, next) => /\/poc\/auction-v1\/live-bootstrap\
   ? {format: 'module', shortCircuit: true, source: 'export const mountAuction = (host, options) => { auctionMounts.push(options.query); return {dispose() {}}; };'} : next(url, context)});
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
-  document.body = document; document.hidden = true; document.head = {append: link => link.onload()}; globalThis.auctionMounts = navigations;
+  document.body = document; document.hidden = true; document.head = {append: link => link.onload()};
+  const append = document.append; // service-shell loadStyle: a service's own stylesheet goes after the page's, in body, and is awaited
+  document.append = (...nodes) => { append.apply(document, nodes); for (const node of nodes) if (node.rel === 'stylesheet') node.onload(); };
+  globalThis.auctionMounts = navigations;
   document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
@@ -393,6 +397,7 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
   let latest;
   Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
     location: {assign: url => navigations.push(url)}, fetch: async (path, options) => {
+      if (path.endsWith('.mp4')) return new Response('film'); // the film is read with fetch too (heimdall-media.mjs wholeFilm); requests counts what the entry asks
       const body = options?.body ? JSON.parse(options.body) : null;
       requests.push({path, method: options?.method ?? 'GET', body});
       let data;
@@ -412,7 +417,9 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
     }});
   // 12/24: a closed service is the World Tree page, with nothing of the service left.
   const atHome = why => { assert.equal(panels.quests.classList.contains('active'), true, why); assert.equal(panels[tabName].dataset.serviceState, undefined, why); };
-  return {document, window, storage, requests, navigations, bus, atHome, panel: panels[tabName], tab: tabs[tabName],
+  // The service's own page; the frame that waits and says why it cannot open has the same look (使用者 12/29) but is not it.
+  const mounted = () => panels[tabName].querySelector('.service-entry-host')?.querySelector('.svc') ?? null;
+  return {document, window, storage, requests, navigations, bus, atHome, mounted, panel: panels[tabName], tab: tabs[tabName],
     posts: () => requests.filter(r => r.method === 'POST'),
     settle: async () => { await uiTurn(); await uiTurn(); }, close: () => window.dispatchEvent(new Event('pagehide'))};
 }
@@ -515,7 +522,8 @@ for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
       assert.equal(f.posts().length, 2, 'a definitive refusal is not an opening failure');
       assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
       assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 0);
-      assert.equal(f.panel.querySelector('.svc'), null);
+      // On the World Tree the page opened with the press: refused, it stays locked behind the reason and read nothing.
+      assert.equal(f.panel.querySelector('.service-entry-host').inert, true); assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0);
     } finally { f.close(); }
   });
 }
@@ -581,7 +589,7 @@ for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${chang
     if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
     if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
     metadata.resolve(new Response(JSON.stringify({themes: []}))); await f.settle();
-    assert.equal(Boolean(f.panel.querySelector('.svc')), false, 'stale context must invalidate the pending real mount');
+    assert.equal(Boolean(f.mounted()), false, 'stale context must invalidate the pending real mount');
     if (change === 'CLOSED') f.atHome();
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0, 'late mount cannot read the stale list');
@@ -665,7 +673,7 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);
       assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
       assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
-      assert.equal(f.panel.querySelector('.svc'), null);
+      assert.equal(f.mounted(), null);
       assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
       assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');

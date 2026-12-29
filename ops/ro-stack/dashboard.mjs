@@ -254,7 +254,7 @@ import { supplyWeightCommandEnabled, migratePotionWeights, validatePotionWeights
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
 import {
   buildWorldMapTeleportCatalog,
-  parseBlockedWorldMapFlags,
+  readBlockedWorldMaps,
   parseTownMapFlags,
 } from './persistent-agent/world-map-teleport-catalog.mjs';
 import {
@@ -613,13 +613,7 @@ worldMapTeleportCatalog = await buildWorldMapTeleportCatalog({
   graph: await serverAgentWarpGraph(),
   publicRoot,
   townFlagMaps: worldMapTownFlagMaps,
-  blockedFlagMaps: new Set((await Promise.all([
-    'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
-    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
-    'npc/mapflag/battleground.txt',
-  ].map(async (path) => [...parseBlockedWorldMapFlags(
-    await readFile(join(rAthenaRuntimeRoot, path), 'utf8').catch(() => ''),
-  )]))).flat()),
+  blockedFlagMaps: await readBlockedWorldMaps(rAthenaRuntimeRoot),
   mapNames: worldMapNames,
 });
 playerWorldMapProjection = buildPlayerWorldMapProjection({
@@ -3357,6 +3351,7 @@ function publicErrorMessage(error) {
     '系統狀態暫時無法讀取，已停止操作以保護角色',
     '無效的技能',
     '遊戲伺服器尚未同步此道具',
+    '這張卡片不能插進裝備',
     '此道具無法使用',
     '此裝備目前',
     '此裝備尚未鑑定',

@@ -4,6 +4,7 @@
 // 每格四次繪製：① 風牆（半張解析度，由裡到外六層）② 放大貼到畫面 ③ 一起轉的東西和怪物、主角（實心）④ 眼前掠過的塵絲與草屑。
 import { HEAD, NOISE_SIZE, VS_COMMON, funnelLevel, kit, noiseTexture, smooth } from './odin-gfx-funnel.mjs';
 import { ITEMS, SOLID_FS, SOLID_VS, debrisMesh } from './odin-gfx-funnel-debris.mjs';
+export { carryAt } from './odin-gfx-funnel-path.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), fract = x => x - Math.floor(x);
 const hash = (...n) => { let h = 0x9e3779b9; for (const x of n) { h = Math.imul(h ^ (x | 0), 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16; } return (h >>> 0) / 4294967296; };
 export const VORTEX = Object.freeze({ lift: 2.4, wipe: 0.5, inside: 7, out: 2, total: 9 }); // 秒：在外面被捲起來、塵土蓋住鏡頭（前後各一段）、裡面、失去意識（轉更快→灰白→全黑）
@@ -17,11 +18,6 @@ const keys = (list, t) => { let i = 1; while (i < list.length - 1 && t > list[i]
 const FLASHES = Object.freeze([[0.9, 0.4, 0.62, 5], [3.2, 1, 0.12, 22], [4.9, 0.35, 0.8, -6], [6.9, 1, 0.45, 8]]); // [第幾秒, 多亮, 在哪個方位（圈）, 多高]：兩次強閃相隔 3.7 秒
 const strike = d => (d < 0 ? 0 : Math.exp(-d * 9) + (d > 0.17 ? 0.3 * Math.exp(-(d - 0.17) * 6) : 0));
 // 這一刻的一切：鏡頭、主角、風牆、閃電、淡出。t＝捲進來幾秒；不在 0～total＝null
-// 還在外面、被捲起來的那一下：from 腳下、center 漏斗腳下（都是 [x, z]），t 0～VORTEX.lift → 身體在哪（height＝離地幾格）、轉幾度。先貼地被掃一圈，再繞著越轉越快往上
-export function carryAt(t, from, center) { // 每一項都只往一個方向變：越轉越快、越轉越近、越來越高，不回頭
-  const k = clamp(t / VORTEX.lift), dx = from[0] - center[0], dz = from[1] - center[1], r0 = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + 0.25 * t + 1.25 * t * t, r = mix(r0, Math.min(r0, 1.8), 1 - (1 - k) ** 2); // 轉的方向和漏斗一樣；開頭的速度接得上原本走過去的速度
-  return { x: center[0] + Math.sin(a) * r, z: center[1] + Math.cos(a) * r, height: 10 * k ** 2.4, roll: 1.35 * t * t };
-}
 // 塵土蓋住鏡頭：t＝離進到裡面幾秒（前面是負的）。0＝全蓋住，外面和裡面就在這時候換
 export const vortexWipe = t => (t < 0 ? smooth(-VORTEX.wipe, -0.05, t) : smooth(VORTEX.wipe, 0.08, t));
 export function vortexShot(t) {

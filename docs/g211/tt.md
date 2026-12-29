@@ -118,6 +118,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `A3_WORLD_READ:` | Web 未送達終態推送途中讀取世界資料；只能沿既有 command producer 推送同 ID 的持久終態 |
 | `A4_REFRESH:` | 結果之後 5 個虛擬秒內有 API 讀取（`/api/state`、服務讀取、`/ownership/commands/:id`…），或同一端點被讀兩次（page fixture 的 `IDLE_REPEAT_READ`） |
 | `A4_RESULT:` | 頁面沒有收下推來的結果（之後的 0 次讀取不能當證據）。`hunt`（開始掛機）回兩次：CONFIRMED 收據只是已受理（頁面記 ACCEPTED），`arv`＋`closedThrough` 才結案；收據就結案、或到達後沒結案都算這條 |
+| `A4_ALLOW:` | 還沒接上的列（legacy）的 A4 舊債名單 `A4_LEGACY_ALLOWLIST` 本身有問題：列已經好了要刪（allow-stale）、過期（allow-expired）、期限寫錯（allow-invalid）；名單只減不增 |
 | `A3E_202:` | 過場在 202 時就開始了 |
 | `A3E_NO_STAGE:` | 沒有 `command.stage=='travel'` 的結果框卻開了過場（被拒、CONFIRMED、`route` 是 TRAVEL／START／SUPPLY、別的 stage 值） |
 | `A3E_STAGE_MISSED:` | `stage:'travel'` 的結果框（ACCEPTED 或 CONFIRMED）到了，過場沒開始 |

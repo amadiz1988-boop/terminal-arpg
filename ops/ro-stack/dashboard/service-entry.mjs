@@ -1,10 +1,11 @@
-import {ServiceEntrySession} from './service-entry-session.mjs';
+import {ServiceEntrySession, standingAtHub} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
+import {paintFilmShare} from './heimdall-media.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {toWorldTree, holdBack, dropBack} from './service-back.mjs';
-import {serviceAhead} from './service-ahead.mjs';
+import {serviceAhead, picture, stillBehind} from './service-ahead.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
@@ -25,9 +26,10 @@ function ensureMedia() {
   if (media) return;
   video = el('video', 'service-entry-film'); video.hidden = true;
   video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
-  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
+  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;
+  const note=el('p','world-map-travel-cinematic-status hidden');cinematic.append(video,note);document.body.append(cinematic);
   media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}, covered:() => document.documentElement?.classList.contains('odin-fs') === true,
-    skipButton:skipButton(), pending:() => active?.ahead?.pending() ?? 0});
+    waiting:share=>paintFilmShare(cinematic,note,'世界樹',share), skipButton:skipButton(), pending:() => active?.ahead?.pending() ?? 0});
 }
 // The one Heimdall film skip (heimdall-media.mjs createFilmSkip drives it); hidden until arrival is confirmed and nothing is left to load.
 function skipButton(){const b=el('button','heimdall-skip','跳過');b.type='button';b.hidden=true;cinematic.append(b);return b;}
@@ -64,21 +66,24 @@ function paint(state, detail, {countFailure = true} = {}) {
   const readFailure=state==='CHECKING' && detail?.readError!==undefined;
   const generation=view.mountGeneration;
   const isCurrent=()=>active===view && view.mountGeneration===generation && view.panel.classList.contains('active') &&
-    Number(window.getServiceEntryIdentity?.())===view.charId && (state!=='READY' || detail?.isCurrent?.()!==false);
+    Number(window.getServiceEntryIdentity?.())===view.charId && view.arrived?.()!==false;
+  if(state==='READY')view.arrived=detail?.isCurrent; // also ends a page opened with the press whose files come after the character left again
   lockEntries(!['READY','ERROR'].includes(state));
   view.panel.dataset.serviceState = state;
   view.retry.hidden = !['ERROR','CHECKING'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
-  view.back.hidden = !['ERROR','CHECKING'].includes(state);
+  view.back.hidden = !['ERROR','CHECKING'].includes(state); view.shut.disabled = view.back.hidden;
   if(state === 'LOCAL_PENDING' && view.preview){
     view.host.inert=true;view.host.setAttribute('aria-busy','true');
-    view.status.textContent='正在更新服務資料';view.transition.hidden=true;
-    view.previewMount ??= Promise.resolve().then(()=>{if(isCurrent())return view.mount({host:view.host,snapshot:null,pending:true,isCurrent});}).catch(error=>{
-        if(isCurrent())paint('ERROR',error.message);throw error;
+    if(!view.previewMount)view.status.textContent='讀取中'; // seen only by a page whose own files are not here yet
+    view.previewMount ??= Promise.resolve().then(()=>{if(isCurrent())return view.mount({host:view.host,snapshot:null,pending:true,isCurrent});}).then(activate=>{
+        stillBehind(view.host);
+        if(isCurrent()&&view.panel.dataset.serviceState==='LOCAL_PENDING')view.transition.hidden=true;
+        return activate;
       });
-    void view.previewMount.catch(()=>{});
+    void view.previewMount.catch(()=>{}); // the frame stays up; READY says why the page could not open
     return;
   }
-  if(state==='TRANSITION')view.transition.hidden=false;
+  if(['TRANSITION','CHECKING'].includes(state))view.transition.hidden=false;
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : state === 'CHECKING' ? COMMAND_OUTCOME_TEXT.CHECKING : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR' || readFailure) {
@@ -107,6 +112,7 @@ function paint(state, detail, {countFailure = true} = {}) {
     if(view.previewMount){const activate=await view.previewMount;if(!isCurrent())return;await activate(detail.snapshot,entry);}
     else await view.mount({host:view.host,snapshot:detail.snapshot,entry,isCurrent});
   }).then(() => {
+    stillBehind(view.host);
     if (isCurrent()) {
       view.openingFailed=false;view.failures=0;failureBudgets.delete(failureKey(view.charId,view.kind));
       view.transition.hidden=true;view.host.inert=false;view.host.setAttribute('aria-busy','false');
@@ -128,30 +134,35 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
   const charId=identityFailure?.charId ?? Number(window.getServiceEntryIdentity?.());
-  isolateFarm(); ensureMedia();
-  const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
+  globalThis.roNpcTalkEnd?.(); isolateFarm(); ensureMedia(); // 正在和 NPC 聊天：好好結束（app.js）
+  // On the way, 結果確認中 and errors stand in the services' own frame (service-shell.mjs): the same board, title and ×.
+  const host=el('div','service-entry-host'), transition=el('div','svc service-entry-transition'), board=el('section','svc-board lg-panel');
+  const head=el('header','svc-head'), shut=el('button','svc-round svc-x lg-rim'), body=el('div','svc-body');
+  shut.type='button';shut.disabled=true;shut.setAttribute('aria-label','關閉');shut.addEventListener('click',leaveToWorldTree);
+  head.append(el('h2','',titles[kind]),el('div','svc-aside'),shut);board.append(head,body);
   host.dataset.serviceKind=kind;
-  const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
-  const back=el('button','service-entry-back','返回世界樹'); back.type='button'; back.hidden=true;
+  const status=el('p','service-entry-status'), retry=el('button','svc-key service-entry-retry','重試');
+  const back=el('button','svc-plain service-entry-back','返回世界樹'); back.type='button'; back.hidden=true;
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
-  transition.append(status,retry,back); panel.replaceChildren(host,transition);
+  body.append(status,retry,back); transition.append(board); panel.replaceChildren(host,transition);
   // Discard budgets persisted by older versions; command/receipt persistence is separate.
   sessionStorage.removeItem(failureKey(charId,kind));
   const failed=failureBudgets.get(failureKey(charId,kind))??{count:0};
-  active={kind,charId,panel,host,transition,status,retry,back,failures:failed.count,lastError:failed.error,...binding};
+  active={kind,charId,panel,host,transition,status,retry,back,shut,failures:failed.count,lastError:failed.error,...binding};
   const view=active;
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=(restoring=false)=>{
     if(session.busy || active!==view)return;
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){paint('ERROR',view.lastError,{countFailure:false});return;}
     view.mountGeneration=(view.mountGeneration??0)+1;
-    view.failureCounted=false;view.previewMount=null;view.restoring=restoring;
+    view.failureCounted=false;view.previewMount=null;view.arrived=null;view.restoring=restoring;
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
-    view.ahead=serviceAhead(kind,charId,view.program);
+    const here=standingAtHub(charId);
+    view.ahead=serviceAhead(kind,charId,view.program,Boolean(here));
     globalThis.roWorldTreeAhead?.(view.ahead.files); // G8L-211 R7: off the World Tree this is a trip into it: its NPCs load behind the film (app.js)
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>{media?.arrived();view.ahead.arrived();}});};
+      {restore:restoring,controllerHint:here,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>{media?.arrived();view.ahead.arrived();}});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING' || view.openingFailed));
@@ -167,7 +178,7 @@ export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
   const unlock=()=>{if(session.busy || active?.kind===kind)return;ensureMedia();media.unlock();};
   for(const tab of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){
-    tab.addEventListener('pointerdown',unlock);
+    tab.addEventListener('pointerdown',()=>{unlock();void picture(kind).catch(()=>{});});
     tab.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
     tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,
       identityFailure:restoreRequest?.error ? restoreRequest : null});});

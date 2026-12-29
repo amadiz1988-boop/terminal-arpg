@@ -11,11 +11,25 @@ export function parseTownMapFlags(text) {
     .filter(Boolean));
 }
 
-export function parseBlockedWorldMapFlags(text) {
-  return new Set(String(text).split(/\r?\n/).map((line) =>
-    line.trim().match(/^([a-z0-9_]+)\s+mapflag\s+(?:nowarpto|gvg|battleground)(?:\s|$)/)?.[1])
-    .filter(Boolean));
+// The texts in the server's load order: a later `off` line takes that one flag off its map (npc.cpp npc_parse_mapflag).
+export function parseBlockedWorldMapFlags(...texts) {
+  const on = new Set();
+  for (const line of texts.join('\n').split(/\r?\n/)) {
+    const [, map, flag, value] = line.trim()
+      .match(/^([a-z0-9_]+)\s+mapflag\s+(nowarpto|gvg|battleground)(?:\s+(\S+))?(?:\s|$)/) ?? [];
+    if (map) on[value?.toLowerCase() === 'off' ? 'delete' : 'add'](`${map} ${flag}`);
+  }
+  return new Set([...on].map((key) => key.split(' ')[0]));
 }
+
+// G8L-211: g8l_vendor_limits_off.txt is loaded last and is read from the same server folder, so a server without it (before Native #442) keeps
+// its maps blocked here too: the map never offers what the server refuses.
+export const BLOCKED_FLAG_FILES = Object.freeze([
+  'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
+  'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
+  'npc/mapflag/battleground.txt', 'npc/custom/g8l_vendor_limits_off.txt']);
+export const readBlockedWorldMaps = async (nativeRoot) => parseBlockedWorldMapFlags(
+  ...await Promise.all(BLOCKED_FLAG_FILES.map((path) => readFile(join(nativeRoot, path), 'utf8').catch(() => ''))));
 
 // Presentation/preflight catalog built from current rAthena script topology,
 // active map detail and map cache. The Native command remains authoritative.

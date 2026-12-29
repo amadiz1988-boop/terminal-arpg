@@ -4,7 +4,7 @@
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
 import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
-import { funnelTrips } from './odin-gfx-funnel-path.mjs';
+import { carryAt, funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { soilOf } from './odin-gfx-funnel-soil.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { WALL, dustAir } from './odin-gfx-dustwall.mjs';
@@ -184,6 +184,7 @@ export function installWeatherArt(P) {
     });
     try { return people.apply(this, args); } finally { for (const [m, own] of moved) m.renderEntity = own; }
   };
+  if (gfx.bodies) gfx.bodies.swirl = (t, from) => { const e = on && live && FUNNEL_OF[live.kind] ? live : null, at = e && funnelAt(shaped(e, gfx.clock(), 0), gfx.clock())?.pos; return at ? carryAt(t, from, at) : null; }; // 有人被捲走：繞著現在這根柱子轉
   gfx.seaEvents?.((map, ms) => (on ? seaEvents(map, ms) : []));
   P.tuneEnvironment((env, map, ms) => {
     if (!on || clean(map) === '') return env;

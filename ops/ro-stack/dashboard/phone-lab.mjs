@@ -231,12 +231,13 @@ function decide(list) {
 }
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, one, i) => { const ids = PANES ? PANE_TURNS[i].ids : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
-// ?ab=finger：大招影片照真的時間播（phone-lab-finger.mjs），約 2 分半
+// ?ab=finger：大招影片照真的時間播（phone-lab-finger.mjs），約 3 分鐘；最後順便比擋風玻璃裂痕開／關（同一頁，不另外開網址）
 async function finger() {
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); } await setup(SETUP.mobs); const F1 = await import('./phone-lab-finger.mjs'), { gl } = P.parts();
     const r = await F1.runFinger({ L: stage.strike(x => ({ ...x, busy: () => false })), gl, step, beat, now, tell: say, hide: on => { $('panel').hidden = on; }, quiet: on => { swinging = on ? false : hits; }, burst: async each => { const was = swinging; if (each) swinging = each; try { return await burst(); } finally { swinging = was; } } });
+    r.crack = await F1.runCrack({ glass: P.parts().glass, steps, burst, tell: say, even: async () => { seed = 7; swing = 0; await steps(12); } });
     const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', text = F1.line(r, version, `${stage.canvas.width}x${stage.canvas.height}`), sent = await send(text);
     $('rows').replaceChildren(...Object.entries(r.rows).map(([id, x]) => { const tr = document.createElement('tr'); for (const v of [F1.NAMES[id], `${x.fps} 格`, x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
     if (!$('replay')) { const b = Object.assign(document.createElement('button'), { id: 'replay', type: 'button', textContent: '再看三次切換的那一下（看有沒有閃）' }); $('result').prepend(b); } $('replay').onclick = () => void r.replay().catch(fail);
