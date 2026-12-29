@@ -30,6 +30,7 @@ export class StateSseRollout {
         safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
         ...(file.odinEyeMaintenance === true ? { odinEyeMaintenance: true } : {}), // 12/15: server-wide 奧丁之眼維護 switch ({"odinEyeMaintenance": true}); heartbeats carry it to every page
         ...(file.weatherArt === true ? { weatherArt: true } : {}), // 12/29: 全服氣象事件總開關（{"weatherArt": true}，改完打一次 config-reload）；頁面另外要 ?weatherart=1
+        ...(file.weatherForce === true ? { weatherForce: true } : {}), // 12/29: 天氣會推人（要和 weatherArt 一起開）；關掉＋config-reload＝正在推的立刻收掉
       };
     } catch (error) {
       if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
