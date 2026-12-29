@@ -4,7 +4,7 @@ import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import { commandOutcome, isNotDelivered } from '../../command-outcome.mjs';
 import { readJson } from '../../http-read.mjs';
-import { requestCommandJson } from '../../command-post.mjs';
+import { abandonCommand, requestCommandJson } from '../../command-post.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -142,7 +142,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
-export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null } = {}) {
+export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null, abandon = abandonCommand } = {}) {
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
   let pending = read();
@@ -169,8 +169,16 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
       const intent = pending;
-      // A single not-found cannot prove that the original POST will never arrive.
-      return readJson(request, '/api/gacha/commands/' + intent.body.commandId, options);
+      try { return await readJson(request, '/api/gacha/commands/' + intent.body.commandId, options); }
+      catch (error) {
+        // A not-found alone cannot prove that the original POST will never arrive, so the id is closed at the server (command-abandon.mjs, INSERT IGNORE on
+        // the command's primary key): closed = that POST can never be taken any more; the POST was first = its own row comes back. No answer = kept.
+        // An id known to have been taken (uncertain) is not closed.
+        if (error.status !== 404 || error.message !== 'command_not_found' || intent.uncertain) throw error;
+        const command = await abandon(charId, intent.body.commandId, options).catch(() => null);
+        if (!command) throw error;
+        return { command };
+      }
     },
     // G8L-211 W2-B (rule A1): only status + reasonCode classify; a draw intent's receipt says outcome UNCERTAIN while it is
     // still GACHA_EXECUTING (PROGRESS), which is not an unknown result.
