@@ -271,8 +271,8 @@ void main() {
     vec4 mvPosition = vec4(0.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
     vec4 gone = vec4(2.0, 2.0, 2.0, 1.0);
     float seed = aPaint.w;
-    vec3 mass = aMass.xyz, spray = aSpray.xyz, n = aSkin.xyz;
-    float woke = wakeAge(aFoot.xz), age = woke - aMass.w, own = age - 0.05 - fract(seed * 7.31) * 0.24;
+    vec3 mass = aMass.xyz * REACH16, spray = aSpray.xyz * REACH16, n = aSkin.xyz;
+    float woke = wakeAge(aFoot.xz), age = woke - aMass.w * REACH16, own = age - 0.05 - fract(seed * 7.31) * 0.24;
     vec3 foot = vec3(aFoot.x, aFoot.y * smoothstep(0.0, 1.5, woke), aFoot.z);
     // The sun's view has a flat projection. It draws every third spray, larger, and leaves holes that let flecks of light through.
     bool casting = projectionMatrix[3][3] > 0.5;
@@ -285,7 +285,7 @@ void main() {
     p.xz += leaning(windAt(foot.xz), local.y, foot.xz);
     p.xz += wind * 0.13 + toss * (0.012 + 0.035 * length(wind));
     p.y -= dot(wind, n.xz) * 0.10 - toss.x * 0.012;
-    float size = aSpray.w * open * uFuller * (casting ? 1.30 : 1.0);
+    float size = aSpray.w * REACH16 * open * uFuller * (casting ? 1.30 : 1.0);
 
     vec3 look = casting ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(cameraPosition - p);
     if (!casting) {
