@@ -1,7 +1,7 @@
 // G8L-211 service shell: leaving a World Tree service, shared by test-service-shell-exit-browser.mjs and its mutations.
 // Independent source: the user, 12/24 — 「任何服務按 ×，一律原地回世界樹七張卡片」, wherever it was opened from; no reload, no new login, no new
 // connection, and the next card opens at once. Real index.html and modules in a real Chromium against the synthetic fixture server.
-// Judged by what the player sees and what the page sends. `transform(pathname, text)` changes a served file in memory (mutations).
+// Judged by what the player sees and what the page sends. before/after(page, service): around the first opening of each (test-g211-npc-stand-service.mjs). `transform(pathname, text)` changes a served file in memory (mutations).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,7 +69,7 @@ const playOf = async () => {
   const film = shell.film.getBoundingClientRect(), board = shell.board.getBoundingClientRect();
   return {top: film.top, free: board.top - film.top, above: shell.film.contains(document.elementFromPoint(195, 100)), inside: shell.film.contains(document.elementFromPoint(195, film.top + 60))};
 };
-export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null} = {}) {
+export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null, before = null, after = null} = {}) {
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
   const browser = await chromium.launch();
   try {
@@ -120,7 +120,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     // ×, 上一頁 and the other menu keys, each service; the next card right after the ×.
     const frames = {};
     for (const service of services) {
-      await card(service); await opened(service); frames[service] = await page.evaluate(frameOf, service);
+      await before?.(page, service); await card(service); await opened(service); await after?.(page, service); frames[service] = await page.evaluate(frameOf, service);
       if (shotDir) await page.screenshot({path: path.join(shotDir, `exit-${service}.png`)});
       // A phone may refuse the first play(): the service music starts again on the first tap anywhere on the board (service-audio.mjs listens on its film).
       if (['card_synthesis', 'job_change'].includes(service)) assert.equal(await page.evaluate(id => { let heard = false; document.querySelector(`#${id} .svc-film`).addEventListener('pointerdown', () => { heard = true; }, {once: true});
