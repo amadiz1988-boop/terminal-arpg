@@ -24,14 +24,15 @@ export function createStory({ post, map, marks: show = () => {}, off = () => {},
     if (!on()) return; const at = map(); if (at !== where) { where = at; looked = false; people = new Set(); if (marks) lay(null); } if (at !== null && towns.includes(at) && (fresh || !looked)) look();
   }
   function stop() { dead = true; towns = null; people = new Set(); if (marks) lay(null); for (const w of waiting.values()) { clearTimeout(w.timer); w.no(fail('story_off')); } waiting.clear(); win.removeEventListener('native:social', heard); listening = false; }
+  // 畫面上點到的人（站著的「地圖:外觀:x,y」、走動的角色編號）→ 劇情裡的編號；沒有劇情回 null
+  function find(id) { if (!on() || !people.size) return null; const who = String(id); if (people.has(who)) return who; const [m, cls, xy] = who.split(':'); return xy && people.has(`${m}:?:${xy}`) ? `${m}:?:${xy}` : null; }
   return {
     on, call, sync, solve: () => on() && solve, // 手札能不能「放在一起想想」
     allow(cap) { // capabilities.story：沒有這一欄＝沒開。被關掉之後，重新整理前都不再送
       if (dead) return; const next = Array.isArray(cap?.towns) ? cap.towns : null; if (next === null) { if (towns !== null) { stop(); dead = false; off(); } return; }
       solve = cap.solve === true; const same = towns !== null && towns.join() === next.join(); towns = next; if (!listening) { listening = true; win.addEventListener('native:social', heard); } if (!same) sync(true);
     },
-    // 畫面上點到的人（站著的「地圖:外觀:x,y」、走動的角色編號）→ 劇情裡的編號；沒有劇情回 null
-    find(id) { if (!on() || !people.size) return null; const who = String(id); if (people.has(who)) return who; const [m, cls, xy] = who.split(':'); return xy && people.has(`${m}:?:${xy}`) ? `${m}:?:${xy}` : null; },
+    find, opener(id) { const key = find(id), url = key && marks?.first?.[key]; return key ? (url ? { audioUrl: url } : {}) : null; }, // opener：現在點他，開場那句的錄音（先載用）；沒錄音回 {}，沒有劇情回 null
     target: id => (String(id).includes(':') ? { spot: String(id) } : { cast: Number(id) }),
     diagnostics: () => ({ on: on(), towns, where, looked, people: people.size, marks: marks ? Object.keys(marks.on).length : 0, waiting: waiting.size }),
   };

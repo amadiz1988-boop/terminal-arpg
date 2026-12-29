@@ -62,6 +62,10 @@ test('進圖問一次；同一張圖不再問，換圖、重連才問；不在�
   assert.equal(r.story.find(9001), '9001'); assert.equal(r.story.find('testmap:777:10,10'), 'testmap:?:10,10'); assert.equal(r.story.find('testmap:54:12,10'), null); assert.deepEqual(r.story.target('testmap:?:10,10'), { spot: 'testmap:?:10,10' }); assert.deepEqual(r.story.target('9001'), { cast: 9001 });
   r.story.sync(true); assert.equal(r.sent.length, 2); r.go('testroom'); assert.equal(r.shown.at(-1), null, '換圖：記號先收'); assert.equal(r.story.find('9001'), null); assert.equal(r.sent.length, 3); r.go('elsewhere'); assert.equal(r.sent.length, 3);
 });
+test('開場那句的錄音：整份換、一部分改、null＝沒錄音；沒有劇情的人回 null', async () => {
+  const r = rig({ reply: () => ({ ...LOOK, marks: { ...LOOK.marks, first: { 9001: '/a.ogg', 'testmap:?:10,10': '/b.ogg' } } }) }), of = () => ['9001', 'testmap:77:10,10', 'testmap:53:12,10', '5'].map(r.story.opener); assert.deepEqual(of(), [null, null, null, null]); r.story.allow({ towns: ['testmap'] }); await tick();
+  assert.deepEqual(of(), [{ audioUrl: '/a.ogg' }, { audioUrl: '/b.ogg' }, {}, null]); r.push({ commandId: 'x', marks: { map: 'testmap', on: {}, first: { 9001: null, 'testmap:53:12,10': '/c.ogg' } } }); assert.deepEqual(of(), [{}, { audioUrl: '/b.ogg' }, { audioUrl: '/c.ogg' }, null]); r.push({ commandId: 'y', marks: { map: 'testmap', all: true, on: {} } }); assert.deepEqual(of(), [{}, {}, {}, null]);
+});
 test('進圖那一問被回忙：同一張圖不自動重試', async () => { const r = rig({ reply: () => ({ status: 'REJECTED', error: 'story_busy' }) }); r.story.allow({ towns: ['testmap', 'testroom'] }); await tick(); for (let i = 0; i < 20; i++) r.story.sync(); assert.equal(r.sent.length, 1); r.go('testroom'); assert.equal(r.sent.length, 2); });
 test('回絕、直接回錯、沒回音都不自動重問；別張圖的記號丟掉', async () => {
   const r = rig({ reply: b => (b.op === 'look' ? LOOK : b.op === 'ask' ? { status: 'REJECTED', error: 'story_locked' } : b.op === 'book' ? Object.assign(new Error('x'), { code: 'story_busy' }) : null) }); r.story.allow({ towns: ['testmap'] }); await tick();
