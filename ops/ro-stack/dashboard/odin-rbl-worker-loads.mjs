@@ -74,8 +74,16 @@ class Floats {
   }
   done() { return this.length === this.a.length ? this.a : this.a.slice(0, this.length); }
 }
+// 地圖最外面那一圈底色全黑的地磚（204 張玩家的圖有 154 張；休格爾沿著海一整條黑框，使用者 12/29）當成沒鋪：什麼光下都是黑的，沒有內容；不鋪，後面的海和天邊就接上來。
+// 從地圖邊往內看，前面都沒鋪、輪到的又是全黑才算（原野 08 是外面兩格沒鋪、第三格黑），圖中間的黑地磚不動
+export function dropFrame({ width, height, surfaces, tiles }) {
+  for (let d = 0; d < 4; d++) for (let y = d; y < height - d; y++) for (let x = d; x < width - d; x += y === d || y === height - 1 - d ? 1 : Math.max(1, width - 1 - 2 * d)) {
+    const cell = surfaces[x + y * width], c = tiles[cell.tile_up]?.color, bare = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => { const X = x + i, Y = y + j; return X < 0 || Y < 0 || X >= width || Y >= height || (Math.min(X, Y, width - 1 - X, height - 1 - Y) < d && surfaces[X + Y * width].tile_up < 0); });
+    if (c && bare && !c[0] && !c[1] && !c[2]) cell.tile_up = -1;
+  }
+}
 export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
-  const { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT;
+  dropFrame(gnd); const { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT;
   let mesh = 0, water = 0;
   for (let y = 0; y < height; ++y) {
     for (let x = 0; x < width; ++x) {

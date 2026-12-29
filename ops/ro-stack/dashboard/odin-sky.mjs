@@ -45,8 +45,9 @@ export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0
 export const farShore = () => farMap; // 換圖就換一份：shore 四個邊外是不是海、level 水位
 // 水面吃的霧：顏色＝天邊，和旁邊的地一樣（farInto）；平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠
 // 城鎮空拍機：陸地的霧照城鎮的（很遠才開始），水面照狩獵沉浸的遠近淡；不然還沒淡完就到地圖邊，圖外一條藍帶、邊上一條線
+export const tourFog = fog => (airOn || !tour || !edged(fog) ? fog : { ...fog, use: true, exist: true, near: Math.min(fog.near, AIR.near + tour.high), far: Math.min(fog.far, AIR.far + tour.high) }); // 自製的河湖池也用這組遠近（odin-sea.mjs）
 export function seaFog(fog) {
-  if (!edged(fog) || !fog?.use || !fog.exist || !(airOn || tour)) return fog; const rgb = airOn ? sky?.rgb : tour.rgb, { near, far } = airOn ? fog : { near: Math.min(fog.near, AIR.near + tour.high), far: Math.min(fog.far, AIR.far + tour.high) };
+  if (!fog?.use || !fog.exist || !(airOn || (tour && edged(fog)))) return fog; const rgb = airOn ? sky?.rgb : tour.rgb, { near, far } = tourFog(fog);
   return { ...fog, use: true, exist: true, color: rgb && farMap.mapped && look.cave !== true ? farHaze(rgb) : fog.color, near: Math.max(4, near - 28), far: Math.max(60, far - 75) };
 }
 export function farUniforms(gl, loc, ground) {

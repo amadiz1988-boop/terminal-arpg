@@ -159,7 +159,7 @@ export function voidCells(list, count) {
   const cols = Math.round(Math.sqrt(count)), w = 1 / cols, h = 1 / Math.ceil(Math.sqrt(count));
   return [0, 1].flatMap(k => { const i = list?.[k] ?? -1, u = i % cols, v = Math.floor(i / cols); return i < 0 ? [2, 2, 2, 2] : [u * w, v * h, (u + 1) * w, (v + 1) * h]; });
 }
-// 頂點：這裡的地淡進天邊幾成。邊外是海的那一段，露出水面的地不淡（使用者 12/29：遠處一塊白色平台、幾個白尖角）：背後是海、不是霧，淡了只剩一個白色剪影；水底照淡，才接得上圖外的海底
+// 頂點：這裡的地淡進天邊幾成。邊外是海的那一段，露出水面的地不淡（使用者 12/29：遠處一塊白色平台、幾個白尖角）：背後是海、不是霧，淡了只剩一個白色剪影；水底照淡，才接得上圖外的海底；夠遠時圖外的海也已經是天邊的顏色，陸地就跟著淡
 // 遠到完全變成霧色的東西（地、房子、樹、會動的模型）融進它背後那個位置的天空：地平線以下一律是天邊的顏色，往上照天空那條霧帶變回一般的霧色（odin-sky.mjs land，同一條算式）。
 // 以前一律是一般的霧色，背後卻是漸層，輪廓全露出來（最多差 54 階）。看上去多高在頂點算。uG211Haze＝天邊的顏色、霧帶爬多高（0＝沒有這片天：俯視、洞穴、?sky=old，照原本的霧色）
 const SKY_AT_VS = 'uniform vec4 uG211Haze; out float vG211Sky; float g211Sky(vec3 p) { if (uG211Haze.a <= 0.0) return 1.0; vec3 v = (uModelViewMat * vec4(p, 1.0)).xyz; return smoothstep(0.0, uG211Haze.a, -dot(v, uModelViewMat[1].xyz) / length(v)); }';
@@ -169,7 +169,7 @@ const EDGE_FADE = [
   'uniform vec2 uG211Edge; uniform vec4 uG211Coast[16]; uniform float uG211Level; out float vG211Edge; // 地圖長寬；四個邊各 16 段：外面幾成是海（odin-sky.mjs borderMap）；水位（往下為正）',
   'float g211Shore(int s, float u) { float x = clamp(u * 16.0 - 0.5, 0.0, 15.0); int i = int(x), j = min(i + 1, 15); return mix(uG211Coast[s * 4 + i / 4][i % 4], uG211Coast[s * 4 + j / 4][j % 4], x - float(i)); }',
   'float g211Edge(vec3 p) { vec2 e = min(p.xz, uG211Edge - p.xz); float r = uG211Edge.x > 0.0 ? 1.0 - smoothstep(6.0, 34.0, min(e.x, e.y)) : 0.0, dry = clamp(uG211Level - p.y, 0.0, 1.0); if (r * dry <= 0.0) return r;',
-  '  float wet = e.x < e.y ? g211Shore(p.x * 2.0 < uG211Edge.x ? 0 : 1, p.z / uG211Edge.y) : g211Shore(p.z * 2.0 < uG211Edge.y ? 2 : 3, p.x / uG211Edge.x); return r * (1.0 - dry * smoothstep(0.1, 0.6, wet)); }',
+  '  float wet = e.x < e.y ? g211Shore(p.x * 2.0 < uG211Edge.x ? 0 : 1, p.z / uG211Edge.y) : g211Shore(p.z * 2.0 < uG211Edge.y ? 2 : 3, p.x / uG211Edge.x); return r * (1.0 - dry * smoothstep(0.1, 0.6, wet) * (1.0 - smoothstep(80.0, 200.0, -(uModelViewMat * vec4(p, 1.0)).z))); }',
 ].join(NL);
 export function injectGround(vs, fs) {
   const v = chain(vs, [

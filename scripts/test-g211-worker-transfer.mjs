@@ -154,3 +154,13 @@ test('mutants', { timeout: 120_000 }, async () => {
   console.log(`worker-transfer mutants: ${MUTANTS.length + 3}, survived ${survived.length}: ${survived.join('; ')}`);
   assert.deepEqual(survived, []);
 });
+
+// 使用者 12/29：城鎮空拍機看海，地圖邊一整條黑框（休格爾）；野外 08 是外面兩格沒鋪、第三格黑
+void test('最外圈全黑的地磚不鋪：從邊往內、前面都沒鋪才算；圖中間的黑地磚、邊上有顏色的地磚不動（附變異）', async () => {
+  const src = readFileSync(new URL('../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n'), body = src.slice(src.indexOf('export function dropFrame('), src.indexOf('export function groundFloats('));
+  const rules = async code => { const { dropFrame } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`), n = 12, tiles = [{ color: [0, 0, 0, 255] }, { color: [9, 0, 0, 0] }], map = rows => ({ width: n, height: n, tiles, surfaces: Array.from({ length: n * n }, (_, i) => ({ tile_up: rows(i % n, (i / n) | 0, Math.min(i % n, (i / n) | 0, n - 1 - i % n, n - 1 - ((i / n) | 0))) })) }), run = rows => { const m = map(rows); dropFrame(m); return (x, y) => m.surfaces[x + y * n].tile_up; };
+    const ring = run((x, y, d) => (d === 0 || (x === 6 && y === 6) ? 0 : 1)); assert.deepEqual([ring(0, 0), ring(5, 0), ring(0, 7), ring(11, 4), ring(3, 11), ring(1, 1), ring(6, 6)], [-1, -1, -1, -1, -1, 1, 0]);
+    const deep = run((x, y, d) => (d < 2 ? -1 : d === 2 || d === 5 ? 0 : 1)); assert.deepEqual([deep(2, 2), deep(9, 5), deep(5, 9), deep(3, 3), deep(5, 5)], [-1, -1, -1, 1, 0]);
+    const inner = run((x, y, d) => (d === 1 ? 0 : 1)); assert.deepEqual([inner(0, 4), inner(1, 4)], [1, 0], '外面有鋪：裡面的黑地磚是圖的內容'); };
+  await rules(body); for (const [from, to] of [['c && bare &&', 'c &&'], ['d < 4', 'd < 1'], ['&& !c[0] ', ''], ['cell.tile_up = -1', 'cell.tile_up += 0']]) { assert.equal(body.split(from).length, 2, from); await assert.rejects(rules(body.replace(from, to)), assert.AssertionError, from); }
+});
