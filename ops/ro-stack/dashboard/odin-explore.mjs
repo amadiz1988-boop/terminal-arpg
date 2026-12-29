@@ -16,7 +16,7 @@
 import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
-import { STICK_FOLLOW, createLock, followOn } from './odin-stick-follow.mjs';
+import { STICK_FOLLOW, createGrip, followOn, thumbDeg } from './odin-stick-follow.mjs';
 
 export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §2; 12/05 user: the knob goes 38 px at most)
 // Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most. 150 (stick
@@ -114,8 +114,8 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // the stage's glassRub), in full screen and in the window alike.
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
-// follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭現在的左右角，null＝鏡頭不是玩家的；turn(dir, held)：走的世界方向給鏡頭；on()：試玩頁自己決定開關 }。
-// 只在全螢幕；關著時（預設）下面每一條都照原本的。
+// follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭的左右角，null＝鏡頭不是玩家的；turn(deg, held)：拇指的角度給鏡頭；on()：試玩頁自己決定開關 }。
+// 只在全螢幕；關著時下面每一條都照原本的。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
@@ -144,15 +144,15 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   // be a tap ({id, x, y, t}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
   let press = null, tapper = null, capture = zone, tapId = null, to = '', walkTo = null;
   const keys = new Set();
-  let leading = false, followed = follow !== null && followOn(view); const grip = createLock(stickDir);
+  let leading = false, followed = follow !== null && followOn(view); const grip = createGrip(stickDir);
   const followChanged = () => { followed = follow !== null && followOn(view); };
   const unlead = () => { if (leading) { leading = false; grip.reset(); follow.turn(null, false); } };
-  // 搖桿或鍵盤的位移照「按下時的鏡頭」換成世界方向，也告訴鏡頭往哪轉；undefined＝這次不帶鏡頭，照原本的走法
+  // 搖桿或鍵盤的位移照現在的鏡頭換成世界方向，也告訴鏡頭拇指偏多少；undefined＝這次不帶鏡頭，照原本的走法
   function lead(x, y) {
     const yaw = follow !== null && (follow.on?.() ?? followed) && screen() ? follow.yaw() : null;
     if (!Number.isFinite(yaw)) { unlead(); return undefined; }
-    const dir = grip.read(x, y, yaw, leading ? want : null, now());
-    leading = true; follow.turn(dir, true);
+    const dir = grip.read(x, y, yaw);
+    leading = true; follow.turn(dir === null ? null : thumbDeg(x, y), true);
     return dir;
   }
   const leadKeys = () => { if (!keys.size) { unlead(); return undefined; } let x = 0, y = 0; for (const code of keys) { x += KEYS[code][0]; y += KEYS[code][1]; } return lead(x * 100, y * 100); };
@@ -234,7 +234,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function tap(x, y) {
     if (pad()) return; // 空拍機：點地不叫人物走
     if (!shown || pointer !== null || keys.size) return;
-    if (person(x, y)) return; // 點到居民：跟他說話，不走過去
+    if (person(x, y)) return true; // 點到居民：跟他說話，不走過去，也不算鏡頭的一下（連點他兩下不會把鏡頭轉正）
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
     tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
@@ -300,7 +300,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     pincher = event.pointerId; bx = event.clientX; by = event.clientY;
     win.setPointerCapture?.(pincher);
     look(null);
-    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
+    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by); tapper = null;
   }
   function pinchEnd(id) {
     if (win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
@@ -390,16 +390,17 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }
   // A finger lifts: the stick lets go, or a press / picture finger that never dragged is a tap (let go in time; a cancel is not one). A tap
   // in the stick's area is the camera's tap too, as one elsewhere on the picture is (lookEnd: two of them turn it back, full screen only).
-  function pressEnd(event, type) {
-    if (tapper !== null && event.pointerId === tapper.id) {
+  function pressEnd(event, type) { // 回 true＝這一下點到居民
+    let met = false; if (tapper !== null && event.pointerId === tapper.id) {
       const t = tapper; tapper = null;
-      if (type === 'pointerup' && now() - t.t < TAP_MS) tap(t.x, t.y);
-      if (type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
+      if (type === 'pointerup' && now() - t.t < TAP_MS) met = tap(t.x, t.y) === true;
+      if (!met && type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
     }
     if (press !== null && event.pointerId === press.id) {
       if (press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
       press = null;
     } else if (event.pointerId === pointer) release();
+    return met;
   }
   zone.addEventListener('pointerdown', event => {
     if (!shown || room) return;
@@ -469,13 +470,13 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     }
     if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
-    turning = true; // the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
+    turning = true; if (tapper?.id === looker) tapper = null; // 轉鏡頭、擦玻璃：滑過 10 點就不是點人、點地板。the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
     if (!rubber) look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
-    pressEnd(event, type);
+    const met = pressEnd(event, type);
     if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
-    else if (event.pointerId === looker) lookEnd(type === 'pointerup');
+    else if (event.pointerId === looker) lookEnd(type === 'pointerup' && !met);
   });
   // G3 the glass's wipe (PLAN §6, the user's 12/09 ①): a finger that starts on fog / water on the picture (not the stick's area while it shows) wipes
   // where it goes. Every listener is passive and never prevents or stops anything: the stick, a tap, the camera, a pinch and the window's page scroll

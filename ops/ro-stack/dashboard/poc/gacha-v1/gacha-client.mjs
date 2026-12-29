@@ -4,7 +4,7 @@ import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import { commandOutcome, isNotDelivered } from '../../command-outcome.mjs';
 import { readJson } from '../../http-read.mjs';
-import { requestCommandJson } from '../../command-post.mjs';
+import { abandonCommand, requestCommandJson } from '../../command-post.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -89,6 +89,14 @@ export function gachaRedeemReadback(receipt, snapshot) {
     : rows.some(row => row[index] === x.sourceIndex && row.itemId === x.itemId &&
       sameIdentity(row.itemIdentity, x.itemIdentity) && row.amount === x.sourceAmountAfter);
 }
+// Do these rows (/api/kafra) already show the exchange `command`? An exchange leaves the character's revision as it is and moves only the inventory (and
+// storage) generation. R143, first exchange after a reload: CONFIRMED came before the pushed change, the rows in hand were of the same revision with the old
+// inventoryGeneration, so a check by revision took them for current, and the receipt's inventoryGenerationAfter never matched them.
+export function gachaRowsReached(rows, command) {
+  const r = command?.receipt;
+  return !r || rows?.consistent === true && rows.inventoryGeneration >= r.inventoryGenerationAfter &&
+    (r.redeem.storageGenerationAfter === null || rows.storageGeneration >= r.redeem.storageGenerationAfter);
+}
 const stable = (a, b) => sameIdentity(a, b);
 const uint = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const validInventory = rows => Array.isArray(rows) && new Set(rows.map(r => r?.inventoryIndex)).size === rows.length &&
@@ -134,7 +142,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
-export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null } = {}) {
+export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null, abandon = abandonCommand } = {}) {
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
   let pending = read();
@@ -161,8 +169,16 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
       const intent = pending;
-      // A single not-found cannot prove that the original POST will never arrive.
-      return readJson(request, '/api/gacha/commands/' + intent.body.commandId, options);
+      try { return await readJson(request, '/api/gacha/commands/' + intent.body.commandId, options); }
+      catch (error) {
+        // A not-found alone cannot prove that the original POST will never arrive, so the id is closed at the server (command-abandon.mjs, INSERT IGNORE on
+        // the command's primary key): closed = that POST can never be taken any more; the POST was first = its own row comes back. No answer = kept.
+        // An id known to have been taken (uncertain) is not closed.
+        if (error.status !== 404 || error.message !== 'command_not_found' || intent.uncertain) throw error;
+        const command = await abandon(charId, intent.body.commandId, options).catch(() => null);
+        if (!command) throw error;
+        return { command };
+      }
     },
     // G8L-211 W2-B (rule A1): only status + reasonCode classify; a draw intent's receipt says outcome UNCERTAIN while it is
     // still GACHA_EXECUTING (PROGRESS), which is not an unknown result.
@@ -295,13 +311,34 @@ export function createGachaHub({ read, changed = () => {}, note = console.warn }
   };
 }
 
+// Waits for something the push brings: ends when `done` holds, at the deadline or with the view. One wait at a time; wake() after each change it may be waiting for.
+export function createPushWait({results, wait, connected, timeoutMs = 6000}) { // past the server's own 5 s deadline for a promised content (gacha-push.mjs NOT_DELIVERED)
+  let check = null;
+  return {
+    wake: () => check?.(),
+    async until(done, command, signal) {
+      const bus = results();
+      if (!connected() || !bus?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || done()) return;
+      const waiting = new AbortController(), end = () => waiting.abort();
+      signal.addEventListener('abort', end, {once: true}); check = () => { if (done()) end(); };
+      try { await wait(bus, command.commandId, done, {charId: command.charId, timeoutMs, onDeadline: end, signal: waiting.signal}); }
+      finally { check = null; signal.removeEventListener('abort', end); }
+    },
+    // The content a page opened ahead of: waiting(true) now, waiting(false) once it is here or the deadline passed.
+    first(done, command, waiting) {
+      waiting(true);
+      void this.until(done, {...command, resultingRevision: 0}, new AbortController().signal).finally(() => waiting(false));
+    },
+  };
+}
+
 // Native full/delta owns the live balance; the entry snapshot only fills the initial gap.
-export function createWalletView({live, entry, coins, coin, current, documentImpl = document}) {
+export function createWalletView({live, entry, coins, coin, current, missing = () => '待同步', documentImpl = document}) {
   let pushedWallet;
   const render = () => {
     const balance = live ? pushedWallet ?? entry()?.native?.wallet?.balance : coins();
     const text = documentImpl.createElement('span');
-    text.textContent = Number.isSafeInteger(balance) ? balance.toLocaleString() : '待同步';
+    text.textContent = Number.isSafeInteger(balance) ? balance.toLocaleString() : missing();
     const nodes = [text], icon = live ? entry()?.native?.wallet?.icon || coin : coin;
     if (typeof icon === 'string') {
       const image = documentImpl.createElement('img'); image.src = icon; image.alt = ''; nodes.unshift(image);
@@ -316,3 +353,14 @@ export function createWalletView({live, entry, coins, coin, current, documentImp
   };
   return {render, apply};
 }
+
+// The preview page's cards (LIVE has the character's own).
+export const CARDS = [
+  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
+  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
+  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
+  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
+  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
+  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
+  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
+];

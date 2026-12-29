@@ -46,7 +46,7 @@ function page(appSource, read, { refresh = noop, displayedCharacter = character 
     setSupplyCycle: noop, syncGrindTargetSummary: noop,
     currentWebInterest: () => activeTab === 'equipment' ? 'inventory' : 'lobby', ObservationInterest: { INVENTORY_PAGE: 'inventory' },
     refresh, reportWebPresence: noop, restartCombatDelivery: noop, restartStatePolling: noop,
-    rankingState: {}, rankingJobIds: [0, 1], captureClassicAccountScope: () => ({ isCurrent: () => true }),
+    rankingState: {}, rankingJobIds: [0, 1], rankingSameJob: {}, captureClassicAccountScope: () => ({ isCurrent: () => true }),
     api: async url => { rankingReads.push(url); return { ranking: { entries: [character], generatedAt: null } }; },
     renderRanking: () => rankings.push(context.characterShowcase.manifest?.version),
   });

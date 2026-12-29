@@ -22,7 +22,7 @@ const choice = (name, all) => (search = globalThis.location?.search ?? '', store
   try { if (ok(q)) store.setItem(`g8l-${name}`, q); else q = store.getItem(`g8l-${name}`); } catch { /* 存不了：只照網址 */ }
   return ok(q) ? q : all[0];
 };
-export const seaChoice = choice('sea', ['mild', 'old', 'new']), waterChoice = choice('water', ['new', 'old']); // 海（預設 mild 平常的海；new 再加暴風那一批、old 退回原廠水）；河、湖、池塘、護城河（預設開，?water=old 退回原廠）
+export const seaChoice = choice('sea', ['mild', 'old', 'new']), waterChoice = choice('water', ['new', 'old']), eventChoice = choice('event', ['off', 'typhoon', 'glow']); // 海（預設 mild 平常的海；new 再加暴風那一批、old 退回原廠水）；河、湖、池塘、護城河（預設開，?water=old 退回原廠）；氣象事件試看（odin-sea-event.mjs trial，預設關）
 // ---- 讀檔、傳給顯示卡
 const ASTC = Object.freeze({ 4: 0x93b0, 5: 0x93b2, 6: 0x93b4, 8: 0x93b7 }), pad = n => Math.ceil(n / 16) * 16, side = (n, l) => Math.max(1, n >> l);
 const bytesOf = (s, l) => (s.block ? Math.ceil(side(s.w, l) / s.block) * Math.ceil(side(s.h, l) / s.block) * 16 : side(s.w, l) * side(s.h, l) * s.ch) * s.n;

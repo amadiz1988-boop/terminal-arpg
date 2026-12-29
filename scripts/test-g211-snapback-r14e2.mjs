@@ -126,14 +126,16 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   const paint = incoming => {
     render.state = render.mergeDashboardState(render.state, incoming, 'push');
     // G8L-211 hotfix: the guarded counter loop (a counter the body does not carry keeps what the screen shows).
-    vm.runInNewContext(source.match(/for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\\u2014';|for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\u2014';/)[0], render);
+    const counters = source.match(/const write = \(selector, text\) => \{[^\n]*\n\s*for \(const \[selector, value\] of \[\['#kills'[\s\S]*?toLocaleString\(\)\);/)?.[0];
+    assert.ok(counters, 'the counter writer moved');
+    vm.runInNewContext(`{${counters}}`, render);
   };
   const client = context.StateDelta.createDeltaClient({apply: paint, fullState: paint, getState: () => render.state,
     reconnect() {throw Error('unexpected reconnect');}});
   const drain = mark => {
     for (const chunk of h.response.writes.slice(mark)) {
       const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
-      if (['full', 'delta', 'patch'].includes(type)) client.handle(type, JSON.parse(data));
+      if (['full', 'delta'].includes(type)) client.handle(type, JSON.parse(data));
     }
   };
   try {
@@ -142,8 +144,6 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
     h.transport.emit(full(2, {kills: 7})); drain(mark); assert.equal(dom.textContent, 7);
     mark = h.response.writes.length;
     h.transport.emit(delta(3, {kills: 8})); drain(mark); assert.equal(dom.textContent, 8);
-    client.handle('patch', {cid: 7, s: {kills: 1}, del: [['kills']]});
-    assert.equal(dom.textContent, 8, 'a stale read cannot replace or delete Native kills');
     mark = h.response.writes.length;
     h.transport.emit(full(4, {kills: 0})); drain(mark); assert.equal(dom.textContent, 0, 'session reset zero is rendered');
     assert.equal(h.reads(), reads);
@@ -153,7 +153,7 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
 
 test('r14e3: safety query keeps one statement and returns ledger kills plus exact comparison versions', async () => {
   const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\nasync function ', start + 1);
+  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\n}\n', start) + 2;
   const queries = [], context = {sql: async query => {queries.push(query); return '7\tphase|mode|owner|own|map|||10|5|100|7|4\t42\t2026-10-16 00:00:00.000\t100\t110\t107';}};
   vm.runInNewContext(dashboard.slice(start, end), context);
   const result = await context.readStateSseFingerprints([7, -1, NaN]);
@@ -226,7 +226,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
   const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
     lastState: {character: {charId: 7}}, socialCursor: null, chatCapabilities: null,
     seen: (type, event) => globalThis.StateDelta.connectionHealth.receive(type, event.data, 7),
-    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {},
+    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {}, applyWeather() {},
     renderEventDelta: lines => applied.push(...lines), persistentLifeState: {},
     applyPushed: () => applied.push('service-state'), StateDelta: {commands: {deliver: () => applied.push('service-command')}},
     renderPersistentLife() {applied.push('diary');},

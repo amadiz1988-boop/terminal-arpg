@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
-import { clientFile } from './odin-rbl-assets.mjs';
+import { clientFile, sha256 } from './odin-rbl-assets.mjs';
 import { DB, tables } from './odin-rbl-paperdoll.mjs';
 import { extractStaticMethod } from './ro-rbl-source.mjs';
 import { jobHitSounds } from './odin-rbl-closure.mjs';
@@ -28,6 +28,12 @@ const DATAINFO = 'data/luafiles514/lua files/datainfo/';
 export const LUA_TABLES = Object.freeze({
   hat: { files: ['accessoryid.lub', 'accname.lub'], table: 'AccNameTable', into: 'HatTable' },
   robe: { files: ['spriterobeid.lub', 'spriterobename.lub'], table: 'RobeNameTable', into: 'RobeTable' },
+  // lazyInit's third merge (DBManager.js:669-697 Object.assign(MonsterTable)): the monsters newer than the vendored MonsterTable, which Legacy would
+  // otherwise draw as MonsterTable[1001], the Scorpion (:1551).
+  mob: { files: ['npcidentity.lub', 'jobname.lub'], table: 'JobNameTable', into: 'MonsterTable' },
+  // Their blob shadow sizes (EntityView.js:272 ShadowTable[job], 1 without a row). The Korean client's files: Taiwan's shadowtable names a monster its own
+  // identity table lacks, so it does not load.
+  shadow: { files: ['jobidentity.lub', 'npcidentity.lub', 'shadowtable.lub'], table: 'ShadowFactorTable', into: 'ShadowTable', dir: 'kr-feb2026/raw/data/luafiles514/lua files/datainfo' },
 });
 const SEX = { female: 0, male: 1 }; // DBManager.js:303 SexTable
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -35,6 +41,7 @@ const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // EntityView.js's module functions, run as they are (the vendored file, not a copy).
 const viewSource = readFileSync(new URL('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/EntityView.js', import.meta.url), 'utf8');
 const { default: JobConst } = await import('../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobConst.js');
+const { default: ShadowTable } = await import('../../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/ShadowTable.js');
 const { default: MountTable } = await import('../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/MountTable.js');
 // The e_option bits updateEffectState mounts on (Renderer/Entity/EntityState.js:390-405 RIDING).
 export const RIDING = Object.freeze(['OPTION_RIDING', 'OPTION_DRAGON1', 'OPTION_DRAGON2', 'OPTION_DRAGON3', 'OPTION_DRAGON4', 'OPTION_DRAGON5', 'OPTION_WUGRIDER', 'OPTION_MADOGEAR']);
@@ -54,14 +61,15 @@ export const styledBody = job => View.getBodyVal.call({ _job: job });
 export async function clientNameTables({ manifest, clientRoot }) {
   const { runLuaTables } = await import('./ro-lua51.mjs');
   const out = {}, sources = {};
-  for (const [kind, { files, table }] of Object.entries(LUA_TABLES)) {
+  for (const [kind, { files, table, dir }] of Object.entries(LUA_TABLES)) {
     const bytes = files.map(file => {
+      if (dir) { const data = readFileSync(join(clientRoot, dir, file)); sources[`${dir}/${file}`] = sha256(data); return data; }
       const row = manifest.rows.get(rblKey(DATAINFO + file));
       if (!row) throw new Error(`client file missing: ${DATAINFO}${file}`);
       sources[`datainfo/${file}`] = row.sha256;
       return readFileSync(clientFile(clientRoot, row));
     });
-    out[kind] = Object.fromEntries([...runLuaTables(bytes).get(table)].filter(([k, v]) => Number.isInteger(k) && typeof v === 'string'));
+    out[kind] = Object.fromEntries([...runLuaTables(bytes).get(table)].filter(([k, v]) => Number.isInteger(k) && typeof v === (kind === 'shadow' ? 'number' : 'string')));
   }
   return { ...out, sources };
 }
@@ -79,13 +87,19 @@ export function lookTables({ universe, names, classNum }) {
 }
 
 // lazyInit's merge (:650-652 Object.assign(HatTable), :660-662 Object.assign(RobeTable), :5921-5934 ItemTable[id] = { ...old, ClassNum }), on `into`.
-export function applyLookTables(into, { hat = {}, robe = {}, classNum = {} }) {
+export function applyLookTables(into, { hat = {}, robe = {}, classNum = {}, mob = {} }) {
   Object.assign(into.HatTable, hat);
   Object.assign(into.RobeTable, robe);
+  Object.assign(into.MonsterTable, mob);
   for (const [id, c] of Object.entries(classNum)) into.ItemTable[id] = { ...(typeof into.ItemTable[id] === 'object' && into.ItemTable[id]), ClassNum: c };
 }
 
 const range = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
+
+// The same for the monsters the eye draws (`ids`): the MonsterTable rows the client gives and the vendored table lacks or gives otherwise. `own` ids
+// (the TW monsters) keep their own row.
+export const mobTable = ({ ids, names, own = {} }) => Object.fromEntries(ids.filter(id => !Object.hasOwn(own, id) && names.mob[id] && names.mob[id].toLowerCase() !== tables.MonsterTable[id]?.toLowerCase()).map(id => [id, names.mob[id]]));
+export const mobShadows = (ids, names) => Object.fromEntries(ids.filter(id => !(id in ShadowTable) && names.shadow[id] !== undefined).map(id => [id, names.shadow[id]]));
 
 // The universe's player looks against the client (call after applyLookTables(tables, ...)):
 //   found: Legacy's keys the client holds. A layer is the paths Legacy tries in turn (UpdateGeneric's fallbacks); every one the client holds joins.

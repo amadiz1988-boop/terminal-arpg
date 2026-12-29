@@ -32,6 +32,7 @@ import { OPENKORE_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs'
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
+const preferencesSource = readFileSync(new URL('../ops/ro-stack/player-preferences.mjs', import.meta.url), 'utf8');
 const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
 class HttpError extends DashboardHttpError { get status() { return this.statusCode; } }
 const account = { accountId: 20, characterId: 30 };
@@ -172,7 +173,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
   const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
-    lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
+    gameEntryBootstrap: null, lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
       sent.push(options);
@@ -242,8 +243,8 @@ function liveHandler(broker, gets = {}, extra = {}) {
     farmProfile: async () => ({ ...HUNT_FARM_BASE }), currentRevision: () => 3,
     enqueue: (...args) => ctx.queueOwnershipCommand(...args),
     refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
-  const preferences = vm.runInNewContext(source.slice(source.indexOf('const defaultPreferences ='),
-    source.indexOf('\nfunction safeTarget(')) + '\n({savePreferences})', {
+  const preferences = vm.runInNewContext(preferencesSource.slice(preferencesSource.indexOf('const defaultPreferences ='),
+    preferencesSource.indexOf('\nreturn { queryPreferences, savePreferences }')) + '\n({savePreferences})', {
     preferenceCache: new Map(), Date,
     sql: async query => {
       if (query.startsWith('SELECT music_enabled,') && query.includes('FROM web_preferences WHERE account_id=20 LIMIT 1;')) return '';

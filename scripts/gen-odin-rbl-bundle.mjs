@@ -328,6 +328,15 @@ export const spriteRestore = { name: 'g8l-sprite-restore', transform(code, id) {
   return code.replace(anchor, '\n\tstatic contextRestored() {\n\t\t_shadow = _angle = _depth = _usepal = null;\n\t}\n\tstatic init(gl) {');
 } };
 
+// G8L-211 中毒的紫色畫面（PoisonEffect.js:16-19）每格問顯示晶片「那張 1×1 白圖還在嗎」（isTexture，主程式停下來等它回話）。那張圖是這個檔自己的、沒有別人會刪，
+// 只有換新繪圖環境時才不算數：改成有就直接用，換新環境時由 odin-rbl-context.mjs 叫 contextRestored 丟掉、下一格重建（同上面 SpriteRenderer 的做法）。
+export const POISON_SWAPS = Object.freeze([
+  [/ && gl\.isTexture\(_filterFrame\.texture\)/, ''],
+  [/\n\tstatic setActive\(bool\) \{/, '\n\tstatic contextRestored() {\n\t\t_filterFrame = null;\n\t}\n\n\tstatic setActive(bool) {'],
+]);
+export const poisonKeepFill = code => swapped('Renderer/Effects/PoisonEffect.js', POISON_SWAPS, code);
+export const poisonKeep = swapPlugin('g8l-poison-keep', 'Renderer/Effects/PoisonEffect.js', poisonKeepFill);
+
 // G8L-211 M44：怪物與 NPC 的幀裁掉補到 2 的次方的空白（odin-rbl-worker-loads.mjs trimFrame）。EntityRender 拿幀尺寸算「不是四邊形本身」的地方改用原本的
 // 2 的次方尺寸（g211PotWidth／g211PotHeight），結果和原本相同：施法光暈的放大比例（EntityRender.js:549-550）、bodyHeight（:1112，名牌／表情高度）；
 // 合成畫布（玩家，EntityComposer）與 2D 路徑依幀尺寸排版，給它們補回原樣的幀（potView）。vendor 檔不動。
@@ -517,7 +526,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, quadHorn, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, actorRelief, spriteElse, lazyCanvas, crashGuard, modelParts],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, poisonKeep, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, quadHorn, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, actorRelief, spriteElse, lazyCanvas, crashGuard, modelParts],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

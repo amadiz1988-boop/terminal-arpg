@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFlags } from '../ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs';
+import { buildWorldMapTeleportCatalog, parseTownMapFlags, readBlockedWorldMaps } from '../ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs';
 import { buildPlayerWorldMapProjection } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { loadWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { parseMapCache } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
@@ -29,9 +29,7 @@ export async function loadGroundMapSelection(nativeRoot) {
   const nativeText = (name) => readFile(join(nativeRoot, name), 'utf8');
   const townFlagMaps = new Set((await Promise.all(['npc/mapflag/town.txt', 'npc/re/mapflag/town.txt']
     .map(async (name) => [...parseTownMapFlags(await nativeText(name))]))).flat());
-  const blockedFlagMaps = new Set((await Promise.all(['npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
-    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt', 'npc/mapflag/battleground.txt']
-    .map(async (name) => [...parseBlockedWorldMapFlags(await nativeText(name))]))).flat());
+  const blockedFlagMaps = await readBlockedWorldMaps(nativeRoot);
   const graph = await loadWarpGraph(nativeRoot);
   const catalog = await buildWorldMapTeleportCatalog({ mapInfo, mapCache, graph, publicRoot, townFlagMaps, blockedFlagMaps, mapNames, sourceIndex });
   const savedPointSources = await Promise.all(['npc/kafras/kafras.txt', 'npc/re/kafras/kafras.txt']

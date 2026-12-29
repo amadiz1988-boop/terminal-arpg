@@ -136,7 +136,8 @@ async function coverModule(source) {
   if (source === POST_SOURCE) return postModule();
   const {mkdtempSync, writeFileSync, copyFileSync} = await import('node:fs'), {tmpdir} = await import('node:os'), {join} = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'g211-cover-post-'));
-  for (const f of ['command-tracking.js', 'http-read.mjs', 'state-write.mjs']) copyFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), join(dir, f));
+  const copied = ['command-tracking.js', 'http-read.mjs', 'state-write.mjs']; // files next to the mutant, not a load of a core script
+  for (const f of copied) copyFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), join(dir, f));
   writeFileSync(join(dir, 'command-post.mjs'), source);
   return import((await import('node:url')).pathToFileURL(join(dir, 'command-post.mjs')).href);
 }

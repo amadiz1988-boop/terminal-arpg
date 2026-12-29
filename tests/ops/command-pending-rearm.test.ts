@@ -21,7 +21,7 @@ const row = (status = 'CONFIRMED', commandId = id, action = 'world_map_teleport'
 
 function browser(read: (cid: number, commandId: string) => Promise<Command | null>, abandon: (() => Promise<Command>) | null = null, retryTimer = false) {
   const shared = browserRecoveryFixture();
-  const c = vm.createContext({setTimeout, clearTimeout, AbortController, console,
+  const c = vm.createContext({performance, setTimeout, clearTimeout, AbortController, console,
     localStorage: shared.storage, navigator: {locks: shared.locks}});
   for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'])
     vm.runInContext(readFileSync(new URL(`../../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), c);

@@ -7,17 +7,16 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
-  艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）
-    spot('alberta', [205, 171], [194, 171], { focus: Object.freeze([240, 171]) }),
-    spot('alberta', [205, 222], [194, 222], { focus: Object.freeze([240, 222]) }),
+  艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]) }),
     spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
-  普隆德拉南門外: Object.freeze(three('prt_fild08', [[103, 286], [115, 283]], [[155, 189], [162, 186]], [[203, 61], [211, 53]])),
-  普隆德拉西門外: Object.freeze(three('prt_fild05', [[219, 245], [227, 244]], [[190, 343], [183, 340]], [[286, 52], [287, 63]])),
+  普隆德拉南門外: Object.freeze(three('prt_fild08', [[227, 65], [238, 65]], [[338, 263], [349, 260]], [[97, 228], [108, 228]])),
+  普隆德拉西門外: Object.freeze(three('prt_fild05', [[339, 116], [336, 105]], [[206, 341], [217, 338]], [[222, 233], [228, 243]])),
   斐揚: Object.freeze(three('payon', [[151, 210], [160, 209]], [[234, 240], [246, 239]], [[118, 59], [126, 57]])),
-  斐揚郊外: Object.freeze(three('pay_fild08', [[195, 229], [184, 225]], [[154, 62], [144, 66]], [[126, 141], [120, 131]])),
+  斐揚郊外: Object.freeze(three('pay_fild08', [[147, 100], [147, 111]], [[200, 218], [206, 208]])),
   斐揚森林: Object.freeze(three('pay_fild01', [[104, 107], [104, 119]], [[167, 259], [157, 253]], [[248, 252], [237, 248]])),
   夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]])]),
   夢羅克沙漠: Object.freeze([...three('moc_fild11', [[208, 190], [220, 189]], [[304, 276], [315, 271]]), ...three('moc_fild12', [[175, 159], [179, 166]], [[74, 358], [86, 361]])]),
@@ -25,16 +24,16 @@ export const PLACES = Object.freeze({
   吉芬: Object.freeze(three('geffen', [[88, 52], [85, 60]], [[151, 57], [148, 49]], [[189, 135], [189, 123]])),
   吉芬郊外: Object.freeze([...three('gef_fild00', [[242, 136], [249, 133]], [[89, 346], [101, 344]]), ...three('gef_fild07', [[87, 187], [99, 184]], [[215, 187], [203, 186]])]),
   艾音布羅克: Object.freeze([...three('einbroch', [[157, 297], [163, 292]], [[229, 187], [230, 195]]), ...three('ein_fild08', [[236, 318], [229, 315]])]),
-  姜餅城: Object.freeze([...three('xmas_fild01', [[89, 74], [84, 67]], [[130, 189], [142, 187]], [[183, 189], [190, 186]]),
+  姜餅城: Object.freeze([...three('xmas_fild01', [[126, 175], [118, 167]], [[192, 195], [184, 203]], [[98, 83], [109, 83]]),
     spot('xmas', [0, 0], [0, 0], { todo: true, why: 'public/ro/data/odin-map-cells 沒有這張圖，雲端驗不了' })]),
   龍之城: Object.freeze(three('louyang', [[220, 192], [223, 199]], [[219, 49], [207, 48]], [[67, 212], [78, 211]])),
   崑崙: Object.freeze(three('gonryun', [[156, 81], [160, 72]], [[219, 131], [209, 129]], [[121, 129], [133, 130]])),
   汶巴拉溪邊: Object.freeze(three('um_fild01', [[91, 94], [99, 94]], [[145, 83], [135, 77]], [[126, 210], [116, 203]])), // 水邊兩格內的乾地
 });
 // 「飛到現場看」飛去哪：地圖＋座標＋動作（動作＝app.js weatherPage 裡同名的那一個）。城鎮用自己的觀賞點、走彩虹橋回城那條路（town）。
-// 野外要等「觀賞區」（E:/codex-task-data/g211-view-spot/PLAN.md：沒有怪、不能戰鬥、可以走動）：做好照 野外地圖: { map, at: [x, y], action } 填一筆；沒填的只播報、不出按鈕。
-export const WILD_VIEWS = Object.freeze({});
-export const visitOf = (e, wild = WILD_VIEWS) => wild[e.map] ?? (/_fild\d/.test(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
+// 野外去「觀賞區」（沒有怪、不能戰鬥、可以走動；ops/ro-stack/view-spots.mjs），上面這幾張圖的觀看點就是那裡的站位。沒有觀賞區的野外只播報、不出按鈕。
+export const WILD_VIEWS = Object.freeze(['prt_fild08', 'prt_fild05', 'pay_fild08', 'xmas_fild01']);
+export const visitOf = (e, wild = WILD_VIEWS) => (/_fild\d/.test(e.map) && !wild.includes(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
 // 台詞用字和地圖名不同的地方：畫面上的地名照地圖名，念的那句照錄音
 export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）
@@ -47,14 +46,14 @@ export const shownText = text => text.replaceAll('姜餅城', '薑餅城');
 const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
-  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '大浪還沒接上（g211-sea-weather 做好後拿掉這一行就會排）' },
-  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30 },
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30 },
+  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
+  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY },
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
-  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '夜光海還沒接上（g211-sea-weather）' },
+  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry },
   fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5 },
   dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry },
   hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },
@@ -67,7 +66,7 @@ export const KINDS = Object.freeze({
   mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
   heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
   petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
-  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, likes: w => dry(w) && !(w.petal > 0) },
+  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0) },
 });
 
 // 48 句錄好的台詞，順序照 docs/WEATHER_BROADCAST_SCRIPTS.md（測試逐字比對）。語音照「文字完全相同」對索引，不靠編號，索引重編也不會播錯句。
@@ -77,9 +76,9 @@ const line = (kind, place, say, text, more = {}) => Object.freeze({ kind, place,
 export const LINES = Object.freeze([
   line('opener', '普隆德拉', 'ahead', '氣象局發布最新天氣特報。普隆德拉一帶天氣出現明顯變化，請民眾留意。', { only: Object.freeze(['tornado', 'thunder', 'dustdevil']) }),
   line('opener', '艾爾貝塔', 'ahead', '這裡是鬼島氣象台，為您播報最新天氣動態。艾爾貝塔目前風浪增強，請注意安全。', { only: Object.freeze(['typhoon', 'waterspout']) }),
-  line('typhoon', '艾爾貝塔', 'ahead', '氣象局發布海上颱風警報。艾爾貝塔外海風浪明顯增強，浪高可達六米，沿岸地區請勿靠近。預計今晚八點風浪達到最強，請民眾遠離海邊。', { when: 'eight' }),
-  line('typhoon', '龜島', 'ahead', '受颱風外圍環流影響，龜島沿岸已出現長浪，浪高五米。氣象局提醒，觀浪行為相當危險，請勿前往堤防與礁岩區。'),
-  line('typhoon', '艾爾貝塔', 'now', '艾爾貝塔風浪即將達到高峰，浪高上看七米。請民眾留在室內，不要前往海邊觀浪。', { when: 'before' }),
+  line('typhoon', '艾爾貝塔', 'ahead', '氣象局發布海上颱風警報。艾爾貝塔外海風浪明顯增強，浪高可達四米以上，沿岸地區請勿靠近。預計今晚八點風浪達到最強，請民眾遠離海邊。', { when: 'eight' }),
+  line('typhoon', '龜島', 'ahead', '受颱風外圍環流影響，龜島沿岸已出現長浪，浪高四米以上。氣象局提醒，觀浪行為相當危險，請勿前往堤防與礁岩區。'),
+  line('typhoon', '艾爾貝塔', 'now', '艾爾貝塔風浪即將達到高峰，浪高達四米以上。請民眾留在室內，不要前往海邊觀浪。', { when: 'before' }),
   line('typhoon', '艾爾貝塔', 'clear', '海上颱風警報解除。艾爾貝塔風浪逐漸減弱，沿岸地區仍請注意長浪。', { off: true, why: '結束不播報（使用者 12/29）' }),
   line('typhoon', '艾爾貝塔', 'now', '氣象局發布異常巨浪警示。艾爾貝塔外海偵測到異常巨浪，浪高可達周圍海浪的兩倍以上，來向難以預測。請沿岸民眾立即遠離水邊。', { when: 'rogue' }),
   line('typhoon', '龜島', 'now', '龜島沿岸出現瘋狗浪，巨浪前方伴隨異常深的波谷，衝擊力強。氣象局呼籲，不要在礁岩與堤防上停留。', { when: 'rogue' }),
@@ -105,7 +104,7 @@ export const LINES = Object.freeze([
   line('blizzard', '汶巴拉', 'now', '汶巴拉正遭受暴雪侵襲，雪花橫飛。氣象局呼籲，非必要請勿前往山區。', { off: true, why: '汶巴拉是叢林，不下雪' }),
   line('aurora', '姜餅城', 'ahead', '受太陽活動影響，姜餅城夜空今晚有機會出現極光，綠色光簾將在北方天空舞動。觀賞請注意保暖，山區夜間行車請小心。', { when: 'tonight' }),
   line('aurora', '汶巴拉', 'now', '汶巴拉上空出現罕見極光，光帶下緣銳利、緩慢波動。氣象局提醒，夜間外出請注意安全。', { off: true, why: '汶巴拉是熱帶叢林，不會有極光' }),
-  line('meteors', '普隆德拉', 'ahead', '今晚普隆德拉夜空將迎來流星雨高峰，每小時可見流星約六十顆。觀賞請選擇光害較少處，夜間外出請注意安全。', { when: 'tonight' }),
+  line('meteors', '普隆德拉', 'ahead', '今晚普隆德拉上空將迎來流星雨高峰，流星一顆接一顆劃過夜空。觀賞請選擇光害較少處，夜間外出請注意安全。', { when: 'tonight' }),
   line('meteors', '斐揚', 'now', '斐揚上空流星活動頻繁，偶有明亮火流星劃過。氣象局提醒，觀賞時請勿在道路中央停留。'),
   line('eclipse', '普隆德拉', 'ahead', '普隆德拉一帶即將出現日蝕，天空將短暫變暗。氣象局提醒，觀測日蝕請使用專用濾鏡，切勿直視太陽，以免傷害眼睛。'),
   line('eclipse', '吉芬', 'now', '日蝕進入全食階段，吉芬天空呈現暮色。請民眾使用合格觀測設備，不要以肉眼直視。', { when: 'total' }),
@@ -134,10 +133,10 @@ const END = Object.freeze(['想看現場的朋友，現在過去還來得及。�
 export const SHOWS = Object.freeze([
   { kind: 'ship', on: false, name: '大船進港', tag: '港口消息', radius: 60, every: 120, at: 40, lead: 10, come: 2, stay: 15, leave: 1.5, spots: [{ place: '艾爾貝塔', ...PLACES.艾爾貝塔[0] }], end: END,
     icon: 'M3 16h18l-3 5H6zM12 3v13M12 4l6 9h-6M10 7l-5 6h5',
-    says: { ahead: ['這裡是鬼島氣象台。艾爾貝塔外海已經可以看到帆影，鬼島號即將進港，港邊視野良好，歡迎前往觀賞。', '為您插播一則港口消息。G8LAND海運的鬼島號正朝艾爾貝塔駛來，船身比港邊的房子還高，等一下畫面會很驚人。'],
-      come: ['現在帶您看到艾爾貝塔港。鬼島號正在收帆減速，船身緩緩靠向碼頭，岸上已經有不少民眾停下腳步。', '記者現在就在碼頭邊。大家可以看到，船影已經蓋過整條棧橋。記者往後退了三步，還是拍不到桅杆的頂端。'],
+    says: { ahead: ['這裡是鬼島氣象台。艾爾貝塔外海已經可以看到帆影，鬼島號即將進港，港邊視野良好，歡迎前往觀賞。', '為您插播一則港口消息。G8LAND海運的鬼島號正朝艾爾貝塔駛來，桅杆比港邊的房子還高，等一下畫面會很驚人。'],
+      come: ['現在帶您看到艾爾貝塔港。鬼島號正在減速，船身緩緩靠向碼頭，岸上已經有不少民眾停下腳步。', '記者現在就在碼頭邊。大家可以看到，船影已經蓋過整條棧橋。記者往後退了三步，還是拍不到桅杆的頂端。'],
       stay: ['記者現在就在碼頭邊。大家可以看到，船影已經蓋過整條棧橋。記者往後退了三步，還是拍不到桅杆的頂端。'],
-      leave: ['鬼島號即將離開艾爾貝塔。船帆正在升起，想揮手道別的民眾，請站在碼頭的黃線後方。'],
+      leave: ['鬼島號即將離開艾爾貝塔。纜繩已經解開，想揮手道別的民眾，請站在碼頭內側。'],
       held: ['受外海風浪影響，鬼島號目前在外海等候，暫時不進港。港務人員表示，安全第一，船不急，請大家也別急。'] } },
   { kind: 'airship', on: false, name: '飛空艇起降', tag: '航班消息', radius: 60, every: 120, at: 80, lead: 10, come: 1.5, stay: 10, leave: 1.5, spots: [], end: END, // spots：停靠點與觀賞點等畫面那一包定
     icon: 'M3 9c0-7 18-7 18 0s-18 7-18 0M9 14l1 5h4l1-5M20 5l2-2v11l-2-2',

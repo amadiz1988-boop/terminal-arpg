@@ -92,7 +92,7 @@ const nowCheck = E => {
     const t = STARTS[1] + i * 7 * MIN, list = E.noticesNow(t), live = E.cycleEvents(E.cycleAt(t)).filter(e => e.phases.announce <= t && t < e.phases.clear); assert.deepEqual(list.map(n => n.event.id).sort(), live.map(e => e.id).sort()); if (!list.length) seen.add('none');
     list.forEach((n, k) => {
       const text = n.words.map(w => w.text).join(''), said = E.cycleNotices(E.cycleAt(t)).find(x => x.id === n.id); seen.add(n.moment); assert.equal(n.host, said.host, '中途進來也是同一位主播'); assert.equal(n.moment, t < said.at || n.moment === 'ahead' ? 'ahead' : 'now');
-      if (n.moment === 'ahead') assert.ok(t < n.event.phases.peak && /預計約\d+分鐘後/.test(text)); else assert.ok(/正在發生/.test(text) && !/即將達到高峰/.test(t < n.event.phases.peak ? '' : text), text); if (k && list[k - 1].moment === 'ahead') assert.equal(n.moment, 'ahead', '正在發生的先播');
+      if (n.moment === 'ahead') assert.ok(t < n.event.phases.peak && /約\d+分鐘後/.test(text), text); else { assert.ok(/正在(形成|進行|減弱)，約(再持續)?\d+分鐘/.test(text), text); assert.ok(text.includes(events.stateText(n.event, t)), '和展開那一行同一句'); } if (k && list[k - 1].moment === 'ahead') assert.equal(n.moment, 'ahead', '正在發生的先播');
     });
   }
   assert.deepEqual([...seen].sort(), ['ahead', 'none', 'now']);
@@ -129,7 +129,7 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
   assert.ok(!ids(p.announce - 1).includes(e.id) && ids(p.announce).includes(e.id) && ids(p.clear - 1, e.map).includes(e.id) && !ids(p.clear).includes(e.id) && !ids(p.peak, 'g8l_hub').length);
   const m = marks.marksAt(p.peak, e.map).find(x => x.id === e.id), went = []; assert.ok(m.pulse && m.color.startsWith('#') && m.label.includes(e.name)); assert.deepEqual(marks.markPoint({ x: 49.5, y: 24.5 }, { width: 100, height: 100 }), { left: 0.5, top: 0.75 });
   assert.equal(marks.pressMark(m, p.peak), false); assert.equal(marks.pressMark(m, p.peak, to => went.push(to)), true); assert.equal(marks.pressMark(m, p.clear, to => went.push(to)), false); assert.deepEqual(went, [{ map: e.map, x: e.view.x, y: e.view.y }]);
-  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
+  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'hail', 'heatwave', 'mirage']); // 工作單：沒有畫面的先不排
   assert.equal(spots.shownText('姜餅城一帶'), '薑餅城一帶'); // 畫面上的城名照遊戲
   for (const kind of Object.keys(spots.KINDS)) assert.match(marks.markIcon(kind), /<path d="M[^"]+"/, kind);
 });

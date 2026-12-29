@@ -8,7 +8,7 @@ import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import * as support from '../ops/ro-stack/support-session.mjs';
 import {COMMAND_TABLE, ITEM_ACTIONS} from '../ops/ro-stack/command-table.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const source = ['dashboard.mjs', 'admin-fixture-routes.mjs'].map(f => readFileSync(new URL(`../ops/ro-stack/${f}`, import.meta.url), 'utf8')).join('\n');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const nodes = [];
 function visit(node) { nodes.push(node); ts.forEachChild(node, visit); }

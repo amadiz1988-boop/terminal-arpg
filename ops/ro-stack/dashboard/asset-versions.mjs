@@ -20,7 +20,7 @@ export const IMMUTABLE = 'public, max-age=31536000, immutable';
 const SHARD_PATH = /^\/ro\/asset-versions\/([0-9a-f]{2}|auction|gacha)\.([0-9a-f]{16})\.json$/;
 const PRIVATE = /^\/api\/(auction|gacha)\/assets\//;
 // 只有素材格式進表；程式、清單（.json）、頁面照舊自己驗證。
-export const VERSIONED_EXT = /\.(?:png|jpe?g|webp|gif|bmp|tga|wav|ogg|mp3|m4a|mp4|webm|spr|act|pal|gnd|gat|rsw|rsm|rsx|str|gr2|imf)$/i;
+export const VERSIONED_EXT = /\.(?:png|jpe?g|webp|gif|bmp|tga|wav|ogg|mp3|m4a|mp4|webm|spr|act|pal|gnd|gat|rsw|rsm|rsx|str|gr2|imf|bin)$/i; // bin: the map packs (gfx-bake/*.bin, asked with ?v=): left out, they were downloaded again an hour later
 // 名字帶自己內容雜湊的檔（static-content.mjs hashedClientFile 同一條規則）。
 const SHORT_V = /^[0-9a-f]{12,16}$/;
 export const HASHED_NAME = /\.[0-9a-f]{16}\.[a-z0-9.]+$/;

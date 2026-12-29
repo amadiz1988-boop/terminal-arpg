@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-content';
+import { createGachaClient, createGachaHub, createPushWait, createWalletView, gachaRowsReached, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex, CARDS } from './gacha-client.mjs?v=g211-gacha-not-sent';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -13,7 +13,7 @@ import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../c
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 
 // The page: a shell in root, and this panel's program inside it. dispose() stops the push, the timers, the reveal and the film.
-export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}} = {}) {
+export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}, arrival = null} = {}) {
   let page;
   const shell = createServiceShell({title: '轉蛋', tabs: [{id: 'gacha', label: '轉蛋'}, {id: 'exchange', label: '卡片兌換'}],
     onTab: id => page.showPage(id), onClose, canFold: () => !page.busy()});
@@ -22,11 +22,11 @@ export function mountGacha(root, {query = '', live = true, connectServicePush = 
   const stage = document.createElement('div'); stage.id = 'stageHost'; stage.className = 'stage-host'; shell.root.append(stage);
   root.append(shell.root);
   const scope = mountScope(shell.root);
-  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose});
+  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose, arrival});
   return {dispose() { page.dispose(); scope.dispose(); shell.dispose(); }};
 }
 // document, window and addEventListener are this mount's own (service-shell.mjs mountScope): nothing here outlives dispose().
-function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose}) {
+function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose, arrival = null}) {
 const client = LIVE ? createGachaClient({redeemRate: itemId => gachaRedeemRate(cardCatalog, itemId)}) : null;
 const SRC = LIVE ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/'} : {gods: '/gods/', exchange: '/exchange/'};
 const $ = (s, r = document) => r.querySelector(s);
@@ -36,15 +36,6 @@ const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
 const COIN = SRC.gods + 'item-icons/gacha-currency-72.webp', COIN_CARD = SRC.gods + 'item-icons/gacha-currency-288.webp'; // drawn at 16 to 24 px; at 96 px on the reveal card (3 pixels to one on a phone)
 const PREVIEW_STORAGE = new Set(['Drops_Card', 'Condor_Card', 'Thief_Bug_Card', 'Angeling_Card', 'Mandragora_Card']);
-const CARDS = [
-  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
-  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
-  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
-  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
-  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
-  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
-  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
-];
 function loadState() {
   const fresh = {coins: 120, refineWeek: 0, refineWeekStart: previewGachaWeek(), cards: Object.fromEntries(CARDS.map((c) => [c.key, c.own]))};
   if (params.get('reset') === '1') { localStorage.removeItem(KEY); return fresh; }
@@ -62,10 +53,9 @@ const closedReason = (operation, machineId) => {
   if (gachaHub.recovery() === 'error') return '轉蛋狀態讀取失敗，請按「重新讀取轉蛋狀態」';
   if (operation === 'redeem' && catalogReadFailed) return '卡片資料讀取失敗，請按「重新讀取轉蛋狀態」';
   if (transactionMessage) return transactionMessage;
-  if (!liveEntry) return '正在讀取轉蛋狀態';
+  if (reading()) return '讀取中';
   // W2 fix3 (r2 §1): the gate is this page's pushed map; an entry read off the World Tree waits for its one re-read.
   if (gachaHub.onHub() === false) return '請先前往世界樹';
-  if (liveEntry.onHub !== true) return '正在讀取轉蛋狀態';
   const label = operation === 'redeem' ? '卡片兌換' : '抽取';
   const unavailable = reason => label + '暫時無法使用' + (reason ? '（' + globalThis.StateDelta.automationReasonText(reason) + '）' : '');
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
@@ -83,6 +73,11 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
+let arriving = false; // opened on arrival, the page is ahead of Native's first window: until that is here it says 讀取中, no failure (使用者 12/29)
+const windowMissing = () => liveEntry?.onHub === true && liveEntry.reason === 'GACHA_NATIVE_CONTRACT_PENDING';
+const reading = () => LIVE && gachaHub.recovery() !== 'error' &&
+  (!liveEntry || (gachaHub.onHub() !== false && (liveEntry.onHub !== true || (windowMissing() && (arriving || gachaHub.recovery() === 'reading')))));
+const missingText = () => reading() ? '—' : '待同步'; // the hint says 讀取中, once a page
 const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !gachaHub.recovery() && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && !client.pending.expired && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -246,7 +241,12 @@ class GachaReveal {
 const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
-const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, documentImpl: document});
+const pushWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
+// arrival: that trip's command (gacha-shell.mjs). The wait has the page's usual deadline for pushed content; after it the reason itself is shown.
+const arrivalWait = createPushWait({results: commandResults, wait: waitJoinPastDeadline, connected: () => !!servicePush});
+const awaitWindow = () => arrival && !arriving && arrivalWait.first(() => liveEntry.onHub === true && !windowMissing(), {commandId: arrival, charId: liveEntry.charId},
+  on => { arriving = on; if (!on && !liveScope.signal.aborted && windowMissing()) renderPages(); });
+const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, missing: missingText, documentImpl: document});
 const wallet = () => walletView.render();
 let liveScope = new AbortController();
 const captureLiveScope = () => ({signal: liveScope.signal, accountId: liveEntry?.accountId, charId: liveEntry?.charId, view: page});
@@ -261,7 +261,7 @@ addEventListener('pageshow', event => {
   if (!pools || !gods || !exchange || (LIVE && (!liveEntry || !cardCatalog || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot)))) unavailablePage();
   else renderPages();
 });
-let entryRead = null, readbackFailed = false, readbackEarly = false, catalogReadFailed = false;
+let entryRead = null, readbackFailed = false, readbackEarly = false, rowNotices = 0, redeemed = null, catalogReadFailed = false; // redeemed: the last exchange settled
 // The page never goes back to an older Native snapshot: a read or push below the revision in hand is a late answer.
 const olderEntry = next => next?.charId === liveEntry?.charId && Number.isSafeInteger(next?.native?.revision) &&
   Number.isSafeInteger(liveEntry?.native?.revision) && next.native.revision < liveEntry.native.revision;
@@ -290,12 +290,12 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
         // G8L-211 W-C-19~22 (gacha-push.mjs): the server sends the entry after every change and after a reconnect. `lost: true` = none is
         // coming: one read. Native's bare notice reads nothing (the content comes by itself); it also says the rows are written, so an
         // exchange readback that came too early is read once more.
-        if (data.lost === true) { contentLosses += 1; gachaHub.hinted(data.reason); contentWake?.(); return; }
-        if (data.snapshot == null) { if (readbackFailed && readbackEarly) pushedReadback(); return; }
+        if (data.lost === true) { contentLosses += 1; gachaHub.hinted(data.reason); pushWait.wake(); return; }
+        if (data.snapshot == null) { rowNotices += 1; if (readbackEarly) pushedReadback(); return; }
         if (data.snapshot.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
         const shown = sameEntry(data.snapshot, liveEntry), heldStorage = redeemSnapshot, wasFailed = readbackFailed;
         liveEntry = data.snapshot;
-        contentWake?.();
+        pushWait.wake();
         if (data.readback?.consistent && data.readback.accountId === liveEntry.accountId && data.readback.charId === liveEntry.charId) {
           redeemSnapshot = data.readback; readbackFailed = false;
         } else if (data.readback != null) {
@@ -306,7 +306,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
         if (!redeemSnapshot && !readbackFailed && readbackNeeded()) pushedReadback(); // drawn once the storage is here
         else if (pools && !(shown && heldStorage === redeemSnapshot && wasFailed === readbackFailed)) renderPages();
       }});
-    redeemSnapshot = null;
+    redeemSnapshot = null; readbackEarly = false;
     if (readbackNeeded()) { readingReadback = true; return await readReadback(scope); }
     return true;
   }).catch(error => {
@@ -321,19 +321,21 @@ const sameEntry = (a, b) => { const bare = e => JSON.stringify({...e, native: e?
 const readbackNeeded = () => liveEntry?.onHub === true && (page === 'exchange' || client.pending?.operation === 'redeem');
 const readbackCurrent = () => redeemSnapshot?.consistent === true && Number.isSafeInteger(liveEntry?.native?.revision) &&
   redeemSnapshot.revision === liveEntry.native.revision && redeemSnapshot.inventoryGeneration === liveEntry.native.inventoryGeneration;
-async function readReadback(scope) {
+async function readReadback(scope, notices = rowNotices) {
   const snapshot = await readJson(fetch, '/api/kafra', {signal: scope.signal});
   if (!currentLiveScope(scope)) return false;
-  // Not consistent = the rows are not written yet: Native's notice after the write reads it once more. A timeout stays manual.
-  readbackEarly = snapshot?.consistent === false && snapshot.charId === liveEntry.charId;
+  // Not consistent, or older than the entry in hand or the last exchange = the rows are not written yet: Native's notice after the write reads it once more (at once if it came during this read). A timeout stays manual.
+  readbackEarly = snapshot?.charId === liveEntry.charId && (snapshot.consistent === false || snapshot.revision < liveEntry.native?.revision ||
+    snapshot.inventoryGeneration < liveEntry.native?.inventoryGeneration || !gachaRowsReached(snapshot, redeemed));
+  if (readbackEarly && notices !== rowNotices) return readReadback(scope);
   if (!snapshot?.consistent || snapshot.accountId !== liveEntry.accountId || snapshot.charId !== liveEntry.charId) throw new Error('READ_UNAVAILABLE');
-  redeemSnapshot = snapshot; readbackFailed = false;
+  redeemSnapshot = snapshot; readbackFailed = false; pushWait.wake();
   return true;
 }
 let readbackRead = null;
 function refreshReadback(scope = captureLiveScope()) {
   if (!currentLiveScope(scope)) return Promise.resolve(false);
-  if (readbackCurrent()) return Promise.resolve(true);
+  if (readbackCurrent() && gachaRowsReached(redeemSnapshot, redeemed)) return Promise.resolve(true);
   if (entryRead?.signal === scope.signal) return entryRead.promise; // it reads the storage too
   if (readbackRead?.signal === scope.signal) return readbackRead.promise;
   const read = {signal: scope.signal}; readbackRead = read; readbackEarly = false;
@@ -345,37 +347,32 @@ function refreshReadback(scope = captureLiveScope()) {
 }
 function pushedReadback() { refreshReadback().then(ready => { if (ready && pools) renderPages(); }, () => {}); }
 // After CONFIRMED: until the pushed entry of that revision is here, or the server says none is coming, or the time is up (then one read).
-const CONTENT_WAIT_MS = 6000; // past the server's own 5 s deadline for a promised content (gacha-push.mjs NOT_DELIVERED)
-let contentLosses = 0, contentWake = null;
-async function pushedEntry(command, scope) {
-  const results = commandResults(), losses = contentLosses;
-  const settled = () => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses;
-  if (!servicePush || !results?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || entryRead || settled()) return;
-  const wait = new AbortController(), end = () => wait.abort();
-  scope.signal.addEventListener('abort', end, {once: true}); contentWake = () => { if (settled()) end(); };
-  try { await waitJoinPastDeadline(results, command.commandId, settled, {charId: command.charId, timeoutMs: CONTENT_WAIT_MS, onDeadline: end, signal: wait.signal}); }
-  finally { contentWake = null; scope.signal.removeEventListener('abort', end); }
+let contentLosses = 0;
+async function pushedEntry(command, scope, written = null) { // `written`: an exchange's rows are awaited instead
+  const losses = contentLosses;
+  if (written || !entryRead) await pushWait.until(written ?? (() => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses), command, scope.signal);
 }
 async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
   if (!currentLiveScope(scope)) return '';
   // A late terminal row closes only from its validated Native receipt; an expired intent cannot read back or reveal.
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
   // Load-opt 5: a draw is first checked against the snapshot the Native push already holds (same check, same source); else the pushed entry of the command is awaited, and the entry is read once only if it does not come or does not match.
-  const confirmed = !late && commandOutcome(command) === 'CONFIRMED';
-  const entryReached = () => Number.isSafeInteger(liveEntry?.native?.revision) && Number.isSafeInteger(command.resultingRevision) && liveEntry.native.revision >= command.resultingRevision;
-  const settleHeld = () => confirmed && draw && entryReached() && client.settle(command, liveEntry.accountId, liveEntry.native, {terminalOnly: false});
+  const confirmed = !late && draw && commandOutcome(command) === 'CONFIRMED';
+  const settleHeld = () => confirmed && Number.isSafeInteger(liveEntry?.native?.revision) && Number.isSafeInteger(command.resultingRevision) && liveEntry.native.revision >= command.resultingRevision && client.settle(command, liveEntry.accountId, liveEntry.native, {terminalOnly: false});
   let settledEarly = settleHeld();
   if (confirmed && !settledEarly) {
     await pushedEntry(command, scope);
     if (!currentLiveScope(scope)) return '';
     settledEarly = settleHeld();
-    if (!settledEarly && !await (!draw && entryReached() ? refreshReadback(scope) : refreshEntry(scope))) return '';
+    if (!settledEarly && !await refreshEntry(scope)) return '';
   }
-  if (!currentLiveScope(scope)) return '';
   if (!settledEarly && client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
-  if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
-  if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
-  if (!draw) return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta;
+  // A CONFIRMED exchange closes from its own validated receipt; the rows in hand may still be those from before it (gachaRowsReached: why R143 got stuck).
+  // The receipt check needs the card catalog (payout per card); without one, the exact check against the rows is what is left.
+  const receiptOnly = late || !draw && !!cardCatalog && commandOutcome(command) === 'CONFIRMED';
+  if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: receiptOnly})) return WAITING_TEXT;
+  if (command.status !== 'CONFIRMED') return command.action === 'abandon' ? '剛才沒有送出，請再按一次' : '伺服器拒絕交易：' + globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt?.reason);
+  if (!draw) { redeemed = command; return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta; }
   wallet();
   if (late) return '抽卡完成，請以目前背包與餘額為準';
   const r = command.receipt, key = r.request.machineId;
@@ -389,19 +386,26 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
     onClose: () => { revealOpen = false; busy = false; renderPages(); }});
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
+const WAITING_TEXT = '還在確認結果，請稍候', READ_FAILED_TEXT = '結果讀取失敗，請按「再確認一次」';
+// The next exchange is built from rows that show the one before it: Native refuses older generations. They come with the push; if it stays out, one read.
+async function redeemRows(scope) {
+  const reached = () => gachaRowsReached(redeemSnapshot, redeemed);
+  const read = () => refreshReadback(scope).catch(error => { if (!redeemed || !readbackEarly) throw error; return true; });
+  if (await read() && !reached()) { await pushedEntry(redeemed, scope, reached); if (currentLiveScope(scope) && !reached()) await read(); }
+  if (currentLiveScope(scope) && !reached()) throw new Error('READ_UNAVAILABLE');
+  return currentLiveScope(scope);
+}
 async function liveTransaction(operation, payload) {
   if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return {ok: false, reason: busy ? '處理中' : client.pending ? '有指令待確認' : '目前無法交易'};
   let outcome = {ok: false}, late = false;
   const scope = captureLiveScope();
   if (!currentLiveScope(scope)) return outcome;
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
-  const update = row => {
-    if (!currentLiveScope(scope)) return;
-    if (client.isUncertain(row)) { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.UNCERTAIN; renderPages(); }
-  };
+  const update = row => { if (currentLiveScope(scope) && client.isUncertain(row)) { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.UNCERTAIN; renderPages(); } };
   const post = new AbortController(), observer = new AbortController(), cancelPost = () => {post.abort(); observer.abort();};
   scope.signal.addEventListener('abort', cancelPost, {once: true});
   let following = true, refused = false, acceptanceUnknown = false;
+  const onDeadline = () => { late = true; busy = false; client.expirePending?.(); transactionMessage = waitingText(); renderPages(); };
   const waitingText = () => acceptanceUnknown ? '結果未定，繼續等候伺服器推送' : COMMAND_OUTCOME_TEXT.CHECKING;
   try {
     // submit persists the original ID synchronously. Observe it before yielding to
@@ -411,29 +415,24 @@ async function liveTransaction(operation, payload) {
     if (!intent) { await submitted; return outcome; }
     const pendingResult = waitPastDeadline(commandResults(), intent.body.commandId, {timeoutMs: 15000,
       until: row => isTerminalOutcome(commandOutcome(row)), charId: intent.charId,
-      signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
-      onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = waitingText(); renderPages(); }});
+      signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update, onDeadline});
     void submitted.then(result => {
       if (!following || !currentLiveScope(scope)) return;
       // Both HTTP and push use the same monotone command bus, never two settlers.
       if (result.command?.commandId === intent.body.commandId) commandResults()?.deliver({command: result.command});
     }, error => {
       if (!following || !currentLiveScope(scope)) return;
-      if (commandAdmissionRefused(error)) {
-        refused = true; observer.abort(); return;
-      }
-      acceptanceUnknown = error.acceptanceUnknown === true;
-      late = true; busy = false; client.expirePending?.();
-      transactionMessage = waitingText(); renderPages();
+      if (commandAdmissionRefused(error)) { refused = true; observer.abort(); return; }
+      acceptanceUnknown = error.acceptanceUnknown === true; onDeadline();
     });
     const command = await pendingResult;
     following = false; post.abort();
     if (!currentLiveScope(scope)) return outcome;
-    if (!command) { transactionMessage = refused ? '交易未受理，可查詢或手動重試原指令' : '原指令結果待確認，請查詢收據'; return outcome; }
+    if (!command) { transactionMessage = refused ? '交易未受理，可查詢或手動重試原指令' : WAITING_TEXT; return outcome; }
     transactionMessage = await settleLive(command, {scope, late});
-    outcome = {ok: !late && currentLiveScope(scope) && command.status === 'CONFIRMED' && !client.pending, late, delta: Number(command.receipt?.currencyDelta) || 0};
+    outcome = {ok: currentLiveScope(scope) && command.status === 'CONFIRMED' && !client.pending, late, delta: Number(command.receipt?.currencyDelta) || 0};
   } catch {
-    if (currentLiveScope(scope)) transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';
+    if (currentLiveScope(scope)) transactionMessage = client.pending ? WAITING_TEXT : '交易暫時無法送出';
   } finally {
     following = false; cancelPost(); scope.signal.removeEventListener('abort', cancelPost);
     if (currentLiveScope(scope)) { busy = revealOpen; renderPages(); }
@@ -453,7 +452,7 @@ async function redeemBatch(picks) {
   try {
     for (const p of picks) {
       try {
-        if (!await refreshReadback(scope)) break; // the storage in hand is this entry's, or it is read
+        if (!await redeemRows(scope)) break;
         // N5: same card (itemId + itemIdentity); prefer the original stack, then any stack holding enough cards.
         const same = gachaRedeemChoices(redeemSnapshot, cardCatalog).filter(c => c.source === p.source && c.row.itemId === p.itemId &&
           JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
@@ -463,7 +462,7 @@ async function redeemBatch(picks) {
         try { if (choice) payload = gachaRedeemPayload(redeemSnapshot, choice, p.amount); } catch { payload = null; }
         if (!payload) { stopped = (p.name || '卡片') + ' 數量已變動'; break; }
         transactionMessage = ''; // a stop reason must come from this command, never from an earlier one
-        const r = await liveTransaction('redeem', payload); expired = r?.late === true;
+        const r = await liveTransaction('redeem', payload); expired ||= r?.late === true; // a slow one is waited for, the rest still goes out
         if (!r?.ok) { stopped = r?.reason || transactionMessage || '兌換失敗'; break; }
         done++; cards += p.amount; coins += r.delta;
       } catch { stopped = '讀取卡片失敗，請稍後手動確認'; break; }
@@ -482,6 +481,8 @@ async function redeemBatch(picks) {
 }
 async function queryPending() {
   if (!currentLiveScope(captureLiveScope()) || busy || !client.pending || client.pending.charId !== liveEntry?.charId) return;
+  // A running batch still waits for this command: give it the answer, it settles it and goes on.
+  if (redeemBatchRunning) return client.readback(liveEntry.charId, {signal: liveScope.signal}).then(({command}) => { commandResults()?.deliver({command}); }, () => { if (client.pending && !busy) { transactionMessage = READ_FAILED_TEXT; renderPages(); } });
   // Hand off observation to this deliberate one-shot lookup, never settle/reveal twice.
   abortLiveScope(true);
   busy = true; renderPages();
@@ -495,9 +496,9 @@ async function queryPending() {
       timeoutMs: 15000, charId: command.charId, until: row => isTerminalOutcome(commandOutcome(row)),
       signal: scope.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
       onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
-    if (currentLiveScope(scope)) transactionMessage = command ? await settleLive(command, {scope, late}) : '原指令收據尚未確認';
+    if (currentLiveScope(scope)) transactionMessage = command ? await settleLive(command, {scope, late}) : WAITING_TEXT;
   } catch {
-    if (currentLiveScope(scope)) transactionMessage = client.pending ? '原指令收據讀取失敗，請按「查詢原指令」再讀取一次；原指令結果仍待確認' : '伺服器查無原指令，可重新選擇交易';
+    if (currentLiveScope(scope)) transactionMessage = client.pending ? READ_FAILED_TEXT : '伺服器查無原指令，可重新選擇交易';
   } finally { if (currentLiveScope(scope)) { busy = revealOpen; renderPages(); } }
 }
 function pendingControls(root) {
@@ -505,11 +506,11 @@ function pendingControls(root) {
     const read = el('button', '', '重新讀取轉蛋狀態'); read.type = 'button'; read.disabled = busy;
     read.onclick = () => catalogReadFailed ? loadGachaPage() : gachaHub.retryEntry(); root.append(read);
   }
-  if (!LIVE || !client.pending) return;
-  const query = el('button', '', '查詢原指令'); query.type = 'button';
-  query.disabled = busy || client.pending.charId !== liveEntry?.charId;
+  if (!LIVE || !client.pending || busy) return; // only when the answer did not come by itself
+  const query = el('button', '', '再確認一次'); query.type = 'button';
+  query.disabled = client.pending.charId !== liveEntry?.charId;
   query.onclick = () => { void queryPending(); };
-  const retry = el('button', '', '重試原指令'); retry.type = 'button'; retry.disabled = busy || !canRetryPending();
+  const retry = el('button', '', '重試原指令'); retry.type = 'button'; retry.disabled = !canRetryPending();
   retry.onclick = () => {
     const {operation, body} = client.pending;
     const payload = Object.fromEntries(Object.entries(body).filter(([k]) => !['commandId', 'expectedRevision'].includes(k)));
@@ -551,16 +552,16 @@ function renderGacha() {
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
   cost.append('每次');
   cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
-  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
+  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : missingText()));
   box.append(cost);
-  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
+  if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? missingText()) + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
     const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull lg-key'); b.type = 'button';
     b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
     small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
-    small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
+    small.append(Number.isSafeInteger(c) ? String(c) : missingText());
     b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
@@ -779,7 +780,7 @@ function loadGachaPage() {
       const [, catalog] = await Promise.all([refreshEntry(scope), readJson(fetch, '/card-synthesis-pools.json', {signal: scope.signal}).catch(() => null)]);
       if (!currentLiveScope(scope)) return false;
       cardCatalog = catalog; catalogReadFailed = !catalog;
-      renderPages(); if (client.pending) void queryPending();
+      awaitWindow(); renderPages(); if (client.pending) void queryPending();
       if (catalogReadFailed) return false;
     }
     return true;

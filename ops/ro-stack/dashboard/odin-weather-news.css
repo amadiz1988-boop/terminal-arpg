@@ -17,10 +17,19 @@
 .weather-news.no-face > .wn-line { padding-left: 16px; }
 .weather-news > .wn-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 22px; }
 .wn-head { display: flex; align-items: center; gap: 8px; height: 20px; font-size: 14px; line-height: 20px; }
+.wn-name { white-space: nowrap; } .wn-name:empty { display: none; }
 .wn-tag { flex: none; padding: 0 8px; border-radius: 99px; background: var(--wn-tag); color: var(--wn-ink); font-size: 12px; white-space: nowrap; }
 .wn-view { display: block; height: 46px; margin-top: 5px; overflow: hidden; }
 .wn-track { display: block; font-size: 16px; font-weight: 700; line-height: 23px; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); transition: transform 160ms linear; }
 .wn-rest { font-weight: 400; color: rgb(255 255 255 / 64%); }
+/* 航班：班次＋城市、時刻＋倒數、一行字幕；整條點下去就前往登船口。機場看板的琥珀字，深底 */
+.wn-flight { display: none; }
+.is-flight .wn-flight { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 25px; margin-top: 3px; font-size: 18px; line-height: 25px; color: #ffd27a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.weather-news.is-flight .wn-tag { background: #10131c; color: #ffd27a; box-shadow: inset 0 0 0 1px rgb(255 210 122 / 45%); font-size: 13px; letter-spacing: .04em; }
+.is-flight .wn-head { flex-direction: row-reverse; justify-content: flex-end; }
+.is-flight[data-step='gone'] .wn-flight { font-size: 15px; } .is-flight[data-step='last'] .wn-left { color: #ff8f7d; }
+.is-flight:not(.is-open, [data-step='gone']) .wn-flight::after { content: '前往 ›'; padding: 0 10px; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); font-size: 12px; font-weight: 700; }
+.is-flight:not(.is-open) .wn-view { height: 23px; margin-top: 1px; }
 /* 展開 */
 .weather-news.is-open > .wn-line { height: auto; padding-bottom: 0; }
 .weather-news.is-open .wn-view { height: auto; min-height: 60px; max-height: 30dvh; overflow-y: auto; }
@@ -38,7 +47,9 @@
 /* 一般頁：內容往下讓到條的下緣，播完還回去 */
 html.weather-news-on:not(.odin-fs, .odin-explore-lock) body.nav-float #game > .panel.active { margin-top: 138px; }
 body:not(.nav-float) > .weather-news { top: 91px; right: auto; width: min(480px, calc(100vw - 12px)); }
-html.weather-news-on:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) #game > .panel.active { margin-top: 142px; }
+html:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) > .weather-news:not(.is-open) > .wn-face { width: 80px; } /* 上面就是分頁鈕，頭不能探出去蓋到 */
+html:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) > .weather-news:not(.is-open, .no-face) > .wn-line { padding-left: 94px; }
+html.weather-news-on:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) #game > .panel.active { margin-top: 105px; }
 
 /* 狩獵沉浸：細條。底下的遊戲畫面每格在動，不用模糊（手機發熱），靠底色保證字看得清楚 */
 html:is(.odin-fs, .odin-explore-lock) .weather-news { z-index: 40; top: calc(112px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--wn-host) 70%, rgb(40 36 42 / 82%)), rgb(40 36 42 / 82%) 60%); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
@@ -50,11 +61,29 @@ html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open) .wn-name { dis
 html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open) .wn-tag { padding: 0 7px; font-size: 11px; line-height: 18px; }
 html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open) .wn-view { flex: 1; min-width: 0; height: 40px; margin: 0; -webkit-mask: linear-gradient(90deg, #000 90%, transparent); mask: linear-gradient(90deg, #000 90%, transparent); }
 html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open) .wn-track { display: inline-block; white-space: pre; font-size: 14px; line-height: 40px; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) > .wn-line { display: block; padding-top: 2px; padding-bottom: 0; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) :is(.wn-head, .wn-flight) { display: flex; height: 18px; margin: 0; font-size: 13px; line-height: 18px; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-name { display: inline; font-size: 12px; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-view { display: none; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-head { gap: 6px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-flight::after { padding: 0 7px; line-height: 16px; }
 html:is(.odin-fs, .odin-explore-lock) .weather-news.is-open { top: calc(150px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); max-width: 480px; background: linear-gradient(100deg, color-mix(in srgb, var(--wn-host) 70%, rgb(40 36 42 / 92%)), rgb(40 36 42 / 92%) 60%); }
-@media (orientation: portrait) { html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open) .wn-head { display: none; } }
+@media (orientation: portrait) { html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open, .is-flight) .wn-head { display: none; } /* 航班三行：班次與「前往」、起訖、倒數（左邊是小地圖，兩個長城名擠不進兩行） */
+  html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) > .wn-line { height: 60px; padding-top: 3px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; height: 36px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-name { font-size: 13px; line-height: 18px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open):not([data-step='gone']) .wn-flight::after { position: absolute; top: 3px; right: 10px; line-height: 18px; } }
 @media (orientation: landscape) {
   html.odin-fs .weather-news { top: calc(44px + env(safe-area-inset-top)); right: calc(320px + env(safe-area-inset-right)); }
   html.odin-fs .weather-news.is-open { top: calc(50px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); right: auto; width: 480px; }
+}
+/* 航程播音（say 的 kind 'voyage'）：全螢幕直式也照一般直式那個大小；底色維持不模糊 */
+@media (orientation: portrait) {
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(env(safe-area-inset-top) + 90px); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); border-radius: 22px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) > .wn-face { left: 4px; width: 116px; border-bottom-left-radius: 20px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) > .wn-line { display: block; height: 92px; padding: 12px 14px 8px 126px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open).no-face > .wn-line { padding-left: 16px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) .wn-head { display: flex; } html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) .wn-name { display: inline; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) .wn-tag { padding: 0 8px; font-size: 12px; line-height: 20px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) .wn-view { height: 46px; margin-top: 5px; -webkit-mask: none; mask: none; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) .wn-track { display: block; white-space: normal; font-size: 16px; line-height: 23px; }
 }
 /* 隱藏介面、聊天打開時跟小地圖一起收 */
 html.odin-fs-bare .weather-news { opacity: 0; pointer-events: none; }
@@ -75,9 +104,11 @@ html.odin-fs-bare .weather-back, body.world-map-open .weather-back { display: no
 #worldMapOverlay .weather-pin[data-state='live'] { --pin: #ff4d4f; box-shadow: 0 0 0 4px rgb(255 77 79 / 34%), 0 2px 8px rgb(0 0 0 / 50%); }
 #worldMapOverlay .weather-pin[data-state='ending'] { --pin: transparent; background: linear-gradient(rgb(40 36 42), rgb(40 36 42)) padding-box, conic-gradient(#4aa3ff var(--left, 50%), rgb(255 255 255 / 30%) 0) border-box; }
 #worldMapOverlay .weather-pin[data-state='ending'] > .wn-face { opacity: .6; }
-#worldMapOverlay .weather-card { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: 44px; max-width: 420px; margin: auto; padding: 12px 14px; border-radius: 18px; background: rgb(40 36 42 / 94%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 40%), 0 8px 24px rgb(0 0 0 / 45%); color: #fff; font: 700 15px/1.5 var(--glass-font, sans-serif); }
-#worldMapOverlay .weather-card p { margin: 0; } #worldMapOverlay .weather-card p + p { font-size: 13px; font-weight: 400; color: #ffe9c9; }
-#worldMapOverlay .weather-card footer { display: flex; gap: 8px; margin-top: 10px; }
+#worldMapOverlay .weather-card { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: 56px; max-width: 420px; margin: auto; padding: 10px 12px; border-radius: 18px; background: rgb(40 36 42 / 94%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 40%), 0 8px 24px rgb(0 0 0 / 45%); color: #fff; font: 700 15px/1.5 var(--glass-font, sans-serif); }
+#worldMapOverlay .weather-card header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; } #worldMapOverlay .weather-card .wn-face { position: relative; flex: none; width: 46px; height: 46px; overflow: hidden; border-radius: 50%; background: rgb(255 255 255 / 14%); }
+#worldMapOverlay .weather-card .wn-face > .anc { position: absolute; left: -8%; top: 4%; width: 116%; } #worldMapOverlay .weather-card svg { width: 24px; height: 24px; margin: 11px; }
+#worldMapOverlay .weather-card p { margin: 0; } #worldMapOverlay .weather-card :is(p + p, header + p) { font-size: 13px; font-weight: 400; color: #ffe9c9; }
+#worldMapOverlay .weather-card footer { display: flex; gap: 8px; margin-top: 8px; }
 #worldMapOverlay .weather-card button { height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 17%); color: #fff; font: 700 15px/1 var(--glass-font, sans-serif); }
 #worldMapOverlay .weather-card button:first-child { flex: 1; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); }
 #worldMapOverlay .weather-card button:first-child:disabled { background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 55%); }

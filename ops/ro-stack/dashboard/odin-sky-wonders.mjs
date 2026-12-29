@@ -88,11 +88,11 @@ export function activeMeteors(time, strength, az, out) {
   const now = wrapTime(time), radiant = skyDirection(RADIANT.elev, az + RADIANT.turn); let n = 0;
   for (let i = 0; i < LANES.length && n < METEOR_MAX; i++) {
     const lane = LANES[i], at = (now + lane.off) % LOOP, k = Math.floor(at / lane.gap), r = j => rnd(i, k, j);
-    if (r(0) > (lane.big ? 0.25 + 0.75 * strength : strength)) continue; // 強度＝出現的顆數
-    const life = lane.big ? 1.15 + 0.5 * r(1) : 0.38 + 0.5 * r(1), after = lane.big ? 3.2 : r(2) > 0.86 ? 1.6 : 0, age = at - k * lane.gap - r(3) * (lane.gap - life - after); // 餘跡：火流星和少數亮的才有
+    if (r(0) > (lane.big ? 0.25 + 0.75 * strength : strength) || (!lane.big && wrapTime(k * lane.gap - lane.off) % 30 > 10)) continue; // 強度＝出現的顆數；小的成串來：每 30 秒只有 10 秒有（安靜一陣、突然三四顆）
+    const life = lane.big ? 1.15 + 0.5 * r(1) : 0.25 + 0.35 * r(1), after = lane.big ? (r(2) > 0.66 ? 3.2 : 0.3) : 0.2, age = at - k * lane.gap - r(3) * (lane.gap - life - after); // 餘跡：火流星和少數亮的才有
     if (age < 0 || age > life + after) continue;
     const from = skyDirection(16 + 46 * r(4), az + (r(5) * 2 - 1) * (lane.big ? 14 : 34)), side = cross(cross(radiant, from), from), far = Math.acos(Math.min(1, Math.max(-1, dot(from, radiant)))), way = unitOf(side); // way：沿大圓離開輻射點
-    const long = (lane.big ? 24 : 9 + 12 * r(6)) * RAD * (0.45 + 0.55 * Math.sin(far)), run = Math.min(1, age / life), go = long * run, a = from, c = Math.cos(go), s = Math.sin(go), sign = dot(way, radiant) > 0 ? -1 : 1;
+    const long = (lane.big ? 20 : 5 + 10 * r(6)) * RAD * (0.45 + 0.55 * Math.sin(far)), run = Math.min(1, age / life), go = long * run, a = from, c = Math.cos(go), s = Math.sin(go), sign = dot(way, radiant) > 0 ? -1 : 1;
     const light = lane.big ? 1.15 : 0.34 + 0.62 * r(7) ** 3, shine = age <= life ? light * smooth(0, 0.3, run) * (lane.big ? 1 : smooth(1, 0.72, run)) : 0, burst = lane.big ? Math.exp(-(((age - life * 0.86) / 0.11) ** 2)) : 0;
     const trail = after ? (lane.big ? 0.42 : 0.2) * smooth(0.15, 0.7, run) * (1 - smooth(life * 0.8, life + after, age)) : 0, j = n * 12;
     out[j] = a[0]; out[j + 1] = a[1]; out[j + 2] = a[2]; out[j + 3] = (lane.big ? 0.62 : 0.30 + 0.16 * r(8)) * RAD;

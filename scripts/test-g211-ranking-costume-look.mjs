@@ -11,7 +11,8 @@ import { playerPageSource } from './lib/player-page-source.mjs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const functions = (path, names) => {
   const text = path === 'ops/ro-stack/dashboard/app.js' ? playerPageSource() : read(path), ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const found = ast.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text));
+  const factory = path === 'ops/ro-stack/player-stats-read.mjs' ? ast.statements.find(ts.isFunctionDeclaration).body : ast; // bodies live inside the factory
+  const found = factory.statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text));
   assert.equal(found.length, names.length, `missing function in ${path}: ${names}`);
   return found.map(n => n.getText(ast)).join('\n');
 };
@@ -19,12 +20,14 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 // ---- backend: queryClassRanking carries Native look -------------------------------------------------------------
 // char row: char_id,name,class,base_level,job_level,sex,hair,hair_color,clothes_color,body,weapon,shield,head_top,head_mid,head_bottom,robe
-function rankingBackend(row) {
+const sameJobTable = path => /const rankingSameJob = Object\.freeze\(\{[^}]*\}\);/.exec(read(path))[0];
+function rankingBackend(row, classId = 4059) {
   const queries = [];
-  const ctx = vm.createContext({Number, Map, Date, rankingCache: new Map(), rankingCacheDurationMs: 60000, rankingClassIds: new Set([4059]),
+  const ctx = vm.createContext({Number, Map, Date, rankingCache: new Map(), rankingCacheDurationMs: 60000, rankingClassIds: new Set([7, 4059, 4060, 4065, 4079, 4072]),
     HttpError: class extends Error {}, queryEquipmentForCharacters: async () => new Map(), sql: async q => {queries.push(q); return row.join('\t');}});
-  vm.runInContext(functions('ops/ro-stack/dashboard.mjs', ['charLookFromColumns', 'queryClassRanking']) + '\nglobalThis.run = queryClassRanking;', ctx);
-  return {run: () => ctx.run(4059), queries};
+  vm.runInContext(sameJobTable('ops/ro-stack/player-stats-read.mjs') + '\n' + functions('ops/ro-stack/dashboard.mjs', ['charLookFromColumns']) + '\n' +
+    functions('ops/ro-stack/player-stats-read.mjs', ['queryClassRanking']) + '\nglobalThis.run = queryClassRanking;', ctx);
+  return {run: (id = classId) => ctx.run(id), queries};
 }
 const costumeRow = ['150040', 'Fix', '4059', '99', '50', 'M', '23', '8', '2', '0', '1201', '0', '1016', '1198', '1028', '154'];
 test('RC-01 ranking appearance.look is the Native head_*/robe view ids (costume view, not equipment)', async () => {
@@ -47,6 +50,29 @@ for (const [body, expected] of [[4331, 0], [4332, 1], [4349, 1], [4350, 0], [0, 
     const {run} = rankingBackend(['1', 'N', '4059', '1', '1', 'M', '1', '0', '0', String(body), '0', '0', '0', '0', '0', '0']);
     assert.equal((await run()).entries[0].appearance.look.body, expected);
   });
+
+// ---- third classes have two ids and one name: one choice, everyone in it --------------------------------------------
+for (const [asked, both] of [[4059, [4059, 4065]], [4065, [4059, 4065]], [4072, [4072, 4079]], [4079, [4072, 4079]], [7, [7]]])
+  test(`RC-02c ranking of ${asked} reads class ids ${both}; order and size stay`, async () => {
+    const {run, queries} = rankingBackend(costumeRow, asked);
+    await run();
+    assert.deepEqual(/WHERE c\.class IN \(([\d,]+)\)/.exec(queries[0])[1].split(',').map(Number), both);
+    assert.match(queries[0], /ORDER BY c\.base_level DESC,c\.job_level DESC,c\.base_exp DESC,c\.job_exp DESC,c\.char_id ASC\s+LIMIT 100;/);
+  });
+test('RC-02d both ids share one cached list: the second one costs no query', async () => {
+  const {run, queries} = rankingBackend(costumeRow);
+  assert.equal(await run(4059), await run(4065));
+  assert.equal(queries.length, 1);
+});
+test('RC-02e page and server pair the same ids, and the page opens on the choice of a character that holds the second id', () => {
+  assert.equal(sameJobTable('ops/ro-stack/player-stats-read.mjs'), sameJobTable('ops/ro-stack/dashboard/player-showcase.js'));
+  const pick = /if \(rankingJobIds\.includes\(currentClassId\)\)\s+\$\('#rankingJob'\)\.value = [^;]+;/.exec(read('ops/ro-stack/dashboard/app.js'))[0];
+  for (const [classId, value] of [[4079, '4072'], [4072, '4072'], [7, '7']]) {
+    const select = {}, ctx = vm.createContext({$: () => select, currentClassId: classId, rankingJobIds: [7, 4072, 4079]});
+    vm.runInContext(sameJobTable('ops/ro-stack/dashboard/player-showcase.js') + pick, ctx);
+    assert.equal(select.value, value);
+  }
+});
 
 // ---- frontend: card uses the shared paperdoll, falls back to showcase layers --------------------------------------
 function frontend({enabled = true, mount, finalStatus = 'ready', look = {job: 4059, headTop: 1016}} = {}) {

@@ -1,9 +1,10 @@
 import {registerServiceEntry} from './service-entry.mjs';
-import {mailHintSummary} from './auction-client.mjs';
-import {auctionQuery} from './service-rotation.mjs';
+import {mailHintSummary, AUCTION_TABS} from './auction-client.mjs';
+import {auctionQuery, auctionDuty} from './service-rotation.mjs';
 import {toWorldTree} from './service-back.mjs';
 import {takeLink} from './service-link.mjs';
-import {loadStyle} from './service-shell.mjs';
+import {createServiceShell, loadStyle} from './service-shell.mjs';
+import {stillBehind} from './service-ahead.mjs';
 
 // G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
 // Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
@@ -38,10 +39,11 @@ window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(de
 // ServiceEntrySession owns receipt, pushed-live and complete-media gates.
 // A same-Hub pending mount remains inert until its activation callback is called.
 let auctionHost = null, mounted = null;
+const loadProgram = () => Promise.all([import('./poc/auction-v1/live-bootstrap.mjs'), loadStyle('/poc/auction-v1/styles.css')]);
 // Same close contract as the sibling services: clear the inert pending surface when the session leaves.
 registerServiceEntry('AUCTION', {preview:true, close() { mounted?.dispose(); mounted = null; if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
   auctionHost = host;
-  const program = Promise.all([import('./poc/auction-v1/live-bootstrap.mjs'), loadStyle('/poc/auction-v1/styles.css')]);
+  const program = loadProgram();
   void program.catch(() => {}); // activate reports it
   const activate = async (_snapshot, confirmedEntry = entry) => {
     if (!isCurrent()) return;
@@ -55,10 +57,15 @@ registerServiceEntry('AUCTION', {preview:true, close() { mounted?.dispose(); mou
     if (!isCurrent()) return;
     mounted?.dispose(); host.textContent = '';
     mounted = mountAuction(host, {query: takeLink('auction') ?? 'tab=market' + auctionQuery(), onClose: toWorldTree});
+    stillBehind(host, auctionDuty().thumb);
   };
-  if (pending) { host.textContent = '正在確認拍賣場入口'; return activate; }
+  if (pending) { // the page's own frame while Native answers; it reads nothing
+    const shell = createServiceShell({title: '拍賣場', tabs: AUCTION_TABS, onClose: toWorldTree, stage: () => {}});
+    shell.root.dataset.service = 'auction'; shell.selectTab('market'); shell.body.append(Object.assign(document.createElement('p'), {className: 'svc-note', textContent: '讀取中'}));
+    host.append(shell.root); mounted = shell; stillBehind(host, auctionDuty().thumb); return activate;
+  }
   return activate(snapshot);
-}});
+}, program: loadProgram});
 const game = document.querySelector('#game');
 let entered = false;
 if (game) new MutationObserver(() => {

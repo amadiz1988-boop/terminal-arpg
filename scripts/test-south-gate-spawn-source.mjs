@@ -4,6 +4,7 @@
 import { expandNativeSource } from './lib/pa-source.mjs';
 import { readNativePaSources, nativeFunctionSource, normalizePaSources } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
+import {NATIVE_HOW, nativeRoot, skipMissing} from './lib/native-root.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -11,8 +12,8 @@ import {execFileSync} from 'node:child_process';
 import {inflateSync} from 'node:zlib';
 import {SOUTH_GATE_SPAWN, SOUTH_GATE_SAVE_POINT, SOUTH_GATE_SAVE_SOURCE, WALKABLE_GAT, parseMapCache}
   from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
-const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const native = path.resolve(arg('--native-root') ?? process.env.G108_NATIVE_ROOT ?? '');
+if (!nativeRoot()) skipMissing('Native 原始碼', NATIVE_HOW);
+const native = path.resolve(nativeRoot());
 assert.ok(fs.existsSync(path.join(native, 'src/map/map.cpp')), 'canonical Native root required (--native-root)');
 assert.ok(!/ghost-island-production/i.test(native), 'Production is not source authority');
 const read = rel => fs.readFileSync(path.join(native, rel), 'utf8');

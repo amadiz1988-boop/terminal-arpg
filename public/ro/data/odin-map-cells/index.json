@@ -2523,6 +2523,39 @@
       "uniformBlocks": 2,
       "width": 400
     },
+    "man_fild01": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 6928,
+      "height": 400,
+      "sha256": "6aedd35d333c126792f6af4057e0e098d3c765286c6555b0d42a4ec708504671",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 33,
+      "uniformBlocks": 16,
+      "width": 400
+    },
+    "man_fild02": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 6583,
+      "height": 400,
+      "sha256": "7b7628c19d76263d27abeea841c7628f7ca1acd5dfa91f67852c7dff51f5c1b8",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 46,
+      "uniformBlocks": 3,
+      "width": 400
+    },
+    "man_fild03": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 4050,
+      "height": 400,
+      "sha256": "ee6fc9a032d5dfe7e4b556c09cf78a19e1ce16a2c1637dd037271fe952f26ecc",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 19,
+      "uniformBlocks": 30,
+      "width": 400
+    },
     "mjo_dun01": {
       "blocksX": 5,
       "blocksY": 6,
@@ -4910,6 +4943,39 @@
       "uniformBlocks": 2,
       "width": 200
     },
+    "spl_fild01": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10804,
+      "height": 400,
+      "sha256": "2212109c44513c209a2e19df98e9857d26d843ed3984b5f2e7ee4a69666e5c35",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 49,
+      "uniformBlocks": 0,
+      "width": 400
+    },
+    "spl_fild02": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10893,
+      "height": 400,
+      "sha256": "6cf5469ab0e2f2063321f58bd5125d45d34039d190fbd22b2fb5a65944c331ca",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 48,
+      "uniformBlocks": 1,
+      "width": 400
+    },
+    "spl_fild03": {
+      "blocksX": 7,
+      "blocksY": 7,
+      "bytes": 10226,
+      "height": 400,
+      "sha256": "bf2f45e969d70e12b418a68f9503941961da1248ac4733f5138d069713cda162",
+      "source": "db/map_cache.dat",
+      "storedBlocks": 43,
+      "uniformBlocks": 6,
+      "width": 400
+    },
     "spl_in02": {
       "blocksX": 5,
       "blocksY": 5,
@@ -5847,6 +5913,9 @@
       "mal_in02",
       "malangdo",
       "malaya",
+      "man_fild01",
+      "man_fild02",
+      "man_fild03",
       "mjo_dun01",
       "mjo_dun02",
       "mjo_dun03",
@@ -6064,6 +6133,9 @@
       "schg_cas04",
       "schg_cas05",
       "sec_in01",
+      "spl_fild01",
+      "spl_fild02",
+      "spl_fild03",
       "spl_in02",
       "te_alde_gld",
       "tha_t01",

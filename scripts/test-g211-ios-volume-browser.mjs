@@ -1,0 +1,198 @@
+// G8L-211 iPhone 音量與 NPC 語音（使用者 2026-12-30：音樂調到很小還是很大聲；有字沒聲音、有些漏掉）。真的瀏覽器跑真的檔案，手機的限制用假的：
+//   volume 設了沒用、讀回來永遠 1；play() 不在手勢裡就被拒（除非那個元素在手勢裡播過）；AudioContext 不在手勢裡叫不醒；麥克風用過後停在通話模式。
+// 量的是真的送到喇叭前的聲音大小（440 Hz，Goertzel），期望值是拉桿的比例，不是抄程式。最後一段把每條規則改壞，都要紅。真的 iPhone 要使用者驗。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import test, { after, before } from 'node:test';
+import { chromium } from 'playwright';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), AMP = 0.5, NEAR = 0.02;
+const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
+const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
+function tone(seconds) { // 440 Hz，16-bit 單聲道
+  const rate = 48000, n = rate * seconds, wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i += 1) wav.writeInt16LE(Math.round(AMP * 32767 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+  return wav;
+}
+const LONG = tone(30), SHORT = tone(2), CLIP = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`;
+function appSlice(app) { // app.js 真的那一段：pageAudioContext、pageAudioCopy
+  const from = app.indexOf('function pageAudioContext('), end = app.indexOf('\n}\n', app.indexOf('function pageAudioCopy(')) + 3;
+  assert.ok(from >= 0 && end > from);
+  return `let combatAudioContext = null; const $ = s => document.querySelector(s); const odinMusicAudio = document.getElementById('eye');\n${app.slice(from, end)}`;
+}
+const PAGE = '<!doctype html><meta charset="utf-8"><audio id="bgm" loop src="/long.wav"></audio><audio id="eye" loop src="/long.wav"></audio><audio id="note" controls src="/long.wav"></audio><video id="film" src="/long.wav"></video><button id="tap">tap</button><div id="home"></div><script src="/media-volume.js"></script><script src="/app-slice.js"></script>';
+
+let browser;
+before(async () => { browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); });
+after(async () => { await browser?.close(); });
+
+function phone({ ios }) { // 在頁面裡、所有程式之前跑
+  const proto = HTMLMediaElement.prototype, play = Reflect.get(proto, 'play');
+  window.nativePlays = []; window.sources = 0; window.gesture = false; window.sessions = [];
+  const wrap = Reflect.get(AudioContext.prototype, 'createMediaElementSource');
+  AudioContext.prototype.createMediaElementSource = function (element) { window.sources += 1; return wrap.call(this, element); };
+  if (ios) {
+    Object.defineProperty(proto, 'volume', { configurable: true, enumerable: true, get: () => 1, set() {} });
+    const open = new WeakSet();
+    proto.play = function () { if (window.gesture) open.add(this); else if (!open.has(this)) return Promise.reject(new DOMException('no gesture', 'NotAllowedError')); window.nativePlays.push(this.id || this.src.slice(0, 5)); return play.call(this); };
+    const resume = Reflect.get(AudioContext.prototype, 'resume');
+    AudioContext.prototype.resume = function () { return window.gesture || window.openContext ? resume.call(this) : new Promise(() => {}); };
+    let type = 'auto'; Object.defineProperty(navigator, 'audioSession', { value: { get type() { return type; }, set type(v) { type = v; window.sessions.push(v); } } });
+  }
+  window.inGesture = async run => { window.gesture = true; try { return await run(); } finally { window.gesture = false; } };
+  window.settle = async seconds => { const c = window.pageAudioContext(), from = c.currentTime; while (c.currentTime < from + seconds) await new Promise(requestAnimationFrame); };
+  window.heard = async () => { // 送到喇叭前的 440 Hz 有多大（檔案本身是 0.5）；回傳占檔案原音量的幾成
+    const c = window.pageAudioContext(), a = c.createAnalyser(); for (let i = 0; i < 60 && c.state !== 'running'; i += 1) await new Promise(requestAnimationFrame); if (c.state !== 'running') return 0; a.fftSize = 16384; c.destination.connect(a); await window.settle(0.6);
+    const x = new Float32Array(a.fftSize); a.getFloatTimeDomainData(x); c.destination.disconnect(a);
+    const k = 2 * Math.cos(2 * Math.PI * 440 / c.sampleRate); let s1 = 0, s2 = 0, w = 0;
+    for (let i = 0; i < x.length; i += 1) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (x.length - 1)); w += h; const s0 = x[i] * h + k * s1 - s2; s2 = s1; s1 = s0; }
+    return 2 * Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - k * s1 * s2)) / w / 0.5;
+  };
+}
+async function open(run, { ios = true, files = {}, slow = 0 } = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('http://localhost/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/') return route.fulfill({ contentType: 'text/html', body: PAGE });
+    if (path === '/long.wav') return route.fulfill({ contentType: 'audio/wav', body: LONG });
+    if (path === '/app-slice.js') return route.fulfill({ contentType: 'text/javascript', body: appSlice(files['app.js'] ?? read('app.js')) });
+    if (path === CLIP) { if (slow) await new Promise(done => setTimeout(done, slow)); return route.fulfill({ contentType: 'audio/ogg', body: SHORT }); }
+    try { return route.fulfill({ contentType: TYPES[extname(path)] ?? 'application/octet-stream', body: files[path.slice(1)] ?? read(path.slice(1)) }); } catch { return route.fulfill({ status: 404, body: '' }); }
+  });
+  await page.addInitScript(phone, { ios }); await page.goto('http://localhost/');
+  try { const out = await run(page); assert.deepEqual(errors, []); return out; } finally { await context.close(); }
+}
+const near = (got, want, what) => assert.ok(Math.abs(got - want) < NEAR, `${what}: ${got.toFixed(3)}，應該是 ${want}`);
+
+// ---- 每一種聲音跟著音量走 ----
+const levels = files => open(page => page.evaluate(async () => {
+  const out = {}; await window.inGesture(() => window.pageAudioContext().resume());
+  for (const id of ['bgm', 'film', 'made']) { // 頁面上的音樂、影片、程式臨時做的（音效退回元素、服務音樂）
+    const a = id === 'made' ? Object.assign(new Audio('/long.wav'), { loop: true }) : document.getElementById(id); out[id] = [];
+    a.volume = 1; await window.inGesture(() => a.play());
+    for (const v of [0.5, 0.1, 0, 1]) { a.volume = v; out[id].push([v, a.volume, await window.heard()]); }
+    a.volume = 0.5; a.muted = true; out[id].push([0, 0, await window.heard()]); a.muted = false; out[id].push([0.5, 0.5, await window.heard()]);
+    a.pause(); out[id].push([0, 0, await window.heard()]); await window.inGesture(() => a.play()); out[id].push([0.5, 0.5, await window.heard()]); a.pause();
+  }
+  return { out, sources: window.sources };
+}), { files });
+test('iPhone：音樂、影片、臨時的聲音都照音量：50%、10%、0、100%、靜音、停了再播', async () => {
+  const { out, sources } = await levels();
+  for (const [id, rows] of Object.entries(out)) for (const [i, [want, , got]] of rows.entries()) near(got, want, `${id} 第 ${i} 步`);
+  assert.equal(sources, 3, '一個元素只接一次');
+});
+test('改之前的 iPhone：音量設了沒用（沒有 media-volume.js 就是使用者遇到的樣子）', async () => {
+  const got = await open(page => page.evaluate(() => { const a = document.getElementById('bgm'); a.volume = 0.1; return [a.volume, window.sources]; }), { files: { 'media-volume.js': ' ' } });
+  assert.deepEqual(got, [1, 0]);
+});
+test('能設音量的裝置：完全不碰（沒裝、沒接、volume 還是瀏覽器自己的）', async () => {
+  const got = await open(page => page.evaluate(async () => { const a = document.getElementById('bgm'); a.volume = 0.3; await a.play(); return [window.roMediaVolume, window.sources, Math.round(a.volume * 10), String(Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume').get).includes('native code')]; }), { ios: false });
+  assert.deepEqual(got, [undefined, 0, 3, true]);
+});
+const woken = files => open(page => page.evaluate(async () => {
+    const c = window.pageAudioContext(), a = document.getElementById('bgm'); await c.suspend(); a.volume = 0.1; await window.inGesture(async () => { window.gesture = true; const p = a.play(); window.gesture = false; await p; });
+    const before = [window.sources, a.paused]; window.gesture = true; document.dispatchEvent(new Event('click')); window.gesture = false; const woke = await window.heard();
+    await c.suspend(); window.gesture = true; document.dispatchEvent(new Event('visibilitychange')); window.gesture = false; return { before, woke, back: await window.heard() };
+  }), { files });
+test('還沒被手勢叫醒：先照原樣響、不會變沒聲音；醒了馬上照音量；來電打斷後回來接著響', async () => {
+  const got = await woken();
+  assert.deepEqual(got.before, [0, false]); near(got.woke, 0.1, '醒了'); near(got.back, 0.1, '回來');
+});
+test('語音訊息的播放列：沒人設過音量，照音效音量', async () => {
+  const got = await open(page => page.evaluate(async () => { window.roAudio = { get: () => ({ soundVolume: 40, masterVolume: 50 }) }; await window.inGesture(() => window.pageAudioContext().resume()); await window.inGesture(() => document.getElementById('note').play()); return window.heard(); }));
+  near(got, 0.2, '40% × 50%');
+});
+const recording = files => open(page => page.evaluate(async () => {
+  const c = window.pageAudioContext(), eye = document.getElementById('eye'); await window.inGesture(() => c.resume()); const out = [];
+  for (const v of [1, 0.5]) { eye.volume = v; await window.inGesture(() => eye.play()); const copy = window.pageAudioCopy(); out.push([v, await window.heard(), copy.stream.getAudioTracks().length]); copy.close(); }
+  return out;
+}), { files });
+test('錄影照舊錄得到音樂：音量 100 也要、50 是一半，不會變兩份', async () => {
+  for (const [v, got, tracks] of await recording()) { near(got, v, `錄影 ${v}`); assert.equal(tracks, 1); }
+});
+test('側邊靜音鍵：接上以後照舊當「播放」；麥克風開著時不去改；用完離開通話模式', async () => {
+  const got = await open(page => page.evaluate(async () => {
+    const a = document.getElementById('bgm'); await window.inGesture(() => window.pageAudioContext().resume()); a.volume = 0.4; await window.inGesture(() => a.play()); const playing = navigator.audioSession.type;
+    const { acquireMicrophone, stopTracks } = await import('/voice-recording.mjs'); let during; await acquireMicrophone(async () => { during = navigator.audioSession.type; return { getTracks: () => [] }; }, { load: fn => fn() });
+    a.volume = 0.3; const mic = navigator.audioSession.type; stopTracks({ getTracks: () => [] }); return { playing, during, mic, after: navigator.audioSession.type, level: await window.heard() };
+  }));
+  assert.deepEqual([got.playing, got.during, got.mic, got.after], ['playback', 'play-and-record', 'play-and-record', 'playback']); near(got.level, 0.3, '用完麥克風');
+});
+
+// 真的快取程式（asset-sw.js）交出的分段回應沒有網址、型別是 default（#1208）：接進 AudioContext 不可以變沒聲音。第二次從本機切；blob:（#1198 整支抓進記憶體的影片）也一樣
+test('經過快取程式的分段、本機那份、blob: 影片：接進增益都有聲音，照音量', async () => {
+  const FILE = '/assets/x/tone.0123456789abcdef.mp3', ranges = [];
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname, send = (type, body, status = 200, more = {}) => { res.writeHead(status, { 'content-type': type, 'content-length': body.length, ...more }); res.end(body); };
+    if (path === '/') return send('text/html', Buffer.from(PAGE));
+    if (path === '/app-slice.js') return send('text/javascript', Buffer.from(appSlice(read('app.js'))));
+    if (path === FILE) { const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ''); ranges.push(req.headers.range ?? '整檔'); if (!m) return send('audio/wav', LONG); const from = Number(m[1]), to = m[2] ? Number(m[2]) : LONG.length - 1; return send('audio/wav', LONG.subarray(from, to + 1), 206, { 'content-range': `bytes ${from}-${to}/${LONG.length}`, 'accept-ranges': 'bytes' }); }
+    try { return send(TYPES[extname(path)] ?? 'application/octet-stream', Buffer.from(read(path.slice(1)))); } catch { return send('text/plain', Buffer.from(''), 404); }
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const context = await browser.newContext(), page = await context.newPage();
+  try {
+    await page.exposeFunction('asked', () => ranges.length); await page.addInitScript(phone, { ios: true }); await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.evaluate(async () => { await navigator.serviceWorker.register('/asset-sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(done => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true })); });
+    const got = await page.evaluate(async file => {
+      await window.inGesture(() => window.pageAudioContext().resume()); const out = {};
+      const hear = async (name, element, src) => { element.src = src; element.volume = 0.5; await window.inGesture(() => element.play()); out[name] = await window.heard(); element.pause(); };
+      await hear('first', new Audio(), file); for (let i = 0; i < 100 && !await caches.match(file); i += 1) await new Promise(done => setTimeout(done, 50)); out.stored = Boolean(await caches.match(file)); out.before = await window.asked(); await hear('again', new Audio(), file); out.after = await window.asked();
+      const blob = await (await fetch(file)).blob(); await hear('film', document.getElementById('film'), URL.createObjectURL(blob)); return out;
+    }, FILE);
+    assert.ok(got.stored && got.before > 0 && got.after === got.before, `真的經過快取程式、第二次從本機給：${JSON.stringify(got)}`); for (const name of ['first', 'again', 'film']) near(got[name], 0.5, name);
+  } finally { await context.close(); await new Promise(done => { server.close(done); server.closeAllConnections(); }); }
+});
+
+// ---- NPC 語音 ----
+const talk = ({ files, slow, live, block, sound = 50, breakDecode } = {}) => open(page => page.evaluate(async ([clip, options]) => {
+  const c = window.pageAudioContext(); if (!options.block) { await window.inGesture(() => c.resume()); } else await c.suspend(); window.prefs = { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: options.sound, masterVolume: 100 }; window.roAudio = { get: () => window.prefs };
+  if (options.breakDecode) c.decodeAudioData = () => Promise.reject(new DOMException('no opus', 'EncodingError'));
+  const { openNpcChat } = await import('/odin-npc-chat.mjs'); let id; const done = [];
+  // 沒有手勢解鎖過的播放器：200 毫秒計時器才到、手勢已過期的那種
+  const chat = openNpcChat({ npc: { id: 5, name: '某人' }, home: document.getElementById('home'), fixedVoice: true, liveVoice: Boolean(options.live), post: async b => { id ??= b.commandId; }, act() {}, stay() {}, done: r => done.push(r.why) });
+  await new Promise(r => setTimeout(r, 20)); const at = performance.now(), push = more => window.dispatchEvent(new CustomEvent('native:social', { detail: { npcChat: { commandId: id, ...more } } })), row = () => [...document.querySelectorAll('.odin-chat-log p.npc')].filter(p => !p.className.includes('dots')).at(-1)?.textContent;
+  if (options.live) { push({ text: '今天風很大喔。帽子要抓緊！', left: 5, live: true }); const bytes = new Uint8Array(await (await fetch('/long.wav')).arrayBuffer()).slice(0, 44 + 48000 * 2 * 2), view = new DataView(bytes.buffer); view.setUint32(40, bytes.length - 44, true); view.setUint32(4, bytes.length - 8, true); let b = ''; for (const x of bytes) b += String.fromCharCode(x); await new Promise(r => setTimeout(r, options.live)); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); setTimeout(() => push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }), 2600); }
+  else push({ text: '今天風很大喔。', left: 5, audioUrl: clip });
+  const text = []; const watch = setInterval(() => { if (row() && !text.length) text.push(Math.round(performance.now() - at)); }, 20); await new Promise(r => setTimeout(r, options.slow ? options.slow + 400 : options.live ? 300 : 500));
+  const out = { level: await window.heard(), text, row: row(), sources: window.sources, plays: window.nativePlays.length, session: navigator.audioSession?.type };
+  if (options.live) { await new Promise(r => setTimeout(r, 2600)); out.second = await window.heard(); }
+  window.prefs = { ...window.prefs, soundVolume: 10 }; window.dispatchEvent(new Event('ro-audio-change')); out.low = await window.heard();
+  clearInterval(watch); chat.close(); out.closed = await window.heard(); return out;
+}, [CLIP, { slow, live, block, sound, breakDecode }]), { files, slow });
+test('★NPC 語音不靠手勢也有聲音，照音效音量走；關窗就停', async () => {
+  const got = await talk(); near(got.level, 0.5, '50%'); near(got.closed, 0, '關窗'); assert.deepEqual([got.row, got.sources, got.plays, got.session], ['今天風很大喔。', 0, 0, 'playback']);
+});
+test('★預錄的一句下載慢（1.5 秒）：字先出，聲音到了照播', async () => {
+  const got = await talk({ slow: 1500 }); assert.ok(got.text[0] >= 850 && got.text[0] < 1300, `字 ${got.text[0]} 毫秒`); near(got.level, 0.5, '晚到的聲音');
+});
+test('★現場的話：第一段很快、超過 2 秒才到，都有聲音；第二段晚一點也接著播；拉桿即時有效', async () => {
+  for (const wait of [100, 2400]) { const got = await talk({ live: wait }); near(got.level, 0.5, `第一段等 ${wait}`); near(got.second, 0.5, `第二段（第一段等 ${wait}）`); near(got.low, 0.1, '拉到 10%'); assert.equal(got.row, '今天風很大喔。帽子要抓緊！'); }
+});
+test('手機真的擋下：字照出、不報錯，記一筆原因', async () => {
+  const got = await talk({ block: true }); assert.equal(got.row, '今天風很大喔。'); assert.equal(got.plays, 0);
+  const counted = await open(page => page.evaluate(async () => { const { lostBy } = await import('/npc-voice-player.mjs'); return ['NotAllowedError', 'EncodingError', 'NotSupportedError', 'X'].map(name => lostBy({ name })); })); assert.deepEqual(counted, ['blocked', 'decode', 'decode', 'lost']);
+});
+test('解不開 Opus 的手機：退回解鎖過的同一個元素播', async () => {
+  const got = await open(page => page.evaluate(async () => {
+    const c = window.pageAudioContext(); await window.inGesture(() => c.resume()); c.decodeAudioData = () => Promise.reject(new DOMException('no opus', 'EncodingError')); const { voiceElement } = await import('/npc-voice-player.mjs');
+    const a = voiceElement(); a.src = '/long.wav'; a.volume = 0.5; await window.inGesture(() => a.play()); a.pause(); a.clip = new Blob([new Uint8Array(9)]); a.src = '/long.wav'; await a.play(); const level = await window.heard(); return { level, same: voiceElement(window, a) === a, plays: window.nativePlays.length, paused: a.paused };
+  }));
+  near(got.level, 0.5, '元素'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
+});
+
+// ---- 改壞就要紅 ----
+const swap = (file, from, to) => { const source = read(file); assert.equal(source.split(from).length, 2, `${file}: ${from}`); return { [file]: source.replace(from, to) }; };
+for (const [name, files, run] of [
+  ['增益不跟著音量', swap('media-volume.js', 'node.gain.gain.value = level(element);', 'node.gain.gain.value = 1;'), async f => { for (const rows of Object.values((await levels(f)).out)) for (const [want, , got] of rows) near(got, want, '音量'); }],
+  ['醒了不接', swap('media-volume.js', "if (context.state === 'running') for (const one of playing) route(one);", "if (context.state === 'running') ;"), async f => near((await woken(f)).woke, 0.1, '醒了')],
+  ['音量 100 不接，錄影錄不到', swap('media-volume.js', ' && !always.has(element)', ''), async f => { for (const [v, got] of await recording(f)) near(got, v, '錄影'); }],
+  ['900 毫秒就整句不播', swap('odin-npc-chat.mjs', 'w.timer = setTimeout(() => { w.late = true; render(); }, 900);', 'w.timer = setTimeout(() => { stopVoice(); render(); }, 900);'), async f => near((await talk({ files: f, slow: 1500 })).level, 0.5, '晚到')],
+  ['語音改回元素播放', swap('npc-voice-player.mjs', '(win.roMediaVolume && ', '(false && '), async f => near((await talk({ files: f })).level, 0.5, '沒手勢')],
+  ['語音不跟拉桿', swap('npc-voice-player.mjs', 'this.#muted ? 0 : this.#volume; this.#media.volume', '1; this.#media.volume'), async f => near((await talk({ files: f })).level, 0.5, '拉桿')],
+]) test(`改壞要紅：${String(name)}`, async () => { await assert.rejects(run(files), assert.AssertionError); });

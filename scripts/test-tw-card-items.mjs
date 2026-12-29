@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {test} from 'node:test';
-import '../ops/ro-stack/dashboard/state-delta.js';
 import {auctionCatalog} from '../ops/ro-stack/auction-service.mjs';
 import {combatEventLine} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {getItemDescriptions, getItemNames, resolveItemAsset, resolveItemIcon} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twBoxRows, twCardRow, twHeroRow} from './build-tw-card-index.mjs';
 import {buildCommandView} from '../ops/ro-stack/command-result-push.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
+const {StateDelta} = loadDashboardCore({files: ['state-delta'], autoRequires: false});
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), docs = 'docs/ro-asset-index/';
 const files = {items: read(`${docs}items.json`), icons: read(`${docs}item-icons.json`), texts: read(`${docs}item-descriptions.json`)};
 const all = JSON.parse(files.items).entries.filter(row => row.itemId > 61000 && row.itemId < 62000), cards = all.filter(row => row.itemId < 61400), heroes = all.filter(row => row.itemId > 61400), isTw = id => id > 61000 && id < 62000;
@@ -74,7 +75,7 @@ test('盲盒: 14 boxes, usable, each says whose five cards are in it; every hero
     assert.deepEqual(notes, ['五張機會相同。', '卡片可以先收集，用途之後開放。'], 'user, 12/26: the odds, and that the cards have no use yet');
     assert.equal(from, `野外掛機時偶爾會遇到${hero}，打倒後有機會掉落。`, 'where it comes from: the hero is on no map');
     assert.equal(getItemNames([itemId]).names[itemId], zhHantName); assert.equal(first, `打開後隨機得到${hero}的一張卡片：`); assert.equal(cards.length, 5); assert.ok(cards.every(name => name.startsWith(`${hero}．`)), zhHantName);
-    const slot = globalThis.StateDelta.nativeSlot({i: 1, id: itemId, n: 3}, 1, resolveItemAsset(itemId)); assert.deepEqual([slot.category, slot.usable, slot.equippable, slot.mergeable], ['consumable', true, false, false], '道具頁 shows 使用道具');
+    const slot = StateDelta.nativeSlot({i: 1, id: itemId, n: 3}, 1, resolveItemAsset(itemId)); assert.deepEqual([slot.category, slot.usable, slot.equippable, slot.mergeable], ['consumable', true, false, false], '道具頁 shows 使用道具');
     assert.deepEqual([catalog[itemId].kind, catalog[itemId].sub, catalog[itemId].stack], ['box', 'random', true], '拍賣: 隨機箱, for sale and for buying orders');
     assert.match(resolveItemIcon(itemId), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u); assert.match(resolveItemAsset(itemId).collectionArt.webPath, new RegExp(`^/ro/client/items/tw-box/${String(itemId).slice(-2)}\\.[0-9a-f]{16}\\.png$`, 'u'));
   }
@@ -90,7 +91,7 @@ test('盲盒: 14 boxes, usable, each says whose five cards are in it; every hero
 });
 
 test('a card that goes into no gear, no mixing pot and no coin machine; 拍賣 has a page for it', () => {
-  const slot = id => globalThis.StateDelta.nativeSlot({i: 1, id, n: 1}, 1, resolveItemAsset(id)); // as the server and the page build a pushed bag row
+  const slot = id => StateDelta.nativeSlot({i: 1, id, n: 1}, 1, resolveItemAsset(id)); // as the server and the page build a pushed bag row
   assert.deepEqual([slot(61001).category, slot(61001).mergeable, slot(4001).mergeable], ['card', false, true]);
   assert.doesNotMatch(read('ops/ro-stack/dashboard/card-synthesis-pools.json'), /\b61\d{3}\b/u);
   const {61001: tw, 4001: ro} = auctionCatalog([resolveItemAsset(61001), resolveItemAsset(4001)]);

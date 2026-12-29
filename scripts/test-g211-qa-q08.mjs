@@ -44,7 +44,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
     readAgentStateRow: async () => {entryReads++; return {accountId: account.accountId, charId: account.characterId,
       controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 2211, ...stateOverrides};},
     readPersistentAgentLiveStatusView: async () => {entryReads++; return {fresh: false, resident: false};},
-    emotionCapability: () => false,
+    emotionCapability: () => false, npcChat: {capability: () => null}, weatherCapability: () => ({}),
     voiceMessages: {outbound: () => false, config: {maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000}},
   });
   vm.runInContext(cacheDeclaration + '\n' + functions(server, ['pushedChatCapabilities']) + '\n' + relayListener + '\nglobalThis.cache = connectionChatCache;', ctx);
@@ -77,7 +77,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   vm.runInContext('globalThis.seen = (type, event) => StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);', browser);
   vm.runInContext(read('ops/ro-stack/dashboard/chat-channels.js'), browser);
   // Keep the receipt renderer real; only feed-node creation/filter layout are DOM seams.
-  vm.runInContext('applyChatFilter = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);
+  vm.runInContext('applyChatFilter = () => {}; applyWeather = () => {};\n' + functions(app, ['loadSocialOnce', 'renderSocialDelta', 'isInternalChatEvent', 'pendingChatKey']) + '\n' + auxiliary, browser);
   browser.applyPushed = partial => {
     browser.partial = partial;
     vm.runInContext('lastState={...lastState,...partial,character:{...lastState.character,...partial.character},derived:{...lastState.derived,...partial.derived}};', browser);
@@ -86,7 +86,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   const client = browser.StateDelta.createDeltaClient({getState: () => vm.runInContext('lastState', browser),
     apply: browser.applyPushed, fullState: browser.applyPushed, reconnect: () => assert.fail('unexpected gap/resubscribe')});
   const receive = (type, payload) => {
-    if (['full','delta','gone','resync','patch','heartbeat','itemfacts'].includes(type)) client.handle(type, payload);
+    if (['full','delta','gone','resync','heartbeat','itemfacts'].includes(type)) client.handle(type, payload);
     else listeners.get(type)?.({data: JSON.stringify(payload)});
   };
   let wireFrames = 0;
@@ -105,7 +105,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   const feed = row => {
     now = row.ms;
     // These three are Dashboard/SSE envelopes, not Native hub frames. Keep their recorded positions in the sequence.
-    if (['heartbeat','itemfacts','patch'].includes(row.event)) receive(row.event, row.payload);
+    if (['heartbeat','itemfacts'].includes(row.event)) receive(row.event, row.payload);
     else transport.emit(structuredClone(row.payload));
   };
   return {broker, relay, model, cache: ctx.cache, browser, $, applied, errors, feed, receive,

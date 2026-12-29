@@ -47,6 +47,13 @@ describe('強度 0／事件外：零動作', () => {
     expect(fx.frame({event: event(kind), now: 300000, level: 1, view: null, proj})).toBe(0);
     expect(gl.calls).toEqual([]);
   });
+  it('水龍捲底部跟著浪：高度與斜度照海面算；沒給海面＝平的，算不出來的點不亂跳', () => {
+    const {wavePlane} = funnelModule as any;
+    expect(wavePlane([10, 20], -8, undefined)).toEqual([0, 0, 0]);
+    const [up, east, north] = wavePlane([10, 20], -8, (x: number, z: number) => -8 + 1 + 0.1 * (x - 10) - 0.05 * (z - 20));
+    expect(up).toBeCloseTo(1); expect(east).toBeCloseTo(0.1); expect(north).toBeCloseTo(-0.05);
+    expect(wavePlane([10, 20], -8, () => NaN)).toEqual([0, 0, 0]);
+  });
   it('沒有事件時沙塵暴不改霧、曝光、太陽', () => {
     expect(dustAir(null, 1, [0, 0])).toBeNull();
     expect(dustAir(event('wall', {strength: 0}), 300000, [0, 0])).toBeNull();
@@ -86,6 +93,7 @@ describe('任何時間點進場都算得出當下的樣子', () => {
     for (const [x, z] of fwd) expect(Math.hypot(x - 150, z - 200)).toBeLessThan(45);
     for (let t = 2000; t < 600000; t += 5000) { const a = f(t), b = f(t + 1000); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1.5); }
   });
+  it('給了 stay：從頭到尾離事件地點不超過那幾格', () => { const ev = event('tornado', {pos: [150, 200], stay: 2}); for (let t = 0; t <= 600000; t += 3000) { const p = funnelAt(ev, t)?.pos; if (p) expect(Math.hypot(p[0] - 150, p[1] - 200)).toBeLessThanOrEqual(2); } });
   it.each(KINDS)('%s：開很久（時鐘很大）數字仍小，繞回起點時不跳', kind => {
     const gl = fakeGl(), fx = install(kind, gl), start = Date.UTC(2026, 11, 29), ev = event(kind, {start, end: start + 9 * 3600e3});
     fx.prepare();
@@ -145,7 +153,9 @@ describe('沙塵暴牆：推進與空氣', () => {
     expect(inside.exposure).toBeLessThan(near.exposure); expect(near.exposure).toBeLessThan(far.exposure + 1e-9); expect(inside.exposure).toBeGreaterThan(0.4);
     const red = (a: any) => a.sun.color[0] / a.sun.color[2]; expect(red(inside)).toBeGreaterThan(4); expect(red(far)).toBeLessThan(1.6);
     expect(inside.fog.rgb[0]).toBeGreaterThan(inside.fog.rgb[2]); expect(inside.fog.near).toBeLessThan(inside.fog.far);
-    let last = Infinity; for (let d = 200; d > -10; d -= 5) { const v = at(d).visibility; expect(v).toBeLessThanOrEqual(last); last = v; }
+    let last = Infinity; for (let d = 200; d > -5; d -= 5) { const v = at(d).visibility; expect(v).toBeLessThanOrEqual(last); last = v; }
+    expect(at(0).visibility).toBeLessThan(15); expect(at(-40).visibility).toBeGreaterThan(at(0).visibility * 1.5); expect(at(-40).fog.rgb[0]).toBeGreaterThan(at(0).fog.rgb[0]); // 剛過最暗、看不遠，之後才慢慢亮回來
+    expect(at(120).cover).toBeLessThan(0.05); expect(at(38).cover).toBeGreaterThan(0.95); // 人還沒進牆，太陽就被擋住了
   });
   it('牆高、寬有份量：寬是高的 5 倍以上', () => { expect(WALL.width / WALL.height).toBeGreaterThan(5); });
 });
@@ -168,6 +178,7 @@ describe('真的 WebGL2（無頭 Chromium、SwiftShader）', () => {
       expect(r.glError, kind).toBe(0); expect(r.stateLeaks, kind).toEqual([]); expect(r.draws).toBeLessThanOrEqual(3);
       expect(r.changed, `${kind} 有畫東西`).toBeGreaterThan(0.004);
       expect((await lab({kind, u: 0.42, dist: 'mid', cam: 'level', strength: 0})).changed, `${kind} 強度 0`).toBe(0);
+      expect(await page.evaluate(() => (document.getElementById('c') as HTMLCanvasElement).getContext('webgl2')!.isContextLost()), `${kind} 顯示環境沒有中斷`).toBe(false);
     }
     expect(errors).toEqual([]);
   }, 120_000);
@@ -175,7 +186,7 @@ describe('真的 WebGL2（無頭 Chromium、SwiftShader）', () => {
     for (const kind of ['tornado', 'wall']) {
       const soft = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 1}), hard = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 0});
       expect(hard.glError).toBe(0); expect(hard.changed).toBeGreaterThan(0.01);
-      expect(soft.contact, `${kind} 交界`).toBeLessThan(hard.contact);
+      if (kind === 'tornado') expect(soft.contact, `${kind} 交界`).toBeLessThan(hard.contact); else expect(soft.contact, `${kind} 交界`).toBeLessThanOrEqual(hard.contact); // 沙塵牆的牆腳本來就貼地化開，不靠深度
     }
     expect(errors).toEqual([]);
   }, 120_000);

@@ -29,14 +29,15 @@ export function dustWallAt(event, now) {
 // 正＝牆還沒到、負＝已經在牆後（格）。
 export const signedDistance = (wall, [x, z]) => (x - wall.pos[0]) * wall.dir[0] + (z - wall.pos[1]) * wall.dir[1];
 // 站在 at（主角或鏡頭的 [x, z]）這一刻的空氣。沒有沙塵暴＝null（接的人什麼都不用改）。
-// visibility 看得到幾格；fog 直接當 Legacy 的霧用；amount 該混進去多少；exposure 曝光倍率；sun { color, dim }：太陽顏色與剩多少光；inside 0～1 在牆裡的程度。
+// cover 天空被牆遮掉幾成（影子照它淡掉，人還沒進牆就沒有清楚的影子）；fresh 牆剛過的那一陣 0～1（最暗、看不遠，之後好幾分鐘才慢慢亮回來）；visibility 看得到幾格；fog 直接當 Legacy 的霧用；amount 該混進去多少；exposure 曝光倍率；sun { color, dim }：太陽顏色與剩多少光；inside 0～1 在牆裡的程度。
 export function dustAir(event, now, at) {
   const wall = dustWallAt(event, now), look = wall && dustLook(event.strength, wall.u);
   if (!look || !(look.alpha > 0) || !at) return null;
-  const d = signedDistance(wall, at), a = look.alpha, near = smooth(150, 8, d) * a, inside = smooth(38, 5, d) * a, tail = 1 - 0.45 * smooth(-40, -170, d), soil = event.soil ?? WALL.soil;
-  const visibility = Math.exp(mix(mix(Math.log(420), Math.log(150), near), Math.log(24 / Math.max(0.35, look.dense * tail)), inside)), exposure = 1 - 0.1 * near - 0.36 * inside * tail;
+  const d = signedDistance(wall, at), a = look.alpha, near = smooth(150, 8, d) * a, inside = smooth(36, 12, d) * a, fresh = smooth(40, 22, d) * (1 - 0.8 * smooth(-4, -30, d)) * a, cover = smooth(0.4, 1.02, Math.atan2(WALL.height * look.tall, Math.max(1, d - 14))) * a, tail = 1 - 0.45 * smooth(-40, -170, d), soil = event.soil ?? WALL.soil;
+  const shade = d > 0 ? Math.max(fresh, cover) : fresh; // 牆還沒到，牆腳那一帶已經在它的影子裡
+  const visibility = Math.exp(mix(mix(Math.log(420), Math.log(150), near), Math.log(mix(24, 11, fresh) / Math.max(0.35, look.dense * tail)), inside)), exposure = 1 - 0.1 * near - 0.36 * inside * tail;
   const early = [1, 0.95, 0.86], low = [1, 0.78, 0.52], red = [0.62, 0.15, 0.06], tone = early.map((c, i) => mix(mix(c, low[i], near), red[i], inside * tail));
-  return { distance: d, inside, amount: Math.max(near * 0.55, inside), visibility, exposure, fog: { rgb: soil.map((c, i) => c * mix(1, [0.86, 0.78, 0.68][i], inside)), near: visibility * mix(0.35, 0.04, inside), far: visibility }, sun: { color: tone, dim: 1 - 0.25 * near - 0.6 * inside * tail } };
+  return { distance: d, inside, cover, fresh, amount: Math.max(near * 0.55, inside), visibility, exposure, fog: { rgb: soil.map((c, i) => c * mix(1, mix([0.86, 0.78, 0.68][i], [0.63, 0.6, 0.72][i], shade), Math.max(inside, shade))), near: visibility * mix(0.35, 0.04, inside), far: visibility }, sun: { color: tone, dim: 1 - 0.25 * near - 0.6 * inside * tail } };
 }
 
 export const WALL_VS = [
@@ -69,11 +70,12 @@ export const WALL_FS = [
   '  if (uFine > 0.5) { vec4 B = texture(uN, vec2(vS.z * 0.071 - uS.y, q * 4.2 - uS.x * 5.0)); m = B.r; g += (B.gb - 0.5) * 0.4; } n = mix(n, m, 0.3 * uFine);',
   '  vec3 T = vec3(-uW.y, 0.0, uW.x), M = normalize(N + (T * g.x + vec3(0.0, 1.0, 0.0) * g.y) * -1.15);',
   '  float f = dot(N, V), edge = smoothstep(-0.04, 0.3, f + (n - 0.5) * 0.34) * smoothstep(0.0, 0.2, f), top = mix(0.64, 0.98, smoothstep(0.5, 1.1, (uE.y - uO.z) / uO.w)), crown = (1.0 - smoothstep(top - 0.26, top, q - (n - 0.5) * 0.4)) * (1.0 - smoothstep(top - 0.14, top - 0.02, q)); // 從地面看：牆頭被一團一團咬掉、化進天空；從上面看才看得到塵頂',
+  '  edge = mix(1.0, edge, smoothstep(0.34, 0.66, q + (n - 0.5) * 0.3)); // 牆身是實的：只有牆頭才被天空咬掉，團與團之間不會透出藍天',
   '  float a = edge * crown * (1.0 - exp(-uA.y * mix(5.5, 2.6, q) * (0.4 + 1.2 * n))) * (1.0 - smoothstep(0.62, 0.98, abs(vS.x) + (n - 0.5) * 0.2));',
-  '  a *= uA.x * uA.z * smoothstep(4.0, 24.0, far) * smoothstep(-0.2, 1.6, up + n) * clamp(room(vD) / 5.0, 0.0, 1.0); // 貼近鏡頭時化開，交給霧；地面、建築前面 5 格淡出',
+  '  a *= uA.x * uA.z * smoothstep(3.0, 14.0, far) * smoothstep(0.1, 2.0, up + 1.2 * n) * clamp(room(vD) / 5.0, 0.0, 1.0); // 貼近鏡頭時化開，交給霧；地面、建築前面 5 格淡出',
   '  if (a < 0.004) discard;',
   '  float lit = 0.5 + 0.5 * dot(M, uL), sun = lit * lit / (0.6 + 0.65 * lit) * mix(0.5, 1.05, smoothstep(0.05, 0.55, q)); // 底部最濃，光照不進去',
-  '  vec3 c = uCol * mix(vec3(0.84, 0.76, 0.68), vec3(1.04, 1.06, 1.08), smoothstep(0.0, 0.6, q)) * mix(0.78, 1.1, smoothstep(0.1, 0.8, n)) * (uSky * (0.95 + 0.2 * M.y) + uSun * (sun + 0.1 * q)); // 背光時也透一點光，不會黑成岩石',
+  '  vec3 c = uCol * mix(vec3(0.84, 0.76, 0.68), vec3(1.04, 1.06, 1.08), smoothstep(0.0, 0.6, q)) * mix(0.78, 1.1, smoothstep(0.1, 0.8, n)) * (uSky * vec3(1.3, 1.22, 1.5) * (0.95 + 0.2 * M.y) + uSun * vec3(1.34, 1.27, 1.31) * (sun + 0.1 * q)); // 向光面照實錄亮三成、偏粉； 背光時也透一點光，不會黑成岩石',
   '  o = vec4(air(c, vD * 0.8) * a, a); // 牆很大，霧少一點：遠遠就看得到它壓過來',
   '}',
 ].join(NL);
@@ -129,10 +131,10 @@ export function installDustWall({ gl, glState = null, WebGL = null }) {
       const eye = eyeOf(o.view), center = o.center ?? [eye[0], eye[2]], air = dustAir(ev, o.now, [eye[0], eye[2]]), here = dustAir(ev, o.now, center);
       const out = 1 - smooth(0.7, 1, air.inside), blow = clamp(0.35 * smooth(70, 12, here.distance) + here.inside) * look.alpha, wisps = Math.round(T.wisps * blow), all = wisps + Math.round(T.grains * blow);
       if ((out <= 0.01 && !all) || !prepare()) return 0;
-      const now = o.now, ground = ev.ground ?? 0, soil = ev.soil ?? WALL.soil, c = { view: o.view, proj: o.proj, eye, now, light: o.light, fog: o.fog, depth: o.depth }, s = K.save(), U = n => K.at(p, n); let p = made.wall, vertices = 0, draws = 0;
+      const now = o.now, ground = ev.ground ?? 0, haze = o.fog && { ...o.fog, near: Math.max(o.fog.near, 40), far: Math.max(o.fog.far, 320) }, soil = ev.soil ?? WALL.soil, c = { view: o.view, proj: o.proj, eye, now, light: o.light, fog: o.fog, depth: o.depth }, s = K.save(), U = n => K.at(p, n); let p = made.wall, vertices = 0, draws = 0;
       K.begin(made.vao, made.noise, o.depth);
       if (out > 0.01) {
-        K.common(p, c);
+        K.common(p, { ...c, fog: haze }); // 牆前面的樹和帳篷整棵化進沙裡（舞台給的霧很近），牆自己不能跟著糊掉
         gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, WALL.height * look.tall); gl.uniform4f(U('uW'), at.dir[0], at.dir[1], WALL.width / 2, 0); gl.uniform4f(U('uS'), turns(now, WALL.roll), turns(now, 1 / LOOP), 0, 0);
         gl.uniform2i(U('uM'), T.cols, T.rows); gl.uniform3f(U('uA'), look.alpha, look.dense, out); gl.uniform3f(U('uCol'), ...soil); gl.uniform1f(U('uFine'), T.fine);
         vertices = T.cols * T.rows * 6; draws = 1; gl.drawArrays(gl.TRIANGLES, 0, vertices);

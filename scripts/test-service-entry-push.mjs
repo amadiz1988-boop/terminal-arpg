@@ -38,7 +38,7 @@ function harness({ agentMode = 'PERSISTENT_IDLE' } = {}) {
   };
   const session = new ServiceEntrySession({ request, storage, newId: (() => { const ids = agentMode === 'SERVICE_FAILED' ? [stopId, commandId] : [commandId]; return () => ids.shift(); })(),
     update: (state, detail) => states.push([state, detail]) });
-  bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 50, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true });
+  bus.observe(7, 'full', { map: 'g8l_hub', mode: agentMode, rev: 50, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true });
   return { bus, session, reads, states, storage, bodies };
 }
 
@@ -52,7 +52,7 @@ test('P1: a pushed CONFIRMED frame opens the service without service or command 
   assert.equal(await entering, true);
   assert.equal(h.session.state, 'READY');
   assert.ok(Date.now() - started < 500, `READY in ${Date.now() - started} ms`);
-  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
+  assert.deepEqual(h.reads, ['POST /api/ro/agents/7/ownership/commands']);
   assert.equal(h.states.at(-1)[1].snapshot, undefined);
 });
 
@@ -96,14 +96,14 @@ test('C1: UNKNOWN_CLOSED closes; UNCERTAIN keeps the same request observed until
       assert.equal(h.session.state, 'CHECKING');
       assert.equal(h.storage.m.size, 1);
       assert.deepEqual([...h.bus.pending()], [commandId]);
-      assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
+      assert.deepEqual(h.reads, ['POST /api/ro/agents/7/ownership/commands']);
     }
     h.bus.deliver({type:'command', command:row('CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN')});
     assert.equal(await entering, false);
     assert.equal(h.states.at(-1)[1], 'COMMAND_UNKNOWN_CLOSED');
     assert.equal(h.storage.m.size, 0);
     assert.equal(h.bus.pending().length, 0);
-    assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
+    assert.deepEqual(h.reads, ['POST /api/ro/agents/7/ownership/commands']);
   }
   assert.equal(serviceEntryMessage('COMMAND_UNKNOWN_CLOSED'), '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
 });

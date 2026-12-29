@@ -10,6 +10,7 @@
 // The static reminder covers listed shapes; six known misses below are guarded by the real runtime gate.
 // W-GATE must dispatch player commands through command-table: an unregistered command has no handler (404).
 // Prefixes: ROW_MISSING: ROUTE_UNCLASSIFIED: ROUTE_UNPARSED: ROUTE_MEMBER_* DELEGATION_* ROW_ORPHAN: NOT_COMMAND_* STALE_LEGACY:Q ROW_NATIVE_* ROW_ACTION_* ROW_MATCH_UNCHECKED:
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -354,7 +355,7 @@ test('W-GATE E1-prefix-get-lookahead: sibling GET cannot hide POST', () => runti
 
 
 // ---------- the real handlers ----------
-const dashboardSource = readRepo('ops/ro-stack/dashboard.mjs'), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');
+const dashboardSource = dashboardSourceWithReadRoutes(), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');
 const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs'), auctionService: readRepo('ops/ro-stack/auction-service.mjs') };
 const scanned = () => {
   const dashboard = scanHandler(dashboardSource, 'handleDashboardRequest'), gacha = scanHandler(gachaSource, 'handleGachaRequest');

@@ -74,12 +74,17 @@ for (const [name, launch] of [
       await second.evaluate(() => window.__drive(0, 20016));
       await Promise.all([second.waitForNavigation(), second.evaluate(() => location.reload())]);
       await second.waitForFunction(() => window.__ready === true);
-      assert.equal(await second.evaluate(() => window.__sent), 0, 'a reload is a normal end');
+      // A normal end may still send the measured rows (d31401058: the 3-minute pace), marked unclean:false; it is never a crash line.
+      const crashes = () => lines(dir).filter(l => l.unclean !== false).length;
+      if (await second.evaluate(() => window.__sent)) await settle(dir, 2);
+      const normal = lines(dir).slice(1);
+      assert.ok(normal.length <= 1); assert.equal(crashes(), 1, 'a reload is a normal end');
+      for (const l of normal) assert.deepEqual(l.rows.filter(r => ['tick', 'error', 'hide', 'show'].includes(r.kind)), [], 'and carries no crash rows');
       await second.close({ runBeforeUnload: false }); // closed the normal way
       const third = await open(context, site.url);
       assert.equal(await third.evaluate(() => window.__sent), 0, 'sent once only');
-      await settle(dir, 2);
-      assert.equal(lines(dir).length, 1);
+      await settle(dir, 2 + normal.length);
+      assert.equal(lines(dir).length, 1 + normal.length); assert.equal(crashes(), 1);
       const out = []; main(['--days', '1', '--dir', dir], { print: l => out.push(l) });
       assert.match(out[1], /^\[疑似當機\] 桌機・狩獵・prt_fild08 ×1/);
     } finally { await b.close(); await site.close(); rmSync(dir, { recursive: true, force: true }); }

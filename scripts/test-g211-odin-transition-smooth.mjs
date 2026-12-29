@@ -45,6 +45,7 @@ const init = legacy => {
   CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.classList.contains('odin-eye-under')) counts.underClears++; return clear.apply(this, args); };
   const options = window.fixture.options;
   options.idle = fn => { counts.idle = fn; };
+  delete options.legacyScene; // 接縫測試的替身是洋紅畫布，這裡自己給
   if (legacy) {
     const canvas = document.createElement('canvas');
     options.legacyScene = () => ({ canvas, active: () => true, ready: () => counts.ready, size() {}, syncVolume() {}, music() {} });
@@ -86,11 +87,12 @@ async function checkVars(code) {
     for (const ms of [240, 240]) await p.step(ms);
     const open = await p.evaluate(() => {
       const b = document.getElementById('odinEyeToggle'), w = b.closest('.combat-window');
-      return { win: w.style.getPropertyValue('--odin-eye-halo'), button: b.style.getPropertyValue('--odin-eye-halo'), rune: b.style.getPropertyValue('--odin-eye-rune'), runeColor: getComputedStyle(b.querySelector('.odin-eye-rune')).color };
+      return { win: w.style.getPropertyValue('--odin-eye-halo'), button: b.style.getPropertyValue('--odin-eye-halo'), rune: b.style.getPropertyValue('--odin-eye-rune'), dotColor: getComputedStyle(b.querySelector('.odin-eye-dot')).backgroundColor };
     });
     assert.equal(open.win, '', 'the combat window carries no per-frame theme variable');
     assert.match(open.button, /^rgb\(/, 'the button carries the breathing halo');
-    assert.equal(open.runeColor.replace(/\s/g, ''), open.rune.replace(/\s/g, ''), 'the rune on the button still takes the breathing colour (odin-eye.css:38-40)');
+    assert.match(open.rune, /^rgb\(/); // 盧恩字現在是玻璃旋鈕、固定的字色（glass-motion.css .is-on .odin-eye-rune）；跟著呼吸換色的是旁邊的燈點
+    assert.equal(open.dotColor.replace(/\s/g, ''), open.rune.replace(/\s/g, ''), 'the light on the button still takes the breathing colour (odin-eye.css .is-on .odin-eye-dot)');
     await p.toggle();
     for (const ms of [500, 500]) await p.step(ms);
     assert.equal(await p.evaluate(() => document.getElementById('odinEyeToggle').style.getPropertyValue('--odin-eye-halo')), '', 'closing removes it');
