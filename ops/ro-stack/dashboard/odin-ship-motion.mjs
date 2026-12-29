@@ -53,10 +53,10 @@ function build(kind, leg, map) {
 const TRIPS = { air: { 'G8-211': ['einbroch', 'yuno'], 'G8-212': ['yuno', 'lighthalzen'], 'G8-213': ['lighthalzen', 'izlude'], 'G8-214': ['izlude', 'einbroch'] }, ship: { 'GS-801': ['alberta', 'izlude'], 'GS-802': ['izlude', 'alberta'] } };
 export const DOCK = 540;
 export const TRAVEL = Object.freeze({ air: LENGTH.airOut + EXTRA.air + LENGTH.airIn, ship: LENGTH.shipOut + EXTRA.ship + LENGTH.shipIn });
-export const SHUT = 60, LAST = 60; // 秒：起飛前一分鐘截止登艇；截止前一分鐘是最後登艇。下艇到起飛那一刻都可以
+export const NEAR = Object.freeze({ air: 72, ship: 90 }); // 到站前幾秒算「快到站」：航班顯示、廣播、居民都用這個
 export function flight(kind, n, epoch) {
   const L = Object.entries(TRIPS[kind]), [code, [from, to]] = L[((n % L.length) + L.length) % L.length], every = (DOCK + TRAVEL[kind]) * 1000, openAt = epoch + n * every, departAt = openAt + DOCK * 1000;
-  return { id: `${kind}-${n}`, kind, code, from, to, openAt, shutAt: departAt - SHUT * 1000, departAt, arriveAt: openAt + every };
+  return { id: `${kind}-${n}`, kind, code, from, to, openAt, departAt, arriveAt: openAt + every };
 }
 export const flightAt = (kind, ms, epoch) => flight(kind, Math.floor((ms - epoch) / ((DOCK + TRAVEL[kind]) * 1000)), epoch);
 // 這一刻船在哪座城的座標裡、做什麼：dock 停在 from｜Out 離開 from｜In 前往 to。每一刻都有答案，船不會消失。
