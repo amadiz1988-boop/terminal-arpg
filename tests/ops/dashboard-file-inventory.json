@@ -3224,6 +3224,8 @@
     "path": "odin-sand-craters.mjs",
     "kind": "前端需要"
   },
+  { "path": "odin-gfx-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-drift.mjs", "kind": "前端需要" },
   {
     "path": "odin-gfx-smoke.mjs",
     "kind": "前端需要"
