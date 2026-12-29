@@ -73,7 +73,7 @@ const entry = (classId, rank = 1) => ({classId, rank, name: `角色${rank}`, bas
 
 // Independent expectations: Native mmo.hpp e_job, pc.cpp job_name; existing zh-TW job names.
 test('Q15 canonical job IDs render correct names and unique ranking choices', () => {
-  const f = fixture(['jobNames', 'rankingJobIds', 'setupRankings', 'renderRanking'], {
+  const f = fixture(['jobNames', 'rankingJobIds', 'rankingSameJob', 'setupRankings', 'renderRanking'], {
     rankingState: {entries: [], generatedAt: 0}, rankingCard: () => new Element(),
     requestAnimationFrame() {}, formatLogTime: () => '',
   });
@@ -90,11 +90,9 @@ test('Q15 canonical job IDs render correct names and unique ranking choices', ()
     ['4007', '進階盜賊'], ['4008', '騎士領主'], ['4009', '神官'], ['4010', '超魔導師'], ['4011', '神工匠'], ['4012', '神射手'],
     ['4013', '十字刺客'], ['4015', '聖殿十字軍'], ['4016', '武術宗師'], ['4017', '智者'], ['4018', '神行太保'], ['4019', '創造者'],
     ['4020', '搞笑藝人'], ['4021', '冷豔舞姬'], ['4046', '跆拳'], ['4047', '拳聖'], ['4049', '悟靈士'], ['4054', '盧恩騎士'],
-    ['4055', '咒術士'], ['4056', '遊俠'], ['4057', '大主教'], ['4058', '機械工匠'], ['4059', '十字斬首者'], ['4060', '盧恩騎士'],
-    ['4061', '咒術士'], ['4062', '遊俠'], ['4063', '大主教'], ['4064', '機械工匠'], ['4065', '十字斬首者'], ['4066', '皇家禁衛隊'],
+    // Third classes have two ids each (4060-4065 and 4073-4079 carry the same names): one choice, the first id.
+    ['4055', '咒術士'], ['4056', '遊俠'], ['4057', '大主教'], ['4058', '機械工匠'], ['4059', '十字斬首者'], ['4066', '皇家禁衛隊'],
     ['4067', '妖術師'], ['4068', '宮廷樂師'], ['4069', '浪姬舞者'], ['4070', '修羅'], ['4071', '基因學者'], ['4072', '魅影追蹤者'],
-    ['4073', '皇家禁衛隊'], ['4074', '妖術師'], ['4075', '宮廷樂師'], ['4076', '浪姬舞者'], ['4077', '修羅'], ['4078', '基因學者'],
-    ['4079', '魅影追蹤者'],
   ]);
   assert.equal(new Set(choices.map(([, label]) => label)).size, choices.length);
   // Render every row in the shared table, including IDs not offered by the ranking menu.
