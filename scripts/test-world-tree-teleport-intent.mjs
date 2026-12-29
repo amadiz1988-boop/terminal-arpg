@@ -224,6 +224,9 @@ function dashboardWorld() {
       readCharacterControllerStatus: async () => status(),
       pushedLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),
+      // W-S-12: after the wait the controller is the entry read with the pushed fields laid over it (0 SQL)
+      stateSseBroker: {}, mirrorControllerStatus: (base, _charId, min) => (world.revision >= min ? {...base, ...status()} : null),
+      mirrorLiveRow: (_broker, _charId, min) => (world.revision >= min ? {resident: true, ageMs: 0, revision: world.revision, hp: 100, runtimePhase: world.phase} : null),
       readAgentStateRow: async () => null, sleep: async () => {},
       getOwnershipCommand: async (_, charId, commandId) => {
         if (!rows.has(commandId)) throw new FakeHttpError(404, 'command_not_found');

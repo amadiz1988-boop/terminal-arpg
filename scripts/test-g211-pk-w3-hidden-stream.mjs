@@ -193,7 +193,7 @@ async function measure(mode, { deltasPerSecond }) {
     const first = await open({ interest: 'COMBAT_PAGE' });
     transport.emit(frame(seq));
     await until(() => broker.metrics.fulls >= 1);
-    await settle();
+    await until(() => received.join('').includes('event: full')); // the first full has reached the page: it belongs to neither way
     const start = sockets.reduce((n, s) => n + s.bytesRead + s.bytesWritten, 0);
     if (mode === 'old') { first.destroy(); await until(() => viewerCount() === 0); } else registry.update(7, VIEWER, 'HIDDEN', TOKEN);
     for (let second = 1; second <= 300; second += 1) {

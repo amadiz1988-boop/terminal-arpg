@@ -426,8 +426,8 @@ const APP = playerPageSource();
 const APP_MUTANTS = {
   lobbyRestartsWhileHeld: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', 'currentMusic !== null && true)'],
   playsWithoutTrack: ['currentMusic !== null && !odinRblStage?.lobbyHeld())', '!odinRblStage?.lobbyHeld())'], // bgm-loop: muted, the lobby has no track to play
-  gestureDoesNotPrime: ['  primeOdinMusic();\n  odinRblStage?.resumeMusic();', '  odinRblStage?.resumeMusic();'],
-  gestureDoesNotRetry: ['  primeOdinMusic();\n  odinRblStage?.resumeMusic();', '  primeOdinMusic();'],
+  gestureDoesNotPrime: ['  primeOdinMusic(); loadNpcVoice();\n  odinRblStage?.resumeMusic();', '  loadNpcVoice();\n  odinRblStage?.resumeMusic();'],
+  gestureDoesNotRetry: ['  primeOdinMusic(); loadNpcVoice();\n  odinRblStage?.resumeMusic();', '  primeOdinMusic(); loadNpcVoice();'],
   primesAfterTaken: ['  if (odinMusicPrimed || odinMusicTaken) return;', '  if (odinMusicPrimed) return;'],
 };
 function appPart(mutant) {
@@ -448,7 +448,7 @@ function appPart(mutant) {
   const lobby = { play() { log.lobbyPlays++; return Promise.resolve(); } };
   const context = vm.createContext({ Audio: FakeAudio, Blob, URL: { createObjectURL: () => 'blob:silence' }, Uint8Array, DataView, window: {}, audioPrefs: { musicEnabled: true, musicVolume: 50 },
     worldMapTravelPresentation: null, $: () => lobby, currentMusic: '/ro/client/bgm/01-title.mp3' }); // a track is set (setMusicContext); null: muted
-  vm.runInContext(`let odinRblStage = null; let combatAudioContext = null;\n${text}\nglobalThis.t = { unlock: unlockAudio, take() { odinMusicTaken = true; return odinMusicAudio; }, stage(s) { odinRblStage = s; }, primed: () => odinMusicPrimed };`, context);
+  vm.runInContext(`let odinRblStage = null; let combatAudioContext = null; const loadNpcVoice = () => {};\n${text}\nglobalThis.t = { unlock: unlockAudio, take() { odinMusicTaken = true; return odinMusicAudio; }, stage(s) { odinRblStage = s; }, primed: () => odinMusicPrimed };`, context);
   return { t: context.t, log, context };
 }
 async function checkApp(mutant) {

@@ -18,7 +18,11 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   assert.equal(auth(html),auth(baseline(web+'index.html')));
   // G8L-108 (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE): no first-job intent on the create card.
   assert.doesNotMatch(html.slice(html.indexOf('<form id="characterForm"'),html.indexOf('    <main id="game"')),/ro-create-jobs|create-job|name="targetJob"|一轉志願/);
-  assert.equal(read(web+'ro-ui-kit.css'),baseline(web+'ro-ui-kit.css'),'ro-ui-kit.css');
+  // G8L-293: ro-ui-kit.css moved from 86430f46 only through five merged cards, so it is pinned by content like styles.css (sha256, CRLF -> LF):
+  // d1389d300 (#696, +9) and 05282e0df (#699, +5) select-screen paper doll scaling; abfe4ce3a (-261) skill board and 73022d31f (-246)
+  // item/equipment page moved to the glass sheets; 96733a974 (+2/-2) job level no longer shown. Any later edit still fails.
+  const RO_UI_KIT_CSS_SHA256='4f61bb1e0752213a17f3b1c528e161cbbaccb708379b508e290fa9cc12933937';
+  assert.equal(createHash('sha256').update(read(web+'ro-ui-kit.css')).digest('hex'),RO_UI_KIT_CSS_SHA256,'ro-ui-kit.css');
   // G8L-268: styles.css and login-ambient.js moved from 86430f46 only through merged official cards, so they are
   // re-pinned to main 3548b590 (PR #159). styles.css: G8L-201 (#116), G8L-245 (#136), G8L-244 (#139),
   // G8L-117 (#156), G8L-267 (#159). login-ambient.js: G8L-259 (#154, 68675e76). Any later edit still fails.
@@ -33,7 +37,10 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // 401 W-c lines and f8e1889a5 minus the 46 F052 lines, nothing else. login-ambient.js is unchanged.
   // G8L-211 QA G6b r2: 743b696b1 only reserves the hunt notice line and removes the two empty-hide rules.
   // Re-pin styles.css to that product-only commit; keep login-ambient.js at its existing baseline.
-  assert.equal(read(web+'login-ambient.js'),baseline(web+'login-ambient.js','eaceab47d'),'login-ambient.js');
+  // G8L-293: login-ambient.js moved from eaceab47d only through c00bc9e1c (release the background canvas) and 2697a9968 (login page glass),
+  // +6/-1 in all; pinned by content too. Any later edit still fails.
+  const LOGIN_AMBIENT_JS_SHA256='4eed68b867aca7269c2e7ddf6c3c1358b71fd3d6690de1fe5c88aebf4c910199';
+  assert.equal(createHash('sha256').update(read(web+'login-ambient.js')).digest('hex'),LOGIN_AMBIENT_JS_SHA256,'login-ambient.js');
   // G8L-211 P1-C: styles.css is pinned by content, not by a branch commit that squash-merge makes unreachable in CI (#470).
   // STYLES_CSS_SHA256 is the sha256 of the whole file with CRLF normalised to LF. It equals 743b696b1 (the previous pin,
   // 96d9b30a...) minus exactly one block: the retired <=650px fixed bottom-bar rule, ".tabs { position: fixed; left: 0;
@@ -48,9 +55,12 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // G8L-211 lobby full-bleed (PR #584, user request 2026-11-05): only safe-area-inset-top rules added; nothing else moved.
   //   :2595 (#worldMapOverlay) padding 16px -> max(16px, env(safe-area-inset-top)) 16px 16px (1 line changed);
   //   :5077-5081 (+5 lines at end of file: 1 blank, 2 comment, 2 rules: .auth-audio and .auth-server-status top += env(safe-area-inset-top)).
-  //   ro-ui-kit.css stays byte-identical to the protected baseline. Total diff vs origin/main: +6/-1.
+  //   Total diff vs origin/main: +6/-1.
   // G8L-211 iPhone home-screen bottom gap (user report 2026-11-06): end of file only, +5 lines (1 blank, 3 comment, 1 rule: html min-height); nothing else moved.
-  const STYLES_CSS_SHA256='1dec94716036f4da33b30b0bdcebe691bc64468fced93fb34392e45fc40978d5';
+  // G8L-293: re-pinned from 1dec9471 (2c13415fd, #590) after merged cards only: f18aa019d +22 film R5, 60b603e4a +18 arrival film,
+  // 44875d8e8 +58 / 894fc062e +1 graphics levels, 3826a6192 +4 Zeny drop, abfe4ce3a -376 skill board, 9f89f9c15 +1/-1 settings,
+  // 96733a974 +2/-1 job level, 73022d31f -85 item/equipment page, 266141a08 = 1b461c524 +14/-615 rainbow bridge.
+  const STYLES_CSS_SHA256='ebffffeff4759bfb4c1e88f662d8d58868e3a4be88c0265605c45c87a7dc36c8';
   assert.equal(createHash('sha256').update(read(web+'styles.css')).digest('hex'),STYLES_CSS_SHA256,'styles.css');
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });
