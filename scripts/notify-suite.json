@@ -34,6 +34,7 @@
     "scripts/test-dashboard-asset-versions.mjs",
     "scripts/test-dashboard-bgm-range-mutations.mjs",
     "scripts/test-dashboard-core-loader.mjs",
+    "scripts/test-dashboard-slim-routes.mjs",
     "scripts/test-dashboard-write-admission-mutations.mjs",
     "scripts/test-dashboard-write-admission.mjs",
     "scripts/test-f018-presence-mutations.mjs",

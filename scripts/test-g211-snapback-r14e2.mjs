@@ -153,7 +153,7 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
 
 test('r14e3: safety query keeps one statement and returns ledger kills plus exact comparison versions', async () => {
   const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\nasync function ', start + 1);
+  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\n}\n', start) + 2;
   const queries = [], context = {sql: async query => {queries.push(query); return '7\tphase|mode|owner|own|map|||10|5|100|7|4\t42\t2026-10-16 00:00:00.000\t100\t110\t107';}};
   vm.runInNewContext(dashboard.slice(start, end), context);
   const result = await context.readStateSseFingerprints([7, -1, NaN]);

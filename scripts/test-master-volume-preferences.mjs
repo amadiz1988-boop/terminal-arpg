@@ -8,10 +8,11 @@ const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const migration = fs.readFileSync(new URL('../sql-files/upgrades/2026-10-07-web-master-volume.sql', import.meta.url), 'utf8').replaceAll('\r\n','\n').trim();
 assert.ok(source.replaceAll('\r\n','\n').includes('await sql(`'+migration+'`);'), 'startup uses the same bounded instant DDL as the governed migration');
 const app = playerPageSource().replaceAll('\r\n','\n');
-const start = source.indexOf('const defaultPreferences =');
-const end = source.indexOf('\nfunction safeTarget(', start);
+const prefs = fs.readFileSync(new URL('../ops/ro-stack/player-preferences.mjs', import.meta.url), 'utf8');
+const start = prefs.indexOf('const defaultPreferences =');
+const end = prefs.indexOf('\nreturn { queryPreferences, savePreferences }', start);
 assert.ok(start > 0 && end > start, 'exact preference section boundaries');
-const code = source.slice(start, end);
+const code = prefs.slice(start, end);
 const rows = new Map(), queries = [], cache = new Map();
 const sql = async query => {
   queries.push(query);

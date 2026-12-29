@@ -10,7 +10,7 @@ assert.equal(fixtureTransportEnabled('GENERIC', { RO_M1_ACCEPTANCE_FIXTURE_ENABL
 assert.equal(fixtureTransportEnabled('M1_ACCEPTANCE', { RO_TEST_FIXTURE_COMMANDS_ENABLED: '1' }), false);
 assert.equal(fixtureTransportEnabled('GENERIC', { RO_TEST_FIXTURE_COMMANDS_ENABLED: '1' }), true);
 assert.equal(fixtureTransportEnabled('UNKNOWN', { RO_M1_ACCEPTANCE_FIXTURE_ENABLED: '1', RO_TEST_FIXTURE_COMMANDS_ENABLED: '1' }), false);
-const dashboardSource = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const dashboardSource = await readFile(new URL('../ops/ro-stack/admin-fixture-routes.mjs', import.meta.url), 'utf8');
 const launcherSource = await readFile(new URL('../ops/ro-stack/dashboard-service.ps1', import.meta.url), 'utf8');
 const configSource = await readFile(new URL('../ops/ro-stack/stack.config.psd1', import.meta.url), 'utf8');
 assert.match(dashboardSource, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
