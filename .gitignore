@@ -80,3 +80,5 @@ ops/ro-stack/gacha-private-assets/
 tsconfig.tsbuildinfo
 
 /public/ro/audio/npc-fixed/
+# 氣象播報的主播圖與語音（scripts/build-weather-pack.mjs 產生，私有）
+/public/ro/client/weather/

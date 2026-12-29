@@ -1,0 +1,106 @@
+// G8L-211 全服氣象事件在頁面這一端的總管：播報條、小地圖標示、彩虹橋小頭像、「飛到現場看」與「回去繼續狩獵」、舞台畫面。
+// 只有伺服器總開關開著、網址又有 ?weatherart=1，app.js 才會載這一支；沒載＝頁面一個請求都不多。
+// 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
+import { serverNow } from './odin-gfx-sky.mjs';
+import { eventsAt, noticesNow } from './odin-weather-events.mjs';
+import { GRADES, markIcon } from './odin-weather-marks.mjs';
+import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
+import { FLIGHTS_ON, withFlights } from './odin-weather-flights.mjs';
+import { visitOf } from './odin-weather-spots.mjs';
+import { Anchor } from './odin-weather-talk.mjs';
+
+export const PACK = '/ro/client/weather/pack.136e55256d8918a6.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
+// 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
+export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
+// 「飛到現場看」：去哪裡（odin-weather-spots.mjs visitOf）、能不能去、不能的話為什麼。沒有可以去看的地方＝null，只播報、不出按鈕
+export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.to) { // e.to：航班自己帶著（登船口旁、岸上看進站的地方；null＝不能去）
+  if (ms >= e.phases.clear || !to) return null;
+  const why = state.map === to.map ? (e.to ? `你已經在${e.placeName}了，登船口在 ${to.at.join('、')}` : '你已經在這張地圖上了') : !state.map ? '角色資料還沒到，請稍候' : e.phases.warn && ms < e.phases.warn ? `還沒開始，約 ${Math.max(1, Math.round((e.phases.warn - ms) / 60e3))} 分後才看得到` : null;
+  return { text: e.to ? '前往' : '飛到現場看', why, to };
+}
+
+// 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
+// page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
+export function createWeatherLive({ page, doc = document, store = globalThis.localStorage, now = clock }) {
+  let on = false, art = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
+  const news = newsDesk({ now, ...(FLIGHTS_ON && { source: withFlights({ place: page.state, store }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
+
+  // ── 飛過去、回去 ──
+  let kept; // 記在這支手機上；每次狀態推過來都會看，所以只讀一次
+  const readHome = () => { if (kept === undefined) try { kept = JSON.parse(store?.getItem(HOME) ?? 'null'); } catch { kept = null; } return kept && now() - kept.at < HOME_MS && kept.charId === page.state().charId ? kept : null; };
+  const writeHome = h => { kept = h; try { if (h) store?.setItem(HOME, JSON.stringify(h)); else store?.removeItem(HOME); } catch { /* 無痕：重新整理就忘了 */ } };
+  function fly(e) {
+    const s = page.state(), t = tripFor(e, now(), s); if (!t || t.why) return;
+    wanted = e.id; art?.face(e.id); // 到了那張圖鏡頭會轉過去
+    const home = s.hunting && s.home ? { charId: s.charId, map: s.home, at: now(), event: e.id, on: t.to.map } : null;
+    void page[t.to.action](t.to, { event: e.id, title: s.hunting ? '暫停狩獵飛過去？' : e.to ? `前往${e.placeName}？` : `飛到${e.placeName}看${e.name}？`, note: `${e.placeName}・${e.name}\n傳送費用：免費${home ? '\n看完按一下「回去繼續狩獵」就會回到原來的地圖' : ''}`, submit: '飛過去',
+      arrived: () => { writeHome(home); paintBack(); } });
+  }
+  function paintBack() {
+    const h = on ? readHome() : null, s = page.state(), show = h !== null && !s.hunting && s.map === h.on;
+    if (h && s.hunting) writeHome(null); // 已經自己回去掛機了
+    if (!show) { chip?.remove(); chip = null; return; }
+    if (chip) return;
+    chip = doc.createElement('div'); chip.className = 'weather-back';
+    const go = doc.createElement('button'), no = doc.createElement('button'); go.type = no.type = 'button'; go.textContent = '回去繼續狩獵'; no.textContent = '先不用';
+    go.addEventListener('click', () => { void page.back(h.map); }); no.addEventListener('click', () => { writeHome(null); paintBack(); });
+    for (const type of ['pointerdown', 'mousedown', 'touchstart']) chip.addEventListener(type, event => event.stopPropagation(), { passive: true });
+    chip.append(go, no); doc.body.append(chip); css();
+  }
+  // 樣式和播報條同一份：先到的人載，news 自己也會找同一條
+  function css() { if (doc.querySelector('link[data-weather-news], link[data-weather-live]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = '/odin-weather-news.css'; link.dataset.weatherLive = ''; doc.head.append(link); }
+
+  // ── 小地圖：一秒算一次，沒變就給同一份（小地圖才不會重畫）──
+  function marks(map) {
+    const ms = now(); if (map === markedMap && Math.abs(ms - markedAt) < 1000) return marked; markedAt = ms;
+    const next = on ? eventsAt(ms, 0).current.filter(e => e.map === map).map(e => ({ id: e.id, x: (e.focus ?? e).x, y: (e.focus ?? e).y, color: GRADES[e.grade], state: pinState(e, ms) })) : [];
+    if (map !== markedMap || JSON.stringify(next) !== JSON.stringify(marked)) marked = next; markedMap = map; return marked;
+  }
+
+  // ── 彩虹橋大地圖：小頭像貼在那一格旁邊（格子由 world-map-grid-config 的歸屬決定，不用手抓座標）──
+  const faceOf = (index, e) => { const n = noticesNow(now()).find(x => x.event.id === e.id), voice = n && voiceFor(index, n.words, n.host); return index.hosts.find(h => h.voice_id === voice) ?? index.hosts[0]; }; // 和播報同一位
+  const anchorIn = (inner, index, e) => { const h = faceOf(index, e); return new Anchor(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }, ''); };
+  function clearPins() { clearTimeout(pinTimer); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; shut(); }
+  async function bridge(cells, nodes) {
+    clearPins(); if (!on || !nodes) return; css();
+    const ms = now(), list = eventsAt(ms, 0).current, used = new Map();
+    pack ??= fetch(PACK).then(r => (r.ok ? r.json() : null)).catch(() => null); const made = [];
+    for (const e of list) {
+      const cell = cells.find(c => c.mapIds.includes(e.map)), at = cell && nodes.querySelector(`.rainbow-cell[data-family="${cell.family}"]`); if (!at) continue;
+      const node = doc.createElement('button'), box = doc.createElement('span'), k = used.get(cell.family) ?? 0; used.set(cell.family, k + 1);
+      node.type = 'button'; node.className = 'weather-pin'; node.setAttribute('aria-label', `${e.placeName}・${e.name}`); node.style.left = at.style.left; node.style.top = at.style.top; node.style.translate = `${k * 30}px 0`; box.className = 'wn-face'; box.innerHTML = markIcon(e.kind); node.append(box);
+      node.addEventListener('click', event => { event.stopPropagation(); open(e); }); nodes.append(node); made.push({ e, node, box, face: null });
+    }
+    pins = made; tick();
+    const index = made.length ? await pack : null; if (pins !== made || !index?.hosts?.length) return;
+    for (const p of made) { const inner = doc.createElement('span'); p.box.replaceChildren(inner); p.face = anchorIn(inner, index, p.e); }
+  }
+  function tick() { // 大地圖開著才走（關了就收掉）：半分鐘換一次狀態圈；結束的拿掉
+    clearTimeout(pinTimer); const ms = now(); if (!pins.length) return;
+    for (const p of pins) { const c = p.e.phases; if (ms >= c.clear) { p.face?.free(); p.node.remove(); continue; } p.node.dataset.state = pinState(p.e, ms); p.node.style.setProperty('--left', `${Math.round(100 * Math.min(1, (c.clear - ms) / Math.max(ENDING_MS, c.clear - c.fade)))}%`); }
+    pinTimer = setTimeout(() => { if (doc.getElementById('worldMapOverlay')?.classList.contains('hidden')) clearPins(); else tick(); }, 30e3);
+  }
+  const shut = () => { card?.face?.free(); card?.remove(); card = null; };
+  function open(e) { // 小卡：播報的那位主播、事件、一句播報；地圖捲到標記在小卡上方
+    shut(); const t = tripFor(e, now(), page.state());
+    card = doc.createElement('div'); card.className = 'weather-card'; const p = (text) => { const n = doc.createElement('p'); n.textContent = text; return n; }, b = (text, fn) => { const n = doc.createElement('button'); n.type = 'button'; n.textContent = text; n.addEventListener('click', fn); return n; };
+    const foot = doc.createElement('footer'); if (t) { const go = b(t.text, () => { shut(); fly(e); }); go.disabled = Boolean(t.why); foot.append(go); } foot.append(b('關閉', shut));
+    const head = doc.createElement('header'), face = doc.createElement('span'), text = doc.createElement('div'), say = noticesNow(now()).find(n => n.event.id === e.id)?.words[0].text.match(/^[^。]+。?/)?.[0], mine = card, pin = pins.find(x => x.e.id === e.id);
+    face.className = 'wn-face'; face.innerHTML = markIcon(e.kind); text.append(p(e.name), p(whereText(e, now()))); head.append(face, text);
+    card.append(head, ...(say ? [p(say)] : []), ...(t?.why ? [p(t.why)] : []), foot); doc.querySelector('#worldMapOverlay .world-map-stage')?.append(card);
+    void pack?.then(index => { if (card !== mine || !index?.hosts?.length) return; const inner = doc.createElement('span'); face.replaceChildren(inner); mine.face = anchorIn(inner, index, e); });
+    if (pin) { const a = pin.node.getBoundingClientRect(), c = card.getBoundingClientRect(); page.pan?.(c.left + c.width / 2 - a.left - a.width / 2, c.top - 16 - a.bottom); }
+  }
+
+  // ── 奧丁之眼的舞台：眼睛要開了才載 ──
+  function stage() {
+    if (!on) return; if (art) { art.start(); return; }
+    artLoad ??= Promise.all([page.stage(), import('./odin-weather-stage.mjs')]).then(([s, m]) => { art = s?.weather?.(m.installWeatherArt) ?? null; if (!art) { artLoad = null; return; } if (!on) art.stop(); else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
+  }
+  const api = {
+    set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    stage, marks, bridge, state() { paintBack(); if (FLIGHTS_ON && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
+  };
+  return api;
+}
