@@ -59,6 +59,7 @@ export const ONCE = Object.freeze({
   'odin-view-volcano.mjs': { '拿畫布上傳貼圖': [1, '岩壁貼圖載好時一次'] },
   'odin-ridge.mjs': { '拿畫布上傳貼圖': [1, '遠山圖載好時一次'], '問顯示晶片 getParameter 的狀態': [1, '暖機一次'] },
   'odin-sea-wash.mjs': { '問顯示晶片 isEnabled': [2, `浪打上鏡頭時；${KEPT}`], '問顯示晶片 getParameter 的狀態': [1, '著色器編好時暖機一次'] },
+  'odin-ship-draw.mjs': { '拿畫布上傳貼圖': [1, '船、城、陸地的貼圖載好時一張一次，之後沿用；續飛到下一站才換陸地那張。手機用壓縮圖，不走這行'] },
   'odin-sky.mjs': { '問顯示晶片 getParameter 的狀態': [1, '暖機一次'] },
   'odin-strike-notes-paint.mjs': { '拿畫布上傳貼圖': [1, '諸神黃昏的字條圖載好時一張一次'] },
   'odin-strike.mjs': { '拿畫布上傳貼圖': [2, '諸神黃昏開場準備：數字、星雲、介面各部位一張一次；大張的切條分開傳'], '解圖 getImageData': [1, '諸神黃昏的星雲圖：載好時一次'], '問顯示晶片 getParameter 的狀態': [1, '暖機：每支著色器一次'] },
