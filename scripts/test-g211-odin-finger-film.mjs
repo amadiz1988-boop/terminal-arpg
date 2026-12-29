@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLASTS, FPS, OPEN, chase, clipTime, createFilm, cropOf } from '../ops/ro-stack/dashboard/odin-finger-film.mjs';
-import { line, say, sum } from '../ops/ro-stack/dashboard/phone-lab-finger.mjs';
+import { line, runCrack, say, sum } from '../ops/ro-stack/dashboard/phone-lab-finger.mjs';
 import { normalizeHuntDiag } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
 
 const settle = () => new Promise(r => setTimeout(r, 0));
@@ -42,4 +42,12 @@ test('phone lab: late frames, the switch, and the one line that the inbox accept
   const s = sum([{ gap: 16, main: 1 }, { gap: 16, main: 1 }, { gap: 16, main: 1 }, { gap: 34, main: 3 }]); assert.deepEqual(s, { fps: 48.8, late: 25, worst: 34, main: 1.5 });
   const r = { rows: { game: s, tex: s, over: s, after: s }, cut: [{ gap: 17, lag: -1 }, { gap: 40, lag: 2 }], burst: [5.24, 3.1], drop: [0, 1], off: 0.03, load: 900 }; assert.match(say(r), /切換那一下最久 40 毫秒、差 2 格/);
   const text = line(r, 'abcd1234', '1170x2097'); assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx: text }] }).rows[0].fx, text);
+});
+void test('手機量測頁：玻璃裂痕開／關各四次、順序頭尾對稱、結果帶在同一行；圖沒上架＝說沒量到、別的數字照算', async () => {
+  const rig = found => { const seen = []; let set = null, live = false; const crack = { start() { set = 'tall-2'; if (!found) set = null; }, shock() { live = set !== null; }, stop() { set = null; live = false; }, diagnostics: () => ({ set, ready: found && set !== null, live }) };
+    return { seen, on: () => live, kit: { glass: { crack, diagnostics: () => ({ plan: live ? null : 'direct' }) }, steps: async () => {}, even: async () => { seen.push(live); }, burst: async () => (live ? [6.4, 6.6, 6.5, 9] : [6, 6.2, 6.1, 9]), tell() {} } }; };
+  const A = rig(true), got = await runCrack(A.kit); assert.deepEqual(A.seen, [false, true, true, false, false, true, true, false]); assert.deepEqual(got, { off: 6.15, on: 6.55, plan: 'direct' }); assert.equal(A.on(), false, '量完收掉');
+  const s = { fps: 60, late: 0, worst: 17, main: 1 }, r = { rows: { game: s, tex: s, over: s, after: s }, cut: [{ gap: 17, lag: 0 }], burst: [5, 6], drop: [0, 0], off: 0, load: 1, crack: got };
+  assert.match(say(r), /玻璃裂痕：一格多 0\.40 毫秒$/); const text = line(r, 'abcd1234', '1170x2097'); assert.match(text, /\|crack:6\.15\/6\.55\/direct$/); assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx: text }] }).rows[0].fx, text);
+  assert.match(say({ ...r, crack: await runCrack(rig(false).kit) }), /玻璃裂痕這次沒量到$/);
 });

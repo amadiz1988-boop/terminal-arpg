@@ -25,7 +25,7 @@ const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 // chat：{ about(編號) → 名字，不能聊就回 null；hi(編號) → 今天的 { hi, bye, re } 或 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
 // card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列；不借同外觀別人的臉；沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
 // polite：誰今天別再來、誰會纏人（odin-manners.mjs）
-// box()：畫布在螢幕的位置；mayTap()：開了「點居民搭話」（伺服器設定）、不是全螢幕；words(編號)：被搭話時的台詞
+// box()：畫布在螢幕的位置；mayTap()：開了「點居民搭話」（伺服器設定）；words(編號)：被搭話時的台詞
 // attach(make)：舞台收下做打招呼的人（odin-town-life.mjs greet）；allowed()：現在可以探索、沒開頁面；send('e:編號')：送玩家的表情
 export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, turn, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines(), words = tapWords(), box = () => null, mayTap = () => false, store = null }) {
   const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
