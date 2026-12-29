@@ -33,7 +33,7 @@ async function game(script, { query = '?weatherart=1', capabilities = { weather:
         if (url === '/api/farm-map-availability') return reply({ ...data, player: { ...data.player, ...pushedPlayerView() } }); if ((options?.method ?? 'GET') === 'GET') return reply({});
         const body = JSON.parse(options?.body ?? '{}'); window.sent.push([url, body]); return refuse ? reply({ error: refuse, code: refuse, admission: 'refused' }, 409) : reply({ reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: body.mapId, command: { commandId: body.commandId, charId: 7, status: 'QUEUED' } });
       };
-      { const say = worldMapRefusalText; worldMapRefusalText = e => { window.why = String(e?.stack ?? e); return say(e); }; } connectionLock = null; document.getElementById('connectionLock')?.remove(); /* 沒有真的推送連線：斷線鎖會擋下送出 */ push(home, hunting ? 'AUTO_FARM' : 'IDLE'); chatCapabilities = capabilities; applyWeather();
+      { const say = worldMapRefusalText; worldMapRefusalText = e => { window.why = String(e?.stack ?? e); return say(e); }; } gameEntryBootstrap = { character: { accountId: 7, charId: 7 } }; /* 進場資料：沒有它，送出紀錄存不下來、不會送 */ connectionLock = null; document.getElementById('connectionLock')?.remove(); /* 沒有真的推送連線：斷線鎖會擋下送出 */ push(home, hunting ? 'AUTO_FARM' : 'IDLE'); chatCapabilities = capabilities; applyWeather();
     }, [PUSH_A, DATA, AT, HOME, hunting, query, capabilities, refuse]);
     await script({ page, all, shot: name => (SHOTS ? page.screenshot({ path: join(SHOTS, name) }) : null) }); assert.deepEqual(page.errors, [], '頁面沒有錯');
   } finally { await page.close(); }

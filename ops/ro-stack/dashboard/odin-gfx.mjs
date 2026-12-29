@@ -433,6 +433,11 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     p.g211Lamps = n; gl.uniform4fv(uni(p, 'uG211Lp'), a); gl.uniform4fv(uni(p, 'uG211Lc'), b); put(p, 'uG211Ln', gl.uniform1i, n);
   }
   // 霧（天氣）：用 Legacy 自己的霧（MapRenderer.fog，地面／模型／精靈著色器都吃，MapRenderer.js:135、:610-615）；這張圖原本的值記下，沒霧時還原。
+  // 能見度罩：離主角 S.near～S.far 格以外（鏡頭多遠都一樣）連天空整片化成同一個顏色，地平線自己消失。S.k 0～1
+  function shroud(fog, m, S, night) {
+    const p = hero()?.position ?? [0, 0, 0], q = [p[0] + 0.5, -p[2], p[1] + 0.5], d = Math.hypot(...[0, 1, 2].map(i => m[i] * q[0] + m[4 + i] * q[1] + m[8 + i] * q[2] + m[12 + i])), mix = (a, b) => a + (b - a) * S.k;
+    const rgb = S.rgb.map((c, i) => mix(fog.color[i], c * (1 - night * [0.55, 0.48, 0.36][i]))); fog.near = mix(fog.near, d + S.near); fog.far = mix(fog.far, d + S.far); fog.color.set(rgb); setSkyAir({ rgb, top: mix(AIR.top + AIR.fogTop, 2.5) });
+  }
   let fogBase = null, fogged = false; // fogged：現在的霧是我們寫的（沒霧時要還原）
   function applyFog(fog, m) {
     if (!fog) return;
@@ -448,6 +453,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm + back, far = GFX.fogFar + back;
     fog.near = from.near + (near - from.near) * f - (sky && lit.look.depth && lit.now ? (AIR.near - LOOK.depth.low) * (1 - f) : 0); fog.far = from.far + (far - from.far) * f;
     fog.color.set(sky?.rgb ?? (fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col));
+    const S = env.shroud; if (S?.k > 0) shroud(fog, m, S, n); // 全服氣象事件：白茫、沙牆裡（平常沒有這一欄）
   }
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
   let modelsData = null, vtx = null;
@@ -658,7 +664,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     rain.frame(plan && { ...plan, burst, share: amount('rain'), view: viewNow, proj: projNow, center: me ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * w, d[1] * w],
       tint: state.sky ? env.tod.tint : [1, 1, 1], puddle: env.weather.puddle ?? 0, lat: Camera ? Camera.getLatitude() : 60, zoom: Camera ? Camera.zoom : 125 }); // 實體座標 +0.5＝世界座標（同影子 cx）
     rainAudio.update(plan ? rain.amount() : 0, dt);
-    const bolt = thunder.frame({ tier: plan && plan.base >= RAIN.thunderMin ? plan.tier : -1, hero: me ? me.position : null, view: viewNow, proj: projNow, tick }); // R4：毛毛雨不打雷
+    const bolt = thunder.frame({ tier: plan && plan.base >= RAIN.thunderMin && !env.ownThunder ? plan.tier : -1, hero: me ? me.position : null, view: viewNow, proj: projNow, tick }); // R4：毛毛雨不打雷
     if (bolt.strike) rainAudio.thunder(bolt.strike.dist);
   }
   // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、貼地霧團、煙火走 GPU（odin-gfx-weather.mjs，取代上面螢幕空間的雪）；空拍機的天空跟台北時刻與天氣。
@@ -710,6 +716,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, relief: relief?.diagnostics() ?? null, water: water?.now?.diagnostics?.() ?? null, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), touch: touch?.diagnostics() ?? null, smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     map: MAP, forceLevel(n) { level = n; }, // map：地圖三刀的開關（odin-map-chunks.mjs MAP），執行中可改； 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
+    thunderSound: dist => rainAudio.thunder(dist), // 「雷暴」事件的遠處落雷（odin-gfx-bolt.mjs）用同一套雷聲
     forceThunder() { thunder.force(); }, // 驗收影片用：下一幀就打雷（之後照原廠 6～25 秒）
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     clock: clockMs, // odin-weather-stage.mjs：和天氣同一個時刻

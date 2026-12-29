@@ -110,7 +110,7 @@ export const FLAKE_VS = [
   '  float r0 = hf(ui), r1 = hf(ui + 1u), r2 = hf(ui + 2u), r3 = hf(ui + 3u), r4 = hf(ui + 4u), r5 = hf(ui + 5u);',
   '  float top = mix(TP0[k], TP1[k], r2), size = mix(SZ0[k], SZ1[k], r5), soft = 0.0, op = 1.0, vm = 1.0;',
   '  if (k == 0) { int L = r5 < SL0.x ? 0 : r5 < SL0.y ? 1 : 2; float lo = L == 0 ? 0.0 : SL0[L - 1], u = (r5 - lo) / (SL0[L] - lo); size = mix(SLA[L], SLB[L], u); soft = SLS[L]; op = SLO[L]; vm = SLV[L]; } // 雪：遠小清、近大糊',
-  `  if (gale) { size = r5 < 0.7 ? 0.035 : 0.06; soft = 0.35; op = 0.85; vm = 1.0; top *= 0.5; }`,
+  `  if (gale) { size = r5 < 0.7 ? 0.014 : 0.024; soft = 0.5; op = 0.6; vm = 1.0; top = r3 < 0.45 ? 0.15 + r2 : top * 0.5; } // 四成多貼著地面一股一股流過去`,
   `  float rest = art && k == 1 ? ${f(ART.petalRest)} : gale ? 0.2 : REST[k], v = gale ? ${f(ART.galeFall)} : vm * mix(SP0[k], SP1[k], r1), fall = k == 3 ? 0.0 : top / v, P = k == 3 ? 14.0 + 10.0 * r3 : (fall + rest) * (1.05 + 0.25 * r3);`,
   '  float ph = uT.x / P + r4, cyc = floor(ph), age = fract(ph) * P;',
   '  uint s = hu(ui + 7u + uint(max(cyc + 1.0, 0.0)) * 0x9e3779b9U);',
@@ -125,16 +125,17 @@ export const FLAKE_VS = [
   '    w = vec3(xz.x, groundAt(xz) + top, xz.y); a = sin(3.1416 * age / P);',
   '  } else {',
   '    vec2 xz = land - wind * tau + sway; // 逆風生成（同原廠雨 RainWeather.js:711-716）：落點固定、空中位置＝落點 − 風 × 離落地還有幾秒',
-  '    if (gale) { xz = o + mod(xz - o, 2.0 * B); g = groundAt(xz); } // 橫著飛很遠：在主角周圍的盒子裡繞回來',
+  '    if (art && k == 1) xz += normalize(uT.yz + vec2(1e-4, 0.0)) * uL.z * (0.8 + 0.4 * r3); // 陣風來時整批橫著飄，每秒四五格；停了就慢慢落（一陣 7 格，見 gustTravel）',
+  '    if (gale || (art && k == 1)) { xz = o + mod(xz - o, 2.0 * B); g = groundAt(xz); } // 橫著飛很遠：在主角周圍的盒子裡繞回來',
   '    w = vec3(xz.x, g + v * tau + 0.03, xz.y);',
   '    a = smoothstep(0.0, 0.8, age) * (onGround > 0.5 ? 1.0 - (age - fall) / rest : 1.0); // 淡入（原廠 FADEIN）、落地後慢慢淡掉',
   '  }',
-  '  if (gale) { vec2 e = abs(w.xz - uC.xy) / B; a = min(a, 1.0) * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y))); }',
+  '  if (gale || (art && k == 1)) { vec2 e = abs(w.xz - uC.xy) / B; a = min(a, 1.0) * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y))); }',
   '  if (a <= 0.0) { hide(); return; }',
   '  float spin = age * (1.6 + 2.6 * r3) + r0 * 6.2832, rot = r1 * 6.2832 + age * (0.5 + r2) * (k == 0 ? 0.3 : 1.0) * (1.0 - onGround);',
   '  float flat_ = k == 1 || k == 2 ? mix(0.25 + 0.75 * abs(cos(spin)), 1.0, onGround) : 1.0; // 花瓣／葉子翻轉（側面變窄）；落地平躺',
   '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, k == 2 ? 1.0 : k == 1 ? 0.62 : 1.0)) * size;',
-  '  if (gale) { vec2 d = (uMV * vec4(wind.x, v, wind.y, 0.0)).xy; float n = length(d); d = n > 0.001 ? d / n : vec2(1.0, 0.0); qr = d * q.x * (size * 2.0 + 0.03 * n) + vec2(-d.y, d.x) * q.y * size; } // 短短一劃，順著飛的方向；正對鏡頭飛來的就短',
+  '  if (gale) { vec2 d = (uMV * vec4(wind.x, v, wind.y, 0.0)).xy; float n = length(d); d = n > 0.001 ? d / n : vec2(1.0, 0.0); qr = d * q.x * (size * 2.0 + 0.045 * n) + vec2(-d.y, d.x) * q.y * size; } // 短短一劃，順著飛的方向；正對鏡頭飛來的就短',
   '  if (onGround > 0.5) { gl_Position = uP * uMV * vec4(w.x + qr.x, -(w.y + 0.02), w.z + qr.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; } // 平躺在地面（往鏡頭推一點深度，同 SHADOW_VS）',
   '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); }',
   '  float shade = k == 1 || k == 2 ? (cos(spin) > 0.0 || onGround > 0.5 ? 1.0 : 0.78) : 1.0; // 翻到背面暗一點',
@@ -286,7 +287,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     gl.useProgram(flakeP); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(U(flakeP, 'uMV'), false, plan.view); gl.uniformMatrix4fv(U(flakeP, 'uP'), false, plan.proj);
     gl.uniform4f(U(flakeP, 'uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], plan.art ?? 0); gl.uniform4f(U(flakeP, 'uC'), cx, cz, g, plan.water ?? -1e6);
-    gl.uniform4f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, lying ? gustTravel((t / 1000) % 3600) : 0, plan.lie?.[1] ?? 0); gl.uniform1f(U(flakeP, 'uGo'), lying ? gustBurst((t / 1000) % 3600) : 0);
+    gl.uniform4f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.art ? gustTravel((t / 1000) % 3600) : 0, plan.lie?.[1] ?? 0); gl.uniform1f(U(flakeP, 'uGo'), lying ? gustBurst((t / 1000) % 3600) : 0);
     gl.uniform4i(U(flakeP, 'uN'), counts[0], counts[1], counts[2], counts[3]); gl.uniform2f(U(flakeP, 'uHO'), hOrigin[0], hOrigin[1]);
     gl.uniform3f(U(flakeP, 'uTint'), ...(plan.tint ?? [1, 1, 1])); gl.uniform4f(U(flakeP, 'uMist'), ...(plan.mist ?? [0.82, 0.84, 0.88, 0.32]));
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, height); gl.uniform1i(U(flakeP, 'uH'), 12);

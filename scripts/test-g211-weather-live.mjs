@@ -107,3 +107,12 @@ void test('落葉只在陣風裡往前跑，風停就停', () => {
   for (let t = 0; t < 600; t += 0.1) { const d = gustTravel(t + 0.1) - gustTravel(t); assert.ok(d >= -1e-9 && d < 0.8, `${t} 秒跳了 ${d} 格`); if (!gustBurst(t) && !gustBurst(t + 0.1)) assert.ok(d < 0.01); }
   assert.ok(Math.abs(gustTravel(600) - 420) < 1e-6);
 });
+
+void test('雷暴：全服同一道、兩次閃光隔 6 秒以上、三分之一劈到地、都在 30 格外；平常那個打雷停下來', async () => {
+  const { BOLT, boltGlow, strikeAt, strikeNow } = await import('../ops/ro-stack/dashboard/odin-gfx-bolt.mjs'); const MIN = 60e3, e = { id: 'w9-1', kind: 'thunder', strength: 0.9, x: 120, y: 100, view: { x: 100, y: 100 }, phases: { announce: 0, warn: 10 * MIN, peak: 20 * MIN, fade: 40 * MIN, clear: 50 * MIN } }, all = [];
+  for (let n = 0; n * BOLT.every < 50 * MIN; n++) { const s = strikeAt(e, n); if (s) all.push(s); } assert.ok(all.length > 200); for (let i = 1; i < all.length; i++) assert.ok(all[i].at - all[i - 1].at >= 6000);
+  const peak = all.filter(s => s.at >= e.phases.peak && s.at < e.phases.fade), hit = peak.filter(s => s.ground).length / peak.length; assert.ok(hit > 0.2 && hit < 0.47, `${hit}`); assert.ok(all.every(s => s.ground === false || peak.includes(s)));
+  for (const s of all) { assert.ok(s.dist >= 30 && s.x > 100, '在現場那一邊、離人很遠'); assert.equal(strikeNow(e, s.at + 10)?.n, s.n); assert.equal(strikeNow(e, s.at - 1), null); assert.equal(strikeNow(e, s.at + BOLT.ms), null); }
+  let low = 1; for (let t = 50; t < 190; t += 5) low = Math.min(low, boltGlow(t)); assert.ok(low >= 0.45, '中間只暗一半'); assert.equal(boltGlow(BOLT.ms), 0);
+  assert.equal(readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8').includes('&& !env.ownThunder ? plan.tier : -1'), true);
+});
