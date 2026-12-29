@@ -698,8 +698,8 @@ test('review MINOR-1 / W-HUNT-a: the town and farm route edges were separate row
   }
 });
 
-// main() in this process shares the analysis above; the spawned CLI tests (--base below, --today in the dated suite) prove
-// that the script hands main()'s value to the exit code.
+// main() in this process shares the analysis above; the spawned --base test proves that the script hands main()'s value to
+// the exit code, and CI runs the script itself.
 test('the CLI exits 0 on the real tree and prints the per-batch count', context => {
   const lines = [];
   for (const stream of ['log', 'error']) context.mock.method(console, stream, line => lines.push(line));
