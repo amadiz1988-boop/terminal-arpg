@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
+import { shippedCanvas } from './lib/shipped-canvas.mjs';
 import { keysChoice, KINDS, REST, EVERY } from '../ops/ro-stack/dashboard/odin-key-glass.mjs';
 
 const FILE = '/odin-key-glass.mjs';
@@ -15,10 +16,10 @@ async function run([from, to] = [], pc = false) {
     if (from) await p.route(`**${FILE}*`, async r => { const x = await r.fetch(), text = (await x.text()).replaceAll('\r\n', '\n'); assert.equal(text.split(from).length, 2, `變異錨點要剛好一處：${from}`); await r.fulfill({ response: x, body: text.replace(from, () => to) }); });
     await p.goto(`http://127.0.0.1:${f.server.address().port}/`, { waitUntil: 'load' });
     await p.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); }); await p.waitForFunction(() => document.getElementById('chatDock').dataset.dock);
-    await p.evaluate(async ([W, H, pc]) => {
+    await p.evaluate(async ([W, H, pc, opts]) => {
       connectionLock = null; document.getElementById('connectionLock')?.remove(); document.querySelector('[data-tab="hunt"]').click(); // eslint-disable-line no-undef
       const log = document.getElementById('log'), win = log.closest('.combat-window'), c = document.createElement('canvas'); win.dataset.odinEye = 'open'; win.classList.add('odin-eye-full', 'odin-eye-open'); log.style.maskImage = 'linear-gradient(transparent, transparent)';
-      c.className = 'odin-eye-layer odin-eye-rbl'; c.style.cssText = 'left:0;top:0;width:100%;height:100%'; [c.width, c.height] = [W, H]; win.prepend(c); const g = c.getContext('webgl2', { alpha: false, depth: pc, antialias: pc }); if (pc && !g.getContextAttributes().antialias) throw new Error('瀏覽器沒給多重取樣＝沒驗到');
+      c.className = 'odin-eye-layer odin-eye-rbl'; c.style.cssText = 'left:0;top:0;width:100%;height:100%'; [c.width, c.height] = [W, H]; win.prepend(c); const g = c.getContext('webgl2', opts); if (pc && !g.getContextAttributes().antialias) throw new Error('瀏覽器沒給多重取樣＝沒驗到');
       const { createOdinFullscreen } = await import('/odin-fullscreen.mjs'), { createKeyGlass } = await import('/odin-key-glass.mjs'); document.documentElement.requestFullscreen = document.documentElement.webkitRequestFullscreen = undefined;
       window.__fs = createOdinFullscreen({ win, canvas: () => c }); if (window.__fs.mode() === 'window') document.querySelector('.odin-fs-full').click();
       const states = () => JSON.stringify([g.CURRENT_PROGRAM, g.VERTEX_ARRAY_BINDING, g.ARRAY_BUFFER_BINDING, g.READ_FRAMEBUFFER_BINDING, g.DRAW_FRAMEBUFFER_BINDING, g.TEXTURE_BINDING_2D, g.ACTIVE_TEXTURE, g.VIEWPORT, g.SCISSOR_BOX, g.COLOR_WRITEMASK, g.BLEND_SRC_RGB, g.BLEND_DST_RGB, g.BLEND_SRC_ALPHA, g.BLEND].map(k => { const v = g.getParameter(k); return v && typeof v === 'object' && !('length' in v) ? (v.__id ??= Math.random()) : v; }).map(v => (v?.length ? [...v] : v)));
@@ -26,7 +27,7 @@ async function run([from, to] = [], pc = false) {
       const go = () => { g.disable(g.SCISSOR_TEST); g.clearColor(0.15, 0.3, 0.12, 1); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.SCISSOR_TEST); for (let i = 0; i < 340; i++) { g.scissor((i * 211) % W, (i * 97) % H, 30 + (i * 13) % 160, 30 + (i * 29) % 120); g.clearColor(0.2 + (i * 37 % 100) / 250, 0.25 + (i * 53 % 100) / 250, 0.15 + (i * 71 % 100) / 250, 1); g.clear(g.COLOR_BUFFER_BIT); }
         g.scissor(1, 2, 3, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); g.bindTexture(g.TEXTURE_2D, tex); g.colorMask(true, true, true, false); g.viewport(0, 0, W, H); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tex); g.activeTexture(g.TEXTURE1); const a = states(); window.T.use.draw(g); window.T.same &&= a === states(); window.T.frames++;
         g.colorMask(true, true, true, true); requestAnimationFrame(go); }; go();
-    }, [W, H, pc]);
+    }, [W, H, pc, shippedCanvas(D)]);
     const wait = n => p.evaluate(async n => { const to = window.T.frames + n; while (window.T.frames < to) await new Promise(requestAnimationFrame); }, n), LIVE = EVERY * (REST + 3), live = () => p.evaluate(() => 'keyGlass' in document.documentElement.dataset), choose = k => p.evaluate(k => { window.T.kits.keys.lost(); window.T.use = window.T.kits[k]; }, k), shot = async () => (await p.screenshot()).toString('base64');
     const diff = (a, b) => p.evaluate(async ([a, b, W, H]) => { const D = W / 390, px = async s => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; }, [A, B] = [await px(a), await px(b)], out = { n: 0, far: 0, sum: 0, dots: 0 };
       const keys = [...document.querySelectorAll('.odin-fs-bar > button > i, .chat-dock-toggle .chat-dock-icon svg')].map(e => e.getBoundingClientRect()).filter(r => r.width > 8).map(r => [(r.x + r.width / 2) * D, (r.y + r.height / 2) * D, r.width / 2 * D]); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])), k = keys.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r - 2); if (k) { out.dots++; out.sum += d; out.far = Math.max(out.far, d); } else if (d > 8) out.n++; } return { keys: keys.length, mean: out.sum / out.dots, far: out.far, outside: out.n }; }, [a, b, W, H]);
