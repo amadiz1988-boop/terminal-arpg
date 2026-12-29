@@ -53,6 +53,7 @@ function build(kind, leg, map) {
 const TRIPS = { air: { 'G8-211': ['einbroch', 'yuno'], 'G8-212': ['yuno', 'lighthalzen'], 'G8-213': ['lighthalzen', 'izlude'], 'G8-214': ['izlude', 'einbroch'] }, ship: { 'GS-801': ['alberta', 'izlude'], 'GS-802': ['izlude', 'alberta'] } };
 export const DOCK = 540;
 export const TRAVEL = Object.freeze({ air: LENGTH.airOut + EXTRA.air + LENGTH.airIn, ship: LENGTH.shipOut + EXTRA.ship + LENGTH.shipIn });
+export const NEAR = Object.freeze({ air: 72, ship: 90 }); // 到站前幾秒算「快到站」：航班顯示、廣播、居民都用這個
 export function flight(kind, n, epoch) {
   const L = Object.entries(TRIPS[kind]), [code, [from, to]] = L[((n % L.length) + L.length) % L.length], every = (DOCK + TRAVEL[kind]) * 1000, openAt = epoch + n * every, departAt = openAt + DOCK * 1000;
   return { id: `${kind}-${n}`, kind, code, from, to, openAt, departAt, arriveAt: openAt + every };
@@ -66,23 +67,24 @@ export function flightLeg(f, ms) {
 }
 
 // leg：shipIn｜shipOut｜airIn｜airOut｜dock（要給 kind）。
-export function shipPose(leg, t, map, kind = leg.startsWith('ship') ? 'ship' : 'air') {
+// wave：岸上看用 1；人在甲板上用 0，起伏改由 odin-ship-sway.mjs 給（幅度小很多，才不會暈）。
+export function shipPose(leg, t, map, kind = leg.startsWith('ship') ? 'ship' : 'air', wave = 1) {
   const sea = kind === 'ship', b = BERTH[kind][map], inn = `${kind}In`, dock = leg === 'dock', out = leg.endsWith('Out'); if (dock) { leg = inn; t += LENGTH[inn]; }
   const T = LENGTH[leg], c = out ? Math.min(T, Math.max(0, t)) : Math.max(-EXTRA[kind], t), s = out ? c : Math.max(0, T - c), tb = table(kind, leg, map);
   const i = Math.floor(s / STEP + 1e-9), f = s / STEP - i, at = k => tb[i * 5 + k] + (tb[i * 5 + 5 + k] - tb[i * 5 + k]) * f;
   let [x, y, z, heading, speed] = [0, 1, 2, 3, 4].map(at), pitch, roll;
   // 起伏掛在「起飛後第幾秒」上，離場、直航、進場、停靠一路連續；解纜前三秒收掉，才接得回第 0 秒。停穩後只剩很小的搖晃。
-  const w = out ? c : c + LENGTH[`${kind}Out`] + EXTRA[kind], v = Math.abs(speed), still = ss(0, 3, w) * (1 - ss(TRAVEL[kind] + DOCK - 3, TRAVEL[kind] + DOCK, w)), run = still * (sea ? v / 6.6 : 0.25 + Math.min(v / 7, 1) * 0.75), S = q => Math.sin(w * 2 * Math.PI / q);
+  const w = out ? c : c + LENGTH[`${kind}Out`] + EXTRA[kind], v = Math.abs(speed), still = ss(0, 3, w) * (1 - ss(TRAVEL[kind] + DOCK - 3, TRAVEL[kind] + DOCK, w)), run = still * (sea ? v / 6.6 : 0.25 + Math.min(v / 7, 1) * 0.75), S = q => wave * Math.sin(w * 2 * Math.PI / q);
   const open = sea ? ss(60, 100, w) * (1 - ss(-20, 30, out ? -99 : c)) : 0;
   if (sea) {
-    const r = Math.sin(w * 2 * Math.PI / 6.9 + 1.1);
+    const r = wave * Math.sin(w * 2 * Math.PI / 6.9 + 1.1);
     if (out && !b.astern) { const u = 6 * ss(2, 26, c), a = (b.heading + 90) * RAD; x += u * Math.cos(a); y += u * Math.sin(a); } // 先橫著離岸再往前，船尾甩開才不會掃到碼頭
     pitch = (0.12 * still + 0.75 * run + 0.9 * open) * S(6.1); roll = (0.35 * still + 0.9 * run + 1.3 * open) * r;
-    z += (0.06 * still + 0.12 * run + 0.45 * open) * Math.sin(w * 2 * Math.PI / 6.1 + 1.6);
-    if (!out) { const k = Math.max(0, c - T + 5); roll += 0.8 * ss(0, 1.2, k) * Math.exp(-k / 1.8) * Math.sin(k * 2.6); }
+    z += wave * (0.06 * still + 0.12 * run + 0.45 * open) * Math.sin(w * 2 * Math.PI / 6.1 + 1.6);
+    if (!out) { const k = Math.max(0, c - T + 5); roll += wave * 0.8 * ss(0, 1.2, k) * Math.exp(-k / 1.8) * Math.sin(k * 2.6); }
   } else {
     pitch = 0.5 * run * S(9.3) + (out ? 3.2 * ss(8, 30, c) * (1 - ss(80, 125, c)) : 2 * bump(8, 62, s));
-    roll = 0.6 * run * Math.sin(w * 2 * Math.PI / 7.7 + 0.8) + (out ? -2.6 * Math.sign(b.out) * ss(14, 42, c) * (1 - ss(88, 125, c)) : 0);
+    roll = 0.6 * wave * run * Math.sin(w * 2 * Math.PI / 7.7 + 0.8) + (out ? -2.6 * Math.sign(b.out) * ss(14, 42, c) * (1 - ss(88, 125, c)) : 0);
     z += 0.25 * run * S(8.3) - (out ? bump(0.5, 8.5, c) : 0.35 * bump(0, 3.5, s));
   }
   return { x, y, z, heading, pitch, roll, speed };
