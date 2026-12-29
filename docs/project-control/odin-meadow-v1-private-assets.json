@@ -1,0 +1,44 @@
+{
+ "schema": "odin-meadow-private-assets/1",
+ "source": "貼圖自己畫的（畫法參考 anime-meadow，MIT）；分布圖與樹的位置由地圖檔算出。產生器：E:/codex-task-data/g211-meadow/tools/（landtile.py、south.py、pack.py）",
+ "runtimeDir": "public/ro/client/meadow",
+ "fileCount": 7,
+ "totalBytes": 3325255,
+ "files": [
+  {
+   "path": "land-grass.webp",
+   "bytes": 276084,
+   "sha256": "51dde07b70366f88e3affb174ca90574d6c7ed2335000f971a283fcdcbf80fab"
+  },
+  {
+   "path": "land-rock.webp",
+   "bytes": 423944,
+   "sha256": "baa8b49807f494e7e5e1080a3d553d6023da650698b0c6306990209bb8c8305d"
+  },
+  {
+   "path": "land-soil.webp",
+   "bytes": 461358,
+   "sha256": "bdb64bde486bc347da81e7d78c9f8b3b84c6ff388a8ae987166ababcc4cf71ca"
+  },
+  {
+   "path": "leaves.webp",
+   "bytes": 698352,
+   "sha256": "f8999180bd01938cc7581cb0a8687b6a78521e66ddd418cca7cb1233d5556593"
+  },
+  {
+   "path": "meadow.bin",
+   "bytes": 1252843,
+   "sha256": "84d69e67b888864de42e6b890510c3b379ec4570f316c78d9b05f2f1628265f3"
+  },
+  {
+   "path": "prt_fild08.json",
+   "bytes": 19960,
+   "sha256": "829c2defd5472454e87a710d6a68dae0a2ee395d28226235629cec9535d838f4"
+  },
+  {
+   "path": "south.webp",
+   "bytes": 192714,
+   "sha256": "71024abe760bb2353ace76ccd29e64ae044c346a786f02e31132a50f0b5ba0ff"
+  }
+ ]
+}

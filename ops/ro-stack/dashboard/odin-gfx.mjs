@@ -718,6 +718,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); drawTouch(args[4]); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
+    glState, sunlight: () => ({ dir: lit.now?.dir ?? null, window: lit.window, sun: slow.sun, sky: slow.sky, tint: slow.tint, gray: slow.gray, has: slow.has, rect: slow.has ? bake.entry.rect : [0, 0, 1, 1], cloud: [state.cloud ? cloudAmount : 0, GFX.cloudScale, ...cloudOffset] }), // 地面這一格用的光（草原 odin-meadow.mjs 讀同一份）
     coat, actor: actor.on, touch: touch?.on ?? null, relief, seams, rain: Object.assign(rain, { kit: { gl, glState, WebGL, noise } }), /* rain：測試頁把雨關掉、換一種雨來量（phone-lab.mjs rainAs） */ light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0 || Boolean(water?.now?.busy?.()), lighting: () => baking > 0, /* 光影還在載：河湖池拍岸上的倒影要等它（odin-fresh.mjs） */ prefetchBake,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { get flat() { return Boolean(water?.now?.flat); }, take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },

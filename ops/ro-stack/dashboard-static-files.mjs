@@ -463,6 +463,8 @@ const browserFiles = [
   "odin-map-chunks.mjs",
   "odin-map-stacks.mjs",
   "odin-map-textures.mjs",
+  "odin-meadow-hook.mjs",
+  "odin-meadow.mjs",
   "odin-minimap.mjs",
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",

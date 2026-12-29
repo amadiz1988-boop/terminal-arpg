@@ -220,7 +220,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
   // 影子圖：用原廠自己的地面、模型繪製換太陽視角畫深度
   const cast = (v, p) => { const was = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { render.call(Ground, gl, v, p, mat, air, legacy); Models.render(gl, v, p, mat, air, legacy); drawAnim?.call(AnimatedModels, gl, v, p, mat, air, legacy, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } };
   return {
-    on: true, get now() { return now; }, get kind() { return kind; }, get look() { return here; },
+    on: true, get now() { return now; }, get window() { return world.window; }, get kind() { return kind; }, get look() { return here; },
     enter(name) { const packed = covers(on, name); here = look.on && packed && covers(LOOK_PACK.maps, name) ? look : NONE; even = LOOK.even.maps[name] ?? 0; kind = !packed ? '' : here.on ? 'town' : 'world'; if (!here.stone) stone?.leave(); stamp++; }, get atlas() { return world.pack?.atlas ?? null; }, bind: () => world.bind(), ground: toGround, models: toModels,
     anim() { if (programs.anim && seen.get(programs.anim) !== stamp) { gl.useProgram(programs.anim); toModels(programs.anim); } },
     // 編著色器：地面、房屋、會動的模型換成光影包那一版；影子、人物影子只換讀烘焙圖的那一行。編好先把取樣單元指定好（編好的那一格就會畫，不同種類的貼圖不能同在第 0 格）

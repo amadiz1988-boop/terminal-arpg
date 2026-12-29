@@ -20,7 +20,7 @@ import { addTwRows } from './lib/odin-rbl-tw.mjs';
 const REPO = resolve(import.meta.dirname, '..'), DASH = 'ops/ro-stack/dashboard', PAGE = ['phone-lab.html', 'phone-lab.css', 'phone-lab.mjs', 'phone-lab-result.mjs'];
 const CLIENT = process.env.RO_CLIENT_FULL_ROOT ?? 'E:/codex-task-data/ro-client-full', BAKED = process.env.PHONE_LAB_BAKED ?? 'C:/Users/Administrator/ghost-island-production/ro-stack/public'; // BAKED：不在 git 裡的光影圖，只讀
 const POINTS = join(REPO, 'scripts/fixtures/phone-lab-points.json');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.bin': 'application/octet-stream', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'"; // 和正式站同一條（dashboard.mjs securityHeaders）
 const CALIB = { oldMobs: { map: 'g8l_hub', weather: 'clear', hour: 15, herd: 30 }, oldMobsCalm: { map: 'g8l_hub', weather: 'clear', hour: 15, herd: 30, calm: true }, oldSun: { map: 'g8l_hub', weather: 'clear', hour: 11, look: true } }; // 12/23 手機量過的舊場景（odin-fxprobe.mjs mobs、sun）。Calm：那邊連畫時沒有出手，整格要和沒出手的比；主程式是出手時量的
 const FRAMES = 120, ROUNDS = 5; // 數數量看 120 格（運鏡來回一趟）；主程式量五輪取中位

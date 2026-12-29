@@ -32,6 +32,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
   // 頂點順序：一個三角形共用一個值的變數（flat），WebGL 規定拿最後一個角的，蘋果的顯示晶片只會拿第一個角的，瀏覽器只好每一筆都先重排一次頂點（ANGLE metal ProvokingVertexHelper）。新＝改成拿第一個角，不用排；三個角的值本來就一樣，只有濕玻璃上的細水珠只在一個角算、跟著換過去（glass.corner），所以畫面不變。?ab=corner 兩個場景一次比完
   cornerrain: { scene: SETUP.rain, use: fresh => corner(fresh) }, cornermobs: { scene: SETUP.mobs, use: fresh => corner(fresh) },
+  // 南門外的草原（odin-meadow.mjs，預設不載）：舊＝現在的樣子，新＝草原。平視城門（景深關掉：導演每次進場隨機挑，會一邊糊一邊不糊）、平常的俯視＋30 隻怪、再加下雨。?ab=meadow 三個場景一次比完，約 3 分鐘
+  meadowgate: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'gate' }, use: fresh => meadow(fresh) }, meadowtrees: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'grove' }, use: fresh => meadow(fresh) }, meadowmobs: { scene: SETUP.mobs, use: fresh => meadow(fresh) }, meadowrain: { scene: { ...SETUP.mobs, weather: 'rain' }, use: fresh => meadow(fresh) },
   seam: { scene: { map: FIELD, weather: 'clear', hour: 15, look: false }, use: fresh => seam(fresh) }, // 南門地磚接縫（odin-ground-seams.mjs）；真手機新的比舊的多超過 0.3 毫秒就關掉（中控 12/25）
   ridge: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'ridge' }, use: fresh => ridge(fresh) }, // 遠山（odin-ridge.mjs）：站在南門外平視城牆和後面的妙勒尼
   clouds: { scene: { map: FIELD, weather: 'cloudy', hour: 15, herd: 8, calm: true, pose: 'clouds' }, use: fresh => P.balance.pin({ clouds: fresh ? 1 : 0 }) }, // 雲會飄（odin-clouds.mjs）：抬頭看天，整個畫面大半是雲；舊＝不動、只讀一次
@@ -66,6 +68,8 @@ const TURNS = [false, true, true, false]; const ask = new URLSearchParams(locati
   CAP = 360000, log = list('log', ','), was = list('was', ';'), /* pane：從按下開始最多 6 分鐘；log＝各段秒數（phone-lab-result.mjs took）；was＝變熱的第一輪 */
   so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, Math.max(0, ROUND.length - 1)), side = fresh => (fresh ? 'new' : 'old');
 if (NAME === 'seam') AT[FIELD] = [203, 178]; // 南門接縫最多的地方（窄條占螢幕 14%；平常的位置只有 1%，量不出來）
+const MEADOW = NAME.startsWith('meadow'); let field = null, grown = -1, parted = null; const land = (x, y) => parted.Altitude.getCellHeight(x, y); if (MEADOW) AT[FIELD] = [170, 352]; // 城門外的路口
+const meadow = fresh => { P.balance.pin({ dof: 0 }); if (grown >= 0 && field.stats.trees === grown) throw Error('草原沒有畫出來，這次不算'); field.set({ on: fresh }); grown = fresh ? field.stats.trees ?? 0 : -1; }; // 剛量完「開」的那段才檢查有沒有真的畫
 const corner = fresh => { const { gl, glass } = P.parts(), x = gl.getExtension('WEBGL_provoking_vertex'); if (!x) throw Error('這支手機的瀏覽器沒有這個開關，不用比'); glass.corner(fresh); x.provokingVertexWEBGL(fresh ? x.FIRST_VERTEX_CONVENTION_WEBGL : x.LAST_VERTEX_CONVENTION_WEBGL); };
 let seamed = false; const seam = fresh => { const { seams } = P.parts().gfx; if (seamed && !seams.strips) throw Error('地面接縫的窄條沒有畫出來，這次不算'); seams.on = seamed = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let hills = 0; const ridge = fresh => { const r = P.parts().ridge, { drawn } = r.diagnostics(); if (hills && drawn === hills - 1) throw Error('遠山沒有畫出來，這次不算'); hills = fresh ? drawn + 1 : 0; r.on = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
@@ -75,6 +79,7 @@ const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id
   sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]),
   clouds: () => show => { const [x, y] = AT[FIELD], z = show.main.aim[2] + 6; return still([x, y - 8, z], [x, y + 2, z + 5])(show); },
   ridge: () => show => { const [x, y] = AT[FIELD], z = show.main.aim[2] + 6; return still([x, y - 8, z], [x, y + 2, z])(show); },
+  gate: () => still([170, 330, land(170, 330) + 5], [170, 352, land(170, 330) + 6]), grove: () => still([210, 333, land(210, 333) + 5], [210, 355, land(210, 333) + 6]), // 高度釘死：導演的取景高度每次進場不一樣
   river: () => show => { const u = Math.abs((t / F / 30 + 1) % 2 - 1) * 3.3; return still([346 + u / 2, 281 + 0.866 * u, -5], [351 + u / 2, 289.66 + 0.866 * u, -6.6])(show); } }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
 const swell = S => P.parts().gfx.water?.now?.force?.(S), gale = (fresh, hit = false) => { P.balance.pin(fresh ? {} : { sea: 0.99 }); swell(1); if (fresh && hit && !P.parts().gfx.water.now.strike()) throw Error('大浪沒有叫起來，這次不算'); }; // sea 0.99：海一樣大，浪花收掉（odin-sea.mjs rage）
@@ -125,9 +130,9 @@ async function open() {
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   if (PAIR?.spot) AT[PAIR.scene.map] = PAIR.spot; // 城鎮：玩家聚集的地方，比抵達點人多；河：水邊
   if (PAIR?.at) globalThis.roServerTime = { serverMs: PAIR.at, localMs: performance.now() };
-  const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
+  const seams = MEADOW ? await import('./odin-meadow-hook.mjs') : null, { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW; // 草原要在地面著色器編譯前接上
   stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });
-  document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open();
+  document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open(); if (seams) seams.watch((parted = stage.strike(x => ({ ...x, busy: () => false }))).Models); // 這一頁不出招：先放一個不忙的，舞台每格會問它
 }
 async function go(name) { // 換圖（和伺服器送的那一包同一種），等素材都到
   if (map === name) return; if (P) residents(false); herdTo(0); map = name; const [x, y] = AT[name];
@@ -135,6 +140,7 @@ async function go(name) { // 換圖（和伺服器送的那一包同一種），
   if (name === HUB) { const { HUB_NPCS } = await import('./odin-hub-npcs.mjs'); HUB_NPCS.npcs.filter(n => Math.abs(n[1] - x) <= 14 && Math.abs(n[2] - y) <= 14).forEach(([cls, nx, ny], i) => feed.feed({ e: 'in', at: Date.now(), id: 1000 + i, kd: 'npc', cls, x: nx, y: ny, dir: 4, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' })); }
   await steps(5); await settle();
   if (!P) { P = stage.probe(x => x); P.balance.pin({}); update = P.parts().camera.update; }
+  if (MEADOW && !field) { const { installMeadow } = await import('./odin-meadow.mjs'), { gl, gfx } = P.parts(); field = await installMeadow({ ...stage.strike(x => x), gl, gfx }); await settle(); }
 }
 let began = Number(ask.get('t0')) || 0; const left = () => CAP - (clock() - began), slowest = () => 1000 * Math.max(...log.filter(x => !x.endsWith('c')).map(Number)); // 還剩多久；到現在最久的一次載入
 async function settle() { // 素材都到、而且連續 30 格沒有新的下載；再跳 7 秒：天空照片 6 秒才混完，混的時候一點要讀兩張
@@ -260,7 +266,7 @@ async function start() {
 $('go').addEventListener('click', () => void start());
 $('copy').addEventListener('click', async () => { $('line').select(); try { await navigator.clipboard.writeText($('line').value); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '請長按上面那一行，選「拷貝」'; } });
 // 本機推估表（scripts/phone-lab-estimate.mjs）用同一套場景
-const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
+const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, AB, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), field: () => field, land: (x, y) => land(x, y), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
 if (PAIR?.reload && ask.get('auto') !== '1') say(`${NAMES[`${NAME}-old`].slice(0, -2)}：按「開始」後網頁會自己重新整理 ${TURNS.length} 次，約 2～3 分鐘量完。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
 if (PANES && ask.get('auto') !== '1') say(`擋風玻璃四種畫法一次比完：按「開始」後網頁會自己重新整理 ${ROUND.length} 次，約 4 分鐘；手機變熱會自動再量一輪，全部最多 6 分鐘左右。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
 if (ask.get('auto') === '1') void start();
