@@ -85,7 +85,7 @@ test('玩家送下一句、關窗、靜音、切走：上一句馬上停，後�
 });
 test('全服同時幾句有上限，滿了只出字；一字不差的話短期重用、不再花錢', async () => {
   let n = 0; const w = await rig({ reply: () => `這是第${'一二三四五六'[n++]}句話。`, config: { liveVoiceAtOnce: 2 }, voice: async text => { await settle(60); return { ok: true, status: 200, text: async () => spoken(text) }; } }); await Promise.all([1, 2, 3, 4, 5].map(k => w.open(5, { accountId: k, characterId: k }))); await settle(200); await w.rest(); assert.ok(w.most <= 2); assert.ok(w.used().voiceOut.busy >= 1); assert.equal(w.lines().length, 5); await w.end();
-  const same = await rig(); await same.open(); await same.open(5, { accountId: 8, characterId: 80 }); await same.chat.saved(); assert.equal(same.made.length, 2); assert.equal(same.parts().length, 4); assert.deepEqual([same.used().voiceOut.made, same.used().voiceOut.reused], [2, 2]); same.t += 31 * 60e3; await same.open(); assert.equal(same.made.length, 4, '過期就重做'); await same.end();
+  const same = await rig(); await same.open(); await same.open(5, { accountId: 8, characterId: 80 }); await same.chat.saved(); assert.equal(same.made.length, 2); assert.equal(same.parts().length, 4); assert.deepEqual([same.used().voiceOut.made, same.used().voiceOut.reused], [2, 2]); same.t += 31 * 60e3; await same.open(); await same.chat.saved(); assert.deepEqual([same.made.length, same.used().voiceOut.reused], [2, 4], '記憶體過期了，硬碟還有'); await same.end();
 });
 test('每日總結有即時語音的花費與次數；沒用到就不出現；舊的用量檔讀得回來', async () => {
   const w = await rig(); await w.open(); await w.chat.saved(); const s = summary(restore(w.used())); assert.equal(s.voiceOut.made, 2); assert.equal(s.voiceOut.people, 1); assert.equal(s.voiceOut.bytes, Buffer.byteLength(REPLY)); assert.ok(Math.abs(s.voiceOut.twd - voiceCost(REPLY, TWD)) < 1e-4); await w.end();
