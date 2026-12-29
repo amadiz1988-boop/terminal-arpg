@@ -916,7 +916,6 @@
    "SERVICE_PRESENTATION_INVALID": "服務畫面紀錄無效，請重新整理頁面後再重試。",
    "SERVICE_OWNER_UNAVAILABLE": "角色自主尚未接管此角色，請先確認角色自主狀態。",
    "SERVICE_CONTROLLER_UNAVAILABLE": "角色即時狀態尚未就緒，請重試。",
-   "SERVICE_ANIMATION_INCOMPLETE": "傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。",
    "SERVICE_RECEIPT_MISMATCH": "伺服器回應與這次請求不符，請重試核對。",
    "SERVICE_STATUS_UNKNOWN": "伺服器回應狀態無法辨識，請重試核對。",
    "SERVICE_CONTEXT_UNAVAILABLE": "服務畫面尚未就緒，請重新整理頁面。",
