@@ -9,7 +9,7 @@ import { test } from 'node:test';
 const read = file => readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard', file), 'utf8'), SOURCE = read('odin-balance.mjs'), FEED = read('odin-balance-feed.mjs');
 let seq = 0;
 const load = (from, to, source = SOURCE) => { if (from !== undefined) assert.equal(source.split(from).length, 2, `變異錨點要剛好一處：${from}`); const text = from === undefined ? source : source.replace(from, () => to); return import(`data:text/javascript;base64,${Buffer.from(`${text}\n// ${seq++}`).toString('base64')}`); };
-const F = 1000 / 60, LAST = 4, KNOBS = ['glow', 'card', 'shadow', 'glassFine', 'rain', 'dof', 'glassAir', 'touch', 'lamps', 'stone', 'seam', 'ridge', 'sealife', 'seacast', 'undersea', 'sea', 'spray']; // touch：雨、沙、腳下的地碰到人的反應（12/24 新增：第 1 級減量、第 2 級起關）
+const F = 1000 / 60, LAST = 4, KNOBS = ['glow', 'card', 'shadow', 'glassFine', 'rain', 'dof', 'glassAir', 'touch', 'lamps', 'stone', 'seam', 'ridge', 'sealife', 'seacast', 'undersea', 'sea', 'spray', 'dots']; // touch：雨、沙、腳下的地碰到人的反應（12/24 新增：第 1 級減量、第 2 級起關）
 // cost(級, 開始後幾毫秒)＝這一格幾毫秒；events：[幾毫秒, (平衡器, 現在) => …]；each：每格看一次
 function run(mod, { phone = true, cost = () => F, seconds, events = [], each = () => {}, b = null, start = 5000 }) {
   const log = []; b ??= mod.createBalance({ phone, onLevel: (level, why, at, ms) => log.push({ level, why, at: at - start, ms }) });
@@ -122,7 +122,7 @@ const RULES = {
   async 帶出幾毫秒(mod) { // 日記要知道當時多慢：連續慢是那一秒的平均，單格卡住是那一格
     const slow = run(mod, { cost: () => 40, seconds: 2 }).log[0]; assert.ok(slow.why === 'slow' && Math.abs(slow.ms - 40) < 0.5, JSON.stringify(slow)); const long = run(mod, { cost: (_, t) => (t >= 3000 && t < 3000 + F ? 900 : F), seconds: 5 }).log[0]; assert.ok(long.why === 'long' && long.ms === 900, JSON.stringify(long)); const crowded = run(mod, { seconds: 3, events: [[2000, (b, t) => b.mobs(20, t)]] }).log[0]; assert.ok(crowded.why === 'crowd' && Math.abs(crowded.ms - F) < 0.5, JSON.stringify(crowded));
   },
-  async 資料表(mod) { const { KNOBS: K, EFFECTS: E } = mod; assert.deepEqual(Object.keys(K).sort(), [...KNOBS].sort()); for (const list of [...Object.values(K), E]) { assert.equal(list.length, LAST + 1); assert.ok(list.every((x, i) => i === 0 || x <= list[i - 1]), '越低級只會更少'); } for (const [k, list] of Object.entries(K)) assert.deepEqual([list[0], list[LAST]], [1, { rain: 0.5, lamps: 0.25, sea: 0.4, spray: 0.4 }[k] ?? 0], k); assert.ok(K.lamps.slice(0, LAST).every(v => v === 1) && KNOBS.filter(k => k !== 'lamps').every(k => K[k][LAST - 1] === K[k][LAST]), '點光源最後才收，而且不收到 0（使用者 12/23：整個場景變黑）'); assert.equal(E[0], 140); },
+  async 資料表(mod) { const { KNOBS: K, EFFECTS: E } = mod; assert.deepEqual(Object.keys(K).sort(), [...KNOBS].sort()); for (const list of [...Object.values(K), E]) { assert.equal(list.length, LAST + 1); assert.ok(list.every((x, i) => i === 0 || x <= list[i - 1]), '越低級只會更少'); } for (const [k, list] of Object.entries(K)) assert.deepEqual([list[0], list[LAST]], [1, { rain: 0.5, lamps: 0.25, sea: 0.4, spray: 0.4 }[k] ?? 0], k); assert.ok(K.lamps.slice(0, LAST).every(v => v === 1) && KNOBS.filter(k => k !== 'lamps' && k !== 'dots').every(k => K[k][LAST - 1] === K[k][LAST]) && K.dots.slice(0, LAST).every(v => v === 1), '點光源和畫素倍率最後才收，而且不收到 0（使用者 12/23：整個場景變黑）'); assert.equal(E[0], 140); },
 };
 for (const [name, rule] of Object.entries(RULES)) void test(name, { timeout: 60000 }, async () => rule(await load()));
 
@@ -207,6 +207,21 @@ function screen(feed, mod, { ua = IPHONE } = {}) {
     away: ms => { page.document.visibilityState = 'hidden'; page.document.dispatchEvent(new Event('visibilitychange')); now += ms; page.document.visibilityState = 'visible'; page.document.dispatchEvent(new Event('visibilitychange')); }, say: type => page.dispatchEvent(new Event(type)), wait: ms => { now += ms; } };
 }
 const FEEDS = {
+  async 畫素倍率(feed) { // 第 4 級 3 倍改 2.5 倍：先等遮住的時候，等滿 10 秒才在開畫前換；斷界中不換；關著＝完全不動
+    const rig = (on = true) => { const s = { t: 0, want: false, covered: false, busy: false, jobs: [], sizes: [], page: new EventTarget() }; s.doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+      s.d = feed.createDots({ on, want: () => s.want, covered: () => s.covered, busy: () => s.busy, later: fn => s.jobs.push(fn), apply: () => s.sizes.push([Math.round(s.t / 100) / 10, s.d.cap(3)]), now: () => s.t, page: { document: s.doc } });
+      s.play = (sec, run = true) => { for (const end = s.t + sec * 1000; s.t < end;) { s.t += F; if (run) for (const fn of s.jobs.splice(0)) fn(); s.d.frame(); } }; return s; };
+    let s = rig(); s.play(5); s.want = true; s.play(9.5); assert.deepEqual([s.sizes, s.d.cap(3)], [[], 3], '還沒等滿：不換'); s.play(1); assert.deepEqual([s.sizes.length, s.d.cap(3), s.d.cap(2), s.sizes[0][0] >= 15], [1, 2.5, 2, true], '等滿 10 秒換一次；2 倍的手機不變');
+    s.play(30); assert.equal(s.sizes.length, 1, '換過就不再重配'); s.want = false; s.play(9.5); assert.equal(s.d.cap(3), 2.5); s.play(1); assert.deepEqual([s.sizes.length, s.d.cap(3)], [2, 3], '升回也一樣等');
+    for (const veil of [x => { x.covered = true; }, x => x.d.enter(), x => x.doc.dispatchEvent(new Event('visibilitychange'))]) { s = rig(); s.want = true; s.play(1); assert.equal(s.sizes.length, 0); veil(s); s.play(0.1); assert.deepEqual(s.sizes.map(x => x[1]), [2.5], '遮住的時候馬上換'); }
+    s = rig(); s.d.enter(); s.play(1); s.want = true; s.play(1); assert.equal(s.sizes.length, 0, '進圖的第一格過了就不算遮住');
+    s = rig(); s.want = true; s.busy = true; s.covered = true; s.play(30); assert.equal(s.sizes.length, 0, '斷界中不換'); s.busy = false; s.play(0.1); assert.equal(s.sizes.length, 1);
+    s = rig(); s.want = true; s.covered = true; s.play(0.02, false); s.busy = true; s.play(1); assert.equal(s.sizes.length, 0, '排好之後斷界開演：也不換');
+    s = rig(); s.want = true; s.play(5); s.want = false; s.play(1); s.want = true; s.play(6); assert.equal(s.sizes.length, 0, '中間回去過：重新等');
+    s = rig(); s.want = true; s.covered = true; s.play(0.1, false); s.jobs.length = 0; s.play(1.5); assert.equal(s.sizes.length, 1, '排程被換圖清掉：重排');
+    s = rig(false); s.want = true; s.covered = true; s.play(30); assert.deepEqual([s.sizes, s.jobs.length, s.d.cap(3)], [[], 0, 3], '關著：不動');
+    const kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }; assert.deepEqual(['', '?dots=new', '', '?dots=old', ''].map(q => feed.dotsChoice(q, store)), [false, true, true, false, false], '預設關；選過會記住');
+  },
   async 切背景(feed, mod) {
     const s = screen(feed, mod); s.play(10); for (const ms of [999, 1001, 3000, 60000]) { s.away(ms); s.play(3); } s.away(200); s.play(1, 200); assert.deepEqual(s.log, [], '真的切背景回來、回來後頭 1 秒慢：不算'); s.play(2.5); s.wait(1500); s.f.frame(); assert.deepEqual(s.log, [[1, 'long']], '看得見的時候停 1.5 秒：算');
     const t = screen(feed, mod); t.play(5); t.play(4, 1001); assert.ok(t.b.level >= 3, '看得見、每格 1001 毫秒：四格內就降下來');
@@ -250,10 +265,17 @@ for (const [name, from, to, rule] of [
   ['載不完就一直不看', 't - began < LOAD_MS && loading()', 'loading()', '開頁那段'],
   ['載完不還', "balance.show('load', true, began);", '', '開頁那段'],
   ['開頁那段沒有結束', "began = null; balance.show('load', false, t);", '', '開頁那段'],
+  ['倍率不等遮住', 'masked || t - since >= DOTS.waitMs', 'true', '畫素倍率'],
+  ['倍率等不到就永遠不換', 'masked || t - since >= DOTS.waitMs', 'masked', '畫素倍率'],
+  ['斷界中換倍率', 'if (busy() || want() === low) return;', 'if (want() === low) return;', '畫素倍率'],
+  ['遮住的那格一直算', 'hidden || covered(); hidden = false;', 'hidden || covered();', '畫素倍率'],
+  ['排程掉了不重排', 't - asked < DOTS.lostMs', 'asked > 0', '畫素倍率'],
+  ['倍率預設開', "return q === 'new';", "return q !== 'old';", '畫素倍率'],
+  ['關著也換', 'if (!on) return; const t', 'const t', '畫素倍率'],
 ]) void test(`接線變異 ${name} 必須紅`, { timeout: 60000 }, async () => { const feed = await load(from, to, FEED), mod = await load(); await assert.rejects(async () => FEEDS[rule](feed, mod), error => error instanceof assert.AssertionError || error instanceof TypeError, `${name} 沒被抓到`); });
 void test('守門：整個舞台只有一個平衡器；各特效只問 amount／effects，不自己量快慢、不自己存級數（以前四套各自降、三套只降不升）', () => {
   assert.equal(read('odin-rbl-stage.mjs').split('createBalance(').length, 2, '只建一個'); assert.ok(read('odin-rbl-stage.mjs').includes('cast: () => strike?.busy() === true') && read('odin-hunt-stage.mjs').includes('strike: cast,'), '斷界只算出招中：神力滿了等玩家出招可以等幾個小時，那段照樣要能降'); assert.ok(read('odin-rbl-stage.mjs').includes('installLazyPost({ PostProcess, keep: () => !balance.idle })'), '收掉最後一層後製時不重配場景深度'); assert.ok(read('odin-rbl-stage.mjs').includes('loading = () => texturesLoading() || looks !== null || gfx?.baking?.() === true;') && read('odin-hunt-stage.mjs').includes('if (teleport) pulse?.hold(3000); else pulse?.load();') && read('odin-hunt-stage.mjs').split('pulse?.load()').length === 4, '載圖、換圖、環境重建都要說；同一張圖瞬移不算');
-  const USES = { 'odin-gfx.mjs': ["amount('glow')", "amount('stone')", "amount('seam')", "amount('lamps')", "amount('rain')", "amount('touch')"], 'odin-gfx-stage.mjs': ["amount('shadow')"], 'odin-glass-stage.mjs': ["amount('glassAir')", "amount('glassFine')"], 'odin-cinema-stage.mjs': ["amount('dof')", "amount('ridge')"],  'odin-hero-field.mjs': ["amount('card')"], 'odin-undersea.mjs': ["amount('sealife')", "amount('seacast')", "amount('undersea')"], 'odin-sea.mjs': ["amount('sea')", "amount('spray')"], 'odin-rbl-stage.mjs': ['balance.effects()'] };
+  const USES = { 'odin-gfx.mjs': ["amount('glow')", "amount('stone')", "amount('seam')", "amount('lamps')", "amount('rain')", "amount('touch')"], 'odin-gfx-stage.mjs': ["amount('shadow')"], 'odin-glass-stage.mjs': ["amount('glassAir')", "amount('glassFine')"], 'odin-cinema-stage.mjs': ["amount('dof')", "amount('ridge')"],  'odin-hero-field.mjs': ["amount('card')"], 'odin-undersea.mjs': ["amount('sealife')", "amount('seacast')", "amount('undersea')"], 'odin-sea.mjs': ["amount('sea')", "amount('spray')"], 'odin-rbl-stage.mjs': ['balance.effects()', "amount('dots')"] };
   assert.deepEqual(Object.values(USES).flat().filter(x => x.startsWith('amount')).map(x => x.slice(8, -2)).sort(), [...KNOBS].sort(), '表裡每一項都有人讀');
   for (const [file, list] of Object.entries(USES)) for (const x of list) assert.ok(read(file).includes(x), `${file}：${x}`);
   for (const file of ['odin-gfx.mjs', 'odin-gfx-light.mjs', 'odin-gfx-rain.mjs', 'odin-dof.mjs', 'odin-glass.mjs', 'odin-mob-swarm.mjs', 'odin-actor-shadow.mjs']) assert.doesNotMatch(read(file), /badWindow|nextLevel|slowRun|slowWindows|stuckMs|DOWN_FPS|UP_FPS|EXT_disjoint|TIME_ELAPSED|createBalance|onLevel/, file);
