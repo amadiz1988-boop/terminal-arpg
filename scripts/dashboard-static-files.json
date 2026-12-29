@@ -1026,6 +1026,8 @@
     "odin-rbl-textures.mjs",
     "odin-rbl-uploads.mjs",
     "odin-stick-follow.mjs",
+    "odin-deck-life.mjs",
+    "odin-sight-plan.mjs",
     "odin-town-life.mjs",
     "odin-town-path.mjs",
     "odin-town-plan.mjs",

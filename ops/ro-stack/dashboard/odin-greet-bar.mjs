@@ -70,6 +70,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words, nameOf, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(id, text); } }); return greeter; });
+  attach(host => { const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words, nameOf, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => host.scene?.(id) ?? chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, speak: (id, text) => { if (id === null || may()) void chat?.speak?.(id, text); } }); return greeter; });
   return view;
 }
