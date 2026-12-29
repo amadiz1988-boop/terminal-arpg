@@ -96,7 +96,7 @@ const MUTANTS = [
   ['正上方也轉', 'front: 22.5', 'front: 0', RATE],
   ['正下方也轉', 'back: 30', 'back: 0', RATE],
   ['拇指偏多少都一樣快', 'Math.sign(deg) * smooth(', 'Math.sign(deg) * Math.ceil(', RATE],
-  ['左右相反', 'goal = deg === null ? 0 : max * share(deg)', 'goal = deg === null ? 0 : -max * share(deg)', RATE],
+  ['左右相反', 'goal = deg === null ? 0 : FOLLOW.max * share(deg)', 'goal = deg === null ? 0 : -FOLLOW.max * share(deg)', RATE],
   ['速度不是定案的 55', 'max: 55', 'max: 80', RATE],
   ['不等 0.1 秒', 'wait: 0.1', 'wait: 0', EASE],
   ['沒有慢慢加速', 'ramp: 0.2', 'ramp: 0.001', EASE],
