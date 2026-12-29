@@ -92,6 +92,7 @@ void test('★鏡頭很近也不會蓋滿整個畫面：最大佔四分之三', 
   assert.deepEqual(draws(make({}, ent(0, 0, 0), ent(0, 0, 0)), 1000).uBox.slice(2), [100, 50]);
 });
 void test('以地面為圓心的招抬到身上；本來就有高度的照原樣', () => { const y = o => draws(make(o, ent(0, 0, 0), ent(0, 0, 0)), 1000).uBox[1]; assert.equal(y({ y: 0 }), 40); assert.equal(y({ y: 70 }), 70); assert.equal(y({ mode: 7, y: 70 }), 110); });
+void test('顏色：沒給就是原樣；給了照過了幾毫秒算（喝藥水的光 odin-potion-fx.mjs）', () => { assert.deepEqual(draws(make({}, ent(0, 0, 0), ent(0, 0, 0)), 1010).uTint, [1, 1, 1, 1]); const m = make({}, ent(0, 0, 0), ent(0, 0, 0)); m.tint = t => [t, 0, 0, 1]; assert.deepEqual(draws(m, 1010).uTint, [10, 0, 0, 1]); assert.ok(read('odin-hero-moves.mjs').includes('texture(uSheet, vUv) * uTint')); });
 void test('在鏡頭後面的不畫', () => { assert.equal(draws(make({}, ent(0, 40, 0), ent(0, 40, 0)), 1000).drawn, undefined); });
 void test('私有圖清單和招式表是同一批：雜湊前 12 碼就是網址的版本', () => {
   const list = JSON.parse(readFileSync(new URL('../docs/project-control/odin-tw-hero-moves-v1-private-assets.json', import.meta.url), 'utf8')), sha = Object.fromEntries(list.files.map(f => [f.path, f.sha256.slice(0, 12)]));

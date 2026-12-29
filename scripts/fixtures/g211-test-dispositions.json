@@ -1,4 +1,5 @@
 [
+  {"disposition":"manual","reason":"G8L-291 uses locally staged private Opus fixtures and an installed Edge browser.","files":["scripts/test-g291-npc-fixed-voice-browser.mjs"]},
   {
     "disposition": "STALE",
     "reason": "First-phase reviewed STALE_TEST set; B1/B2/B3 own strict fixture/expectation repair. Not accepted as passing by A.",

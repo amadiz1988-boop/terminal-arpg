@@ -36,6 +36,8 @@ param(
   [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SourceCommit,
   [string]$BaseManifest,
   [string]$StoragePlan,
+  [string]$NpcVoiceInventory,
+  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$NpcVoiceInventorySha,
   [string[]]$RemovePaths=@(),
   [switch]$RestartDashboard,
   [switch]$DryRun,
@@ -62,6 +64,9 @@ $RunRoot=Normalize-DeployPath $RunRoot
 $CandidateDir=Normalize-DeployPath $CandidateDir
 $FixtureRoot=Normalize-DeployPath $FixtureRoot
 $StoragePlan=Normalize-DeployPath $StoragePlan
+$NpcVoiceInventory=Normalize-DeployPath $NpcVoiceInventory
+if([bool]$NpcVoiceInventory -ne [bool]$NpcVoiceInventorySha){throw 'NPC_VOICE_INVENTORY_AND_SHA_REQUIRED'}
+if($NpcVoiceInventory -and -not $BaseManifest){throw 'NPC_VOICE_BASE_MANIFEST_REQUIRED'}
 $BaseManifest=Normalize-DeployPath $BaseManifest
 $run=Join-Path $RunRoot $DeployId
 $run=Normalize-DeployPath $run
@@ -132,7 +137,7 @@ function Get-Plan{
     if($code -ne 0){throw "SERVICE_MEDIA_MANIFEST_INVALID($($raw -join '; '))"}
     foreach($file in (($raw -join "`n")|ConvertFrom-Json)){[string]$file}
   }
-  $blockers=@();$uncertain=@();$files=@()
+  $blockers=@();$uncertain=@();$files=[Collections.Generic.List[object]]::new()
   $prodFull=(Normalize-DeployPath $ProductionRoot)
   $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){Normalize-DeployPath $CandidateDir}else{$null}
   if(-not $cand){$blockers+='CANDIDATE_DIR_MISSING'}
@@ -146,21 +151,29 @@ function Get-Plan{
     try{$dependencies=Invoke-Dependencies 'plan'}catch{$blockers+="DEPENDENCY_PLAN_FAILED($($_.Exception.Message))"}
   }
   $backendLoaded=@(Get-BackendLoaded)
-  $entries=@()
+  $entries=[Collections.Generic.List[object]]::new()
   if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){
     $src=Normalize-DeployPath $f.FullName
     $rel=Get-DeployRelativePath $cand $src
     $full=Normalize-DeployPath (Join-Path $ProductionRoot $rel)
     if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
-    $entries+=[ordered]@{rel=$rel;target=$full;src=$src;action='put'}
+    $entries.Add([ordered]@{rel=$rel;target=$full;src=$src;action='put'})
   }}
   foreach($r in $RemovePaths){
     $rel=$r.Replace('/','\').TrimStart('\')
     $full=(Normalize-DeployPath (Join-Path $ProductionRoot $rel))
     if(Test-DeployPathWithin $prodFull $full){$rel=Get-DeployRelativePath $prodFull $full}
-    $entries+=[ordered]@{rel=$rel;target=$full;src=$null;action='delete'}
+    $entries.Add([ordered]@{rel=$rel;target=$full;src=$null;action='delete'})
   }
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
+  $voiceFiles=@{}
+  if($cand -and $NpcVoiceInventory){
+    $raw=& node (Join-Path $here 'npc-voice-release.mjs') $cand $NpcVoiceInventory $NpcVoiceInventorySha
+    if($LASTEXITCODE -ne 0){throw 'NPC_VOICE_RELEASE_INVALID'}
+    $verified=$raw|ConvertFrom-Json
+    foreach($file in $verified.PSObject.Properties){$voiceFiles[$file.Name]=$file.Value}
+  }
+  $voiceFound=0
   $serviceMediaFiles=@()
   if($cand){
     try{$serviceMediaFiles=@(Get-ServiceMediaFiles $cand @($entries|Where-Object{$_.action -eq 'delete'}|ForEach-Object{$_.rel}))}
@@ -216,21 +229,28 @@ function Get-Plan{
     $rel=$e.rel
     $target=$e.target
     $ok=Test-DeployPathWithin $prodFull $target
+    $voicePath=$rel.Replace('\','/')
+    $voiceFile=$e.action -eq 'put' -and $voiceFiles.ContainsKey($voicePath)
+    $privateVoice=$voiceFile -and $voicePath.StartsWith('.local/')
     $runtimeClass=$runtimeClasses.PSObject.Properties[$rel.Replace('\','/').ToLower()].Value
-    $scope=if($runtimeClass -in 'runtime_doc','launcher','ops_lifecycle'){$runtimeClass}elseif($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
+    $scope=if($privateVoice){'npc_voice_runtime'}elseif($runtimeClass -in 'runtime_doc','launcher','ops_lifecycle'){$runtimeClass}elseif($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
     if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
-    if($rel -match '(^|\\)(\.local|deploy-backups|node_modules)(\\|$)'){$blockers+="FORBIDDEN_PATH($rel)";continue}
+    if(-not $privateVoice -and $rel -match '(^|\\)(\.local|deploy-backups|node_modules)(\\|$)'){$blockers+="FORBIDDEN_PATH($rel)";continue}
     $ext=[IO.Path]::GetExtension($rel).ToLower()
     $mediaExt=$ext -in '.mp4','.mp3','.wav','.m4a'
     $listedMedia=$serviceMediaFiles -contains ($rel.Replace('\','/'))
-    if($scope -notin 'launcher','ops_lifecycle'){
+    if(-not $voiceFile -and $scope -notin 'launcher','ops_lifecycle'){
       if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
       elseif($e.action -eq 'put' -and $mediaExt -and -not $listedMedia){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - media must be on the service-media list"}
     }
-    $loadedHere=$scope -in 'backend','runtime_doc','launcher' -or ($scope -eq 'static_or_module' -and $backendLoaded -contains $rel.Substring('ops\ro-stack\dashboard\'.Length))
+    $loadedHere=$scope -in 'backend','runtime_doc','launcher','npc_voice_runtime' -or ($scope -eq 'static_or_module' -and $backendLoaded -contains $rel.Substring('ops\ro-stack\dashboard\'.Length))
     if($loadedHere){$restart=$true}
     $prodSha=Sha $target
     $newSha=if($e.action -eq 'put'){Sha $e.src}else{'ABSENT'}
+    if($voiceFile){
+      $voiceFound++
+      if($voiceFiles[$voicePath] -ne $newSha){$blockers+="NPC_VOICE_CHANGED_AFTER_VALIDATION($rel)"}
+    }
     $act=if($e.action -eq 'delete'){if($prodSha -eq 'ABSENT'){$blockers+="DELETE_TARGET_ABSENT($rel)"};'delete'}elseif($prodSha -eq 'ABSENT'){'add'}else{'modify'}
     if($scope -eq 'dependency_manifest' -and $e.action -eq 'delete'){$blockers+="DEPENDENCY_MANIFEST_CANNOT_BE_DELETED($rel)"}
     if($scope -eq 'ops_lifecycle' -and $e.action -eq 'put'){
@@ -245,8 +265,9 @@ function Get-Plan{
       $want=$base.PSObject.Properties[$rel.Replace('\','/')];if(-not $want){$want=$base.PSObject.Properties[$rel]}
       if(-not $want){$blockers+="NOT_IN_BASE_MANIFEST($rel)"}elseif(([string]$want.Value).ToUpper() -ne $prodSha){$blockers+="PROD_DRIFTED_SINCE_PATCH_BASE($rel prod=$prodSha base=$($want.Value))"}
     }
-    $files+=[ordered]@{rel=$rel;target=$target;scope=$scope;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Normalize-DeployPath (Join-Path $backupRoot "prev\$rel")}else{'ABSENT'}}
+    $files.Add([ordered]@{rel=$rel;target=$target;scope=$scope;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Normalize-DeployPath (Join-Path $backupRoot "prev\$rel")}else{'ABSENT'}})
   }
+  if($voiceFound -ne $voiceFiles.Count){$blockers+='NPC_VOICE_RELEASE_INCOMPLETE'}
   if(Test-Path -LiteralPath $backupRoot){$blockers+='BACKUP_DIR_ALREADY_EXISTS(pick a new DeployId)'}
   # ops_lifecycle (RUNBOOK "ops 項"): its own item, against hashes measured on PROD, never during a lifecycle job.
   $ops=@($files|Where-Object{$_.scope -eq 'ops_lifecycle'})
@@ -269,7 +290,7 @@ function Get-Plan{
   return [ordered]@{
     item='Web PR #211 (ghost-island-production) dashboard';deploy_id=$DeployId;mode=$mode;time_taiwan=Now8
     uncertain=$uncertain;blockers=$blockers;source_commit=$SourceCommit;candidate_dir=$cand;base_manifest=$BaseManifest
-    restart_dashboard=$restart;files=$files;dependencies=$dependencies;fixture_root=$FixtureRoot
+    restart_dashboard=$restart;files=$files.ToArray();npc_voice_inventory_sha=$NpcVoiceInventorySha;dependencies=$dependencies;fixture_root=$FixtureRoot
     dashboard_process=if($listen.Count){$p=Get-CimInstance Win32_Process -Filter "ProcessId=$($listen[0].OwningProcess)";[ordered]@{pid=[int]$p.ProcessId;session=[int]$p.SessionId;start=([datetime]$p.CreationDate).ToString('o');command_line=$p.CommandLine}}else{$null}
     backup_root=$backupRoot
     restart_command=if($restart){"powershell -NoProfile -File `"$service`" stop ; (wait task Ready) ; Start-ScheduledTask -TaskName $taskName"}else{'none (static only)'}
@@ -307,11 +328,13 @@ if(-not $Worker){
   $a=(@($old.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
   $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
   if($a -ne $b){L 'REFUSED: file list or hashes changed since the dry run.';exit 3}
+  if([string]$old.npc_voice_inventory_sha -ne [string]$NpcVoiceInventorySha){throw 'NPC_VOICE_INVENTORY_CHANGED_SINCE_DRY_RUN'}
   Assert-DependencyPlan $old $plan
   if($old.fixture_root -ne $FixtureRoot){throw 'TARGET_KIND_CHANGED_SINCE_DRY_RUN'}
   $args2=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-DeployId',$DeployId,'-CandidateDir',"`"$($plan.candidate_dir)`"",'-SourceCommit',$SourceCommit,'-Execute','-Worker','-ExpectedActive',$ExpectedActive,'-VerifyTimeoutSeconds',$VerifyTimeoutSeconds,'-Origin',$Origin,'-ProductionRoot',"`"$ProductionRoot`"",'-RunRoot',"`"$RunRoot`"")
   if($BaseManifest){$args2+=@('-BaseManifest',"`"$BaseManifest`"")}
   if($StoragePlan){$args2+=@('-StoragePlan',"`"$StoragePlan`"")}
+  if($NpcVoiceInventory){$args2+=@('-NpcVoiceInventory',"`"$NpcVoiceInventory`"",'-NpcVoiceInventorySha',$NpcVoiceInventorySha)}
   if($RemovePaths.Count){$args2+=@('-RemovePaths',('"'+($RemovePaths -join ',')+'"'))}
   if($RestartDashboard){$args2+='-RestartDashboard'}
   if($FixtureRoot){
@@ -396,6 +419,7 @@ try{
   $a=(@($dry.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
   $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
   if($a -ne $b){throw 'HASH_CHANGED_SINCE_DRY_RUN'}
+  if([string]$dry.npc_voice_inventory_sha -ne [string]$NpcVoiceInventorySha){throw 'NPC_VOICE_INVENTORY_CHANGED_SINCE_DRY_RUN'}
   Assert-DependencyPlan $dry $plan
   if($dry.fixture_root -ne $FixtureRoot){throw 'TARGET_KIND_CHANGED_SINCE_DRY_RUN'}
 

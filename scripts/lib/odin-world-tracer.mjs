@@ -323,21 +323,21 @@ export async function openTracer(buffers, { coneDeg = 1.2, bounces = 4, albedoPo
 }
 
 // 每一片牆哪一側是外面（光要算在那一側）。以前只看塊中心一點、第一下看到多少天，那一點剛好被擋就選錯邊（普隆德拉 3.3% 的牆面積算到牆裡，畫面上是一整片黑）。
-// 現在每片 5 點、每點兩側各 32 條，往外彈最多 8 下、走得到天空才算外面：①兩側差超過 5%：走得出去那側。②差不多（旗子、招牌、葉片兩側都是外面；或整片被蓋住、兩側都走不出去）：第一下看到比較多天的那側。③還是一樣：原廠法線指的那側（普隆德拉 97.8%、洞穴 99.98% 和①一致），沒有法線就照面的繞向。
+// 現在每片 5 點、每點兩側各 32 條，往外彈最多 8 下、走得到天空才算外面：①兩側差超過 5%：走得出去那側。②差不多（旗子、招牌、葉片兩側都是外面；或整片被蓋住、兩側都走不出去）：第一下看到比較多天的那側。③還是一樣：原廠法線指的那側（普隆德拉 97.8%、洞穴 99.98% 和①一致），沒有法線就照面的繞向。平躺、原廠朝上的面例外，一律算上面：鏡頭永遠在上方；世界樹的蓮葉是一疊只差 0.1 格的薄片，下層的上面走不出去，以前就算到背面（12/29：一整塊直線邊的黑）。
 const PICK = [[0.33, 0.33], [0.12, 0.12], [0.76, 0.12], [0.12, 0.76], [0.55, 0.3]], PROOF = [[0.22, 0.22], [0.6, 0.2], [0.2, 0.6], [0.45, 0.45]];
 async function outerOf(tr, buffer, charts, infos, spots, base) {
   const n = charts.length, sum = new Float64Array(n * 4);
   for (let q = 0; q < spots.length; q++) { const p = chartPoints(buffer, charts, infos, null, spots[q]).pts; for (let o = 0; o < n; o += 65536) { const a = await tr.run('outer', p.subarray(o * 12, Math.min(n, o + 65536) * 12), { spp: 32, base: base + o + q * 1000003 }); for (let i = 0; i < a.length; i++) sum[o * 4 + i] += a[i] / spots.length; } }
   return sum;
 }
-const across = (buffer, c) => { const v = (t, k, a) => [0, 1, 2].map(j => buffer[t * 27 + k * 9 + a + j]), P = c.k.map(k => v(c.t, k, 0)), N = c.k.map(k => v(c.t, k, 3)), x = P[1].map((q, j) => q - P[0][j]), y = P[2].map((q, j) => q - P[0][j]), g = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return { area: Math.hypot(...g) / 2 * (c.t2 >= 0 ? 2 : 1), along: [0, 1, 2].reduce((t, j) => t + (N[0][j] + N[1][j] + N[2][j]) * g[j], 0) }; }; // 面積；原廠法線和面的繞向同不同邊
+const across = (buffer, c) => { const v = (t, k, a) => [0, 1, 2].map(j => buffer[t * 27 + k * 9 + a + j]), P = c.k.map(k => v(c.t, k, 0)), N = c.k.map(k => v(c.t, k, 3)), x = P[1].map((q, j) => q - P[0][j]), y = P[2].map((q, j) => q - P[0][j]), g = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return { area: Math.hypot(...g) / 2 * (c.t2 >= 0 ? 2 : 1), up: (N[0][1] + N[1][1] + N[2][1]) / 3 < -0.98, along: [0, 1, 2].reduce((t, j) => t + (N[0][j] + N[1][j] + N[2][j]) * g[j], 0) }; }; // 面積；原廠法線和面的繞向同不同邊
 export async function sidesOf(tr, buffer, charts, infos) {
-  const A = await outerOf(tr, buffer, charts, infos, PICK, 0); return Int8Array.from(charts, (c, i) => { const [f, b, f0, b0] = A.subarray(i * 4, i * 4 + 4); return Math.abs(f - b) > 0.05 ? (f > b ? 1 : -1) : Math.abs(f0 - b0) > 0.03 ? (f0 > b0 ? 1 : -1) : across(buffer, c).along < 0 ? -1 : 1; });
+  const A = await outerOf(tr, buffer, charts, infos, PICK, 0); return Int8Array.from(charts, (c, i) => { const [f, b, f0, b0] = A.subarray(i * 4, i * 4 + 4), o = across(buffer, c); return o.up ? (o.along < 0 ? -1 : 1) : Math.abs(f - b) > 0.05 ? (f > b ? 1 : -1) : Math.abs(f0 - b0) > 0.03 ? (f0 > b0 ? 1 : -1) : o.along < 0 ? -1 : 1; });
 }
 // 自動檢查：換 4 個沒參與判斷的點、換一串亂數再彈一次。選的那側走不出去、另一側走得出去＝算到牆裡。回佔全部牆面積幾 %；超過 LIMIT 備料就要停
 export const SIDE_LIMIT = 0.5;
 export async function wrongSides(tr, buffer, charts, infos, side) {
-  const V = await outerOf(tr, buffer, charts, infos, PROOF, 7e8); let all = 0, bad = 0; const worst = []; charts.forEach((c, i) => { const { area } = across(buffer, c), mine = V[i * 4 + (side[i] > 0 ? 0 : 1)], other = V[i * 4 + (side[i] > 0 ? 1 : 0)]; all += area; if (mine < 0.02 && other > 0.1) { bad += area; worst.push([area, i]); } });
+  const V = await outerOf(tr, buffer, charts, infos, PROOF, 7e8); let all = 0, bad = 0; const worst = []; charts.forEach((c, i) => { const { area, up } = across(buffer, c), mine = V[i * 4 + (side[i] > 0 ? 0 : 1)], other = V[i * 4 + (side[i] > 0 ? 1 : 0)]; all += area; if (!up && mine < 0.02 && other > 0.1) { bad += area; worst.push([area, i]); } });
   return { percent: all ? 100 * bad / all : 0, count: worst.length, worst: worst.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([a, i]) => ({ chart: i, area: +a.toFixed(1), at: [0, 1, 2].map(j => +buffer[charts[i].t * 27 + j].toFixed(1)) })) };
 }
 

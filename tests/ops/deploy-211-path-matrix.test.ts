@@ -34,17 +34,19 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', async ()
     put(path.join(candidate, 'public/ro/path.txt'), 'payload');
     return { root, tool, target, candidate, runRoot: path.join(root, 'runs') };
   }
+  // 子程序被停掉（例如可用記憶體不足）時，紅燈要看得到原因
+  const child: typeof progressChild = async (...a) => { const r = await progressChild(...a); return { ...r, stderr: r.stderr + (r.error ? `\n${r.error.message}` : '') }; };
   async function cli(f: ReturnType<typeof fixture>, extra: string[] = []) {
-    return await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'matrix', '-FixtureRoot', f.root, '-ProductionRoot', f.target, '-CandidateDir', f.candidate, '-RunRoot', f.runRoot, '-SourceCommit', 'a'.repeat(40), ...extra], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    return await child('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'matrix', '-FixtureRoot', f.root, '-ProductionRoot', f.target, '-CandidateDir', f.candidate, '-RunRoot', f.runRoot, '-SourceCommit', 'a'.repeat(40), ...extra], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
   }
   async function plan(f: ReturnType<typeof fixture>, remove: string[] = [], script = 'deploy', productionRoot?: string) {
     const config = path.join(f.root, 'plan-input.json');
     put(config, JSON.stringify({ ...f, remove, script, productionRoot }));
-    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('tests/ops/fixtures/deploy-path-plan.ps1'), '-Config', config], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    const r = await child('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('tests/ops/fixtures/deploy-path-plan.ps1'), '-Config', config], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     return { ...r, plan: r.status === 0 ? JSON.parse(r.stdout.replace(/^﻿/, '')) : null };
   }
   async function short(p: string) {
-    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${p.replaceAll("'", "''")}').ShortPath`], { encoding: 'utf8', windowsHide: true });
+    const r = await child('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${p.replaceAll("'", "''")}').ShortPath`], { encoding: 'utf8', windowsHide: true });
     expect(r.status, r.stderr).toBe(0); expect(r.stdout).toContain('~'); return r.stdout.trim();
   }
   const forms = [
@@ -106,7 +108,7 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', async ()
       withinSame=(Test-DeployPathWithin 'E:\\' 'E:\\')
       allowSame=(Test-DeployPathWithin 'E:\\' 'E:\\' -AllowSame)
     } | ConvertTo-Json -Compress`;
-    const r = await progressChild('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true });
+    const r = await child('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(JSON.parse(r.stdout.replace(/^﻿/, ''))).toEqual({ disk: 'public\\f', case: 'public\\f', outside: null, same: null, sameDisk: null, withinSame: false, allowSame: true });
   }, 0);
@@ -177,29 +179,29 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', async ()
   }, 0);
   test.each(forms)('fixture isolation / $name', async form => {
     const f = fixture(), outside = f.root + '2'; fs.mkdirSync(outside); roots.push(outside);
-    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, await form.root(outside), path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    const r = await child(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, await form.root(outside), path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_PATH_OUTSIDE_ROOT');
   }, 0);
   test.each(forms)('fixture production exclusion / $name', async form => {
     const f = fixture();
-    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', await form.root(path.dirname(f.root)), f.target, path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    const r = await child(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', await form.root(path.dirname(f.root)), f.target, path.join(f.runRoot, 'matrix'), f.candidate], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_OVERLAPS_PRODUCTION');
   }, 0);
   test.each(forms)('fixture pair overlap / $name', async form => {
     const f = fixture();
-    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    const r = await child(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'FIXTURE_PATHS_OVERLAP');
   }, 0);
   test.each(forms)('dependency pair overlap / $name', async form => {
     const f = fixture(); put(path.join(f.target, 'package.json'), '{}'); put(path.join(f.target, 'package-lock.json'), '{}');
-    const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'plan', f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
+    const r = await child(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'plan', f.target, path.join(f.runRoot, 'matrix'), await form.root(f.target)], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true });
     expect(r.status).not.toBe(0); expect(r.stdout + r.stderr).toContain(form.refused ? 'PATH_NOT_LOCAL' : 'DEPENDENCY_PATHS_OVERLAP');
   }, 0);
   test('fixture scan refuses internal reparse points', async () => {
     const f = fixture(), link = path.join(f.candidate, 'internal-link');
     fs.symlinkSync(f.target, link, 'junction');
     try {
-      const r = await progressChild(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), f.candidate], { encoding: 'utf8', windowsHide: true });
+      const r = await child(process.execPath, [path.join(f.tool, 'dependencies.mjs'), 'fixture', f.root, f.target, path.join(f.runRoot, 'matrix'), f.candidate], { encoding: 'utf8', windowsHide: true });
       expect(r.status).not.toBe(0); expect(r.stderr).toContain('LINK_REFUSED');
     } finally { fs.unlinkSync(link); }
   }, 0);

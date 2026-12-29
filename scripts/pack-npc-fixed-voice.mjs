@@ -1,0 +1,70 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { validCaptionStarts } from '../ops/ro-stack/dashboard/npc-caption-timing.mjs';
+import { decodeCaptionPcm, estimateCaptionStarts } from './lib/npc-caption-silence.mjs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+
+// Run into a separate release staging directory. The live dashboard never runs this script.
+const [indexDir, voiceFile, output, ffmpeg = process.env.NPC_CAPTION_FFMPEG] = process.argv.slice(2);
+if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pack-npc-fixed-voice.mjs <index-dir> <npc-voices.json> <staging-dir> [ffmpeg]');
+const source = resolve(indexDir);
+const stage = resolve(output);
+const audio = join(stage, 'public', 'ro', 'audio', 'npc-fixed');
+const manifest = join(stage, '.local', 'ro-stack', 'npc-chat');
+const json = async path => JSON.parse(await readFile(path, 'utf8'));
+const { jobs } = await json(join(source, '索引.json'));
+const voices = await json(voiceFile);
+const clips = [];
+const missing = [];
+const written = new Map();
+const timingJobs = new Set();
+let timings = 0, stale = 0;
+await mkdir(audio, { recursive: true });
+await mkdir(manifest, { recursive: true });
+for (const { npc_id, text, reference_id, file } of jobs) {
+  if (!/^[a-f0-9]{32}$/.test(reference_id)) throw new Error('Invalid NPC voice: ' + npc_id);
+  if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id) { stale++; continue; } // 換了聲音或停用：舊的不播
+  if (typeof text !== 'string' || !/[^\p{P}\s]/u.test(text)) continue;
+  const path = resolve(source, file);
+  const rel = relative(source, path);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith('.ogg')) throw new Error('Invalid NPC clip path');
+  let bytes;
+  try { bytes = await readFile(path); } catch (error) { if (error.code === 'ENOENT') { missing.push(file); continue; } throw error; }
+  if (bytes.length < 128 || bytes.toString('ascii', 0, 4) !== 'OggS' || !bytes.subarray(0, 64).includes('OpusHead')) throw new Error('Invalid Opus clip: ' + file);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  if (!written.has(sha256)) {
+    await writeFile(join(audio, sha256 + '.ogg'), bytes);
+    written.set(sha256, bytes.length);
+  }
+  let starts, from;
+  try {
+    const sidecar = await json(path + '.timing.json');
+    if (sidecar.sha256 === sha256 && sidecar.text === text && sidecar.reference_id === reference_id &&
+        validCaptionStarts(text, sidecar.starts)) { starts = sidecar.starts; from = sidecar.source ?? 'fish'; }
+  } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
+  const clip = { npc_id, text, reference_id, sha256 };
+  if (starts) { clip.captionStarts = starts; clip.captionSource = from; timings++; }
+  clips.push(clip);
+  if (!starts && ffmpeg) {
+    const job = decodeCaptionPcm(ffmpeg, bytes).then(pcm => {
+      const estimate = estimateCaptionStarts(text, pcm);
+      if (validCaptionStarts(text, estimate)) {
+        clip.captionStarts = estimate; clip.captionSource = 'silence'; timings++;
+      }
+    }).catch(() => {}).finally(() => timingJobs.delete(job));
+    timingJobs.add(job);
+    if (timingJobs.size >= 4) await Promise.race(timingJobs);
+  }
+}
+await Promise.all(timingJobs);
+const temp = join(manifest, 'fixed-voice.json.tmp');
+const index = JSON.stringify({ voices, clips }) + '\n';
+await writeFile(temp, index);
+await rename(temp, join(manifest, 'fixed-voice.json'));
+await writeFile(join(stage, 'missing-clips.json'), JSON.stringify(missing) + '\n');
+// deploy-211/npc-voice-release.mjs 的核對清單
+const inventory = JSON.stringify({ audio_files: written.size, caption_lines: clips.length, audio_bytes: [...written.values()].reduce((a, b) => a + b, 0),
+  private_caption_index: { bytes: Buffer.byteLength(index), sha256: createHash('sha256').update(index).digest('hex') },
+  audio_manifest: Object.fromEntries([...written].toSorted().map(([sha256, bytes]) => [`public/ro/audio/npc-fixed/${sha256}.ogg`, { bytes, sha256 }])) }, null, 1) + '\n';
+await writeFile(join(stage, 'inventory.json'), inventory);
+console.log(JSON.stringify({ missing: missing.length, stale, indexed: jobs.length, staged: clips.length, files: written.size, timings, inventory: createHash('sha256').update(inventory).digest('hex') }));
