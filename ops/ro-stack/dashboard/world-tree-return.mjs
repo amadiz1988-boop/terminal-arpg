@@ -61,9 +61,9 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     } catch { return null; }
   }
   // One submission; the response or command push carries the arrival projection.
-  async function settle(charId, requestId, token, preservePendingTeleport, scope) {
+  async function settle(charId, requestId, token, preservePendingTeleport, scope, page) {
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
-    globalThis.roWorldTreeAhead?.(); // G8L-211 R7: the World Tree's NPCs load while the trip runs (app.js)
+    globalThis.roWorldTreeAhead?.(page); // G8L-211 R7: the World Tree's NPCs load while the trip runs (app.js)
     let result;
     try {
       result = await postServiceCommand(request, '/api/world-map-teleport', {method:'POST',
@@ -116,7 +116,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     if (arrived(joined.command, joined.live)) return 'ARRIVED';
     return 'SUPERSEDED';
   }
-  // page: a service page opens on arrival and covers the World Tree, so nothing waits for its 3D scene (it loads on behind; closed before that, the eye shows its own loading screen).
+  // page: its files (a promise): a service page opens on arrival and covers the World Tree, so nothing waits for its 3D scene (it loads on behind; closed before that, the eye shows its own loading screen).
   async function run(charId, {preservePendingTeleport = false, page = false} = {}) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
     // Claimed before the first await: no other World Tree entry can start in between.
@@ -148,7 +148,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       }
       // The teleport animation locks every World Tree entry until the outcome is known (G8L-197 6b).
       show();
-      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope);
+      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope, page);
       if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.(); // G8L-211 R7: the overlay stays while its NPCs are decoded (app.js)
       if (!scope.current()) return {status:'CANCELLED'};
       storage.removeItem(hubReturnPendingKey(charId));

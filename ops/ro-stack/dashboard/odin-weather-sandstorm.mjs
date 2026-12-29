@@ -77,7 +77,7 @@ export function sandJobs({ table: T, event, now, hero, people, shed = [], spark 
 }
 
 // 整場沙塵暴怎麼畫：牆 → 每個人身邊的沙 → 一片一片掃過去的沙幕（暴風雪那套雪幕換成沙色）。o 是舞台每格那一份（鏡頭、光、霧、級數）
-export const VEIL_OF_SAND = Object.freeze({ color: Object.freeze([0.8, 0.62, 0.42]), cover: 0.6, sheets: 2, flakes: 0.4, wide: 0.6, grain: Object.freeze([0.93, 0.76, 0.54]) });
+export const VEIL_OF_SAND = Object.freeze({ color: Object.freeze([0.8, 0.62, 0.42]), cover: 0.45, sheets: 2, flakes: 0.4, wide: 0.6, grain: Object.freeze([0.93, 0.76, 0.54]) });
 export function installSand(kit) {
   const wall = installDustWall(kit), act = installAct(kit), veil = installWhiteout(kit), sparks = createSparks(); let T = null;
   const dim = f => ({ ...VEIL_OF_SAND, color: VEIL_OF_SAND.color.map((c, i) => c * mix(1, [0.7, 0.68, 0.72][i], f)), grain: VEIL_OF_SAND.grain.map(c => c * mix(1, 0.8, f)) }); // 牆剛過的那一陣最暗：地上的沙、飄過去的沙幕一起暗
