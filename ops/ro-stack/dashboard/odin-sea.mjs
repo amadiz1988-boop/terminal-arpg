@@ -64,7 +64,11 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   const where = new WeakMap(), loc = (p, name) => { let m = where.get(p); if (!m) where.set(p, m = {}); return name in m ? m[name] : (m[name] = gl.getUniformLocation(p, name)); };
   // ---- 載入：素材與程式一起要，每格最多傳一張圖、接一支程式（畫面還沒揭露：busy）
   const grab = name => { const astc = takesAstc(gl); const get = e => fetchWater(e, astc, { fetch }); return Promise.all(seaFiles(name).map(get)).catch(error => ({ error })); };
-  const link = ([vs, fs]) => { const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p); return { p, u: null }; };
+  // 同一份原始碼一頁只編一次（同 odin-rbl-effect-free.mjs keepPrograms）：換圖、關掉畫面增強都不刪，河到河、湖到湖接著用，黑幕不必再等它編。222 張河湖池加起來 22 種，不會愈留愈多
+  const kept = new Map(), link = ([vs, fs]) => {
+    const key = `${vs}\n${fs}`; let e = kept.get(key); if (e) return e; const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); }
+    gl.linkProgram(p); kept.set(key, e = { p, u: null, key }); return e;
+  };
   function compile(m, tier) { // 平靜、有浪、有浪又下雨；省電檔另外三支，快要用到才編
     for (const [rain, gale] of [[0, 0], [0, 1], [1, 1]]) if (!m.seas[`${tier}${rain}${gale}`]) m.pending.push(m.seas[`${tier}${rain}${gale}`] = link(seaCode({ tier, surf: m.at.surf, rain, gale })));
   }
@@ -79,8 +83,8 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     });
   }
   function attach(e) { // 編好了：查位置、把貼圖格指好（一次就好）
-    const par = gl.getExtension('KHR_parallel_shader_compile'); if (par && !gl.getProgramParameter(e.p, par.COMPLETION_STATUS_KHR)) return false;
-    if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) throw new Error(`著色器編不過：${gl.getProgramInfoLog(e.p)}`);
+    if (e.u) return true; const par = gl.getExtension('KHR_parallel_shader_compile'); if (par && !gl.getProgramParameter(e.p, par.COMPLETION_STATUS_KHR)) return false;
+    if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) { const why = gl.getProgramInfoLog(e.p); kept.delete(e.key); gl.deleteProgram(e.p); throw new Error(`著色器編不過：${why}`); }
     const u = {}; for (let i = 0, n = gl.getProgramParameter(e.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name } = gl.getActiveUniform(e.p, i); u[name.replace('[0]', '')] = gl.getUniformLocation(e.p, name); }
     const was = glState.program; gl.useProgram(e.p); for (const [name, unit] of Object.entries({ ...UNIT, ...FRESH_UNIT })) if (u[name]) gl.uniform1i(u[name], unit); gl.useProgram(was); e.u = u; return true;
   }
@@ -112,9 +116,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     } catch (error) { fail(m, error); } return false;
   }
   const pump = (from = performance.now()) => { while (M?.asked && !M.failed && more(M) && performance.now() - from < 4); }; // 一格最多佔 4 毫秒
-  function drop(m) { // 離圖、關眼：建過的全部放掉
+  function drop(m) { // 離圖、關眼：建過的全部放掉（編好的程式留著，見 kept）
     pool.free(m);
-    raise(m); for (const t of m.textures) gl.deleteTexture(t); for (const b of m.buffers) gl.deleteBuffer(b); for (const v of m.vaos) gl.deleteVertexArray(v); for (const f of m.fbos) gl.deleteFramebuffer(f); for (const e of [m.mirror, m.deep, m.shore, m.drops, m.slap, m.crash, m.cards, m.flood, m.drips, m.kick, ...Object.values(m.seas)]) if (e) gl.deleteProgram(e.p);
+    raise(m); for (const t of m.textures) gl.deleteTexture(t); for (const b of m.buffers) gl.deleteBuffer(b); for (const v of m.vaos) gl.deleteVertexArray(v); for (const f of m.fbos) gl.deleteFramebuffer(f);
     m.textures = []; m.buffers = []; m.vaos = []; m.fbos = []; m.seas = {}; m.pending = []; m.cold = []; m.queue = m.mirror = m.deep = m.shore = m.drops = m.slap = m.crash = m.cards = m.flood = m.drips = m.kick = m.kicks = m.fury = m.sheet = m.blow = m.sky = m.floor = m.pit = null; m.gale = m.fierce = 0; m.skyAt = -Infinity; m.shot = { x: NaN, z: NaN, t: 0, n: 0 }; m.asked = m.mix = null; m.ready = false; live = seen = due = late = wet = hem = mad = false; sink(m, false);
   }
   const sink = (m, on) => { if (m.sunk !== on) { Ground.g8lMesh?.chunks.dry(on); m.sunk = on; } }; // 海面整片接手：深的海底不照原樣畫
@@ -142,7 +146,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     if (t - m.skyAt < (t < m.mixUntil ? 120 : 1000)) return;
     const was = glState.program; gl.useProgram(m.mirror.p); const indoor = m.at.look?.room, s = indoor ? pool.room(m) : skyMirror(gl, m.mirror.u), look = skyLook(), kind = photoOf(look), row = SUNS[kind], flat = !m.at.look && Boolean(s) && !airOn && s.kind !== kind;
     // 一般俯視不畫天空：照片不會下載，留著的是上次沉浸時的天氣（雨天沉浸完放晴，海還是陰的）→ 光源與天色照「現在該是哪一張」的表（只有海；河湖池照舊）
-    if (flat) { s.kind = kind; s.k = 1; s.off = row ? row[0] - Math.atan2(look.sun[0], look.sun[2]) / TAU : 0; } if (s && !m.at.look) { const c = row ? row[4].map((v, i) => v * (1 + (DIM[i] - 1) * look.night)) : STARS; gl.uniform4f(m.mirror.u.uAmb, c[0], c[1], c[2], flat ? 0.85 : 0); s.flat = flat; } gl.useProgram(was); if (!s) return;
+    if (flat) { s.kind = kind; s.k = 1; s.off = row ? row[0] - Math.atan2(look.sun[0], look.sun[2]) / TAU : 0; } if (s && !m.at.look) { const c = row ? row[4].map((v, i) => v * (1 + (DIM[i] - 1) * look.night)) : STARS; gl.uniform4f(m.mirror.u.uAmb, c[0], c[1], c[2], flat ? 0.85 : 0); s.flat = flat; m.mirror.amb = true; } else if (m.at.look && m.mirror.amb) { gl.uniform4f(m.mirror.u.uAmb, 0, 0, 0, 0); m.mirror.amb = false; } /* 河湖池不用：同一支，上一張圖是海 */ gl.useProgram(was); if (!s) return;
     if (m.sky && (s.kind !== m.sky.kind || s.flat !== m.sky.flat || (s.kind !== null && s.k < 0.999))) m.mixUntil = t + 3000; const soft = m.sky !== null && t - m.skyAt < 5000 && (indoor || t < m.mixUntil) ? 0.35 : 0; m.sky = s; m.skyAt = t; if (s.kind === null) s.k = 1;
     aside(m.fbo, MIRROR, soft, () => { gl.useProgram(m.mirror.p); gl.bindVertexArray(m.face); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + UNIT.uSkyR); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); });
     if (s.kind === m.kind) aim(m);
@@ -310,7 +314,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   return { hook, covers, step, enter,
     deep: (x, z) => (M?.fury ? M.fury.flood.deep(x, z) : 0), fx(kind, e, dir, k) { if (M?.fury && M.drips?.u) M.fury.flood.fx(kind, e, dir, k); }, // 漫上岸的水：那一點現在多深、有人在水裡滑倒時濺起來的水（odin-nature-body.mjs）
     ahead(name) { if (mode() !== 'off' && early?.name !== name && M?.name !== name) early = { name, got: SEAS[name] ? grab(name) : pool.grab(freshAt(name)?.look) }; }, // 目的地剛確定：先抓素材
-    leave() { if (M) drop(M); M = null; }, lost() { early = null; if (M) { const { name, box, still } = M; drop(M); enter(name); M.box = box; M.still = still && pool.keep(M, still.cut, still); } },
+    leave() { if (M) drop(M); M = null; }, lost() { early = null; kept.clear(); if (M) { const { name, box, still } = M; drop(M); enter(name); M.box = box; M.still = still && pool.keep(M, still.cut, still); } },
     shaders(kind, v, f) { if (kind === 'sprite') return waders.shaders(v, f); const x = kind === 'models' && M?.at.boat && !M.failed ? injectBoats(v, M.at.level) : null; return x ? [x, f] : undefined; }, // 只改模型（船）、人物（泡在水裡的那一截）；地面不改
     compiled(p, kind) { if (kind === 'sprite') return waders.compiled(p); const m = M; if (kind !== 'models' || !m?.at.boat || m.failed) return; const was = glState.program; p.g8lBoat = Boolean(loc(p, 'uG211Boat')); if (p.g8lBoat) { gl.useProgram(p); gl.uniform4fv(loc(p, 'uG211Boat'), m.hull); gl.useProgram(was); } },
     busy() { pump(); return Boolean(M?.asked && !M.failed && (!M.ready || M.mix === null || (M.mix > 0 && (M.cold.length || (M.gale === 1 && M.now - M.galeAt < 4000))))) || (typeof M?.spare === 'number' && performance.now() - M.spare < 4000); }, // 備好但還沒決定畫不畫、要畫但還沒暖機、外面已經是大浪而第二批還沒好（最多等 4 秒）、正在等原廠水（最多四秒）：都還在忙

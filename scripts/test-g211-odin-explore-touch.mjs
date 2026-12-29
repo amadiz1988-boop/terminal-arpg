@@ -265,7 +265,7 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore tou
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
-  tapWalksOver: [mutate(EXPLORE, 'if (person(x, y)) return;', 'person(x, y);'), talks],
+  tapWalksOver: [mutate(EXPLORE, 'if (person(x, y)) return true;', 'person(x, y);'), talks],
   slop13: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 13'), tapOrStick],
   slop15: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 15'), tapOrStick],
   tap599: [mutate(EXPLORE, 'TAP_MS = 600', 'TAP_MS = 599'), tapOrStick],
