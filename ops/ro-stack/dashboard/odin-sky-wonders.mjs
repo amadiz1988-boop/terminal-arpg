@@ -70,8 +70,8 @@ export function wonderLight(o) {
       night: 0.8 * smooth(0.55, 1, k), stars: e.total * gate, sunVisible: 1 - gate * smooth(0.5, 1, e.covered) };
   }
   if (o.kind === 'bloodmoon') {
-    const k = bloodState(o.strength, o.leaving).total * wonderGate('bloodmoon', o);
-    return { ...NEUTRAL, sun: mix3(ONE, [0.72, 0.42, 0.34], k), sky: mix3(ONE, [0.86, 0.76, 0.74], k), tint: mix3(ONE, [0.94, 0.82, 0.78], k), sprite: mix3(ONE, [0.98, 0.93, 0.91], k), air: mix3(ONE, [0.86, 0.72, 0.70], k), stars: k };
+    const k = bloodState(o.strength, o.leaving).total * wonderGate('bloodmoon', o); // 地面的紅比原本少三成：實錄是暗、星星多，不是一片紅（g211-weather-evidence/tables/血月.md 第 5 項）
+    return { ...NEUTRAL, sun: mix3(ONE, [0.65, 0.44, 0.38], k), sky: mix3(ONE, [0.84, 0.77, 0.755], k), tint: mix3(ONE, [0.91, 0.83, 0.80], k), sprite: mix3(ONE, [0.98, 0.93, 0.91], k), air: mix3(ONE, [0.86, 0.72, 0.70], k), stars: k };
   }
   if (o.kind === 'aurora') return { ...NEUTRAL, sky: mix3(ONE, [0.96, 1.16, 1.03], s), tint: mix3(ONE, [0.98, 1.05, 1.0], s) };
   return NEUTRAL; // 彩虹、流星不改光
@@ -84,10 +84,10 @@ const rnd = (a, b, c) => { let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 
 export const wrapTime = t => { const x = num(t, 0) % LOOP; return x < 0 ? x + LOOP : x; };
 export const RADIANT = Object.freeze({ turn: 28, elev: 62 }); // 輻射點：比觀賞方位偏右幾度、多高
 // 這一刻天上的流星寫進 out（Float32Array，每顆 12 個數，格式見 METEOR_VS uMeteor），回傳幾顆。az：流星集中在哪個方位左右
-export function activeMeteors(time, strength, az, out) {
+export function activeMeteors(time, strength, az, out, own = false) { // own：火流星別人畫（odin-meteor-touch.mjs），這裡只剩一般的
   const now = wrapTime(time), radiant = skyDirection(RADIANT.elev, az + RADIANT.turn); let n = 0;
   for (let i = 0; i < LANES.length && n < METEOR_MAX; i++) {
-    const lane = LANES[i], at = (now + lane.off) % LOOP, k = Math.floor(at / lane.gap), r = j => rnd(i, k, j);
+    const lane = LANES[i]; if (own && lane.big) continue; const at = (now + lane.off) % LOOP, k = Math.floor(at / lane.gap), r = j => rnd(i, k, j);
     if (r(0) > (lane.big ? 0.25 + 0.75 * strength : strength) || (!lane.big && wrapTime(k * lane.gap - lane.off) % 30 > 10)) continue; // 強度＝出現的顆數；小的成串來：每 30 秒只有 10 秒有（安靜一陣、突然三四顆）
     const life = lane.big ? 1.15 + 0.5 * r(1) : 0.25 + 0.35 * r(1), after = lane.big ? (r(2) > 0.66 ? 3.2 : 0.3) : 0.2, age = at - k * lane.gap - r(3) * (lane.gap - life - after); // 餘跡：火流星和少數亮的才有
     if (age < 0 || age > life + after) continue;
@@ -112,7 +112,8 @@ export function wonderPlan(o, modelView, projection) {
   const from = skyRows(modelView, projection);
   if (from === null) return null;
   const body = o.kind === 'bloodmoon' ? o.moon : o.sun, sun = unitOf(body ?? skyDirection(o.kind === 'rainbow' ? 20 : 40, 180));
-  return { kind: o.kind, strength, gate, from, body: sun, phase: wrapTime(o.time) / LOOP, time: wrapTime(o.time), toward: num(o.toward, 0), air: Math.min(0.9, Math.max(0.02, num(o.airTop, AIR_TOP))), clear: 1 - 0.92 * clamp01(num(o.cover, 0)), night: clamp01(num(o.night, 0)), leaving: o.leaving === true };
+  return { kind: o.kind, strength, gate, from, body: sun, phase: wrapTime(o.time) / LOOP, time: wrapTime(o.time), toward: num(o.toward, 0), air: Math.min(0.9, Math.max(0.02, num(o.airTop, AIR_TOP))), clear: 1 - 0.92 * clamp01(num(o.cover, 0)), night: clamp01(num(o.night, 0)), leaving: o.leaving === true,
+    own: o.own === true, dim: clamp01(num(o.dim, 1)), double: clamp01(num(o.double, 1)), wipe: Math.max(0, num(o.wipe, 0)), side: o.side === -1 ? -1 : 1 }; // own、dim：流星雨互動給的（火流星它畫、暗流星看得到幾成）；double、wipe、side：彩虹的第二道多亮、從哪一端擦掉多少。都沒給＝原來的樣子
 }
 // 一個方向附近（半徑幾度的圓）有沒有進畫面：太陽、月亮不在畫面裡就不畫那一塊
 export function discInView(m, p, d, radius) {
@@ -156,7 +157,7 @@ export function createWonders() {
     rainbow(gl, projection, plan) {
       const at = aim(gl, 'rainbow', projection, plan), anti = plan.body.map(x => -x), k = plan.strength * plan.gate, low = smooth(22, 4, elevationOf(plan.body)); // 太陽越低光越暖：藍紫變弱
       gl.uniformMatrix3fv(at.uFrame, false, frameOf(anti)); gl.uniform3f(at.uAnti, ...anti);
-      gl.uniform4f(at.uBow, 0.52 * k, 0.13 * k, 0.15 * k, 0.075 * k); gl.uniform3f(at.uTint, 1, 0.97 - 0.10 * low, 0.92 - 0.28 * low);
+      gl.uniform4f(at.uBow, 0.52 * k, 0.13 * k * plan.double, 0.15 * k, 0.075 * k); gl.uniform2f(at.uWipe, plan.wipe, plan.side); gl.uniform3f(at.uTint, 1, 0.97 - 0.10 * low, 0.92 - 0.28 * low);
       strip(gl, BOW.sectors * 2 + 2, 1);
     },
     aurora(gl, projection, plan) {
@@ -165,9 +166,9 @@ export function createWonders() {
       strip(gl, CURTAIN.columns * 2 + 2, CURTAIN.layers);
     },
     meteors(gl, projection, plan) {
-      const n = activeMeteors(plan.time, plan.strength, plan.toward, stars);
+      const n = activeMeteors(plan.time, plan.strength, plan.toward, stars, plan.own);
       if (!n) return;
-      for (let i = 0; i < n; i++) for (const j of [7, 9, 10]) stars[i * 12 + j] *= plan.gate;
+      for (let i = 0; i < n; i++) for (const j of [7, 9, 10]) stars[i * 12 + j] *= plan.gate * plan.dim;
       const at = aim(gl, 'meteors', projection, plan);
       gl.uniform4fv(at.uMeteor, stars, 0, n * 12); gl.uniform2f(at.uLens, projection[5] / projection[0], projection[5]);
       strip(gl, 4, n);

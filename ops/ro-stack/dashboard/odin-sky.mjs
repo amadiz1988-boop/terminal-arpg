@@ -304,7 +304,7 @@ export function photoOf(l) {
   if (l?.cave === true && neb) return neb;
   if (cover >= 0.67) return 'overcast';
   if (dusk >= 0.3 && dusk >= night) return 'dusk'; // 日落前後：天邊的紅還比夜深的時候
-  if (night >= 0.5) return neb && cover < 0.33 ? neb : 'night';
+  if (night >= 0.5) return neb && cover < 0.33 ? neb : l?.moonless ? neb ?? 'trifid' : 'night'; // 夜景照片裡有一顆月亮；moonless：這一刻的月亮由血月畫，換成沒有月亮的星空
   return cover >= 0.33 ? 'cloudy' : 'clear';
 }
 // 照片越晚越暗（night 0～1，skyLookOf；夜景照片在夜深＝PHOTO.night，雨夜的陰天照片也是）；星雲隨夜深從 0 亮到自己的 gain（night 0.4→0.9：黃昏→夜→清晨平滑，洞穴 night＝1）
@@ -315,7 +315,7 @@ let band = [], sky = null;
 // 畫面上看得到的太陽在哪裡：照片的太陽高度是拍照那一刻的（SUN_UP，度，量法同 sun），不是遊戲時刻的 → 玻璃的光暈對準它（odin-glass.mjs glassParams seen）。
 // up 高度（沒有照片＝漸層畫的太陽在真的位置：null）、turn 比真的方位多轉幾度（雲飄）、k 換照片時舊的退、新的進（中途 0，光暈不會跳過去）
 const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
-let seenSun = { up: null, turn: 0, k: 1 };
+let seenSun = { up: null, turn: 0, k: 1, moon: 0 }; // moon：夜景照片（裡面有一顆月亮）還看得到幾成
 export const photoSun = () => seenSun;
 const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
 export function skyAir(mv) {
@@ -494,7 +494,7 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
       const parts = weigh(mix), relaying = flies(tick) > 0;
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, tick), gain: gainOf(look, s.kind) }));
       const [first, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
-      seenSun = { up: first[0], turn: first[0] === null ? 0 : -360 * sway(tick), k: first[1] - next[1] };
+      seenSun = { up: first[0], turn: first[0] === null ? 0 : -360 * sway(tick), k: first[1] - next[1], moon: parts.reduce((sum, [s, w]) => sum + (s?.kind === 'night' ? w : 0), 0) };
       const far = fog && look.cave !== true, tones = far && farTones(sky?.rgb ?? skyAir(modelView)), near = far ? { rgb: tones.haze, top: Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower) } : sky, down = far && dives(modelView, projection), thin = parts[1][1] === 0 && !relaying, full = thin ? lean : program, at = down ? lowAt : thin ? leanAt : uniforms, /* thin：沒在接力、沒在換天氣 */ { wet, out } = far ? wade(modelView, projection) : { wet: -1, out: 1 }, top = down ? out : 1;
       gl.depthMask(false); gl.disable(gl.BLEND); gl.bindVertexArray(vao); // FPS-9：每一條輸出的透明度都是 1，不用混
       const view = to => { gl.uniform4f(to.uRay, 1 / projection[0], 1 / projection[5], projection[8] / projection[0], projection[9] / projection[5]); gl.uniformMatrix3fv(to.uToWorld, false, toWorld); };

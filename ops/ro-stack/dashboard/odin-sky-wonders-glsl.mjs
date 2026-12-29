@@ -43,7 +43,7 @@ const RAINBOW_FS = glsl(
   FRAG,
   'in vec3 vDir;',
   'uniform vec3 uAnti; uniform vec4 uBow; // 反太陽點；主虹亮度、副虹亮度、暗帶壓暗幾成、內側亮多少',
-  'uniform vec3 uTint; // 太陽光的顏色（低太陽偏暖，藍紫就弱）',
+  'uniform vec3 uTint; uniform vec2 uWipe; // 太陽光的顏色（低太陽偏暖，藍紫就弱）；從一端擦掉多少、哪一端（同 odin-rainbow-touch.mjs 水窪裡那一段）',
   'vec3 bow(float x) { // x：0＝紅的中心、1＝紫的中心',
   '  vec4 k = vec4(x - 0.10, x - 0.45, x - 0.82, x - 1.06); k = exp(-k * k * vec4(x < 0.10 ? 30.0 : 13.0, 15.0, 20.0, 34.0)); // 紅的外緣最利，往內和綠疊出橙、黃',
   '  return vec3(1.12 * k.x + 0.34 * k.w, 0.80 * k.y + 0.06 * k.x, 0.80 * k.z + 0.40 * k.w);',
@@ -55,7 +55,8 @@ const RAINBOW_FS = glsl(
   '  float inside = (1.0 - smoothstep(40.2, 42.0, a)) * smoothstep(27.0, 39.5, a), dark = smoothstep(42.4, 43.6, a) * (1.0 - smoothstep(48.8, 50.6, a));',
   '  c += vec3(0.90, 0.95, 1.0) * uBow.w * inside * inside;',
   '  vec2 q = d.xz * 3.0; float veil = 0.80 + 0.20 * sin(q.x * 1.7 + 0.6) * sin(q.y * 1.3 + h * 4.0); // 雨幕有厚薄，虹不會整圈一樣亮',
-  '  float k = air(h) * veil; c *= uTint * k * mix(1.4, 0.7, smoothstep(0.05, 0.55, h)); // 兩腳最亮、拱頂最淡（g211-weather-evidence/tables/彩虹.md）',
+  '  float along = dot(normalize(d - uAnti * dot(d, uAnti)), normalize(cross(uAnti, vec3(0.0, -1.0, 0.0)))) * uWipe.y * 0.5 + 0.52; // 0 一端、1 另一端',
+  '  float k = air(h) * veil * smoothstep(uWipe.x - 0.12, uWipe.x + 0.02, along); c *= uTint * k * mix(1.4, 0.7, smoothstep(0.05, 0.55, h)); // 兩腳最亮、拱頂最淡（g211-weather-evidence/tables/彩虹.md）',
   '  color = vec4(max(c + grain(), 0.0), 1.0 - uBow.z * dark * k);',
   '}',
 );
@@ -235,7 +236,7 @@ const MOON_FS = glsl(
 // 每支程式：[頂點, 片段, uniform]
 const COMMON = ['uProj', 'uView', 'uAir'];
 export const WONDER_SHADERS = Object.freeze({
-  rainbow: Object.freeze({ vertex: RAINBOW_VS, fragment: RAINBOW_FS, uniforms: [...COMMON, 'uFrame', 'uAnti', 'uBow', 'uTint'] }),
+  rainbow: Object.freeze({ vertex: RAINBOW_VS, fragment: RAINBOW_FS, uniforms: [...COMMON, 'uFrame', 'uAnti', 'uBow', 'uTint', 'uWipe'] }),
   aurora: Object.freeze({ vertex: AURORA_VS, fragment: AURORA_FS, uniforms: [...COMMON, 'uPhase', 'uToward'] }),
   meteors: Object.freeze({ vertex: METEOR_VS, fragment: METEOR_FS, uniforms: [...COMMON, 'uMeteor', 'uLens'] }),
   dusk: Object.freeze({ vertex: DUSK_VS, fragment: DUSK_FS, uniforms: ['uAir', 'uFrom', 'uRay', 'uToWorld', 'uBody', 'uDusk'] }),

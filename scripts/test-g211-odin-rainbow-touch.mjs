@@ -39,4 +39,4 @@ async function drawn({ shot, errors }) {
   const calm = await shot('踩水窪', { set: { hop: false } }), step = await shot('踩水窪', { set: { hop: true }, run: 3 }); assert.ok(step.out.ripples.length > 0 && calm.out.ripples.length === 0); assert.deepEqual(errors, []);
 }
 test('真瀏覽器：水窪裡有虹，面向太陽就沒有', () => openLab('rainbow', drawn));
-test('改壞會紅：水窪裡沒有畫出虹', () => openLab('rainbow', async k => { await assert.rejects(drawn(k), /水窪裡要有虹/); }, [FILE, '- 0.8 * broken) * 0.40'.replace('- 0.8 * broken)', '- min(1.0, 1.25 * broken))'), '- min(1.0, 1.25 * broken)) * 0.0']));
+test('改壞會紅：水窪裡沒有畫出虹', () => openLab('rainbow', async k => { await assert.rejects(drawn(k), /水窪裡要有虹/); }, [FILE, '- min(1.0, 1.25 * broken)) * 0.22', '- min(1.0, 1.25 * broken)) * 0.0']));

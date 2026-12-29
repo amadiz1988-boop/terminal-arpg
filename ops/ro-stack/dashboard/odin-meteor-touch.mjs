@@ -1,10 +1,10 @@
-// G8L-211 流星雨互動：火流星飛過，整座城被照亮一秒多、所有影子掃過地面；一分半後才聽到遠方一聲悶響。抬頭停 8 秒、離開燈光，暗的星星才浮出來。
+// G8L-211 流星雨互動：火流星飛過，整座城被照亮一秒、人影跟著它轉；抬頭停 8 秒、離開燈光，暗的星星才浮出來。
 // 只有畫面，不推人、不請求、沒有計時器。每一顆的時刻、方位都由事件編號與 phases 算，全服同一顆、同一刻。依據見 docs/g211/sky-interact/meteors.md。
 import { MAX_PEOPLE, clamp01, createEye, createPainter, createStars, createTick, facing, facingUp, mix, reactions, skyDir, smooth, unit, unitOf } from './odin-sky-touch.mjs';
 
 export const FIREBALL = Object.freeze({
   everyMs: 150e3, jitterMs: 50e3, firstMs: 60e3, // 每 150 秒一顆，前後晃 50 秒 → 兩顆至少隔 100 秒
-  lifeMs: 1600, sweep: Object.freeze([120, 150]), low: 26, arch: 16, // 飛多久、橫過幾度、多高、中間再高幾度
+  lifeMs: 1100, sweep: Object.freeze([12, 20]), low: 30, drop: 8, // 飛多久、橫過幾度、最後多高、一路往下掉幾度（實錄雙子座 2022 0:26.7～0:27.7：約 1.0 秒、15～18 度、筆直）
   boomMs: 90e3, trailMs: 12e3, trailIn: 3, // 聲音晚多久、餘跡留多久、幾顆裡留一顆
   light: 0.8, eyeS: 8, up: 0.12, // 照亮地面最多多亮、眼睛適應幾秒、鏡頭朝上到多少才算抬頭（正弦）
 });
@@ -18,7 +18,7 @@ export function fireballs(event) { // 這一場的每一顆：{ id, at, from, sw
   }
   cache.key = key; cache.list = out; return out;
 }
-export const pathAt = (f, u) => skyDir(FIREBALL.low + FIREBALL.arch * Math.sin(Math.PI * clamp01(u)), f.from + f.sweep * u); // u：飛到哪裡 0～1
+export const pathAt = (f, u) => skyDir(FIREBALL.low + FIREBALL.drop * (1 - clamp01(u)), f.from + f.sweep * u); // u：飛到哪裡 0～1
 // 多亮：越飛越亮，八成處爆開一次，然後馬上沒了（一次亮、一次暗，不連閃）
 export const shineAt = u => (u <= 0 || u >= 1 ? 0 : smooth(0, 0.34, u) * (0.5 + 0.5 * smooth(0.45, 0.8, u)) * smooth(1, 0.86, u));
 
@@ -32,7 +32,7 @@ export function createMeteor() {
       const { from: last, dt } = tick.step(ms), all = fireballs(e), now = all.find(f => ms >= f.at && ms < f.at + FIREBALL.lifeMs) ?? null, u = now ? (ms - now.at) / FIREBALL.lifeMs : 0, shine = shineAt(u);
       const old = all.find(f => f.trail && ms >= f.at + FIREBALL.lifeMs * 0.5 && ms < f.at + FIREBALL.trailMs) ?? null, dark = eye.step(dt, -facing(i.view)[1] > FIREBALL.up, i.lamp ?? 0), k = shine * (i.reduced ? 0.5 : 1);
       const reacts = [], people = (i.people ?? []).slice(0, MAX_PEOPLE); for (const f of all) if (ms >= f.at && ms < f.at + 4000) reacts.push(...reactions(people, f.id, f.at + 200, 900, last, ms, 'look'));
-      return { ms, fireball: now, u, shine: i.level < 4 ? shine : 0, eye: i.level < 4 ? dark : 0, dim: 0.4 + 0.6 * dark, // dim：平常那些暗流星看得到幾成
+      return { ms, fireball: now, u, shine: i.level < 4 ? shine : 0, eye: i.level < 4 ? dark : 0, dim: 0.7 + 0.3 * dark, // dim：平常那些暗流星看得到幾成
         light: k > 0 && i.level < 4 ? { dir: pathAt(now, i.reduced ? 0.5 : u), color: [0.82, 1, 0.94], k: k * FIREBALL.light } : null, // 減少動態：影子不掃，亮度一半
         trail: old && i.level < 4 ? { of: old, age: (ms - old.at) / FIREBALL.trailMs } : null,
         booms: all.filter(f => f.at + FIREBALL.boomMs > last && f.at + FIREBALL.boomMs <= ms).map(f => ({ id: f.id, gain: 0.35 + 0.3 * unit(f.id, 'boom') })), reacts, level: i.level };
@@ -54,7 +54,7 @@ export function installMeteor(kit) {
       if (!o || facingUp(view, proj) <= 0) return 0; let n = stars.draw(view, proj, 0.75 * o.eye, 0, o.level > 2 ? 0.5 : 1);
       if (o.trail) { const { of: f, age } = o.trail, k = 0.5 * smooth(0, 0.12, age) * (1 - smooth(0.25, 1, age)); // 餘跡：慢慢被高空的風吹彎、散開
         for (let i = 0; i <= SEG; i++) { const u = i / SEG, d = pathAt(f, 0.3 + 0.55 * u), t = smooth(0, 8, i & 7), w = (mix(unit(f.id, 'wind', i >> 3), unit(f.id, 'wind', (i >> 3) + 1), t) - 0.5) * age * 0.2; path.set(unitOf([d[0], d[1] + w, d[2]]), i * 4); path[i * 4 + 3] = k * Math.sin(Math.PI * u) ** 0.6; } n += line(view, proj, 0.018 + 0.04 * age, [0.5, 0.8, 0.72], 0); }
-      if (o.shine > 0.01) { const f = o.fireball; for (let i = 0; i <= SEG; i++) { const back = 1 - i / SEG; path.set(pathAt(f, Math.max(0, o.u - back * 0.24)), i * 4); path[i * 4 + 3] = o.shine * (1 - back) ** 1.6; }
+      if (o.shine > 0.01) { const f = o.fireball; for (let i = 0; i <= SEG; i++) { const back = 1 - i / SEG; path.set(pathAt(f, Math.max(0, o.u - back * 0.2)), i * 4); path[i * 4 + 3] = o.shine * (1 - back) ** 1.6; }
         n += line(view, proj, 0.022, [0.42, 0.95, 0.72], 0.9); n += head.draw([gl.ONE, gl.ONE], true, loc => { gl.uniformMatrix4fv(loc.uView, false, view); gl.uniformMatrix4fv(loc.uProj, false, proj); gl.uniform4f(loc.uAt, ...pathAt(f, o.u), gl.drawingBufferHeight * (0.05 + 0.12 * o.shine)); gl.uniform3f(loc.uTint, 0.62 * o.shine, 0.95 * o.shine, 0.85 * o.shine); gl.drawArrays(gl.POINTS, 0, 1); }); }
       return n;
     },

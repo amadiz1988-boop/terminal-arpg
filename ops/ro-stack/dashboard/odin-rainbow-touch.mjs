@@ -39,14 +39,14 @@ const POOL_FS = `in vec3 vPos; in vec4 vIn; out vec4 color; uniform vec3 uEye, u
 ${HASH_GLSL}${HUE_GLSL}
 float arc(float a, float lo, float wide, bool flip) { float t = (a - lo) / wide; return flip ? 1.0 - t : t; }
 void main() {
-  float shore = 1.0 - smoothstep(0.72, 1.0, length(vIn.xy) + 0.3 * (noise(vPos.xz * 1.6) - 0.5)); if (shore <= 0.0) discard;
+  float shore = 1.0 - smoothstep(0.72, 1.0, length(vIn.xy) + 0.3 * (noise(vPos.xz * 1.6) - 0.5)); shore *= smoothstep(0.15, 0.6, vIn.w); if (shore <= 0.0) discard; // vIn.w：這一點的水窪多深（遊戲的水窪是雜訊算的，不是圓的）
   vec2 push = (vec2(noise(vPos.xz * 1.3 + uTime.x * 0.25), noise(vPos.zx * 1.3 - uTime.x * 0.22)) - 0.5) * 0.014 * uTime.y; float broken = 0.0, foam = 0.0;
   for (int i = 0; i < ${BOW.ripples}; i++) { if (uRipple[i].z < 0.0) continue; vec2 d = vPos.xz - uRipple[i].xy; float r = length(d), t = uRipple[i].z, near = exp(-r * r * 0.55) * exp(-t * 1.9), ring = sin(r * 11.0 - t * 14.0) * exp(-abs(r - t * 1.1) * 2.4) * exp(-t * 1.5); push += d / max(r, 0.05) * ring * 0.10 * uTime.y; foam += max(0.0, ring); broken = max(broken, near); }
   push += (vec2(noise(vPos.xz * 2.6 + uTime.x * 1.6), noise(vPos.zx * 2.6 - uTime.x * 1.6)) - 0.5) * broken * 0.26 * uTime.y;
   vec3 e = normalize(vPos - uEye), n = normalize(vec3(push.x, -1.0, push.y)), d = reflect(e, n); d = normalize(vec3(d.x, d.y * ${LOW.toFixed(2)}, d.z));
   float a = degrees(acos(clamp(dot(d, uAnti), -1.0, 1.0))), side = dot(normalize(d - uAnti * dot(d, uAnti)), normalize(cross(uAnti, vec3(0, -1, 0)))) * uBow.w * 0.5 + 0.5, on = smoothstep(uBow.z - 0.12, uBow.z + 0.02, side + 0.02);
   float p = arc(a, 38.6, 5.2, false), s = arc(a, 49.5, 6.6, true); vec3 c = hue(p) * smoothstep(0.0, 0.18, p) * (1.0 - smoothstep(0.8, 1.0, p)) * uBow.x + hue(s) * smoothstep(0.0, 0.18, s) * (1.0 - smoothstep(0.8, 1.0, s)) * uBow.y * 0.45;
-  color = vec4((mix(vec3(dot(c, vec3(0.333))), c, 0.62) * on * (1.0 - min(1.0, 1.25 * broken)) * 0.40 + vec3(0.62, 0.70, 0.78) * min(0.35, foam * 0.5) * uTime.y) * shore, 1.0); // 實拍的倒影是淡淡的
+  color = vec4((mix(vec3(dot(c, vec3(0.333))), c, 0.48) * on * (1.0 - min(1.0, 1.25 * broken)) * 0.22 + vec3(0.62, 0.70, 0.78) * min(0.35, foam * 0.5) * uTime.y) * shore, 1.0); // 實拍的倒影是淡淡的
 }`;
 export function installRainbow(kit) {
   const { gl } = kit, logic = createRainbow(), water = createPatches(kit, kit.height, POOL_FS, ['uEye', 'uAnti', 'uBow', 'uRipple', 'uTime']), spots = new Float32Array(BOW.ripples * 3);
@@ -54,7 +54,7 @@ export function installRainbow(kit) {
     ground(o, view, proj) { // 地面（水窪）畫完、人物之前
       if (!o?.pools.length || !(o.strength > 0.01)) return 0; const eye = [0, 1, 2].map(r => -(view[r * 4] * view[12] + view[r * 4 + 1] * view[13] + view[r * 4 + 2] * view[14]));
       spots.fill(-1); o.ripples.forEach((r, i) => spots.set([r.x, r.z, (o.ms - r.at) / 1000], i * 3));
-      return water.draw(o.pools, view, proj, [gl.ONE, gl.ONE], loc => { gl.uniform3f(loc.uEye, ...eye); gl.uniform3f(loc.uAnti, ...o.sun.map(v => -v)); gl.uniform4f(loc.uBow, o.strength, o.strength * o.double, o.wipe, o.side); gl.uniform3fv(loc.uRipple, spots); gl.uniform2f(loc.uTime, o.ms / 1000 % 3600, o.reduced ? 0.5 : 1); });
+      return water.draw(kit.pool ? o.pools.map(p => [p[0], p[1], p[2], kit.pool]) : o.pools.map(p => [p[0], p[1], p[2], 1]), view, proj, [gl.ONE, gl.ONE], loc => { gl.uniform3f(loc.uEye, ...eye); gl.uniform3f(loc.uAnti, ...o.sun.map(v => -v)); gl.uniform4f(loc.uBow, o.strength, o.strength * o.double, o.wipe, o.side); gl.uniform3fv(loc.uRipple, spots); gl.uniform2f(loc.uTime, o.ms / 1000 % 3600, o.reduced ? 0.5 : 1); });
     },
     free() { water.free(); logic.clear(); }, lost: () => water.lost(), diagnostics: () => ({ ready: !water.busy, pools: water.draws }) };
 }

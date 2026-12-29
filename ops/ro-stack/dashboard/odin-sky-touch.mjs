@@ -60,13 +60,13 @@ export function createPainter({ gl, glState, WebGL }, vertex, fragment, uniforms
     free() { if (made?.prog) gl.deleteProgram(made.prog); if (vao) gl.deleteVertexArray(vao); made = vao = loc = null; }, lost() { made = vao = loc = null; },
   };
 }
-// 貼著地面的幾塊圓：list 每塊 [x, z, 半徑, 種類]。高低照 height 取一次，名單沒變就不重算、不重送
+// 貼著地面的幾塊圓：list 每塊 [x, z, 半徑, 種類]；種類也可以是 (x, z) → 數字，每個頂點各問一次。高低照 height 取一次，名單沒變就不重算、不重送
 const SIDE = 8, FLOATS = 7;
 export function patchMesh(list, height, lift = 0.05) {
   const out = new Float32Array(list.length * SIDE * SIDE * 6 * FLOATS); let n = 0;
   for (const [x, z, r, kind = 0] of list) {
     const at = (i, j) => { const u = i / SIDE * 2 - 1, v = j / SIDE * 2 - 1, X = x + u * r, Z = z + v * r; return [X, -(height(X, Z) + lift), Z, u, v, r, kind]; };
-    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { out.set(at(i + a, j + b), n); n += FLOATS; }
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { const v = at(i + a, j + b); if (typeof kind === 'function') v[6] = kind(v[0], v[2]); out.set(v, n); n += FLOATS; }
   }
   return out;
 }

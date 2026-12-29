@@ -1,6 +1,6 @@
 # 彩虹互動
 
-程式 `ops/ro-stack/dashboard/odin-rainbow-touch.mjs`，共用工具 `odin-sky-touch.mjs`。目前沒有任何地方引用，遊戲零變化。
+程式 `ops/ro-stack/dashboard/odin-rainbow-touch.mjs`，共用工具 `odin-sky-touch.mjs`。由 `odin-sky-events.mjs` 接進氣象主幹（`odin-weather-stage.mjs`）；只在這種事件進行中、站在那張圖時才裝，其他時候一個指令都不送。
 
 **玩家能做什麼**：看自己的影子指向哪裡，朝那邊抬頭就找得到。往前追，它跟著退。水窪裡也映著一段，踩下去碎開、起水圈，兩秒左右聚回來。
 

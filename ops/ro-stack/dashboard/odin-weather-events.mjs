@@ -86,15 +86,15 @@ export function phaseAt(event, ms) {
 // 這一刻畫多強（0～1，已乘 strength）：警戒一開始就看得到（高峰前 10 分鐘那則說「出現」時是真的），高峰全滿，減弱期退到 0。颱風預報期先有長浪
 const ease = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 // 日蝕照實錄（g211-weather-evidence/tables/日蝕.md）：全食只有 3 分鐘，最後 45 秒才忽然黑、結束 15 秒就亮回來，其餘時間停在細月牙
-const TOTAL = 3 * MIN, CRESCENT = 0.9;
+const TOTAL = 3 * MIN;
 export const totalUntil = event => Math.min(event.phases.fade, event.phases.peak + TOTAL);
-function eclipsed({ phases: p, ...event }, ms) {
+export const ECLIPSE_IN = 45e3, ECLIPSE_OUT = 15e3, CRESCENT = 0.9; // 從細月牙到全遮、從全遮回細月牙各多久；停在細月牙時遮多少
+export function eclipseAt(p, ms) { // 遮了多少（0～1）：天空、光照、地上的互動（odin-eclipse-touch.mjs）和播報都看這一條
   const end = totalUntil({ phases: p }), at = (a, b, from, to) => from + (to - from) * Math.min(1, Math.max(0, (ms - a) / (b - a)));
-  const v = ms < p.warn || ms >= p.clear ? 0 : ms < p.peak - 45e3 ? at(p.warn, p.peak - 45e3, 0, CRESCENT) : ms < p.peak ? at(p.peak - 45e3, p.peak, CRESCENT, 1) : ms < end ? 1 : ms < end + 15e3 ? at(end, end + 15e3, 1, CRESCENT) : ms < p.fade ? at(end + 15e3, p.fade, CRESCENT, 0.7) : at(p.fade, p.clear, 0.7, 0);
-  return v * event.strength;
+  return ms < p.warn || ms >= p.clear ? 0 : ms < p.peak - ECLIPSE_IN ? at(p.warn, p.peak - ECLIPSE_IN, 0, CRESCENT) : ms < p.peak ? at(p.peak - ECLIPSE_IN, p.peak, CRESCENT, 1) : ms < end ? 1 : ms < end + ECLIPSE_OUT ? at(end, end + ECLIPSE_OUT, 1, CRESCENT) : ms < p.fade ? at(end + ECLIPSE_OUT, p.fade, CRESCENT, 0.7) : at(p.fade, p.clear, 0.7, 0);
 }
 export function intensityAt(event, ms) {
-  if (event.kind === 'eclipse') return eclipsed(event, ms);
+  if (event.kind === 'eclipse') return eclipseAt(event.phases, ms) * event.strength;
   const p = event.phases, phase = phaseAt(event, ms), swell = event.kind === 'typhoon' ? 0.15 : 0; let v = 0;
   if (phase === 'forecast') v = swell * ease((ms - p.announce) / (5 * MIN));
   else if (phase === 'warn') v = swell + (1 - swell) * (0.4 * ease((ms - p.warn) / (4 * MIN)) + 0.6 * ease((ms - p.warn) / (p.peak - p.warn)));
