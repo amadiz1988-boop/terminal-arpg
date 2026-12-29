@@ -62,5 +62,5 @@
   document.addEventListener('visibilitychange', wake);
   for (const type of ['touchend', 'click']) document.addEventListener(type, wake, { capture: true, passive: true }); // iOS 要真的手勢才肯叫醒；pointerdown 不一定算
   // voice(+1／-1)：NPC 語音直接解碼播放（npc-voice-player.mjs），沒有元素在響也要當「播放」。record：錄影前先接好（app.js pageAudioCopy）
-  window.roMediaVolume = { record(element) { always.add(element); listen(element); playing.add(element); route(element); }, voice(change) { voices = Math.max(0, voices + change); session(); } };
+  window.roMediaVolume = { record(element) { if (!element || element.paused) return; always.add(element); listen(element); playing.add(element); route(element); }, voice(change) { voices = Math.max(0, voices + change); session(); } };
 })();

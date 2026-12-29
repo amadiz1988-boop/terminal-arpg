@@ -1034,7 +1034,7 @@ function pageAudioCopy() {
   if (!context?.createMediaStreamDestination) return null;
   if (context.state !== 'running') void context.resume().catch(() => {});
   for (const element of [odinMusicAudio, $('#bgm')]) {
-    if (window.roMediaVolume) { if (element && !element.paused) window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
+    if (window.roMediaVolume) { window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
     try { if (element && !element.paused) context.createMediaElementSource(element).connect(context.destination); } catch {}
   }
   const copy = context.createMediaStreamDestination();
