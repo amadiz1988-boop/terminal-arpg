@@ -5,7 +5,7 @@ const site = await serve(), browser = await chromium.launch(BROWSER), page = awa
 await page.goto(`${site.url}?still=1&dpr=1`); await page.waitForFunction('window.lab?.ready', null, { timeout: 8000 });
 console.log('| 種類・視角 | 級 | 遠 | 中 | 近 |\n|---|---|---|---|---|');
 for (const kind of ['tornado', 'spout', 'devil', 'wall']) for (const cam of ['level', 'top']) for (const level of [1, 2, 3, 4]) {
-  const row = []; for (const dist of ['far', 'mid', 'near']) row.push((await page.evaluate(o => window.lab.probe(o), { kind, cam, dist, level, u: 0.45, count: 1 })).overdraw.toFixed(2));
+  const row = []; for (const dist of ['far', 'mid', 'near']) row.push((await page.evaluate(o => window.lab.probe(o), { kind, cam, dist, level, u: 0.45, debris: true, count: 1 })).overdraw.toFixed(2));
   console.log(`| ${{ tornado: '龍捲風', spout: '水龍捲', devil: '塵捲風', wall: '沙塵暴牆' }[kind]}・${cam === 'top' ? '俯視' : '平視'} | ${level} | ${row.join(' | ')} |`);
 }
 await browser.close(); await site.close();
