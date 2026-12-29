@@ -68,15 +68,16 @@ test('表：排到的每一件伺服器都收、每次算都一樣、沙牆高�
   const [e] = list.values(); FORCES.probe = () => [{ act: 'carry', r: 3 }]; const probe = natureOf({ ...e, kind: 'probe' }); delete FORCES.probe; accepted(probe); assert.deepEqual({ ...probe.to, text: CARRY_TO.text }, CARRY_TO, '落點只有一個地方寫');
   assert.deepEqual([dirOf(0, 5), dirOf(-3, 3), dirOf(9, 1), dirOf(-1, -9), dirOf(4, -3), dirOf(0, 0)], [0, 1, 6, 4, 5, -1]);
 });
-test('水龍捲：先關著不送；打開後只有慢慢走過去、沒有捲走，中心一直在海上、最近時離碼頭 3～6 格', () => {
-  const S = FROM, sea = (id, at, view, pier) => ({ pier, id, kind: 'waterspout', map: 'alberta', x: at[0], y: at[1], view: { x: view[0], y: view[1] }, phases: { warn: S - 5 * MIN, peak: S, fade: S + 10 * MIN, clear: S + 15 * MIN } });
+test('水龍捲：先關著不送；打開後只有慢慢走過去、沒有捲走，中心一直在海上、最近時離碼頭 5～7 格、水霧離停著的船至少 3 格', () => {
+  const S = FROM, sea = (id, { at, view, pier, lane }) => ({ pier, lane, id, kind: 'waterspout', map: 'alberta', x: at[0], y: at[1], view: { x: view[0], y: view[1] }, phases: { warn: S - 5 * MIN, peak: S, fade: S + 10 * MIN, clear: S + 15 * MIN } });
   const p = readPack(new Uint8Array(readFileSync(new URL('../public/ro/data/odin-map-cells/alberta.bin', import.meta.url)))), dry = [];
   for (let by = 0; by < p.blocksY; by++) for (let bx = 0; bx < p.blocksX; bx++) { const b = readBlock(p, bx, by); b.types.forEach((t, i) => { if (t & 2) dry.push([bx * 64 + i % b.width, by * 64 + Math.floor(i / b.width)]); }); }
-  assert.ok(OFF.has('waterspout')); assert.equal(natureOf(sea('w0', [213, 196], [204, 196])), null); OFF.delete('waterspout');
+  const SHIPS = [[166, 153, 224, 182], [224, 167, 252, 171], [166, 207, 224, 232], [224, 217, 252, 221], [247, 30, 274, 114]]; // 停著的三艘帆船水面以上佔哪些格（船身、前兩艘的船頭斜桅）：由 alberta.rsw 的模型三角形投到地面量的；水霧半徑 4.7 格
+  assert.ok(OFF.has('waterspout')); assert.equal(natureOf(sea('w0', PLACES.艾爾貝塔[0])), null); OFF.delete('waterspout');
   try {
-    for (const s of PLACES.艾爾貝塔) for (let i = 0; i < 20; i++) {
-      const n = natureOf(sea(`w${i}`, s.at, s.view, s.pier)); accepted(n); assert.ok(n.force.every(f => f.act === 'pull')); assert.equal(n.to, undefined);
-      for (const f of n.force) { const live = f.path.filter(q => q[3] > 0), gap = q => Math.min(...dry.map(c => Math.hypot(c[0] - q[1], c[1] - q[2]))), d = Math.min(...live.map(gap)); assert.ok(d > 3 && d < 6, `離碼頭 ${d}`); }
+    for (const s of PLACES.艾爾貝塔.filter(s => !s.not?.includes('waterspout'))) for (let i = 0; i < 20; i++) {
+      const n = natureOf(sea(`w${i}`, s)); accepted(n); assert.ok(n.force.every(f => f.act === 'pull')); assert.equal(n.to, undefined);
+      for (const f of n.force) { const live = f.path.filter(q => q[3] > 0), gap = q => Math.min(...dry.map(c => Math.hypot(c[0] - q[1], c[1] - q[2]))), d = Math.min(...live.map(gap)); assert.ok(d > 5 && d < 8, `離碼頭 ${d}`); assert.ok(live.every(q => q[1] < 268), '離地圖邊至少 12 格'); for (const q of live) for (const [x0, y0, x1, y1] of SHIPS) { const far = Math.hypot(Math.max(x0 - q[1], 0, q[1] - x1), Math.max(y0 - q[2], 0, q[2] - y1)); assert.ok(far > 4.7 + 3, `離船 ${far}`); } }
     }
   } finally { OFF.add('waterspout'); }
 });

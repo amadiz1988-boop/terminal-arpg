@@ -39,7 +39,7 @@ const CHECKS = {
   places({ E, S }) { // 停用、待補的不會排到；發生地一定有一句台詞念這個地名
     for (const from of STARTS) for (const e of month(E, from)) {
       assert.ok(S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`);
-      const at = S.PLACES[e.place].find(s => s.map === e.map && s.at[0] === e.x && s.at[1] === e.y); assert.ok(at && !at.todo, `${e.id} ${e.map}`);
+      const at = S.PLACES[e.place].find(s => s.map === e.map && s.at[0] === e.x && s.at[1] === e.y); assert.ok(at && !at.todo && !at.not?.includes(e.kind), `${e.id} ${e.map}`);
     }
   },
   words({ E, S }) { // 念的每一句：沒停用、地名對、念的時候是真的
@@ -164,8 +164,8 @@ const MUTANTS = [
   ['schedule', EV, 'others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || ', '', '同一個地方同時兩件事'],
   ['variety', EV, '&& !KINDS[k].unseen)', "&& !KINDS[k].unseen && k !== 'thunder')", '漏排一種'],
   ['variety', EV, ' && !KINDS[k].unseen', '', '沒有畫面的也排'],
-  ['places', SP, ".filter(p => PLACES[p]?.some(s => !s.todo))", '', '待補座標被排到'],
-  ['places', EV, '.filter(s => !s.todo)', '', '待補座標被挑到'],
+  ['places', SP, ".filter(p => PLACES[p]?.some(s => !s.todo && !s.not?.includes(kind)))", '', '待補座標被排到'],
+  ['places', EV, '!s.todo && ', '', '待補座標被挑到'], ['places', EV, ' && !s.not?.includes(kind)', '', '水龍捲排到大船正前方'],
   ['words', EV, 'if (line.off || ', 'if (', '停用的台詞被念'],
   ['words', EV, "if (line.when === 'eight')", 'if (false)', '不是八點也說八點'],
   ['words', EV, "return evening(ms) === evening(peak) && inHours(peak, KINDS.noctiluca.hours);", 'return true;', '不同晚也說今晚'],

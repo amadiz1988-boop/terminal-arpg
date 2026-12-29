@@ -33,6 +33,8 @@ export function groundLook(ev, now, theme, groundOf, plain) {
   const s = dry ? soil.map(v => v / dry) : own.soil, grass = smooth(-0.08, 0, s[1] - s[0]); // 捲起來的是草底下的土，不是綠煙：越綠越往土色靠，亮度不變
   return { look, sea, soil: [s[0], mix(s[1], s[0] * 0.84, grass), mix(s[2], s[0] * 0.62, grass)] };
 }
+// 同一趟、同四分之一秒只算一次（24 點各隔 0.25 秒，所以過渡的階數不變）
+export function landKeep() { let key = null, kept = null; return (ev, now, theme, groundOf, plain) => { const tick = Math.floor(now / 250), k = `${ev.id}|${tick}|${theme}|${ev.soil}|${plain}`; if (k !== key || ev.id === undefined) { kept = groundLook(ev, tick * 250, theme, groundOf, plain); key = k; } return kept; }; }
 // 三級降級＋第 4 級（粒子 0，只剩最粗的網格）。seg 一圈幾格、rows 漏斗上下幾格、part 粒子比例、fine 是否讀第二層雜訊、cover 塵團最多疊滿畫面幾次（puffBudget）。
 export const FUNNEL_TIERS = Object.freeze([
   Object.freeze({ seg: 48, rows: 44, part: 1, fine: 1, cover: 0.5 }), Object.freeze({ seg: 44, rows: 34, part: 0.6, fine: 1, cover: 0.4 }),
@@ -200,7 +202,9 @@ export const FUNNEL_VS = [
   '  else if (q < skirtA) { q -= deck; part = 1; rows = 4; k = q / 4; row = q % 4; }',
   '  else if (q < tube) { q -= skirtA; part = 2; rows = R; k = q / R; row = q % R; if (n > 0) { S /= n; g = k / S; k %= S; if (g >= n) { hide(); return; } } }',
   '  else { q -= tube; part = 3; rows = 4; k = q / 4 + S / 2; row = q % 4; }',
+  '  if (uLow >= 1.0 && uMat > 0.5 && ((part == 1 && row > 1) || (part == 3 && row > 2))) { hide(); return; } // 土地的薄塵只在下半截，上面那幾圈本來就是全透明',
   '  vec2 o = corner(c) * 0.5 + 0.5; float h = (float(row) + o.y) / float(rows);',
+  '  if (part == 2 && n == 0 && uMat > 0.5) { float hc = (float(row) + 0.5) / float(rows), d = 0.5 / float(rows), x = (float(k / 2) + 0.5) * 6.2831853 / float(S), L = length(uE.xz - axis(hc)), r = radius(hc) * 1.2, up = uE.y - uO.z - hc * uO.w, s = (radius(hc + d) - radius(hc - d)) / (2.0 * d * uO.w); if (-L * cos(x) - r - up * s < -0.6 * sqrt((L * L + r * r + 2.0 * L * r * cos(x) + up * up) * (1.0 + s * s))) { hide(); return; } } // 柱身背對鏡頭的整塊：片段那邊本來就會逐點丟掉，這裡先不送',
   '  vec2 mid = axis(part == 2 ? h : part == 4 ? 1.0 : 0.0); if (part == 2 && n > 0) { float o = float(g) * 6.2831853 / float(n) - uF.y * 9.0 - h * 2.5; mid += vec2(cos(o), sin(o)) * uY.x * (1.0 - smoothstep(0.35, 1.0, h)); } else if (part == 1 || part == 3) mid -= uV * h; // 分成幾根時互相繞；塵裙往走過來的方向拖',
   '  float back = atan(uE.z - mid.y, uE.x - mid.x) + 3.14159265, side = k % 2 == 0 ? 1.0 : -1.0, a = back + side * (float(k / 2) + o.x) * 6.2831853 / float(S); // 從背對鏡頭那一側往兩邊排到正面',
   '  vec2 e = vec2(cos(a), sin(a)); float r, y, slope, twist = 0.0;',
@@ -210,18 +214,20 @@ export const FUNNEL_VS = [
   '  else { float b = 1.0 - (1.0 - h) * (1.0 - h), low = uMat * uLow, g = pow(max(h, 0.02), 0.4), wide = uK.y * 1.25, neck = uK.x * 0.85; r = mix(mix(uK.x, uK.y, b), mix(wide, neck, g), low); y = h * uK.z; slope = mix((uK.y - uK.x) * 2.0 * (1.0 - h), (neck - wide) * 0.4 * g / max(h, 0.02), low) / uK.z; } // uLow：土地上貼地往外掃、往上收成絲；沙漠與海面是往外張的碗',
   '  vec3 w = vec3(mid.x + e.x * r, uO.z + y, mid.y + e.y * r); vB = part == 4 ? 0.0 : wave(w.xz) * (part == 2 ? exp(-h * 9.0) : 1.0); w.y += vB; // 水龍捲：底部跟著浪起伏',
   '  vN = part == 0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(e.x + e.y * twist, -slope, e.y - e.x * twist)); vW = w; vS = vec2(a, h); vP = part;',
+  '  if (part == 1 && uMat > 0.5) { vec2 d = w.xz - uE.xz; float L = max(length(d), 0.01), t = clamp(dot(uO.xy - uE.xz, d) / (L * L), 0.0, 1.0), hh = clamp((mix(uE.y, w.y, t) - uO.z) / uO.w, 0.0, 1.0); vF = dot(axis(hh) - uE.xz, vec2(-d.y, d.x) / L) / reach(hh, back + 3.14159265, 1.0) + 9.0 * (1.0 - smoothstep(0.08, 0.12, (mix(uE.y, w.y, max(t - uR.x * 1.8 / L, 0.0)) - uO.z) / uO.w)); } // 這一點的視線離柱子軸心幾成：0 正中、1 邊緣；柱腳那一小段是化開的，不算擋住',
   '  vec4 v = eyeSpace(w); vD = -v.z;',
   '  gl_Position = uP * v; if (part == 0) { v.z = min(v.z + mix(0.35, min(1.6, uB.w * 0.12), uHalf), -1.01); vec4 near = uP * v; gl_Position.z = near.z / near.w * gl_Position.w; } // 暗影貼地：深度往鏡頭讓一點，地面微微起伏也不會破',
   '}',
 ].join(NL);
 export const FUNNEL_FS = [
   HEAD, FS_COMMON,
-  'in vec3 vW; in vec3 vN; in vec2 vS; in float vD; in float vB; in float vF; flat in int vP; out vec4 o; uniform float uTear; uniform float uLow; uniform vec4 uG; uniform float uMat; uniform vec2 uEye2; uniform vec3 uX2; // uTear 龍捲風 1（邊緣撕成碎絲、沙色慢慢過渡），水龍捲、塵捲風和第 4 級 0；uX2 (下段多透, 電弧多亮, 0)',
+  'in vec3 vW; in vec3 vN; in vec2 vS; in float vD; in float vB; in float vF; flat in int vP; out vec4 o; uniform float uSolid; uniform float uTear; uniform float uLow; uniform vec4 uG; uniform float uMat; uniform vec2 uEye2; uniform vec3 uX2; // uTear 龍捲風 1（邊緣撕成碎絲、沙色慢慢過渡），水龍捲、塵捲風和第 4 級 0；uX2 (下段多透, 電弧多亮, 0)',
   'uniform vec3 uE; uniform vec3 uL; uniform vec4 uS; uniform vec4 uA; uniform vec4 uC; uniform vec3 uCol; uniform vec3 uDust; uniform vec3 uShade;',
   '// uS 捲動 (粗層轉, 細層轉, 粗層升, 細層升)；uA (整體, 塵土, 雲底, 壁厚)；uC (往下長到哪, 往上長到哪, 散掉多少, 水 0/1)',
   'uniform vec4 uO; uniform float uFine; uniform float uTile; uniform float uUnder;',
   'void main() {',
-  '  vec3 V = uE - vW; float far = length(V); V /= far; float up = vW.y - vB - uO.z, turn = vS.x * 0.15915494, h = vS.y;',
+  '  vec3 V = uE - vW; float far = length(V); if (uMat > 0.5 && (vP == 2 ? far < 3.5 : (vP == 1 || vP == 3) && (far < 5.0 || (vP == 1 && uSolid > 0.5 && abs(vF) < 0.4)))) discard; // 已經全淡掉的、被不透明柱身擋住的塵裙：讀貼圖以前就丟，畫面不變',
+  '  V /= far; float up = vW.y - vB - uO.z, turn = vS.x * 0.15915494, h = vS.y;',
   '  float f = dot(vN, V), af = abs(f), thick = af / max(fwidth(af), 1e-4) * far * 0.0008, a, lit; vec3 N = f < 0.0 ? -vN : vN, c; // thick：離輪廓大約幾格',
   '  if (vP == 5) { float m = texture(uN, vec2(vS.x * 0.11, vS.y * 0.22 + 0.3)).r, k = texture(uN, vec2(vS.x * 0.37, vS.y * 0.6)).a, body = 1.0 - smoothstep(0.25, 1.0, abs(vS.y) + (m - 0.5) * 0.9); a = vF * uA.x * body * smoothstep(0.25, 0.7, 0.55 * k + 0.5 * m + 0.35 * vF); if (a < 0.004) discard; o = vec4(air(uDust * (uSky + uSun * 0.5), vD) * a, a); return; } // 水龍捲拖在後面的白沫',
   '  if (vP == 0) { // 地面：被塵土遮暗、被風刮出旋紋；水面是暗斑＋亮螺旋',
@@ -246,7 +252,7 @@ export const FUNNEL_FS = [
   '    vec4 O = texture(uN, vec2(t1 * 3.0 + tw + uS.x, h * 1.2 - uS.z)), I = texture(uN, vec2(t1 * 7.0 + tw * 1.6 + uS.x * 2.0, h * 5.0 - uS.z * 3.0)); float n = 0.6 * O.a + 0.4 * O.r, k = 0.65 * I.r + 0.35 * I.a; // n 陡陡的長紋、k 小團：輪廓的凹凸與碎邊',
   '    vec3 S = vec3(w.x * m - w.y * s, 0.0, w.y * m + w.x * s); float l = 0.5 + 0.5 * dot(S, normalize(vec3(uL.x, 0.0, uL.z) + 0.001)), veil = uG.x * uA.y * (1.0 - smoothstep(uG.y * 0.3, uG.y * 1.3, h + (n - 0.5) * 0.2 + (k - 0.5) * 0.1));',
   '    float rim = 1.0 - q + ((k - 0.5) * mix(0.3, 0.46, veil) + (n - 0.5) * 0.16) * (1.0 - 0.75 * smoothstep(0.55, 0.8, h) * uUnder), a = 0.985 * smoothstep(0.04, 0.22, rim) * (1.0 - smoothstep(0.95, 1.0, q)), wall = 0.0; if (uG.z > 0.0) { float E = 0.72 + (k - 0.5) * 0.3 + (n - 0.5) * 0.3, body = 1.0 - smoothstep(E - 0.09, E + 0.07, q), mist = 0.42 * (1.0 - smoothstep(E - 0.1, 0.99, q)) * smoothstep(0.3, 0.62, 0.5 * k + 0.5 * n); wall = max(body * mix(0.74, 0.97, max(smoothstep(0.25, 0.85, q / E), smoothstep(0.4, 0.75, h) * uUnder)) * (0.9 + 0.2 * n), mist); } a = mix(a, wall, uG.z); // 水龍捲：管壁（中間較透）＋外圈一層水霧；接近雲底就整根實掉',
-  '    vec3 dark = uCol * dot(uSky, vec3(0.34)) * vec3(0.7, 0.71, 0.72) * (1.0 + 0.22 * smoothstep(0.4, 0.95, q)) * (1.0 + 0.24 * (n - 0.5) + 0.12 * (k - 0.5)), wet = vec3(0.72, 0.755, 0.77) * (uSky * 1.02 + uSun * (0.3 + 0.6 * l)) * (0.94 + 0.12 * smoothstep(0.3, 0.7, q)) * (1.0 + 0.6 * (n - 0.5) + 0.34 * (k - 0.5)), sand = uDust * (uSky * 0.95 + uSun * (0.12 + 0.75 * l)) * (0.84 + 0.32 * k) * mix(1.0, 0.82, smoothstep(0.12, 0.0, h));',
+  '    vec3 dark = uCol * dot(uSky, vec3(0.34)) * vec3(0.7, 0.71, 0.72) * (1.0 + 0.22 * smoothstep(0.4, 0.95, q)) * (1.0 + 0.24 * (n - 0.5) + 0.12 * (k - 0.5)), wet = vec3(0.72, 0.755, 0.77) * (uSky * 1.02 + uSun * (0.3 + 0.6 * l)) * (0.94 + 0.12 * smoothstep(0.3, 0.7, q)) * (1.0 + 0.6 * (n - 0.5) + 0.34 * (k - 0.5)), sand = uDust * (uSky * 0.95 + uSun * (0.12 + 0.75 * l)) * (0.84 + 0.32 * k) * mix(0.82, 1.0, smoothstep(0.0, 0.12, h));',
   '    vec3 c = mix(mix(dark, wet, uG.w), sand, veil); c = mix(c, mix(uCol, vec3(0.5, 0.5, 0.49), uG.z) * 0.72 * (uSky * 1.05 + uSun * 0.28), smoothstep(mix(0.62, 0.5, uG.z), 0.92, h) * uUnder); // 越往上越像雲底，看不出接縫',
   '    a *= smoothstep(0.0, 0.12, h - 1.0 + uC.x + (n - 0.5) * 0.14 + (uC.x >= 1.0 ? 0.2 : 0.0)); a *= 1.0 - smoothstep(mix(uC.y - 0.45, 0.8, uUnder), mix(uC.y, 1.0, uUnder), h + (n - 0.5) * mix(0.25, 0.12, uUnder)); a *= mix(1.0, mix(0.35, 1.0, smoothstep(0.32, 0.52, h + (n - 0.5) * 0.12)), uX2.x); if (uC.z > 0.0) a *= smoothstep(uC.z * 1.4 - 0.55, uC.z * 1.4, n + 0.12 * sin(h * 17.0));',
   '    c += vec3(0.3, 0.95, 1.0) * uX2.y * exp(-max(up, 0.0) * 0.16) * (0.35 + 0.9 * n); a *= uA.x * smoothstep(3.5, 9.0, far) * smoothstep(-0.4, 0.05 * uO.w, up + (n - 0.5) * 0.05 * uO.w) * clamp(room(vD) / 1.6, 0.0, 1.0); if (a < 0.004) discard; o = vec4(air(c, vD) * a, a); return;',
@@ -399,7 +405,7 @@ export function depthCopy(gl, scale = 4) {
 
 // gl 必填；glState（trackGlState）、WebGL（Legacy Utils/WebGL.js）有就用。裝好時不碰 gl；第一次真的要畫（或 prepare()）才編著色器、建雜訊表。
 export function installFunnel({ gl, glState = null, WebGL = null }) {
-  const K = kit(gl, glState, WebGL); let made = null, broken = null, last = { particles: 0, vertices: 0, draws: 0 };
+  const K = kit(gl, glState, WebGL), landOf = landKeep(); let made = null, broken = null, last = { particles: 0, vertices: 0, draws: 0 };
   function prepare() {
     if (made || broken) return Boolean(made);
     const s = K.save();
@@ -418,7 +424,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
       const tier = funnelLevel(o?.level, o?.performanceMode), T = FUNNEL_TIERS[tier], ev = o?.event, G = T ? funnelShape(ev, o.now) : null;
       if (!G || !o.view || !o.proj || !prepare()) return 0;
       const { F, at, look, size, H, base, top, ground } = G, now = o.now, water = F.puff[4];
-      const devil = ev.kind === 'devil', land = groundLook(ev, now, o.theme, o.groundOf, water ? FUNNELS.tornado.dust : F.dust), low = devil ? 0 : (1 - land.sea) * (1 - clamp((land.look[0] - 0.6) / 0.4)), dust = land.soil.map((v, i) => mix(v, FUNNELS.spout.dust[i], land.sea)), drag = at.move.map(v => v * 2.6), c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now, light: o.light, fog: o.fog, depth: o.depth }, under = F.deck ? smooth(0.85, 0.45, (c.eye[1] - ground) / H) : 0, U = n => K.at(p, n);
+      const devil = ev.kind === 'devil', land = landOf(ev, now, o.theme, o.groundOf, water ? FUNNELS.tornado.dust : F.dust), low = devil ? 0 : (1 - land.sea) * (1 - clamp((land.look[0] - 0.6) / 0.4)), dust = land.soil.map((v, i) => mix(v, FUNNELS.spout.dust[i], land.sea)), drag = at.move.map(v => v * 2.6), c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now, light: o.light, fog: o.fog, depth: o.depth }, under = F.deck ? smooth(0.85, 0.45, (c.eye[1] - ground) / H) : 0, U = n => K.at(p, n);
       const s = K.save(); let p = made.mesh;
       K.begin(made.vao, made.noise, o.depth); K.common(p, c); const sea = water ? wavePlane(at.pos, ground, o.groundAt) : [0, 0, 0]; gl.uniform3f(U('uW'), ...sea);
       gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform4f(U('uR'), base, top, G.flare, under * look.deck > 0.004 ? F.deck * size : 0); gl.uniform1f(U('uUnder'), under); // 塵裙半徑不跟著漏斗變細：風場比看得到的漏斗大
@@ -426,7 +432,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
       // 分成幾根時每一根也要夠圓：圈數加倍
       const wrap = 1 + 0.35 * (land.look[0] > 0.6 ? (land.look[0] - 0.6) / 0.4 : 0); gl.uniform3f(U('uK'), G.wind * F.skirt[0], G.wind * F.skirt[1] * wrap, F.skirt[2] * size * wrap); const seg = T.seg * (G.split[3] ? 2 : 1); gl.uniform2i(U('uM'), seg, T.rows); gl.uniform1f(U('uHalf'), o.depth?.tex ? 1 : 0);
       gl.uniform4f(U('uS'), turns(now, F.spin * 2), turns(now, F.spin * 6.5), turns(now, F.rise), turns(now, 0.03)); gl.uniform4f(U('uA'), look.alpha, look.dust, look.deck * under, F.dense * mix(1, 0.75, look.gone));
-      gl.uniform4f(U('uC'), look.down, look.grow, look.gone, water); gl.uniform1f(U('uFine'), T.fine); gl.uniform1f(U('uTile'), 1 / (G.B.top * size * 2.1)); gl.uniform1f(U('uTear'), F.dark === 1 && T.part ? 1 : 0); gl.uniform1f(U('uMat'), devil ? 0 : 1); gl.uniform1f(U('uLow'), low); gl.uniform4f(U('uG'), ...land.look); gl.uniform2f(U('uEye2'), Math.atan2(c.eye[2] - at.pos[1], c.eye[0] - at.pos[0]), 0);
+      gl.uniform4f(U('uC'), look.down, look.grow, look.gone, water); gl.uniform1f(U('uFine'), T.fine); gl.uniform1f(U('uTile'), 1 / (G.B.top * size * 2.1)); gl.uniform1f(U('uTear'), F.dark === 1 && T.part ? 1 : 0); gl.uniform1f(U('uMat'), devil ? 0 : 1); gl.uniform1f(U('uLow'), low); gl.uniform1f(U('uSolid'), !water && !o.depth?.tex && !G.split[3] && look.down >= 1 && look.gone <= 0 && look.alpha > 0.99 && Math.hypot(c.eye[0] - at.pos[0], c.eye[2] - at.pos[1]) > 9 + base * 2 ? 1 : 0); gl.uniform4f(U('uG'), ...land.look); gl.uniform2f(U('uEye2'), Math.atan2(c.eye[2] - at.pos[1], c.eye[0] - at.pos[0]), 0);
       gl.uniform3f(U('uCol'), ...F.colour); gl.uniform3f(U('uDust'), ...dust); gl.uniform3f(U('uShade'), ...F.shade);
       gl.uniform3f(U('uX2'), look.thin, o.spark > 0 ? Math.min(1, o.spark) : 0, 0); const tail = water && ev.dots ? foamTail(ev, now, look.dust, sea[0] + ground, o.groundAt) : null; if (tail) gl.uniform4fv(U('uTail[0]'), tail);
       const vertices = 6 * (seg * (10 + T.rows) + (tail ? 20 : 0));

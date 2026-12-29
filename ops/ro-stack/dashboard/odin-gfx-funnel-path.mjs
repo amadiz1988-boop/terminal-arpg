@@ -6,7 +6,7 @@ export const PATH_MAX = 120; // 伺服器一條路線最多幾點（g211-nature-
 // secs 一趟走多久、gap 下一趟隔多久、most 一場最多幾趟、speed 每秒幾格、near 離觀賞點最近幾格、loop 擺線半徑、turn 消散前往左轉幾度、pull 吸人的半徑
 export const WALKS = Object.freeze({
   tornado: Object.freeze({ secs: 170, gap: 60, most: 3, speed: Object.freeze([1, 1.4]), near: Object.freeze([6.5, 9.5]), loop: 1.5, turn: 75, pull: 9 }),
-  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([3, 4]), loop: 0.7, turn: 30, pull: 9, shore: 1.5 }), // near 從碼頭最後一格算起（event.pier＝觀賞點離那一格幾格）：中心永遠在海上，最近的時候離碼頭 3～5 格；岸邊的人在吸力範圍裡，站在觀賞點的不在
+  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([5.5, 6.5]), loop: 0.7, turn: 30, pull: 9, shore: 1.5 }), // near 從碼頭最後一格算起（event.pier＝觀賞點離那一格幾格）：中心永遠在海上，最近的時候離碼頭 5～7 格（底下那團水霧半徑約 4.7 格）；岸邊的人在吸力範圍裡，站在觀賞點的不在
   devil: Object.freeze({ secs: 70, gap: 25, most: 4, speed: Object.freeze([0.8, 1.5]), near: Object.freeze([2.5, 6]), loop: 0.8, turn: 50, pull: 2 }),
 });
 // 四種長相，每一趟抽一種。base／top 底部與頂端半徑（格，最粗的時候）、flare 往上張開的彎度、waist 腰身縮幾成、at 腰在多高、wind 塵土底盤的半徑、odds 幾成機會
@@ -25,7 +25,7 @@ const LEAD = 180000; // 第一趟：警戒最後 3 分鐘雲盤先轉
 const kept = new Map();
 export function funnelTrips(event) {
   const W = WALKS[kindOf(event?.kind)], from = event?.phases?.peak, to = event?.phases?.fade; if (!W || !(to > from)) return [];
-  const key = [event.id, event.kind, event.x, event.y, event.view?.x, event.view?.y, from, to, event.side, event.pier].join('|'); if (kept.has(key)) return kept.get(key);
+  const key = [event.id, event.kind, event.x, event.y, event.view?.x, event.view?.y, from, to, event.side, event.pier, event.lane].join('|'); if (kept.has(key)) return kept.get(key);
   const span = (to - from) / 1000, n = Math.max(1, Math.min(W.most, Math.floor((span + W.gap) / (W.secs + W.gap)))), secs = Math.min(W.secs, span), rest = (span - n * secs) / n, out = [];
   for (let i = 0; i < n; i++) out.push(trip(event, W, i, from + Math.round((rest * (i + 0.5) + secs * i) * 1000), secs));
   if (kept.size >= 16) kept.delete(kept.keys().next().value);
@@ -40,6 +40,7 @@ function trip(event, W, i, start, secs) {
   const dots = line.map((p, t) => { const r = W.loop * smooth(0, 0.2, t / N) * (1 + 0.8 * smooth(0.8, 1, t / N)); return [view.x + n[0] * near + p[0] + r * Math.cos(t * rate + spin), view.y + n[1] * near + p[1] + r * Math.sin(t * rate + spin)]; }); // 小圈疊在直線上＝擺線：一下快、一下幾乎停住
   for (let k = 0; k < 6; k++) { const d = Math.min(...dots.map(p => Math.hypot(p[0] - view.x, p[1] - view.y))); for (const p of dots) { p[0] += n[0] * (near - d); p[1] += n[1] * (near - d); } } // 最近的那一刻剛好離觀賞點 near 格
   if (W.shore) for (const p of dots) { const a = (p[0] - view.x) * n[0] + (p[1] - view.y) * n[1] - near, over = W.shore * Math.log1p(Math.exp(a / W.shore)) - a; p[0] += n[0] * over; p[1] += n[1] * over; } // 岸線是直的：整條路線都留在 near 那條線外面，平滑貼過去，不會壓上碼頭或堤防
+  if (event.lane) for (const p of dots) { const x = p[0] - view.x, y = p[1] - view.y, s = y * n[0] - x * n[1], a = x * n[0] + y * n[1] + 0.75 * (Math.sqrt(s * s + 36) - 6), b = event.lane * Math.tanh(s / event.lane); p[0] = view.x + n[0] * a - n[1] * b; p[1] = view.y + n[1] * a + n[0] * b; } // 兩邊停著船（event.lane＝左右各能用幾格）：不橫著走，改成從外海靠過來、在碼頭前回轉、再退回外海
   return Object.freeze({ id: `${event.id}.${i}`, kind: kindOf(event.kind), strength: event.strength ?? 1, start, end: start + N * 1000, pos: Object.freeze([event.x, event.y]), dots: Object.freeze(dots), near, build: kindOf(event.kind) === 'tornado' ? pick(unit('build')) : null, lead: kindOf(event.kind) === 'devil' || i ? 0 : LEAD, seed: unit('seed'), split: kindOf(event.kind) === 'tornado' && unit('split') < 0.45 ? 2 + Math.floor(unit('split', 1) * 2) : 0 });
 }
 // 這一刻走到哪（格）。點和點之間用平滑曲線，和伺服器的直線差不到半格；頭尾外面停在端點。

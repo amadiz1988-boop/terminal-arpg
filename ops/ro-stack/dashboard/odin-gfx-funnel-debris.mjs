@@ -2,7 +2,7 @@
 // 樣子＝f(事件, 伺服器時間, 編號)：每個編號一趟趟重來「吸著在地上滑 → 離地繞圈、越升越高圈越大、翻滾 → 甩出去 → 落地彈一下」，任何時候進場都一樣；LOOP 秒整數趟，繞回來不跳。
 // 每格 2 次繪製：① 漏斗之前畫實心的（怪物＋大小物件，寫深度），漏斗接著畫，所以轉到後面真的被塵壁蓋住；② 漏斗之後一次畫完半透明的（殘影、外圍碎屑、地上往中心拉的塵線）。第 4 級只剩 ①。
 // 大件算一次大家用：形狀開事件時建好一份頂點，每格只送每件的位置和轉角（最多 24 件，CPU 算）；碎屑和塵線全在頂點著色器裡算。
-import { groundLook, FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
+import { landKeep, FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 // 每一級：mobs 怪物、big 大件（沒有怪物時；有怪物時最多 2 件）、mid 中層、fly 外圍碎屑、ray 地上塵線、gust 掠過主角身上的沙粒
 export const DEBRIS_TIERS = Object.freeze([
@@ -239,7 +239,7 @@ export const DUST_FS = [
 ].join(NL);
 
 export function installDebris({ gl, glState = null, WebGL = null }) {
-  const K = kit(gl, glState, WebGL), meshes = new Map(), X = new Float32Array(ALL * 12), R = new Float32Array(MOBS * 4), T = new Float32Array(ALL * 8); let made = null, broken = null, last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
+  const K = kit(gl, glState, WebGL), landOf = landKeep(), meshes = new Map(), X = new Float32Array(ALL * 12), R = new Float32Array(MOBS * 4), T = new Float32Array(ALL * 8); let made = null, broken = null, last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
   function mesh(theme) {
     if (meshes.has(theme)) return meshes.get(theme);
     const { data, ends } = debrisMesh(theme), vao = gl.createVertexArray(), vbo = gl.createBuffer(), was = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
@@ -284,7 +284,7 @@ export function installDebris({ gl, glState = null, WebGL = null }) {
       last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
       const tier = funnelLevel(o?.level, o?.performanceMode), S = DEBRIS_TIERS[tier], G = S && o.view && o.proj ? funnelShape(o.event, o.now) : null, theme = themeOf(o?.theme, o?.event?.kind);
       if (!G || leadOf(o.event, o.now) !== null || !prepare(theme, o.event.kind)) { drawFunnel(); return 0; }
-      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = G.F.puff[4] ? G.F.dust : groundLook(o.event, o.now, o.theme, o.groundOf, G.F.dust).soil, c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
+      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = G.F.puff[4] ? G.F.dust : landOf(o.event, o.now, o.theme, o.groundOf, G.F.dust).soil, c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
       const U = n => K.at(p, n);
       if (at.n) {
         s = K.save(); p = made.solid; K.begin(M.vao, made.noise, o.mobs); gl.depthMask(true); K.common(p, c);
