@@ -33,7 +33,8 @@ export function inShadow(s, x, y, margin = 0) {
   return (u / (s.a + margin)) ** 2 + (v / (s.b + margin)) ** 2 <= 1;
 }
 // 甲板能站哪裡：walk(x, y) 用畫面已經有的走路格子（odin-map-cells.mjs）。cells：露天甲板；rails：緊鄰船外的格子和面向船外的方向（0 北、逆時針到 7，同 RO 的八向）；open：正前方直到船外都沒有別的甲板擋著，看風景選這種
-export const DECK = Object.freeze({ air: Object.freeze({ scene: 'airplane2', box: Object.freeze([194, 28, 256, 75]), from: Object.freeze([224, 64]) }) });
+export const DECK = Object.freeze({ air: Object.freeze({ scene: 'airplane2', box: Object.freeze([194, 28, 256, 75]), from: Object.freeze([224, 64]) }), ship: Object.freeze({ scene: 'guild_vs3', box: Object.freeze([37, 30, 61, 53]), from: Object.freeze([46, 36]) }) });
+export const deckKind = map => Object.keys(DECK).find(k => DECK[k].scene === map) ?? null; // 這張圖是哪一種船的甲板；不是甲板＝null
 const DIRS = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]];
 export function deckSpots(walk, { box: [x0, y0, x1, y1], from } = DECK.air) {
   const key = (x, y) => y * 1000 + x, fill = (start, ok) => { const seen = new Set(start.map(c => key(...c))), q = [...start]; for (const [x, y] of q) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!seen.has(key(x + i, y + j)) && ok(x + i, y + j)) { seen.add(key(x + i, y + j)); q.push([x + i, y + j]); } return [q, seen]; };
