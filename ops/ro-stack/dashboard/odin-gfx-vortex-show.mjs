@@ -14,7 +14,7 @@ export function heroPixels(gl, pic, per = 35) {
   return data && { data, w, h, wide: pic.w, high: pic.h };
 }
 // eye()：奧丁之眼的畫布（漩渦照它的位置大小疊在同一個元素裡）；text：醒來那句話；now、frame 給測試換；make 建漩渦
-export function createVortexShow({ eye, text, doc = globalThis.document, now = () => performance.now(), frame = fn => requestAnimationFrame(fn), make = installVortex, calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true }) {
+export function createVortexShow({ eye, text, doc = globalThis.document, now = () => performance.now(), frame = fn => requestAnimationFrame(fn), make = installVortex }) {
   let S = null;
   const texture = (gl, set) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); set(); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, null); return t; };
   function free() { if (!S) return; const { vortex, gl, box } = S; S = null; try { vortex?.dispose(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); } finally { box.remove(); } }
@@ -26,7 +26,7 @@ export function createVortexShow({ eye, text, doc = globalThis.document, now = (
       if (s.end === null) {
         if (t * 1000 > SHOW.stay && !s.left()) { free(); return; } // 伺服器沒把人送走：收掉，人照樣在原地
         if (t < -VORTEX.wipe) s.vortex?.warm(); // 還在外面：每格準備一件
-        else if (!s.vortex || t >= VORTEX.total || (calm() && t >= 0)) dark(s);
+        else if (!s.vortex || t >= VORTEX.total) dark(s);
         else {
           const { gl, canvas } = s, k = Math.min(SHOW.dpr, globalThis.devicePixelRatio || 1), w = Math.max(8, Math.round(s.box.clientWidth * k)), h = Math.max(8, Math.round(s.box.clientHeight * k)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
           if (t >= 0) s.box.style.pointerEvents = 'auto'; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT); s.draws = s.vortex.frame({ t, width: w, height: h, over: true, level: s.level(), performanceMode: s.saving(), hero: s.hero, mobs: s.mobs }); if (t >= 0 && !s.draws) dark(s); // 畫不出來：直接黑畫面

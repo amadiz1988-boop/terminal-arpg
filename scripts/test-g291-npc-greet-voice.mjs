@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { createNpcChat } from '../ops/ro-stack/npc-chat.mjs';
 import { createNpcVoice } from '../ops/ro-stack/dashboard/odin-npc-voice.mjs';
 import { GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
+import { primeFirstWords } from '../ops/ro-stack/dashboard/odin-first-words.mjs';
+import { createStandTalk } from '../ops/ro-stack/dashboard/odin-stand-talk.mjs';
 import { clipKey, planVoices, readVoiceList } from './plan-npc-voice.mjs';
 import { recordAll } from './record-npc-voice.mjs';
 import { gainOf, readLoudness } from './level-npc-voice.mjs';
@@ -67,11 +69,11 @@ test('播到一半：開聊天、到背景、按靜音、別的影音開播、�
   w.voice.hold(false); const late = w.voice.speak(1, '你好'); w.voice.speak(null); give({ audioUrl: URL_A }); await late; assert.deepEqual(w.heard(), [], '問到一半他走了：回來了也不播');
 });
 
-test('打招呼的人：靠近才出聲，離太遠只出字；離開城停聲', () => {
+test('玩家點的：多遠都出聲（使用者 12/30）；離開城停聲', () => {
   const said = [], heard = []; let me = [10, 10], t = 0; const q = { p: { c: { id: 7 } } };
   const g = createGreeter({ lines: () => ({ hi: ['嗨'], bye: ['掰'], re: [] }), allowed: () => true, walkable: () => true, people: () => [], busy: () => [], next: () => ({ x: 12, y: 10, d: 0, t: 5000 }), hero: () => me, emo() {}, say: (_, text) => said.push(text), speak: (id, text) => heard.push([id, text]), show() {},
     at: () => ({ q, x: me[0] + far, y: 10, d: 0 }), mind: () => ({ why: 'shop' }), words: async () => ({ shop: ['忙'] }), bar: { open() {}, close() {} }, now: () => t });
-  let far = 3; g.tap(0, 0, {}); return tick().then(() => { t += 5000; far = GREET.leash + 1; g.tap(0, 0, {}); return tick(); }).then(() => { assert.deepEqual([said, heard], [['忙', '忙'], [[7, '忙']]]); g.leave(); assert.deepEqual(heard.at(-1), [null, undefined].slice(0, heard.at(-1).length)); });
+  let far = 3; g.tap(0, 0, {}); return tick().then(() => { t += 5000; far = GREET.leash + 1; g.tap(0, 0, {}); return tick(); }).then(() => { assert.deepEqual([said, heard], [['忙', '忙'], [[7, '忙'], [7, '忙']]]); g.leave(); assert.deepEqual(heard.at(-1), [null, undefined].slice(0, heard.at(-1).length)); });
 });
 
 test('伺服器 op voice：直接回同一位那一句的網址；聽不到的帳號、不認得的人、動物都沒有；不佔聊天也不送推送', async t => {
@@ -118,4 +120,47 @@ test('換清單到上線包一條龍：換了模型的人舊聲音不進包、�
   run('./pack-npc-fixed-voice.mjs', dir, join(dir, 'npc-voices.json'), join(dir, 'out3')); const [clip] = JSON.parse(await readFile(join(dir, 'out3/.local/ro-stack/npc-chat/fixed-voice.json'), 'utf8')).clips; assert.deepEqual([clip.sha256, clip.captionStarts], [createHash('sha256').update(louder).digest('hex'), [0]]); assert.deepEqual(clip.when, { step: 1 }, '劇情條件原樣帶到上線索引');
   assert.deepEqual([gainOf(-38), gainOf(-12), gainOf(-60)], [20, -6, 24]); assert.deepEqual(readLoudness('x\nSummary:\n  I:   -21.4 LUFS\n    Peak:   -3.2 dBFS\n'), { lufs: -21.4, peak: -3.2 }); assert.equal(readLoudness('Summary:\n I: -70.0 LUFS\n Peak: -inf dBFS'), null);
   assert.deepEqual([inventory.audio_files, inventory.caption_lines, inventory.audio_bytes], [1, 1, ogg.length]); for (const file of Object.keys(inventory.audio_manifest)) assert.ok(existsSync(join(out, file)));
+});
+
+// ---- 第一句先載：先挑好的那一句，就是點下去說的那一句（使用者 12/30）
+function street({ people = [], allowed = () => true, early = allowed, can = () => true, mind = () => ({ why: 'free' }), lines = () => ({ hi: ['備用'], bye: ['掰'], re: [] }), words = async id => ({ hi: ['一', '二', '三', '四'].map(n => `${id}${n}`), shop: [`${id}忙`, '找{誰}'] }), voice: more } = {}) {
+  const w = { t: 0, sent: [], said: [], heard: [], people, asked: 0, after: [], left: 0, me: [10, 10], town: [], busy: false }, voice = { can, near: (list, rest, how) => { w.sent.push(list); w.rest = rest; w.how = how; }, after: (...a) => { w.after.push(a); }, leave: () => { w.left++; }, planned: new Map(), ...more };
+  let mind_ = 0; w.minds = () => mind_; w.g = createGreeter({ lines, allowed, early, walkable: () => true, people: () => [], busy: () => [], next: () => ({ x: 12, y: 10, d: 0, t: 5000 }), hero: () => w.me, emo() {}, say: (_, text) => w.said.push(text), speak: (id, text) => w.heard.push([id, text]), show() {},
+    voice: more === null ? null : voice, folk: () => w.town, loading: () => w.busy, npcOf: id => `s${id}`, nearby: r => w.people.filter(p => p.d <= r).map(p => ({ q: p.q, d: p.d })), at: () => ({ q: w.tap, x: 12, y: 10, d: 0 }), mind: q => { mind_++; return mind(q); }, words: id => { w.asked++; return words(id); }, bar: { open() {}, close() {} }, now: () => w.t, roll: Math.random });
+  w.voice = voice; w.who = (id, d, stand = true) => ({ d, q: { stand, p: { c: { id } } } }); w.go = async ms => { for (const end = w.t + ms; w.t < end; w.t += 100) { w.g.frame(); await tick(); } }; w.g.enter('town'); return w;
+}
+test('整座城先挑好、先載：看得到的排最前面；點下去說的就是載好的那一句；說完換下一句補載', async () => {
+  const w = street(); w.people = [w.who('甲', 5), w.who('乙', 16), w.who('丙', 2)]; w.town = [{ id: '遠', d: 40 }, { id: '乙', d: 16 }, { id: '甲', d: 5 }, { id: '丙', d: 2 }]; await w.go(1500);
+  assert.deepEqual([w.sent.at(-1).map(p => p[0]), w.rest.map(p => p[0])], [['s丙', 's甲'], ['s丙', 's甲', 's乙', 's遠']]); const said = Object.fromEntries(w.rest), same = w.rest; await w.go(3000); assert.equal(w.rest, same, '沒走動就不重排');
+  w.me = [30, 10]; await w.go(600); assert.notEqual(w.rest, same, '走遠了重排'); assert.deepEqual(Object.fromEntries(w.rest), said, '重排不換句'); w.me = [10, 10];
+  w.tap = w.people[2].q; w.g.tap(0, 0, {}); await tick(); await w.go(200); assert.deepEqual([w.said, w.heard], [[said['s丙']], [['丙', said['s丙']]]]); w.g.dismiss?.(true); w.people = []; await w.go(30000); assert.notEqual(Object.fromEntries(w.rest)['s丙'], said['s丙'], '說完挑了下一句');
+  const many = street(); many.people = Array.from({ length: 20 }, (_, k) => many.who(`人${k}`, 1 + k / 10)); many.busy = true; await many.go(1500); assert.deepEqual([many.sent.at(-1).length, many.how], [GREET.voice[1], { wait: true }]); many.g.moved(); assert.equal(many.left, 1);
+});
+test('布幕還沒拉開、還不能點人，就先載', async () => {
+  const w = street({ allowed: () => false, early: () => true }); w.town = [{ id: '甲', d: 3 }]; await w.go(1500); assert.deepEqual(w.rest.map(p => p[0]), ['s甲']);
+});
+test('有劇情的人：載劇情的開場句，不載招呼；他在忙也一樣', async () => {
+  const w = street({ mind: () => ({ why: 'shop' }), voice: { opener: id => (id === '甲' ? { audioUrl: URL_A } : id === '丁' ? {} : null) } }); w.people = [w.who('甲', 3, false)]; w.town = [{ id: '甲', d: 3 }, { id: '丁', d: 9 }, { id: '乙', d: 20 }]; await w.go(1500);
+  assert.deepEqual([w.sent.at(-1).map(p => [p[0], p[2]]), w.rest.map(p => p[0])], [[['s甲', URL_A]], ['s甲', 's乙']], '沒錄音的（丁）不載，也不載他的招呼');
+});
+test('正在忙的人先載他忙的那句；句子裡有別人名字的不載；掛機、聽不到聲音時什麼都不做', async () => {
+  const w = street({ mind: () => ({ why: 'shop' }), words: async id => ({ hi: ['嗨'], shop: [`${id}忙`] }) }); w.people = [w.who('甲', 3, false)]; await w.go(4000); assert.deepEqual(w.sent.at(-1), [['s甲', '甲忙']]); w.tap = w.people[0].q; w.g.tap(0, 0, {}); await tick(); assert.deepEqual(w.heard, [['甲', '甲忙']]);
+  const named = street({ mind: () => ({ why: 'shop' }), words: async () => ({ hi: ['嗨'], shop: ['找{誰}'] }) }); named.people = [named.who('甲', 3, false)]; named.town = [{ id: '甲', d: 3 }]; await named.go(4000); assert.deepEqual([named.sent.at(-1), named.rest], [[], [['s甲', '嗨']]]);
+  for (const off of [{ allowed: () => false }, { can: () => false }, { voice: null }]) { const q = street(off); q.people = [q.who('甲', 3)]; q.town = [{ id: '甲', d: 3 }]; await q.go(5000); assert.deepEqual([q.sent, q.asked], [[], 0], Object.keys(off)[0]); }
+});
+test('開口了：五個表情會怎麼回先決定好、先載；按下去回的就是那一句', async () => {
+  const re = [0, 1, 2, 3, 4].map(k => [[1, 'hop', `回${k}甲`], [2, 'hop', `回${k}乙`]]), w = street({ lines: () => ({ hi: ['備用'], bye: ['掰'], re }) }); w.tap = w.who('甲', 2).q; w.g.tap(0, 0, {}); await tick(); await w.go(200);
+  const [id, lines, scene] = w.after.at(-1); assert.deepEqual([id, lines.length, scene.by], ['s甲', 5, 'player']); for (const [k, text] of lines.entries()) assert.match(text, new RegExp(`^回${k}[甲乙]$`)); w.said.length = 0; w.g.answer(2); await w.go(4000); assert.equal(w.said[0], lines[2]);
+});
+test('logo 階段：站著的和走動的一起由近到遠排，只算看得到的、最多 12 位；進遊戲後點下去就是那一句', async () => {
+  const w = street(), tap = { hi: ['站一', '站二', '站三'] }, got = []; const talk = createStandTalk({ maps: () => ['town'], ask: async () => ({ 'town:9:12,10': { tap, hi: ['嗨'] }, 'town:9:10,18': { tap, hi: ['嗨'] }, 'town:9:40,10': { tap, hi: ['嗨'] }, 'town:8:11,10': { quiet: true, hi: ['汪'] }, 'town:7:10,11:late': { tap, hi: ['嗨'] } }), turns: () => ['late'] });
+  const voice = { ...w.voice, near: async list => { got.push(list); } }, n = await primeFirstWords({ map: 'town', at: [10, 10], walkers: [{ id: 5, d: 4 }, { id: 6, d: 15 }], stand: talk, words: async id => ({ hi: [`${id}好`] }), voice }); assert.equal(n, 4); assert.deepEqual(got[0].map(p => p[0]), ['town:7:10,11:late', 'town:9:12,10', 5, 'town:9:10,18']);
+  const text = got[0][1][1]; w.tap = { stand: true, p: { who: 'town:9:12,10', c: { id: 9 } } }; const g = street({ words: async () => tap, voice: w.voice }); g.tap = w.tap; g.g.tap(0, 0, {}); await tick(); await g.go(200); assert.deepEqual(g.said, [text]);
+  const mute = []; assert.equal(await primeFirstWords({ map: 'town', at: [10, 10], stand: { ready: () => mute.push('問') }, words: async () => null, voice: { can: () => false } }), 0); assert.deepEqual(mute, [], '聽不到：名單也不問');
+});
+test('伺服器 op voice 一次問一批：照順序回網址或空的，最多 40 句；聽不到的帳號全空', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'g291-')); t.after(() => rm(dir, { recursive: true, force: true })); await writeFile(join(dir, 'config.json'), JSON.stringify({ enabled: true, fixedVoice: [7] })); await writeFile(join(dir, 'rules.json'), JSON.stringify({ v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普'], re: { crisis: '不想活', internal: '金鑰', ident: '你是ai', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } }));
+  const say = Object.fromEntries(['full', 'limit', 'off', 'leave'].map(k => [k, ['嗯']])), person = (id, more) => ({ id, name: '某人', sex: '男', who: [['人', '']], traits: '', style: '', rel: [], say, bye: ['掰'], ...more });
+  const chat = await createNpcChat({ dir, people: [person(5), person(6, { mute: true })], key: 'k', send() {}, warn() {}, fixedVoice: (_, text) => (text === '有錄' ? { audioUrl: URL_A } : undefined) }), post = async (accountId, lines) => (await chat.handle({ accountId, characterId: 1 }, { headers: { 'content-type': 'application/json' } }, { requestBody: async () => ({ commandId: '00000000-0000-4000-8000-000000000000', op: 'voice', lines }) })).body.urls;
+  assert.deepEqual(await post(7, [[5, '有錄'], [5, '沒錄'], [6, '有錄'], [9, '有錄'], [5, { a: 1 }], null, ['5', '有錄']].map(x => x ?? undefined)), [URL_A, null, null, null, null, null, URL_A]); assert.deepEqual(await post(8, [[5, '有錄']]), [null]); assert.equal((await post(7, Array(50).fill([5, '有錄']))).length, 40);
 });

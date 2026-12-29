@@ -37,7 +37,7 @@ describe('漩渦裡面的演出層（odin-gfx-vortex-show.mjs）', () => {
     const node = (tag: string): any => { const on: any = {}; return { tag, style: {}, dataset: {}, kids: [] as any[], clientWidth: 400, clientHeight: 800, isConnected: true, setAttribute() {}, append(...k: any[]) { this.kids.push(...k); }, addEventListener(n: string, f: any) { on[n] = f; }, fire(n: string) { on[n]?.({ stopPropagation() {}, preventDefault() {} }); }, remove() { made.removed++; this.isConnected = false; }, getContext: () => (over.gl === null ? null : new Proxy({}, { get: (_, k) => (k === 'getExtension' ? () => ({ loseContext() { made.lost++; } }) : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({})) })) }; };
     const parent = node('div'), eye: any = { parentNode: parent, style: { left: '1px', top: '2px', width: '400px', height: '800px', clipPath: '' } }; let gone = false;
     const vortex = { warm() {}, frame: (o: any) => { made.frames.push(o.t); return over.draws ?? 4; }, dispose() { made.disposed++; }, diagnostics: () => ({}) };
-    const show = createVortexShow({ eye: () => eye, text: '醒來', doc: { createElement: node }, now: () => T, frame: (f: any) => { next = f; }, make: () => vortex, calm: () => over.calm ?? false });
+    const show = createVortexShow({ eye: () => eye, text: '醒來', doc: { createElement: node }, now: () => T, frame: (f: any) => { next = f; }, make: () => vortex });
     const run = (ms: number) => { for (let i = 0; i < ms; i += 50) { T += 50; const f = next; next = null; f?.(); } };
     return { show, run, made, parent, eye, leave: () => { gone = true; }, start: () => show.start({ lift: 2400, left: () => gone }), get box() { return parent.kids.at(-1); } };
   }
@@ -49,6 +49,6 @@ describe('漩渦裡面的演出層（odin-gfx-vortex-show.mjs）', () => {
   it('伺服器沒把人送走：三秒後自己收掉；頁面關掉也收掉；拿不到顯示卡或不要動畫就直接黑畫面', () => {
     const a = stage(); a.start(); a.run(2400 + SHOW.stay + 200); expect(a.show.playing).toBe(false); expect(a.made.disposed).toBe(1);
     const b = stage(); b.start(); b.run(3000); b.box.isConnected = false; b.run(100); expect(b.show.playing).toBe(false);
-    for (const o of [{ gl: null }, { calm: true }, { draws: 0 }]) { const c = stage(o); c.start(); c.leave(); c.run(2700); expect(c.box.style.background, JSON.stringify(o)).toBe('#000'); c.show.landed(); c.run(3000); expect(c.show.playing).toBe(false); }
+    for (const o of [{ gl: null }, { draws: 0 }]) { const c = stage(o); c.start(); c.leave(); c.run(2700); expect(c.box.style.background, JSON.stringify(o)).toBe('#000'); c.show.landed(); c.run(3000); expect(c.show.playing).toBe(false); }
   });
 });

@@ -45,6 +45,8 @@ class VoicePlayer extends EventTarget {
 // media：已經在手勢裡播過的元素（沒有就自己做一個，第一次 play 要在手勢裡）
 export const voiceElement = (win = window, media = null) => (win.roMediaVolume && !(media instanceof VoicePlayer) ? new VoicePlayer(win, media) : media ?? new win.Audio());
 // 真機紀錄（odin-hunt-diary.mjs 的 voice 那一筆）：這一頁 NPC 語音播了幾句（played）、字先出完聲音才到（late）、沒等到（lost）、手機擋下（blocked）、解不開（decode）、當時關著音效（silent）、用過幾次麥克風（mic）。只有次數，不記內容
-const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0 };
-export const noteVoice = way => { counts[way]++; void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {}); };
+// 點居民的第一句：taps 有錄音的點了幾次、heard 出了聲幾次、fast 其中 0.3 秒內幾次、tapMs 出聲合計毫秒、tapMax 最慢幾毫秒（taps 減 heard＝有錄音卻沒出聲）
+const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0, taps: 0, heard: 0, fast: 0, tapMs: 0, tapMax: 0 }, write = () => void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {});
+export const noteVoice = way => { counts[way]++; write(); };
+export const noteTap = ms => { if (ms === null) counts.taps++; else { const n = Math.round(ms); counts.heard++; counts.fast += n <= 300; counts.tapMs += n; counts.tapMax = Math.max(counts.tapMax, n); } write(); };
 export const lostBy = error => ({ NotAllowedError: 'blocked', NotSupportedError: 'decode', EncodingError: 'decode' })[error?.name] ?? 'lost';
