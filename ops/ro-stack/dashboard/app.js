@@ -2871,17 +2871,17 @@ function showWorldMapArrival(name) {
   setTimeout(() => toast.classList.add('hidden'), 3000);
 }
 
-function selectTownWorldMap(mapId) {
+function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）
   clearInterval(worldMapCooldownTimer);
   // 觀賞區（kind 'view'）和同名的狩獵圖同一個地圖名：到了沒有看 Native 的 explore.viewSpot
-  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId) ?? farmMapAvailabilityData?.viewSpots?.find((row) => row.map === mapId);
+  const spot = (rows) => rows?.find((row) => row.map === mapId), town = (visit ? spot(farmMapAvailabilityData?.viewSpots) : null) ?? spot(farmMapAvailabilityData?.towns);
   if (!town) return;
   const view = town.kind === 'view';
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
     if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && worldMapCooldownLeft(town) === 0) {
-      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);
+      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId, visit), () => null);
       return;
     }
     showWorldMapNotice(town.buttonState === 'ALREADY_ON_TARGET_MAP'
@@ -2922,7 +2922,7 @@ function selectTownWorldMap(mapId) {
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(view && {view: true})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
