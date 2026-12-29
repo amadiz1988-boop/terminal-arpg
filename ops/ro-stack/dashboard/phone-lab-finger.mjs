@@ -8,9 +8,24 @@ export const sum = rows => ({ fps: round(1000 / mean(rows.map(r => r.gap))), lat
 export const NAMES = Object.freeze({ game: '平常打怪', tex: '影片當貼圖', over: '影片蓋上去', after: '換成貼圖以後' });
 export function say(r) {
   const cut = r.cut, worst = Math.max(...cut.map(c => c.gap)), lag = Math.max(...cut.map(c => Math.abs(c.lag)));
-  return `影片當貼圖：一秒 ${r.rows.tex.fps} 格、慢掉 ${r.rows.tex.late}%；影片蓋上去：${r.rows.over.fps} 格、慢掉 ${r.rows.over.late}%；平常打怪：${r.rows.game.fps} 格、慢掉 ${r.rows.game.late}%。切換那一下最久 ${worst} 毫秒、差 ${lag} 格`;
+  return `影片當貼圖：一秒 ${r.rows.tex.fps} 格、慢掉 ${r.rows.tex.late}%；影片蓋上去：${r.rows.over.fps} 格、慢掉 ${r.rows.over.late}%；平常打怪：${r.rows.game.fps} 格、慢掉 ${r.rows.game.late}%。切換那一下最久 ${worst} 毫秒、差 ${lag} 格${!r.crack ? '' : r.crack.off ? `。玻璃裂痕：一格多 ${(r.crack.on - r.crack.off).toFixed(2)} 毫秒` : '。玻璃裂痕這次沒量到'}`;
 }
-export const line = (r, version, px) => [`F1`, version, px, ...Object.entries(r.rows).map(([k, x]) => `${k}:${x.fps}/${x.late}/${x.worst}/${x.main}`), `cut:${r.cut.map(c => `${c.gap}/${c.lag}`).join(';')}`, `burst:${r.burst.map(x => round(x)).join('/')}`, `drop:${r.drop.join('/')}`, `off:${r.off}`, `load:${r.load}`].join('|');
+export const line = (r, version, px) => [`F1`, version, px, ...Object.entries(r.rows).map(([k, x]) => `${k}:${x.fps}/${x.late}/${x.worst}/${x.main}`), `cut:${r.cut.map(c => `${c.gap}/${c.lag}`).join(';')}`, `burst:${r.burst.map(x => round(x)).join('/')}`, `drop:${r.drop.join('/')}`, `off:${r.off}`, `load:${r.load}`, ...(r.crack ? [`crack:${r.crack.off}/${r.crack.on}/${r.crack.plan}`] : [])].join('|');
+
+// 擋風玻璃裂痕（odin-glass-crack.mjs）：晴天打怪、裂滿維持著，開／關各四次一口氣連畫，頭尾對稱。每次從同一串亂數開始（even）。圖沒上架＝off 是 0，別的數字照樣算數
+export const CRACKS = Object.freeze([false, true, true, false, false, true, true, false]);
+const middle = list => { const s = list.toSorted((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+export async function runCrack({ glass, even, burst, steps, tell }) {
+  const got = [[], []], missed = { off: 0, on: 0, plan: 'none' }, { crack } = glass; let plan = null;
+  try {
+    for (const [i, on] of CRACKS.entries()) {
+      tell(`再量玻璃裂痕 ${i + 1}／${CRACKS.length}，手先不要碰`); crack.stop();
+      if (on) { crack.start('tall', 0); for (let n = 0; n < 240 && !crack.diagnostics().ready && crack.diagnostics().set; n++) await steps(5); if (!crack.diagnostics().ready) return missed; crack.shock(); crack.shock(); }
+      await even(); got[+on].push(...await burst()); if (crack.diagnostics().live !== on) return missed; if (!on) plan ??= glass.diagnostics().plan ?? 'old';
+    }
+    return { off: round(middle(got[0]), 100), on: round(middle(got[1]), 100), plan };
+  } finally { crack.stop(); }
+}
 
 // kit：phone-lab.mjs 給的 { L 原廠物件, gl, step, beat, now, burst, tell(字), hide(收起面板), quiet(怪停手) }
 export async function runFinger(kit) {
