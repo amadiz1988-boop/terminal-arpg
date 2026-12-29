@@ -67,7 +67,7 @@ export const KINDS = Object.freeze({
   mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
   heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
   petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
-  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, likes: w => dry(w) && !(w.petal > 0) },
+  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0) },
 });
 
 // 48 句錄好的台詞，順序照 docs/WEATHER_BROADCAST_SCRIPTS.md（測試逐字比對）。語音照「文字完全相同」對索引，不靠編號，索引重編也不會播錯句。
@@ -77,9 +77,9 @@ const line = (kind, place, say, text, more = {}) => Object.freeze({ kind, place,
 export const LINES = Object.freeze([
   line('opener', '普隆德拉', 'ahead', '氣象局發布最新天氣特報。普隆德拉一帶天氣出現明顯變化，請民眾留意。', { only: Object.freeze(['tornado', 'thunder', 'dustdevil']) }),
   line('opener', '艾爾貝塔', 'ahead', '這裡是鬼島氣象台，為您播報最新天氣動態。艾爾貝塔目前風浪增強，請注意安全。', { only: Object.freeze(['typhoon', 'waterspout']) }),
-  line('typhoon', '艾爾貝塔', 'ahead', '氣象局發布海上颱風警報。艾爾貝塔外海風浪明顯增強，浪高可達六米，沿岸地區請勿靠近。預計今晚八點風浪達到最強，請民眾遠離海邊。', { when: 'eight' }),
-  line('typhoon', '龜島', 'ahead', '受颱風外圍環流影響，龜島沿岸已出現長浪，浪高五米。氣象局提醒，觀浪行為相當危險，請勿前往堤防與礁岩區。'),
-  line('typhoon', '艾爾貝塔', 'now', '艾爾貝塔風浪即將達到高峰，浪高上看七米。請民眾留在室內，不要前往海邊觀浪。', { when: 'before' }),
+  line('typhoon', '艾爾貝塔', 'ahead', '氣象局發布海上颱風警報。艾爾貝塔外海風浪明顯增強，浪高可達四米以上，沿岸地區請勿靠近。預計今晚八點風浪達到最強，請民眾遠離海邊。', { when: 'eight' }),
+  line('typhoon', '龜島', 'ahead', '受颱風外圍環流影響，龜島沿岸已出現長浪，浪高四米以上。氣象局提醒，觀浪行為相當危險，請勿前往堤防與礁岩區。'),
+  line('typhoon', '艾爾貝塔', 'now', '艾爾貝塔風浪即將達到高峰，浪高達四米以上。請民眾留在室內，不要前往海邊觀浪。', { when: 'before' }),
   line('typhoon', '艾爾貝塔', 'clear', '海上颱風警報解除。艾爾貝塔風浪逐漸減弱，沿岸地區仍請注意長浪。', { off: true, why: '結束不播報（使用者 12/29）' }),
   line('typhoon', '艾爾貝塔', 'now', '氣象局發布異常巨浪警示。艾爾貝塔外海偵測到異常巨浪，浪高可達周圍海浪的兩倍以上，來向難以預測。請沿岸民眾立即遠離水邊。', { when: 'rogue' }),
   line('typhoon', '龜島', 'now', '龜島沿岸出現瘋狗浪，巨浪前方伴隨異常深的波谷，衝擊力強。氣象局呼籲，不要在礁岩與堤防上停留。', { when: 'rogue' }),
@@ -105,7 +105,7 @@ export const LINES = Object.freeze([
   line('blizzard', '汶巴拉', 'now', '汶巴拉正遭受暴雪侵襲，雪花橫飛。氣象局呼籲，非必要請勿前往山區。', { off: true, why: '汶巴拉是叢林，不下雪' }),
   line('aurora', '姜餅城', 'ahead', '受太陽活動影響，姜餅城夜空今晚有機會出現極光，綠色光簾將在北方天空舞動。觀賞請注意保暖，山區夜間行車請小心。', { when: 'tonight' }),
   line('aurora', '汶巴拉', 'now', '汶巴拉上空出現罕見極光，光帶下緣銳利、緩慢波動。氣象局提醒，夜間外出請注意安全。', { off: true, why: '汶巴拉是熱帶叢林，不會有極光' }),
-  line('meteors', '普隆德拉', 'ahead', '今晚普隆德拉夜空將迎來流星雨高峰，每小時可見流星約六十顆。觀賞請選擇光害較少處，夜間外出請注意安全。', { when: 'tonight' }),
+  line('meteors', '普隆德拉', 'ahead', '今晚普隆德拉上空將迎來流星雨高峰，流星一顆接一顆劃過夜空。觀賞請選擇光害較少處，夜間外出請注意安全。', { when: 'tonight' }),
   line('meteors', '斐揚', 'now', '斐揚上空流星活動頻繁，偶有明亮火流星劃過。氣象局提醒，觀賞時請勿在道路中央停留。'),
   line('eclipse', '普隆德拉', 'ahead', '普隆德拉一帶即將出現日蝕，天空將短暫變暗。氣象局提醒，觀測日蝕請使用專用濾鏡，切勿直視太陽，以免傷害眼睛。'),
   line('eclipse', '吉芬', 'now', '日蝕進入全食階段，吉芬天空呈現暮色。請民眾使用合格觀測設備，不要以肉眼直視。', { when: 'total' }),

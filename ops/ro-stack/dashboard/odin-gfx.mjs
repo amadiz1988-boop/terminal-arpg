@@ -684,7 +684,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   function drawWeather() {
     const plan = weatherPlan(), me = hero(), d = env?.weather.windDir ?? [1, 0], wv = windNow * 3, sm = env?.weather.smog ?? 0;
     const mist = [0.84 + (0.47 - 0.84) * sm, 0.86 + (0.43 - 0.86) * sm, 0.9 + (0.39 - 0.9) * sm, 0.3 + (SMOG_MIST_ALPHA - 0.3) * sm]; // 工業霧霧團＝原廠 cloud3 顏色與不透明度（CloudWeatherEffect.js:28 PROFILE 233 [0.47, 0.43, 0.39, 0.78]；R2：0.42 看不出來）
-    weather.frame(plan && { ...plan, view: viewNow, proj: projW, center: me?.position ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * wv, d[1] * wv], tint: env.tod.tint, mist });
+    weather.frame(plan && { ...plan, view: viewNow, proj: projW, center: me?.position ? [me.position[0] + 0.5, me.position[1] + 0.5] : null, wind: [d[0] * wv, d[1] * wv], tint: env.tod.tint, mist, ...env.art && { ...env.art, water: MapRenderer.water?.vertCount > 0 ? -MapRenderer.water.level : undefined } });
     const t = now();
     if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62], { map: mapName, cave: skyCaveOf(mapName), night: nightOf(clockMs()) }) : null); } // 天空每秒換一次（時段、雲量）
   }

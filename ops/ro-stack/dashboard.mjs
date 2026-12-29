@@ -69,6 +69,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
@@ -986,7 +987,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? null : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? (FLIGHTS_ON ? flightView(id, mapId, Date.now()) : null) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);

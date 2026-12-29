@@ -28,7 +28,7 @@
 .weather-news.is-flight .wn-tag { background: #10131c; color: #ffd27a; box-shadow: inset 0 0 0 1px rgb(255 210 122 / 45%); font-size: 13px; letter-spacing: .04em; }
 .is-flight .wn-head { flex-direction: row-reverse; justify-content: flex-end; }
 .is-flight[data-step='gone'] .wn-flight { font-size: 15px; } .is-flight[data-step='last'] .wn-left { color: #ff8f7d; }
-.is-flight:not(.is-open, [data-step='gone']) .wn-head::before { content: '前往 ›'; margin-left: auto; padding: 0 10px; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); font-size: 12px; font-weight: 700; }
+.is-flight:not(.is-open, [data-step='gone']) .wn-flight::after { content: '前往 ›'; padding: 0 10px; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); font-size: 12px; font-weight: 700; }
 .is-flight:not(.is-open) .wn-view { height: 23px; margin-top: 1px; }
 /* 展開 */
 .weather-news.is-open > .wn-line { height: auto; padding-bottom: 0; }
@@ -49,7 +49,7 @@ html.weather-news-on:not(.odin-fs, .odin-explore-lock) body.nav-float #game > .p
 body:not(.nav-float) > .weather-news { top: 91px; right: auto; width: min(480px, calc(100vw - 12px)); }
 html:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) > .weather-news:not(.is-open) > .wn-face { width: 80px; } /* 上面就是分頁鈕，頭不能探出去蓋到 */
 html:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) > .weather-news:not(.is-open, .no-face) > .wn-line { padding-left: 94px; }
-html.weather-news-on:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) #game > .panel.active { margin-top: 142px; }
+html.weather-news-on:not(.odin-fs, .odin-explore-lock) body:not(.nav-float) #game > .panel.active { margin-top: 105px; }
 
 /* 狩獵沉浸：細條。底下的遊戲畫面每格在動，不用模糊（手機發熱），靠底色保證字看得清楚 */
 html:is(.odin-fs, .odin-explore-lock) .weather-news { z-index: 40; top: calc(112px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--wn-host) 70%, rgb(40 36 42 / 82%)), rgb(40 36 42 / 82%) 60%); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
@@ -65,9 +65,11 @@ html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) > .w
 html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) :is(.wn-head, .wn-flight) { display: flex; height: 18px; margin: 0; font-size: 13px; line-height: 18px; }
 html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-name { display: inline; font-size: 12px; }
 html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-view { display: none; }
-html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-head { gap: 6px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-head::before { padding: 0 7px; line-height: 16px; white-space: nowrap; }
+html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-head { gap: 6px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-flight::after { padding: 0 7px; line-height: 16px; }
 html:is(.odin-fs, .odin-explore-lock) .weather-news.is-open { top: calc(150px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); max-width: 480px; background: linear-gradient(100deg, color-mix(in srgb, var(--wn-host) 70%, rgb(40 36 42 / 92%)), rgb(40 36 42 / 92%) 60%); }
-@media (orientation: portrait) { html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open, .is-flight) .wn-head { display: none; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open, [data-step='gone']) .wn-head::before { content: '›'; } }
+@media (orientation: portrait) { html:is(.odin-fs, .odin-explore-lock) .weather-news:not(.is-open, .is-flight) .wn-head { display: none; } /* 航班三行：班次與「前往」、起訖、倒數（左邊是小地圖，兩個長城名擠不進兩行） */
+  html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) > .wn-line { height: 60px; padding-top: 3px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; height: 36px; }
+  html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open) .wn-name { font-size: 13px; line-height: 18px; } html:is(.odin-fs, .odin-explore-lock) .weather-news.is-flight:not(.is-open):not([data-step='gone']) .wn-flight::after { position: absolute; top: 3px; right: 10px; line-height: 18px; } }
 @media (orientation: landscape) {
   html.odin-fs .weather-news { top: calc(44px + env(safe-area-inset-top)); right: calc(320px + env(safe-area-inset-right)); }
   html.odin-fs .weather-news.is-open { top: calc(50px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); right: auto; width: 480px; }

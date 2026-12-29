@@ -1518,7 +1518,7 @@ function applyWeather() {
 }
 function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
 const weatherPage = {
-  state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
+  state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
   stage: () => loadOdinRblStage(),
   town: async (to, scene) => { if (await weatherBridge()) selectTownWorldMap(to.map, scene); },
   // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等

@@ -55,7 +55,7 @@ const RAINBOW_FS = glsl(
   '  float inside = smoothstep(42.0, 40.2, a) * smoothstep(27.0, 39.5, a), dark = smoothstep(42.4, 43.6, a) * smoothstep(50.6, 48.8, a);',
   '  c += vec3(0.90, 0.95, 1.0) * uBow.w * inside * inside;',
   '  vec2 q = d.xz * 3.0; float veil = 0.80 + 0.20 * sin(q.x * 1.7 + 0.6) * sin(q.y * 1.3 + h * 4.0); // 雨幕有厚薄，虹不會整圈一樣亮',
-  '  float k = air(h) * veil; c *= uTint * k;',
+  '  float k = air(h) * veil; c *= uTint * k * mix(1.4, 0.7, smoothstep(0.05, 0.55, h)); // 兩腳最亮、拱頂最淡（g211-weather-evidence/tables/彩虹.md）',
   '  color = vec4(max(c + grain(), 0.0), 1.0 - uBow.z * dark * k);',
   '}',
 );
@@ -222,7 +222,7 @@ const MOON_FS = glsl(
   '    face *= 0.80 + 0.20 * sqrt(max(1.0 - r * r, 0.0));',
   '    vec3 lit = vec3(1.0, 0.975, 0.92) * face * mix(1.0, 0.55, smoothstep(uSun.z + 0.9, uSun.z, d)); // 半影：先灰一點',
   '    vec3 blood = mix(vec3(0.60, 0.255, 0.140), vec3(0.235, 0.066, 0.044), smoothstep(0.02, 0.80, deep)) * (0.30 + 0.90 * face) * (0.42 + 0.58 * uSun.w); // 影子裡：邊緣銅橘、越深越暗紅，不是鮮紅；還沒全蝕時亮的那一側搶眼，影子裡只剩暗褐',
-  '    blood += vec3(0.05, 0.10, 0.13) * smoothstep(0.16, 0.0, deep) * face; // 影子最外圈一點點藍灰（臭氧層透過來的光）',
+  '    blood += vec3(0.08, 0.20, 0.28) * smoothstep(0.2, 0.0, deep) * face; // 影子最外圈一點點藍灰（臭氧層透過來的光）',
   '    c = mix(lit, blood, umbra) * disc;',
   '  }',
   '  vec3 halo = mix(vec3(0.62, 0.70, 0.86), vec3(0.42, 0.13, 0.08), uSun.w);',

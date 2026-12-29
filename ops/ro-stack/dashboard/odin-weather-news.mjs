@@ -62,11 +62,11 @@ function createSpeaker({ fetcher, now }) {
 const TAGS = Object.freeze({ blue: '氣象提醒', yellow: '氣象特報', orange: '氣象警報', red: '大型警報', wonder: '天象奇觀' });
 // 展開後那一行：在哪裡、現在怎樣、還有多久
 export const whereText = (e, ms) => `${e.placeName}・${stateText(e, ms)}`;
-// 航班（notice.flight：{ code 班次, city 哪座城, step 'soon'|'open'|'last'|'gone', at 開放或出發的時刻, ship 海船, next 下一班那句 }）：一行字，時刻用玩家手機的時間
+// 航班（notice.flight：{ code 班次, from 哪座城, to 飛到哪, arrive 抵達時刻, step 'soon'|'open'|'last'|'gone', at 開放或出發的時刻, ship 海船, next 下一班那句 }）：一行字，時刻用玩家手機的時間
 const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export function flightText(f, ms) {
   const s = Math.max(0, Math.ceil((f.at - ms) / 1000)), left = `剩 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, go = f.ship ? '開船' : '起飛', on = f.ship ? '登船' : '登艇';
-  if (f.step === 'gone' || (f.step !== 'soon' && s === 0)) return { when: `已${go}`, left: f.next ?? '' };
+  if (f.step === 'gone' || (f.step !== 'soon' && s === 0)) return ms < f.at + 14e3 || !f.next ? { when: `${f.ship ? '航向' : '飛往'}${f.to}`, left: ms < f.arrive ? `約 ${Math.max(1, Math.round((f.arrive - ms) / 60e3))} 分後抵達` : '已抵達' } : { when: '下一班', left: f.next }; // 出發公告先說飛去哪、多久到，再換成下一班
   return { when: f.step === 'soon' ? `${hhmm(f.at)} 開放${on}` : `${hhmm(f.at)} ${go}`, left };
 }
 // visit(event) → { text, why, go } 或 null：「飛到現場看」那顆鈕（why＝不能去的原因）
@@ -77,7 +77,7 @@ function createBar(doc, { onVoice, voiceOn, visit, now }) {
   track.append(said, rest); view.append(track); head.append(name, tag); flight.append(when, left); line.append(head, flight, view); foot.append(go, voice, shut); full.append(where, why, foot); full.hidden = true; root.append(box, line, full);
   let chars = [], shown = -1, open = false, notice = null, trip = null, anchor = null, tick = 0, page = 0;
   const paintVoice = () => { voice.textContent = voiceOn() ? '語音：開' : '語音：關'; voice.setAttribute('aria-pressed', String(voiceOn())); };
-  const paintTrip = () => { trip = notice && visit?.(notice.event); go.hidden = !trip; why.hidden = !trip?.why; where.textContent = whereText(notice.event, now()); if (trip) { go.textContent = trip.text; go.disabled = Boolean(trip.why); why.textContent = trip.why ?? ''; } };
+  const paintTrip = () => { trip = notice && visit?.(notice.event); go.hidden = !trip; why.hidden = !trip?.why; where.textContent = notice.flight ? `${notice.flight.code}　${notice.flight.from} → ${notice.flight.to}` : whereText(notice.event, now()); if (trip) { go.textContent = trip.text; go.disabled = Boolean(trip.why); why.textContent = trip.why ?? ''; } };
   const setOpen = on => { open = on; full.hidden = !on; root.classList.toggle('is-open', on); line.setAttribute('aria-expanded', String(on)); if (on) { paintVoice(); paintTrip(); } place(); };
   // 倒數：照時刻自己算，條看得到才走，收起就停
   const count = () => { clearTimeout(tick); if (!notice?.flight || root.hidden) return; const t = flightText(notice.flight, now()); when.textContent = t.when; left.textContent = t.left; tick = setTimeout(count, 1000 - now() % 1000 + 5); };
@@ -86,9 +86,9 @@ function createBar(doc, { onVoice, voiceOn, visit, now }) {
   shut.addEventListener('click', () => setOpen(false)); voice.addEventListener('click', () => { onVoice(!voiceOn()); paintVoice(); });
   go.addEventListener('click', leave);
   for (const type of ['pointerdown', 'mousedown', 'touchstart']) root.addEventListener(type, event => event.stopPropagation(), { passive: true }); // 不讓搖桿、轉鏡頭跟著動
-  function place() { // 正在念的字留在框裡：細條一頁一頁翻（第一頁停住，念到右邊放不下下一個字才翻，左邊一定從完整的字開始），兩行的往上推，展開就整段都看得到
+  function place() { // 正在念的字留在框裡：細條一頁一頁翻（第一頁停住；念完一句、下一句放不下就翻，左邊從句首開始；一句比框還長才在句中翻，留三個字銜接），兩行的往上推，展開就整段都看得到
     const strip = getComputedStyle(track).whiteSpace === 'pre'; let x = 0, y = 0;
-    if (!open && strip) { const size = parseFloat(getComputedStyle(track).fontSize) || 14, done = said.offsetWidth; if (done < page) page = 0; if (done - page > view.clientWidth - 2 * size && rest.textContent) page = done; x = page; }
+    if (!open && strip) { const size = parseFloat(getComputedStyle(track).fontSize) || 14, done = said.offsetWidth; if (done < page) page = 0; const room = view.clientWidth - size, next = /[，。、；！？：]$/.test(said.textContent) ? rest.textContent.search(/[，。、；！？：]|$/) + 1 : 0; if (rest.textContent) { if (next && done - page + next * size > room) page = done; else if (done - page > room - size) page = done - 3 * size; } x = page; }
     else if (!open) { const high = parseFloat(getComputedStyle(track).lineHeight) || 23; y = Math.min(Math.max(0, said.offsetHeight - high), Math.max(0, track.scrollHeight - view.clientHeight)); }
     track.style.transform = x || y ? `translate(${-Math.round(x)}px, ${-Math.round(y)}px)` : '';
   }
@@ -96,7 +96,7 @@ function createBar(doc, { onVoice, voiceOn, visit, now }) {
     root, isOpen: () => open,
     show(next, host) {
       notice = next; const text = shownText(notice.words.map(w => w.text).join('')); chars = [...text]; shown = -1; page = 0; root.dataset.grade = notice.grade; root.dataset.notice = notice.id; line.setAttribute('aria-label', `氣象播報：${text}`);
-      const f = notice.flight; root.classList.toggle('is-flight', Boolean(f)); root.dataset.step = f?.step ?? ''; name.textContent = f ? f.city : host?.name ?? ''; tag.textContent = f ? f.code : notice.event.show?.tag ?? TAGS[notice.grade] ?? '氣象特報'; root.classList.toggle('no-face', !host); if (host) root.style.setProperty('--wn-host', host.color); anchor?.free(); anchor = host ? new Anchor(box, host, '') : null;
+      const f = notice.flight; root.classList.toggle('is-flight', Boolean(f)); root.dataset.step = f?.step ?? ''; name.textContent = f ? `${f.from} → ${f.to}` : host?.name ?? ''; tag.textContent = f ? f.code : notice.event.show?.tag ?? TAGS[notice.grade] ?? '氣象特報'; root.classList.toggle('no-face', !host); if (host) root.style.setProperty('--wn-host', host.color); anchor?.free(); anchor = host ? new Anchor(box, host, '') : null;
       root.hidden = false; count(); setOpen(false); doc.documentElement.classList.add('weather-news-on'); this.reach(0);
     },
     talk(o) { anchor?.play({ ...o, serious: notice?.grade === 'red' }); }, hush() { anchor?.stop(); },
@@ -164,7 +164,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
     if (current) return;
     while (running && !doc.hidden) {
       const done = heardNow(), notice = source.now(now()).find(n => !(n.id in done)); if (!notice) return;
-      const mine = current = new AbortController(); current.notice = notice; remember(notice);
+      const mine = current = new AbortController(); current.notice = notice; remember(notice); source.took?.(notice);
       try { await perform(notice, mine.signal); } catch (error) { globalThis.console?.warn?.('Weather news skipped', error); }
       if (current !== mine) return; quiet(); bar?.hide(); current = null;
     }
@@ -184,6 +184,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
     },
     voice(on) { voicePref = on === true; try { store?.setItem(VOICE_KEY, voicePref ? 'on' : 'off'); } catch { /* 這次照樣有效 */ } },
     stop() { running = false; clearTimeout(alarm); clearTimeout(early); speaker.drop(); doc.removeEventListener('visibilitychange', sight); unlisten?.(); unlisten = null; halt(); bar?.root.remove(); bar = null; audio = null; doc.head.querySelector('link[data-weather-news]')?.remove(); styled = null; },
+    look: wake, // 換了地圖：看看這裡有沒有該播的
     state: () => ({ running, voice: voicePref, playing: current?.notice.id ?? null }),
   };
   return api;

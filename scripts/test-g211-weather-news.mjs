@@ -70,10 +70,10 @@ void test('純函式：設定預設關、索引只收自己網站；字數照時
   assert.equal(variantOf(INDEX, LINES[4].text, 'voice-3').voice_id, 'voice-3'); assert.equal(variantOf(INDEX, '沒有這句', 'voice-3'), null); assert.equal(variantOf({ lines: [{ text: 'a', variants: [{ voice_id: 'v', audio: 'x', timing: 'y', ready: false }] }] }, 'a', 'v'), null); assert.equal(variantOf(null, 'a', 'v'), null);
 });
 void test('航班：開放時刻、起飛時刻與倒數照時鐘算；時間到了不會出現負數', () => {
-  const at = new Date(2026, 11, 30, 14, 25).getTime(), open = { step: 'open', at, ship: false };
+  const at = new Date(2026, 11, 30, 14, 25).getTime(), open = { step: 'open', at, ship: false, from: '艾音布羅克', to: '朱諾', arrive: at + 250e3 };
   assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.equal(flightText({ ...open, step: 'last' }, at - 8e3).left, '剩 0:08');
-  assert.deepEqual(flightText({ ...open, step: 'soon', ship: true }, at - 60e3), { when: '14:25 開放登船', left: '剩 1:00' }); assert.equal(flightText(open, at + 5e3).when, '已起飛');
-  assert.deepEqual(flightText({ ...open, step: 'gone', next: '下一班 朱諾 14:50' }, at + 8e3), { when: '已起飛', left: '下一班 朱諾 14:50' });
+  assert.deepEqual(flightText({ ...open, step: 'soon', ship: true }, at - 60e3), { when: '14:25 開放登船', left: '剩 1:00' }); assert.deepEqual(flightText(open, at + 5e3), { when: '飛往朱諾', left: '約 4 分後抵達' });
+  assert.deepEqual(flightText({ ...open, step: 'gone', next: '下一班 朱諾 14:50' }, at + 8e3), { when: '飛往朱諾', left: '約 4 分後抵達' }); assert.deepEqual(flightText({ ...open, step: 'gone', next: '朱諾 → 里希塔樂 14:50' }, at + 15e3), { when: '下一班', left: '朱諾 → 里希塔樂 14:50' }); assert.deepEqual(flightText({ ...open, step: 'gone', ship: true, to: '依斯魯得' }, at + 270e3), { when: '航向依斯魯得', left: '已抵達' });
 });
 void test('登船廣播一句只錄一位：不管輪到誰都用錄好的那位；同一則後面的句子也是他，他沒錄就只有字', () => {
   const v = (voice_id, ready = true) => ({ voice_id, ready, audio: `${voice_id}.ogg`, starts: [0] }), said = text => ({ text, voice: true });
@@ -115,14 +115,17 @@ void test('航班條：倒數自己走、不多打請求；點整條就前往登
   await stage(TALL, at, async ({ page, all }) => {
     const play = (step, why) => page.evaluate(async ([ms, s, w]) => {
       const { createWeatherNews } = await import('/odin-weather-news.mjs'), t0 = performance.now(), now = () => ms + performance.now() - t0; window.fly?.stop(); window.went = 0;
-      const one = { id: `f:${s}${w}`, moment: 'now', at: ms, host: 0, grade: 'wonder', event: { id: 'f', name: '飛空艇', placeName: '艾音布羅克', phases: { announce: ms - 1, warn: ms - 1, peak: ms, fade: ms + 6e5, clear: ms + 7e5 } }, flight: { code: 'G8-211', city: '艾音布羅克', step: s, at: ms + 6e5, next: '下一班 朱諾 14:50' }, words: [{ text: '現在開放登艇，十分鐘後起飛。請旅客前往登艇口，免費搭乘。', voice: false }] };
+      const one = { id: `f:${s}${w}`, moment: 'now', at: ms, host: 0, grade: 'wonder', event: { id: 'f', name: '飛空艇', placeName: '艾音布羅克', phases: { announce: ms - 1, warn: ms - 1, peak: ms, fade: ms + 6e5, clear: ms + 7e5 } }, flight: { code: 'G8-211', from: '艾音布羅克', to: '里希塔樂', arrive: ms + 85e4, step: s, at: ms + 6e5, next: '下一班 朱諾 14:50' }, words: [{ text: '現在開放登艇，十分鐘後起飛。請旅客前往登艇口，免費搭乘。', voice: false }] };
       window.fly = createWeatherNews({ now, store: null, source: { now: () => [one], next: () => null }, visit: () => ({ text: '前往登艇口', why: w, go: () => { window.went++; } }) }); window.fly.set({ on: true, index: '/weather-voice/index.json' });
     }, [at, step, why]).then(() => page.waitForFunction(() => document.querySelector('.is-flight:not([hidden]) .wn-left')?.textContent));
     const left = () => page.textContent('.is-flight .wn-left'), full = () => page.isVisible('.is-flight .wn-full');
     await page.evaluate(() => window.news.stop()); await play('open', null); all.length = 0; const a = await left(); assert.match(a, /^剩 (10:00|9:5\d)$/); await page.waitForFunction(x => document.querySelector('.wn-left').textContent !== x, a, { timeout: 2500 }); assert.deepEqual(all, []);
+    const spill = () => page.evaluate(() => { const bar = document.querySelector('.is-flight').getBoundingClientRect(); return ['.wn-tag', '.wn-name', '.wn-flight > b', '.wn-left'].filter(s => { const r = document.querySelector(`.is-flight ${s}`).getBoundingClientRect(); return !r.width || r.right > bar.right - 6 || r.bottom > bar.bottom || r.top < bar.top; }); });
+    assert.equal(await page.textContent('.is-flight .wn-name'), '艾音布羅克 → 里希塔樂'); assert.deepEqual(await spill(), [], '最長的兩個城名放得下');
+    for (const c of ['odin-fs', 'odin-explore-lock']) { await page.evaluate(k => document.documentElement.classList.add(k), c); assert.deepEqual(await spill(), [], `${c} 也放得下`); await page.evaluate(k => document.documentElement.classList.remove(k), c); }
     assert.deepEqual(await covered(page), []); await page.click('.wn-line'); assert.equal(await page.evaluate(() => window.went), 1); assert.equal(await full(), false);
     await play('open', '角色資料還沒到，請稍候'); await page.click('.wn-line'); assert.equal(await full(), true); assert.equal(await page.evaluate(() => window.went), 0); assert.match(await page.textContent('.wn-why'), /還沒到/);
-    await play('gone', null); await page.click('.wn-line'); assert.equal(await page.evaluate(() => window.went), 0); assert.equal(await full(), false); assert.equal(await left(), '下一班 朱諾 14:50');
+    await play('gone', null); await page.click('.wn-line'); assert.equal(await page.evaluate(() => window.went), 0); assert.equal(await full(), false); assert.equal(await page.textContent('.is-flight .wn-flight'), '飛往里希塔樂約 14 分後抵達');
     await page.evaluate(() => { window.fly.stop(); }); assert.equal(await page.locator('.weather-news').count(), 0);
   }, { setting: null });
 });
