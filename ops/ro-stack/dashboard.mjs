@@ -70,7 +70,7 @@ import { createNpcChat } from './npc-chat.mjs';
 import { createNpcStory } from './npc-story.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
-import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
+import { flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
 import { shipMessage } from './ship-lines.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
@@ -467,7 +467,7 @@ const stateSseBroker = new StateSseBroker({
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
-const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
+const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(Boolean(stateSseBroker.settings.ships))); // 船班（{"ships": true}）
 stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
@@ -977,7 +977,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? (FLIGHTS_ON ? flightView(id, mapId, Date.now()) : null) : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -4505,7 +4505,7 @@ const connectionChatCache = createConnectionChatCache({
   },
 });
 // G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）
-const weatherCapability = () => (stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {});
+const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
