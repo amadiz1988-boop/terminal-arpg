@@ -1,10 +1,11 @@
 // G8L-211 劇情畫面：記號挑誰、推送怎麼併、問題怎麼排、關掉之後什麼都不剩。文本只用 fixtures 的假故事。
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync } from 'node:fs';
-import { MARK, mergeMarks, pickMarks, standingMarks, createStoryMarks } from '../ops/ro-stack/dashboard/odin-story-marks.mjs';
+import { MARK, createStoryMarks, mergeMarks, pickMarks, poseSteps, standingMarks, tint } from '../ops/ro-stack/dashboard/odin-story-marks.mjs';
 import { createStory } from '../ops/ro-stack/dashboard/odin-story.mjs';
 import { askRows } from '../ops/ro-stack/dashboard/odin-story-talk.mjs';
 import { mountGreetBar } from '../ops/ro-stack/dashboard/odin-greet-bar.mjs';
 import { GUIDE, daysText, noLink, openStoryBook } from '../ops/ro-stack/dashboard/odin-story-book.mjs';
+import { countGl } from './lib/frame-budget.mjs';
 import { openStoryChoice, openStoryEnding } from '../ops/ro-stack/dashboard/odin-story-choice.mjs';
 
 test('記號：走近才亮、走開一點不閃、主線先、有上限', () => {
@@ -32,6 +33,19 @@ test('換圖：上一張的記號當下就沒了，新的一張沒有自己的�
   const m = createStoryMarks({ EntityManager: { forEach: f => f(e), get: () => e }, Camera: {}, Session: { Entity: { position: [9, 9] } }, Altitude: {}, map: () => map, now: () => t, picture: async () => { throw new Error('沒有圖'); }, warn: () => {} });
   m.set({ map: 'testmap', on: { 'testmap:?:10,10': 'main' } }); m.draw(gl()); assert.deepEqual(m.diagnostics().shown.map(s => s.id), ['testmap:?:10,10']);
   map = 'testroom'; t = 16; m.draw(gl()); assert.deepEqual(m.diagnostics().shown, []);
+});
+
+test('染色：黑色驚嘆號不動、泡泡照明暗換成金和天藍；停在開始淡掉的前一格', () => {
+  const px = () => new Uint8ClampedArray([3, 4, 3, 255, 160, 150, 150, 255, 255, 255, 255, 255, 9, 9, 9, 0]), G = tint(px(), 'main'), B = tint(px(), 'side'), sum = (p, i) => p[i] + p[i + 1] + p[i + 2];
+  for (const p of [G, B]) { assert.deepEqual([...p.slice(0, 4)], [3, 4, 3, 255]); assert.ok(sum(p, 4) < sum(p, 8) * 0.7, '邊緣比中間深'); } assert.ok(G[8] > G[10] + 100 && B[10] > B[8] + 80);
+  const at = a => ({ layers: [{ color: [1, 1, 1, a] }] }); assert.equal(poseSteps([at(1), at(0.98), at(0.8), at(0)]), 2);
+});
+test('★記號全開：四個一次畫完、每格固定幾個指令、不配新緩衝；冒出來一次就停住；走遠淡掉後一個指令都不送', () => {
+  let t = 0, me = [10, 10]; const all = Array.from({ length: 6 }, (_, i) => ({ GID: i + 1, _job: 53, position: [10 + i % 3, 10 + (i >> 1), 0], objecttype: 6, constructor: { TYPE_PC: 0 } })), seen = [], raw = new Proxy({ canvas: {}, drawingBufferWidth: 780, drawingBufferHeight: 1688, isContextLost: () => false, getProgramParameter: () => true, getUniformLocation: (_p, n) => n, uniform3fv: (_u, v) => seen.push(v[0]) }, { get: (o, k) => (k in o ? o[k] : /^[A-Z]/.test(String(k)) ? k : () => ({})) }), { gl: g, sum } = countGl(raw);
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -10, 0, -60, 1], P = [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0], on = Object.fromEntries(all.map(e => [`testmap:53:${e.position[0]},${e.position[1]}`, 'main'])); let art = null;
+  const m = createStoryMarks({ EntityManager: { forEach: f => all.forEach(f), get: id => all[id - 1] }, Camera: { modelView: I, projection: P }, Session: { get Entity() { return { position: me }; } }, Altitude: {}, map: () => 'testmap', now: () => t, picture: () => art, warn: (_a, e) => { throw e; }, track: () => ({ unit: 0, tex2d: new Map([['TEXTURE0', 0]]), viewport: [0, 0, 1, 1], on: {}, mask: [1, 1, 1, 1], clear: [0, 0, 0, 0], scissor: [0, 0, 1, 1], blend: [1, 1, 1, 1] }) }); art = { width: 8, height: 2, data: new Uint8Array(64), steps: 20, delay: 50 };
+  const frame = () => { t += 16; m.draw(g); }; m.set({ map: 'testmap', on }); frame(); return tick().then(() => { for (let i = 0; i < 90; i++) frame(); assert.deepEqual([seen[0], Math.max(...seen), seen.at(-1)], [0, 19, 19], '冒出來一次就停'); const was = { ...sum }, N = 100; for (let i = 0; i < N; i++) frame(); const per = Object.fromEntries(Object.keys(sum).map(k => [k, (sum[k] - was[k]) / N])); console.log('記號全開每格', JSON.stringify(per)); assert.equal(per.draws, 1); assert.equal(per.vertices, 16); assert.equal(per.buffers, 0); assert.equal(per.uploadBytes, 0);
+    me = [90, 90]; for (let i = 0; i < 60; i++) frame(); const end = { ...sum }; for (let i = 0; i < 50; i++) frame(); assert.deepEqual({ ...sum }, end); });
 });
 
 function rig({ map = 'testmap', reply = () => null } = {}) {
