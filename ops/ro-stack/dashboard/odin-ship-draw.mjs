@@ -91,7 +91,7 @@ in vec2 q; uniform float amt, asp; out vec4 o; void main() { float k = clamp(amt
 const BLOT_VS = `${HEAD}
 layout(location=0) in vec3 P; uniform mat4 VP; out vec2 q; uniform vec4 at; uniform vec2 dir; void main() { vec2 d = P.xy - at.xy; q = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x))) / at.zw; gl_Position = VP * vec4(P, 1.); gl_Position.z -= .0006 * gl_Position.w; }`;
 const BLOT_FS = `${HEAD}
-in vec2 q; uniform float amt; out vec4 o; void main() { o = vec4(0., 0., 0., amt * smoothstep(1.12, .78, length(q))); }`;
+in vec2 q; uniform float amt; out vec4 o; void main() { o = vec4(0., 0., 0., amt * (1. - smoothstep(.78, 1.12, length(q)))); }`;
 
 export const rails = (() => { // 登船口的欄杆：三根柱、三條橫桿；站在樓梯最上一階（高 3），收起時整片往下藏進那一階
   const box = (a, b, t) => { const d = b.map((v, i) => v - a[i]), L = Math.hypot(...d), f = d.map(v => v / L), s = Math.abs(f[2]) > 0.9 ? [0, -1, 0] : [f[1], -f[0], 0], u = [s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]], at = (e, i, j) => e.map((v, k) => v + (s[k] * i + u[k] * j) * t / 2), O = []; for (const [i, j, i2, j2, n] of [[-1, -1, 1, -1, u.map(v => -v)], [1, -1, 1, 1, s], [1, 1, -1, 1, u], [-1, 1, -1, -1, s.map(v => -v)]]) { const q = [at(a, i, j), at(a, i2, j2), at(b, i, j), at(b, i2, j2)]; for (const [k, x, y] of [[0, 0, 0], [1, 0.06, 0], [2, 0, L / 4], [2, 0, L / 4], [1, 0.06, 0], [3, 0.06, L / 4]]) O.push([q[k], n, [y + 0.1, x + 0.355]]); } return O; };

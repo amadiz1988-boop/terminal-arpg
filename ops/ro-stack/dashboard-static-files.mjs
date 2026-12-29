@@ -386,6 +386,7 @@ const browserFiles = [
   "odin-film.mjs",
   "odin-finger-film.mjs",
   "odin-finger-strike.mjs",
+  "odin-first-words.mjs",
   "odin-flight-board.css",
   "odin-flight-board.mjs",
   "odin-flight-lines.mjs",
