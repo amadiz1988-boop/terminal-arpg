@@ -108,8 +108,8 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
 
   // ---- 這張圖、這一刻有哪些時間表
   function plans(map, ms, base, walkable, all) { // all：剛進圖（載入畫面還蓋著）全部排好；平常一次最多排一班，剩下的下一格再排
-    let left = all ? Infinity : 1, more = false;
-    const kind = decks[map] ?? data.maps[map].kind, L = around(kind, ms).filter(f => (decks[map] ? ms > f.openAt - 20000 && ms < f.arriveAt + 25000 : f.from === map && ms > f.openAt - 420000 && ms < f.departAt + 420000));
+    const kind = decks[map] ?? data.maps[map].kind; if (!runs().includes(kind)) return { L: [], more: false }; // 航班關了：場上的人幾秒內淡出
+    let left = all ? Infinity : 1, more = false; const L = around(kind, ms).filter(f => (decks[map] ? ms > f.openAt - 20000 && ms < f.arriveAt + 25000 : f.from === map && ms > f.openAt - 420000 && ms < f.departAt + 420000));
     const out = L.flatMap(f => { const key = `${map}:${f.id}`; if (!scripts.has(key) && left-- <= 0) { more = true; return []; } return keep(scripts, key, () => (decks[map] ? deck(f, map, walkable) : shore(f, map, base, walkable))); });
     return { L: out, more };
   }
