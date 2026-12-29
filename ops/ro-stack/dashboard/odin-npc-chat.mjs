@@ -4,6 +4,7 @@
 import { acquireMicrophone, bindRecording } from './voice-recording.mjs';
 import { applySoundVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
 import { validCaptionStarts } from './npc-caption-timing.mjs';
+import { npcClips } from './npc-clips.mjs';
 import { sysLine } from './odin-npc-sys-lines.mjs';
 
 export const CHAT = Object.freeze({ idle: 15000, typing: 40000, part: 1800, answer: 14000, step: 32, keep: 5000, reach: 60, least: 400,
@@ -54,6 +55,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   let voiceEvents;
   let finishCaption;
   let closeTimer;
+  const clips = fixedVoice ? npcClips(win) : null, soon = () => open && audible() && !doc.hidden && !win.navigator?.connection?.saveData; // 提前載：窗關了、靜音、背景、省流量都不載
   let live = null; // 現場產生的話（npc-live-voice.mjs）：一段一段推來，接著播
   const hush = () => { if (live && !live.over) void post({ commandId: uuid(), op: 'hush' }).catch(() => {}); stopVoice(); }; // 不聽了：伺服器也別再產生
   const stopVoice = () => {
@@ -64,7 +66,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     playback?.removeAttribute('src');
     playback = undefined;
   };
-  const updateVoiceVolume = () => { if (playback) applySoundVolume(playback, 0.35); if (live && !audible()) hush(); };
+  const updateVoiceVolume = () => { if (!audible()) clips.cancel(); if (playback) applySoundVolume(playback, 0.35); if (live && !audible()) hush(); };
   const audible = () => { const p = audioPrefs(); return !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0; };
   const unsubscribeVoice = fixedVoice ? onAudioPrefs(updateVoiceVolume, win) : () => {};
   function playVoice({ text, audioUrl }, onReady, onFallback) {
@@ -79,8 +81,8 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
       if (audio.muted) { stopVoice(); return false; }
       audio.addEventListener('playing', onReady, { once: true, signal });
       audio.addEventListener('error', onFallback, { once: true, signal });
-      audio.src = audioUrl;
-      void audio.play().catch(onFallback);
+      const failed = () => { if (!signal.aborted) onFallback(); };
+      void clips.load(audioUrl).then(src => { if (signal.aborted) return; audio.src = src; return audio.play(); }).catch(failed);
       return true;
     } catch { stopVoice(); return false; }
   }
@@ -172,7 +174,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   }
   const own = when => { tip(''); say(sysLine(npc.id, when)); };
   function close(after = 0, why = 'end') {
-    if (!open) return; clearTimeout(closeTimer); const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); unsubscribeVoice(); hush(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done({ why, low }); };
+    if (!open) return; clearTimeout(closeTimer); const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); clips?.cancel(); unsubscribeVoice(); hush(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done({ why, low }); };
     over = true; clearTimeout(idle); paint(); if (after) closeTimer = setTimeout(end, after); else end();
   }
   const bye = why => { stopVoice(); if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(0, why); };
@@ -185,7 +187,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move);
     const caption = say(r.text, live ? null : playback, r.captionStarts); // 話在小窗裡，頭上只冒表情
     if (r.help) line('help', r.help);
-    low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
+    low ||= r.low === true; offer(r.end ? [] : r.chips ?? []); if (!r.end && Array.isArray(r.next) && soon()) void clips?.ahead(r.next);
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
     if (r.end) {
       const hold = r.leave || idling ? rules.part : rules.keep;
@@ -258,7 +260,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
 
   const lift = () => { const v = win.visualViewport, lost = v ? Math.max(0, win.innerHeight - v.height - v.offsetTop) : 0; home.dataset.kb = lost > 120 ? '1' : ''; home.style.setProperty('--kb', `${lost > 120 ? Math.round(lost) : 0}px`); if (card) scroll(); }; // 手機鍵盤蓋住下面：往上讓（同 chat-room.mjs）
   win.visualViewport?.addEventListener('resize', lift); lift(); win.addEventListener('native:social', heard);
-  if (liveVoice) doc.addEventListener('visibilitychange', () => { if (doc.hidden) hush(); }, { signal: leave.signal });
-  alive(); void send({ op: 'open', npc: npc.id, ...scene }); // scene：野外遇到的多帶 { where: 'field', beaten }
+  if (fixedVoice) doc.addEventListener('visibilitychange', () => { if (doc.hidden) { clips.cancel(); if (liveVoice) hush(); } }, { signal: leave.signal });
+  clips?.begin(); alive(); void send({ op: 'open', npc: npc.id, ...scene }); // scene：野外遇到的多帶 { where: 'field', beaten }
   return { close: () => { if (!open) return; if (!over) bye('away'); else if (playback) close(0, 'away'); }, state: () => ({ open, over, low, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
 }

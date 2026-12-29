@@ -71,8 +71,9 @@ test('A5：沒有 mirror（沒人看／等全量／gone）才讀 live 列一次'
 });
 
 test('A5：dashboard 兩個 onHub 入口（GET /api/gacha、抽／換的 admission）都用推送優先的 reader', () => {
-  assert.match(dashboard, /const gachaLive = gachaHubLive\(\(id\) => stateSseBroker\.live\.mirror\(id\), jobChangeReaders\.readLive[,)]/);
+  assert.match(dashboard, /const gachaLive = gachaHubLive\(\(id\) => stateSseBroker\.live\.mirror\(id\), countedReadLive[,)]/);
   assert.match(dashboard, /readEntry: \(viewer\) => readGachaEntry\(viewer, gachaLive,/);
+  assert.match(dashboard, /const countedReadLive = \(id\) => \{ serviceSnapshots\.fellBack\('GACHA_PLACE', 'NO_MIRROR'\); return jobChangeReaders\.readLive\(id\); \};/); // PK-N5 2b: the same row, counted
   assert.match(dashboard, /handleGachaRequest\(request, response, account, url, \{[^}]*readLive: gachaLive,/);
   assert.doesNotMatch(dashboard, /readGachaEntry\(viewer, jobChangeReaders\.readLive/);
 });
@@ -149,7 +150,7 @@ test('r2 §1：離開時留下的位置有上限（留最新、丟最舊），�
 });
 
 test('r2 §1：dashboard 的 onHub reader 帶入 live.released', () => {
-  assert.match(dashboard, /const gachaLive = gachaHubLive\(\(id\) => stateSseBroker\.live\.mirror\(id\), jobChangeReaders\.readLive, \(id\) => stateSseBroker\.live\.released\(id\) \?\? null\);/);
+  assert.match(dashboard, /const gachaLive = gachaHubLive\(\(id\) => stateSseBroker\.live\.mirror\(id\), countedReadLive, \(id\) => stateSseBroker\.live\.released\(id\) \?\? null\);/);
 });
 
 test('r2 §1：新 viewer 第一個收到的是 gone（角色不在 map）→ 留下的位置作廢；不可信的 mirror（hub 斷線等全量）離開時不留', async () => {

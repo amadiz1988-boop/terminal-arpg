@@ -215,6 +215,8 @@ export const RIM_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; o
   '  vec2 bo = (0.5 - vUv) * bev * bev * 0.014; o = vec4(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b, 1.0); }'].join(NL);
 const OVER_HEAD = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uScene, uOver;'];
 export const OVER_OUT_FS = [...OVER_HEAD, 'void main() { vec4 L = texture(uOver, vUv); o = vec4(min(texture(uScene, vUv).rgb * L.a + L.rgb, vec3(1.0)), 1.0); }'].join(NL); // 場景在貼圖裡（遊戲現在的手機畫法）：讀場景＋小圖，直接出結果
+// 一次合成（plan 'once'）的最外圈：RIM_FS 彎好的景當場疊上小圖。中間那塊用 OVER_OUT_FS，同一趟畫完，不必從畫布抄四條邊回來
+export const OVER_RIM_FS = RIM_FS.replace('void main() {', 'uniform sampler2D uOver; void main() {').replace(/ \}$/, ' vec4 L = texture(uOver, vUv); o.rgb = min(o.rgb * L.a + L.rgb, vec3(1.0)); }');
 export const OVER_MIX_FS = [...OVER_HEAD, 'void main() { o = texture(uOver, vUv); }'].join(NL); // 場景已經在畫布上：混色（來源 × 1 ＋ 畫布 × 來源的透明度）疊上去，只讀小圖
 // 浮塵（配 COMP_VS 第 6 個頂點以後）：COMP_FS 那一句加亮原文照用；「後面的景夠不夠暗」改看拼出來的小圖（uScene 綁小圖）。混色同上
 export const OVER_MOTE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o; uniform sampler2D uScene, uAirMap;',
