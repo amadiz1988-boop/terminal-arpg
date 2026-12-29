@@ -297,6 +297,15 @@ void test('server: any account\'s report is written to the existing rolling file
 });
 
 // 12/25 手機變熱：自己看得出來的只有「每格隔多久」越來越長。每滿 3 分鐘一筆，不滿的不記，正常離開也送得出去，報表一頁一行
+void test('sizeBad / gone (12/29, the guardian that kept changing size): from the page\'s snapshot into the level row, sent after a normal end, and still there in the file the server writes', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'hunt-diary-')); try {
+    const p = phone(), diary = createHuntDiary({ storage: p.page(), win: window(), snap: () => ({ map: 'prt_fild08', mode: 'immersive', sizeBad: 7, gone: 2 }) }); diary.level({ lv: 1, was: 0 }); diary.note('hide'); const sent = takeHuntDiary(p.page());
+    const registry = JSON.parse(readFileSync(new URL('../ops/ro-stack/web-experience/action-registry.json', import.meta.url), 'utf8')), sink = createProductionTelemetry({ registry, enabled: true, canaryAccountIds: [], rollingFilePath: path.join(dir, 'web-experience-telemetry.ndjson'), now: () => 777 });
+    assert.equal(sink.record(JSON.parse(JSON.stringify(sent)), { accountId: 1 }).accepted, true); await sink.close?.();
+    const [line] = (await readFile(path.join(dir, (await readdir(dir))[0]), 'utf8')).trim().split('\n').map(l => JSON.parse(l)), at = line.rows.find(r => r.kind === 'level'); assert.deepEqual([at.sizeBad, at.gone], [7, 2]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 void test('warm: every full 3 minutes after the page opened is one row of averages, cheap per frame, sent after a normal end and read back as one line', async () => {
   const p = phone(), storage = p.page(), win = window(); let up = 0, t = 0; win.performance = { now: () => up * 1000 }; const d = createHuntDiary({ storage, win, snap: () => ({ map: up < 300 ? 'payon' : 'prt_fild08', mode: 'explore' }) });
   const go = (s, ms, busy) => { for (const end = t + s * 1000; t < end;) { t += ms; up = t / 1000; d.frame(t, ms, false, busy); } }, warm = () => rows(storage).filter(r => r.kind === 'warm');
