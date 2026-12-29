@@ -114,10 +114,11 @@ for r in inventory:
 groups, pictures, mapping = [], [], []
 for sprite, rows in drawn.items():
     named = {re.sub(r'\s+', ' ', n).strip() for n in judged.get(sprite, {}).get('有名有姓的角色（以；分隔）', '').split('；') if n.strip()}
+    titled = {n for n in judged.get(sprite, {}).get('沒有專名的劇情角色（以；分隔）', '').split('；') if n}
     alias = {'斐揚元老 子堅': '子堅'}
     story, rest = defaultdict(list), []
     for r in rows:
-        story[alias.get(name(r), name(r))].append(r) if name(r) in named and STORY.match(r['source']) else rest.append(r)
+        story[alias.get(name(r), name(r))].append(r) if name(r) in named | titled and STORY.match(r['source']) else rest.append(r)
     # 同一人在城內也有一般站位時併回他自己那張
     for r in rest[:]:
         if alias.get(name(r), name(r)) in story:

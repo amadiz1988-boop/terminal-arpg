@@ -12,7 +12,7 @@
 "alberta:105:23,238",解說員,alberta,105-0
 "alberta:105:98,202",警衛士兵,alberta,105-0
 "alberta:107:119,221",廈爾倫,alberta,107-1
-"alberta:109:48,30",巴特家的管家,alberta,109-0
+"alberta:109:48,30",巴特家的管家,alberta,109-1
 "alberta:112:113,60",卡普拉 職員,alberta,112-0
 "alberta:116:28,229",卡普拉 職員,alberta,116-0
 "alberta:121:246,114",龜島學者,alberta,121-0
@@ -38,7 +38,7 @@
 "alberta:729:124,67",伊甸園傳送師,alberta,729-0
 "alberta:730:30,65",亞卡其,alberta,730-1
 "alberta:751:196,146",十字軍,alberta,751-0
-"alberta:755:165,83",看起來 很怪僻的爺爺,alberta,755-0
+"alberta:755:165,83",看起來 很怪僻的爺爺,alberta,755-1
 "alberta:766:179,141",異國的寵物商人,alberta,766-0
 "alberta:776:246,62",崑崙宣傳使臣,alberta,776-0
 "alberta:787:120,206",宏達,alberta,787-1
@@ -64,14 +64,14 @@
 "alberta_in:10004:177,29",魔導戰甲商人,alberta,10004-0
 "alberta_in:101:180,15",防具商人,alberta,101-0
 "alberta_in:10234:177,21",符咒商人,alberta,10234-0
-"alberta_in:109:114,178",看起來很特別的 管家,alberta,109-0
-"alberta_in:120:23,104",烏龜老伯,alberta,120-0
+"alberta_in:109:114,178",看起來很特別的 管家,alberta,109-2
+"alberta_in:120:23,104",烏龜老伯,alberta,120-1
 "alberta_in:120:28,145",老爺爺,alberta,120-0
 "alberta_in:125:173,76",魔物認養,alberta,125-0
 "alberta_in:47:122,53",蔡露奇,alberta,47-1
 "alberta_in:49:188,21",武器商人,alberta,49-0
 "alberta_in:49:20,183",青年,alberta,49-0
-"alberta_in:53:120,93",伊洛莫的母親,alberta,53-0
+"alberta_in:53:120,93",伊洛莫的母親,alberta,53-1
 "alberta_in:53:32,142",服務員 珍妮,alberta,53-0
 "alberta_in:558:176,97",高級藥水商人,alberta,558-0
 "alberta_in:59:58,52",採購部許書生,alberta,59-0
@@ -101,13 +101,13 @@
 "alberta_in:91:55,142",造型師,alberta,91-0
 "alberta_in:98:70,51",Guarnien,alberta,98-1
 "alde_alche:122:101,184",精通 鍊金術師,aldebaran,122-0
-"alde_alche:57:145,19",首席研究員,aldebaran,57-0
+"alde_alche:57:145,19",首席研究員,aldebaran,57-1
 "alde_alche:740:24,188",公會銷售員,aldebaran,740-0
 "alde_alche:744:27,185",鍊金術師 組合員,aldebaran,744-0
 "alde_alche:748:79,19",實驗專家,aldebaran,748-0
 "alde_alche:748:88,180",磨斯蘭,aldebaran,748-1
 "alde_alche:749:169,162",鍊金術師,aldebaran,749-0
-"alde_alche:749:175,107",怪癖的 鍊金術師,aldebaran,749-0
+"alde_alche:749:175,107",怪癖的 鍊金術師,aldebaran,749-1
 "alde_alche:750:13,15",研究者,aldebaran,750-0
 "alde_alche:755:38,184",材料販售商,aldebaran,755-0
 "alde_alche:805:35,186",鍊金術師公會人員,aldebaran,805-0
@@ -258,7 +258,7 @@
 "ayothaya:116:212,169",卡普拉 職員,ayothaya,116-0
 "ayothaya:729:221,191",伊甸園傳送師,ayothaya,729-0
 "ayothaya:838:171,152",少女,ayothaya,838-0
-"ayothaya:838:233,105",看似堅強的 女人,ayothaya,838-0
+"ayothaya:838:233,105",看似堅強的 女人,ayothaya,838-1
 "ayothaya:839:146,86",哎喲泰雅 解說員 盧雅,ayothaya,839-0
 "ayothaya:839:203,169",努伊／哎喲泰雅 解說員 盧藝,ayothaya,839-0
 "ayothaya:83:203,178",食材商人,ayothaya,83-0
@@ -317,7 +317,7 @@
 "cmd_in02:101:178,92",賽依倫妮,comodo,101-0
 "cmd_in02:109:57,62",Moo,comodo,109-0
 "cmd_in02:48:73,81",Martine,comodo,48-0
-"cmd_in02:49:32,140",首領,comodo,49-0
+"cmd_in02:49:32,140",首領,comodo,49-1
 "cmd_in02:51:48,55",斯科塞基,comodo,51-0
 "cmd_in02:709:64,43",羅伯托,comodo,709-0
 "cmd_in02:721:146,180",卡普拉 蜜絲緹,comodo,721-0
@@ -332,13 +332,13 @@
 "cmd_in02:97:174,89",平凡的男子,comodo,97-0
 "cmd_in02:98:178,86",斯托內,comodo,98-0
 "comodo:101:296,125",紀念品商人,comodo,101-0
-"comodo:103:112,182",殭屍 婆婆,comodo,103-0
+"comodo:103:112,182",殭屍 婆婆,comodo,103-1
 "comodo:106:232,87",Won,comodo,106-0
-"comodo:109:71,137",Ledrion,comodo,109-1
-"comodo:109:88,97",杜魯那,comodo,109-2
+"comodo:109:71,137",Ledrion,comodo,109-3
+"comodo:109:88,97",杜魯那,comodo,109-4
 "comodo:118:210,154",可疑男子,comodo,118-0
 "comodo:120:68,195",老人,comodo,120-0
-"comodo:479:140,86",無奈的宮廷樂師,comodo,479-0
+"comodo:479:140,86",無奈的宮廷樂師,comodo,479-1
 "comodo:479:196,162",哈利佛,comodo,479-0
 "comodo:486:184,109",卡利安,comodo,486-1
 "comodo:495:103,136",貓咪手 活蝦商人,comodo,495-0
@@ -362,11 +362,11 @@
 "comodo:721:195,150",卡普拉 職員,comodo,721-0
 "comodo:724:106,213",熱帶水果商人,comodo,724-0
 "comodo:729:202,151",伊甸園傳送師,comodo,729-0
-"comodo:730:172,230",流浪武道家,comodo,730-0
+"comodo:730:172,230",流浪武道家,comodo,730-2
 "comodo:731:152,184",Bafhail,comodo,731-1
 "comodo:732:237,217",美侖泰,comodo,732-1
 "comodo:73:164,291",拉可夏,comodo,73-1
-"comodo:741:226,123",流浪詩人,comodo,741-0
+"comodo:741:226,123",流浪詩人,comodo,741-1
 "comodo:742:139,184",學者,comodo,742-0
 "comodo:74:215,307",烤肉媽媽,comodo,74-0
 "comodo:809:135,299",青年,comodo,809-0
@@ -375,7 +375,7 @@
 "comodo:86:193,151",柏勒 羅本,comodo,86-3
 "comodo:86:221,310",烤肉少年,comodo,86-0
 "comodo:86:236,197",Gatan,comodo,86-4
-"comodo:881:339,224",躲藏的男子,comodo,881-0
+"comodo:881:339,224",躲藏的男子,comodo,881-1
 "comodo:896:204,153",公會倉庫 管理員,comodo,896-0
 "comodo:90:180,153",斯諾特拉,comodo,90-1
 "comodo:90:204,148",達彼琳,comodo,90-0
@@ -389,7 +389,7 @@
 "dewata:495:193,169",貓咪手 活蝦商人,dewata,495-0
 "dewata:534:109,262",梅墨,dewata,534-1
 "dewata:534:211,272",民宿主人,dewata,534-0
-"dewata:534:235,56",喀拉喀托火山的守門員,dewata,534-0
+"dewata:534:235,56",喀拉喀托火山的守門員,dewata,534-2
 "dewata:534:278,281",情比金堅的老爺爺,dewata,534-0
 "dewata:535:139,114",史汪特的太太,dewata,535-0
 "dewata:535:145,267",水果商人,dewata,535-0
@@ -402,7 +402,7 @@
 "dewata:536:218,164",武器商人,dewata,536-0
 "dewata:536:229,49",艾爾貝塔方向船員,dewata,536-0
 "dewata:536:245,244",民宿服務員,dewata,536-0
-"dewata:536:78,192",婆羅浮屠佛塔的管理員,dewata,536-0
+"dewata:536:78,192",婆羅浮屠佛塔的管理員,dewata,536-1
 "dewata:536:95,203",導遊,dewata,536-0
 "dewata:537:179,204",德瓦他少女,dewata,537-0
 "dewata:537:202,106",德瓦他導遊,dewata,537-0
@@ -454,9 +454,9 @@
 "ein_in01:63:201,27",工會相關人員,einbech,63-0
 "ein_in01:63:38,29",福 斯培諾,einbech,63-0
 "ein_in01:703:261,241",艾樂 其魯諾,einbech,703-1
-"ein_in01:724:170,266",看起來很成熟的 舞孃,einbech,724-0
-"ein_in01:724:172,266",看起來活潑的 舞孃,einbech,724-0
-"ein_in01:724:174,266",看起來年幼的 舞孃,einbech,724-0
+"ein_in01:724:170,266",看起來很成熟的 舞孃,einbech,724-1
+"ein_in01:724:172,266",看起來活潑的 舞孃,einbech,724-2
+"ein_in01:724:174,266",看起來年幼的 舞孃,einbech,724-3
 "ein_in01:726:24,41",鐵匠工會員,einbech,726-0
 "ein_in01:731:18,28",工會會員,einbech,731-0
 "ein_in01:749:254,35",科學家,einbech,749-0
@@ -513,8 +513,8 @@
 "einbech:10188:218,82",高尼,einbech,10188-0
 "einbech:10188:74,130",倒臥的人,einbech,10188-0
 "einbech:10197:219,80",叛亂者隊員,einbech,10197-0
-"einbech:574:79,100",累壞的老先生,einbech,574-0
-"einbech:575:170,143",愛睏的老奶奶,einbech,575-0
+"einbech:574:79,100",累壞的老先生,einbech,574-1
+"einbech:575:170,143",愛睏的老奶奶,einbech,575-1
 "einbech:632:212,212",阿里韋羅 悠洛西克,einbech,632-0
 "einbech:63:156,243",需要幫助的人,einbech,63-0
 "einbech:709:71,168",疲憊的大叔,einbech,709-0
@@ -550,7 +550,7 @@
 "einbroch:10243:248,205",准它傳送服務,einbroch,10243-0
 "einbroch:10299:41,204",卡亞托斯,einbroch,10299-0
 "einbroch:10300:39,205",亞斯,einbroch,10300-0
-"einbroch:109:107,93",Ledrion,einbroch,109-1
+"einbroch:109:107,93",Ledrion,einbroch,109-3
 "einbroch:415:246,186",Assistant Remain,einbroch,415-1
 "einbroch:495:164,316",貓咪手 活蝦商人,einbroch,495-0
 "einbroch:49:122,250",黑市商人,einbroch,49-0
@@ -559,7 +559,7 @@
 "einbroch:706:173,72",Lospii,einbroch,706-3
 "einbroch:729:250,211",伊甸園傳送師,einbroch,729-0
 "einbroch:731:251,178",Bafhail,einbroch,731-1
-"einbroch:798:149,242",咳嗽的青年,einbroch,798-0
+"einbroch:798:149,242",咳嗽的青年,einbroch,798-1
 "einbroch:83:224,207",食材商人,einbroch,83-0
 "einbroch:846:259,326",乘客,einbroch,846-0
 "einbroch:847:232,255",卡吾羅波,einbroch,847-0
@@ -775,12 +775,12 @@
 "g8l_hub:83:195,174",Donald J. Trump,g8l_hub,83-0
 "g8l_hub:90:195,178",轉職導師,g8l_hub,90-0
 "g8l_hub:90:205,166",Auction Keeper,g8l_hub,90-0
-"gef_tower:64:118,36",發脾氣的 男人,geffen,64-0
+"gef_tower:64:118,36",發脾氣的 男人,geffen,64-2
 "gef_tower:66:57,167",菜鳥收藏家,geffen,66-0
 "gef_tower:700:105,172",屬性點數石商人／碎片商人,geffen,700-0
 "gef_tower:70:111,37",魔法工會 相關人員,geffen,70-0
 "gef_tower:726:57,170",瑪利亞久,geffen,726-1
-"gef_tower:735:102,24",陰沈的巫師,geffen,735-0
+"gef_tower:735:102,24",陰沈的巫師,geffen,735-1
 "gef_tower:742:102,34",梅利托,geffen,742-1
 "gef_tower:748:116,37",愛奴智,geffen,748-2
 "gef_tower:754:113,161",卡拉卡斯,geffen,754-1
@@ -846,20 +846,20 @@
 "geffen_in:636:22,165",忍術道具商人,geffen,636-0
 "geffen_in:63:110,172",克里斯多福,geffen,63-0
 "geffen_in:63:144,166",鐵匠,geffen,63-0
-"geffen_in:64:151,119",大魔法師,geffen,64-0
+"geffen_in:64:151,119",大魔法師,geffen,64-3
 "geffen_in:64:164,109",魔導師,geffen,64-0
-"geffen_in:64:176,105",魔法書管理員貝羅波斯,geffen,64-2
+"geffen_in:64:176,105",魔法書管理員貝羅波斯,geffen,64-4
 "geffen_in:64:77,173",魔法商人,geffen,64-0
 "geffen_in:66:26,178",防具商人,geffen,66-0
 "geffen_in:66:74,144",商人,geffen,66-0
 "geffen_in:68:77,175",打包員工,geffen,68-0
 "geffen_in:68:78,169",高級藥水商人,geffen,68-0
 "geffen_in:700:99,174",礦石鑑定師,geffen,700-0
-"geffen_in:703:171,42",可愛的 孩子,geffen,703-0
+"geffen_in:703:171,42",可愛的 孩子,geffen,703-2
 "geffen_in:704:39,127",算命大師,geffen,704-0
 "geffen_in:709:114,73",紅帽商人,geffen,709-0
-"geffen_in:711:159,48",看起來很 孤獨的女人,geffen,711-0
-"geffen_in:716:106,106",看起來病弱的少女,geffen,716-0
+"geffen_in:711:159,48",看起來很 孤獨的女人,geffen,711-1
+"geffen_in:716:106,106",看起來病弱的少女,geffen,716-2
 "geffen_in:726:109,170",鐵匠公會 相關人員,geffen,726-0
 "geffen_in:729:160,104",伊甸園傳送師,geffen,729-0
 "geffen_in:731:71,112",鐵匠,geffen,731-0
@@ -874,7 +874,7 @@
 "geffen_in:91:27,134",酒店妹妹,geffen,91-0
 "geffen_in:99:34,166",Repairman,geffen,99-0
 "gon_in:702:152,35",主人,gonryun,702-0
-"gon_in:748:165,16",像是宿醉的人,gonryun,748-0
+"gon_in:748:165,16",像是宿醉的人,gonryun,748-3
 "gon_in:771:18,27",婦人,gonryun,771-0
 "gon_in:774:173,27",鳩俠 吳,gonryun,774-0
 "gon_in:775:17,93",黨主,gonryun,775-0
@@ -961,10 +961,10 @@
 "harboro1:690:187,236",訪客,harboro1,690-0
 "harboro1:698:168,216",希利亞德,harboro1,698-0
 "harboro1:700:312,173",賞金獵人,harboro1,700-0
-"harboro1:703:88,217",伊迪絲 里琪,harboro1,703-2
+"harboro1:703:88,217",伊迪絲 里琪,harboro1,703-3
 "harboro1:709:344,142",飽受驚嚇的工匠,harboro1,709-0
 "harboro1:709:60,215",卡蘭 普奇,harboro1,709-2
-"harboro1:712:130,237",碼頭工地主任,harboro1,712-0
+"harboro1:712:130,237",碼頭工地主任,harboro1,712-2
 "harboro1:726:301,175",牧羊人,harboro1,726-0
 "harboro1:732:346,157",自信滿滿的求職者,harboro1,732-0
 "harboro1:732:347,151",自信滿滿的求職者,harboro1,732-0
@@ -995,7 +995,7 @@
 "harboro1:850:229,64",蘿絲瑪麗 蔚柏,harboro1,850-4
 "harboro1:850:85,195",康思坦絲,harboro1,850-3
 "harboro1:853:273,259",艾倫摩爾,harboro1,853-3
-"harboro1:853:334,135",淡水設備管理所長,harboro1,853-0
+"harboro1:853:334,135",淡水設備管理所長,harboro1,853-4
 "harboro1:854:138,157",多諾萬,harboro1,854-2
 "harboro1:854:338,132",飽受驚嚇的工匠,harboro1,854-0
 "harboro1:855:338,141",飽受驚嚇的工匠,harboro1,855-0
@@ -1010,10 +1010,10 @@
 "harboro1:879:231,212",艾德 珮珮,harboro1,879-1
 "harboro1:879:278,195",凱蘿 福絲,harboro1,879-2
 "harboro1:880:357,155",鋼鐵巡守隊,harboro1,880-0
-"harboro1:881:126,236",杰德,harboro1,881-2
+"harboro1:881:126,236",杰德,harboro1,881-3
 "harboro1:881:188,123",旅客,harboro1,881-0
-"harboro1:881:233,215",威弗雷德 薩根,harboro1,881-3
-"harboro1:881:79,224",邁爾斯 威斯納,harboro1,881-1
+"harboro1:881:233,215",威弗雷德 薩根,harboro1,881-4
+"harboro1:881:79,224",邁爾斯 威斯納,harboro1,881-2
 "harboro1:882:321,237",魯比娜 艾德樂,harboro1,882-1
 "harboro1:884:357,152",鋼鐵巡守隊,harboro1,884-0
 "harboro1:886:314,211",麵包店老闆,harboro1,886-0
@@ -1044,7 +1044,7 @@
 "izlude:48:129,49",史波,izlude,48-1
 "izlude:495:117,165",貓咪手 活蝦商人,izlude,495-0
 "izlude:495:195,213",康-奇麗娜號船員,izlude,495-0
-"izlude:49:179,219",愛德嘉,izlude,49-1
+"izlude:49:179,219",愛德嘉,izlude,49-2
 "izlude:50:126,53",希魯德,izlude,50-3
 "izlude:538:97,144",Etinifni,izlude,538-1
 "izlude:53:124,165",水果商人,izlude,53-0
@@ -1066,7 +1066,7 @@
 "izlude:84:153,126",Refinery Owner Han,izlude,84-2
 "izlude:84:155,132",Locas,izlude,84-3
 "izlude:84:85,103",竇加,izlude,84-0
-"izlude:853:172,73",阿萬,izlude,853-4
+"izlude:853:172,73",阿萬,izlude,853-5
 "izlude:86:145,122",Tadde,izlude,86-6
 "izlude:86:158,130",Repair Man,izlude,86-0
 "izlude:873:198,213",船長 卡魯,izlude,873-1
@@ -1185,7 +1185,7 @@
 "lhz_in02:92:40,145",打包員工,lighthalzen,92-0
 "lhz_in02:97:269,33",村落青年／村落青年,lighthalzen,97-0
 "lhz_in03:49:181,17",黑市商人,lighthalzen,49-0
-"lhz_in03:53:32,162",瘸腿的女孩,lighthalzen,53-0
+"lhz_in03:53:32,162",瘸腿的女孩,lighthalzen,53-2
 "lhz_in03:55:184,38",吹牛大王,lighthalzen,55-0
 "lhz_in03:61:193,25",酒保,lighthalzen,61-0
 "lhz_in03:706:106,34",寇凌,lighthalzen,706-4
@@ -1233,7 +1233,7 @@
 "lighthalzen:125:222,191",寵物商人,lighthalzen,125-0
 "lighthalzen:3454:307,265",可疑的傭兵,lighthalzen,3454-0
 "lighthalzen:415:171,106",Assistant Staff,lighthalzen,415-3
-"lighthalzen:46:366,299",輾米廠 主人,lighthalzen,46-0
+"lighthalzen:46:366,299",輾米廠 主人,lighthalzen,46-1
 "lighthalzen:47:143,68",怪異的 青年,lighthalzen,47-0
 "lighthalzen:47:177,294",男子,lighthalzen,47-0
 "lighthalzen:47:309,263",男子,lighthalzen,47-0
@@ -1264,7 +1264,7 @@
 "lighthalzen:847:138,50",爺爺,lighthalzen,847-0
 "lighthalzen:847:202,94",爺爺,lighthalzen,847-0
 "lighthalzen:847:342,291",怪老人,lighthalzen,847-0
-"lighthalzen:850:333,264",派克的媽媽,lighthalzen,850-0
+"lighthalzen:850:333,264",派克的媽媽,lighthalzen,850-5
 "lighthalzen:851:106,162",派克,lighthalzen,851-4
 "lighthalzen:851:331,262",派克,lighthalzen,851-4
 "lighthalzen:852:154,100",里希塔樂鎮 解說員,lighthalzen,852-0
@@ -1353,7 +1353,7 @@
 "lou_in02:634:134,176",箭矢商人,louyang,634-0
 "lou_in02:636:134,180",忍術道具商人,louyang,636-0
 "lou_in02:746:80,173",李敏,louyang,746-1
-"lou_in02:798:272,55",很面熟的患者,louyang,798-0
+"lou_in02:798:272,55",很面熟的患者,louyang,798-2
 "lou_in02:814:265,69",看起來像位醫生的 醫生,louyang,814-0
 "lou_in02:816:42,186",劉家林,louyang,816-1
 "lou_in02:818:121,182",防具商人,louyang,818-0
@@ -1362,14 +1362,14 @@
 "lou_in02:819:201,166",倉庫監管,louyang,819-0
 "lou_in02:820:62,183",廚師,louyang,820-0
 "lou_in02:822:130,182",武器商人,louyang,822-0
-"lou_in02:822:156,38",有紙味道的 男人,louyang,822-0
+"lou_in02:822:156,38",有紙味道的 男人,louyang,822-1
 "lou_in02:822:253,45",職員,louyang,822-0
 "lou_in02:822:53,174",服務生,louyang,822-0
 "lou_in02:822:76,181",服務生,louyang,822-0
 "lou_in02:823:58,183",廚房助理,louyang,823-0
-"lou_in02:824:123,39",毒藥王,louyang,824-0
+"lou_in02:824:123,39",毒藥王,louyang,824-2
 "lou_in02:824:248,166",道具店 老闆,louyang,824-0
-"lou_in02:824:77,37",隱居者,louyang,824-0
+"lou_in02:824:77,37",隱居者,louyang,824-1
 "lou_in02:825:210,47",官廳職員,louyang,825-0
 "lou_in02:827:43,169",張勇,louyang,827-0
 "louyang:116:210,104",卡普拉 職員,louyang,116-0
@@ -1413,29 +1413,29 @@
 "malaya:570:305,281",警備隊員,malaya,570-0
 "malaya:571:290,340",警備隊長,malaya,571-0
 "malaya:573:224,267",羅梅,malaya,573-1
-"malaya:574:181,353",老人 那勒德,malaya,574-1
-"malaya:574:285,332",對傳說靈光的老人,malaya,574-0
+"malaya:574:181,353",老人 那勒德,malaya,574-2
+"malaya:574:285,332",對傳說靈光的老人,malaya,574-3
 "malaya:574:41,127",老人,malaya,574-0
-"malaya:575:114,183",彎腰老太太,malaya,575-0
+"malaya:575:114,183",彎腰老太太,malaya,575-2
 "malaya:575:227,311",奶奶,malaya,575-0
-"malaya:575:272,339",老占卜師,malaya,575-0
-"malaya:576:264,338",嚇呆的女孩,malaya,576-0
-"malaya:576:304,100",老人的孫女,malaya,576-0
+"malaya:575:272,339",老占卜師,malaya,575-3
+"malaya:576:264,338",嚇呆的女孩,malaya,576-1
+"malaya:576:304,100",老人的孫女,malaya,576-2
 "malaya:576:88,252",少女,malaya,576-0
 "malaya:577:219,92",小孩,malaya,577-0
-"malaya:577:265,274",失蹤者的朋友,malaya,577-0
-"malaya:577:276,262",憤怒的少年,malaya,577-0
-"malaya:577:290,329",嚇呆的少年,malaya,577-0
+"malaya:577:265,274",失蹤者的朋友,malaya,577-2
+"malaya:577:276,262",憤怒的少年,malaya,577-3
+"malaya:577:290,329",嚇呆的少年,malaya,577-4
 "malaya:578:189,263",帶著鼓的青年,malaya,578-0
-"malaya:578:270,278",失蹤者的兒子,malaya,578-0
-"malaya:578:280,331",唱歌的男子,malaya,578-0
-"malaya:578:286,269",憤怒的男子,malaya,578-0
-"malaya:578:290,152",狩獵高手,malaya,578-0
+"malaya:578:270,278",失蹤者的兒子,malaya,578-1
+"malaya:578:280,331",唱歌的男子,malaya,578-2
+"malaya:578:286,269",憤怒的男子,malaya,578-3
+"malaya:578:290,152",狩獵高手,malaya,578-4
 "malaya:579:224,204",馬來港導覽員,malaya,579-0
 "malaya:579:250,83",馬來港導覽員,malaya,579-0
-"malaya:579:265,284",失蹤者的母親,malaya,579-0
-"malaya:579:275,333",唱歌的女子,malaya,579-0
-"malaya:579:276,269",冷靜的少女,malaya,579-0
+"malaya:579:265,284",失蹤者的母親,malaya,579-1
+"malaya:579:275,333",唱歌的女子,malaya,579-2
+"malaya:579:276,269",冷靜的少女,malaya,579-3
 "malaya:579:71,72",馬來港導覽員,malaya,579-0
 "malaya:580:185,358",首領 夢巴奇 峰,malaya,580-1
 "malaya:580:283,265",村長,malaya,580-0
@@ -1445,18 +1445,18 @@
 "malaya:582:237,240",吉普尼車司機,malaya,582-0
 "malaya:582:242,221",吉普尼車司機,malaya,582-0
 "malaya:582:257,58",吉普尼車司機,malaya,582-0
-"malaya:582:269,267",失蹤者的父親,malaya,582-0
+"malaya:582:269,267",失蹤者的父親,malaya,582-1
 "malaya:582:276,286",馬來港居民,malaya,582-0
 "malaya:582:276,288",馬來港居民,malaya,582-0
 "malaya:582:282,129",吉普尼車司機,malaya,582-0
 "malaya:582:293,290",吉普尼車司機,malaya,582-0
-"malaya:582:295,171",蒐集品商人 衛恩,malaya,582-1
+"malaya:582:295,171",蒐集品商人 衛恩,malaya,582-2
 "malaya:582:341,153",吉普尼車司機,malaya,582-0
 "malaya:582:363,283",居民,malaya,582-0
 "malaya:582:62,245",吉普尼車司機,malaya,582-0
 "malaya:582:67,44",吉普尼車司機,malaya,582-0
 "malaya:583:278,288",馬來港居民,malaya,583-0
-"malaya:583:289,364",年輕的占卜師,malaya,583-0
+"malaya:583:289,364",年輕的占卜師,malaya,583-1
 "malaya:583:63,185",女子,malaya,583-0
 "malaya:729:225,218",伊甸園傳送師,malaya,729-0
 "malaya:782:276,367",彎腰薩滿,malaya,782-0
@@ -1470,7 +1470,7 @@
 "morocc:125:203,87",寵物商人,morocc,125-0
 "morocc:48:165,82",夢羅克村民,morocc,48-0
 "morocc:495:169,105",貓咪手 活蝦商人,morocc,495-0
-"morocc:51:297,154",看起來緊張的 吟遊詩人,morocc,51-0
+"morocc:51:297,154",看起來緊張的 吟遊詩人,morocc,51-1
 "morocc:553:168,275",貓綿綿,morocc,553-0
 "morocc:558:149,245",高級藥水商人,morocc,558-0
 "morocc:558:170,84",高級藥水商人,morocc,558-0
@@ -1495,7 +1495,7 @@
 "morocc:745:202,244",夢羅克 義工,morocc,745-0
 "morocc:748:88,133",夢羅克 義工,morocc,748-0
 "morocc:752:159,113",Chief Balrog,morocc,752-1
-"morocc:754:176,101",洲際衛隊 行政官,morocc,754-0
+"morocc:754:176,101",洲際衛隊 行政官,morocc,754-4
 "morocc:755:54,190",獎勵負責人,morocc,755-0
 "morocc:779:116,39",流氓公會情報員,morocc,779-0
 "morocc:79:37,287",夢羅克 義工,morocc,79-0
@@ -1523,7 +1523,7 @@
 "morocc:92:289,230",村人,morocc,92-0
 "morocc:93:143,101",打包員工,morocc,93-0
 "morocc:93:146,103",Tool Dealer,morocc,93-0
-"morocc:93:156,70",後街少女,morocc,93-0
+"morocc:93:156,70",後街少女,morocc,93-1
 "morocc:93:256,191",商人,morocc,93-0
 "morocc:93:34,68",商人,morocc,93-0
 "morocc:97:281,178",雪茲,morocc,97-2
@@ -1547,8 +1547,8 @@
 "morocc_in:702:45,126",歷史學家,morocc,702-0
 "morocc_in:716:174,30",小孩,morocc,716-0
 "morocc_in:729:46,125",Assistant,morocc,729-0
-"morocc_in:735:116,101",老學者 泰伊俄斯／老學者泰伊俄斯,morocc,735-1
-"morocc_in:741:169,72",陰沉的吟遊詩人,morocc,741-0
+"morocc_in:735:116,101",老學者 泰伊俄斯／老學者泰伊俄斯,morocc,735-2
+"morocc_in:741:169,72",陰沉的吟遊詩人,morocc,741-2
 "morocc_in:748:79,163",Public Security Officer,morocc,748-0
 "morocc_in:810:115,154",流氓,morocc,810-0
 "morocc_in:826:60,38",奧古斯特力,morocc,826-0
@@ -1566,7 +1566,7 @@
 "morocc_in:99:73,38",阿拉缸,morocc,99-0
 "moscovia:114:223,191",卡普拉 職員,moscovia,114-0
 "moscovia:63:178,127",鐵匠,moscovia,63-0
-"moscovia:712:206,81",巴榭利爺爺,moscovia,712-2
+"moscovia:712:206,81",巴榭利爺爺,moscovia,712-3
 "moscovia:729:209,197",伊甸園傳送師,moscovia,729-0
 "moscovia:896:211,200",公會倉庫 管理員,moscovia,896-0
 "moscovia:958:211,93",伊莉娜,moscovia,958-0
@@ -1577,7 +1577,7 @@
 "moscovia:959:226,191",莫斯科比亞 解說員,moscovia,959-0
 "moscovia:960:166,53",莫斯科比亞 宣傳使節,moscovia,960-0
 "moscovia:960:213,216",柳芭芭,moscovia,960-1
-"moscovia:961:166,145",傷心的阿姨,moscovia,961-0
+"moscovia:961:166,145",傷心的阿姨,moscovia,961-1
 "moscovia:961:167,97",阿姨,moscovia,961-0
 "moscovia:961:168,135",大嬸,moscovia,961-0
 "moscovia:962:202,102",小孩,moscovia,962-0
@@ -1622,11 +1622,11 @@
 "payon:10439:233,158",鐵虎,payon,10439-0
 "payon:105:166,102",巨獸管理兵,payon,105-0
 "payon:105:166,106",魔導機甲裝備師,payon,105-0
-"payon:109:103,113",Ledrion,payon,109-1
+"payon:109:103,113",Ledrion,payon,109-3
 "payon:113:181,104",卡普拉 職員,payon,113-0
 "payon:116:175,226",卡普拉 職員,payon,116-0
 "payon:120:210,110",酒鬼爺爺,payon,120-0
-"payon:120:240,156",李兆圖大人,payon,120-1
+"payon:120:240,156",李兆圖大人,payon,120-2
 "payon:120:248,159",老人,payon,120-0
 "payon:124:177,131",寵物商人,payon,124-0
 "payon:48:182,132",葛勞吾堤 特卡／葛勞吾堤．特卡,payon,48-2
@@ -1704,7 +1704,7 @@
 "payon_in01:753:62,10",鳳凰,payon,753-1
 "payon_in01:75:12,47",打包員工,payon,75-0
 "payon_in01:75:193,23",廚娘,payon,75-0
-"payon_in01:76:18,10",神秘的姑娘,payon,76-0
+"payon_in01:76:18,10",神秘的姑娘,payon,76-1
 "payon_in01:76:7,119",防具商人,payon,76-0
 "payon_in01:77:15,119",武器商人,payon,77-0
 "payon_in01:826:14,125",奧古斯特力,payon,826-0
@@ -1775,7 +1775,7 @@
 "prontera:495:137,223",貓咪手 活蝦商人,prontera,495-0
 "prontera:50:197,188",比侑,prontera,50-4
 "prontera:50:269,326",克萊呢賜 海普掄／克萊呢賜．海普掄,prontera,50-5
-"prontera:51:126,335",Arthail,prontera,51-1
+"prontera:51:126,335",Arthail,prontera,51-2
 "prontera:52:68,68",家具配送員,prontera,52-0
 "prontera:553:114,77",貓綿綿,prontera,553-0
 "prontera:58:165,89",稀有鑽石商人,prontera,58-0
@@ -1792,8 +1792,8 @@
 "prontera:728:123,83",馬樂戰場 募兵官,prontera,728-0
 "prontera:729:124,76",伊甸園傳送師,prontera,729-0
 "prontera:733:66,358",騎士團員,prontera,733-0
-"prontera:733:72,352",騎士團長,prontera,733-0
-"prontera:734:148,326",保安隊長,prontera,734-0
+"prontera:733:72,352",騎士團長,prontera,733-2
+"prontera:734:148,326",保安隊長,prontera,734-3
 "prontera:734:73,357",騎士團員,prontera,734-0
 "prontera:734:78,354",騎士團員,prontera,734-0
 "prontera:734:78,357",騎士團員,prontera,734-0
@@ -1857,12 +1857,12 @@
 "prt_church:780:102,102",單身軍團,prontera,780-0
 "prt_church:798:113,103",祈禱中的 青年,prontera,798-0
 "prt_church:79:108,124",修女,prontera,79-0
-"prt_church:79:111,112",萊依娜斯 修女,prontera,79-3
+"prt_church:79:111,112",萊依娜斯 修女,prontera,79-4
 "prt_church:79:173,23",主任 服事,prontera,79-0
-"prt_church:79:27,24",奉獻的修女,prontera,79-0
-"prt_church:887:19,111",第一位王子,prontera,887-0
-"prt_church:887:21,111",第二位王子,prontera,887-0
-"prt_church:887:24,111",第三位王子,prontera,887-0
+"prt_church:79:27,24",奉獻的修女,prontera,79-3
+"prt_church:887:19,111",第一位王子,prontera,887-2
+"prt_church:887:21,111",第二位王子,prontera,887-3
+"prt_church:887:24,111",第三位王子,prontera,887-4
 "prt_in:10004:162,141",魔導戰甲商人,prontera,10004-0
 "prt_in:10027:39,114",Shaam Rumi,prontera,10027-0
 "prt_in:10058:33,114",里潘 奧拉比爾,prontera,10058-0
@@ -1870,10 +1870,10 @@
 "prt_in:10060:37,114",彭滿 艾爾,prontera,10060-0
 "prt_in:10234:162,133",符咒商人,prontera,10234-0
 "prt_in:105:88,105",祭祀壇 集英館,prontera,105-0
-"prt_in:119:87,92",謙讓的騎士,prontera,119-0
+"prt_in:119:87,92",謙讓的騎士,prontera,119-1
 "prt_in:1275:248,23",侍女,prontera,1275-0
-"prt_in:46:82,98",賽蒙 玫亞斯,prontera,46-1
-"prt_in:470:162,24",裝扮華麗的騎士,prontera,470-0
+"prt_in:46:82,98",賽蒙 玫亞斯,prontera,46-2
+"prt_in:470:162,24",裝扮華麗的騎士,prontera,470-1
 "prt_in:47:171,140",武器商人,prontera,47-0
 "prt_in:480:94,172",卡利安,prontera,480-0
 "prt_in:48:172,132",防具商人,prontera,48-0
@@ -1882,7 +1882,7 @@
 "prt_in:53:125,78",打包員工,prontera,53-0
 "prt_in:53:244,135",旅館 服務生,prontera,53-0
 "prt_in:53:38,108",教授,prontera,53-0
-"prt_in:53:49,172",瑪莉艾妮,prontera,53-1
+"prt_in:53:49,172",瑪莉艾妮,prontera,53-3
 "prt_in:53:61,141",旅館 服務生,prontera,53-0
 "prt_in:54:172,130",武器商人,prontera,54-0
 "prt_in:54:26,31",大叔,prontera,54-0
@@ -1890,16 +1890,16 @@
 "prt_in:55:228,26",管家,prontera,55-0
 "prt_in:55:284,168",奇列塔恩那波,prontera,55-0
 "prt_in:56:47,141",大叔,prontera,56-0
-"prt_in:56:88,101",普隆德拉 騎士團長,prontera,56-0
+"prt_in:56:88,101",普隆德拉 騎士團長,prontera,56-1
 "prt_in:57:179,92",圖書館管理員,prontera,57-0
 "prt_in:59:136,34",團長喬爾,prontera,59-2
 "prt_in:61:180,20",柏坦得,prontera,61-0
 "prt_in:633:162,137",彈藥商人,prontera,633-0
 "prt_in:634:162,135",箭矢商人,prontera,634-0
 "prt_in:636:162,139",忍術道具商人,prontera,636-0
-"prt_in:65:168,18",發兌司,prontera,65-1
-"prt_in:65:71,91",名譽的 騎士,prontera,65-0
-"prt_in:65:75,107",忠實的 騎士,prontera,65-0
+"prt_in:65:168,18",發兌司,prontera,65-3
+"prt_in:65:71,91",名譽的 騎士,prontera,65-1
+"prt_in:65:75,107",忠實的 騎士,prontera,65-2
 "prt_in:66:109,68",陷阱專家,prontera,66-0
 "prt_in:66:165,140",武器商人,prontera,66-0
 "prt_in:67:162,99",圖書館 司書圖書館員,prontera,67-0
@@ -1909,10 +1909,10 @@
 "prt_in:71:165,89",女青年圖書管理員,prontera,71-0
 "prt_in:71:175,50",Library Girl,prontera,71-0
 "prt_in:71:211,169",Wedding Shop Dealer,prontera,71-0
-"prt_in:728:69,107",有禮貌的 騎士,prontera,728-0
-"prt_in:733:177,26",騎士 文強,prontera,733-2
-"prt_in:733:79,94",武藝的 騎士,prontera,733-0
-"prt_in:734:70,99",虔誠的騎士,prontera,734-0
+"prt_in:728:69,107",有禮貌的 騎士,prontera,728-1
+"prt_in:733:177,26",騎士 文強,prontera,733-4
+"prt_in:733:79,94",武藝的 騎士,prontera,733-3
+"prt_in:734:70,99",虔誠的騎士,prontera,734-4
 "prt_in:734:85,99",騎士團員,prontera,734-0
 "prt_in:804:227,45",考古學家,prontera,804-0
 "prt_in:80:177,18",馬賓,prontera,80-0
@@ -1975,12 +1975,12 @@
 "pub_cat:688:55,60",客人,einbroch,688-0
 "pub_cat:688:75,58",客人,einbroch,688-0
 "pub_cat:690:56,58",客人,einbroch,690-0
-"pub_cat:709:104,106",隱居的叛亂者,einbroch,709-0
+"pub_cat:709:104,106",隱居的叛亂者,einbroch,709-6
 "pub_cat:726:62,79",客人,einbroch,726-0
 "pub_cat:746:64,66",客人,einbroch,746-0
 "pub_cat:748:75,58",客人,einbroch,748-0
 "pub_cat:80:73,75",調酒師,einbroch,80-0
-"pub_cat:810:84,66",狂暴喵,einbroch,810-0
+"pub_cat:810:84,66",狂暴喵,einbroch,810-1
 "pub_cat:828:63,69",客人,einbroch,828-0
 "pub_cat:850:64,79",客人,einbroch,850-0
 "pub_cat:851:51,29",疲憊的客人,einbroch,851-0
@@ -2010,12 +2010,12 @@
 "s_atelier:97:29,119",店員邁克斯,lighthalzen,97-6
 "um_in:10004:152,127",魔導戰甲商人,umbala,10004-0
 "um_in:10234:150,127",符咒商人,umbala,10234-0
-"um_in:121:27,23",Fastidious-Looking Guy,umbala,121-0
+"um_in:121:27,23",Fastidious-Looking Guy,umbala,121-2
 "um_in:495:104,118",貓咪手 活蝦商人,umbala,495-0
 "um_in:633:156,127",彈藥商人,umbala,633-0
 "um_in:634:158,127",箭矢商人,umbala,634-0
 "um_in:636:154,127",忍術道具商人,umbala,636-0
-"um_in:782:44,71",雨檀族 薩滿,umbala,782-0
+"um_in:782:44,71",雨檀族 薩滿,umbala,782-1
 "um_in:783:101,73",薇娜坦,umbala,783-1
 "um_in:783:139,48",普利內坦,umbala,783-2
 "um_in:783:94,123",貝爾慈坦,umbala,783-0
@@ -2030,7 +2030,7 @@
 "umbala:702:99,158",汶巴拉 解說員,umbala,702-0
 "umbala:721:87,160",卡普拉 職員,umbala,721-0
 "umbala:729:105,158",伊甸園傳送師,umbala,729-0
-"umbala:733:215,181",比利,umbala,733-3
+"umbala:733:215,181",比利,umbala,733-5
 "umbala:781:149,165",雨檀族 小孩,umbala,781-0
 "umbala:781:163,256",原住民,umbala,781-0
 "umbala:781:70,106",雨檀族 小孩,umbala,781-0
@@ -2070,16 +2070,16 @@
 "yuno:730:343,68",朱諾絕對者,yuno,730-0
 "yuno:732:328,239",朱諾武道家,yuno,732-0
 "yuno:734:330,100",騎士,yuno,734-0
-"yuno:735:213,298",賢者 艾斯酷拉,yuno,735-2
-"yuno:735:261,99",賢者 宜酷拉,yuno,735-3
-"yuno:735:305,207",賢者 詩酷拉,yuno,735-4
-"yuno:748:143,170",店長金喀嚓,yuno,748-3
+"yuno:735:213,298",賢者 艾斯酷拉,yuno,735-3
+"yuno:735:261,99",賢者 宜酷拉,yuno,735-4
+"yuno:735:305,207",賢者 詩酷拉,yuno,735-5
+"yuno:748:143,170",店長金喀嚓,yuno,748-4
 "yuno:753:300,188",詹不特,yuno,753-2
 "yuno:754:311,195",歷史學家,yuno,754-0
 "yuno:813:241,52",老的鐵匠,yuno,813-0
 "yuno:833:162,132",王室 侍者,yuno,833-0
 "yuno:83:130,173",食材商人,yuno,83-0
-"yuno:846:257,140",看似可疑的 奶奶,yuno,846-0
+"yuno:846:257,140",看似可疑的 奶奶,yuno,846-2
 "yuno:851:179,174",柏恩斯,yuno,851-5
 "yuno:851:222,116",卡西斯,yuno,851-6
 "yuno:852:150,228",朱諾士兵,yuno,852-0
@@ -2127,24 +2127,24 @@
 "yuno_in01:99:17,95",斯塘酷,yuno,99-1
 "yuno_in02:742:88,164",梅泰伍司 詩夫,yuno,742-2
 "yuno_in02:743:38,61",學院 院長,yuno,743-0
-"yuno_in03:109:62,176",歷史課 教授,yuno,109-0
-"yuno_in03:120:244,31",物理學 教授,yuno,120-0
-"yuno_in03:121:178,43",實實,yuno,121-2
+"yuno_in03:109:62,176",歷史課 教授,yuno,109-5
+"yuno_in03:120:244,31",物理學 教授,yuno,120-3
+"yuno_in03:121:178,43",實實,yuno,121-3
 "yuno_in03:67:32,15",魔物博物館 服務人員,yuno,67-0
-"yuno_in03:709:26,39",麥斗,yuno,709-6
+"yuno_in03:709:26,39",麥斗,yuno,709-7
 "yuno_in03:726:20,18",呢立絲,yuno,726-3
 "yuno_in03:742:154,35",學院 相關人員,yuno,742-0
-"yuno_in03:754:105,177",筆試 考試 教授,yuno,754-0
-"yuno_in03:755:169,180",術課考試 教授,yuno,755-0
-"yuno_in03:755:176,24",米秀娜,yuno,755-1
-"yuno_in03:755:32,102",生物學 教授,yuno,755-0
+"yuno_in03:754:105,177",筆試 考試 教授,yuno,754-5
+"yuno_in03:755:169,180",術課考試 教授,yuno,755-3
+"yuno_in03:755:176,24",米秀娜,yuno,755-4
+"yuno_in03:755:32,102",生物學 教授,yuno,755-2
 "yuno_in03:89:176,22",Scroll Merchant,yuno,89-0
 "yuno_in04:407:169,123",可疑的男子,yuno,407-0
 "yuno_in04:55:38,48",考古學家,yuno,55-0
 "yuno_in04:700:190,125",學者,yuno,700-0
 "yuno_in04:73:180,106",Reading Girl,yuno,73-0
 "yuno_in04:740:22,107",李樂海,yuno,740-1
-"yuno_in04:748:27,107",德卡斯,yuno,748-4
+"yuno_in04:748:27,107",德卡斯,yuno,748-5
 "yuno_in04:749:47,113",研究中的 學者,yuno,749-0
 "yuno_in04:754:107,14",Student,yuno,754-0
 "yuno_in04:754:96,106",Passionate Student,yuno,754-0
@@ -2153,8 +2153,8 @@
 "yuno_in04:87:186,21",造型師,yuno,87-0
 "yuno_in04:883:33,108",皮斯力克,yuno,883-2
 "yuno_in04:95:20,123",註冊人員,yuno,95-0
-"yuno_pre:109:75,73",柯雷樂,yuno,109-3
-"yuno_pre:754:96,69",帥氣的 紳士,yuno,754-0
+"yuno_pre:109:75,73",柯雷樂,yuno,109-6
+"yuno_pre:754:96,69",帥氣的 紳士,yuno,754-6
 "yuno_pre:852:95,71",警備兵,yuno,852-0
 "yuno_pre:862:69,20",秘書,yuno,862-0
 "yuno_pre:862:77,68",秘書,yuno,862-0
