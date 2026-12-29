@@ -1491,7 +1491,7 @@ function loadOdinExplore() {
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
       camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
-      follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設關）
+      follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設開）
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
       person: (x, y) => odinGreetBar?.tap(x, y) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
@@ -1520,6 +1520,7 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
+  if (odinExploreField?.viewSpot) settlePushedStateWaiters(); // the trip to a view spot waits for this field, which comes after the frame's map
   // R1d: an explorable map (Native's explore.mapExplorable, eye open or not; allowed for a Native without it) locks the eye full;
   // a closed stream is not a map change (no unlock flicker).
   if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);
@@ -2870,15 +2871,17 @@ function showWorldMapArrival(name) {
   setTimeout(() => toast.classList.add('hidden'), 3000);
 }
 
-function selectTownWorldMap(mapId) {
+function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）
   clearInterval(worldMapCooldownTimer);
-  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId);
+  // 觀賞區（kind 'view'）和同名的狩獵圖同一個地圖名：到了沒有看 Native 的 explore.viewSpot
+  const spot = (rows) => rows?.find((row) => row.map === mapId), town = (visit ? spot(farmMapAvailabilityData?.viewSpots) : null) ?? spot(farmMapAvailabilityData?.towns);
   if (!town) return;
+  const view = town.kind === 'view';
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
     if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && worldMapCooldownLeft(town) === 0) {
-      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);
+      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId, visit), () => null);
       return;
     }
     showWorldMapNotice(town.buttonState === 'ALREADY_ON_TARGET_MAP'
@@ -2897,10 +2900,10 @@ function selectTownWorldMap(mapId) {
   if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = `前往${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmTitle').textContent = view ? `前往${town.name}觀賞區？抵達後可以自由走動，不會遇到怪物。` : `前往${town.name ?? town.map}？抵達後回城待機。`;
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
-  submit.textContent = '前往城鎮';
+  submit.textContent = view ? '去看看' : '前往城鎮';
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');
@@ -2915,11 +2918,11 @@ function selectTownWorldMap(mapId) {
     submit.disabled = true;
     try {
       const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-      const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId, 30000, {commandId, charId}, travelSignal);
+      const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && (!view || odinExploreField?.viewSpot === true), 30000, {commandId, charId}, travelSignal);
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(view && {view: true})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
@@ -2944,7 +2947,7 @@ function selectTownWorldMap(mapId) {
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
-        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
+        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || town.name || arrival.player.currentMap);
     } catch (error) {
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       settleWorldMapPressFailure(error);

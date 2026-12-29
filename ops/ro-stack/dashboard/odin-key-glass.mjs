@@ -42,19 +42,24 @@ export function createKeyGlass({ on = keysChoice(), doc = globalThis.document, v
   }
   function make(g) {
     const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; }, prog = fs => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, fs)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(`key glass: ${g.getProgramInfoLog(p)}`); return { p, u: Object.fromEntries(['uAt', 'uTex', 'uI', 'uDir', 'uLod', 'uHow', 'uPx'].map(n => [n, g.getUniformLocation(p, n)])) }; };
-    const tex = (w, h, levels) => { const t = g.createTexture(), f = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, levels, g.RGBA8, w, h); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, levels > 1 ? g.LINEAR_MIPMAP_NEAREST : g.LINEAR); for (const k of ['TEXTURE_WRAP_S', 'TEXTURE_WRAP_T']) g.texParameteri(g.TEXTURE_2D, g[k], g.CLAMP_TO_EDGE);
+    const tex = (w, h, levels, format = g.RGBA8) => { const t = g.createTexture(), f = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, levels, format, w, h); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, levels > 1 ? g.LINEAR_MIPMAP_NEAREST : g.LINEAR); for (const k of ['TEXTURE_WRAP_S', 'TEXTURE_WRAP_T']) g.texParameteri(g.TEXTURE_2D, g[k], g.CLAMP_TO_EDGE);
       g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); return { t, f }; };
-    return { vao: g.createVertexArray(), blur: prog(BLUR), draw: prog(DRAW), raw: tex(TILE * MOST, TILE, 4), a: tex(SOFT * MOST, SOFT, 1), b: tex(SOFT * MOST, SOFT, 1) };
+    return { tex, many: g.getContextAttributes().antialias, flat: null, vao: g.createVertexArray(), blur: prog(BLUR), draw: prog(DRAW), raw: tex(TILE * MOST, TILE, 4), a: tex(SOFT * MOST, SOFT, 1), b: tex(SOFT * MOST, SOFT, 1) };
   }
   // 第一次（換過環境也是）讀回來核對一次：有的手機不給從畫布拷圖，會拷到全黑或報錯 → 丟錯，整頁退回 CSS
   function check(g) {
     const dot = (fb, x, y) => { const p = new Uint8Array(4); g.bindFramebuffer(g.READ_FRAMEBUFFER, fb); g.readPixels(x, y, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); return p; }, far = keys.filter((k, i) => { const a = dot(null, k.x + (k.w >> 1), k.y + (k.h >> 1)), b = dot(gpu.raw.f, i * TILE + TILE / 2, TILE / 2); return a[0] + a[1] + a[2] > 24 && b[0] + b[1] + b[2] === 0; });
     const wrong = g.getError(); if (wrong || far.length) throw new Error(`讀不到畫面（${wrong}、${far.length} 顆全黑）`);
   }
+  // 電腦（DPR 不到 2）的畫布有 4 倍取樣，不准縮放著 blit（同 odin-glass-water-gl.mjs grab）：每顆先原尺寸拷到這張（會併成一般畫面；四邊各多一點，放大時邊上才讀得到真的鄰居），再從它縮放。RGB：畫布沒有 alpha，不准拷進 RGBA。回一格多寬
+  function flatten(g) {
+    const S = Math.max(...keys.map(k => Math.max(k.w, k.h))) + 2; if (gpu.flat?.S !== S) { if (gpu.flat) { g.deleteTexture(gpu.flat.t); g.deleteFramebuffer(gpu.flat.f); } gpu.flat = { ...gpu.tex(S * MOST, S, 1, g.RGB8), S }; }
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, gpu.flat.t); keys.forEach((k, i) => g.copyTexSubImage2D(g.TEXTURE_2D, 0, i * S, 0, k.x - 1, k.y - 1, k.w + 2, k.h + 2)); return S;
+  }
   function soften(g) { // 拷出來 → 縮小 → 橫、直各模糊一次
     const { raw, a, b, blur } = gpu; if (!sure) for (let i = 0; i < 8 && g.getError(); i++); // 別處以前的錯不算
-    g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, raw.f);
-    keys.forEach((k, i) => g.blitFramebuffer(k.x, k.y, k.x + k.w, k.y + k.h, i * TILE, 0, (i + 1) * TILE, TILE, g.COLOR_BUFFER_BIT, g.LINEAR));
+    const S = gpu.many ? flatten(g) : 0; g.bindFramebuffer(g.READ_FRAMEBUFFER, S ? gpu.flat.f : null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, raw.f);
+    keys.forEach((k, i) => { const x = S ? i * S + 1 : k.x, y = S ? 1 : k.y; g.blitFramebuffer(x, y, x + k.w, y + k.h, i * TILE, 0, (i + 1) * TILE, TILE, g.COLOR_BUFFER_BIT, g.LINEAR); });
     if (!sure) { check(g); sure = true; }
     g.bindTexture(g.TEXTURE_2D, raw.t); g.generateMipmap(g.TEXTURE_2D); g.useProgram(blur.p); g.uniform1i(blur.u.uTex, 0); g.viewport(0, 0, SOFT * MOST, SOFT);
     for (const [to, from, x, y] of [[a, raw, 1, 0], [b, a, 0, 1]]) { g.bindFramebuffer(g.DRAW_FRAMEBUFFER, to.f); g.bindTexture(g.TEXTURE_2D, from.t);
