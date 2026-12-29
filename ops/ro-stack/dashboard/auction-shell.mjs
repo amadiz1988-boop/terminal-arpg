@@ -1,9 +1,10 @@
 import {registerServiceEntry} from './service-entry.mjs';
-import {mailHintSummary} from './auction-client.mjs';
-import {auctionQuery} from './service-rotation.mjs';
+import {mailHintSummary, AUCTION_TABS} from './auction-client.mjs';
+import {auctionQuery, auctionDuty} from './service-rotation.mjs';
 import {toWorldTree} from './service-back.mjs';
 import {takeLink} from './service-link.mjs';
-import {loadStyle} from './service-shell.mjs';
+import {createServiceShell, loadStyle} from './service-shell.mjs';
+import {stillBehind} from './service-ahead.mjs';
 
 // G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
 // Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
@@ -56,8 +57,13 @@ registerServiceEntry('AUCTION', {preview:true, close() { mounted?.dispose(); mou
     if (!isCurrent()) return;
     mounted?.dispose(); host.textContent = '';
     mounted = mountAuction(host, {query: takeLink('auction') ?? 'tab=market' + auctionQuery(), onClose: toWorldTree});
+    stillBehind(host, auctionDuty().thumb);
   };
-  if (pending) { host.textContent = '正在確認拍賣場入口'; return activate; }
+  if (pending) { // the page's own frame while Native answers; it reads nothing
+    const shell = createServiceShell({title: '拍賣場', tabs: AUCTION_TABS, onClose: toWorldTree, stage: () => {}});
+    shell.root.dataset.service = 'auction'; shell.selectTab('market'); shell.body.append(Object.assign(document.createElement('p'), {className: 'svc-note', textContent: '讀取中'}));
+    host.append(shell.root); mounted = shell; stillBehind(host, auctionDuty().thumb); return activate;
+  }
   return activate(snapshot);
 }, program: loadProgram});
 const game = document.querySelector('#game');
