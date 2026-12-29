@@ -82,7 +82,7 @@ export function wonderLight(o) {
 const LANES = [30, 40, 48, 50, 60, 75, 80, 96, 100, 120].map((every, i) => Object.freeze({ every, big: i === 0, gap: LOOP / every, off: i * 1.37 })); // every：20 分鐘裡幾次
 const rnd = (a, b, c) => { let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b) ^ Math.imul(c + 3, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 export const wrapTime = t => { const x = num(t, 0) % LOOP; return x < 0 ? x + LOOP : x; };
-export const RADIANT = Object.freeze({ turn: 28, elev: 62 }); // 輻射點：比觀賞方位偏右幾度、多高
+export const RADIANT = Object.freeze({ turn: 28, elev: 62 }), BEND = 0.12; // 輻射點：比觀賞方位偏右幾度、多高；每顆都是一條淺弧：從輻射點筆直出來，越走越往地面偏，走完偏掉長度的 12%（弧高＝長度的 3%，只彎一次）
 // 這一刻天上的流星寫進 out（Float32Array，每顆 12 個數，格式見 METEOR_VS uMeteor），回傳幾顆。az：流星集中在哪個方位左右
 export function activeMeteors(time, strength, az, out) {
   const now = wrapTime(time), radiant = skyDirection(RADIANT.elev, az + RADIANT.turn); let n = 0;
@@ -91,13 +91,13 @@ export function activeMeteors(time, strength, az, out) {
     if (r(0) > (lane.big ? 0.25 + 0.75 * strength : strength) || (!lane.big && wrapTime(k * lane.gap - lane.off) % 30 > 10)) continue; // 強度＝出現的顆數；小的成串來：每 30 秒只有 10 秒有（安靜一陣、突然三四顆）
     const life = lane.big ? 1.15 + 0.5 * r(1) : 0.25 + 0.35 * r(1), after = lane.big ? (r(2) > 0.66 ? 3.2 : 0.3) : 0.2, age = at - k * lane.gap - r(3) * (lane.gap - life - after); // 餘跡：火流星和少數亮的才有
     if (age < 0 || age > life + after) continue;
-    const from = skyDirection(16 + 46 * r(4), az + (r(5) * 2 - 1) * (lane.big ? 14 : 34)), side = cross(cross(radiant, from), from), far = Math.acos(Math.min(1, Math.max(-1, dot(from, radiant)))), way = unitOf(side); // way：沿大圓離開輻射點
-    const long = (lane.big ? 20 : 5 + 10 * r(6)) * RAD * (0.45 + 0.55 * Math.sin(far)), run = Math.min(1, age / life), go = long * run, a = from, c = Math.cos(go), s = Math.sin(go), sign = dot(way, radiant) > 0 ? -1 : 1;
+    const from = skyDirection(16 + 46 * r(4), az + (r(5) * 2 - 1) * (lane.big ? 14 : 34)), pole = unitOf(cross(radiant, from)), side = cross(pole, from), far = Math.acos(Math.min(1, Math.max(-1, dot(from, radiant)))), way = side; // way：沿大圓離開輻射點
+    const long = (lane.big ? 20 : 5 + 10 * r(6)) * RAD * (0.45 + 0.55 * Math.sin(far)), run = Math.min(1, age / life), go = long * run, a = from, c = Math.cos(go), s = Math.sin(go), sign = dot(way, radiant) > 0 ? -1 : 1, low = pole[1] > 0 ? 1 : -1, sag = BEND * long * run * run, near = Math.cos(sag), off = Math.sin(sag) * low;
     const light = lane.big ? 1.15 : 0.34 + 0.62 * r(7) ** 3, shine = age <= life ? light * smooth(0, 0.3, run) * (lane.big ? 1 : smooth(1, 0.72, run)) : 0, burst = lane.big ? Math.exp(-(((age - life * 0.86) / 0.11) ** 2)) : 0;
     const trail = after ? (lane.big ? 0.42 : 0.2) * smooth(0.15, 0.7, run) * (1 - smooth(life * 0.8, life + after, age)) : 0, j = n * 12;
     out[j] = a[0]; out[j + 1] = a[1]; out[j + 2] = a[2]; out[j + 3] = (lane.big ? 0.62 : 0.30 + 0.16 * r(8)) * RAD;
-    for (let q = 0; q < 3; q++) out[j + 4 + q] = a[q] * c + way[q] * sign * s;
-    out[j + 7] = shine; out[j + 8] = clamp01(1 - (lane.big ? 12 : 8) * RAD / Math.max(go, 1e-4)); out[j + 9] = trail; out[j + 10] = burst; out[j + 11] = 0;
+    for (let q = 0; q < 3; q++) out[j + 4 + q] = (a[q] * c + way[q] * sign * s) * near + pole[q] * off;
+    out[j + 7] = shine; out[j + 8] = clamp01(1 - (lane.big ? 12 : 8) * RAD / Math.max(go, 1e-4)); out[j + 9] = trail; out[j + 10] = burst; out[j + 11] = low * sign * BEND * run / 4;
     n++;
   }
   return n;
