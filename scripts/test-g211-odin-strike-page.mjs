@@ -292,6 +292,15 @@ test('怪太多、演到一半整批重送同一張圖（REBASE）：動畫照�
 });
 
 export const ROUNDS = 6;
+test('真頁面上按跳過：死亡先到就扣到淡完才倒、還沒到就照伺服器的時刻倒；介面、指令、下一刀都照常（使用者 12/29）', { timeout: 180000 }, async () => {
+  const s = await open({ strike: { n: 10, full: 80 } });
+  try {
+    await s.evaluate(() => localStorage.setItem('roUltimateSeen', '["rift"]')); await s.full(); const ui = await s.ui(), tap = async () => { await s.until('跳過鈕', () => s.evaluate(() => Boolean(document.querySelector('.odin-skip')))); const [x, y, hit] = await s.evaluate(() => { const b = document.querySelector('.odin-skip'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [x, y, b.contains(document.elementFromPoint(x, y))]; }); assert.equal(hit, true, '真的按得到'); await s.page.mouse.click(x, y); };
+    const first = s.herd(20); s.power({ n: 80, full: 80 }); await s.cast(first); s.dead(first); await s.until('扣住', async () => (await s.diag()).held === 20); await tap(); await s.until('淡完就放', async () => (await s.diag()).held === 0); assert.deepEqual([...new Set(await s.mobs(first))], ['dying']); const total = (await s.diag()).total; assert.ok(total.length > 1, total); await s.done(); assert.deepEqual(await s.ui(), ui, '介面還原');
+    const next = s.herd(20, 6000); s.power({ n: 80, full: 80 }); await s.cast(next); await tap(); await s.done(); assert.deepEqual([...new Set(await s.mobs(next))], ['alive'], '伺服器還沒結算：怪不先倒'); s.dead(next); await s.until('照伺服器倒', async () => (await s.mobs(next)).every(v => v === 'dying')); assert.equal((await s.diag()).held, 0);
+    assert.equal(s.sent.length, 2, '按跳過不送指令'); assert.equal(await s.evaluate(() => document.querySelector('.odin-skip')), null); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('skip')), []);
+  } finally { await s.bye(); }
+});
 test('連續 6 刀：每一刀演完全部還回去（貼圖、緩衝、程式、監聽器、計時器、聲音…同 test-g211-leak-guard.mjs 的判定）', { timeout: 300000 }, async () => {
   const s = await open({ strike: { n: 10, full: 80 }, leak: true });
   try {
