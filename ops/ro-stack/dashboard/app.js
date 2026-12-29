@@ -1456,13 +1456,13 @@ const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => Object.assign(mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') }), { faces })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 // G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => {
-  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true;
+  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   let voiceAudio;
-  if (fixedVoice && window.Audio && !window.roAudio?.get()?.muted) {
+  if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
     voiceAudio = new Audio(silentAudioUrl());
     void voiceAudio.play().catch(() => {});
   }
-  return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, fixedVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs,
+  return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs,
     post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
 };
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
