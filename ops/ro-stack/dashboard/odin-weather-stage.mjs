@@ -7,6 +7,8 @@ import { FUNNELS, LIGHT, funnelAt, installFunnel, stormWeather } from './odin-gf
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { WALL, dustAir } from './odin-gfx-dustwall.mjs';
+import { FIELD, createField } from './odin-gfx-snowfield.mjs';
+import { lampOf } from './odin-gfx-prints.mjs';
 import { installFogTouch } from './odin-gfx-seafog-touch.mjs';
 import { installBolt } from './odin-gfx-bolt.mjs';
 import { clearing, installEyewall } from './odin-gfx-eyewall.mjs';
@@ -195,16 +197,19 @@ export function installWeatherArt(P) {
     });
     return r;
   };
-  const snowAir = (e, ms, view, proj) => { const env = gfx.shadowLight.env, me = heroAt(); return me && { now: ms, k: sway(e, ms), level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj, center: me, wind: env.weather.windDir, night: env.tod.night, groundAt: high, people: crowd.slice(0, 4).map(q => [q.x + 0.5, q.z + 0.5]) }; };
-  let under = 0;
+  const snowAir = (e, ms, view, proj) => { const env = gfx.shadowLight.env, me = heroAt(); return me && { now: ms, k: sway(e, ms), level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj, center: me, wind: env.weather.windDir, night: env.tod.night, groundAt: high, field, fieldKey: field.aim(e.map, env.weather.windDir), lamp: lampOf(view, [0.6, -0.8, 1]), people: crowd.slice(0, 4).map(q => [q.x + 0.5, q.z + 0.5]) }; };
+  // 雪地：哪裡擋風＝走不過去、不是水、也不比旁邊低的格子
+  const T = Altitude.TYPE, field = createField((x, z) => { const t = Altitude.getCellType(x, z); return !(t & (T.WALKABLE | T.WATER)); });
+  const lift3 = (x, z) => field.at(x, z); let under = 0, clung = null; const snowing = () => on && live?.kind === 'blizzard';
   function floor([gl, view, proj]) {
     const e = now(), me = heroAt(), ms = gfx.clock(), env = gfx.shadowLight.env; if (!e || !me || !env || env.indoor) return 0;
-    if (e.kind === 'blizzard' || e.kind === 'sandstorm') gfx.coat.blow = 3 * sway(e, ms); // 腳印六秒左右就被吹平
+    const k = sway(e, ms), snow = e.kind === 'blizzard'; if (snow || e.kind === 'sandstorm') gfx.coat.blow = (snow ? FIELD.print.blow : 3) * k; // 腳印被吹平：沙六秒左右
+    if (snow && k > 0) { const w = env.weather.windDir, n = Math.hypot(...w) || 1, step = Math.round(k * 20) / 20; if (clung !== step) { clung = step; gfx.coat.wind = [w[0] / n, w[1] / n]; gfx.coat.cling = [...gfx.coat.wind, FIELD.cling * step]; } gfx.coat.deep = k; gfx.coat.size = FIELD.print.size; gfx.coat.step = FIELD.print.step; gfx.coat.lift = lift3; }
     if (e.kind === 'blizzard') return (veil ??= installWhiteout(kitOf(gl))).ground(snowAir(e, ms, view, proj));
     const event = e.kind === 'sandstorm' ? shaped(e, ms, groundOf(e)) : null; if (!event) return 0;
     return (wall ??= installSand(kitOf(gl))).ground({ e, place: placeOf(e), o: { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj }, night: env.tod.night, groundAt: high, hero: { x: me[0], z: me[1] }, people: folk() });
   }
-  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = 0; if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
+  gfx.coat.floor = (view, proj) => { under = 0; gfx.coat.blow = gfx.coat.deep = 0; gfx.coat.lift = null; if (!snowing()) { clung = null; gfx.coat.cling = null; } if (on) guard(() => { under = floor([Renderer.gl, view, proj]); }); }; // 地面剛畫完、腳印之前
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次

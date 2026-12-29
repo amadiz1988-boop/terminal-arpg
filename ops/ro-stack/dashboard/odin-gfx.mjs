@@ -8,6 +8,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { coatWanted, injectCoat } from './odin-gfx-bodysnow.mjs';
+import { injectCling } from './odin-gfx-snowfield.mjs';
 import { AIR, airFog, airOn, deep, farEdge, farNear, cloudsChoice, setSkyAir, setSkyLook, setSkyRide } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
 import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texOn, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
@@ -299,7 +300,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   WebGL.createShaderProgram = function (g, vs, fs, plain = false) { // plain：不會丟點的那一份（odin-map-chunks.mjs plainOf 掛在原本那支的 g8lPlain）
     let kind = null, v = vs, f = fs;
     if (vs === sources.groundVs && fs === sources.groundFs) { const x = injectGround(vs, fs); if (x) { kind = 'ground'; v = x.vs; f = x.fs; } }
-    else if (fs === sources.modelsFs) { const x = injectModels(fs), y = vs === sources.modelsVs ? injectModelsVs(vs) : null; if (x && y) { kind = 'models'; f = x; v = y; } } // 兩支一起換（片段著色器要頂點著色器的分類）
+    else if (fs === sources.modelsFs) { let x = injectModels(fs); if (x && coatWanted()) x = injectCling(x) ?? x; const y = vs === sources.modelsVs ? injectModelsVs(vs) : null; if (x && y) { kind = 'models'; f = x; v = y; } } // 兩支一起換（片段著色器要頂點著色器的分類）
     else if (sources.animFs && fs === sources.animFs) { const x = injectAnimated(fs); if (x) { kind = 'anim'; f = x; } } // R6 動畫模型：時段色
     else if (vs === sources.spriteVs && fs === sources.spriteFs) { let x = injectSpriteBatch(vs, fs, Boolean(relief), touching); if (x && coatWanted()) x = injectCoat(x) ?? x; if (x) { kind = 'sprite'; v = x.vs; f = x.fs; } }
     const own = lit.kind, pool = water?.kind, key = !plain && (lit.on || water) && (kind === 'ground' || kind === 'anim') ? `${kind} ${own}${pool ? ` ${pool}` : ''}` : null, had = kept.get(key); if (had) return programs[kind] = had;
@@ -569,7 +570,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       }
       if (lit.kind === 'town') gl.uniform2f(uni(p, 'uG211Far'), heroDepth(modelView, hero()?.position) + LOOK.depth.clear, 1 / LOOK.depth.blur);
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
-      if (vtx?.tex && p === programs.models) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, lit.atlas ?? vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
+      if (p.g211Cling !== coat.cling && (coat.cling || p.g211Cling)) { p.g211Cling = coat.cling; put(p, 'uG211Cling', gl.uniform3f, ...(coat.cling ?? [0, 0, 0])); } if (vtx?.tex && p === programs.models) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, lit.atlas ?? vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
     if (programs.anim && due(programs.anim)) { const p = programs.anim; gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(lit.now ? slow.tint : slow.tintM)); put(p, 'uG211Gray', gl.uniform1f, slow.gray); } lit.anim();
     if (programs.sprite) {
@@ -584,7 +585,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
-  const coat = { paint: null, floor: null, blow: 0 }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）：全服氣象事件載入時才接上
+  const coat = { paint: null, floor: null, blow: 0, cling: null, lift: null, deep: 0, size: 1, step: 1, wind: [0, 0] }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）：全服氣象事件載入時才接上
   let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow || shadowTaken) return;
@@ -702,7 +703,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62], { map: mapName, cave: skyCaveOf(mapName), night: nightOf(clockMs()) }) : null); } // 天空每秒換一次（時段、雲量）
   }
   // 雨、沙、雪碰得到人（odin-gfx-touch.mjs；?touch=old 不裝）：角色、雨、沙之後畫一次，沒有東西就不畫
-  touch = touching && Client ? installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, noise, now, height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5), surface: rain.surface, light: (x, up, z) => (lightsNow.length ? lightAt(lightsNow, x, -up, z) : 0), wade: (x, z) => Boolean(Altitude.getCellType(Math.floor(x), Math.floor(z)) & Altitude.TYPE.WATER), pool: (x, z) => puddleAt(x, z, env?.weather.puddle ?? 0, sampleRepeat(pudT, 256, x * RAIN.puddleScale, z * RAIN.puddleScale), (i, j) => Altitude.getCellHeight(i, j), puddleShore(MapRenderer.water)) }) : null;
+  touch = touching && Client ? installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, noise, now, field: coat, height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) + (coat.lift?.(x, z) ?? 0), surface: rain.surface, light: (x, up, z) => (lightsNow.length ? lightAt(lightsNow, x, -up, z) : 0), wade: (x, z) => Boolean(Altitude.getCellType(Math.floor(x), Math.floor(z)) & Altitude.TYPE.WATER), pool: (x, z) => puddleAt(x, z, env?.weather.puddle ?? 0, sampleRepeat(pudT, 256, x * RAIN.puddleScale, z * RAIN.puddleScale), (i, j) => Altitude.getCellHeight(i, j), puddleShore(MapRenderer.water)) }) : null;
   if (touch) { const prepare = PostProcess.prepare; PostProcess.prepare = function (...args) { touch.bake(); return prepare.apply(this, args); }; } // 清畫面之前：新打出來的坑先印好（同角色影子的遮罩那個時機）
   function drawTouch(tick) {
     if (!touch || !state.sky || !env || env.indoor || !viewNow || level >= LEVEL.LEGACY) return; const S = lit.now?.dir ?? sunL ?? [0, -1, 0], m = viewNow, x = m[0] * S[0] + m[4] * S[1] + m[8] * S[2], y = m[1] * S[0] + m[5] * S[1] + m[9] * S[2], n = Math.hypot(x, y) || 1, w = env.weather, s = now() / 1000, breeze = gustBurst(s / 1.8) * (0.7 + 0.3 * Math.sin(s * 0.071)), v = windNow * 4.2 + 3.2 * breeze; // breeze：約 18 秒來一陣、一陣 4～7 秒（和雨的陣風同一支），有大有小，中間停住

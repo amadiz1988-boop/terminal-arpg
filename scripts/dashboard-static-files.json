@@ -1042,6 +1042,7 @@
     "odin-weather-dustdevil.mjs",
     "odin-weather-sandstorm.mjs",
     "odin-gfx-bodysnow.mjs",
+    "odin-gfx-snowfield.mjs",
     "odin-gfx-bolt.mjs",
     "odin-gfx-eyewall.mjs",
     "odin-gfx-whiteout.mjs",

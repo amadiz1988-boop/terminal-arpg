@@ -124,8 +124,8 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     const [x, z, h] = p.e.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (!d) return; p.x = x; p.z = z; if (d > T.jump) { p.gone = p.trod = 0; p.tail = null; return; }
     const fx = dx / d, fz = dz / d, slid = p.e.isFastMoving === true || d > 0.6, s = p.sole; if (p.w < 0.5 || !(p.near || slid)) return; // slid：一格之內就移了這麼遠＝被擊退（clif_slide 直接換位置，MapEngine/Entity.js:455）
     if (slid) { if (t - p.slidAt > 300) p.slid = 0; p.slidAt = t; const was = p.slid; p.slid += d; if (on.print && s && was < 0.9 && p.slid >= 0.9 && soft(x + 0.5, z + 0.5)) world.stamp(KIND.drag, x + 0.5 - fx * 0.6, z + 0.5 - fz * 0.6, fx, fz, clamp(p.half * 1.6, 0.8, 1.6), 0.5, 1); p.tail = null; } else if (on.print && s?.kind === KIND.crawl) crawl(p, s, x + 0.5, z + 0.5); else if (on.print && s) { // 走滿一步蓋一個，落在剛好走滿的那一點；左右腳輪流、鞋尖微微朝外
-      for (p.trod += d; p.trod >= s.stride;) {
-        p.trod -= s.stride; p.foot = -p.foot; const cx = x + 0.5 - fx * p.trod - fz * p.foot * s.side, cz = z + 0.5 - fz * p.trod + fx * p.foot * s.side, out = s.side ? 0.1 * p.foot : 0, c = Math.cos(out), n = Math.sin(out);
+      const stride = s.stride * (world.short?.() ?? 1); for (p.trod += d; p.trod >= stride;) {
+        p.trod -= stride; p.foot = -p.foot; const cx = x + 0.5 - fx * p.trod - fz * p.foot * s.side, cz = z + 0.5 - fz * p.trod + fx * p.foot * s.side, out = s.side ? 0.1 * p.foot : 0, c = Math.cos(out), n = Math.sin(out);
         if (soft(cx, cz)) world.stamp(s.kind, cx, cz, fx * c - fz * n, fz * c + fx * n, s.size, 1, p.foot);
       }
     }
@@ -214,7 +214,7 @@ export function buildLater(gl, WebGL, vs, fs) {
   const prog = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([kind, text]) => { const x = gl.createShader(kind); gl.shaderSource(x, text); gl.compileShader(x); gl.attachShader(prog, x); return x; }); gl.linkProgram(prog); let state = 0; // 0 在編、1 好了、-1 編不過（整組不畫）
   return { prog, ready: () => { if (!state && gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) { state = gl.getProgramParameter(prog, gl.LINK_STATUS) ? 1 : -1; if (state < 0) console.error('touch shader', gl.getProgramInfoLog(prog), ...parts.map(x => gl.getShaderInfoLog(x))); for (const x of parts) gl.deleteShader(x); } return state > 0; } };
 }
-export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, now = () => performance.now(), clock = () => Date.now() }) {
+export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, field = { deep: 0, size: 1, step: 1, wind: [0, 0] }, now = () => performance.now(), clock = () => Date.now() }) { // field：雪地多深、腳印放大幾倍（暴風雪，odin-gfx.mjs coat）
   const T = TOUCH, made = buildLater(gl, WebGL, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(3), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
   const usable = () => { if (!loc.uMV && made.ready()) for (const name of ['uMV', 'uP', 'uT', 'uV', 'uGlow', 'uN', 'uAt', 'uCrown', 'uStep', 'uHit', 'uWave', 'uTint', 'uSun', 'uGrid', 'uSurf', 'uNoise']) loc[name] = gl.getUniformLocation(made.prog, name); return Boolean(loc.uMV); }; // 還在編：這一格先不畫
   const prints = installPrints({ gl, glState, WebGL, height, sandy: (x, z) => look(x, z) === LOOK.sand }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, soil = null, scans = 0, given = 1;
@@ -228,7 +228,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     let shape = s.book.get(code); if (shape === undefined) { if (scans >= T.scans) return null; scans++; shape = outline(s.parts, a, turn, frames); if (shape) s.book.set(code, shape); } return shape;
   }
   const seen = (x, up, z) => { const m = clip, w = m[3] * x - m[7] * up + m[11] * z + m[15]; if (w < 0.5) return false; const cx = (m[0] * x - m[4] * up + m[8] * z + m[12]) / w, cy = (m[1] * x - m[5] * up + m[9] * z + m[13]) / w; return Math.abs(cx) < 1.15 && cy > -1.4 && cy < 1.15; }; // 腳在畫面下緣外、身體在畫面裡的也算
-  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, stamp: (...a) => prints.prints.stamp(...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
+  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
   // 誰放了哪一招、幾級、落在哪：Legacy 收到封包時叫的三支（MapEngine/Entity.js:1683、1729，MapEngine/Skill.js:142），包一層記下來、原函式照呼叫
   const casts = new Map(), note = (from, id) => { const key = from + '|' + id; let c = casts.get(key); if (!c) { if (casts.size > 200) casts.clear(); casts.set(key, c = { level: 0, at: -Infinity, x: 0, z: 0 }); } return c; };
   function area(id, from) { const c = note(from?.GID, id), r = areaOf(id, c.level); return !r ? null : now() - c.at < 15000 ? { r, x: c.x, z: c.z } : { r }; } // 地面技能：十五秒內那一次的落點
@@ -244,7 +244,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     bake: () => prints.bake(given > 0), // 清畫面之前：這一格新打出來的坑
     // 地面畫完之後：沙地、雪地的腳印（人物之前，人才會踩在上面）
     ground(view, proj, sun, fog) {
-      if (!(given > 0)) return; if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n, clamp(n / Math.max(0.05, -sun[1]), 0.85, 1.15)], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy(), Math.min(1, given * 2)); }
+      if (!(given > 0)) return; if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n, clamp(n / Math.max(0.05, -sun[1]), 0.85, 1.15)], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy(), Math.min(1, given * 2), field.deep, field.wind); }
       rolling(view, proj);
     },
     // plan：{ tick, view, proj, rain, wet（地面多濕）, sand（沙塵天多濃：小腿沾沙）, wind: [x, z] 格/秒, gust 0～1, tint, sun: [x, y] 畫面上, share 平衡器給幾成, zoom }
