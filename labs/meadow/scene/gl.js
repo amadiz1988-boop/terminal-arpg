@@ -89,7 +89,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
     if (src.packed) bytes += pour(src.packed); else { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mip) gl.generateMipmap(gl.TEXTURE_2D); bytes += src.width * src.height * 4 * (mip ? 4 / 3 : 1); }
     const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (q && aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, q); return t;
   }
-  const HALF = { inner: gl.RGBA16F, form: gl.RGBA, type: gl.HALF_FLOAT, b: 8 }, BYTE = { inner: gl.RGBA8, form: gl.RGBA, type: gl.UNSIGNED_BYTE, b: 4 }, DEPTH = { inner: gl.DEPTH_COMPONENT24, form: gl.DEPTH_COMPONENT, type: gl.UNSIGNED_INT, b: 4 };
+  const HALF = { inner: gl.RGBA16F, form: gl.RGBA, type: gl.HALF_FLOAT, b: 8 }, BYTE = { inner: gl.RGBA8, form: gl.RGBA, type: gl.UNSIGNED_BYTE, b: 4 }, SINGLE = { inner: gl.R8, form: gl.RED, type: gl.UNSIGNED_BYTE, b: 1 }, DEPTH = { inner: gl.DEPTH_COMPONENT24, form: gl.DEPTH_COMPONENT, type: gl.UNSIGNED_INT, b: 4 };
   function plane(w, h, k, linear = true) { const t = gl.createTexture(), f = linear ? gl.LINEAR : gl.NEAREST; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, k.inner, w, h); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; }
   /** 畫面緩衝。samples＞0 時先畫在多重取樣，再收成貼圖 */
   function target(w, h, { kind = HALF, depth = false, samples = 0 } = {}) {
@@ -105,7 +105,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   /** 多重取樣 → 貼圖（顏色與深度），用完的樣本丟掉 */
   function resolve(T) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (T.depth) gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
   const pass = (P, T) => { into(T); use(P); draw(P, tri); };
-  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, drawAll, WHICH, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
+  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, drawAll, WHICH, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, SINGLE, get texBytes() { return bytes; } };
 }
 // 4×4 矩陣（直行排列）
 export const mul4 = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };

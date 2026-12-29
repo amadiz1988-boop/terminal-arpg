@@ -37,6 +37,15 @@ float noise2(vec2 p) {
 }
 float fbm2(vec2 p) { return noise2(p) * 0.533 + noise2(p * 2.03 + 17.1) * 0.267 + noise2(p * 4.1 + 5.3) * 0.133 + noise2(p * 8.3 + 29.7) * 0.067; }
 `;
+/** 亂數小圖一邊幾格；一格存一個格角的 hash1。超出範圍就重複（這個場景只有很遠、已經看不出花紋的地方會超出） */
+export const DICE = 1024;
+/** 畫這張小圖用的 */
+export const DICE_F = `${NOISE}
+void main() { vec2 i = floor(gl_FragCoord.xy); i -= step(${DICE / 2}.0, i) * ${DICE}.0; gl_FragColor = vec4(hash1(i)); }`;
+/** noise2 的樣子不變：四個格角不現算，讓貼圖混一次就好 */
+export const SEEK = NOISE.replace(/float noise2[\s\S]*?\n}/, `uniform sampler2D uDice;
+float seek(vec2 p) { return textureLod(uDice, p, 0.0).r; }
+float noise2(vec2 p) { vec2 i = floor(p), f = p - i; return seek((i + f * f * (3.0 - 2.0 * f) + 0.5) / ${DICE}.0); }`);
 export const SOIL = `
 /** How much of something "size" metres large can still be seen. */
 float seenAt(float size, float sees) { return 1.0 - smoothstep(0.35, 1.10, sees / size); }
@@ -164,7 +173,7 @@ export const LAND_F = `
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-${NOISE}
+${SEEK}
 ${WAKE}
 ${AIR}
 ${LAMPS}
@@ -200,23 +209,25 @@ void main() {
     float border = edge + frayAt(p, edge, fleck, fine, sees), soil = smoothstep(0.500, 0.545, border);
     vec3 earth = mix(${hex("#DAC388")}, ${hex("#ECDAA2")}, smoothstep(0.22, 0.68, wide * 0.50 + dab * 0.50));
     earth = mix(earth, ${hex("#F3E7BA")}, smoothstep(0.60, 0.85, fleck) * 0.40 * near);
-    earth *= 1.0 - 0.13 * smoothstep(0.64, 0.80, noise2(q1 * vec2(1.6, 2.6) + 40.0)) * near;
+    if (soil > 0.0) earth *= 1.0 - 0.13 * smoothstep(0.64, 0.80, noise2(q1 * vec2(1.6, 2.6) + 40.0)) * near;
     // Worn turf shows through at the rim, and flat pale stones sit in the soil.
     earth = mix(earth, vec3(0.420, 0.480, 0.130), (1.0 - smoothstep(0.58, 0.71, edge)) * 0.30);
     vec2 cell = floor(p * 0.85), spot = hash2(cell), out1 = fract(p * 0.85) - 0.25 - spot * 0.5;
     float size = 0.10 + 0.13 * hash1(cell + 19.0), lie = hash1(cell + 5.0) * 3.1416; vec2 off = mat2(cos(lie), sin(lie), -sin(lie), cos(lie)) * out1;
     float slab = pow(pow(abs(off.x), 2.6) + pow(abs(off.y) * 1.6, 2.6), 0.385) + (fleck - 0.5) * 0.05 - size + 0.18;
     // Stones lie in drifts, not everywhere.
-    float has = step(0.93 - 0.34 * smoothstep(0.55, 0.75, noise2(p * 0.16 + 50.0)), hash1(cell + 7.0)) * smoothstep(0.38, 0.52, cover.x);
+    float has = cover.x > 0.38 ? step(0.93 - 0.34 * smoothstep(0.55, 0.75, noise2(p * 0.16 + 50.0)), hash1(cell + 7.0)) * smoothstep(0.38, 0.52, cover.x) : 0.0;
     float stone = has * smoothstep(0.19, 0.168, slab) * near;
     if (soil > 0.0) earth = sandPaint(earth, p, edge, border, fleck, fine, near, sees);
     if (soil < 1.0) green = turfPaint(green, p, smoothstep(0.44, 0.505, border) * (1.0 - soil), fleck, fine, near, sees);
     vec3 c = petalled(mix(green, earth, soil), p, edge, near * seenAt(0.05, sees));
     // The large stones: worn round at the rim, pale where that looks to the sun and dark where it looks away, with a crack or a stain here and there.
+    if (stone > 0.0) {
     float rim = smoothstep(0.075, 0.165, slab + (fleck - 0.5) * 0.03) * dot(out1 / max(length(out1), 0.001), vec2(-0.845, 0.535));
     vec3 pale = vec3(0.60, 0.62, 0.50) * (0.86 + 0.28 * dab) * (1.0 - 0.24 * smoothstep(0.62, 0.74, noise2(q1 * vec2(3.2, 9.0) + 60.0))) * (1.0 + (fine - 0.5) * 0.16);
     pale = mix(pale, rim > 0.0 ? vec3(0.830, 0.800, 0.640) : pale * vec3(0.52, 0.55, 0.64), min(1.0, abs(rim)) * 0.85);
     c = mix(c, pale, stone);
+    }
     c *= 1.0 - 0.28 * has * smoothstep(0.24, 0.19, slab) * (1.0 - stone) * near;
     vec3 up = normalize(vUp); float light = getShadowMask() * smoothstep(0.05, 0.62, dot(up, uSun));
     c = sunlit(c, light) + c * lamplight(vView, normalize((viewMatrix * vec4(up, 0.0)).xyz));
