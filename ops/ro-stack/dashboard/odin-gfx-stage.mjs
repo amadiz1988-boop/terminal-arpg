@@ -35,7 +35,7 @@ import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
 import EffectTable from './vendor/rbl/DB/Effects/EffectTable.js';
 import { installGfx } from './odin-gfx.mjs'; import { LOOK_PACK, lookOf, NONE, worldOn } from './odin-gfx-glsl.mjs';
 import { cloudsKeepOrder } from './odin-map-chunks.mjs'; import { createWaters } from './odin-water.mjs'; import { gfxMode } from './odin-dof.mjs';
-import { installSea, seaChoice, seaMaps, waterChoice } from './odin-sea.mjs'; import { seaManners } from './odin-sea-wash.mjs'; import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import { eventChoice, installSea, seaChoice, seaMaps, waterChoice } from './odin-sea.mjs'; import { trial, watchEvents } from './odin-sea-event.mjs'; import { seaManners } from './odin-sea-wash.mjs'; import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js';
@@ -62,6 +62,7 @@ export function installStageGfx(gl, enabled, amount = () => 1, balance) { // bal
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow'), step });
     const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
   }
+  if (eventChoice() !== 'off') watchEvents(trial(eventChoice())); // 氣象事件試看（預設關）；全服排程做好後在這裡換成它的清單
   if (sea) sea.hook(); return gfx; // 海在人物之前畫，要包在人物影子外面
 }
 // G8L-211 天氣補齊（g211-gfx-weather）：原廠雲霧大小寫 bug 外包一層修（不改原廠檔）；原廠雪／櫻花落葉／雲霧／煙火在跑時，我們同一種不疊。
