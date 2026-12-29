@@ -3144,7 +3144,7 @@ const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: [.
 const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
 npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcChatPeople, data: npcLoreData, where: npcTravel ? (id, ms) => { const at = npcTravel.at(id, ms); return at ? at.city : 'g8l_hub'; } : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
 // G8L-211 NPC 劇情：私有設定檔沒開就是關的，不讀文本、不碰資料庫
-npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip,
+npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip, face: npcChat.face,
   where: account => stateSseBroker.live.mirror(account.characterId)?.f ?? null,
   send: (account, data) => stateSseBroker.publishStory(account.characterId, account.accountId, data) });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
@@ -5284,20 +5284,22 @@ async function serveFile(pathname, response, request) {
 async function serveMediaRange(target, response, request) {
   const { size, mtimeMs } = await stat(target);
   const extension = extname(target).toLowerCase();
-  const audio = extension === '.mp3' || extension === '.ogg';
+  // G8L-211 劇情過場：在私有資料夾、檔名就是內容的 sha256；看過的人才拿得到，所以不給共用快取
+  const story = /[\\/]npc-story[\\/]media[\\/]([0-9a-f]{64})\.(?:mp4|webp|ogg)$/.exec(target);
+  const audio = !story && (extension === '.mp3' || extension === '.ogg');
   const pathname = audio ? (target.startsWith(webRoot) ? target.slice(webRoot.length) : '/' + relative(publicRoot, target)).replaceAll('\\', '/') : '';
   const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;
   // tw-bgm R2: a client mp3 named by its content (name.<16 hex of sha256>.mp3) is immutable (staticCacheControl) and its name is its ETag, as nginx and
   // Caddy validate any file by its time: Chromium keeps and resumes a cached media range only under a validator (12/08: no ETag reached play.g8land.com).
   const named = audio && staticCacheControl(pathname).endsWith('immutable') ? /\.([0-9a-f]{16})\.mp3$/.exec(pathname) : null;
   const fixedVoice = /^\/ro\/audio\/npc-fixed\/([0-9a-f]{64})\.ogg$/.exec(pathname);
-  const hash = fixedVoice?.[1] ?? named?.[1];
+  const hash = story?.[1] ?? fixedVoice?.[1] ?? named?.[1];
   const etag = immutable?.etag ?? (hash ? `"${hash}"` : undefined);
   const modified = new Date(Math.floor(mtimeMs / 1000) * 1000);
   const headers = {
     'content-type': mime[extension],
     'accept-ranges': 'bytes',
-    'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',
+    'cache-control': story ? 'private, max-age=86400' : audio ? staticCacheControl(pathname) : 'public, max-age=86400',
     'last-modified': modified.toUTCString(),
     ...securityHeaders,
     ...immutable,
@@ -6438,6 +6440,11 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/story' && request.method === 'POST') {
       const { status, body } = npcStory.handle(account, await requestBody(request, 2048));
       return json(response, status, body);
+    }
+    if (url.pathname.startsWith('/api/story/media/') && request.method === 'GET') {
+      const film = await npcStory.media(account, url.pathname.slice('/api/story/media/'.length)); // 沒有這個檔、還不能看，都是同一個 404
+      if (!film || !(await stat(film).catch(() => null))) return json(response, 404, { error: 'not_found' });
+      return void await serveMediaRange(film, response, request);
     }
     if (url.pathname.startsWith('/api/social/') && account.characterId &&
         (await voiceMessages.handle(url, request, response, account))) return;

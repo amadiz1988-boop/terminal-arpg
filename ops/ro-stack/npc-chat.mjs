@@ -374,6 +374,6 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return accept(account, body.commandId, say(account, chat, text), chat.npc, body.hear === true);
   }
   await mkdir(dir, { recursive: true }); await reload();
-  return { handle, reload, enabled: open, clip: (account, id, text) => (hears(account) ? lookupVoice(id, text) : undefined), ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
+  return { handle, reload, enabled: open, clip: (account, id, text) => (hears(account) ? lookupVoice(id, text) : undefined), face: id => byId.get(id)?.face, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
     capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }), ...((standing.length || Object.keys(hushed).length) && { stand: [...new Set([...standing.map(p => p.town), ...Object.keys(hushed)])] }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
 }
