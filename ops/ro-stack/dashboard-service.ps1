@@ -192,6 +192,7 @@ if($stackConfig.PersistentAgentEventPort){$env:PERSISTENT_AGENT_EVENT_PORT=[stri
 # G8L-211 move direct: Web sends MOVE only after the hub answers CAPS MOVE (Native on first); off keeps explore_move on the DB path.
 $env:PERSISTENT_AGENT_MOVE_DIRECT=if($stackConfig.WebMoveDirectEnabled){'1'}else{'0'}
 if(-not $env:DEEPSEEK_API_KEY){$env:DEEPSEEK_API_KEY=[Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY','User')} # NPC chat (G8L-211): the watchdog may hold an older environment
+if(-not $env:FISH_API_KEY){try{$env:FISH_API_KEY=[Net.NetworkCredential]::new('',(ConvertTo-SecureString ([IO.File]::ReadAllText((Join-Path $env:LOCALAPPDATA 'FishAudioNpc\api-key.dpapi'))) -ErrorAction Stop)).Password}catch{}} # NPC live voice (G8L-291): user-encrypted file; missing or unreadable = live voice stays off
 $env:RO_DASHBOARD_HOST='127.0.0.1'
 $previousRelayHost=$env:RO_DASHBOARD_RELAY_HOST;$previousRelayPeer=$env:RO_DASHBOARD_RELAY_PEER
 if($relayListen){$env:RO_DASHBOARD_RELAY_HOST=$relayListen;$env:RO_DASHBOARD_RELAY_PEER=$relayPeer}else{Remove-Item Env:RO_DASHBOARD_RELAY_HOST,Env:RO_DASHBOARD_RELAY_PEER -ErrorAction SilentlyContinue}
