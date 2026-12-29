@@ -307,7 +307,7 @@ async function runCase(item) {
       const loaded = next(url, context);
       return url.split('?')[0] === m.href ? {...loaded, source: mutate(String(loaded.source))} : loaded;
     }});
-    const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('/', '\\\\').toLowerCase() === m.target;
+    const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('\\\\', '/').toLowerCase() === m.target.replaceAll('\\\\', '/');
     const read = fs.readFileSync;
     fs.readFileSync = function (file, ...rest) {
       const out = read.call(this, file, ...rest);

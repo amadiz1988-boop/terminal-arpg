@@ -679,7 +679,7 @@ export const SCENARIOS = [
     await s.settled();
     assert.equal(s.posts.length, 0);
     assert.equal(await s.isOpen(), false);
-    await s.click();
+    await s.toggleBehindLock();
     await s.until('wanted off', async () => (await s.diag()).wanted === false);
     await s.settled();
     assert.equal(s.posts.length, 0);
@@ -731,8 +731,8 @@ export const SCENARIOS = [
     await s.until('load refused', () => s.evaluate(() => globalThis.__sightProbe.loadFailures >= 1));
     assert.equal(await s.diag(), null);
     fail = false;
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.waitPosts(1);
     await s.grant(s.posts[0], [mob(100)]);
     assert.ok((await s.view()).ids.includes(100));
@@ -743,7 +743,7 @@ export const SCENARIOS = [
     await s.openEye();
     assert.equal(await s.isOpen(), true);
     assert.equal(await kinds(), 'boolean');
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await s.isOpen(), false);
     assert.equal(await kinds(), 'boolean');
   }},
