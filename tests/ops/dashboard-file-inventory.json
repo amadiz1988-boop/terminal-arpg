@@ -3600,6 +3600,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-finger-strike.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "phone-lab-finger.mjs",
     "kind": "前端需要"
   },
