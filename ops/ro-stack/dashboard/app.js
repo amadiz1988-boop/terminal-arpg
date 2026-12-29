@@ -1362,7 +1362,7 @@ let odinEyeMaintFlag = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=5ad17e0afa10')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
+    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true, viewing: () => odinExploreField?.viewSpot === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -1544,6 +1544,7 @@ function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
   odinExplore?.update(odinExploreField);
+  odinRblStage?.viewCamera?.(); // 觀賞點：到了就把鏡頭轉向主景（這個欄位比地圖晚到）
   if (odinExploreField?.viewSpot) settlePushedStateWaiters(); // the trip to a view spot waits for this field, which comes after the frame's map
   // R1d: an explorable map (Native's explore.mapExplorable, eye open or not; allowed for a Native without it) locks the eye full;
   // a closed stream is not a map change (no unlock flicker).

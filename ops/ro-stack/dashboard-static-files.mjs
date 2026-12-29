@@ -560,6 +560,8 @@ const browserFiles = [
   "odin-undersea-life.mjs",
   "odin-undersea.mjs",
   "odin-unseen.mjs",
+  "odin-view-camera.mjs",
+  "odin-view-volcano.mjs",
   "odin-water-pack.mjs",
   "odin-water.mjs",
   "odin-weather-act.mjs",
