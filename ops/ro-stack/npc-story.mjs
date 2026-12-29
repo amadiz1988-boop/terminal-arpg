@@ -7,10 +7,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { mapsOf } from './story-engine.mjs';
+import { loadFilms, mediaName } from './story-films.mjs';
 import { createStory } from './story-service.mjs';
 import { createStoryText } from './story-text.mjs';
 
-const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart'];
+const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart', 'seen', 'film']; // seen、film 只有載到過場時才收
 const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false });
 
 // 同時最多幾句，其他的排著：伺服器重開後大家一起回來，不能把整個網站的連線佔滿
@@ -29,20 +30,20 @@ export function createStoryStore(query, most = 4) {
   return {
     ready: () => sql('SELECT p.rev,a.asked FROM web_story_progress p JOIN web_story_asked a ON a.char_id=p.char_id WHERE p.char_id=0;'),
     async load(who) { // 一次來回：進度一列（P）和問過的每一位（A）。CAST：不然 mysql2 會把 JSON 欄位先拆成物件，轉回文字就壞了
-      const out = await sql(`SELECT 'P',run,rev,CAST(clues AS CHAR),CAST(choices AS CHAR),CAST(endings AS CHAR) FROM web_story_progress WHERE char_id=${id(who)};SELECT 'A',town,npc,asked FROM web_story_asked WHERE char_id=${id(who)};`);
+      const out = await sql(`SELECT 'P',run,rev,CAST(clues AS CHAR),CAST(choices AS CHAR),CAST(endings AS CHAR),CAST(seen AS CHAR) FROM web_story_progress WHERE char_id=${id(who)};SELECT 'A',town,npc,asked FROM web_story_asked WHERE char_id=${id(who)};`);
       let progress = { rev: 0 }; const asked = [];
       for (const row of out.split('\n').filter(Boolean)) {
-        const [kind, a, b, c, d, e] = row.split('\t');
-        if (kind === 'P') progress = { run: Number(a), rev: Number(b), clues: JSON.parse(c), choices: JSON.parse(d), endings: JSON.parse(e) }; else asked.push({ town: a, npc: Number(b), asked: Number(c) });
+        const [kind, a, b, c, d, e, f = '[]'] = row.split('\t');
+        if (kind === 'P') progress = { run: Number(a), rev: Number(b), clues: JSON.parse(c), choices: JSON.parse(d), endings: JSON.parse(e), seen: JSON.parse(f) }; else asked.push({ town: a, npc: Number(b), asked: Number(c) });
       }
       return { progress, asked };
     },
     // 只有版次還是讀到的那一版才寫；別的寫入先到了就丟錯，讓人重讀
-    async saveProgress(who, { run, clues, choices, endings, rev }) {
-      const row = [id(run), quote(clues), quote(choices), quote(endings), id(rev + 1)];
+    async saveProgress(who, { run, clues, choices, endings, seen = [], rev }) {
+      const row = [id(run), quote(clues), quote(choices), quote(endings), id(rev + 1)], films = seen.length ? quote(seen) : null; // 看過的過場只會變多，一支都沒看過就不用寫
       const out = await sql(rev === 0
-        ? `INSERT IGNORE INTO web_story_progress (char_id,run,clues,choices,endings,rev) VALUES (${id(who)},${row.join(',')});SELECT ROW_COUNT();`
-        : `UPDATE web_story_progress SET run=${row[0]},clues=${row[1]},choices=${row[2]},endings=${row[3]},rev=${row[4]} WHERE char_id=${id(who)} AND rev=${id(rev)};SELECT ROW_COUNT();`, 'player_required', `story:${who}`);
+        ? `INSERT IGNORE INTO web_story_progress (char_id,run,clues,choices,endings,rev${films ? ',seen' : ''}) VALUES (${id(who)},${row.join(',')}${films ? `,${films}` : ''});SELECT ROW_COUNT();`
+        : `UPDATE web_story_progress SET run=${row[0]},clues=${row[1]},choices=${row[2]},endings=${row[3]},rev=${row[4]}${films ? `,seen=${films}` : ''} WHERE char_id=${id(who)} AND rev=${id(rev)};SELECT ROW_COUNT();`, 'player_required', `story:${who}`);
       if (out.trim() !== '1') throw Object.assign(new Error('STORY_REV'), { name: 'STORY_REV' });
     },
     // 從頭再走一次：一句改兩張表，加一輪、清抉擇、清「問過」一起成功或一起失敗。線索和結局不動
@@ -56,11 +57,11 @@ export function createStoryStore(query, most = 4) {
 }
 
 // where(帳號) → { map, x, y }（記憶體，0 SQL）；send(帳號, 內容)；voice(帳號, npc_id, 台詞) → { audioUrl, captionStarts }
-export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, now, warn = console.warn, timeoutMs }) {
+export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs }) {
   let config = OFF, text = null, everyone = NONE, testers = NONE; const store = createStoryStore(sql), current = () => text?.current() ?? null;
   const maps = account => (config.testers.has(Number(account?.accountId)) ? testers : everyone);
   const story = createStory({ text: current, store, where, send, warn, maps, ops: OPS, allowed: account => maps(account).size > 0,
-    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(now && { now }), ...(timeoutMs && { timeoutMs }) });
+    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }) });
 
   async function readConfig() {
     let c;
@@ -72,7 +73,7 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
     const next = await readConfig(); let report = { ok: true, enabled: false };
     if (next.enabled) {
       try { await store.ready(); } catch (e) { warn('npc story: 資料表還沒建好（sql/019-npc-story.sql），先關著', e?.code ?? e?.name); report = { ok: false, enabled: false, errors: ['web_story_progress／web_story_asked：讀不到'] }; }
-      if (report.ok) { if (text) report = await text.reload(); else { text = await createStoryText({ dir, warn }); report = { ok: current() !== null, enabled: current() !== null, ...(current() && { version: current().version }) }; } }
+      if (report.ok) { if (text) report = await text.reload(); else { text = await createStoryText({ dir, warn, films: loadFilms }); report = { ok: current() !== null, enabled: current() !== null, ...(current() && { version: current().version }) }; } }
     }
     config = report.enabled ? next : OFF; if (!report.enabled) text = null; // 關掉就把文本也放掉
     const t = current(), open = towns => new Set((t ? towns.filter(town => t.towns[town]) : []).flatMap(town => (config.indoor ? mapsOf(t, town) : [town])));
@@ -83,9 +84,11 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
   let tail = Promise.resolve(); const reload = () => (tail = tail.then(swap, swap));
   await reload();
   return {
+    // GET /api/story/media/<檔名>：可以給就回檔案的位置，其他一律 null（不說是沒有這個檔，還是不能看）
+    media: async (account, name) => (mediaName(name) && account && await story.mayMedia({ accountId: Number(account.accountId), characterId: Number(account.characterId) }, name) ? join(dir, 'media', name) : null),
     reload, forget: story.forget, stats: story.stats,
     handle: (account, body) => story.handle(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, body),
-    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true, choose: true } } : {}; }, // 沒開的帳號完全沒有這一欄
+    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true, choose: true, ...(current().films && { films: true }) } } : {}; }, // 沒開的帳號完全沒有這一欄
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {
       const t = current(), open = maps(account); if (!t || !open.size) return false;

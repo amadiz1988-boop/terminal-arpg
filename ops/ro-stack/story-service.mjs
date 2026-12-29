@@ -2,9 +2,10 @@
 // 先回 202，結果用 send 推（同一個 commandId）。能不能問、得到什麼，全部由 story-engine 判斷；這裡只管順序、次數、距離和存檔。
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
+import { bookExtras, filmFor, filmStep, mayLoad, withCovers } from './story-films.mjs';
 import { emptyProgress, guide, marksOn, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32, OFFERS = 4;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
 const word = v => typeof v === 'string' && v.length > 0 && v.length <= 64, whole = (v, least) => Number.isInteger(v) && v >= least && v <= 9999;
 const SHAPE = {
@@ -12,10 +13,11 @@ const SHAPE = {
   open: b => ['npc', 'spot', 'cast'].filter(k => b[k] !== undefined).length === 1 && (b.cast !== undefined ? word(b.cast) || Number.isInteger(b.cast) : word(b.npc ?? b.spot)),
   ask: b => word(b.npc) && word(b.ask), choose: b => word(b.choice) && word(b.option), bye: b => word(b.npc),
   solve: b => Array.isArray(b.clues) && b.clues.length >= 2 && b.clues.length <= 5 && b.clues.every(word) && new Set(b.clues).size === b.clues.length,
+  seen: b => word(b.film), film: b => word(b.film),
   restart: b => whole(b.run, 1),
   book: b => (b.chapter === undefined || whole(b.chapter, 0)) && (b.page === undefined || whole(b.page, 1)),
 };
-const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'] };
+const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'] };
 
 // 站著的：同一張地圖、任何一個點擊位置 6 格內；會走動的、沒寫位置的、拿不到座標的：只看同一張地圖
 function isNear(text, npc, place) {
@@ -32,8 +34,8 @@ function within(ms, promise) {
 }
 
 // text：() => 目前的文本（story-text 的 current），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
-// ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
-export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, timeoutMs = 5000, warn = console.warn }) {
+// face(點他用的編號) → 人像（同 npc-chat 的 op stand），沒有就 undefined。ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
+export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn }) {
   const canChoose = ops.includes('choose');
   const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → { run: 第幾輪問的, asked: 整數 }；從頭再走一次之後，上一輪的不算
   const asked = createCoalescedKeyWriter({ write: async keys => {
@@ -46,7 +48,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   }
 
   function session(id) {
-    const s = sessions.get(id) ?? { progress: null, asked: {}, shown: null, results: new Map(), tries: [], turns: new Map(), talk: null, tail: Promise.resolve(), waiting: 0 };
+    const s = sessions.get(id) ?? { progress: null, asked: {}, shown: null, results: new Map(), tries: [], turns: new Map(), talk: null, offers: new Map(), loading: null, tail: Promise.resolve(), waiting: 0 }; // offers：這次上線送過的過場 → 它的媒體檔
     sessions.delete(id); sessions.set(id, s); s.at = now(); s.gone = false; // 最近用的排最後
     for (const [other, o] of sessions) { // 有人用時順便清，不另外計時
       if (now() - o.at < IDLE_MS && sessions.size <= SESSIONS) break;
@@ -55,12 +57,13 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     return s;
   }
   async function load(id, s, story) { // 這次上線第一次用到才讀，一次讀完
-    const { progress, asked: rows = [] } = await within(timeoutMs, store.load(id)), { run: round = 1, clues = [], choices = {}, endings = [], rev } = progress ?? {}, before = {};
+    const { progress, asked: rows = [] } = await within(timeoutMs, store.load(id)), { run: round = 1, clues = [], choices = {}, endings = [], seen = [], rev } = progress ?? {}, before = {};
     for (const r of rows) before[`${r.town}-${String(r.npc).padStart(3, '0')}`] = r.asked >>> 0;
     for (const [key, value] of late) if (key.startsWith(`${id}:`) && value.run === round) { const npc = key.slice(key.indexOf(':') + 1); before[npc] = ((before[npc] ?? 0) | value.asked) >>> 0; }
-    s.progress = { run: round, clues, choices, endings, ...(rev !== undefined && { rev }) }; s.asked = before;
+    s.progress = { run: round, clues, choices, endings, ...(seen.length && { seen }), ...(rev !== undefined && { rev }) }; s.asked = before;
     const odd = strangers(story, { ...s.progress, asked: {} }); if (odd.length) warn(`npc story: 角色 ${id} 的進度有這一版不認得的編號（留著）：${odd.slice(0, 10).join('、')}`);
   }
+  const loaded = (id, s, story) => (s.loading ??= load(id, s, story).finally(() => { s.loading = null; })); // 指令和媒體檔同時要，也只讀一次
   // 這張地圖每一位「現在點他，開場那句」的錄音網址：畫面先載好，一點就出聲。沒錄音的不列
   function voices(account, s, story, map) {
     const p = { ...emptyProgress(), ...s.progress, asked: s.asked }, out = {};
@@ -96,25 +99,28 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (body.op === 'look' || body.op === 'guide' || body.op === 'restart') {
       place = await where(account); if (body.op === 'look' && !open?.has(place?.map)) { s.shown = null; return reject(place?.map ? 'story_off' : 'story_busy'); }
     }
-    let result;
+    let result; const films = Boolean(latest.films), whole = () => ({ ...emptyProgress(), ...s.progress, asked: s.asked });
     try {
-      if (!s.progress) await load(id, s, story);
+      if (!s.progress) await loaded(id, s, story);
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
       const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
       if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
-      result = step(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, body, now(), turn, { choose: canChoose });
+      result = body.op === 'seen' || body.op === 'film' ? filmStep(latest, whole(), body, s.offers)
+        : step(story, whole(), body, now(), turn, { choose: canChoose, extras: films && body.op === 'book' ? bookExtras(story, whole(), (who, line) => voice(account, who, line), face) : null });
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」
     } catch (e) { warn('npc story: 讀不到進度', e?.name); return reject('story_busy'); } // 什麼都沒改，等一下再試
     if (result.error) return reject(result.error, result.push);
     if (!near) return reject('story_far'); // 選擇要先確定做得了才說太遠，不然等於說出有這個選擇
-    const { asked: seen, ...progress } = result.progress;
+    const { asked: seen, ...progress } = result.save && films ? withCovers(latest, result.progress) : result.progress;
     if (!canChoose && result.push) { delete result.push.choice; delete result.push.ending; progress.endings = s.progress.endings; } // 選擇和結局還沒開：不說、也不記
+    const film = films ? result.film ?? filmFor(latest, whole(), { ...progress, asked: seen }, body.op, result.push?.book) : null; // 要在記憶體換成新進度之前比
     if (result.save) {
       try { await within(timeoutMs, result.again ? store.restart(id, progress) : store.saveProgress(id, progress)); if (progress.rev !== undefined) progress.rev++; } catch (e) {
         s.progress = null; warn('npc story: 進度寫入結果未定', e?.name); return { status: 'UNKNOWN' }; // 不知道寫進去沒有：記憶體丟掉，下次照資料庫的
       }
     }
     s.progress = progress; s.asked = seen;
+    if (film) { s.offers.delete(film.id); s.offers.set(film.id, film.files); if (s.offers.size > OFFERS) s.offers.delete(s.offers.keys().next().value); }
     if (result.asked) noteAsked(id, result.asked, progress.run, seen[result.asked]);
     const map = place?.map ?? s.shown?.map; if (result.again) s.talk = s.shown = null; // 記號整份重送
     if (body.op === 'open') {
@@ -122,7 +128,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       if (body.spot !== undefined) { s.turns.delete(body.spot); s.turns.set(body.spot, turn + 1); if (s.turns.size > SPOTS) s.turns.delete(s.turns.keys().next().value); }
     }
     const { push } = result, clip = npc && push.line && voice(account, npc, push.line.text); if (clip) Object.assign(push.line, clip);
-    return { status: 'CONFIRMED', ...push, ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, map, open)) };
+    return { status: 'CONFIRMED', ...push, ...(film && { film: film.view }), ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, map, open)) };
   }
 
   const fail = (status, error) => ({ status, body: { error } });
@@ -132,7 +138,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(422, 'story_op');
     if (Buffer.byteLength(JSON.stringify(body)) > BODY_MAX) return fail(413, 'story_too_large');
     const { commandId, op } = body; if (typeof commandId !== 'string' || !UUID.test(commandId)) return fail(422, 'invalid_command_id');
-    if (typeof op !== 'string' || !Object.hasOwn(SHAPE, op) || !ops.includes(op) || Object.keys(body).some(k => k !== 'commandId' && k !== 'op' && !FIELDS[op].includes(k)) || !SHAPE[op](body)) return fail(422, 'story_op');
+    if (typeof op !== 'string' || !Object.hasOwn(SHAPE, op) || !ops.includes(op) || Object.keys(body).some(k => k !== 'commandId' && k !== 'op' && !FIELDS[op].includes(k)) || !SHAPE[op](body) || ((op === 'seen' || op === 'film') && !text().films)) return fail(422, 'story_op');
     const s = session(account.characterId), accepted = { status: 202, body: { commandId, status: 'ACCEPTED' } }, key = commandId.toLowerCase();
     const before = s.results.get(key); // 重送：做完的再推一次同樣的結果，還在做的等它推
     if (before) { if (before !== 'waiting') send(account, before); return accepted; }
@@ -147,6 +153,14 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     }));
     return accepted;
   }
+  // 這個角色現在能不能拿這個媒體檔：看過的、正輪到他看的、剛剛送給他的。只看不寫；進度不在記憶體才讀一次。讀不到也說不能
+  async function mayMedia(account, name) {
+    const id = account?.characterId, t = text(); if (!id || !t?.films || !allowed(account)) return false;
+    if ([...sessions.get(id)?.offers.values() ?? []].some(files => files.includes(name))) return true;
+    if (!t.films.files.has(name)) return false;
+    const s = session(id); try { if (!s.progress) await loaded(id, s, t); } catch (e) { warn('npc story: 讀不到進度', e?.name); return false; }
+    return s.progress !== null && mayLoad(t, { ...emptyProgress(), ...s.progress, asked: s.asked }, name);
+  }
   // 登出：做完手上的就丟掉
   function forget(characterId) { const s = sessions.get(characterId); if (!s) return; if (s.waiting) s.gone = true; else sessions.delete(characterId); }
   // 重讀設定之後：正在看的地圖被關掉的人，告訴他的畫面收起來；其他人下一次整份重送
@@ -157,7 +171,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       try { send(s.account, { status: 'PUSHED', off: true }); } catch (e) { warn('npc story push failed', e?.name); }
     }
   }
-  return { handle, forget, recheck, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
+  return { handle, forget, recheck, mayMedia, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
 }
 
 // 測試用的記憶體存取。next({ fail: true }) 讓下一次寫入失敗；next({ slow: 承諾 }) 讓下一次寫入等到那個承諾
