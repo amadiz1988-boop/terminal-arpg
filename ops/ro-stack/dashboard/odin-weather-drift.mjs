@@ -41,7 +41,7 @@ export function pilesOf(event, { open = () => true, reach = 14 } = {}) {
 
 // 每人、每堆的狀態。step(秒, people)：people [{ id, x, z }]（世界座標，最多 24 人，主角第一個）。只記看得到的人；離開名單就忘掉
 export function createDrift({ kind, piles = [] }) {
-  const men = new Map(), heaps = piles.map(p => ({ x: p.x + 0.5, z: p.y + 0.5, full: 1, age: 99, dx: 0, dz: 0 })), trail = []; let round = 0;
+  const men = new Map(), heaps = piles.map(p => ({ x: p.x + 0.5, z: p.y + 0.5, full: 1, age: 99, dx: 0, dz: 0 })), trail = []; let round = 0, steps = 0;
   const shed = (m, keep) => { if (m.load <= keep) return; m.was = m.load; m.load = keep; m.fall = 0; };
   function step(dt, people) {
     round++;
@@ -50,7 +50,7 @@ export function createDrift({ kind, piles = [] }) {
       const jump = Math.hypot(p.x - m.x, p.z - m.z) > 4, k = Math.min(1, dt * 8), vx = jump || !dt ? 0 : (p.x - m.x) / dt, vz = jump || !dt ? 0 : (p.z - m.z) / dt; m.vx += (vx - m.vx) * k; m.vz += (vz - m.vz) * k; m.x = p.x; m.z = p.z; m.fall += dt; m.shake += dt; // 傳送不算衝
       const v = Math.hypot(m.vx, m.vz);
       if (v > DRIFT.move) { m.idle = 0; m.tick += dt; if (m.tick >= DRIFT.drop) { m.tick = 0; shed(m, m.load - 1 < 0 ? 0 : m.load - 1); } } else { m.idle += dt; m.tick += dt; if (m.tick >= DRIFT.fill) { m.tick = 0; if (m.load < DRIFT.load) m.load++; } if (m.idle >= DRIFT.rest) { m.idle = 0; m.shake = 0; shed(m, 2); } }
-      if (jump) { m.px = p.x; m.pz = p.z; } else if (Math.hypot(p.x - m.px, p.z - m.pz) >= DRIFT.step) { m.px = p.x; m.pz = p.z; trail.push({ x: p.x, z: p.z, age: 0 }); if (trail.length > DRIFT.trail) trail.shift(); } // 滿了丟最舊的
+      if (jump) { m.px = p.x; m.pz = p.z; } else if (Math.hypot(p.x - m.px, p.z - m.pz) >= DRIFT.step) { m.px = p.x; m.pz = p.z; trail.push({ x: p.x, z: p.z, age: 0, slot: steps++ % DRIFT.trail }); if (trail.length > DRIFT.trail) trail.shift(); } // 滿了丟最舊的
       if (v > DRIFT.run) for (const h of heaps) if (h.full > 0.35 && Math.hypot(h.x - p.x, h.z - p.z) < DRIFT.pile * 0.8) {
         h.dx = m.vx / v; h.dz = m.vz / v; h.age = 0; h.full = 0.12; for (const q of people) { const n = men.get(q.id), ax = q.x - h.x, az = q.z - h.z; if (n && q.id !== p.id && Math.hypot(ax, az) < DRIFT.stick && ax * h.dx + az * h.dz > -0.3) n.load = Math.min(DRIFT.load, n.load + 4); }
       }

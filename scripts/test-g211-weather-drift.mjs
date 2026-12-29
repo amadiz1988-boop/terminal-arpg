@@ -32,7 +32,7 @@ const CHECKS = {
     assert.equal(run(1.2).s.heaps[0].full, 1, '慢慢走不會踢散'); const { s, people } = run(5), h = s.heaps[0]; assert.ok(h.full < 0.2 && h.dx > 0.95 && h.age < 1.5); assert.ok(s.of(2).load >= 3, '踢到旁邊的人身上'); assert.ok(s.of(3).load < 3); for (let t = 0; t < 40; t += 0.1) s.step(0.1, people); assert.equal(h.full, 1);
     const jump = S.createDrift({ kind: 'leaves', piles: [{ x: 10, y: 10 }] }); jump.step(0.05, [{ id: 1, x: 90, z: 90 }]); jump.step(0.05, [{ id: 1, x: 10.5, z: 10.5 }]); jump.step(0.05, [{ id: 1, x: 10.5, z: 10.5 }]); assert.equal(jump.heaps[0].full, 1, '傳送不算衝');
   },
-  trail({ S }) { const s = S.createDrift({ kind: 'petals' }), men = Array.from({ length: 24 }, (_, i) => ({ id: i, x: i * 3, z: 0 })); for (let t = 0; t < 60; t += 0.05) { for (const m of men) m.z += 0.15; s.step(0.05, men); assert.ok(s.trail.length <= 32, '有上限'); } assert.equal(s.trail.at(-1).age < 0.3, true, '留最新的'); for (let t = 0; t < 30; t += 0.1) s.step(0.1, men); assert.equal(s.trail.length, 0, '過一陣子又蓋滿'); },
+  trail({ S }) { const s = S.createDrift({ kind: 'petals' }), men = Array.from({ length: 24 }, (_, i) => ({ id: i, x: i * 3, z: 0 })); for (let t = 0; t < 60; t += 0.05) { for (const m of men) m.z += 0.15; s.step(0.05, men); assert.ok(s.trail.length <= 32, '有上限'); assert.equal(new Set(s.trail.map(q => q.slot)).size, s.trail.length, '每一步各佔一格'); } assert.equal(s.trail.at(-1).age < 0.3, true, '留最新的'); for (let t = 0; t < 30; t += 0.1) s.step(0.1, men); assert.equal(s.trail.length, 0, '過一陣子又蓋滿'); },
 };
 for (const [name, check] of Object.entries(CHECKS)) test(name, () => check({ S: drift }));
 
