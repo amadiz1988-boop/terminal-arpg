@@ -1,4 +1,4 @@
-// G8L-211 雷暴互動的畫面：打下來前身上的藍火花、落點的焦痕與煙。閃電與閃光在 odin-gfx-bolt.mjs；落點那一下的亮光與往外的影子＝一盞真的燈（lampOf → odin-gfx.mjs coat.lamp），地面、牆、角色一起亮。
+// G8L-211 雷暴互動的畫面：打下來前身上的藍火花、落點的焦痕與煙。閃電與閃光在 odin-gfx-bolt.mjs；落點那一下的亮光與往外的影子＝一盞真的燈（strikeLamp → odin-gfx.mjs coat.lamp），地面、牆、角色一起亮。
 // 時間表與規則在 odin-weather-storm.mjs。沒有貼圖、不下載，四角的位置全部在頂點著色器用編號算。沒有東西要畫就一個指令都不送。
 import { boltGlow } from './odin-gfx-bolt.mjs';
 import { STORM, momentOf, omenAt, strikesOf } from './odin-weather-storm.mjs';
@@ -49,7 +49,7 @@ const FS = [
   '}',
 ].join(NL);
 // 打在附近那一下：落點上方一盞燈 [x, y, z, 照多遠, r, g, b]（同 odin-gfx.mjs 的燈；燈會再乘時段色，先除掉）；沒有＝null
-export function lampOf(strike, ms, ground, tint, calm = false) {
+export function strikeLamp(strike, ms, ground, tint, calm = false) {
   const k = strike?.kind === 'near' ? boltGlow(ms - strike.at) * (calm ? 0.5 : 1) : 0, L = STORM.lamp; if (!(k > 0.01)) return null;
   return [strike.x + 0.5, -(ground + L.up), strike.y + 0.5, L.reach, ...L.rgb.map((c, i) => c * k / Math.max(0.05, tint[i]))];
 }
