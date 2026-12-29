@@ -417,7 +417,9 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
     }});
   // 12/24: a closed service is the World Tree page, with nothing of the service left.
   const atHome = why => { assert.equal(panels.quests.classList.contains('active'), true, why); assert.equal(panels[tabName].dataset.serviceState, undefined, why); };
-  return {document, window, storage, requests, navigations, bus, atHome, panel: panels[tabName], tab: tabs[tabName],
+  // The service's own page; the frame that waits and says why it cannot open has the same look (使用者 12/29) but is not it.
+  const mounted = () => panels[tabName].querySelector('.service-entry-host')?.querySelector('.svc') ?? null;
+  return {document, window, storage, requests, navigations, bus, atHome, mounted, panel: panels[tabName], tab: tabs[tabName],
     posts: () => requests.filter(r => r.method === 'POST'),
     settle: async () => { await uiTurn(); await uiTurn(); }, close: () => window.dispatchEvent(new Event('pagehide'))};
 }
@@ -520,7 +522,8 @@ for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
       assert.equal(f.posts().length, 2, 'a definitive refusal is not an opening failure');
       assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
       assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 0);
-      assert.equal(f.panel.querySelector('.svc'), null);
+      // On the World Tree the page opened with the press: refused, it stays locked behind the reason and read nothing.
+      assert.equal(f.panel.querySelector('.service-entry-host').inert, true); assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0);
     } finally { f.close(); }
   });
 }
@@ -586,7 +589,7 @@ for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${chang
     if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
     if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
     metadata.resolve(new Response(JSON.stringify({themes: []}))); await f.settle();
-    assert.equal(Boolean(f.panel.querySelector('.svc')), false, 'stale context must invalidate the pending real mount');
+    assert.equal(Boolean(f.mounted()), false, 'stale context must invalidate the pending real mount');
     if (change === 'CLOSED') f.atHome();
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0, 'late mount cannot read the stale list');
@@ -670,7 +673,7 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);
       assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
       assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
-      assert.equal(f.panel.querySelector('.svc'), null);
+      assert.equal(f.mounted(), null);
       assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
       assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');

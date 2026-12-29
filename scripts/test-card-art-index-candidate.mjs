@@ -5,6 +5,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {execFileSync, spawn} from 'node:child_process';
 import {resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {skipMissing} from './lib/native-root.mjs';
 import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import {parsePools, cardSynthesisPayload} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 
@@ -98,6 +99,7 @@ if (process.env.CARD_ART_PROVENANCE_ONLY === '1') {
 }
 const catalog = parsePools(read(resolve(root, 'ops/ro-stack/dashboard/card-synthesis-pools.json')));
 const manifestPath = process.env.CARD_ART_PRIVATE_MANIFEST;
+if (!manifestPath) skipMissing('卡圖私有候選清單', '設 CARD_ART_PRIVATE_MANIFEST、CARD_ART_PRIVATE_MANIFEST_SHA256、CARD_ART_ACCEPTED_IMAGE_MANIFEST');
 assert(manifestPath && process.env.CARD_ART_PRIVATE_MANIFEST_SHA256, 'Explicit private candidate manifest/hash required');
 const manifestBytes = readFileSync(manifestPath), manifest = JSON.parse(manifestBytes);
 const acceptedPath = process.env.CARD_ART_ACCEPTED_IMAGE_MANIFEST;

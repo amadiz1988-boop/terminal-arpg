@@ -4,7 +4,7 @@ import test from 'node:test';
 import { CARDS, CRASH, HERO, HIT, MIST, PLUME, byShip, cardCode, crashCode, crashCount, createCrash, createFury, createMist, heroAt, heroHeight, layCode, mayHit } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { AT, COUNT, seaCode, stormTop } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { createWaves, seaState } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
+import { createWaves, heightAt, seaState } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { WASH, beadsOf, clearAt, dryAt, seaManners, shutAt, washAt, wearWash } from '../ops/ro-stack/dashboard/odin-sea-wash.mjs';
 
 const came = [0.952, 0.305], near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), dice = (seed = 7) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -33,6 +33,18 @@ test('水花片：同時不超過上限，滿了留近的；同一段牆一秒�
   }
   assert.ok(most <= CARDS && most > 1 && shown > 300, `${most} ${shown}`); const hill = createCrash(DATA, (x, z) => 4.6 + (z < 150 ? 0 : 0.5 * Math.abs(x - 215.5))), rows = new Float32Array(CRASH.most * 8); assert.ok(hill.points.every(p => (p.z < 149 ? p.reach === 11 : p.z > 151 ? p.reach < 2 : true)));
   const rock = createCrash(DATA, () => 0); let wet = 0, card = 0; for (let t = 0; t < 60; t += 1 / 30) { set.step(1, t); rock.step(t, 1, set, eye); wet += rock.pack(rows, t); card += rock.cards(out, t); } assert.equal(wet, 0, '頂不平：不鋪水'); assert.ok(card > 0, '水花照樣炸');
+});
+test('沖上碼頭的水片：隔得遠的兩點不連成一片；凸出去的轉角兩面牆的水不互相交叉，迎浪多的那面鋪滿到尖端', () => {
+  // 艾爾貝塔碼頭真的牆點（使用者常站的東南角）：背風的南牆只留轉角一點，再前一點在 56 格外；轉角的方向是抹圓的
+  const walls = [[159, 188, 0, -1, 4.6, 0.17, 0], [215, 188, 0.447, -0.894, 4.6, 0.27, 0], [216, 189, 0.894, -0.447, 4.6, 0.53, 0], ...[191, 193, 195, 197, 199, 201].map(z => [216, z, 1, 0, 4.6, 0.58, 0]), [216, 203, 0.894, 0.447, 4.6, 0.58, 0], [215, 204, 0.447, 0.894, 4.6, 0.53, 0], ...[213, 211, 209, 207, 205, 203, 201].map(x => [x, 204, 0, 1, 4.6, 0.31, 0])];
+  const c = createCrash({ came, ships: [], walls }), rows = new Float32Array(CRASH.most * 8); for (const p of c.points) { p.t0 = 10; p.k = 0.8; p.d = 5; } c.live.push(...c.points); const n = c.pack(rows, 11), R = Array.from({ length: n }, (_, i) => { const [x, z, , k, nx, nz, top, code] = rows.subarray(i * 8, i * 8 + 8); return { x, z, k, nx, nz, top, reach: (code % 1) * 16 }; });
+  for (let i = 0; i + 1 < n; i++) { const a = R[i], b = R[i + 1]; if (a.top < 0) continue; const dx = b.x - a.x, dz = b.z - a.z; assert.ok(Math.hypot(dx, dz) < 2.9, `${a.x},${a.z} 接到 ${b.x},${b.z}`); assert.ok(dx * dx + dz * dz + dx * (a.nx * a.reach - b.nx * b.reach) + dz * (a.nz * a.reach - b.nz * b.reach) > -1e-3, `${a.x},${a.z}：往裡面交叉了`); }
+  for (const z of [188, 204]) assert.ok(R.some(r => r.x === 216 && r.z === z && r.nx === 1 && r.k > 0.7 && r.reach > 10), `尖端 216,${z} 沒有鋪到`); for (const r of R) if (r.nz === 1) assert.ok(r.reach <= 216 - r.x + 1e-3, `北牆離轉角 ${216 - r.x} 格，沖了 ${r.reach} 格`);
+});
+test('水花片的根部每一格都是那一刻的水面：打玩家那一道半秒就落到底，根部慢一拍的話牆會整面露出來、下一格又突然蓋滿', () => {
+  const c = createCrash(DATA), set = createWaves(came), out = new Float32Array(CARDS * 8), hero = { at: [215.5, 196], n: [1, 0], hit: 60, amp: 14, wide: HERO.wide, wall: c.points[64] }; let seen = 0, high = 0, low = 0;
+  for (let t = 40; t < 62; t += 1 / 60) { const now = t > 52 ? hero : null; set.step(1, t); c.step(t, 1, set, [208, 4, 196], now); const n = c.cards(out, t); for (let i = 0; i < n; i++) { const [x, z, , , nx, , top, code] = out.subarray(i * 8, i * 8 + 8), water = heightAt(set, x + nx * 1.5, z) * 0.5 + heroHeight(now, t, x + nx * 1.5, z), foot = Math.floor(code) / 32; near(foot, Math.min(Math.max(water, 0), top + 1), 0.07, `${t}`); seen++; if (now && foot > 5) high++; if (now && t > 60.3 && foot < 1.5) low++; } }
+  assert.ok(seen > 500 && high > 10 && low > 10, `${seen} ${high} ${low}`);
 });
 test('站在碼頭一小時：第一道至少等半分鐘、兩次之間至少 90 秒、平均 1.5～4 分鐘一次；開打、背對海、開著大視窗、走開就不打；撞上那一刻才開打＝有浪沒有水打上來', () => {
   const hits = [], eye = [208, 4, 195], now = {}, me = [213, 195]; let few = 0, T = 0, yaw = EAST, S = 1, at = me, stood = -1e9; const set = createWaves(came), f = createFury(DATA, { me: () => at, quiet: () => now, splash: (from, some, soon) => { if (soon) { assert.equal(from, null); stood = T; return; } assert.equal(from.length, 2); if (some) few++; else { assert.ok(T > stood && T - stood < HERO.soon + 0.3, '打上來之前先通知一次（玻璃留一張景）'); hits.push(T); } }, rand: dice() }), run = (seconds, each) => { for (const end = T + seconds; T < end; T += 0.1) { set.step(S, T); f.step(T, 0.1, S, set, eye, yaw, 0.5); each?.(); } };
@@ -84,4 +96,8 @@ test('著色器：字串沒有漏字、和海面同一份參數、一支不超�
   assert.equal(PLUME.frame.length, 3); for (const rows of PLUME.frame) { assert.equal(rows.length, 7); for (const [l, r] of rows) assert.ok(l >= 0 && l < r && r <= 1); } assert.ok(PLUME.at.every((t, i) => !i || t > PLUME.at[i - 1]));
   const plain = seaCode({ surf: 0, rain: 1, gale: 1 }), hero = seaCode({ surf: 0, rain: 1, gale: 1, hero: 1 }), lay = layCode(hero, AT, COUNT); assert.equal(lay[0], hero[0], '貼上去那一次：頂點完全同一支，位置和深度才會一樣'); assert.ok(lay[1].includes(`U[${COUNT}]`) && lay[1].includes(`U[${AT.uRect / 4}].zw`) && lay[1].length < 700); assert.ok(hero[0].includes('heroWave') && !/#define HERO 1/.test(plain[0])); assert.ok(!/undefined|NaN/.test(hero[0] + hero[1]));
   assert.equal(crashCount(2, { n: 5, m: 3 }, 0), 4 * 48); assert.ok(crashCount(2, { n: 0, m: 0 }, 0) <= 0, '沒有水花＝不畫'); assert.equal(crashCount(3, { n: 5, m: 3 }, 0.5), 0); assert.ok(crashCount(3, { n: 5, m: 3 }, 6) > 0); assert.equal(crashCount(4, { n: 5, m: 3 }, 0), 18);
+});
+test('浪頂的霧帶：上緣、下緣都淡到沒有（下緣離水面再高也不會露出一條直線），浪頂那裡最濃；從上往下看不畫', () => {
+  const js = /a = (0\.70 \* vT\.w .+? \* uHow\.w); color/.exec(crashCode(stormTop())[1])[1], haze = new Function('y', 'gap', 'look', `const { min, max } = Math, vT = { y, w: 1 }, vP = { w: gap }, D = 20, E = { y: look * 20 }, uHow = { w: 1 }, n = 0.6, smoothstep = (a, b, x) => { const t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }; return ${js};`);
+  for (const gap of [0, 1.4, 6]) { assert.equal(haze(0, gap, 0), 0); assert.equal(haze(1, gap, 0), 0); } assert.ok(haze(0.42, 3, 0) > 0.4 && haze(0.05, 6, 0) < 0.05); assert.equal(haze(0.42, 3, 0.77), 0);
 });

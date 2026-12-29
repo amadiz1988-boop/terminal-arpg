@@ -11,6 +11,7 @@ import { extname, join, resolve } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { VIEW_CELLS } from '../ops/ro-stack/dashboard/odin-view-camera.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 const LOOK = 'odin-look-stage.mjs', HUNT = 'odin-hunt-stage.mjs', STAGE = 'odin-rbl-stage.mjs', STRIKE = 'odin-strike.mjs', SKY = 'odin-sky.mjs', W = 390, H = 844;
@@ -41,7 +42,7 @@ try {
       up: -at(4) - Altitude.getCellHeight(at(0) - 0.5, at(8) - 0.5), leave: stage.diagnostics().immersive.departing, sky: sky > 0, shell: gl.getUniform(window.floor, window.floor.uniform.uG211Void) === 0, focus: [...Camera.focus], lat: Camera.getLatitude(), on: stage.diagnostics().immersive.on, fly: stage.diagnostics().drone.on, dof: stage.diagnostics().aim?.strength ?? 0, uv: window.heroAt?.() ?? null });
   };
   window.allowed = false; window.armed = false; window.wet = false; window.walk1 = null;
-  const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }), exploring: () => window.allowed });
+  const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen', 'yuno_fild03'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }), exploring: () => window.allowed, viewing: () => window.viewing === true });
   // 原廠地面的著色器（只要 hideVoid 認得的那幾行）：黑地面這時候畫不畫，直接問顯示卡
   const VS = '#version 300 es\\nin vec2 aPosition; out vec2 vTextureCoord; void main() { vTextureCoord = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }', FS = '#version 300 es\\nprecision highp float; in vec2 vTextureCoord; out vec4 c; uniform sampler2D uDiffuse;\\nuniform sampler2D uTileColor;\\nvoid main() { vec4 textureSample = texture(uDiffuse, vTextureCoord); if (textureSample.a < 0.1) discard; c = textureSample + 0.0 * texture(uTileColor, vTextureCoord); }';
   const gl = stage.canvas.getContext('webgl2'); window.floor = WebGL.createShaderProgram(gl, VS, FS);
@@ -200,8 +201,20 @@ const wide = async s => {
   const [behind, front] = await page.evaluate(() => [window.heads(-5), window.heads(5)]); assert.ok(behind.every(x => x < -5000), `鏡頭後面：移到畫面外 ${behind}`); assert.ok(front.every(x => x > -200 && x < 1000), `前面：照常 ${front}`);
 };
 
+// S9 觀賞點：進場就朝著主景、放平；玩家拖過之後，狀態再來、同一個地方重連都照他的；換另一個站位、從別的圖來重新擺；離開（狩獵圖同名）回原廠俯視；旗標比地圖晚到也一樣
+const view = async s => {
+  const { page } = s, [one, two] = VIEW_CELLS.yuno_fild03, HOME = [230, 0, 125], on = v => page.evaluate(v => { window.viewing = v; window.stage.viewCamera(); }, v), cam = async () => { await page.clock.runFor(1500); const c = await legacy(page); return [...c.final, c.zoom[1]].map(v => Math.round(v * 10) / 10 + 0); }, of = c => [c.pitch, c.yaw, c.zoom];
+  const go = async (map, x, y) => { await page.evaluate(a => window.enter(...a), [map, x, y]); await mapped(page); };
+  await on(true); await go('yuno_fild03', one.x + 2, one.y - 1); assert.deepEqual(await cam(), of(one), '進場'); assert.ok(Math.abs((await last(page)).pitch - one.pitch) < 12, '畫面真的放平了');
+  await press(page, '.odin-fs-full'); await drag(s, 200, 300, 60, 30, 12); const own = await cam(); assert.ok(Math.abs(own[1] - one.yaw) > 20, `拖得動 ${own}`);
+  await on(true); assert.deepEqual(await cam(), own, '狀態再來一次'); await go('yuno_fild03', one.x + 2, one.y - 1); assert.deepEqual(await cam(), own, '同一個地方重連'); await page.evaluate(([x, y]) => window.say.walk(x, y), [one.x - 25, one.y]); await page.clock.runFor(9000); await go('yuno_fild03', one.x - 25, one.y); assert.deepEqual(await cam(), own, '走遠了再重連，還是照他的');
+  await go('yuno_fild03', two.x, two.y); assert.deepEqual(await cam(), of(two), '另一個站位'); await on(false); assert.deepEqual(await cam(), HOME, '回到同名的狩獵圖');
+  await go('prontera', 150, 150); assert.deepEqual(await cam(), HOME); await go('yuno_fild03', one.x, one.y); assert.deepEqual(await cam(), HOME, '狩獵圖不轉'); await on(true); assert.deepEqual(await cam(), of(one), '旗標晚到');
+  await page.evaluate(() => window.stage.cameraReset()); assert.deepEqual(await cam(), of(one), '離開全螢幕：回到這個站位的鏡頭');
+};
+
 const swapped = (source, from, to) => { assert.equal(source.split(from).length, 2, `錨點要恰好一處：${from}`); return source.replace(from, () => to); }; // 產品那行改寫了就在這裡停，不要變成頁面裡找不到東西
-const SCENARIOS = { plain, pinch, hunt, midway, town, drone, gestures, fog, wall, floor, wide }, GLASS = 'odin-glass-stage.mjs', SERVED = { fog: { [GLASS]: swapped(read(GLASS), 'const made = installGlass(', 'window.heroAt = hero; const made = window.glass = installGlass(') } }; // fog：把裝好的玻璃留一份在頁面上，好叫它起霧、問它主角在哪
+const SCENARIOS = { plain, pinch, hunt, midway, town, drone, gestures, fog, wall, floor, wide, view }, GLASS = 'odin-glass-stage.mjs', SERVED = { fog: { [GLASS]: swapped(read(GLASS), 'const made = installGlass(', 'window.heroAt = hero; const made = window.glass = installGlass(') } }; // fog：把裝好的玻璃留一份在頁面上，好叫它起霧、問它主角在哪
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`抬頭看天空 ${name}`, { timeout: 240000 }, () => run(SERVED[name] ?? {}, scenario));
 // 第二道保險：接續的走法（odin-look.mjs：先轉再退）故意改成會鑽地的，舞台還是把眼睛擋在地面上（真地圖有坡、角色會走動，光靠走法不夠）
 const DUG = { 'odin-look.mjs': read('odin-look.mjs').replace('const turn = 1 - smooth(Math.min(1, u / 0.65)), reach = 1 - smooth(Math.max(0, (u - 0.35) / 0.65));', 'const reach = 1 - smooth(Math.min(1, u / 0.65)), turn = 1 - smooth(Math.max(0, (u - 0.35) / 0.65));') };
@@ -209,6 +222,7 @@ void test('抬頭看天空 midway：走法算低了也不進地裡', { timeout: 
 
 // [改壞什麼, 檔, 原文（恰一處）, 換成, 該殺它的情境]
 const MUTANTS = [
+  ['觀賞點拖過又被拉回來', STAGE, 'view.touch(); lookHeld ??=', 'lookHeld ??=', 'view'],
   ['導演的鏡頭拖不動', LOOK, 'if (drag && theirs && (dx || dy)) take();', '', 'hunt'],
   ['接過來直接跳', LOOK, 'rig.reset(); blend.start(v); Camera', 'rig.reset(); Camera', 'hunt'],
   ['導演回來直接跳', LOOK, 'if (held) blend.start(drawn()); ', '', 'hunt'],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildWorldMapTeleportCatalog, parseBlockedWorldMapFlags,
+import { buildWorldMapTeleportCatalog, readBlockedWorldMaps,
   parseTownMapFlags } from '../../ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs';
 import { loadWarpGraph } from '../../ops/ro-stack/persistent-agent/map-route.mjs';
 
@@ -36,12 +36,7 @@ export async function loadWorldMapTestCatalog(root, native, {
     ...parseTownMapFlags(await readFile(join(native, 'npc/mapflag/town.txt'), 'utf8')),
     ...parseTownMapFlags(await readFile(join(native, 'npc/re/mapflag/town.txt'), 'utf8')),
   ]);
-  const blockedFlagMaps = new Set((await Promise.all([
-    'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
-    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
-    'npc/mapflag/battleground.txt',
-  ].map(async (path) => [...parseBlockedWorldMapFlags(
-    await readFile(join(native, path), 'utf8'))]))).flat());
+  const blockedFlagMaps = await readBlockedWorldMaps(native);
   const mapNames = JSON.parse(await readFile(join(root,
     'public/ro/data/map-names.json'), 'utf8')).entries;
   const sourceIndex = JSON.parse(await readFile(join(root,

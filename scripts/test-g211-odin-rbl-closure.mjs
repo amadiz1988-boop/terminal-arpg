@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 import test from 'node:test';
 import { chromium } from 'playwright';
@@ -238,6 +239,28 @@ void test('the record holds the files of every effect id the maps place (bubble%
   for (const path of ['data/texture/effect/bubble1.str', 'data/texture/effect/bubble4.str', 'data/texture/effect/waterfall11.tga', 'data/sprite/이팩트/torch_01.spr']) assert.ok(held.has(path), `${path} is in the tree`);
 });
 
+// G8L-211 (12/29): Legacy draws a monster id MonsterTable lacks as MonsterTable[1001], the Scorpion (DBManager.js:1551), and says nothing. So every
+// monster a map places (read raw from the spawn index) and every one the scope lists has a name of its own after the client's jobname rows, and its
+// sprite and ACT are in the tree; the rows reach the stage in a table of their own (tables.npc's monster rows are the TW monsters, twMobIds).
+void test('no monster is drawn as another: each spawn and scope monster has its own MonsterTable row and its files, from the client\'s jobname rows', async () => {
+  const { twMobIds } = await import(pathToFileURL(join(DASH, 'odin-tw-damage.mjs')).href);
+  const { default: ShadowTable } = await import(pathToFileURL(join(DASH, 'vendor/rbl/DB/Monsters/ShadowTable.js')).href);
+  const { mob = {}, shadow = {}, npc = {} } = record.paperdoll.tables, names = { ...tables.MonsterTable, ...npc, ...mob };
+  const spawns = JSON.parse(readFileSync(join(repo, 'ops/ro-stack/persistent-agent/world-map-teleport-source.json'), 'utf8')).maps.flatMap(row => row.spawnIds);
+  const wrong = (rows, tree) => [...new Set([...spawns, ...record.scope.mobs])].filter(id => !rows[id] || (!/\.gr2$/i.test(rows[id])
+    && !['spr', 'act'].every(ext => tree.has(rblKey(`data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/${rows[id]}.${ext}`)))));
+  assert.deepEqual(wrong(names, inTree), []);
+  assert.deepEqual(record.scope.mobsAbsent, [], 'no stand-in either');
+  const { 21323: goat, ...without } = names;
+  assert.equal(goat, 'ep18_grey_goat');
+  assert.deepEqual(wrong(without, inTree), [21323], 'a monster without a row is caught');
+  assert.deepEqual(wrong(names, new Set([...inTree].filter(key => !key.endsWith('/ep18_grey_goat.act')))), [21323], 'and one without its ACT');
+  assert.ok(Object.keys(mob).length > 300 && !Object.keys(mob).some(id => twMobIds(npc).has(Number(id))), 'they are not TW monsters');
+  assert.deepEqual(JSON.parse(payloadOf(record).scope).tables.mob, mob, 'scope.json hands them to the stage');
+  for (const [id, size] of Object.entries(shadow)) assert.ok(id in mob && !(id in ShadowTable) && size >= 0 && size <= 5, `shadow ${id} ${size}`);
+  assert.equal(shadow[21301], 2, 'the client\'s own shadow size');
+});
+
 // G8L-211 TW NPC looks (scripts/lib/odin-rbl-tw.mjs): each row of docs/project-control/odin-rbl-tw-npc.json is an NPC class Legacy's own
 // getBodyPath (DBManager.js:1446-1492, after the npcidentity rows DB.init merges into MonsterTable :669-697) sends to its sprite, the tree holds
 // that sprite from the TW root, scope.json hands the rows to the stage (installLookTables npc), and the generator draws them (actors.npcs).
@@ -330,8 +353,8 @@ void test('TW monsters: map-info names each in Chinese, lists its own card (5%) 
       assert.deepEqual(mob.zeny, [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }], `${file} ${mob.id}`);
     }
   }
-  // 304 maps have TW monsters; 30 of them (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page at all (build-ro-map-info: 393 maps)
-  assert.equal(maps.size, 274, 'every map-info page of a map with TW monsters'); assert.equal(cards, 1060, 'rows with a card (12/25)');
+  // 274 pages on 12/25 + the six dungeons opened 12/30 (5b8e5584d); some maps with TW monsters (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page
+  assert.equal(maps.size, 280, 'every map-info page of a map with TW monsters'); assert.equal(cards, 1082, 'rows with a card (12/25)');
 });
 
 // R8 (owner 12/17, Linear G8L-105): map-info shows what the server really drops. For every monster on every page, drops and zeny equal the
@@ -407,7 +430,7 @@ void test('map-info monsters: each resolves to a Chinese name and a shipped port
       else assert.ok(!recordPaths.has(path), `${mob.id} borrows ${path}`);
     }
   }
-  assert.equal(seen.size, 1713, 'monster species on map-info pages'); // 852 RO + 861 TW (G8L-211 tw-fill 12/18; main had 639 TW)
+  assert.equal(seen.size, 1773, 'monster species on map-info pages'); // 12/30: six more dungeons open (5b8e5584d) = 60 more kinds
   assert.equal(thumbs.fileCount, thumbs.files.length);
   assert.equal(new Set(thumbs.files.map(f => f.path)).size, thumbs.files.length, 'one file per look');
 });

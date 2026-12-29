@@ -176,7 +176,7 @@ export function cardSynthesisSurface(controller) {
       const step = create('div', 'card-synthesis-stepper'); step.append(minus, amount, plus);
       row.append(itemIcon(view), name, step); return row;
     }));
-    if (!own.length) list.append(create('p', 'svc-note town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
+    if (!own.length) list.append(create('p', 'svc-note town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : controller.state === 'UNCERTAIN' ? '' : '讀取中'));
     counter.replaceChildren(create('span', '', p ? `已選 ${total()} / ${need()}${p.batch ? '' : '｜每次手動確認'}` : ''));
     rowA.hidden = !p?.batch;
     batchValue.textContent = String(batch); batchMinus.disabled = busy || batch <= 1; batchPlus.disabled = busy || batch >= maxBatch(); autofill.disabled = most.disabled = busy || !p?.batch;
@@ -190,7 +190,7 @@ export function cardSynthesisSurface(controller) {
     if (!active) return; scene.dataset.state = state;
     if (!identity) {
       if (snapshot !== controller.snapshot || !validIdentity(snapshot)) {
-        notice.textContent = '等待卡片資料'; paint(); return;
+        notice.textContent = state === 'UNCERTAIN' ? '卡片資料讀取失敗，請重新開啟卡片合成。' : ''; paint(); return;
       }
       identity = {charId: snapshot.charId, accountId: snapshot.accountId};
       notice.textContent = '';

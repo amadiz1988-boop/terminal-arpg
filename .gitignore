@@ -80,3 +80,8 @@ ops/ro-stack/gacha-private-assets/
 tsconfig.tsbuildinfo
 
 /public/ro/audio/npc-fixed/
+# 氣象播報的主播圖與語音（scripts/build-weather-pack.mjs 產生，私有）
+/public/ro/client/weather/
+# 飛空艇的模型、貼圖（docs/project-control/ship-v1-private-assets.json）與機長、空服員語音（scripts/build-weather-pack.mjs --rel ro/client/ship-voice），私有
+/public/ro/client/ship/
+/public/ro/client/ship-voice/
