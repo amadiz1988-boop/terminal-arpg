@@ -1473,6 +1473,8 @@ const openNpcTalk = async options => {
 };
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
+// 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）
+const loadStandTalk = () => import('./odin-stand-talk.mjs').then(({ createStandTalk }) => createStandTalk({ maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
 const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
@@ -1501,8 +1503,8 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
-      chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true && !document.documentElement.classList.contains('odin-fs'),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
@@ -2864,12 +2866,7 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
   return { ...state, player: { ...state.player, currentMap: player.currentMap, phase: player.phase ?? state.player?.phase } };
 }
 
-function showWorldMapArrival(name) {
-  const toast = $('#worldMapArrivalToast');
-  toast.textContent = `已抵達 ${name}`;
-  toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 3000);
-}
+function showWorldMapArrival(name) { StateDelta.toast(`已抵達 ${name}`); }
 
 function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）
   clearInterval(worldMapCooldownTimer);
@@ -3061,6 +3058,7 @@ function applyStateBody(incoming) {
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state;
+  globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -3642,8 +3640,10 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   scheduleOdinRblWarmup(); // G8L-211 12/02 C: Legacy's stage before the first open
 }
 async function act(action) {
-  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
-  if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
+  // #automationNotice is below the first screen on a phone: an answer to a press is also said over the page.
+  const say = text => { $('#automationNotice').textContent = text; StateDelta.toast(text); };
+  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); StateDelta.toast($('#automationNotice').textContent); return; }
+  if (itemCommandObservers.size >= 24) { say('指令確認中，請稍候'); return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
@@ -3651,8 +3651,7 @@ async function act(action) {
   );
   if (taskInProgress()) {
     renderAfkStatus(lastState, true);
-    $('#automationNotice').textContent =
-      '目前正在忙，完成後會自動恢復掛機。';
+    say('目前正在忙，完成後會自動恢復掛機。');
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       reject: true,
@@ -3676,7 +3675,7 @@ async function act(action) {
   }).catch(error => {
     if (!current()) return;
     if (!rejectAppCommand(error, commandId, Number(characterId)))
-      $('#automationNotice').textContent = '結果未定，繼續等候伺服器推送';
+      say('結果未定，繼續等候伺服器推送');
   });
   try {
     if (!await waiting || !current()) return;
@@ -3687,6 +3686,7 @@ async function act(action) {
     else syncAutomationControls(lastState);
     renderAfkStatus(lastState, taskInProgress());
     $('#automationNotice').textContent = StateDelta.automationReasonText(error.code, error.message);
+    StateDelta.toast($('#automationNotice').textContent);
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       error: true,

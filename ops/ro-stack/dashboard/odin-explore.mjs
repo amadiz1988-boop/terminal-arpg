@@ -234,7 +234,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function tap(x, y) {
     if (pad()) return; // 空拍機：點地不叫人物走
     if (!shown || pointer !== null || keys.size) return;
-    if (person(x, y)) return; // 點到居民：跟他說話，不走過去
+    if (person(x, y)) return true; // 點到居民：跟他說話，不走過去，也不算鏡頭的一下（連點他兩下不會把鏡頭轉正）
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
     tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
@@ -300,7 +300,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     pincher = event.pointerId; bx = event.clientX; by = event.clientY;
     win.setPointerCapture?.(pincher);
     look(null);
-    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
+    tapper = null; turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
   }
   function pinchEnd(id) {
     if (win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
@@ -390,16 +390,17 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }
   // A finger lifts: the stick lets go, or a press / picture finger that never dragged is a tap (let go in time; a cancel is not one). A tap
   // in the stick's area is the camera's tap too, as one elsewhere on the picture is (lookEnd: two of them turn it back, full screen only).
-  function pressEnd(event, type) {
-    if (tapper !== null && event.pointerId === tapper.id) {
+  function pressEnd(event, type) { // 回 true＝這一下點到居民
+    let met = false; if (tapper !== null && event.pointerId === tapper.id) {
       const t = tapper; tapper = null;
-      if (type === 'pointerup' && now() - t.t < TAP_MS) tap(t.x, t.y);
-      if (type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
+      if (type === 'pointerup' && now() - t.t < TAP_MS) met = tap(t.x, t.y) === true;
+      if (!met && type === 'pointerup' && press !== null && event.pointerId === press.id && screen() && looker === null) { look(t.x, t.y); look(null); }
     }
     if (press !== null && event.pointerId === press.id) {
       if (press.el.hasPointerCapture?.(press.id)) press.el.releasePointerCapture(press.id);
       press = null;
     } else if (event.pointerId === pointer) release();
+    return met;
   }
   zone.addEventListener('pointerdown', event => {
     if (!shown || room) return;
@@ -469,13 +470,13 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     }
     if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
-    turning = true; // the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
+    turning = true; if (tapper?.id === looker) tapper = null; // 轉鏡頭、擦玻璃：滑過 10 點就不是點人、點地板。the glass's finger dragged: no tap, and still no turn (a press that never moved is a tap as without the glass)
     if (!rubber) look(event.clientX, event.clientY);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
-    pressEnd(event, type);
+    const met = pressEnd(event, type);
     if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
-    else if (event.pointerId === looker) lookEnd(type === 'pointerup');
+    else if (event.pointerId === looker) lookEnd(type === 'pointerup' && !met);
   });
   // G3 the glass's wipe (PLAN §6, the user's 12/09 ①): a finger that starts on fog / water on the picture (not the stick's area while it shows) wipes
   // where it goes. Every listener is passive and never prevents or stops anything: the stick, a tap, the camera, a pinch and the window's page scroll
