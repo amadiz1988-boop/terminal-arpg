@@ -25,7 +25,7 @@ export function shoreFlight({ map, x, y }, ms) {
 export function createShipDesk({ page, news, ship = () => null, doc = document, now, store = globalThis.localStorage, fetcher = (...a) => fetch(...a) }) {
   const el = (cls, tag = 'div') => { const e = doc.createElement(tag); e.className = cls; return e; }, root = el('ship-desk'), top = el('ship-top'), side = el('ship-side'), note = el('ship-note', 'p'), sheet = el('ship-board'); note.setAttribute('role', 'status'); root.append(top, side, sheet); root.hidden = sheet.hidden = note.hidden = true;
   let on = false, timer = 0, link = null, pack = null, lines = null, trip = null, spoke = new Set(), noteAt = 0, legs = 0; // trip：這次上船 { from 上船時那一班的編號, at, map, greeted, walked, rail }
-  const lie = () => { try { return store?.getItem(SWAY) !== 'off'; } catch { return true; } }, calm = () => (!lie() ? 0 : typing(doc) ? 0.3 : globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.5 : 1);
+  const lie = () => { try { return store?.getItem(SWAY) !== 'off'; } catch { return true; } }, calm = () => (!lie() ? 0 : typing(doc) ? 0.3 : 1);
   const load = () => { pack ??= fetcher(VOICES).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(j => { lines = new Map(j.lines.map(l => [l.id, l])); }).catch(error => { pack = null; lines = null; console.warn('Ship voices unavailable', error); }); };
 
   const where = () => { const me = page.state(), p = ship()?.me(); return p ? { ...me, x: Math.round(p[0]), y: Math.round(p[1]) } : me; }; // 舞台上的角色一步一步走，比狀態推送新
