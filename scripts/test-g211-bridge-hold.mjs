@@ -36,7 +36,7 @@ async function rig(mod, { hold = true, ready = () => false } = {}) {
   Object.assign(video, { readyState: 4, paused: true, duration: 7.34,
     load() {}, pause() { this.paused = true; pauses++; }, play() { plays++; this.paused = false; return Promise.resolve(); } });
   const paints = [];
-  const media = mod.createHeimdallMedia({ video, overlay, status, body, createImage: () => ({}), wide: () => false,
+  const media = mod.createHeimdallMedia({ video, overlay, status, body, createImage: () => ({}), wide: () => false, whole: async url => url,
     timing: { login: 10, readiness: 15, load: 40, playback: 300, hold: 5000 },
     frame: fn => { frames.set(++id, fn); return id; }, cancelFrame: n => { frames.delete(n); }, clock: () => now });
   const gate = { ready, paint: on => paints.push(on) };
