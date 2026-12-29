@@ -333,7 +333,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const ms = wavMs(wav); if (ms < 250 || ms > config.voiceMs + 100) return fail(422, 'npc_voice_format');
       return accept(account, id, { reply: () => hear(account, chat, wav, ms) });
     }
-    const body = await requestBody(request, 2048);
+    const body = await requestBody(request, 4096);
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
     if (body.op === 'stand') return { status: 200, body: { commandId: body.commandId, people: Object.fromEntries((Object.hasOwn(hushed, body.npc) ? Object.entries(hushed[body.npc]) : []).concat(standing.filter(p => p.town === body.npc).map(p => [p.id, { name: p.name, face: p.face ?? null, hi: p.stand.hi, bye: p.stand.bye, re: p.stand.re, tap: p.stand.tap }]))) } }; // 這座城有誰站著可以聊：只有名字、招呼、人像
     if (body.op !== 'voice') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
@@ -341,6 +341,10 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
       chats.delete(account.accountId); const p = byId.get(chat?.npc);
       return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null }, chat?.npc, body.hear === true);
+    }
+    if (body.op === 'voice' && Array.isArray(body.lines)) { // 畫面上的人的第一句，一次問完（odin-npc-voice.mjs near）
+      const urls = body.lines.slice(0, 12).map(([npc, text] = []) => { const p = hears(account) ? byId.get(npc) ?? byId.get(Number(npc)) : null, clip = p && !p.mute && typeof text === 'string' ? lookupVoice(p.id, text) : null; return clip?.audioUrl ?? clip ?? null; });
+      return { status: 200, body: { commandId: body.commandId, urls } };
     }
     if (body.op === 'voice') { // 居民自己跑來說的固定台詞（odin-npc-voice.mjs）：只查有沒有錄音，直接回；不算聊天次數、不佔「一次一句」
       const p = hears(account) ? byId.get(body.npc) ?? byId.get(Number(body.npc)) : null, clip = p && !p.mute && typeof body.text === 'string' ? lookupVoice(p.id, body.text) : null;

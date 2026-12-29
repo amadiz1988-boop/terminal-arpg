@@ -73,3 +73,32 @@ test('★十分鐘：走路、打招呼、搭話、換圖、切背景。下載�
   shut(); await w.settle(); heard = w.plays; assert.ok(talks >= 8 && greets >= 4 && heard > 25, JSON.stringify({ talks, greets, heard })); assert.equal(new Set(w.done).size, w.done.length, '同一檔只下載一次'); assert.equal(w.most, 1);
   assert.ok(w.net.length <= heard + talks * 3, `${w.net.length} > ${heard}＋${talks}×3`); console.log(JSON.stringify({ 對話: talks, 招呼: greets, 播出: heard, 下載次數: w.net.length, 下載完成: w.done.length, KB: w.done.length * SIZE / 1024 })); await w.end();
 });
+
+// ---- 畫面上的人的第一句先載（使用者 12/30：點下去第一句沒聲音）
+test('第一句先載：最近的先、一次一個、最多 12 句也不超過 150 KB；走遠的不留，還在畫面上的不丟；不吃聊天窗的名額', async () => {
+  const u = n => urlOf(1, `第${n}句`), all = Array.from({ length: 15 }, (_, k) => u(k)); let w = browser(), c = createClips({ win: w.win });
+  await c.near(all); assert.deepEqual([w.done, w.most], [all.slice(0, CLIPS.near), 1]);
+  w = browser({ size: () => 40 * 1024 }); c = createClips({ win: w.win }); await c.near(all); assert.deepEqual([w.done.length, w.net.length], [3, 4], '合計不超過 150 KB；放不下就停，不一句一句試');
+  w = browser(); c = createClips({ win: w.win, rules: { ...CLIPS, keep: 3 } }); await c.near([u(1), u(2), u(3)]); await c.load(u(8)); await c.load(u(9)); await c.load(u(1)); await c.load(u(2)); await c.load(u(3)); assert.equal(w.net.length, 5, '記憶體滿了，丟的是不在畫面上的');
+  await c.near([u(2)]); await c.load(u(2)); assert.equal(w.net.length, 5); await c.load(u(3)); assert.equal(w.net.length, 6, '走遠的放掉了');
+  await c.ahead([u(20), u(21), u(22), u(23)]); assert.equal(w.net.length, 6 + CLIPS.most, '聊天窗照舊提前三句');
+  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const first = c.near([u(1), u(2), u(3)]); await later(5); const play = c.load(u(7)); await play; await first; assert.deepEqual([w.done, w.most], [[u(7)], 1], '要播的插隊');
+  w = browser({ slow: 20 }); c = createClips({ win: w.win }); const going = c.near([u(1), u(2)]); await later(5); await c.near([u(2), u(4)]); await going; assert.deepEqual([w.done, w.most], [[u(2), u(4)], 1], '換了一批：走掉的那句取消');
+});
+function mouth(w, more = {}) { // 打招呼的聲音；伺服器一次回一批
+  const asked = []; return { asked, voice: createNpcVoice({ win: w.win, doc: w.doc, silence: () => 'blob:silence', on: () => true, ask: async (id, text) => { asked.push([[id, text]]); return { audioUrl: urlOf(id, text) }; }, askAll: async lines => { asked.push(lines); return lines.map(([id, text]) => (text === '沒錄' ? null : urlOf(id, text))); }, ...more }) };
+}
+test('第一句先載：一次問完；沒碰過畫面也先載，點下去不再問、不再下載就有聲音；沒有錄音的只有字', async () => {
+  const w = browser(), { voice, asked } = mouth(w), list = [[1, '你好'], ['town:2:3,4', '沒錄'], [5, '早']]; await voice.near(list); assert.deepEqual([asked, w.done], [[list], [urlOf(1, '你好'), urlOf(5, '早')]]);
+  await voice.near(list); assert.equal(asked.length, 1, '同一批不重來'); voice.unlock(); await later(5); await voice.speak('town:2:3,4', '沒錄'); assert.equal(w.plays, 0); await voice.speak(5, '早'); assert.deepEqual([w.plays, asked.length, w.net.length], [1, 1, 2]);
+  await voice.near([[5, '早'], [9, '新來的']]); assert.deepEqual([asked.at(-1), w.net.length], [[[9, '新來的']], 3], '只問新的那位');
+});
+test('第一句先載：點的時候還沒載完，接著等同一個檔，不重新下載；伺服器出錯就照舊點了再問', async () => {
+  let w = browser({ slow: 30 }), m = mouth(w); m.voice.unlock(); await later(5); const near = m.voice.near([[1, '你好']]); await later(8); await m.voice.speak(1, '你好'); await near; assert.deepEqual([w.plays, w.net.length, w.done.length], [1, 1, 1]);
+  let tries = 0; w = browser(); m = mouth(w, { askAll: async () => { tries++; throw new Error('503'); } }); m.voice.unlock(); await later(5); for (let k = 0; k < 4; k++) await m.voice.near([[1, '你好']]); assert.deepEqual([tries, w.net.length], [1, 0], '同一批人：壞了也不會每半秒再問一次'); await m.voice.speak(1, '你好'); assert.deepEqual([w.plays, m.asked], [1, [[[1, '你好']]]]);
+});
+test('第一句不先載：靜音、音效關、音量零、背景、省流量、聊天窗開著', async () => {
+  for (const [name, set] of [['靜音', w => { w.prefs.muted = true; }], ['音效關', w => { w.prefs.soundEnabled = false; }], ['音效零', w => { w.prefs.soundVolume = 0; }], ['總音量零', w => { w.prefs.masterVolume = 0; }], ['背景', w => { w.doc.hidden = true; }], ['省流量', w => { w.win.navigator.connection = { saveData: true }; }], ['聊天', (w, m) => m.voice.hold(true)]]) {
+    const w = browser(), m = mouth(w); set(w, m); assert.equal(m.voice.can(), false, name); await m.voice.near([[1, '你好']]); assert.deepEqual([m.asked, w.net], [[], []], name);
+  }
+});
