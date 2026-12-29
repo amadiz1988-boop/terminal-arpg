@@ -935,6 +935,7 @@
    "WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED": "傳送資料尚未就緒，沒有傳送，也沒有扣費，請稍後再試。",
    "WORLD_MAP_COOLDOWN_STORAGE_UNAVAILABLE": "傳送冷卻無法記錄，角色留在原地，沒有扣費，請稍後再試。",
    "WORLD_MAP_DESTINATION_UNAVAILABLE": "目的地目前無法傳送，請改選其他地點或稍後再試。",
+   "WEATHER_EVENT_OVER": "這場氣象已經結束了，請看下一場。",
    "WORLD_MAP_SAFE_LANDING_UNAVAILABLE": "目的地附近找不到可安全落腳的位置，沒有傳送，請稍後再試。",
    "INSUFFICIENT_ZENY": "Zeny 不足，沒有傳送，也沒有扣費。",
    "FARM_INTENT_INVALID": "掛機設定無效，沒有傳送，請重新設定後再試。",

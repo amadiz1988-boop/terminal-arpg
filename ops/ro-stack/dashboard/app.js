@@ -3051,7 +3051,7 @@ function farmMapSelectionAvailable(mapId,
 }
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
-const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute'), WEATHER_EVENT_OVER: '這場氣象已經結束了'}; // reason-text.json scope farmRoute
+const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute')}; // reason-text.json scope farmRoute
 function farmTargetRouteMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))

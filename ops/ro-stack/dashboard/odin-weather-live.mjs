@@ -93,7 +93,7 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
     artLoad ??= Promise.all([page.stage(), import('./odin-weather-stage.mjs')]).then(([s, m]) => { art = s?.weather?.(m.installWeatherArt) ?? null; if (!art) { artLoad = null; return; } if (!on) art.stop(); else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
   }
   return {
-    set(next) { if (next === on) return; on = next; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); } },
+    set(next) { if (next === on) return; on = next; if (on) { news.set({ on: true, index: PACK }); paintBack(); } else { news.set(null); art?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
     stage, marks, bridge, state: paintBack, fly, news, art: () => art, next: () => nextNotice(now()),
   };
 }
