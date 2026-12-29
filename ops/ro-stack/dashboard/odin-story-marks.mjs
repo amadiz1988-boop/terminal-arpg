@@ -53,7 +53,7 @@ export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map
   // 這一位的泡泡在畫面哪裡、多大（畫面座標 -1～1，左下角起算）；在畫面外、鏡頭後面回 false
   function place(m, t, n) {
     const e = EntityManager.get(m.gid); if (!e || !(e.position?.length > 1)) return false;
-    const { modelView: v, projection: p } = Camera, X = e.position[0] + 0.5, Y = -(e.position[2] ?? Altitude.getCellHeight(e.position[0], e.position[1])), Z = e.position[1] + 0.5, sx = (e.xSize ?? 5) / 5 / PER, sy = (e.ySize ?? 5) / 5 / PER;
+    const { modelView: v, projection: p } = Camera, X = e.position[0] + 0.5, Y = -0.2 - (e.position[2] ?? Altitude.getCellHeight(e.position[0], e.position[1])), /* 0.2：原廠畫人時墊高的（EntityRender.js） */ Z = e.position[1] + 0.5, sx = (e.xSize ?? 5) / 5 / PER, sy = (e.ySize ?? 5) / 5 / PER;
     const a = v[0] * X + v[4] * Y + v[8] * Z + v[12] + BOX.x * sx, b = v[1] * X + v[5] * Y + v[9] * Z + v[13] + (HEAD - BOX.y - BOX.h) * sy, c = v[2] * X + v[6] * Y + v[10] * Z + v[14], w = p[3] * a + p[7] * b + p[11] * c + p[15]; if (!(w > 0)) return false;
     const x = (p[0] * a + p[4] * b + p[8] * c + p[12]) / w, y = (p[1] * a + p[5] * b + p[9] * c + p[13]) / w, W = p[0] * BOX.w * sx / w, H = p[5] * BOX.h * sy / w; if (x > 1 || y > 1 || x + W < -1 || y + H < -1) return false;
     m.born ??= t; pos.set([x, y, W, H], n * 4); how.set([calm() ? art.steps - 1 : Math.min(art.steps - 1, Math.floor((t - m.born) / art.delay)), KINDS[m.kind], m.a * (e.effectColor?.[3] ?? 1)], n * 3); return true;
