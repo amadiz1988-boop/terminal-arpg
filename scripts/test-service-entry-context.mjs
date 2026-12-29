@@ -8,6 +8,8 @@ import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimda
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
+import {serviceAhead} from '../ops/ro-stack/dashboard/service-ahead.mjs';
+import {requestResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 // G8L-211 push model: the command row Dashboard returns carries no snapshot/controller; the Native result arrives on StateDelta.commands.
 const stateDelta={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
@@ -32,7 +34,7 @@ const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
 const backSource=readFileSync(new URL('../ops/ro-stack/dashboard/service-back.mjs',import.meta.url),'utf8').replace(/^export /gm,'');
 const prtController={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
-function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true}={}){
+function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true,page={}}={}){
   const document=new Element('document'),window=new EventTarget(),posts=[];
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
@@ -84,7 +86,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -470,4 +472,42 @@ test('KNOWN GAP: the view supplies no controller, so a fresh restore refuses wit
   const f=setup({view:'MERCHANT'});f.window.ServiceEntryContext.restore(7);await tick();
   assert.equal(f.posts.length,0);assert.equal(f.mounts,0);
   assert.equal(f.panels.merchant.dataset.serviceError,'SERVICE_CONTROLLER_UNAVAILABLE');
+});
+
+// G8L-211（使用者 12/29）：去服務頁這一趟，影片演的時候就把服務頁準備好；3D 世界樹（被服務頁蓋住）不管載多久都不擋「跳過」，影片也不會因此被切掉。
+test('service trip: the list is asked for behind the film, 跳過 waits for the page and not for the 3D World Tree, the film is never cut',async()=>{
+  const real=globalThis.fetch,asked=[];let answer;
+  globalThis.fetch=async url=>{asked.push(String(url));await new Promise(r=>{answer=r;});return new Response('{"rows":1}',{status:200,headers:{'content-type':'application/json'}});};
+  try{
+    const f=setup({page:{roMapLoadPending:()=>1}});
+    f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
+    const film=f.document.querySelector('video'),skip=f.document.querySelector('.heimdall-skip');
+    assert.equal(film.hidden,false,'the film is on');assert.deepEqual(asked,['/api/merchant?view=state'],'its list is already asked for');
+    film.dispatchEvent(new Event('timeupdate'));assert.equal(skip.hidden,true,'the page is not ready: no 跳過');
+    answer();for(let i=0;i<6;i++)await tick();
+    film.dispatchEvent(new Event('timeupdate'));assert.equal(skip.hidden,false,'the page is ready, the 3D World Tree is not: 跳過');
+    assert.equal(film.hidden,false,'arrival and a ready page do not cut the film');assert.equal(f.mounts,0,'nothing opens or plays behind it');
+    film.dispatchEvent(new Event('ended'));for(let i=0;i<4;i++)await tick();
+    assert.equal(f.mounts,1,'the film is over: the page is open');
+    const got=await requestResponseJson(()=>{throw Error('asked twice');},'/api/merchant?view=state',{});
+    assert.deepEqual(got.data,{rows:1},'the page\'s own first read takes the list that is already here');
+    await assert.rejects(requestResponseJson(async()=>{throw Error('second read');},'/api/merchant?view=state',{}),/second read/,'once');
+  }finally{globalThis.fetch=real;}
+});
+test('service trip: a list the character has moved on from, or one that failed, is not used: the page reads its own',async()=>{
+  const real=globalThis.fetch;let status=200;
+  globalThis.fetch=async()=>new Response('{"old":true}',{status,headers:{'content-type':'application/json'}});
+  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/refine',{}).then(got=>got.data.old);
+  const bus=stateDelta.StateDelta.createCommandBus({});globalThis.StateDelta={commands:bus};
+  try{
+    const trip=async before=>{bus.observe(9,'full',{map:'g8l_hub',rev:5});const ahead=serviceAhead('REFINE',9);assert.equal(ahead.pending(),1);ahead.arrived();ahead.arrived();
+      for(let i=0;i<6;i++)await tick();assert.equal(ahead.pending(),0);before?.();ahead.opening();return fresh();};
+    assert.equal(await trip(),true);
+    assert.equal(await trip(()=>bus.observe(9,'delta',{rev:6})),false,'a later revision');
+    status=503;assert.equal(await trip(),false,'a failed read');status=200;
+    assert.equal(await trip(()=>serviceAhead('KAFRA',9)),false,'another service');
+    const page=globalThis.window=new EventTarget();await import('../ops/ro-stack/dashboard/service-ahead.mjs?with-page');delete globalThis.window;
+    assert.equal(await trip(()=>page.dispatchEvent(new Event('native:service'))),false,'pushed contents are newer');
+    const own=serviceAhead('AUCTION',9,()=>Promise.reject(Error('offline')));own.arrived();for(let i=0;i<4;i++)await tick();assert.equal(own.pending(),0,'a program that failed does not hide 跳過; the page reports it');
+  }finally{globalThis.fetch=real;delete globalThis.StateDelta;}
 });

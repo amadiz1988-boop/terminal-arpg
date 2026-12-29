@@ -9,7 +9,7 @@ import {settledTravelRow} from './manual-travel-settled.mjs';
 import {jobChangeSnapshot, jobChangePayload} from './job-change-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
 // Only a settled window's explicit reopen reads its service context here; new entries use the receipt.
-const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
+export const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
   const {command, ...request} = options;

@@ -50,8 +50,19 @@ function responseJson(fetchImpl, url, {
   });
   return deadline ? deadline.run(work) : work();
 }
+// One read asked for before its page is there (service-ahead.mjs): the page's own first read of that URL takes it, once. Not a good answer: the page reads for itself.
+let ahead = null;
+export function readAhead(fetchImpl, url, options) {
+  const read = responseJson(fetchImpl, url, options);
+  ahead = {url, read};
+  return read.catch(() => null);
+}
+export function dropAhead() { ahead = null; }
 export function requestResponseJson(fetchImpl, url, options = {}) {
-  return responseJson(fetchImpl, url, options);
+  const own = () => responseJson(fetchImpl, url, options);
+  if (ahead?.url !== url || (options.method ?? 'GET') !== 'GET') return own();
+  const {read} = ahead; ahead = null;
+  return read.then(got => (got.response.ok && !options.signal?.aborted ? got : own()), own);
 }
 export function readResponseJson(fetchImpl, url, options = {}) {
   if (String(options.method ?? 'GET').toUpperCase() !== 'GET')

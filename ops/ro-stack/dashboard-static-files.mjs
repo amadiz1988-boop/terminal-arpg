@@ -612,6 +612,7 @@ const browserFiles = [
   "ro-look-assets.mjs",
   "ro-ui-kit.css",
   "ro-ui-kit.js",
+  "service-ahead.mjs",
   "service-audio.css",
   "service-audio.mjs",
   "service-back.mjs",
