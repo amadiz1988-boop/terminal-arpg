@@ -1,5 +1,6 @@
 // 著色器公式抄自 anime-meadow（作者 andrewtdiz，https://github.com/andrewtdiz/anime-meadow ，MIT 授權，見 THIRD_PARTY_NOTICES.md）。
 // 由 tools/glslout.py 產生；轉場固定為「已長好」，燈光拿掉，語法在 gl.js 轉成 WebGL2。
+import { HULL_N } from './hull.js';
 import { hex, MIST, NTREES } from './base.js';
 const SPAN = 24, TALL = 6.4, CLOSE = 5.6, SPIKES_ON = 9, SWEEP = 2.9, REACH = 26, RISES = 2.75, RISING = 0.65, GATHER = 3.72, SWELL = 1.9, SKY_DONE = 5.62, BLUE = 1.3, CLIMB = 1.9;
 const WAKE = `
@@ -245,6 +246,12 @@ attribute vec4 aSpray; // from the middle of the mass, and size
 attribute vec4 aSkin;  // way the mass faces here, and how much sun gets through to it
 attribute vec4 aPaint; // colour, seed
 uniform float uTime;
+#ifdef QUAD
+#define CORNER position.xy
+#else
+uniform vec2 uHull[${HULL_N * 4}]; // 每格葉子自己的多邊形，空的角落不送去算
+#define CORNER uHull[int(cell.x + cell.y * 2.0) * ${HULL_N} + int(position.x)]
+#endif
 uniform float uFuller;
 uniform vec3 uWalker;
 uniform vec3 uSun;
@@ -257,8 +264,10 @@ varying vec3 vWorld;
 varying vec3 vPaint;
 varying vec3 vMagic;
 varying vec4 vLight; // sun on the mass, how near its outline, how far off, how newly opened
+float sunOn(vec3 n) { return smoothstep(-0.30, 0.92, dot(normalize(n), uSun)); }
 void main() {
     vUv = vec2(0.0); vWorld = vec3(0.0); vPaint = vec3(0.0); vMagic = vec3(0.0); vLight = vec4(0.0);
+    vec2 cell = vec2(floor(fract(aPaint.w * 17.3) * 2.0), floor(fract(aPaint.w * 31.7) * 2.0)), corner = CORNER;
     vec4 mvPosition = vec4(0.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
     vec4 gone = vec4(2.0, 2.0, 2.0, 1.0);
     float seed = aPaint.w;
@@ -292,14 +301,15 @@ void main() {
     vec3 side = normalize(cross(from, vec3(0.36, 0.48, 0.80) + 0.001)), rise = cross(from, side), v = cross(from, f); float c = dot(from, f), k = 1.0 / max(1.0 + c, 0.06);
     side = side * c + cross(v, side) + v * dot(v, side) * k; rise = rise * c + cross(v, rise) + v * dot(v, rise) * k;
     float turn = seed * 91.0 + toss.y * (0.05 + 0.16 * length(wind)), c0 = cos(turn), s0 = sin(turn);
-    vec3 out1 = (side * c0 + rise * s0) * position.x + (rise * c0 - side * s0) * position.y;
+    vec3 ax = side * c0 + rise * s0, ay = rise * c0 - side * s0, out1 = ax * corner.x + ay * corner.y;
 
     // Each spray bulges a little of its own.
-    vec3 facing = normalize(n + out1 * 0.32);
-    vLight = vec4(smoothstep(-0.30, 0.92, dot(facing, uSun)) * aSkin.w, 1.0 - abs(dot(n, look)), casting ? -1.0 : smoothstep(14.0, 60.0, distance(cameraPosition, p)), exp(-own * 4.2) * step(uWave, 60.0));
+    // 明暗照原本方形卡片的四個角算再拉平，換成多邊形之後才會一模一樣。
+    bool low = corner.x >= corner.y; vec2 at = corner * 0.5 + 0.5; vec3 toSun = vec3(sunOn(n - (ax + ay) * 0.32), sunOn(n + (low ? ax - ay : ay - ax) * 0.32), sunOn(n + (ax + ay) * 0.32));
+    float mass1 = toSun.x + (toSun.y - toSun.x) * (low ? at.x : at.y) + (toSun.z - toSun.y) * (low ? at.y : at.x);
+    vLight = vec4(mass1 * aSkin.w, 1.0 - abs(dot(n, look)), casting ? -1.0 : smoothstep(14.0, 60.0, distance(cameraPosition, p)), exp(-own * 4.2) * step(uWave, 60.0));
     vPaint = aPaint.rgb;
-    vec2 cell = vec2(floor(fract(seed * 17.3) * 2.0), floor(fract(seed * 31.7) * 2.0));
-    vUv = (cell + position.xy * 0.5 + 0.5) * 0.5;
+    vUv = (cell + corner * 0.5 + 0.5) * 0.5;
     vec3 anchor = p + n * 0.25 + uSun * aFoot.w * 1.9;
     p += out1 * size * 0.5;
     vWorld = p;
