@@ -4504,8 +4504,9 @@ const connectionChatCache = createConnectionChatCache({
       guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
   },
 });
-// G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）
-const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
+// G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）。on 是排程版號：排程在頁面自己算，改了天氣名單或時間就加 1（app.js weatherWanted 一起改），
+// 換版前就開著的舊頁面認不得新版號，會自己收掉天氣，重新整理才有新的；不然它會照舊排程演
+const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 2 } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
