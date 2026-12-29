@@ -4,7 +4,7 @@
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
 export const FIELD = Object.freeze({
-  drift: Object.freeze({ high: 1, reach: 8, crest: 1.8, front: 0.42, least: 0.45 }), // high 最高幾格、reach 背風拖幾格、crest 離牆幾格最高、front 迎風那面幾成高（貼著牆腳是空溝，堆在一格半外）、least 只有一格寬的東西（柱子、樹幹）幾成高
+  drift: Object.freeze({ high: 1.2, reach: 7, front: 0.5, least: 0.45 }), // high 最高幾格、reach 背風拖幾格、靠牆最高、往外斜下去，front 迎風那面幾成高（貼著牆腳是空溝，堆在一格半外）、least 只有一格寬的東西（柱子、樹幹）幾成高
   ripple: Object.freeze({ long: 0.034, wide: 0.11, deep: 2.2, tint: Object.freeze([0.22, 0.18, 0.12]), foot: 0.38 }), // 雪面起伏：順風、橫著的紋理密度（越小越長），deep 對比，tint 背光那一側各色扣幾成（雪堆背面實拍 ×0.82，紅扣最多＝偏藍）、foot 物體腳邊的溝暗幾成（實拍 ×0.59）；陰天的雪面紋路只有 ±3%，靠洞、雪堆背面、腳邊三種暗處
   print: Object.freeze({ size: 1.6, step: 0.78, fill: 0.56, kick: 1.7 }), // 腳印放大幾倍；step 步距剩幾成（雪深走不開）；fill 填平的快慢（0.56＝約 45 秒；真實 15 公分深要 4～16 分，照 EVIDENCE-SNOW 縮短）；kick 每一步踢起的雪霧放大幾倍
   sunk: 0.32, // 人陷下去幾格（身高約 2.4 格的一成三）
@@ -13,13 +13,14 @@ export const FIELD = Object.freeze({
 // 某一點雪堆多高（格）。blocked(格 x, 格 z)＝擋不擋風；wind＝風往哪邊吹（單位長）
 export function heapAt(x, z, wind, blocked, D = FIELD.drift) {
   const hit = (a, b) => blocked(Math.floor(a), Math.floor(b)); let top = 0;
-  for (const off of [-0.6, 0, 0.6]) { // 橫著看三條再平均：兩側慢慢收，不是一刀切
-    const X = x - wind[1] * off, Z = z + wind[0] * off; let s = 0, h = 0; while (s <= D.reach && !hit(X - wind[0] * s, Z - wind[1] * s)) s += 0.5;
-    if (s <= D.reach) { let deep = 0; while (deep < 3 && hit(X - wind[0] * (s + deep), Z - wind[1] * (s + deep))) deep++; const full = D.least + (1 - D.least) * (deep - 1) / 2; h = full * (s < D.crest ? 0.5 + 0.5 * s / D.crest : ((D.reach - s) / (D.reach - D.crest)) ** 1.6); }
+  let most = 0;
+  for (const off of [-0.6, 0, 0.6]) { // 三條往外張開地找：斜著被風掃過的牆也算背風；取平均和最高的中間，兩側慢慢收，不是一刀切
+    const X = x - wind[1] * off, Z = z + wind[0] * off, ux = wind[0] * Math.cos(off) + wind[1] * Math.sin(off), uz = wind[1] * Math.cos(off) - wind[0] * Math.sin(off); let s = 0, h = 0; while (s <= D.reach && !hit(X - ux * s, Z - uz * s)) s += 0.5;
+    if (s <= D.reach) { let deep = 0; while (deep < 3 && hit(X - ux * (s + deep), Z - uz * (s + deep))) deep++; const full = D.least + (1 - D.least) * (deep - 1) / 2; h = full * ((D.reach - s) / D.reach) ** 1.9; }
     for (let a = 0; a <= 3.5; a += 0.5) if (hit(X + wind[0] * a, Z + wind[1] * a)) { h = a < 1 ? h * a : Math.max(h, D.front * (1 - Math.abs(a - 1.5) / 2)); break; }
-    top += h / 3;
+    top += h / 3; most = Math.max(most, h);
   }
-  return top * D.high;
+  return (top + most) / 2 * D.high * (1 + 0.2 * Math.sin(x * 0.9 + z * 1.7) * Math.sin(z * 0.8 - x * 0.5)); // 高高低低，牆腳那條線才不會是直的
 }
 // 每一點只算一次；換圖、換風向才重來
 export function createField(blocked) {
@@ -28,7 +29,7 @@ export function createField(blocked) {
   return {
     aim(map, [x, z]) { const n = Math.hypot(x, z) || 1, a = Math.round(Math.atan2(z / n, x / n) * 8 / Math.PI) * Math.PI / 8, k = `${map} ${a}`; if (k === key) return key; key = k; kept = new Map(); now = [Math.cos(a), Math.sin(a)]; return key; }, // 風向小幅晃動不搬雪堆
     heap,
-    foot: (x, z) => (blocked(x, z) || blocked(x - 1, z) || blocked(x, z - 1) || blocked(x - 1, z - 1) ? (blocked(Math.floor(x + now[0]), Math.floor(z + now[1])) ? 1 : 0.6) : 0), // 這個格角貼著東西嗎；迎風那一側的溝最明顯
+    foot: (x, z) => (blocked(x, z) || blocked(x - 1, z) || blocked(x, z - 1) || blocked(x - 1, z - 1) ? (blocked(Math.floor(x + now[0]), Math.floor(z + now[1])) ? 1 : 0.25) : 0), // 這個格角貼著東西嗎；迎風那一側的溝最明顯
     at(x, z) { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j; return (heap(i, j) * (1 - u) + heap(i + 1, j) * u) * (1 - v) + (heap(i, j + 1) * (1 - u) + heap(i + 1, j + 1) * u) * v; },
   };
 }
