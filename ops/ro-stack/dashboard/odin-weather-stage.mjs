@@ -6,11 +6,14 @@ import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wo
 import { FUNNELS, LIGHT, funnelAt, installFunnel, stormWeather } from './odin-gfx-funnel.mjs';
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
-import { WALL, dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
+import { WALL, dustAir } from './odin-gfx-dustwall.mjs';
 import { installFogTouch } from './odin-gfx-seafog-touch.mjs';
 import { installBolt } from './odin-gfx-bolt.mjs';
 import { clearing, installEyewall } from './odin-gfx-eyewall.mjs';
 import { COAT, createCoat } from './odin-gfx-bodysnow.mjs';
+import { installAct } from './odin-gfx-weather-act.mjs';
+import { devilJobs, dustRate } from './odin-weather-dustdevil.mjs';
+import { installSand } from './odin-weather-sandstorm.mjs';
 import { installWhiteout, sightAt } from './odin-gfx-whiteout.mjs';
 import { cycleAt, cycleEvents, eventsAt, totalUntil } from './odin-weather-events.mjs';
 
@@ -52,7 +55,7 @@ export function placeOf(e) {
   const pos = e.focus ? [e.focus.x + 0.5, e.focus.y + 0.5] : far ? [e.view.x + 0.5 + dx / n * far, e.view.y + 0.5 + dy / n * far] : [e.x + 0.5, e.y + 0.5];
   return { pos, wind: e.kind === 'sandstorm' ? [-dx / n, -dy / n] : [-dy / n, dx / n] }; // 沙牆迎面推過來
 }
-export function shaped(e, ms, ground) { // → installFunnel／installDustWall 的 event
+export function shaped(e, ms, ground) { // → installFunnel／installSand 的 event
   if (FUNNEL_OF[e.kind]) { const t = tripOf(e, ms); return t && { ...t, ground }; }
   const u = stageOf(e, ms); if (u === null) return null;
   const { pos, wind } = placeOf(e), points = pointsOf(e), i = Math.max(1, points.findIndex(p => ms < p[0])), [a, ua] = points[i - 1], [b, ub] = points[i], span = (b - a) / (ub - ua), start = a - ua * span;
@@ -115,7 +118,7 @@ export function columnSeen(view, proj, [x, z], ground, height, r) {
 
 export function installWeatherArt(P) {
   const { Renderer, Sky, EffectManager, EntityManager, Session, Altitude, GraphicsSettings, gfx, balance } = P, lift = createLift(), hurt = new Map();
-  let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, bolt = null, veil = null, ring = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
+  let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, bolt = null, veil = null, ring = null, act = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
   const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
@@ -123,7 +126,7 @@ export function installWeatherArt(P) {
     const env = gfx.shadowLight.env; if (!env) return; facing = null; // 天色還沒算好就不知道太陽在哪，下一格再轉
     const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch);
   }
-  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); debris?.dispose(); wall?.dispose(); sea?.dispose(); bolt?.dispose(); veil?.dispose(); ring?.dispose(); if (mobs?.tex) Renderer.gl.deleteTexture(mobs.tex); wonders = funnel = debris = wall = sea = bolt = veil = ring = mobs = null; lift.clear(); hurt.clear(); }; // 結束：貼圖與程式全部還給顯示卡
+  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); debris?.dispose(); wall?.dispose(); sea?.dispose(); bolt?.dispose(); veil?.dispose(); ring?.dispose(); act?.dispose(); if (mobs?.tex) Renderer.gl.deleteTexture(mobs.tex); wonders = funnel = debris = wall = sea = bolt = veil = ring = act = mobs = null; lift.clear(); hurt.clear(); }; // 結束：貼圖與程式全部還給顯示卡
   // 這張圖現在的事件（一秒查一次；換圖馬上查）。強度每格照時刻算
   function now() {
     const map = clean(P.map()), ms = gfx.clock();
@@ -134,13 +137,16 @@ export function installWeatherArt(P) {
     return live;
   }
   // 離主角最近的幾個人：身上積雪、雪流繞著他們
-  function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range && (m === Session.Entity || (gfx.actorShadow?.drew(m) ?? true))) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
+  function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range && (m === Session.Entity || (gfx.actorShadow?.drew(m) ?? true))) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, sitting: m.action === m.ACTION.SIT, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
   // 身上的雪、沙：沒有事件、身上也乾了＝一格只比一次大小
-  const coat = createCoat(), bodies = new Float32Array(COAT.few * 4); let crowd = [], sent = 0;
+  const coat = createCoat(), bodies = new Float32Array(COAT.few * 4); let crowd = [], shed = [], sent = 0;
+  const devilOf = (e, ms) => { const d = e?.kind === 'dustdevil' ? shaped(e, ms, 0) : null, at = d && funnelAt(d, ms); return at && { ...at, strength: d.strength, ground: high(...at.pos) }; };
+  const high = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, folk = () => crowd.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, ground: high(q.x + 0.5, q.z + 0.5), sitting: q.sitting })); // 格子中心
+  const fresh = ms => (shed = shed.filter(s => ms - s.at < 1000)).map(s => ({ ...s, x: s.x + 0.5, z: s.z + 0.5, ground: high(s.x + 0.5, s.z + 0.5) })); // 剛抖下來的沙
   function dress(e) {
-    const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, k = !e || !env || env.indoor ? 0 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
+    const ms = gfx.clock(), me = heroAt(), env = gfx.shadowLight.env, devil = devilOf(e, ms), k = !e || !env || env.indoor ? 0 : devil ? 1 : e.kind === 'blizzard' ? sway(e, ms) : e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, me ?? [e.view.x, e.view.y])?.inside ?? 0 : 0;
     if (!(k > 0) && !coat.size) { crowd = []; return; } if (!me) return;
-    crowd = near(me); coat.step(ms, crowd, k > 0.2 ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, k);
+    crowd = near(me); for (const s of coat.step(ms, crowd, k > 0.2 ? (e.kind === 'blizzard' ? 'snow' : 'dust') : null, devil ? q => dustRate(devil, { x: q.x + 0.5, z: q.z + 0.5 }) : k)) { shed.push(s); if (shed.length > 8) shed.shift(); }
   }
   gfx.coat.paint = (p, uni) => {
     const n = on ? coat.pack(bodies) : 0, gl = Renderer.gl; if (!n && !sent) return; sent = n; gl.uniform1i(uni(p, 'uG211CoatN'), n); if (!n) return;
@@ -208,17 +214,22 @@ export function installWeatherArt(P) {
       const kit = kitOf(gl);
       // 海霧：不給深度＝走霧片（手機要留深度是額外頻寬，等真機量過再開）
       if (e.kind === 'fog') last.draws = (sea ??= installFogTouch(kit)).frame({ ...o, people: foggers(), outline: id => { const m = EntityManager.get(id) ?? (id === Session.Entity?.GID ? Session.Entity : null); return m ? gfx.actorShadow?.outline(m) ?? null : null; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
-      else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, theme: themeOf(e), mobs: sheetOf(gl, e), groundAt: e.focus ? null : (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) }, () => { n = (funnel ??= installFunnel(kit)).frame(o); }); last.draws = n + more; }
-      else { const me = heroAt(); last.draws = (wall ??= installDustWall(kit)).frame({ ...o, center: me, ground: me ? Altitude.getCellHeight(me[0] - 0.5, me[1] - 0.5) : ground }); }
+      else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, theme: themeOf(e), mobs: sheetOf(gl, e), groundAt: e.focus ? null : (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) }, () => { n = (funnel ??= installFunnel(kit)).frame(o); }); last.draws = n + more;
+        if (kind === 'devil' && heroAt()) { const me = heroAt(); last.draws += (act ??= installAct(kit)).frame({ ...o, jobs: devilJobs({ devil: devilOf(e, ms), now: ms, hero: { x: me[0], z: me[1], ground: high(...me) }, people: folk(), shed: fresh(ms), calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) }); } }
+      else {
+        const T = Altitude.TYPE, me = heroAt();
+        last.draws = (wall ??= installSand(kit)).frame({ e, place: placeOf(e), o, night: n, groundAt: high, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hero: me && { x: me[0], z: me[1], ground: high(...me) }, people: folk(), shed: fresh(ms),
+          lamps: gfx.lamps().slice(0, 8).map(l => [l[0], -l[1], l[2]]), solid: (x, z) => { const c = Altitude.getCellType(x, z); return !(c & T.WALKABLE) && !(c & T.WATER); } });
+      }
     });
     return r;
   };
-  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); debris?.lost(); wall?.lost(); sea?.lost(); bolt?.lost(); veil?.lost(); ring?.lost(); mobs = null; });
+  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); debris?.lost(); wall?.lost(); sea?.lost(); bolt?.lost(); veil?.lost(); ring?.lost(); act?.lost(); mobs = null; });
   return {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
-    stop() { on = false; coat.clear(); drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
-    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null }),
+    stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
+    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null, act: act?.diagnostics() ?? null }),
   };
 }

@@ -18,7 +18,7 @@ export const FUNNELS = Object.freeze({
     colour: Object.freeze([0.5, 0.5, 0.49]), dust: Object.freeze([0.46, 0.38, 0.29]), shade: Object.freeze([0.16, 0.13, 0.1]) }),
   spout: Object.freeze({ dark: 0.75, height: 44, base: 0.85, top: 5.2, flare: 3.2, skirt: Object.freeze([2.6, 4.2, 1.5]), disc: 13, deck: 62, dense: 0.62, spin: 0.5, rise: 0.22, span: 36, puff: Object.freeze([56, 0.6, 1.5, 1.3, 1]), bits: 40,
     colour: Object.freeze([0.66, 0.71, 0.75]), dust: Object.freeze([0.86, 0.9, 0.93]), shade: Object.freeze([0.05, 0.13, 0.18]) }),
-  devil: Object.freeze({ dark: 0, height: 11, base: 0.42, top: 1.7, flare: 1.25, skirt: Object.freeze([1.3, 3.4, 1.5]), disc: 3, deck: 0, dense: 0.5, spin: 0.8, rise: 0.42, span: 30, puff: Object.freeze([30, 0.35, 1.0, 2.6, 0]), bits: 18,
+  devil: Object.freeze({ dark: 0, height: 11, base: 1.25, top: 2, flare: 1.25, skirt: Object.freeze([1, 1.9, 2.2]), disc: 3.4, deck: 0, dense: 0.26, spin: 0.8, rise: 0.42, span: 30, puff: Object.freeze([64, 0.5, 1.25, 4.2, 0]), bits: 18, // 底直徑 2.5 格、頂 4 格；殼減半，形狀靠底下的塵團撐（對照表：底部最濃、邊緣毛、沒有清楚的殼）
     colour: Object.freeze([0.86, 0.67, 0.44]), dust: Object.freeze([0.72, 0.58, 0.41]), shade: Object.freeze([0.3, 0.22, 0.14]) }),
 });
 // 三級降級＋第 4 級（粒子 0，只剩最粗的網格）。seg 一圈幾格、rows 漏斗上下幾格、part 粒子比例、fine 是否讀第二層雜訊、cover 塵團最多疊滿畫面幾次（puffBudget）。
@@ -201,7 +201,7 @@ export const FUNNEL_VS = [
 ].join(NL);
 export const FUNNEL_FS = [
   HEAD, FS_COMMON,
-  'in vec3 vW; in vec3 vN; in vec2 vS; in float vD; in float vB; in float vF; flat in int vP; out vec4 o; uniform vec3 uX2; // (下段多透, 電弧多亮, 0)',
+  'in vec3 vW; in vec3 vN; in vec2 vS; in float vD; in float vB; in float vF; flat in int vP; out vec4 o; uniform vec3 uX2; // (下段多透, 電弧多亮, 塵捲風 0/1)',
   'uniform vec3 uE; uniform vec3 uL; uniform vec4 uS; uniform vec4 uA; uniform vec4 uC; uniform vec3 uCol; uniform vec3 uDust; uniform vec3 uShade;',
   '// uS 捲動 (粗層轉, 細層轉, 粗層升, 細層升)；uA (整體, 塵土, 雲底, 壁厚)；uC (往下長到哪, 往上長到哪, 散掉多少, 水 0/1)',
   'uniform vec4 uO; uniform float uFine; uniform float uTile; uniform float uUnder;',
@@ -229,8 +229,10 @@ export const FUNNEL_FS = [
   '  bool tube = vP == 2; vec2 p = tube ? vec2(turn + up * uTile * 0.6, up * uTile * 2.6 + turn) : vec2(turn * 4.0 + h * 0.5, h * 0.7); // 漏斗：繞一圈才一張、上下擠得很密＝順著旋轉方向拉長的煙絲，斜著往上爬；塵裙：一團一團',
   '  A = texture(uN, p + vec2(uS.x, -uS.z)); n = tube ? 0.62 * A.a + 0.38 * A.r : A.r;',
   '  if (tube && uFine > 0.5) n = mix(n, texture(uN, vec2(turn * 2.0 + up * uTile + uS.y, up * uTile * 7.0 + turn * 2.0 - uS.w)).a, 0.42); // 更細的一層煙絲：看得出在轉',
+  '  if (tube && uX2.z > 0.5) n = mix(n, texture(uN, vec2(turn * 2.0 + uS.x + up * 0.05, up * 0.09 - uS.z)).r, 0.75); // 塵捲風：軟的塵團，不要一條一條的硬線',
   '  float dusty = tube ? uA.y * (1.0 - smoothstep(0.02, 0.42, h + (n - 0.5) * 0.3)) : 1.0;',
   '  float edge = smoothstep(0.03, 0.55, af + (n - 0.5) * 0.8) * smoothstep(0.0, 0.2, af), tau = uA.w * (0.35 + 1.25 * n) / (0.3 + 0.7 * af); // 邊緣穿過的壁比較厚（中空的特徵），最外緣再化開',
+  '  if (tube && uX2.z > 0.5) edge = smoothstep(0.1, 0.95, af + (n - 0.5) * 0.9) * smoothstep(0.0, 0.45, af) * (1.0 - smoothstep(0.2, 0.95, h + (n - 0.5) * 0.35)); // 邊緣整圈化開、越往上越淡',
   '  a = (1.0 - exp(-tau)) * edge;',
   '  if (tube) {',
   '    a *= smoothstep(0.0, 0.12, h - 1.0 + uC.x + (n - 0.5) * 0.14 + (uC.x >= 1.0 ? 0.2 : 0.0));',
@@ -399,7 +401,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
       gl.uniform4f(U('uS'), turns(now, F.spin * 2), turns(now, F.spin * 6.5), turns(now, F.rise), turns(now, 0.03)); gl.uniform4f(U('uA'), look.alpha, look.dust, look.deck * under, F.dense * mix(1, 0.75, look.gone));
       gl.uniform4f(U('uC'), look.down, look.grow, look.gone, water); gl.uniform1f(U('uFine'), T.fine); gl.uniform1f(U('uTile'), 1 / (G.B.top * size * 2.1));
       gl.uniform3f(U('uCol'), ...F.colour); gl.uniform3f(U('uDust'), ...(ev.soil ?? F.dust)); gl.uniform3f(U('uShade'), ...F.shade);
-      gl.uniform3f(U('uX2'), look.thin, o.spark > 0 ? Math.min(1, o.spark) : 0, 0); const tail = water && ev.dots ? foamTail(ev, now, look.dust, sea[0] + ground, o.groundAt) : null; if (tail) gl.uniform4fv(U('uTail[0]'), tail);
+      gl.uniform3f(U('uX2'), look.thin, o.spark > 0 ? Math.min(1, o.spark) : 0, ev.kind === 'devil' ? 1 : 0); const tail = water && ev.dots ? foamTail(ev, now, look.dust, sea[0] + ground, o.groundAt) : null; if (tail) gl.uniform4fv(U('uTail[0]'), tail);
       const vertices = 6 * (seg * (10 + T.rows) + (tail ? 20 : 0));
       gl.drawArrays(gl.TRIANGLES, 0, vertices); last = { particles: 0, vertices, draws: 1 };
       const small = F.puff[1] * size, big = F.puff[2] * size, puffs = Math.round(F.puff[0] * T.part), all = puffs + Math.round(F.bits * T.part);

@@ -5,10 +5,10 @@ import { FS_COMMON, HEAD, VS_COMMON, eyeOf, funnelLevel, kit, noiseTexture } fro
 
 const NL = '\n';
 export const PIECES = 12, MOST = 64;
-export const JOB = Object.freeze({ gust: 0, tail: 1, part: 2, skid: 3, shed: 4, inflow: 5, swirl: 6, spark: 7, halo: 8 });
+export const JOB = Object.freeze({ tail: 1, part: 2, skid: 3, shed: 4, inflow: 5, swirl: 6, spark: 7, halo: 8 });
 export const JOB_TIERS = Object.freeze([64, 40, 20, 0]); // 第 4 級全部不畫
 // 一件：{ kind, x, z, ground, dir: [x, z], t 0～1, size, amount 0～1, seed }。
-//   gust 貼地竄過來的一股沙（dir 風向）、tail 人身上往下風拖的沙、part 沙從蹲著的人兩旁分開、skid 腳底滑出的塵（dir 往哪滑）、shed 抖下來的沙、
+//   tail 人身上往下風拖的沙、part 沙從蹲著的人兩旁分開、skid 腳底滑出的塵（dir 往哪滑）、shed 抖下來的沙、
 //   inflow 腳邊的沙往 dir 跑、swirl 繞著這一點轉、spark 小電光（dir 是到另一個人的向量，不是單位長）、halo 燈暈（ground 是燈的高度）
 export const ACT_VS = [
   HEAD, VS_COMMON,
@@ -18,9 +18,7 @@ export const ACT_VS = [
   `  int p = gl_VertexID / 6, j = p / ${PIECES}, i = p % ${PIECES}; vec4 A = uJ[j * 3], B = uJ[j * 3 + 1], C = uJ[j * 3 + 2]; int k = int(A.w + 0.5); vec2 q = corner(gl_VertexID % 6);`,
   `  uint s = uint(C.y) * 131u + uint(i) * 16u + 57u; float r0 = hf(s), r1 = hf(s + 1u), r2 = hf(s + 2u), r3 = hf(s + 3u), f = float(i) / ${PIECES.toFixed(1)}, turn = 0.0;`,
   '  vec2 d = B.xy, n = vec2(-d.y, d.x); float t = B.z, S = B.w, a = C.x, g; vec3 c = vec3(A.x, A.y, A.z), along = vec3(d.x, 0.0, d.y); vec2 z = vec2(0.5); vK = 0; // c 中心、along 拉長的方向、z 半長與半寬',
-  '  if (k == 0) { // 一股沙：前緣齊、後面拖長、貼著地',
-  '    float back = f * f * 10.0, w = (r1 - 0.5) * S + 0.35 * sin(back * 0.9 + r0 * 6.28), low = r2 * r2; c.xz += d * (-back + (r0 - 0.5) * 2.4) + n * w; along.xz = normalize(d + n * 0.3 * cos(back * 0.9 + r0 * 6.28)); c.y += 0.1 + 0.7 * low; z = vec2(1.3 + 1.7 * r3 + 0.14 * back, mix(0.07, 0.3, low));  a *= smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.7, 1.0, t)) * (1.0 - 0.75 * f);',
-  '  } else if (k == 1) { // 從頭肩、衣角往下風拖',
+  '  if (k == 1) { // 從頭肩、衣角往下風拖',
   '    g = cycle(0.9 + 0.5 * r1, r0, turn); float w = hf(s + uint(turn) * 977u + 7u); c.xz += d * (0.15 + g * (1.5 + 1.4 * S)) + n * ((w - 0.5) * 0.6 + sin(g * 5.0 + r2 * 6.28) * 0.1); c.y += mix(0.3, 1.65, w) * (1.0 - 0.45 * g); z = vec2(0.3 + 0.55 * g, 0.07 + 0.14 * g); a *= smoothstep(0.0, 0.15, g) * (1.0 - g);',
   '  } else if (k == 2) { // 沙流到人前面分兩邊繞過去：看得出這個人站得住',
   '    g = cycle(1.0 + 0.4 * r1, r0, turn); float side = i % 2 == 0 ? 1.0 : -1.0, u = g * 4.2 - 2.1, o = 0.72 * S * exp(-u * u * 0.55) + 0.14 + 0.3 * r2, slope = -1.1 * u * 0.72 * S * exp(-u * u * 0.55); c.xz += d * u + n * side * o; along.xz = normalize(d + n * side * slope); c.y += 0.1 + 0.5 * r3 * r3; z = vec2(0.42, 0.06 + 0.07 * r2); a *= smoothstep(0.0, 0.2, g) * (1.0 - smoothstep(0.75, 1.0, g));',
@@ -56,7 +54,7 @@ export const ACT_FS = [
 
 // 這一件會不會進畫面（中心＋最遠 6 格）
 export function jobSeen(v, P, j) {
-  const y = -(j.ground ?? 0) - 1, [ex, ey, ez] = [0, 1, 2].map(i => v[i] * j.x + v[4 + i] * y + v[8 + i] * j.z + v[12 + i]), w = -ez, R = j.kind === JOB.gust ? 11 : 4;
+  const y = -(j.ground ?? 0) - 1, [ex, ey, ez] = [0, 1, 2].map(i => v[i] * j.x + v[4 + i] * y + v[8 + i] * j.z + v[12 + i]), w = -ez, R = 4;
   return w > -R && Math.abs(P[0] * ex + P[8] * ez) < w + R * P[0] && Math.abs(P[5] * ey + P[9] * ez) < w + R * P[5];
 }
 

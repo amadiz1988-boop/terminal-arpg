@@ -3,8 +3,8 @@
 // 雪：只長在頭頂和肩膀朝上的邊，往內 1～5 點，下緣用雜點咬得斷斷續續、帶一點淡藍；最外一點留原來的輪廓，不會超出人物。濕：和淋雨同一條公式（uG211Wear），只是一人一個量。灰、沙：整個人蒙一層。
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 const NL = String.fromCharCode(10);
-// fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
-export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.97, 0.985, 1]), sand: Object.freeze([0.87, 0.79, 0.63]) });
+// fill 站著幾秒積滿；step 走一格掉多少；fight 打鬥、被打時一秒掉多少；melt 幾秒融完；dry 幾秒乾（同淋雨的 dryS）；cling 沙站著不動幾秒才掉光、shake 走一格抖掉多少、puff 抖下多少才揚一團；few 一次最多記幾個人；cap 每個人積到多厚（同一群人差很多：第 9 項）
+export const COAT = Object.freeze({ fill: 40, step: 0.07, fight: 0.08, melt: 20, dry: 45, cling: 120, shake: 0.12, puff: 0.3, few: 12, range: 16, cap: Object.freeze([0.45, 1]), snow: Object.freeze([0.97, 0.985, 1]), sand: Object.freeze([0.87, 0.79, 0.63]) });
 export const coatWanted = (search = globalThis.location?.search ?? '') => /[?&]weatherart=1(&|$)/.test(search);
 
 const COAT_VS = [
@@ -39,21 +39,25 @@ export function injectCoat({ vs, fs }) {
 }
 
 const seed = id => { let h = Math.imul(Number(id) || 1, 0x9e3779b1) >>> 0; h ^= h >>> 15; return (Math.imul(h, 0x85ebca6b) >>> 0) / 2 ** 32; };
-// 每個人身上的量。step 一格一次；people：[{ id, x, z, fight, mine }]（最近的先）；kind：'snow'／'dust'／null（現場沒有或雪停了）；level 這一刻落下多少 0～1
+// 每個人身上的量。step 一格一次；people：[{ id, x, z, fight, mine }]（最近的先）；kind：'snow'／'dust'／null（現場沒有或雪停了）；level 這一刻落下多少 0～1（或每個人各自算的函式；大於 1＝積得更快）
 export function createCoat() {
   const book = new Map(); let last = null, kind = null;
   function step(ms, people, now, level = 1) {
+    const full = typeof level === 'function' ? level : () => level;
     const dt = last === null ? 0 : Math.min(5, Math.max(0, (ms - last) / 1000)); last = ms; if (now) kind = now;
-    const here = new Set();
+    const here = new Set(), off = [];
     for (const p of people) {
       here.add(p.id); const r = seed(p.id); let b = book.get(p.id);
-      if (!b) { if (!now) continue; book.set(p.id, b = { on: p.mine ? 0 : 0.7 * r * level, wet: 0, x: p.x, z: p.z }); } // 早就在那裡的人身上已經有一些；自己剛到是乾淨的
+      if (!b) { if (!now) continue; book.set(p.id, b = { on: p.mine ? 0 : 0.7 * r * full(p), wet: 0, x: p.x, z: p.z, lost: 0 }); } // 早就在那裡的人身上已經有一些；自己剛到是乾淨的
       const walked = Math.min(3, Math.hypot(p.x - b.x, p.z - b.z)); b.x = p.x; b.z = p.z;
-      const cap = level * (p.mine ? 1 : COAT.cap[0] + (COAT.cap[1] - COAT.cap[0]) * r);
-      if (now) { b.wet = Math.max(0, b.wet - dt / COAT.dry); if (b.on < cap) b.on = Math.min(cap, b.on + dt / COAT.fill * cap); b.on = Math.max(Math.min(b.on, 0.35 * cap), b.on - COAT.step * walked - (p.fight ? COAT.fight * dt : 0)); }
-      else { const gone = Math.min(b.on, dt / COAT.melt); b.on -= gone; b.wet = b.on > 0 && kind === 'snow' ? Math.min(1, b.wet + 1.6 * gone) : Math.max(0, b.wet - dt / COAT.dry); }
+      const much = full(p), cap = Math.min(1, much) * (p.mine ? 1 : COAT.cap[0] + (COAT.cap[1] - COAT.cap[0]) * r);
+      const had = b.on, sand = kind === 'dust';
+      if (now) { b.wet = Math.max(0, b.wet - dt / COAT.dry); if (b.on < cap) b.on = Math.min(cap, b.on + dt / COAT.fill * cap * Math.max(1, much)); b.on = Math.max(Math.min(b.on, 0.35 * cap), b.on - COAT.step * walked - (p.fight ? COAT.fight * dt : 0)); }
+      else { const gone = Math.min(b.on, sand ? dt / COAT.cling + walked * COAT.shake : dt / COAT.melt); b.on -= gone; b.wet = b.on > 0 && kind === 'snow' ? Math.min(1, b.wet + 1.6 * gone) : Math.max(0, b.wet - dt / COAT.dry); }
+      if (sand && walked > 0 && b.on < had) { b.lost += had - b.on; if (b.lost > COAT.puff) { off.push({ id: p.id, x: p.x, z: p.z, at: ms, amount: Math.min(1, b.lost * 2) }); b.lost = 0; } } // 走路抖下一團沙
     }
     for (const [id, b] of book) if (!here.has(id) || (!now && b.on <= 0 && b.wet <= 0)) book.delete(id);
+    return off; // 這一格抖下沙的人
   }
   return {
     step, of: id => { const b = book.get(id); return b ? { on: b.on, wet: b.wet } : null; },

@@ -42,7 +42,7 @@ export const FLOW_VS = [
   `void main() { vec2 r = abs(aAt.xz - uC.xy) / ${VEIL.flow.toFixed(1)}; vF = 1.0 - smoothstep(0.55, 0.98, length(r)); vW = aAt; gl_Position = uP * eyeSpace(aAt + vec3(0.0, 0.22, 0.0)); }`,
 ].join(NL);
 export const FLOW_FS = [
-  HEAD, NOISE, 'in vec3 vW; in float vF; out vec4 o; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 整體 0～1）',
+  HEAD, NOISE, 'in vec3 vW; in float vF; out vec4 o; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 第一個放整體 0～1、第二個放地上那層蓋多厚）',
   '// 貼地的雪煙：順風拉長的軟團，兩層快慢不同；地上先蓋一層薄雪（不動），主角幾格外就罩進白霧。細線只留一點點',
   'float soft(vec2 at, vec2 k, float go, float off) { return texture(uN, vec2(at.x * k.x - go, at.y * k.y + off)).r; }',
   'void main() {',
@@ -56,7 +56,7 @@ export const FLOW_FS = [
   '  if (uFine > 0.5) line = 0.22 * (0.6 + 0.4 * thick) * smoothstep(0.33, 0.62, soft(vec2(along, side), vec2(0.0156, 0.13), uB.z, along * 0.012) * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.41 + 0.37)).b);',
   '  float mist = smoothstep(2.0, 8.5, length(vW.xz - uC.xy) + 5.0 * (n - 0.5)) * (0.6 + 0.32 * thick) + 0.14 * thick; // 淡的時候也只看得清身邊三四格',
   '  float s = 1.0 - (1.0 - max(smoke, line) * ring) * (1.0 - min(mist, 0.95) * (0.5 + 0.5 * ring)); s = min(max(s + 0.12 * heap * thick, 0.7 * min(lee, 1.0)), 0.96) * uMen[0].w;',
-  '  float snow = (0.62 + 0.26 * texture(uN, vW.xz * 0.041).b) * (0.88 + 0.12 * ring) * uMen[0].w; // 薄雪：蓋住黃土和藍冰，厚薄不均',
+  '  float snow = (0.62 + 0.26 * texture(uN, vW.xz * 0.041).b) * (0.88 + 0.12 * ring) * uMen[0].w * uMen[1].w; // 薄雪（沙的時候少一點）：蓋住黃土和藍冰，厚薄不均',
   '  vec3 col = uCol * vec3(0.85, 0.888, 0.923) * snow * (1.0 - s) + uCol * s; float a = 1.0 - (1.0 - snow) * (1.0 - s); if (a * vF < 0.004) discard; o = vec4(col, a) * vF;',
   '}',
 ].join(NL);
@@ -100,22 +100,22 @@ export function installWhiteout({ gl, glState = null, WebGL = null }) {
     lost() { made = null; broken = null; home = null; },
     dispose() { if (made) { gl.deleteProgram(made.veil); gl.deleteProgram(made.flow); gl.deleteProgram(made.flake); gl.deleteTexture(made.noise); gl.deleteVertexArray(made.vao); gl.deleteBuffer(made.at); gl.deleteBuffer(made.index); } made = home = null; },
     diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    // o：{ now, k 整體 0～1, level, performanceMode, view, proj, center: [x, z], groundAt(x, z), wind: [x, z], night, people: [[x, z]…]（最近的幾個，含主角） }
+    // o：{ now, k 整體 0～1, level, performanceMode, view, proj, center: [x, z], groundAt(x, z), wind: [x, z], night, people: [[x, z]…]（最近的幾個，含主角）；沙塵暴另外給 look: { color, cover, sheets, grain }、thick、blown }
     frame(o) {
       last = { draws: 0 }; const T = VEIL_TIERS[funnelLevel(o?.level, o?.performanceMode)]; if (!T || !(o.k > 0) || !o.center || !prepare()) return 0;
-      const s = K.save(), [x, z] = o.center, ground = o.groundAt(x, z), n = Math.hypot(...o.wind) || 1, far = blownAt(o.now), thick = thickAt(o.now) * o.k, m = o.view;
+      const s = K.save(), [x, z] = o.center, ground = o.groundAt(x, z), n = Math.hypot(...o.wind) || 1, far = o.blown ?? blownAt(o.now), thick = (o.thick ?? thickAt(o.now)) * o.k, L = o.look ?? VEIL, m = o.view;
       const deep = Math.max(3, -(m[2] * x - m[6] * (ground + 1) + m[10] * z + m[14])); // 主角離鏡頭幾格
       const paint = (p, draw) => { const U = name => K.at(p, name); gl.useProgram(p); gl.uniformMatrix4fv(U('uMV'), false, m); gl.uniformMatrix4fv(U('uP'), false, o.proj); gl.uniform1i(U('uN'), 12); gl.uniform1f(U('uFine'), T.fine);
-        gl.uniform4f(U('uB'), o.wind[0] / n, o.wind[1] / n, fract(far * 0.0156), fract(far * 1.35 * 0.0469)); gl.uniform4f(U('uC'), x, z, ground, thick); gl.uniform3f(U('uCol'), ...VEIL.color.map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); draw(U); last.draws++; };
+        gl.uniform4f(U('uB'), o.wind[0] / n, o.wind[1] / n, fract(far * 0.0156), fract(far * 1.35 * 0.0469)); gl.uniform4f(U('uC'), x, z, ground, thick); gl.uniform3f(U('uCol'), ...L.color.map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); draw(U); last.draws++; };
       K.begin(made.vao, made.noise, null);
-      if (T.flow) { lay(o.center, o.groundAt); paint(made.flow, U => { men.fill(0); o.people.slice(0, 4).forEach(([a, b], i) => men.set([a, b, 0.62, 0], i * 4)); men[3] = o.k; gl.uniform4fv(U('uMen'), men); gl.drawElements(gl.TRIANGLES, made.n, gl.UNSIGNED_SHORT, 0); }); }
-      const list = VEIL.sheets.slice(0, T.sheets).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k, d > 0 ? 0 : 0.3 * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
+      if (T.flow) { lay(o.center, o.groundAt); paint(made.flow, U => { men.fill(0); o.people.slice(0, 4).forEach(([a, b], i) => men.set([a, b, 0.62, 0], i * 4)); men[3] = o.k; men[7] = L.cover ?? 1; gl.uniform4fv(U('uMen'), men); gl.drawElements(gl.TRIANGLES, made.n, gl.UNSIGNED_SHORT, 0); }); }
+      const list = VEIL.sheets.slice(0, Math.min(T.sheets, L.sheets.length ?? L.sheets)).map(([d, a]) => [d > 0 ? deep + d : Math.max(2.5, deep * 0.55), a * o.k, d > 0 ? 0 : 0.3 * o.k]); sheets.fill(0); list.forEach((v, i) => sheets.set(v, i * 4));
       paint(made.veil, U => { gl.uniform4fv(U('uS'), sheets); gl.drawArrays(gl.TRIANGLES, 0, list.length * 6); });
       const t = o.now / 1000, tr = [m[12], m[13], m[14]], eye = [0, 4, 8].map(i => -(m[i] * tr[0] + m[i + 1] * tr[1] + m[i + 2] * tr[2])), to = [0, 0, 0]; // 模型座標的 y 往下為正，這裡換成往上
       FLAKES.forEach((f, g) => { to[g] = (g ? to[g - 1] : 0) + Math.round(T.flakes[g] * (0.55 + 0.45 * thick)); const w = [o.wind[0] / n, o.wind[1] / n];
         box3.set([eye[0] - m[2] * f.ahead, -(eye[1] - m[6] * f.ahead), eye[2] - m[10] * f.ahead, f.box], g * 4); go3.set([fract(w[0] * far * f.go / f.box), fract(-t * f.fall / f.box), fract(w[1] * far * f.go / f.box), f.wide], g * 4);
         const v = VEIL.wind * f.go * f.long; look3.set([w[0] * v, -f.fall * f.long, w[1] * v, f.a * o.k], g * 4); });
-      paint(made.flake, U => { gl.uniform3i(U('uTo'), ...to); gl.uniform4fv(U('uBox'), box3); gl.uniform4fv(U('uGo'), go3); gl.uniform4fv(U('uLook'), look3); gl.uniform3f(U('uTint'), ...[1, 1, 1].map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, to[2]); });
+      paint(made.flake, U => { gl.uniform3i(U('uTo'), ...to); gl.uniform4fv(U('uBox'), box3); gl.uniform4fv(U('uGo'), go3); gl.uniform4fv(U('uLook'), look3); gl.uniform3f(U('uTint'), ...(L.grain ?? [1, 1, 1]).map((c, i) => c * (1 - o.night * [0.55, 0.48, 0.36][i]))); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, to[2]); });
       K.restore(s);
       return last.draws;
     },
