@@ -186,10 +186,10 @@ async function sideRules(src) {
   assert.ok(Math.abs(at(near) - 13) < 1, `剛出圖邊：岸和圖裡同一個位置 ${near}`); assert.ok(Math.abs(at(away) - 13) < 3, `往外 14 格：岸直直伸出去（照方位看會跑到 20 格外，畫面上是直立的線）${away}`);
   assert.ok(soft(away) > 1.8 * soft(near), `兩邊越遠越散：${soft(near)} → ${soft(away)}`); assert.ok(Math.abs(away[0][1] - away[1][1]) > 0.6, `不是整齊的兩條直線：${away}`);
 }
-// 電腦的畫布有多重取樣：圖邊那一列的水面只蓋到一部分，露出來的地方要是圖外的水
+// 電腦的畫布有多重取樣：圖邊那一列的水面只蓋到一部分，露出來的地方要是圖外的水。這個站位那一列剛好蓋到四分之三，水底又比水面暗很多，露出來就是一條線（比上下兩列都亮或都暗）
 async function lineRules(src) {
-  const { shot, row } = rimScene(src, freshCode(KINDS.lake, 0), { high: 20, far: 88 }), { all, error } = await shot({ many: true }), edge = row(88); assert.equal(error, 0);
-  for (let y = edge - 2; y <= edge + 2; y++) assert.ok(all[y].every((v, j) => Math.abs(v - (all[y - 1][j] + all[y + 1][j]) / 2) <= 3), `圖邊沒有一條細線：第 ${y} 列 ${all[y - 1]}／${all[y]}／${all[y + 1]}`);
+  const { shot, row } = rimScene(src, freshCode(KINDS.lake, 0), { high: 9, far: 36 }), { all, error } = await shot({ many: true }), edge = row(36); assert.equal(error, 0);
+  for (let y = edge - 2; y <= edge + 2; y++) assert.ok(all[y].every((v, j) => Math.max(v - Math.max(all[y - 1][j], all[y + 1][j]), Math.min(all[y - 1][j], all[y + 1][j]) - v) <= 2), `圖邊沒有一條細線：第 ${y} 列 ${all[y - 1]}／${all[y]}／${all[y + 1]}`);
 }
 void test('自己的水在圖外：兩岸直直伸出去、越遠越散，不是兩條直立的線；多重取樣的畫布在圖邊也沒有細線（附變異）', { timeout: 300000 }, async () => {
   await sideRules(SKY_SRC); await lineRules(SKY_SRC); const sky = rules => (from, to) => rules(swapOnce(SKY_SRC, from, to));
