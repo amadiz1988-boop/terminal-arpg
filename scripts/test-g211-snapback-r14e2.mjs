@@ -224,7 +224,7 @@ test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers
   const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
     lastState: {character: {charId: 7}}, socialCursor: null, chatCapabilities: null,
     seen: (type, event) => globalThis.StateDelta.connectionHealth.receive(type, event.data, 7),
-    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {},
+    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {}, applyWeather() {},
     renderEventDelta: lines => applied.push(...lines), persistentLifeState: {},
     applyPushed: () => applied.push('service-state'), StateDelta: {commands: {deliver: () => applied.push('service-command')}},
     renderPersistentLife() {applied.push('diary');},
