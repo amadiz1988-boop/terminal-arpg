@@ -1996,13 +1996,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (stateDeltaClient?.behavior(lastState?.character?.charId)?.running === false) setAfkStatus('待機中');
       }
     });
-  stream.addEventListener('patch', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    try {
-      const data = seen('patch', event);
-      if (data) stateDeltaClient?.handle('patch', data);
-    } catch {}
-  });
   // Sight has its own envelope and no state seq (sight-contract.md §6.1). A closed eye drops the frame before parsing it.
   stream.addEventListener('sight', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;

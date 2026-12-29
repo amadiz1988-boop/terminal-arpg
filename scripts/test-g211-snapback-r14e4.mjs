@@ -106,7 +106,7 @@ test('r14e4: initial connect shows loading, busy and disabled bag until Native f
   assert.equal(h.$('#cardArtPreviewAction').disabled, false);
 });
 
-test('r14e4: disconnect/reconnect hides old bag and blocks late renders, patches and non-bag full', () => {
+test('r14e4: disconnect/reconnect hides old bag and blocks late renders and non-bag full', () => {
   const h = fixture(); h.full(1, [oldItem]); assert.match(h.names(), /OLD_POTION/);
   h.reconnect();
   assert.match(h.names(), /背包載入中/);
@@ -114,7 +114,6 @@ test('r14e4: disconnect/reconnect hides old bag and blocks late renders, patches
   assert.match(h.streams.at(-1).url, /[?&]full=1/);
   h.c.setInventory([oldItem]); // a read or optimistic rollback already in flight
   h.c.renderInventory();
-  h.fire('patch', {cid: 7, s: {inventory: [oldItem]}});
   h.fire('heartbeat', {epoch: 'e1', seq: 1});
   h.fire('full', {cid: 7, epoch: 'e1', seq: 2, f: {hp: [2, 3]}});
   assert.match(h.names(), /背包載入中/);

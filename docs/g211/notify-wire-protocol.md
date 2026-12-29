@@ -315,9 +315,8 @@ r9 ruling kept: a stray `supplyCycle` / `questRuntime` can never come from a rel
 
 G8L-211 PK-W4 (W-S-08/09/10): there is no command-result read any more. A `PA_RESULT_V1/V2` wake is not wired to the state stream or the command push; the result is Native's `command` frame (forwarded under every `commandSource`) and the changed fields are Native's delta. `expectWake`, `consumeActionWake`, `wakeLoadLimit` and the V1 exception are gone.
 
-`patch` frames (r14b): `{v:1,t:"patch",cid,ts,reason,s:{changed fields},del?:[["derived","npcDialog"],["questRuntime"]]}`.
-`del` lists fields that disappeared from the re-read body (`[key]` or `[character|derived, key]`); the client deletes them
-unless Native owns the field. A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
+The `patch` event (r14b: fields changed by a result-wake reread) is gone: PK-W4 removed the sender, and the page no longer listens for it.
+A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
 and answers with a Native full (a locked page resubscribing uses it).
 
 `PA_RESULT_V2 <char_id>` / `PA_RESULT_V1` (see `docs/pa-command-wakeup-local.md`) no longer reach the state stream (G8L-211 PK-W4);

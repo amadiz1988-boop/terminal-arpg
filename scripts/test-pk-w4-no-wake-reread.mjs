@@ -67,6 +67,17 @@ test('result_wake_and_drain_read_nothing_with_default_settings', async (t) => {
   assert.deepEqual(parsed(response, 'delta').map((d) => d.f), [{hp: [2, 10]}], 'the Native delta is the update');
 });
 
+test('the_patch_event_has_no_sender_and_no_listener', async (t) => {
+  const h = rig(t), response = h.open(); h.transport.emit(full(1));
+  // Even a frame that calls itself `patch` is not forwarded: it is on no list of the relay.
+  h.transport.emit({v: 1, t: 'patch', cid: 7, epoch: 'e1', seq: 2, s: {kills: 1}, f: {kills: 1}});
+  assert.equal(parsed(response, 'patch').length, 0);
+  h.transport.emit(delta(2, {hp: [3, 10]}));
+  assert.deepEqual(parsed(response, 'delta').map((d) => d.f), [{hp: [3, 10]}], 'the stream goes on, with no sequence gap');
+  for (const file of ['app.js', 'state-delta.js'])
+    assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), /addEventListener\('patch'|type === 'patch'|patchPartial/, file);
+});
+
 for (const source of [undefined, 'web', 'both', 'native', 'bogus']) {
   test(`native_command_frame_reaches_the_page_once_source_${source}`, async (t) => {
     const h = rig(t, source === undefined ? {} : {commandSource: source});

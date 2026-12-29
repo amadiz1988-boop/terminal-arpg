@@ -133,7 +133,7 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   const drain = mark => {
     for (const chunk of h.response.writes.slice(mark)) {
       const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
-      if (['full', 'delta', 'patch'].includes(type)) client.handle(type, JSON.parse(data));
+      if (['full', 'delta'].includes(type)) client.handle(type, JSON.parse(data));
     }
   };
   try {
@@ -142,8 +142,6 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
     h.transport.emit(full(2, {kills: 7})); drain(mark); assert.equal(dom.textContent, 7);
     mark = h.response.writes.length;
     h.transport.emit(delta(3, {kills: 8})); drain(mark); assert.equal(dom.textContent, 8);
-    client.handle('patch', {cid: 7, s: {kills: 1}, del: [['kills']]});
-    assert.equal(dom.textContent, 8, 'a stale read cannot replace or delete Native kills');
     mark = h.response.writes.length;
     h.transport.emit(full(4, {kills: 0})); drain(mark); assert.equal(dom.textContent, 0, 'session reset zero is rendered');
     assert.equal(h.reads(), reads);
