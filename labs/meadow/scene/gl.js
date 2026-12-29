@@ -4,9 +4,13 @@ export const DEEP = () => SHADOW.replace('uniform highp sampler2DShadow uShade0,
 /** three 風格的 GLSL → WebGL2。陰影：foot＝整片吃腳下那一點的影子（頂點算一次），false＝每個像素自己查 */
 /** 畫影子貼圖時用：不查影子 */
 export const NONE = 'float shadeAt(vec3 at) { return 1.0; }';
+/** 地面專用：景物的影子先算好鋪在地上（一張小圖），讀一次就好；小圖沒蓋到的地方照舊現算 */
+export const LAID = () => SHADOW.replace('/** 會走動的角色', `uniform sampler2D uPlot; uniform vec3 uPlotAt; uniform vec4 uPlotIn; // 小圖的角落（x、z）和一米佔幾分之一；算好的範圍（x、z 從哪到哪）
+float laid(vec3 at) { return at.x > uPlotIn.x && at.z > uPlotIn.y && at.x < uPlotIn.z && at.z < uPlotIn.w ? textureLod(uPlot, (at.xz - uPlotAt.xy) * uPlotAt.z, 0.0).r : sceneShade(at); }
+/** 會走動的角色`).replace('float s = sceneShade(at);', 'float s = laid(at);');
 /** 角色小影子圖的邊長（格） */
 export const MAN = 80;
-const SHADOW = `
+export const SHADOW = `
 uniform highp sampler2DShadow uShade0, uShade1, uShadeMan; uniform mat4 uSun0, uSun1, uSunMan; uniform vec2 uTexel; uniform vec4 uSplit;
 #define TAP(s, p, e) ((textureLod(s, p, 0.0) * 2.0 + textureLod(s, p + vec3(e, e * 0.4, 0.0), 0.0) + textureLod(s, p + vec3(-e * 0.4, e, 0.0), 0.0) + textureLod(s, p + vec3(-e, -e * 0.4, 0.0), 0.0) + textureLod(s, p + vec3(e * 0.4, -e, 0.0), 0.0)) / 6.0)
 // 遠的那張一格約 6 公分，邊緣要柔：六點，位置和輕重是照原本九點的模糊形狀擬合出來的（最小平方）

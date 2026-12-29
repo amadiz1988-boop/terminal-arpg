@@ -2,7 +2,7 @@
 import { HAZE, NTREES, ROCKS, SHADE, SUN, SUN_TINT, TAU, TREES, GIRTH, abs, atan2, clamp, cos, cross, floor, hypot, landHeight, max, min, mix, norm, pow, sin, sqrt } from './base.js';
 import { HULL, HULL_N } from './hull.js';
 import * as G from './glsl.js';
-import { DEEP, MAN, NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
+import { DEEP, MAN, NONE, box, glOf, lens, mul4, viewOf, SHADOW, LAID } from './gl.js';
 import { growPlants } from './plants.js';
 import { readStones, unzip } from './stones.js';
 import { collar, disc, distance, drift, flowers, flowerShape, layRocks, meadow, patch, tuft } from './things.js';
@@ -12,6 +12,7 @@ const lite = Q.has('lite') ? Q.get('lite') === '1' : touch, still = Q.get('still
 // 兩級的差別都在這裡
 const K = lite ? { near: 5500, far: 4500, leaf: .5, fuller: 1.32, hills: .5, flowers: .5, shadow: 1024, cascades: 1, reach: 42, samples: 4, fine: 0, rock: 0, trees: .5, shafts: false }
   : { near: 11000, far: 9000, leaf: 1, fuller: 1, hills: 1, flowers: 1, shadow: 2048, cascades: 2, reach: 70, samples: 4, fine: 1.5, rock: 18, trees: 1, shafts: true };
+const PLOT = lite && !model ? 768 : 0, GRAIN = .05; /* 地面影子小圖：幾格見方、一格幾米 */
 const L = glOf(canvas), { gl, U } = L; L.stats.check = Q.has('check'); const B8 = gl.BYTE, UB = gl.UNSIGNED_BYTE;
 const pic = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), json = async u => (await fetch(u)).json();
 async function stones() { const [info, a, b] = await Promise.all([json('tex/rocks.json'), fetch('tex/rocks-lite.bin'), K.rock ? fetch('tex/rocks.bin') : null]); return [info, await readStones(a, info, 'lite'), b && await readStones(b, info, 'full')]; }
@@ -42,7 +43,8 @@ const TONE = `vec3 onScreen(vec3 c, vec2 uv) {
 }`;
 const REACH16 = `#define REACH16 ${model ? '1.0' : '16.0\n#define LISTED'}`; // 葉片資料以 16 米為滿格，見 slim
 const P = {
-  dice: L.program('亂數小圖', quadV, G.DICE_F), land: L.program('地面', G.LAND_V, dim(G.LAND_F)), leaf: L.program('葉片', G.LEAF_V, model ? clip(G.LEAF_F).replace(/fragColor|gl_FragColor = vec4\(inHaze\(c, vWorld\), a\);/, 'gl_FragColor = vec4(uGhost > 0.0 ? vec3(0.044 + 0.022 * t.r) : c * 0.5, a);').replace('void main() {', 'void main() { if (uGhost > 1.5) { vec4 q = texture2D(uLeaves, vUv); vec2 e = abs(fract(vUv * 2.0) - 0.5); float edge = step(0.462, max(e.x, e.y)); if (q.a < 0.45 && edge < 0.5) discard; gl_FragColor = vec4(edge > 0.5 ? vec3(0.95, 0.46, 0.12) : vec3(0.92, 0.74, 0.50) * (0.6 + 0.6 * q.r), 1.0); return; }') : G.LEAF_F, { ...foot, defs: REACH16 }), wood: L.program('枝幹', G.WOOD_V, model ? clip(G.WOOD_F).replace('gl_FragColor = vec4(inHaze(c, vWorld), 1.0);', 'gl_FragColor = vec4(mix(vec3(0.16, 0.12, 0.085), vec3(0.74, 0.60, 0.44), 0.35 * light + 0.65 * smoothstep(-0.5, 1.0, dot(up, uSun))), 1.0);') : G.WOOD_F), rock: L.program('石頭', rockV, clip(G.ROCK_F), L.WHICH), collar: L.program('石腳陰影', collarV, G.COLLAR_F),
+  dice: L.program('亂數小圖', quadV, G.DICE_F), land: L.program('地面', G.LAND_V, dim(G.LAND_F), PLOT ? { shadow: LAID() } : {}),
+  plot: L.program('地面的影子', quadV, `${SHADOW}${G.LAND}varying vec2 vUv; uniform vec4 uPlotIn; void main() { vec2 p = mix(uPlotIn.xy, uPlotIn.zw, vUv); gl_FragColor = vec4(sceneShade(vec3(p.x, landHeight(p) + 0.018, p.y))); }`), leaf: L.program('葉片', G.LEAF_V, model ? clip(G.LEAF_F).replace(/fragColor|gl_FragColor = vec4\(inHaze\(c, vWorld\), a\);/, 'gl_FragColor = vec4(uGhost > 0.0 ? vec3(0.044 + 0.022 * t.r) : c * 0.5, a);').replace('void main() {', 'void main() { if (uGhost > 1.5) { vec4 q = texture2D(uLeaves, vUv); vec2 e = abs(fract(vUv * 2.0) - 0.5); float edge = step(0.462, max(e.x, e.y)); if (q.a < 0.45 && edge < 0.5) discard; gl_FragColor = vec4(edge > 0.5 ? vec3(0.95, 0.46, 0.12) : vec3(0.92, 0.74, 0.50) * (0.6 + 0.6 * q.r), 1.0); return; }') : G.LEAF_F, { ...foot, defs: REACH16 }), wood: L.program('枝幹', G.WOOD_V, model ? clip(G.WOOD_F).replace('gl_FragColor = vec4(inHaze(c, vWorld), 1.0);', 'gl_FragColor = vec4(mix(vec3(0.16, 0.12, 0.085), vec3(0.74, 0.60, 0.44), 0.35 * light + 0.65 * smoothstep(-0.5, 1.0, dot(up, uSun))), 1.0);') : G.WOOD_F), rock: L.program('石頭', rockV, clip(G.ROCK_F), L.WHICH), collar: L.program('石腳陰影', collarV, G.COLLAR_F),
   near: L.program('近草', G.GRASS_V(34, 0, model ? 60 : 19, .021, .62), dim(G.GRASS_F), once), far: L.program('遠草', G.GRASS_V(96, 13, 54, .060, .66), dim(G.GRASS_F), once), hills: L.program('山坡草', G.GRASS_V(400, 54, 175, .105, .85), clip(G.GRASS_F), once), sprig: L.program('短草', G.SPRIG_V, dim(G.GRASS_F), once), heads: L.program('山坡花', G.HEAD_V, clip(G.HEAD_F)),
   nearOnce: L.program('小圖・近草', G.ONCE_V(false), G.ONCE_F(34, 0, model ? 60 : 19, .17, 7), deep), farOnce: L.program('小圖・遠草', G.ONCE_V(false), G.ONCE_F(96, 13, 54, .42, 6), deep), hillsOnce: L.program('小圖・山坡草', G.ONCE_V(false), G.ONCE_F(400, 54, 175, .85, 6), deep), sprigOnce: L.program('小圖・短草', G.ONCE_V(true), G.ONCE_F(0), deep),
   petals: L.program('近花', G.FLOWER_V(true), clip(G.FLOWER_F(true)), foot), dots: L.program('遠花', G.FLOWER_V(false), clip(G.FLOWER_F(false)), foot),
@@ -191,6 +193,19 @@ function pickGrass(cam) {
 const mow = h => { if (h.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, h.m, h.n); } };
 
 /* ---------- 影子 ---------- */
+/** 地面的影子先算好：影子圖每次換新，就把鏡頭看得到的那塊地的柔影子算進一張小圖，地面每點從讀 6 次變讀 1 次。
+ *  範圍照地面的格子對齊，走路時不會抖；太遠裝不下、或還沒算到的地方，地面自己現算 */
+const plotMap = PLOT ? L.target(PLOT, PLOT, { kind: L.SINGLE }) : null; Object.assign(U, { uPlot: plotMap?.tex, uPlotAt: [0, 0, 1], uPlotIn: [0, 0, 0, 0] });
+function layShade(cam) {
+  const wide = PLOT * GRAIN, t = Math.tan(cam.fov * Math.PI / 360), y = landHeight(U.uMid[0], U.uMid[2]) - cam.eye[1]; let box;
+  for (let far = K.reach; ; far *= .85) { // 四個角看出去碰到地面的地方；看到天邊的收在 far 米，裝不下就再收近一點
+    const at = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const d = [0, 1, 2].map(k => cam.ahead[k] + cam.right[k] * a * t * cam.aspect + cam.up[k] * b * t), k = min(d[1] < 0 ? y / d[1] : 1e9, (far + cam.back) / hypot(d[0], d[2])); return [cam.eye[0] + d[0] * k, cam.eye[2] + d[2] * k]; });
+    box = [0, 1].map(k => [min(...at.map(p => p[k])) - 1, max(...at.map(p => p[k])) + 1]); if (max(...box.map(([a, b]) => b - a)) < wide - GRAIN * 2) break;
+  }
+  const [x, z] = box.map(([a]) => floor(a / GRAIN)), [w, h] = [x, z].map((a, k) => Math.ceil(box[k][1] / GRAIN) - a), into = n => [(x + n) * GRAIN, (z + n) * GRAIN, (x + w - n) * GRAIN, (z + h - n) * GRAIN];
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(plotMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, w, h); U.uPlotAt = [x * GRAIN, z * GRAIN, 1 / wide]; U.uPlotIn = into(0); L.use(P.plot); L.draw(P.plot, L.tri, 1); U.uPlotIn = into(1); gl.enable(gl.DEPTH_TEST); laidCells = w * h;
+}
+let laidCells = 0;
 const pair = () => Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)); let suns = pair(), back = pair(); const SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); const hang = () => { U.uDeep0 = U.uShade0 = suns[0].tex; U.uDeep1 = U.uShade1 = suns.at(-1).tex; }; hang(); U.uSun0 = U.uSun1 = U.uSunMan = new Float32Array(16); const manSun = L.shadowMap(MAN); U.uShadeMan = U.uDeepMan = manSun.tex;
 const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
 /** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
@@ -201,7 +216,7 @@ function sunFor(cam, a, b, map, loose = 0, push = [0, 0, 0]) {
 const spans = () => K.cascades === 1 ? [[.1, K.reach]] : [[.1, 5.9], [5.9, K.reach]];
 /** 景物的影子：鏡頭看的中心跑掉半米，或過了 0.1 秒（樹葉在晃）就重畫一張。重畫分三格做，畫在背面那張，畫完才換上來；照鏡頭正在移動的速度，先對準「換上來之後那幾格」的中間。
  *  範圍多留 1 米。突然跳開 3 米以上（瞬移、急轉）就不分格，當格畫完 */
-const LOOSE = 1, SWAY = .1, JUMP = 3; let dusk = null, dusks = 0, job = null, wasAt = null; const fresh = () => { dusk = job = null; };
+const LOOSE = 1, SWAY = .1, JUMP = 3; let laidOf = null, dusk = null, dusks = 0, job = null, wasAt = null; const fresh = () => { dusk = job = null; };
 const begin = (map, s, clean = true) => { L.into(map); if (clean) gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; };
 /** 會投影的東西照頂點數分成三堆，差不多重 */
 function share(s) {
@@ -227,7 +242,7 @@ function shadows(cam, time) {
     const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);
     begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); U.uSunMan = mul4(BIAS, mul4(proj, view));
   }
-  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.stand[0] + cam.ahead[1] * cam.stand[1] + cam.ahead[2] * cam.stand[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.stand[0] + cam.ahead[1] * cam.stand[1] + cam.ahead[2] * cam.stand[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel]; if (PLOT && laidOf !== dusk) { laidOf = dusk; layShade(cam); }
 }
 
 /* ---------- 畫一格 ---------- */
@@ -286,7 +301,7 @@ function walk(dt) {
 
 /* ---------- 主迴圈 ---------- */
 const nums = { dt: [], cpu: [], full: [] }, mean = a => a.reduce((s, v) => s + v, 0) / max(1, a.length), one = new Uint8Array(4), keep = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
-let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + diceSize + [...suns, ...back].reduce((s, m) => s + m.size, 0) + onceMap.size + manSun.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
+let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + diceSize + [...suns, ...back].reduce((s, m) => s + m.size, 0) + onceMap.size + (plotMap?.size ?? 0) + manSun.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
 function tick(now, fixed) {
   const dt = fixed ?? min(.05, (now - last) / 1000 || .016); if (last && !fixed) keep(nums.dt, now - last, 60); last = now; clock += dt; const a = performance.now(); let cam; if (still && PLACES[still]) { const p = PLACES[still]; cam = lookFrom(p[0], landHeight(p[0], p[2]) + p[1], p[2], p[3], p[4], p[5]); U.uWalker = [p[0], model ? 9 : 0, p[2]]; } else cam = walk(dt);
   frame(cam, clock); const b = performance.now(); keep(nums.cpu, b - a, 60); if (++count % 20 === 0 || Q.has('bench')) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, UB, one); keep(nums.full, performance.now() - a, 20); }
@@ -295,4 +310,4 @@ function tick(now, fixed) {
 const link = document.getElementById('mode'); link.textContent = lite ? '手機版' : '完整版'; link.onclick = () => { Q.set('lite', lite ? '0' : '1'); location.search = Q; };
 if (still || Q.has('clean')) document.body.classList.add('clean');
 let run = !Q.has('hold'); (function loop(now) { if (run) tick(now); requestAnimationFrame(loop); })(performance.now());
-window.__meadow = { ready: true, looked: () => looked, fresh, dusks: () => dusks, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
+window.__meadow = { ready: true, looked: () => looked, laid: () => [laidCells, U.uPlotIn, U.uTexel[1], dusk.made.at(-1).r], fresh, dusks: () => dusks, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
