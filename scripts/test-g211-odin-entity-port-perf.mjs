@@ -137,14 +137,15 @@ test('(A) a base held while the eye opens asks for its map when the hold is let 
 test('(D) after close the entities get no frame: Legacy\'s per-frame work stops with the eye', () => {
   const { l, open } = link();
   open();
-  l.tick(1300);
+  const frame = t => { l.tick(t); l.view(t); }; // 4dbd293da: a tick builds the view only when it is read, and the open eye reads it every frame
+  frame(1300);
   const counts = { walk: 0, anim: 0 };
   for (const entity of l.view(1300).entities.map(e => e.identity)) {
     const walk = entity.walkProcess, process = entity.animations.process;
     entity.walkProcess = function () { counts.walk++; return walk.call(this); };
     entity.animations.process = function () { counts.anim++; return process.call(this); };
   }
-  for (let t = 1350; t <= 1700; t += 50) l.tick(t);
+  for (let t = 1350; t <= 1700; t += 50) frame(t);
   assert.deepEqual(counts, { walk: 16, anim: 16 }, 'positive control: 2 entities x 8 frames while open');
   l.setWanted(false);
   for (let t = 1750; t <= 3000; t += 50) { l.tick(t); l.view(t); }
@@ -194,7 +195,7 @@ test('(A) closing aborts a cells request still in flight; the page clock is Lega
   l.state({ eye: { on: true } });
   l.frame(frameOf('base', { ss: 0, map: 'prt_fild08', self: unit(10, 'pc', 100, 100), why: 'OPEN' }), 1000);
   for (const t of [1300, 1337.5, 1400]) {
-    l.tick(t);
+    l.tick(t); l.view(t); // the open eye's frame reads the view (4dbd293da: a tick alone may skip it)
     assert.equal(clockNow() - performance.timeOrigin, t, `Legacy Date.now() at the frame ${t}`);
   }
   await settle();

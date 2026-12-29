@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { expect, test } from 'vitest';
 import { getItemNames, getRoAssetPublicSnapshot } from '../../ops/ro-stack/ro-asset-resolver.mjs';
@@ -127,7 +128,7 @@ test('畫面碼沒有自己的名稱後備格式', () => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) { if (name !== 'poc' || path.endsWith('poc')) walk(path); } else if (/\.(js|mjs)$/u.test(name)) files.push(path);
   } };
-  walk(new URL('.', dashboard).pathname.slice(1));
+  walk(fileURLToPath(dashboard));
   // 兩個例外：管理員救援頁（伺服器端 HTML，非玩家畫面）與 auction-v1 離線預覽的假資料。
   const skip = /ro-asset-resolver\.js$|item-name\.mjs$|[\\/]admin[\\/]|[\\/]poc[\\/]auction-v1[\\/]/u;
   const offenders = files.filter(file => !skip.test(file) && /(道具|物品) #(\$\{|' \+)/u.test(readFileSync(file, 'utf8')));

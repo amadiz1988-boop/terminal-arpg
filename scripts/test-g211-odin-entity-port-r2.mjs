@@ -436,9 +436,9 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
   // G8L-211 town explore (DESIGN §11, rift-core fast): the viewer's own mv skips the playback delay; Legacy gets it at the frame that
   // plays it (its base drawn, the packet in), at that frame's live clocks, as with no delay. Everyone else's waits as before.
   const own = who === 'self', arrivals = own ? first.map(event => ({ event, at: BASE })) : [];
-  let drawn = false;
-  const waiting = [{ ...self, e: 'in', at: BASE }, ...(own ? [] : first)];
-  for (const event of waiting) legacyArrive(plain, event, SELF, event.at, event.at);
+  let based = false;
+  const base = { ...self, e: 'in', at: BASE }, waiting = own ? [] : [...first];
+  for (const event of [base, ...waiting]) legacyArrive(plain, event, SELF, event.at, event.at);
   let lastAt = null, sent = false, appliedAt = null, was = null;
   const jump = { ours: 0, plain: 0 };
   for (let local = BASE; local <= arriveAt + 6000; local += FRAME) {
@@ -449,13 +449,14 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
       sent = true; appliedAt = local;
     }
     const view = timeline.view(local), at = view.at;
+    // G8L-211 odin-smooth (rift-core advance): a base is applied as it arrives, not after the playback delay; every event after it keeps the delay.
+    // It is still handled on its own clock (its at, seen from this frame), as the store plays it.
+    if (!based) { legacyArrive(L, base, SELF, base.at + (local - at), base.at); based = true; }
     while (waiting.length && waiting[0].at <= at) {
       const event = waiting.shift(), passed = lastAt !== null && event.at < lastAt;
       legacyArrive(L, event, SELF, passed ? local : event.at + (local - at), passed ? at : event.at);
     }
-    // In the frame its base is drawn nothing of it has been drawn yet, so a mv plays at its own at (as a store on its own); later, at the frame.
-    if (at >= BASE) while (arrivals.length && arrivals[0].at <= local) { const { event } = arrivals.shift(); legacyArrive(L, event, SELF, drawn ? local : event.at, drawn ? local : event.at); }
-    drawn ||= at >= BASE;
+    while (arrivals.length && arrivals[0].at <= local) { const { event } = arrivals.shift(); legacyArrive(L, event, SELF, local, local); }
     sameFrame(L, view.entities, local, at, label);
     lastAt = at;
     plain.setClock(local, local);

@@ -1,5 +1,5 @@
 // G8L-211 phone-std 8a／8b：看不到的東西不佔資源。
-// 8a 規則一句話：眼睛全螢幕（蓋住所有傳送／服務按鈕）時，兩支過場影片的元素放掉影片（解碼器），位元組留在瀏覽器快取；離開全螢幕就在同一個元素把同一支載回來；
+// 8a 規則一句話：眼睛全螢幕（蓋住所有傳送／服務按鈕）時，兩支過場影片的元素放掉影片（解碼器和那一支的記憶體）；離開全螢幕就在同一個元素把同一支載回來；
 //     演出中、解鎖中、不在全螢幕時一律不放（影片每次都要照演）。
 // 8b 規則一句話：排行榜頁沒顯示、小地圖不在畫面上（捲走、換頁籤、被全螢幕蓋住）就沒有每格重畫；回到畫面上立刻接上。
 // 每個判斷點一個變異，必須紅。
@@ -44,9 +44,9 @@ const KINDS = {
   服務: { file: 'service-entry-heimdall.mjs', make: (mod, video, { prefetch: _, ...opts }) => mod.createServiceMedia(video, { timing: { login: 5, load: 40, playback: 60 }, ...opts }), start: media => media.play() },
 };
 async function rig(kind, mod, { instant = true } = {}) {
-  const video = Object.assign(new Video(), { instant }), kept = [], ahead = [], screen = { full: false };
-  const media = KINDS[kind].make(mod, video, { covered: () => screen.full, keep: file => kept.push(file), prefetch: except => ahead.push(except) });
-  return { media, video, kept, ahead, enter() { screen.full = true; media.release(); }, leave() { screen.full = false; media.resume(); }, screen, play: () => KINDS[kind].start(media) };
+  const video = Object.assign(new Video(), { instant }), ahead = [], screen = { full: false };
+  const media = KINDS[kind].make(mod, video, { covered: () => screen.full, whole: async file => file, prefetch: except => ahead.push(except) });
+  return { media, video, ahead, enter() { screen.full = true; media.release(); }, leave() { screen.full = false; media.resume(); }, screen, play: () => KINDS[kind].start(media) };
 }
 const RULES = {
   async 全螢幕放掉離開載回(kind, mod) {
@@ -54,10 +54,9 @@ const RULES = {
     assert.equal(await r.media.preload(), 'READY'); const film = r.video.src; assert.ok(film);
     r.enter();
     assert.deepEqual([r.video.getAttribute('src'), r.video.loads.at(-1)], [null, null], '全螢幕：元素沒有影片、解碼器還回去');
-    assert.deepEqual(r.kept, [film], '那支影片的位元組留在瀏覽器快取');
     const loads = r.video.loads.length; r.media.release(); r.media.release();
     assert.equal(r.video.loads.length, loads, '已經放掉：不重複做');
-    r.leave();
+    r.leave(); await tick(1);
     assert.deepEqual([r.video.src, r.video.loads.at(-1)], [film, film], '離開全螢幕：同一個元素載回同一支（沒播過就不重抽）');
     assert.equal(await r.media.preload(), 'READY');
     const p = r.play(); await tick(2); assert.equal(r.video.paused, false, '照演'); r.video.dispatchEvent(new Event('ended')); assert.equal(await p, 'ended'); r.media.dispose();
@@ -65,13 +64,13 @@ const RULES = {
   async 視窗模式不放(kind, mod) {
     const r = await rig(kind, mod); await r.media.preload(); const loads = r.video.loads.length;
     r.media.release(); assert.equal(r.video.loads.length, loads, '不在全螢幕：影片一直備著'); assert.ok(r.video.src);
-    r.media.resume(); assert.equal(r.video.loads.length, loads, '沒放掉過：離開全螢幕不重載'); r.media.dispose();
+    r.media.resume(); await tick(1); assert.equal(r.video.loads.length, loads, '沒放掉過：離開全螢幕不重載'); r.media.dispose();
   },
   async 還在載就等載完(kind, mod) {
-    const r = await rig(kind, mod, { instant: false }); void r.media.preload(); const film = r.video.src;
+    const r = await rig(kind, mod, { instant: false }); void r.media.preload(); await tick(1); const film = r.video.src;
     r.enter(); assert.equal(r.video.src, film, '載到一半不砍（砍了那次載入永遠不會結束）');
-    r.video.arrive(); await tick(1); assert.equal(r.video.getAttribute('src'), null, '載完才放掉'); r.leave(); assert.equal(r.video.src, film);
-    const q = await rig(kind, mod, { instant: false }); void q.media.preload(); q.enter(); q.leave(); q.video.arrive(); await tick(1);
+    r.video.arrive(); await tick(1); assert.equal(r.video.getAttribute('src'), null, '載完才放掉'); r.leave(); await tick(1); assert.equal(r.video.src, film);
+    const q = await rig(kind, mod, { instant: false }); void q.media.preload(); await tick(1); q.enter(); q.leave(); q.video.arrive(); await tick(1);
     assert.ok(q.video.src, '載完時已經離開全螢幕：留著'); r.media.dispose(); q.media.dispose();
   },
   async 演出中不放(kind, mod) {
@@ -84,7 +83,7 @@ const RULES = {
   },
   async 播過的放掉後換一支(kind, mod) {
     const r = await rig(kind, mod); const p = r.play(); await tick(2); const film = r.video.src; r.video.dispatchEvent(new Event('ended')); await p; r.media.stop(); await tick(1);
-    r.enter(); assert.equal(r.video.getAttribute('src'), null, '播過的那支也放掉'); r.leave();
+    assert.equal(r.video.getAttribute('src'), null, '播過的那支也放掉'); await r.media.preload();
     assert.ok(r.video.src && r.video.src !== film, '下一趟照舊抽另一支結尾');
     const next = r.play(); await tick(2); const second = r.video.src; r.video.dispatchEvent(new Event('ended')); await next; r.media.stop(); await tick(1); await r.media.preload();
     assert.notEqual(r.video.src, second, '沒進全螢幕也照舊：演完換一支'); r.media.dispose();
@@ -92,11 +91,11 @@ const RULES = {
   async 登入時已在全螢幕(kind, mod) {
     const r = await rig(kind, mod); r.screen.full = true; r.media.scheduleLogin({}); await tick(20);
     assert.equal(r.video.loads.length, 0, '不建解碼器'); if (kind === '傳送') assert.deepEqual(r.ahead, [null], '三支的位元組先抓');
-    r.leave(); assert.ok(r.video.src, '離開全螢幕才載'); r.media.dispose();
+    r.leave(); await tick(1); assert.ok(r.video.src, '離開全螢幕才載'); r.media.dispose();
   },
   async 省流量不自己載(kind, mod) {
-    const r = await rig(kind, mod); r.media.scheduleLogin({ saveData: true }); await tick(20); r.enter(); r.leave();
-    assert.deepEqual([r.video.loads.length, r.kept.length, r.ahead.length], [0, 0, 0], '玩家要省流量：進出全螢幕也不下載'); r.media.dispose();
+    const r = await rig(kind, mod); r.media.scheduleLogin({ saveData: true }); await tick(20); r.enter(); r.leave(); await tick(1);
+    assert.deepEqual([r.video.loads.length, r.ahead.length], [0, 0], '玩家要省流量：進出全螢幕也不下載'); r.media.dispose();
   },
 };
 for (const kind of Object.keys(KINDS)) for (const [name, rule] of Object.entries(RULES)) void test(`8a ${kind}影片：${name}`, { timeout: 30000 }, async () => rule(kind, await load(KINDS[kind].file)));
@@ -105,11 +104,6 @@ async function clickPlays(mod) {
   r.media.unlock(); assert.equal(r.video.plays, 1, '手指按下'); r.media.unlock(); assert.equal(r.video.plays, 2, '點擊也要播：iPhone 只認點擊這一下，影片還在載也一樣'); r.media.dispose();
 }
 void test('8a 服務影片：影片還在載時，點擊那一下照樣解鎖', { timeout: 30000 }, async () => clickPlays(await load('service-entry-heimdall.mjs')));
-void test('8a 位元組：低優先抓一次整檔，失敗不影響玩家', async () => {
-  const { keepFilmBytes } = await load('heimdall-media.mjs'), asked = []; let read = 0;
-  keepFilmBytes('/a.mp4', (file, init) => { asked.push([file, init.priority]); return Promise.resolve({ arrayBuffer: async () => { read++; } }); }); await tick(1);
-  assert.deepEqual([asked, read], [[['/a.mp4', 'low']], 1]); keepFilmBytes('/b.mp4', () => Promise.reject(Error('斷線'))); keepFilmBytes('/c.mp4', null); await tick(1);
-});
 
 // 8b 與接線：從玩家頁原始碼取出那幾個函式，配假畫面跑
 const UNCOVERED = { $: () => null, logRows() {}, followLogBottom() {}, odinDamageView: null, renderNativeLogFreshness() {}, payHall() {} }; // pageUncovered 補畫紀錄與大廳那幾支，這裡不測
@@ -162,10 +156,11 @@ void test('8b 小地圖：只在看得到時畫', () => minimapRule());
 // 變異：每個判斷點改壞一處，指定的規則必須紅
 const T = '傳送', S = '服務';
 const BAD = {
-  '8a 不還解碼器': [T, 'gone = true; video.removeAttribute(\'src\'); video.load();', "gone = true; video.removeAttribute('src');", '全螢幕放掉離開載回'],
-  '8a 服務不還解碼器': [S, "gone = true; video.removeAttribute('src'); video.load();", "gone = true; video.removeAttribute('src');", '全螢幕放掉離開載回'],
-  '8a 位元組不留': [T, "keep(video.getAttribute('src')); promise", 'promise', '全螢幕放掉離開載回'],
-  '8a 服務位元組不留': [S, "if (state === 'READY') keep(video.getAttribute('src')); else film = null;", "if (state !== 'READY') film = null;", '全螢幕放掉離開載回'],
+  '8a 不還解碼器': [T, "video.removeAttribute('src'); video.load();", "video.removeAttribute('src');", '全螢幕放掉離開載回'],
+  '8a 全螢幕不放': [T, 'gone = true; reel.drop();', 'gone = true;', '全螢幕放掉離開載回'],
+  '8a 服務全螢幕不放': [S, 'gone = true; reel.drop();', 'gone = true;', '全螢幕放掉離開載回'],
+  '8a 播完不放': [T, 'played = drawn = false; reel.drop();', 'played = drawn = false;', '播過的放掉後換一支'],
+  '8a 服務播完不放': [S, "state='NOT_REQUESTED';reel.drop();", "state='NOT_REQUESTED';", '播過的放掉後換一支'],
   '8a 重抽': [T, 'if (!drawn) {', 'if (true) {', '全螢幕放掉離開載回'],
   '8a 服務重抽': [S, 'film ??= pickFilm', 'film = pickFilm', '全螢幕放掉離開載回'],
   '8a 視窗也放': [T, " || !covered()) return;", ') return;', '視窗模式不放'],

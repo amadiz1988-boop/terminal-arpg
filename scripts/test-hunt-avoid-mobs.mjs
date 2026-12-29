@@ -337,6 +337,21 @@ test('UI 存檔（掛機中）：Native 拒絕時顯示繁中原因（含全部�
   }
 });
 
+test('UI 存檔（掛機中）：期限到只停轉圈，同一個指令繼續聽，晚到的結果照樣顯示', { timeout: 90000 }, async () => {
+  for (const [late, pattern] of [[{ status: 'CONFIRMED' }, /立即生效/], [{ status: 'REJECTED', reasonCode: 'FARM_ALL_MONSTERS_AVOIDED' }, /全部被設為避開/]]) await withPage(null, async (page) => {
+    // The real bus; only its 30 s deadline comes after 30 ms.
+    await page.evaluate(() => { StateDelta.commands = StateDelta.createCommandBus({ setTimer: (fn, ms) => setTimeout(fn, ms === 30000 ? 30 : ms), clearTimer: (id) => clearTimeout(id) }); });
+    await mount(page, { apply: { status: 'QUEUED' } });
+    await openSheet(page); await pick(page, 1002);
+    await page.locator('[data-close-sheet]').evaluate((node) => node.click());
+    await save(page);
+    await page.waitForFunction(() => /尚未收到確認/.test(document.querySelector('.hs-status')?.textContent ?? ''));
+    await page.evaluate((row) => StateDelta.commands.deliver({ command: { commandId: '11111111-1111-4111-8111-111111111111', charId: 7, action: 'start_farm', reasonCode: null, ...row } }), late);
+    await page.waitForFunction((want) => new RegExp(want).test(document.querySelector('.hs-status')?.textContent ?? ''), pattern.source, { timeout: 5000 });
+    assert.equal((await page.evaluate(() => window.__puts)).length, 1, '不重送');
+  });
+});
+
 test('UI 存檔（掛機中）：伺服器沒能送出指令時，說明已儲存但尚未套用', { timeout: 90000 }, async () => {
   await withPage(null, async (page) => {
     await mount(page, { apply: { error: 'stale_revision' } });

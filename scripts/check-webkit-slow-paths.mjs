@@ -33,7 +33,6 @@ export const ONCE = Object.freeze({
   'odin-gfx-light.mjs': { '問顯示晶片 isEnabled': [8, KEPT] },
   'odin-gfx-look.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-prints.mjs': { '問顯示晶片 isEnabled': [4, KEPT], '拿畫布上傳貼圖': [1, '第一次踩出坑時載入一次（解好的圖片）'] },
-  'odin-gfx-rain-old.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-rain.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-thunder.mjs': { '問顯示晶片 isEnabled': [2, KEPT], '拿畫布上傳貼圖': [1, '第一次打雷時畫一張，之後沿用'] },
   'odin-gfx-touch.mjs': { '問顯示晶片 isEnabled': [4, KEPT] },

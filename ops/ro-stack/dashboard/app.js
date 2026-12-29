@@ -2666,7 +2666,7 @@ function paintTravelHold(on, stage, mapId, name) {
 }
 function filmPlaying() {
   const film = $('#worldMapTravelCinematic');
-  return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';
+  return !film.classList.contains('hidden') && ['playing', 'loading'].includes(film.dataset.presentation); // loading: its share is on screen, and 8 s of silence ends it
 }
 // This deadline only releases presentation locks; the pushed arrival keeps its owner.
 let worldMapTravelBlockTimer = null;
@@ -4402,7 +4402,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
         );
         if (rankingJobIds.includes(currentClassId))
-          $('#rankingJob').value = String(currentClassId);
+          $('#rankingJob').value = String(rankingSameJob[currentClassId] ?? currentClassId);
         void loadRanking();
       } else if (!characterShowcase.manifest) {
         const scope = captureClassicAccountScope();
@@ -5249,7 +5249,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   );
   // pc_isUseitem's rule for a box; it is still in the bag.
   if (refusal?.reasonCode === 'item_not_usable' && globalThis.roAssetResolver?.resolveItemAsset?.(before)?.boxSet)
-    setItemActionNotice('現在打不開：背包要空出 11 格以上，負重低於九成');
+    setItemActionNotice('現在打不開：背包要空出 11 格以上');
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     closeCardMergeDialog({restoreFocus: false});

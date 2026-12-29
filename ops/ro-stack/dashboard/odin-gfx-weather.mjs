@@ -268,7 +268,7 @@ export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far
 export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () => performance.now() }) {
   const flakeP = WebGL.createShaderProgram.call(WebGL, gl, FLAKE_VS, FLAKE_FS), fwP = WebGL.createShaderProgram.call(WebGL, gl, FIREWORK_VS, FIREWORK_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
-  let amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }, last = null, height = null, hOrigin = [0, 0], counts = [0, 0, 0, 0], sparks = 0, bursts = 0, lying = 0, anchors = new Map(), showKey = null, rebuilds = 0, drawnBursts = [];
+  let amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }, last = null, height = null, hOrigin = [0, 0], counts = [0, 0, 0, 0], sparks = 0, bursts = 0, lying = 0, told = false, anchors = new Map(), showKey = null, rebuilds = 0, drawnBursts = [];
   const hBuf = new Float32Array(64 * 64);
   function heights(cx, cz) { // 主角周圍 64×64 格地面高度：主角離中心超過 16 格才重建（4096 次 getCellHeight，換圖或走遠一次）
     if (height && Math.abs(cx - hOrigin[0] - 32) < 16 && Math.abs(cz - hOrigin[1] - 32) < 16) return;
@@ -292,7 +292,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     gl.useProgram(flakeP); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(U(flakeP, 'uMV'), false, plan.view); gl.uniformMatrix4fv(U(flakeP, 'uP'), false, plan.proj);
     gl.uniform4f(U(flakeP, 'uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], plan.art ?? 0); gl.uniform4f(U(flakeP, 'uC'), cx, cz, g, plan.water ?? -1e6);
-    gl.uniform4f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.art ? gustTravel((t / 1000) % 3600) : 0, plan.lie?.[1] ?? 0); gl.uniform1f(U(flakeP, 'uGo'), lying ? gustBurst((t / 1000) % 3600) : 0);
+    if (lying || plan.art || told) { told = Boolean(lying || plan.art); /* 平常是 0，不用每格送 */ gl.uniform4f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.art ? gustTravel((t / 1000) % 3600) : 0, plan.lie?.[1] ?? 0); gl.uniform1f(U(flakeP, 'uGo'), lying ? gustBurst((t / 1000) % 3600) : 0); }
     gl.uniform4i(U(flakeP, 'uN'), counts[0], counts[1], counts[2], counts[3]); gl.uniform2f(U(flakeP, 'uHO'), hOrigin[0], hOrigin[1]);
     gl.uniform3f(U(flakeP, 'uTint'), ...(plan.tint ?? [1, 1, 1])); gl.uniform4f(U(flakeP, 'uMist'), ...(plan.mist ?? [0.82, 0.84, 0.88, 0.32]));
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, height); gl.uniform1i(U(flakeP, 'uH'), 12);

@@ -25,6 +25,24 @@ const rankingJobIds = Object.freeze([
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4046, 4047, 4049, 4054, 4055, 4056, 4057, 4058, 4059, 4060, 4061, 4062, 4063, 4064, 4065, 4066, 4067, 4068, 4069, 4070, 4071, 4072, 4073, 4074, 4075, 4076, 4077, 4078, 4079,
   // job-table:end ranking
 ]);
+// Two ids, one name: the ranking offers one choice for both and the server lists the players of both.
+const rankingSameJob = Object.freeze({
+  // job-table:begin same-name
+  4060: 4054,
+  4061: 4055,
+  4062: 4056,
+  4063: 4057,
+  4064: 4058,
+  4065: 4059,
+  4073: 4066,
+  4074: 4067,
+  4075: 4068,
+  4076: 4069,
+  4077: 4070,
+  4078: 4071,
+  4079: 4072,
+  // job-table:end same-name
+});
 const rankingState = {
   classId: null,
   loading: false,

@@ -355,6 +355,7 @@ class ConsumerElement extends EntryElement {
     const list = super.classList;
     return {...list, toggle: (name, force = !list.contains(name)) => { if (force) list.add(name); else list.remove(name); return force; }};
   }
+  toggleAttribute(name, on) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); return on; }
   get isConnected() { return this.tag === 'document' || this.parent?.isConnected === true; }
   get parentElement() { return this.parent; }
   prepend(...nodes) { for (const node of [...nodes].reverse()) { node.remove(); node.parent = this; this.children.unshift(node); } }
@@ -370,7 +371,10 @@ registerHooks({load: (url, context, next) => /\/poc\/auction-v1\/live-bootstrap\
   ? {format: 'module', shortCircuit: true, source: 'export const mountAuction = (host, options) => { auctionMounts.push(options.query); return {dispose() {}}; };'} : next(url, context)});
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
-  document.body = document; document.hidden = true; document.head = {append: link => link.onload()}; globalThis.auctionMounts = navigations;
+  document.body = document; document.hidden = true; document.head = {append: link => link.onload()};
+  const append = document.append; // service-shell loadStyle: a service's own stylesheet goes after the page's, in body, and is awaited
+  document.append = (...nodes) => { append.apply(document, nodes); for (const node of nodes) if (node.rel === 'stylesheet') node.onload(); };
+  globalThis.auctionMounts = navigations;
   document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
@@ -393,6 +397,7 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
   let latest;
   Object.assign(globalThis, {document, window, sessionStorage: storage, localStorage: store(), StateDelta: {commands: bus},
     location: {assign: url => navigations.push(url)}, fetch: async (path, options) => {
+      if (path.endsWith('.mp4')) return new Response('film'); // the film is read with fetch too (heimdall-media.mjs wholeFilm); requests counts what the entry asks
       const body = options?.body ? JSON.parse(options.body) : null;
       requests.push({path, method: options?.method ?? 'GET', body});
       let data;

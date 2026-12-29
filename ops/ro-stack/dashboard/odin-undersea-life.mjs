@@ -33,6 +33,14 @@ export function roofGrid({ width, height, vertices = null, stride = 9, ground = 
   return (x, z, r = 0) => { let m = -Infinity; const i0 = Math.max(0, Math.floor((x - r) / cell) - 1), i1 = Math.min(w - 1, Math.floor((x + r) / cell) + 1), j0 = Math.max(0, Math.floor((z - r) / cell) - 1), j1 = Math.min(h - 1, Math.floor((z + r) / cell) + 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m = Math.max(m, peak[j * w + i]); return m; };
 }
 
+// 地面的影子柔成漸層（中控 12/29：原廠地圖檔自帶的影子邊是一條直線，玩家看起來像畫錯；水裡光是散的，影子本來就沒有邊）。進圖算一次，一塊地磚（2 格）一個數，給地面的頂點讀。
+// width、height、shadowMap、tileColor：原廠地面檔（shadowMap 一塊地磚 8×8 點、最外圈是隔壁的，不算；tileColor 透明度 0＝這裡沒有地磚，原廠把影子填成全亮，算進去洞口會多一圈光）。第 (x, y) 個數＝地磚 (x, y) 西南角那一點：前後各兩塊照 1:3:3:1 平均，一條直邊會分在 8 格裡慢慢變
+export function softShade({ width: w, height: h, shadowMap: s, tileColor: c } = {}) {
+  if (!s) return { w: 1, h: 1, data: Uint8Array.of(255) }; const tile = new Float32Array(w * h), row = new Float32Array(w * h), data = new Uint8Array(w * h), each = f => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) f(x, y, x + y * w); };
+  const blur = (a, x, y, i, j) => { let n = 0, m = 0; for (let k = -2; k < 2; k++) { const v = a[Math.min(w - 1, Math.max(0, x + k * i)) + Math.min(h - 1, Math.max(0, y + k * j)) * w], q = k === -2 || k === 1 ? 1 : 3; if (v >= 0) { n += v * q; m += q; } } return m ? n / m : -1; }; // -1：沒有地磚
+  each((x, y, k) => { let n = 0; for (let j = 1; j < 7; j += 2) for (let i = 1; i < 7; i += 2) n += s[x * 8 + i + (y * 8 + j) * w * 8]; tile[k] = c && !c[k * 4 + 3] ? -1 : n / 9; }); each((x, y, k) => { row[k] = blur(tile, x, y, 1, 0); }); each((x, y, k) => { data[k] = Math.max(0, Math.round(blur(row, x, y, 0, 1))); }); return { w, h, data };
+}
+
 export function createLife({ depth = 0, random = Math.random, roof = null } = {}) {
   const who = WHO[Math.round(depth * 2)], rnd = (a, b) => a + (b - a) * random(); let crowd = [], nextAt = null, whaleAt = null, last = '', lastT = null;
   // 游一小段（dt 可以是負的：倒著游回起點）。beat：拍幾下、滑一段；jet：噴一下、滑一段

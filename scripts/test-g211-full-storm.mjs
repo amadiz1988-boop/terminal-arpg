@@ -22,7 +22,8 @@ function rig({ slots, brokerOptions = {} }) {
   broker.applySettings({ delta: true });
   const received = []; // { event, bytes, data } per SSE frame the client read, in order
   let tail = '', onResponse = null, ended = false;
-  const web = http.createServer((request, response) => {
+  // Node's default is 16 KB on Windows (the live machine) and 64 KB elsewhere: pin the live one, so the fixture's full overflows on every OS.
+  const web = http.createServer({ highWaterMark: HWM }, (request, response) => {
     onResponse?.(response);
     assert.equal(broker.subscribe({ response, request, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true);
   });

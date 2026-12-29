@@ -107,6 +107,9 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     liveStatusViewOf: (_c, row) => ({ fresh: true, map, revision: row?.revision }),
     readAgentStateRow: async () => ({ revision }),
     awaitLiveRevision: async () => true,
+    // W-S-12: after a confirmed stop the state and live fields come from the relay mirror in one frame (0 SQL)
+    stateSseBroker: {}, mirrorControllerStatus: (base) => ({ ...base, ...controller() }),
+    mirrorLiveRow: () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: phase }),
     getOwnershipCommand: async (_a, _c, id) => {
       if (!rows.has(id)) throw new HttpError(404, 'command_not_found');
       return rows.get(id);

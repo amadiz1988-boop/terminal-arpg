@@ -64,6 +64,7 @@ export const SERVER_POLL_ALLOWLIST = Object.freeze([
   {"key":"timer-alias::ops/ro-stack/dashboard/odin-eye.js::st.hintTimer = root.setTimeout?.(() => { st.hintTimer = null; if (st.hint) st.hint.hidden = true; }, HINT_MS) ?? null;","cls":"④","reason":"提示字自動隱藏"},
   {"key":"timer-alias::ops/ro-stack/dashboard/odin-eye.js::else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(() => { if (!st.destroyed && !st.opened && st.closeAt ===","cls":"④","reason":"閒置時預備眼內資源，不發狀態請求"},
   {"key":"timer-alias::ops/ro-stack/dashboard/service-push.mjs::newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),","cls":"③","reason":"服務頁串流靜默期限"},
+  {"key":"timer-alias::ops/ro-stack/weather-force.mjs::export function createWeatherForce({ on, send, now = Date.now, events = eventsAt, setTimer = setTimeout, clearTimer = clearTimeout }) {","cls":"④","reason":"天氣事件開始的鬧鐘：只排到下一件的時刻（最遠兩小時），時刻全由時鐘算、不讀 DB 不問遊戲伺服器；開關關著不排"},
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta-commands.js::function createCommandReplay({ bus, read, abandon = null, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {","cls":"③","reason":"W-C-10 C8 重連後讀在途指令的退避（例外 entry-read）"},
   {"key":"timer-alias::ops/ro-stack/dashboard/state-delta-view.js::function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {","cls":"④","reason":"狀態字最短顯示 1.5 秒（原則 5）"},
   {"key":"timer-alias::ops/ro-stack/dashboard/world-tree/ui.mjs::export function revealResult(host, resultNode, {durationMs = 1800, animate = true, setTimer = setTimeout, clearTimer = clearTimeout} = {}) {","cls":"④","reason":"結果揭曉動畫"},
@@ -82,10 +83,12 @@ export const NATIVE_POLL_ALLOWLIST = Object.freeze([
   {"key":"native-timer::src/map/persistent_agent_notify.cpp::persistent_agent_notify_tick","cls":"①","reason":"N-12 notify TCP 每 100ms 輪詢 accept/recv（出站 flush 留下時以 fixedBy 降為④）","pkg":"PK-N4","until":"2027-01-15","n":2},
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::persistent_agent_pickup_pass","cls":"③","fixedBy":"PK-N1","reason":"CMD／補掃事件觸發的一次性撿取；讀失敗才 1 秒一次性重試","pkg":"PK-N1","until":"2027-01-15"},
   {"key":"native-timer::src/map/persistent_agent_sched.cpp::row.tick","cls":"④","reason":"N-20～N-23 代管 AI 子系統 tick；service tick 內的 N-07～N-10 存檔等待已由 B2 移出（service tick 只剩走路／執行與生命週期出口）","n":2},
-  {"key":"native-timer::src/map/persistent_agent_sched.cpp::deadline","cls":"③","reason":"G8L-211 B2 存檔／載入 ack 一次性逾時：每筆等待一個（原廠每筆一個 timer 同法），到期只跑既有逾時出口一次、不重排","ahead":true},
+  {"key":"native-timer::src/map/persistent_agent_service.cpp::persistent_agent_save_ack_deadline","cls":"③","reason":"G8L-211 B2 存檔／載入 ack 一次性逾時：每筆等待一個（原廠每筆一個 timer 同法），到期只跑既有逾時出口一次、不重排（12/29 起記在呼叫 arm_deadline 的地方）"},
   {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_expiry","cls":"①","reason":"N-11 同上（自我重排）","pkg":"PK-N3","until":"2027-01-15"},
   {"key":"native-timer::src/map/persistent_agent_service_auction.cpp::persistent_agent_auction_row_expiry","cls":"③","reason":"N-11 修後：每筆拍賣一個到期 timer（原廠同法），只在那筆到期時觸發一次","ahead":true},
   {"key":"native-timer::src/map/persistent_agent_travel.cpp::explore_timer","cls":"④","reason":"N-24 探索每步 100ms，無 SQL","n":2},
+  {"key":"native-timer::src/map/persistent_agent_travel.cpp::nature_timer","cls":"④","reason":"G8L-211 自然力節拍（Native #436，遊戲規則）：有天氣事件、而且有人開眼站在事件那張圖（或正被捲在空中）時每 0.1 秒算一次推力；沒人看就停，等開眼或新事件叫醒。無 SQL。中控 12/29 核准的例外"},
+  {"key":"native-timer::src/map/persistent_agent_travel.cpp::ship_timer","cls":"④","reason":"G8L-211 船班停駛時送人下船（Native #437，遊戲規則）：只在某條船停駛時存在，每次排到下一次靠岸或離岸才醒，不是固定間隔；船照開就沒有這支。無 SQL。中控 12/29 核准的例外","n":2,"ahead":true},
 ]);
 // TT A4 on legacy command rows (scripts/lib/g211-tt/runner.mjs runRow): key "<A4 code>:<row id>", the failures there on 12/16.
 export const A4_LEGACY_ALLOWLIST = Object.freeze([]);

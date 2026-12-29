@@ -86,7 +86,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia:(video,options)=>createServiceMedia(video,{...options,whole:async url=>url}),paintFilmShare:()=>{},serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -566,7 +566,7 @@ test('a failed service to release, or a job change whose account is not known ye
     assert.equal(sent[0],'GET /api/ro/agents/7/ownership',kind);
   }
 });
-test('a service that was left, or whose film failed, keeps no list for another way in',async()=>{
+test('a service that was left keeps no list for another way in; one whose film failed opens with its list',async()=>{
   const real=globalThis.fetch;
   globalThis.fetch=async()=>new Response('{"old":true}',{status:200,headers:{'content-type':'application/json'}});
   const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
@@ -575,9 +575,9 @@ test('a service that was left, or whose film failed, keeps no list for another w
       const f=setup();
       f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
       f.document.querySelector('video').dispatchEvent(new Event(how==='failed'?'error':'ended'));for(let i=0;i<4;i++)await tick();
-      assert.equal(f.panels.merchant.dataset.serviceState,how==='failed'?'ERROR':'READY');
+      assert.equal(f.panels.merchant.dataset.serviceState,'READY',how);
       if(how==='left')f.tabs.quests.click();
-      assert.equal(await fresh(),how==='open',how);
+      assert.equal(await fresh(),how!=='left',how);
     }
   }finally{globalThis.fetch=real;}
 });

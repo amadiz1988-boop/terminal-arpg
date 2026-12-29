@@ -63,7 +63,7 @@ export const FLOW_FS = [
   '    dark = max(dark, exp(-q * 3.4)); ring *= 0.78 + 0.22 * smoothstep(0.1, 0.45, q); lee += (1.0 - smoothstep(0.0, 0.38, abs(s))) * smoothstep(0.15, 0.5, l) * (1.0 - smoothstep(0.6, 2.4, l)); } // 腳邊淡一點、背風側拖一條短短的積雪',
   '  float z = uMen[2].w, bend = side + (soft(vec2(along, side), vec2(0.0156, 0.03), uB.z, 0.6) - 0.5) * mix(1.6, 3.0, z); // 軟團的邊扭一扭，才不會是一條條直線',
   '  float n = 0.5 * soft(vec2(along, bend), vec2(0.0156, mix(0.13, 0.04, z)), uB.z, 0.0) + 0.34 * soft(vec2(along, bend), vec2(0.0469, mix(0.24, 0.08, z)), uB.w, 0.37) + 0.16 * puff(vec2(along, side * mix(2.0, 0.72, z))); // 沙：橫著密一點，被吹開的地方是順風的長條',
-  '  float lo = 0.46 - 0.1 * thick, smoke = smoothstep(lo, lo + 0.24, n) * (0.72 + 0.24 * thick) * mix(0.62, 1.0, z), line = 0.0; // 沙薄：底下的磚縫一直透得出來，不會一團黑一團亮',
+  '  float lo = 0.46 - 0.1 * thick, smoke = smoothstep(lo, lo + 0.24, n) * (0.72 + 0.24 * thick) * mix(0.62, 1.0, z), line = 0.0; // 沙薄：底下的磚縫一直透得出來；下面 col 再把露出來的石板提亮（空中的沙照下來的光），不會一團黑一團亮',
   '  if (uFine > 0.5) line = 0.4 * (0.6 + 0.4 * thick) * smoothstep(0.33, 0.62, soft(vec2(along, side), vec2(0.0156, 0.13), uB.z, along * 0.012) * texture(uN, vec2(along * 0.0469 - uB.w, side * 0.41 + 0.37)).b);',
   '  float mist = smoothstep(2.0, 8.5, length(vW.xz - uC.xy) + 5.0 * (n - 0.5)) * (0.6 + 0.32 * thick) + 0.14 * thick; // 淡的時候也只看得清身邊三四格',
   '  float s = 1.0 - (1.0 - max(smoke, line) * ring) * (1.0 - min(mist, 0.95) * (0.5 + 0.5 * ring)); s = min(max(s + 0.12 * heap * thick, 0.7 * min(lee, 1.0)), 0.96) * uMen[0].w;',
@@ -71,7 +71,7 @@ export const FLOW_FS = [
   '  if (uMen[2].w > 0.5) { // 雪地：雪堆的受光背光，和風刮出來的起伏（往光那邊走一點點，高了還是低了）',
   `    vec2 k = vec2(${FIELD.ripple.long}, ${FIELD.ripple.wide}), e = vec2(dot(uLamp, w), dot(uLamp, c)) * 0.16, q2 = vec2(along, dot(vW.xz, c)); float rip = soft(q2 + e, k, 0.0, 0.21) - soft(q2 - e, k, 0.0, 0.21) + 0.5 * (soft(q2 + e, k * 2.9, 0.0, 0.7) - soft(q2 - e, k * 2.9, 0.0, 0.7));`,
   `    float lit = clamp(-(dot(vH.yz, uLamp) * 3.6 + rip * ${FIELD.ripple.deep.toFixed(1)}), -1.0, 1.0); snow = max(snow, uMen[0].w * mix(0.95, 1.0, smoothstep(0.03, 0.2, vH.x))); dark *= 0.5; face = 1.0 - vec3(${FIELD.ripple.tint.join(', ')}) * max(-lit, 0.0) + 0.05 * max(lit, 0.0); face *= 1.0 - ${FIELD.ripple.foot} * vH.w * vH.w * vec3(1.0, 0.92, 0.8); }`,
-  '  vec3 col = uCol * vec3(0.85, 0.888, 0.923) * face * snow * (1.0 - s) + uCol * (0.87 + 0.2 * smoothstep(0.36, 0.64, n)) * mix(1.0, 0.9, smoothstep(4.0, 13.0, length(vW.xz - uC.xy))) * mix(vec3(1.0), face, 0.7) * s; col *= 1.0 - vec3(0.36, 0.3, 0.22) * dark * uMen[0].w; float a = 1.0 - (1.0 - snow) * (1.0 - s); if (a * vF < 0.004) discard; o = vec4(col, a) * vF;',
+  '  vec3 col = uCol * vec3(0.85, 0.888, 0.923) * face * snow * (1.0 - s) + uCol * (0.87 + 0.2 * smoothstep(0.36, 0.64, n)) * mix(1.0, 0.9, smoothstep(4.0, 13.0, length(vW.xz - uC.xy))) * mix(vec3(1.0), face, 0.7) * s; col += uCol * 0.34 * (1.0 - z) * (1.0 - s) * uMen[0].w; col *= 1.0 - vec3(0.36, 0.3, 0.22) * dark * uMen[0].w; float a = 1.0 - (1.0 - snow) * (1.0 - s); if (a * vF < 0.004) discard; o = vec4(col, a) * vF;',
   '}',
 ].join(NL);
 

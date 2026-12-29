@@ -54,6 +54,18 @@ test('violation 3: a new Native timer that asks the DB every 500 ms (project cod
   assert.match(checkClassified(added, [], TODAY)[0], /^new-poll::native-timer::src\/map\/pa_mail\.cpp::pa_mail_poll$/);
 });
 
+test('violation 3c: a timer behind the shared setter counts at its caller; the setter itself is no free pass', () => {
+  const at = (text, file = 'src/map/pa_x.cpp') => findNativePolls(text, file);
+  const setter = 'void rearm(int32& timer_id, TimerFunc timer, t_tick at) {\n\tif (timer_id != INVALID_TIMER) { delete_timer(timer_id, timer); }\n\ttimer_id = add_timer(at, timer, 0, 0);\n}\n';
+  assert.deepEqual(at(setter), [], 'its callers are counted instead');
+  assert.deepEqual(at('void rearm(int32& timer_id, TimerFunc timer, t_tick at);\n'), []);
+  const caller = at('void go() { pa_sched::rearm(poll_tid, pa_poll, gettick() + 500); pa_sched::arm_deadline(pa_late, "pa_late", at, 1); pa_sched::rearm(pa_sched::Subsystem::FARM); }\n');
+  assert.deepEqual(caller, ['native-timer::src/map/pa_x.cpp::pa_poll', 'native-timer::src/map/pa_x.cpp::pa_late']);
+  assert.equal(checkClassified(caller, [], TODAY).length, 2, 'an unregistered caller is red');
+  assert.deepEqual(at(setter.replace('rearm', 'wake_later')), ['native-timer::src/map/pa_x.cpp::timer'], 'a new setter is red until it is listed');
+  assert.deepEqual(at(setter.replace('add_timer(at, timer', 'add_timer(at, pa_poll')), ['native-timer::src/map/pa_x.cpp::pa_poll'], 'a timer of its own inside a setter is red');
+});
+
 test('violation 3b: traffic-driven TTL reread and a SQL EVENT are red too', () => {
   assert.equal(findServerPolls('if (now() - policyAt >= policyTtlMs) policy = await sql("SELECT 1");\n', 'ops/ro-stack/a.mjs')[0].split('::')[0], 'ttl-reread');
   assert.equal(findNativePolls('CREATE EVENT pa_sweep ON SCHEDULE EVERY 1 SECOND DO DELETE FROM t;\n', 'sql-files/upgrades/x.sql')[0].split('::')[0], 'native-sql-event');
