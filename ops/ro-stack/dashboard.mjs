@@ -960,7 +960,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
+  mapRow: (kind, mapId) => (kind === 'view' ? viewRow(mapId) : (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });
@@ -3349,6 +3349,7 @@ function publicErrorMessage(error) {
     '系統狀態暫時無法讀取，已停止操作以保護角色',
     '無效的技能',
     '遊戲伺服器尚未同步此道具',
+    '這張卡片不能插進裝備',
     '此道具無法使用',
     '此裝備目前',
     '此裝備尚未鑑定',

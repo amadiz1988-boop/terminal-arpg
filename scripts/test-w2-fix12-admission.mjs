@@ -196,7 +196,8 @@ test('m1: only the read-only 503 sites carry the mark; no unmarked unreadable-st
   // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
   // G8L-211 F098 removes queueEdenEnrollment and its pre-write site (main dashboard.mjs:7767): six become five.
   // G8L-211 P4 W-b removes queueOnboardingResume and its pre-write site (main 33d3e1304 dashboard.mjs:7475): five become four.
-  assert.equal(marked, 4, 'only the sites that precede any write keep it (SERVER_AGENT status reads, P-ASYNC-Q mirror checks)');
+  // G8L-211 D1 (1f9b622bd) removes an unreferenced queue guard and its site: four become three (two mirror checks, one job change).
+  assert.equal(marked, 3, 'only the sites that precede any write keep it (SERVER_AGENT status reads, P-ASYNC-Q mirror checks)');
   // P4 W-b removes the only two unmarked sites, the quest dispatch bridge and the quest commit (main dashboard.mjs:1419,4128).
   assert.equal(bare, 0);
 });
@@ -212,7 +213,10 @@ test('every explicit refused mark follows only a read (shape of each site)', () 
   assert.equal(moved, 1);
   assert.equal((source.match(guard)?.length ?? 0) + moved, 5, 'all five marks directly follow read-only evidence');
   const thrown = /!controller\.available &&\s*controller\.unavailableReason === 'agent_status_unavailable'\s*\)\s*throw new HttpError\(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused'\);/g;
-  assert.ok((source.match(thrown)?.length ?? 0) >= 2);
+  assert.equal(source.match(thrown)?.length, 1, 'job change: the site D1 removed (1f9b622bd) had no caller');
+  const mirrored = [/if \(stateRevision && \(!mirror \|\| mirror\.f\?\.rev == null\)\)\s*throw new HttpError\(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused'\);/g,
+    /if \(!currentMirror \|\| currentMirror\.epoch !== mirror\.epoch \|\|[^;]*?\)\s*throw new HttpError\(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused'\);/g];
+  for (const site of mirrored) assert.equal(source.match(site)?.length, 1, 'P-ASYNC-Q: directly behind a read of the mirror');
   assert.ok(unreadable.length > 0);
   const item = section('async function queueItemAction(', '\nasync function ');
   assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);

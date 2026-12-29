@@ -72687,6 +72687,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/tha_odium.webp",
         "webSha256": "f5ff33a483965197bf6f9bda0bd854ebd80ae82069a2363176f98a11d181a1f2",
@@ -72709,6 +72717,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/tha_despero.webp",
         "webSha256": "afe29e48c2276aa5896e7410b0e5fbe08147bf3402a4aff14ad8e8390a9982e2",
@@ -72731,6 +72747,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/tha_maero.webp",
         "webSha256": "2403dc22a1ea6764d9350811f8dc646466f2ab79de5c852e746b68cd2e0dbb22",
@@ -72753,6 +72777,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/tha_dolor.webp",
         "webSha256": "5da2f9e64d7fac479e0ffae8e7138b40767a69270246795384e635594a5b2096",
@@ -72775,6 +72807,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/solace.webp",
         "webSha256": "dda6b45477360b009432d988a3da79460103ecd7a61ee0230ffffbb8b35e8fd0",
@@ -72797,6 +72837,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/shelter.webp",
         "webSha256": "940f3f9b4f20b92d112e01775492290bf8885a11550df67aea241ac170e73df0",
@@ -72819,6 +72867,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/retribution.webp",
         "webSha256": "da12f75c83a427801528d78c04cabf42f6b83a1f9223e0ac1cbe27135b7704bd",
@@ -72841,6 +72897,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/c5_poporing.webp",
         "webSha256": "1bfda2ace8c5c5a4dd7be0a3ebfecfccc82a6c4c16d4fca42806d2010a5ba28c",
@@ -72863,6 +72927,14 @@
       "translationStatus": "verified-zh-hant",
       "assetStatus": "missing",
       "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "derived-series-name",
+          "sourcePath": "commit 0892fda3b (base monster name; C1-C5 prefix, G_ = base)",
+          "verifiedAt": "2026-12-18"
+        }
+      ],
       "thumbnail": {
         "webPath": "/ro/client/monsters/observation.webp",
         "webSha256": "d67fac9c959e49d22aa835fafddab564e2446c9544da61d2b378f6bfee4f33bc",

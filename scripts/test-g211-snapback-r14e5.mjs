@@ -83,7 +83,7 @@ for (const pushed of [false, true]) test(`r14e5: service entry validates the rec
   }});
   assert.equal(await session.enter('MERCHANT', 7, async () => {films++; return 'ended';}, {controllerHint: controller}), true);
   assert.equal(session.state, 'READY'); assert.equal(films, 0);
-  assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
+  assert.deepEqual(calls.map(c => c[1]), pushed ? ['GET','POST'] : ['POST']); // 12/29: an ownership already pushed is not asked for
   assert.equal(calls.some(c => c[0] === SERVICE_READ), false);
 }));
 

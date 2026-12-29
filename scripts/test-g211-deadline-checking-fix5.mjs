@@ -67,23 +67,28 @@ const kafraSnapshot = { charId: 7, accountId: 8, revision: 51, consistent: true,
   service: { npc: '#G8L_HubStorage', map: 'g8l_hub', storageMenuIndex: 1 }, inventory: [], storage: [] };
 const enterRow = (status, extra = {}) => ({ commandId: enterId, charId: 7, action: 'service_enter', status, reasonCode: null,
   expectedRevision: 50, resultingRevision: null, confirmedAt: null, receipt: null, ...extra });
-function entryHarness({ agentMode = 'PERSISTENT_IDLE' } = {}) {
+// server: the ownership row as the server has it when it is ahead of the push (every mode change there also advances the revision).
+function entryHarness({ agentMode = 'PERSISTENT_IDLE', server = { agentMode, revision: 50 } } = {}) {
   const { t, bus } = fakeBus();
   globalThis.StateDelta = { commands: bus };
-  const reads = [], states = [], storage = memory();
+  const reads = [], sent = [], states = [], storage = memory();
   const request = async (path, options) => {
     reads.push(`${options?.method ?? 'GET'} ${path}`);
     if (path === '/api/ro/agents/7/ownership')
-      return { ownership: { charId: 7, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 50, agentMode } };
+      return { ownership: { charId: 7, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, ...server } };
     if (path === '/api/automation') return { command: { commandId: stopId, charId: 7, action: 'stop_farm', status: 'QUEUED', reasonCode: null } };
-    if (path === '/api/ro/agents/7/ownership/commands' && options?.method === 'POST') return { command: enterRow('QUEUED') };
+    if (path === '/api/ro/agents/7/ownership/commands' && options?.method === 'POST') {
+      const body = JSON.parse(options.body); sent.push(body);
+      if (body.expectedRevision !== server.revision) throw Object.assign(new Error('stale_revision'), { status: 409, data: { error: 'stale_revision', admission: 'refused' } });
+      return { command: { ...enterRow('QUEUED'), commandId: body.commandId } };
+    }
     if (path === '/api/kafra') return kafraSnapshot;
     throw new Error(`unexpected read ${path}`);
   };
   const ids = agentMode === 'SERVICE_FAILED' ? [stopId, enterId] : [enterId];
   const session = new ServiceEntrySession({ request, storage, newId: () => ids.shift(), update: (state, detail) => states.push([state, detail]) });
-  bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 50, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true });
-  return { t, bus, session, reads, states, storage };
+  bus.observe(7, 'full', { map: 'g8l_hub', mode: agentMode, rev: 50, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true });
+  return { t, bus, session, reads, sent, ids, states, storage };
 }
 
 test('M1-1 服務入口：90 秒期限到沒有結果 → 顯示確認中（CHECKING），不判失敗、保留指令；之後推送 CONFIRMED 照常開服務', async () => {
@@ -103,7 +108,7 @@ test('M1-1 服務入口：90 秒期限到沒有結果 → 顯示確認中（CHEC
   h.bus.deliver({ command: enterRow('CONFIRMED', { resultingRevision: 51, receipt: hubReceipt, confirmedAt: 1 }) });
   assert.equal(await within(entering), true);
   assert.equal(h.session.state, 'READY');
-  assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands'], '新進場不讀服務快照');
+  assert.deepEqual(h.reads, ['POST /api/ro/agents/7/ownership/commands'], '新進場不讀服務快照');
 });
 
 test('M1-2 服務入口：期限後才被拒 → 顯示原因並釋放指令；期限後換頁（detach）→ 晚到的結果沒有副作用', async () => {
@@ -160,11 +165,45 @@ test('M1-3 服務入口（先解除 SERVICE_FAILED）：停止指令 12 秒期�
   assert.equal(h.session.state, 'CHECKING');
   assert.ok(!h.states.some(([state]) => state === 'ERROR'), '不判 SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
   h.bus.deliver({ command: { commandId: stopId, charId: 7, action: 'stop_farm', status: 'CONFIRMED', reasonCode: null, resultingRevision: 50 } });
+  h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 50 });
   await flush();
   assert.ok(h.reads.includes('POST /api/ro/agents/7/ownership/commands'), '停止完成後送進入指令');
   h.bus.observe(7, 'delta', { mode: 'SERVICE_INTERACTION', rev: 51 });
   h.bus.deliver({ command: enterRow('CONFIRMED', { resultingRevision: 51, receipt: hubReceipt, confirmedAt: 1 }) });
   assert.equal(await within(entering), true);
+});
+
+test('M1-3b 服務入口：推送還是待機、伺服器已是服務失敗（版本多一）→ 伺服器拒收、寫出原因、不留指令也不卡住；推送到了再按就照常解除並進場', async () => {
+  const h = entryHarness({ server: { agentMode: 'SERVICE_FAILED', revision: 51 } });
+  h.ids.splice(0, 1, '953e4567-e89b-42d3-a456-426614174000', stopId, enterId);
+  assert.equal(await within(h.session.enter('KAFRA', 7, async () => 'ended')), false);
+  assert.deepEqual(h.states.at(-1), ['ERROR', 'stale_revision']);
+  assert.deepEqual(h.reads, ['POST /api/ro/agents/7/ownership/commands', 'GET /api/ro/agents/7/ownership'], '只送一次、只問一次，沒有扣款或別的指令');
+  assert.equal(h.sent[0].expectedRevision, 50);
+  assert.equal(h.storage.getItem('service-entry-pending-7'), null, '拒收的指令不留著');
+  assert.equal(h.t.timers.size, 0, '不再等'); assert.equal(h.session.busy, false, '可以再按');
+  h.bus.observe(7, 'delta', { mode: 'SERVICE_FAILED', rev: 51 });
+  const again = h.session.enter('KAFRA', 7, async () => 'ended');
+  await flush();
+  h.bus.deliver({ command: { commandId: stopId, charId: 7, action: 'stop_farm', status: 'CONFIRMED', reasonCode: null, resultingRevision: 51 } });
+  h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 51 });
+  await flush();
+  h.bus.observe(7, 'delta', { mode: 'SERVICE_INTERACTION', rev: 52 });
+  h.bus.deliver({ command: enterRow('CONFIRMED', { expectedRevision: 51, resultingRevision: 52, receipt: { ...hubReceipt, resultingRevision: 52 }, confirmedAt: 1 }) });
+  assert.equal(await within(again), true);
+  assert.equal(h.sent.at(-1).expectedRevision, 51);
+});
+
+test('M1-3c 服務入口：現行 Native 服務失敗就回待機、版本多一 → 推送還沒到也只多問一次，換新指令照常進場，玩家看不到錯誤', async () => {
+  const h = entryHarness({ server: { agentMode: 'PERSISTENT_IDLE', revision: 51 } });
+  h.ids.splice(0, 1, stopId, enterId);
+  const entering = h.session.enter('KAFRA', 7, async () => 'ended');
+  await flush();
+  assert.deepEqual(h.sent.map(body => [body.commandId, body.expectedRevision]), [[stopId, 50], [enterId, 51]]);
+  h.bus.observe(7, 'delta', { mode: 'SERVICE_INTERACTION', rev: 52 });
+  h.bus.deliver({ command: enterRow('CONFIRMED', { expectedRevision: 51, resultingRevision: 52, receipt: { ...hubReceipt, resultingRevision: 52 }, confirmedAt: 1 }) });
+  assert.equal(await within(entering), true);
+  assert.ok(!h.states.some(([state]) => state === 'ERROR'));
 });
 
 test('M1-4 服務入口：沒有推送通道時沒有東西可等 → 照舊明確逾時（玩家手動核對）', async () => {

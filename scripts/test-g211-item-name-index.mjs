@@ -60,7 +60,6 @@ samples.push(
 test('indexed resolveItem returns exactly what the linear scan returned', async () => {
   const baseline = await load(baselineSource);
   const indexed = await load(newSource);
-  for (const loaded of [baseline, indexed]) loaded.resolver.registerItemManifest(['LegacyOnlyIcon']);
   assert.ok(catalogSize >= 5000, `catalog ${catalogSize}`);
   assert.ok(samples.length > 100, `samples ${samples.length}`);
   let resolved = 0;
@@ -116,7 +115,7 @@ test('setLoot never looks up the empty-list placeholder as an item name', () => 
     const context = vm.createContext({
       $: () => ({ set textContent(value) { texts.push(value); }, replaceChildren() {} }),
       document: { createElement: element },
-      localizedItemDisplayName: (item) => { lookups.push(item.name); return `L:${item.name}`; },
+      bindItemName: (node, item) => { lookups.push(item.name); node.textContent = `L:${item.name}`; },
     });
     vm.runInContext(`${source}; setLoot(${JSON.stringify(items)})`, context);
     return { lookups, texts };
@@ -127,7 +126,9 @@ test('setLoot never looks up the empty-list placeholder as an item name', () => 
   const full = run(body, [{ name: 'Red Herb', amount: 3 }]);
   assert.deepEqual(full.lookups, ['Red Herb']);
   // Mutant: the placeholder goes through the lookup again.
-  const mutant = run(body.replace('item === lootEmptyPlaceholder ? item.name : ', ''), []);
+  const guard = 'if (item === lootEmptyPlaceholder) name.textContent = item.name;\n        else ';
+  assert.ok(body.includes(guard), 'mutation anchor');
+  const mutant = run(body.replace(guard, ''), []);
   assert.deepEqual(mutant.lookups, ['尚未撿取物品']);
 });
 

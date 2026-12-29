@@ -13,7 +13,7 @@ const ROOT = '/ro/asset-versions.json';
 // 它的檔名都帶雜湊、伺服器回一年 immutable，瀏覽器自己的 HTTP 快取就夠。
 const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/|api\/(?:auction|gacha)\/assets\/)/;
 const PRIVATE = /^\/api\/(auction|gacha)\/assets\//;
-const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
+const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$|^\/ro\/client\/gfx-bake\/(?:index\.[0-9a-f]{12}|m\/[^/]+\.[0-9a-f]{8})\.json$/; // 光影清單也帶內容雜湊（gen-gfx-bake-index.mjs）：預載、舞台、背景執行緒同時要也只抓一次
 const RBL = '/ro/client/rbl/';
 const WITH_V = /^\?v=([0-9a-f]{12,16})$/; // 頁面自己帶內容版本的（光影圖、天空、傷害數字）：和版本表相同才由這裡給
 // 帶內容版本的程式與樣式（封版首頁的 ?v=）：只代抓，不另存。不接手的話 iPhone 每次開頁整批重抓（同上，204 個檔 1.29 MB）；代抓就會用它自己的 HTTP 快取（伺服器回一年 immutable）。
@@ -177,8 +177,35 @@ function cut(stream, from, to) {
   });
 }
 
+// 地圖包（一張圖中位 3.7 MB、最大 31 MB）只留最近去過的 12 張，久沒去的整張刪掉。順序是 PACKS 裡條目的先後，用到就移到最後。
+const PACK = /^\/ro\/client\/gfx-bake\/(?:m\/)?(?!index\.)([^./]+)\.(?:[^/]+\.[a-z0-9]+|webp|png)$/, PACKS = 'g8-map-packs-1', PACKS_MAX = 12;
+let packLast = null, packTurn = Promise.resolve();
+function usedPack(pathname) {
+  const map = PACK.exec(pathname)?.[1];
+  if (!map || map === packLast) return packTurn;
+  packLast = map;
+  packTurn = packTurn.then(async () => {
+    const order = await caches.open(PACKS), key = `/${map}`;
+    await order.delete(key); await order.put(key, new Response(''));
+    const old = (await order.keys()).slice(0, -PACKS_MAX);
+    if (!old.length) return;
+    const gone = new Set(old.map(request => new URL(request.url).pathname.slice(1))), cache = await caches.open(CACHE);
+    for (const request of await cache.keys()) if (gone.has(PACK.exec(new URL(request.url).pathname)?.[1])) await cache.delete(request);
+    for (const request of old) await order.delete(request);
+  }).catch(() => {});
+  return packTurn;
+}
+
+// Chrome 核對同一支影音前後段的來源：網路回應有網址、本機切的段（ranged）沒有，擱一陣子再播就對不上，整支中止（錯誤碼 2）。
+// 所以分段的回應一律由這裡自己組：狀態、標頭、邊下邊給都不變，只是不帶網址。本來就沒有網址的（本機切的、openLive）原樣交出。
+function own(response) {
+  if (!response.url || (response.status !== 200 && response.status !== 206)) return response;
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 async function answer(event, url) {
   const { request } = event, pathname = url.pathname;
+  event.waitUntil(usedPack(pathname));
   try {
     const hashed = HASHED.test(pathname);
     if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request); // 公開的清單不在版本表裡，不必先花一趟去查
@@ -224,7 +251,7 @@ async function sweep(before, after) {
   for (const request of await cache.keys()) {
     const pathname = new URL(request.url).pathname;
     if (HASHED.test(pathname)) {
-      const name = pathname.replace(/\.[0-9a-f]{16}(\.[a-z0-9.]+)$/, '$1');
+      const name = pathname.replace(/\.[0-9a-f]{16}(\.[a-z0-9.]+)$|\.[0-9a-f]{8,12}(\.json)$/, '$1$2');
       if (latest.has(name)) await cache.delete(latest.get(name));
       latest.set(name, request);
       continue;
@@ -254,5 +281,5 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin && CODE.test(url.pathname + url.search)) { event.respondWith(fetch(request)); return; }
   if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;
-  event.respondWith(answer(event, url));
+  event.respondWith(request.headers.has('range') ? answer(event, url).then(own) : answer(event, url));
 });

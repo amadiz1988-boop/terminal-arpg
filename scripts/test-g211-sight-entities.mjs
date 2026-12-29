@@ -206,6 +206,13 @@ for (const [event, read, expected] of stateCases) {
   });
 }
 
+test('force（天氣把人推開、沖倒、捲走）：收下就好，位置、血量、狀態都不動；不認得的才整批重抓現場', () => {
+  const store = populated(), before = { ...store.get(2) };
+  for (const [act, ms] of [['gust', 0], ['gust', 1500], ['carry', 2000]]) applySightEvent(store, { e: 'force', at: 1100, id: 2, act, fall: ms === 1500, ms, x: 9, y: 9, ev: 'w1-0' });
+  assert.deepEqual({ ...store.get(2) }, before); assert.equal(store.diagnostics.lastReason ?? null, null);
+  applySightEvent(store, { e: 'forceX', at: 1100, id: 2 }); assert.equal(store.diagnostics.lastReason, 'unknown_event');
+});
+
 test('base clears actors, corpses, units, recovery and pending cues; end clears scene', () => {
   const timeline = createTimeline();
   timeline.ingest(base());

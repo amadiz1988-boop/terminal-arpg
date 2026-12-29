@@ -26,6 +26,11 @@ export function hubReturnMessage(code) {
 }
 export const atHub = c => c?.liveStatus?.fresh === true && c.liveStatus.map === HUB_MAP;
 const atHubIdle = c => atHub(c) && c.agentMode === 'PERSISTENT_IDLE';
+// The pushed live state already names another map: no read is needed to know this is a trip. No push (page just opened, line down): false, ask the server.
+export const awayFromHub = (charId, results = commandResults()) => {
+  const live = results?.live?.(charId);
+  return Boolean(live?.map && live.map !== HUB_MAP);
+};
 export const HUB_RETURN_LABEL = '回世界樹';
 export const hubReturnPendingKey = charId => `world-tree-return-pending-${charId}`;
 // Allowlist (user decision): only a named Dashboard business refusal ends this request id, i.e. a 4xx
@@ -56,9 +61,9 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     } catch { return null; }
   }
   // One submission; the response or command push carries the arrival projection.
-  async function settle(charId, requestId, token, preservePendingTeleport, scope) {
+  async function settle(charId, requestId, token, preservePendingTeleport, scope, page) {
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
-    globalThis.roWorldTreeAhead?.(); // G8L-211 R7: the World Tree's NPCs load while the trip runs (app.js)
+    globalThis.roWorldTreeAhead?.(page); // G8L-211 R7: the World Tree's NPCs load while the trip runs (app.js)
     let result;
     try {
       result = await postServiceCommand(request, '/api/world-map-teleport', {method:'POST',
@@ -111,7 +116,8 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     if (arrived(joined.command, joined.live)) return 'ARRIVED';
     return 'SUPERSEDED';
   }
-  async function run(charId, {preservePendingTeleport = false} = {}) {
+  // page: its files (a promise): a service page opens on arrival and covers the World Tree, so nothing waits for its 3D scene (it loads on behind; closed before that, the eye shows its own loading screen).
+  async function run(charId, {preservePendingTeleport = false, page = false} = {}) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
     // Claimed before the first await: no other World Tree entry can start in between.
     const token = lock.claim('hub-return');
@@ -131,7 +137,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       let intent = pending(charId);
       if (!intent) {
         // Already on the World Tree: no command, no overlay.
-        const controller = await request(`/api/ro/agents/${charId}/controller`);
+        const controller = page && awayFromHub(charId, results ?? commandResults()) ? null : await request(`/api/ro/agents/${charId}/controller`);
         if (!scope.current()) return {status:'CANCELLED'};
         if (atHub(controller)) { notify(HUB_RETURN_MESSAGES.ALREADY_ON_HUB); return {status:'ALREADY_ON_HUB'}; }
         if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
@@ -142,8 +148,8 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       }
       // The teleport animation locks every World Tree entry until the outcome is known (G8L-197 6b).
       show();
-      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope);
-      if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.(); // G8L-211 R7: the overlay stays while its NPCs are decoded (app.js)
+      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope, page);
+      if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.(); // G8L-211 R7: the overlay stays while its NPCs are decoded (app.js)
       if (!scope.current()) return {status:'CANCELLED'};
       storage.removeItem(hubReturnPendingKey(charId));
       notify(HUB_RETURN_MESSAGES[status]);
@@ -177,12 +183,7 @@ function domOverlay() {
     hide() { if (node) node.hidden = true; document.body.classList.remove('world-tree-travel-active'); },
   };
 }
-function toast(text) {
-  const node = document.querySelector('#worldMapArrivalToast');
-  if (!node) return;
-  node.textContent = text; node.classList.remove('hidden');
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.add('hidden'), 3000);
-}
+const toast = text => globalThis.StateDelta?.toast?.(text);
 export const worldTreeReturn = typeof document === 'undefined' ? null
   : createHubReturn({overlay:domOverlay(), notify:toast, lock:teleportLock});
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());
