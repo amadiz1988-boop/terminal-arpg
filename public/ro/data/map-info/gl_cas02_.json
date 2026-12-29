@@ -45,14 +45,14 @@
     },
     {
       "id": 2485,
-      "name": "怪物 #2485",
+      "name": "凱美拉-夢魘",
       "level": 140,
       "count": 1,
       "isMvp": false
     },
     {
       "id": 2483,
-      "name": "怪物 #2483",
+      "name": "巴風特-夢魘",
       "level": 154,
       "count": 1,
       "isMvp": true
@@ -427,7 +427,7 @@
     {
       "id": 2485,
       "aegisName": "NG_CHIMERA",
-      "name": "怪物 #2485",
+      "name": "凱美拉-夢魘",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -962,7 +962,7 @@
     {
       "id": 2483,
       "aegisName": "NG_BAPHOMET",
-      "name": "怪物 #2483",
+      "name": "巴風特-夢魘",
       "count": 1,
       "respawnMinMs": 0,
       "respawnMaxMs": 7200000,
