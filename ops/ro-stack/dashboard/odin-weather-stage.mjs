@@ -1,4 +1,4 @@
-// G8L-211 全服氣象事件的畫面：把排程（odin-weather-events.mjs）接到舞台上。?weatherart=1 而且伺服器開著，app.js 才會載這一支；沒載＝舞台一個字都沒變。
+// G8L-211 全服氣象事件的畫面：把排程（odin-weather-events.mjs）接到舞台上。伺服器開著，app.js 才會載這一支；沒載＝舞台一個字都沒變。
 // 三件事：當地的天氣與光照換成事件的樣子（tuneEnvironment，一秒一次）、天空奇觀（天空畫完之後）、漏斗與沙塵牆（角色畫完之後）。
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';

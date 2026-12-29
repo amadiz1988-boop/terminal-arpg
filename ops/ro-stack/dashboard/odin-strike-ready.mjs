@@ -124,7 +124,7 @@ export function createHeart({ beat = () => {}, hint = () => {}, aside = () => fa
     fill(full) { shown = { r: full, k: 1 }; }, // 現在整個畫面是負片（伺服器拒絕、斬擊收回時接著收）
     drop(t) { if (mode === 'off' || mode === 'drop') { if (!shown) return; } enter('drop', t); },
     reset() { mode = 'off'; shown = null; queued = null; said.clear(); asleep = false; },
-    at(t, size) { this.tick(t); const c = look(t, size); shown = c && c.k > 0 && c.r > 0.5 ? c : null; seen = c?.ring ?? null; if (c) c.seed = last; return c; }, // seed：每次跳動邊緣長得不一樣
+    at(t, size) { this.tick(t); const c = look(t, size); shown = c && c.k > 0 && c.r > 0.5 ? c : null; seen = c?.ring ?? null; if (c) c.seed = Math.max(0, last); return c; }, // seed：每次跳動邊緣長得不一樣。收圈以外的玩法從沒跳過，last 還是 −∞：送進著色器變 NaN，整個畫面白掉（出招被伺服器拒絕時，12/30）
     busy: () => mode !== 'off' || queued !== null, shown: () => shown,
   };
 }

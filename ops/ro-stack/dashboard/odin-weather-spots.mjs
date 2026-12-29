@@ -42,34 +42,34 @@ export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）
 export const shownText = text => text.replaceAll('姜餅城', '薑餅城');
 
-// unseen：還沒有畫面、說明原因；有這一欄的不排、不播，免得播了沒東西看。畫面做好就拿掉。
+// 每種天氣自己的開關：有 unseen（寫原因）＝關，不排、不播、不下載它的素材；拿掉那一欄＝開。要單獨關一種就加這一欄（網頁伺服器和頁面讀同一份，一起換）。
 // 現象。size：big 大型災害、small 小型現象；grade：blue 提醒、yellow 注意、orange 警戒、red 警告、wonder 奇觀；radius 幾格；
 // hours：[從, 到] 遊戲時刻，高峰前 10 分鐘到高峰結束都要在裡面（超過 24＝隔天凌晨；深夜 19:20～04:40，odin-gfx-sky.mjs SUN_CLOCK）；
 // after 'rain'：那張圖的雨剛停才排；likes：優先挑這種天氣的時刻，挑不到就不管
 const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
-  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
-  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY },
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY },
-  sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
+  typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '海面還在改，做好再排' },
+  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY, unseen: '新外觀在 #1227，合了再排' },
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, unseen: '新外觀在 #1227，合了再排' },
+  sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY, unseen: '擱置：沙牆畫面還沒做完' },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
-  thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },
-  blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60 },
-  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry },
+  thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet, unseen: '擱置：#1175 還沒做完' },
+  blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60, unseen: '擱置：雪地畫面還沒做完' },
+  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '海面還在改，做好再排' },
   fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5 },
-  dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry },
+  dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry, unseen: '新外觀在 #1227，合了再排' },
   hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry },
-  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
+  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry, unseen: '照片裡原本有月亮，會有兩顆；修法在 #1178，合了再排' },
   rainbow: { name: '彩虹', size: 'small', grade: 'wonder', radius: 50, hours: DAY, after: 'rain' },
   fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry, unseen: '沒有螢火蟲的畫面' },
   mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
   heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
-  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
-  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0) },
+  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w), unseen: '真實花葉在 #1178，合了再排' },
+  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0), unseen: '真實花葉在 #1178，合了再排' },
 });
 
 // 48 句錄好的台詞，順序照 docs/WEATHER_BROADCAST_SCRIPTS.md（測試逐字比對）。語音照「文字完全相同」對索引，不靠編號，索引重編也不會播錯句。

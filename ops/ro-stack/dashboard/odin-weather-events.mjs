@@ -20,6 +20,7 @@ function shuffled(kinds, bag) {
   return out;
 }
 function dealt(kinds, each, cycle) {
+  if (!kinds.length) return []; // 這一類全關著＝這個位子空著
   const rounds = Math.ceil(kinds.length / each), bag = Math.floor(cycle / rounds), at = i => list.slice(i * each, (i + 1) * each), list = shuffled(kinds, bag), last = shuffled(kinds, bag - 1).slice(-each);
   let first = 0; while (first < rounds - 1 && at(first).some(k => last.includes(k))) first++;
   const i = mod(cycle, rounds); return at(i === 0 ? first : i === first ? 0 : i);
