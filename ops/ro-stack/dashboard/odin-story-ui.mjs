@@ -38,7 +38,7 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
   function clear() { drop(); book?.close(); news.clear(); fresh = false; door(); }
   win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
   return {
-    on: story.on, find: story.find, opener: story.opener, allow(cap) { story.allow(cap); door(); },
+    on: story.on, has: story.has, find: story.find, opener: story.opener, allow(cap) { story.allow(cap); door(); },
     stage(stage) { if (!paint && stage?.story) { paint = stage.story(deps => createStoryMarks({ ...deps, picture: () => markPicture({ sprites: loadSprites }) })); paint.set(latest); } },
     async open({ key, id, sheet, card, stay, done }) { // 點了有劇情的人（odin-greet-bar.mjs）：問到第一句才開小窗；說不成就一行字
       const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
