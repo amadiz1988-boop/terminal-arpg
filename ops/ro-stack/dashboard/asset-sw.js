@@ -196,6 +196,13 @@ function usedPack(pathname) {
   return packTurn;
 }
 
+// Chrome 核對同一支影音前後段的來源：網路回應有網址、本機切的段（ranged）沒有，擱一陣子再播就對不上，整支中止（錯誤碼 2）。
+// 所以分段的回應一律由這裡自己組：狀態、標頭、邊下邊給都不變，只是不帶網址。本來就沒有網址的（本機切的、openLive）原樣交出。
+function own(response) {
+  if (!response.url || (response.status !== 200 && response.status !== 206)) return response;
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 async function answer(event, url) {
   const { request } = event, pathname = url.pathname;
   event.waitUntil(usedPack(pathname));
@@ -274,5 +281,5 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin && CODE.test(url.pathname + url.search)) { event.respondWith(fetch(request)); return; }
   if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;
-  event.respondWith(answer(event, url));
+  event.respondWith(request.headers.has('range') ? answer(event, url).then(own) : answer(event, url));
 });
