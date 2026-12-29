@@ -90,7 +90,7 @@ const [crowns, groves, bushes] = model ? [plants.crowns, plants.groves, plants.b
 /** 枝幹照樹腳分區，看不到、照不到的區不送 */
 const Ix = W.P.length / 3 > 65535 ? Uint32Array : Uint16Array, logs = model ? [] : (() => { const by = new Map(), ix = W.I, made = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 4, k = floor(W.F[v] / 18) + ',' + floor(W.F[v + 2] / 18); by.has(k) ? by.get(k).push(i) : by.set(k, [i]); } for (const list of by.values()) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], out = new Ix(list.length * 3); let at = 0; for (const i of list) for (let c = 0; c < 3; c++) { const v = ix[i + c]; out[at++] = v; for (let a = 0; a < 3; a++) { const p = W.P[v * 3 + a] + W.F[v * 4 + a]; lo[a] = min(lo[a], p); hi[a] = max(hi[a], p); } } made.push({ id: made.length, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + .6, ix: out }); } return made; })();
 /** 要畫的幾區把索引接成一份，一次畫完；區沒換就不重送 */
-const pile = () => { const live = new Ix(W.I.length), m = L.mesh(wood.parts, live, gl.DYNAMIC_DRAW); let was = '', n = 0; return (P, on) => { if (model) return L.draw(P, wood); const gs = logs.filter(on), key = gs.map(g => g.id).join(); if (key !== was) { was = key; n = 0; for (const g of gs) { live.set(g.ix, n); n += g.ix.length; } gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, live, 0, n); } if (n) L.draw(P, m, 1, 0, n); }; }, timber = pile(), timberDark = pile();
+const pile = () => { let live = new Ix(6), was = '', n = 0; const m = L.mesh(wood.parts, live, gl.DYNAMIC_DRAW); return (P, gs) => { if (model) return L.draw(P, wood); const key = gs.map(g => g.id).join(); if (key !== was) { was = key; n = gs.reduce((a, g) => a + g.ix.length, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); if (n > live.length) { live = new Ix(Math.ceil(n * 1.25)); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, live, gl.DYNAMIC_DRAW); } let at = 0; for (const g of gs) { live.set(g.ix, at); at += g.ix.length; } gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, live, 0, n); } if (n) L.draw(P, m, 1, 0, n); }; }, timber = pile();
 const d0 = disc(), land = L.mesh([inter(d0.v, 3, [['position', 3, 0]])], d0.i), TUFT = [['position', 3, 0], ['aBlade', 4, 3]];
 const { kinds, nooks } = layRocks(shapes, edges), mead = meadow(edges, nooks), T4 = [['aTuft', 4, 0]];
 const nearAt = patch(11000, 34, rnd), farAt = patch(9000, 96, rnd);
@@ -104,7 +104,7 @@ const rocks = [...kinds].map(([name, k]) => ({ name, pebble: name.startsWith('Pe
 const heap = stones => { const all = rocks.map(r => stones[r.name]), nv = all.reduce((a, q) => a + q.v.length / 16, 0), ni = all.reduce((a, q) => a + q.i.length, 0), v = new Uint8Array(nv * 16), ix = new (nv > 65535 ? Uint32Array : Uint16Array)(ni), froms = new Int32Array(NR), ns = new Int32Array(NR); let a = 0, b = 0; all.forEach((q, i) => { v.set(q.v, a * 16); froms[i] = b * ix.BYTES_PER_ELEMENT; ns[i] = q.i.length; for (let k = 0; k < q.i.length; k++) ix[b + k] = q.i[k] + a; a += q.v.length / 16; b += q.i.length; }); const most = rocks.reduce((a, r) => a + r.n, 0);
   return { m: L.mesh([{ buf: L.buffer(v), stride: 16, at: { aSeat: [4, 0, gl.UNSIGNED_SHORT, true], normal: [4, 8, B8, true], aLook: [4, 12, UB, true] } }], ix), froms, ns, seat: new Float32Array(all.flatMap(q => q.lo)), span: new Float32Array(all.flatMap(q => q.span)), live: new Float32Array(most * 12), puts: L.table(3, most, L.F32), start: new Float32Array(NR * 4), n: new Int32Array(NR), dark: new Int32Array(NR), big: 0 }; };
 const heaps = model ? [] : [stonesFull && heap(stonesFull), heap(stonesLite)], lie = h => { U.uSeat = h.seat; U.uSpan = h.span; U.uPile = h.start; U.uPuts = h.puts.tex; };
-function putRocks(P, dark) { for (const h of heaps) if (h) { lie(h); L.use(P); L.drawAll(P, h.m, h.ns, h.froms, dark ? h.dark : h.n); } }
+function putRocks(P, pick) { for (const h of heaps) if (h) { lie(h); L.use(P); L.drawAll(P, h.m, h.ns, h.froms, pick ? pick(h) : h.n); } }
 /** 石腳陰影：每種石頭的輪廓放進一張小表，同一圈三角形畫全部 */
 const hoop = collar(), rims = L.table(32, NR, L.ONE, new Float32Array(rocks.flatMap(r => r.outline))), skirt = L.mesh([inter(hoop.v, 6, [['aWay', 2, 0], ['aRing', 4, 2]])], hoop.i); U.uRims = rims.tex; U.uWhich = [0, 0, 0, 0];
 function putCollars() { for (const h of heaps) if (h) { lie(h); L.use(P.collar); L.draw(P.collar, skirt, h.big); } }
@@ -126,7 +126,7 @@ const i16 = v => Math.round(clamp(v, -1, 1) * 32767), slim = (d, order) => { con
 /** 一份會換的編號清單；set 收幾段編號，內容沒變就不重送 */
 const roll = (most, part) => { const live = new Uint16Array(most), buf = L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); let was = ''; return { n: 0, m: L.mesh([part, { buf, stride: 2, div: 1, at: { aLeaf: [1, 0, gl.UNSIGNED_SHORT] } }], part === squarePart ? six : leafIx), set(key, runs) { if (key === was) return; was = key; let n = 0; for (const r of runs) { live.set(r, n); n += r.length; } this.n = n; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, n); } } }; };
 /** 樹冠：每組照八個水平方向各排一份順序（一份只有 38 KB 的編號），畫的時候挑最接近鏡頭的那份，外面的葉片先畫，裡面的就被擋掉不用算 */
-const WAYS = 8, trees = [], leafs = model ? null : (() => {
+const PARTS = 3, WAYS = 8, trees = [], leafs = model ? null : (() => {
   const parts = []; let base = 0; [plants.bushes, plants.crowns, plants.groves].forEach((p, k) => {
     const d = p.data.subarray(0, leafy(p.count) * 20), cell = [9, 1, 18][k], by = new Map(), all = []; for (let i = 0; i < d.length; i += 20) { all.push(i); const q = floor(d[i] / cell) + ',' + floor(d[i + 2] / cell); by.has(q) ? by.get(q).push(i) : by.set(q, [i]); }
     const ids = list => Uint16Array.from(list, i => base + i / 20);
@@ -137,7 +137,7 @@ const WAYS = 8, trees = [], leafs = model ? null : (() => {
     }
     parts.push(slim(d, all)); base += all.length;
   });
-  const data = new Uint8Array(512 * SLIM * Math.ceil(base / 512)); let at = 0; for (const p of parts) { data.set(p, at); at += p.length; } U.uLeafs = L.table(1536, data.length / 512 / SLIM, L.U32, new Uint32Array(data.buffer)).tex; return { lit: roll(base, cardPart), dark: roll(base, squarePart) };
+  const data = new Uint8Array(512 * SLIM * Math.ceil(base / 512)); let at = 0; for (const p of parts) { data.set(p, at); at += p.length; } U.uLeafs = L.table(1536, data.length / 512 / SLIM, L.U32, new Uint32Array(data.buffer)).tex; return { lit: roll(base, cardPart), dark: Array.from({ length: PARTS }, () => roll(base, squarePart)) };
 })();
 /** 看得到的樹由近到遠，一次畫完 */
 function canopy(cam) { const on = []; for (const t of trees) if (seen(cam, t.x, t.y, t.z, t.r)) { const dx = cam.eye[0] - t.x, dz = cam.eye[2] - t.z; t.far = hypot(dx, cam.eye[1] - t.y, dz) - t.r * .5; t.way = Math.round((atan2(dz, dx) / TAU + 1) * WAYS) % WAYS; on.push(t); } on.sort((a, b) => a.far - b.far); leafs.lit.set(on.map(t => t.id * WAYS + t.way).join(), on.map(t => t.ways[t.way])); L.draw(P.leaf, leafs.lit.m, leafs.lit.n); }
@@ -152,40 +152,67 @@ const herd = (P, once, blade, rise, wide, data, size, fields, count, o) => { con
 const herds = { near: herd(P.near, P.nearOnce, 7, 3, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true, split: [0, 10] }), near2: herd(P.near, P.nearOnce, 7, 2, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true, split: [10, 1e9] }), far: herd(P.far, P.farOnce, 6, 1, .42, farAt, 4, T4, K.far, { span: 96, from: 6, to: 54, tall: .8, soil: true }), hills: herd(P.hills, P.hillsOnce, 6, 1, .85, mead.hills, 4, T4, floor(6500 * K.hills), { span: 0, from: 35, to: 175, tall: 1, soil: true }), sprig: herd(P.sprig, P.sprigOnce, 7, 2, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false, each: 1, split: [0, 10] }), sprig2: herd(P.sprig, P.sprigOnce, 7, 1, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false, each: 1, split: [10, 1e9] }) };
 const onceMap = L.target(G.ONCE_WIDE, rows); U.uRows = rows; U.uSlot = [0, 1]; U.uOnce = onceMap.tex;
 function onceOver() { gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(onceMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); for (const h of Object.values(herds)) if (h.n) { U.uSlot = h.slot; L.use(h.once); L.draw(h.once, h.cells, h.n); } gl.enable(gl.DEPTH_TEST); }
-let grassAt = [1e9, 0, 0, 0, 0]; const STEP = 1;
-function pickGrass(cam) {
-  const e = cam.eye, a = cam.ahead; if (hypot(e[0] - grassAt[0], e[2] - grassAt[1]) < STEP && a[0] * grassAt[2] + a[1] * grassAt[3] + a[2] * grassAt[4] > .9986) return; grassAt = [e[0], e[2], ...a];
-  const mx = U.uMid[0], mz = U.uMid[2];
-  for (const h of Object.values(herds)) {
-    const { data: d, size, span, live } = h, slack = STEP + h.wide + .6; let n = 0;
-    const on = (x, z, y, to) => { const g = hypot(x - e[0], z - e[2]); return g < to + slack && g > h.from - slack && (!h.soil || h.soil(x, z)) && seen(cam, x, (y ?? landHeight(x, z)) + h.tall / 2, z, slack + h.tall / 2, .1); };
+/** 挑草：走超過半米或轉超過 2 度就重挑。一趟約兩萬叢拆成四格做，全部挑完才一起換上；轉得快的時候照轉速先看「換上來之後」的方向。
+ *  轉太急、跳太遠，手上那份蓋不住了，就當格挑完 */
+const STEP = 1, SPLIT = 4, flocks = [[herds.near, herds.near2], [herds.far], [herds.hills], [herds.sprig, herds.sprig2]], flock = flocks.reduce((a, [h]) => a + h.count, 0); let grass = null, reap = null, lastCam = null, looked = 0;
+const swing = (cam, d, n) => { const a = d * n, c = cos(a), s = sin(a), spin = v => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]; return { ...cam, ahead: spin(cam.ahead), right: spin(cam.right), up: spin(cam.up) }; };
+function* reaping(cam, r) {
+  const e = cam.eye, mx = U.uMid[0], mz = U.uMid[2]; let left = r.pace;
+  for (const pair of flocks) {
+    const [h] = pair, { data: d, size, span } = h, slack = STEP + h.wide + .6, ns = pair.map(() => 0); let x, z;
+    const on = (x, z, y, to) => { const g = hypot(x - e[0], z - e[2]); if (g >= to + slack || g <= h.from - slack || (h.soil && !h.soil(x, z))) return false; const at = (y ?? landHeight(x, z)) + h.tall / 2; return r.eyes.some(c => seen(c, x, at, z, slack + h.tall / 2, .1)); };
     for (let i = 0; i < h.count; i++) {
-      const o = i * size; let ok = true; if (h.split) { const x = size === 7 ? d[o] : d[o] + floor((mx - d[o]) / span + .5) * span, z = size === 7 ? d[o + 2] : d[o + 1] + floor((mz - d[o + 1]) / span + .5) * span, g = hypot(x - e[0], z - e[2]); ok = g >= h.split[0] && g < h.split[1]; } if (!ok) continue; if (size === 7) ok = on(d[o], d[o + 2], d[o + 1], 58 * max(1, abs(d[o + 4]) * 4.5)); else if (!span) ok = on(d[o], d[o + 1], undefined, h.to);
-      else { const x = d[o] + floor((mx - d[o]) / span + .5) * span, z = d[o + 1] + floor((mz - d[o + 1]) / span + .5) * span, ex = abs(x - mx) > span / 2 - STEP ? x - Math.sign(x - mx) * span : x, ez = abs(z - mz) > span / 2 - STEP ? z - Math.sign(z - mz) * span : z; ok = on(x, z, undefined, h.to) || (ex !== x && on(ex, z, undefined, h.to)) || (ez !== z && (on(x, ez, undefined, h.to) || (ex !== x && on(ex, ez, undefined, h.to)))); } // 快要繞到對面的，兩頭都看
-      if (ok) { for (let k = 0; k < size; k++) live[n * size + k] = d[o + k]; n++; }
+      if (!left--) { yield; left = r.pace - 1; } looked++; const o = i * size; let ok;
+      if (size === 7) ok = on(x = d[o], z = d[o + 2], d[o + 1], 58 * max(1, abs(d[o + 4]) * 4.5)); else if (!span) ok = on(x = d[o], z = d[o + 1], undefined, h.to);
+      else { x = d[o] + floor((mx - d[o]) / span + .5) * span; z = d[o + 1] + floor((mz - d[o + 1]) / span + .5) * span; const ex = abs(x - mx) > span / 2 - STEP ? x - Math.sign(x - mx) * span : x, ez = abs(z - mz) > span / 2 - STEP ? z - Math.sign(z - mz) * span : z; ok = on(x, z, undefined, h.to) || (ex !== x && on(ex, z, undefined, h.to)) || (ez !== z && (on(x, ez, undefined, h.to) || (ex !== x && on(ex, ez, undefined, h.to)))); } // 快要繞到對面的，兩頭都看
+      if (!ok) continue; const w = pair.length > 1 && hypot(x - e[0], z - e[2]) >= pair[1].split[0] ? 1 : 0, live = pair[w].live; let n = ns[w]++ * size; for (let k = 0; k < size; k++) live[n + k] = d[o + k];
     }
-    h.n = n; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, h.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, n * size); }
+    r.ns.push([pair, ns]);
   }
+}
+const angle = (a, b) => Math.acos(clamp(a.ahead[0] * b.ahead[0] + a.ahead[1] * b.ahead[1] + a.ahead[2] * b.ahead[2], -1, 1));
+function pickGrass(cam) {
+  const e = cam.eye, yaw = v => atan2(v[0], v[2]), turn = lastCam ? Math.asin(clamp(sin(yaw(cam.ahead) - yaw(lastCam.ahead)), -1, 1)) : 0, quick = abs(turn) > .004, far = g => hypot(e[0] - g.eye[0], e[2] - g.eye[2]); lastCam = cam;
+  const apart = ({ eyes: [a, b = a] }) => (angle(a, cam) + angle(b, cam) - angle(a, b)) / 2; // 兩個方向之間都算蓋得住，只算超出去的角度
+  const lost = !grass || far(grass) > STEP || apart(grass) > .09; if (lost) reap = null; if (!reap && !lost && grass.eyes.length === 1 && !quick && far(grass) < STEP / 2 && apart(grass) < .035) return;
+  if (!reap) { reap = { eye: e.slice(), eyes: quick ? [lost ? cam : swing(cam, turn, SPLIT), swing(cam, turn, SPLIT * 2)] : [cam], pace: lost ? 1e9 : Math.ceil(flock / SPLIT), ns: [] }; reap.go = reaping(cam, reap); }
+  if (!reap.done && !(reap.done = reap.go.next().done)) return; if (job && !lost && !quick) return; // 影子正在分格重畫就等它畫完，不擠在同一格上傳
+  for (const [pair, ns] of reap.ns) pair.forEach((h, i) => { h.n = ns[i]; if (h.n) { gl.bindBuffer(gl.ARRAY_BUFFER, h.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, h.live, 0, h.n * h.size); } }); grass = reap; reap = null;
 }
 const mow = h => { if (h.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, h.m, h.n); } };
 
 /* ---------- 影子 ---------- */
-const suns = Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)), SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); if (K.cascades === 1) U.uShade0 = suns[0].tex; else U.uShade0 = suns[0].tex; U.uShade1 = suns.at(-1).tex; U.uDeep0 = U.uShade0; U.uDeep1 = U.uShade1; U.uSun0 = U.uSun1 = U.uSunMan = new Float32Array(16); const manSun = L.shadowMap(MAN); U.uShadeMan = U.uDeepMan = manSun.tex;
+const pair = () => Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)); let suns = pair(), back = pair(); const SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); const hang = () => { U.uDeep0 = U.uShade0 = suns[0].tex; U.uDeep1 = U.uShade1 = suns.at(-1).tex; }; hang(); U.uSun0 = U.uSun1 = U.uSunMan = new Float32Array(16); const manSun = L.shadowMap(MAN); U.uShadeMan = U.uDeepMan = manSun.tex;
 const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
 /** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
-function sunFor(cam, a, b, map, loose = 0) {
-  const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8 + loose, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w, x, y, size: s };
+function sunFor(cam, a, b, map, loose = 0, push = [0, 0, 0]) {
+  const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8 + loose, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z + push[i]), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w, x, y, c, size: s };
 }
 const spans = () => K.cascades === 1 ? [[.1, K.reach]] : [[.1, 5.9], [5.9, K.reach]];
-/** 景物的影子：鏡頭看的中心跑掉 1 米，或過了 0.1 秒（樹葉在晃）才重畫；中間幾格沿用上一張。範圍多留 1 米 */
-const LOOSE = 1, SWAY = .1; let dusk = null, dusks = 0; const fresh = () => { dusk = null; };
-const begin = (map, s) => { L.into(map); gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; };
+/** 景物的影子：鏡頭看的中心跑掉半米，或過了 0.1 秒（樹葉在晃）就重畫一張。重畫分三格做，畫在背面那張，畫完才換上來；照鏡頭正在移動的速度，先對準「換上來之後那幾格」的中間。
+ *  範圍多留 1 米。突然跳開 3 米以上（瞬移、急轉）就不分格，當格畫完 */
+const LOOSE = 1, SWAY = .1, JUMP = 3; let dusk = null, dusks = 0, job = null, wasAt = null; const fresh = () => { dusk = job = null; };
+const begin = (map, s, clean = true) => { L.into(map); if (clean) gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; };
+/** 會投影的東西照頂點數分成三堆，差不多重 */
+function share(s) {
+  const heavy = []; for (const t of trees) if (s.has(t.x, t.y, t.z, t.r)) heavy.push({ t, w: t.dark.length * 4 }); for (const g of logs) if (s.has(g.x, g.y, g.z, g.r)) heavy.push({ g, w: g.ix.length * .35 }); heaps.forEach((h, k) => h && h.dark.forEach((n, q) => { if (n) heavy.push({ k, q, w: h.ns[q] * n * .18 }); }));
+  const all = heavy.reduce((a, o) => a + o.w, 0), out = Array.from({ length: PARTS }, () => ({ trees: [], logs: [], rocks: heaps.map(() => new Set()) })); let at = 0; for (const o of heavy) { const p = out[min(PARTS - 1, floor((at + o.w / 2) / all * PARTS))]; at += o.w; o.t ? p.trees.push(o.t) : o.g ? p.logs.push(o.g) : p.rocks[o.k].add(o.q); } return out;
+}
+const darkLogs = Array.from({ length: PARTS }, pile);
+function castPart(job, k) {
+  const time = U.uTime; U.uTime = job.time; job.made.forEach((s, i) => {
+    const p = (job.parts[i] ??= model ? null : share(s))?.[k]; if (model && k) return; begin(back[i], s, !k); gl.disable(gl.CULL_FACE);
+    if (model) { L.use(P.leafCast); for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); }
+    else if (p.trees.length) { const r = leafs.dark[k]; r.set(p.trees.map(t => t.id).join(), p.trees.map(t => t.dark)); L.use(P.leafCast); L.draw(P.leafCast, r.m, r.n); }
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); if (model || p.logs.length) { L.use(P.woodCast); darkLogs[k](P.woodCast, p?.logs); } if (p?.rocks.some(q => q.size)) putRocks(P.rockCast, h => h.dark.map((n, q) => p.rocks[heaps.indexOf(h)].has(q) ? n : 0));
+  }); U.uTime = time;
+}
 function shadows(cam, time) {
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  const now = spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE)), stale = !dusk || time - dusk.time >= SWAY || time < dusk.time || now.some((s, i) => max(abs(s.x - dusk.made[i].x), abs(s.y - dusk.made[i].y)) > LOOSE);
-  if (stale) {
-    dusk = { time, made: now }; dusks++; now.forEach((s, i) => { begin(suns[i], s); gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const p of [plants.crowns, plants.groves, plants.bushes]) L.draw(P.leafCast, p.cast ??= L.mesh([squarePart, { buf: L.buffer(p.data), stride: 80, div: 1, at: Object.fromEntries(LEAF.map(([f, c, q]) => [f, [c, q * 4]])) }], six), p.count); if (!model) { const on = trees.filter(t => s.has(t.x, t.y, t.z, t.r)); leafs.dark.set(on.map(t => t.id).join(), on.map(t => t.dark)); L.draw(P.leafCast, leafs.dark.m, leafs.dark.n); } gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); timberDark(P.woodCast, g => s.has(g.x, g.y, g.z, g.r)); putRocks(P.rockCast, true); });
-  }
+  const now = spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE)), off = made => max(...now.map((s, i) => max(abs(s.x - made[i].x), abs(s.y - made[i].y)))), move = now.map((s, i) => s.c.map((v, k) => wasAt ? v - wasAt[i][k] : 0)); wasAt = now.map(s => s.c);
+  const whole = !dusk || time < dusk.time || off(dusk.made) > JUMP; if (whole) job = null; // 沒有舊的可以頂，或差太遠：當格畫完
+  if (!job && (whole || time - dusk.time >= SWAY || off(dusk.made) > LOOSE / 2)) job = { time, k: 0, parts: [], made: whole ? now : spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE, move[i].map(v => v * PARTS * 1.5))) };
+  if (job) { do castPart(job, job.k++); while (whole && job.k < PARTS); if (job.k === PARTS) { [suns, back] = [back, suns]; hang(); dusk = job; job = null; dusks++; } }
   if (!still) { // 角色每格畫，一格的大小和景物那張一樣，邊緣才一樣柔
     const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);
     begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); U.uSunMan = mul4(BIAS, mul4(proj, view));
@@ -213,7 +240,7 @@ function frame(cam, time) {
   if (!model) { L.use(P.leaf); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); canopy(cam); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
   else { L.use(P.leaf); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); L.draw(P.leaf, bushes, bushes.count); U.uGhost = 1; gl.depthMask(false); put(P.leaf, crowns, crowns.count); gl.depthMask(true); U.uGhost = 0; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); put(P.ball, balls, balls.count); U.uGhost = 2; put(P.leaf, samples, 5); U.uGhost = 0; }
   mow(herds.near); mow(herds.near2); mow(herds.sprig); mow(herds.sprig2); put(P.petals, petals, nNear); put(P.dots, dots, floor(nFlower * K.flowers)); mow(herds.far); if (!model) { mow(herds.hills); put(P.heads, heads, floor(nHead * K.hills)); }
-  gl.enable(gl.CULL_FACE); L.use(P.wood); timber(P.wood, g => seen(cam, g.x, g.y, g.z, g.r)); if (!model) { putRocks(P.rock); } put(P.land, land, 1);
+  gl.enable(gl.CULL_FACE); L.use(P.wood); timber(P.wood, logs.filter(g => seen(cam, g.x, g.y, g.z, g.r))); if (!model) { putRocks(P.rock); } put(P.land, land, 1);
   if (!model) { put(P.country, country, 1); gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); put(P.cards, cards, floor(nCard * K.trees)); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(false); put(P.sky, L.tri, 1); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); put(P.mist, mist, 1); }
   gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); if (!model) { putCollars(); }
   gl.disable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (!model) put(P.drift, drifting, nAir); gl.disable(gl.BLEND); L.resolve(T); gl.disable(gl.DEPTH_TEST);
@@ -243,7 +270,7 @@ function walk(dt) {
 
 /* ---------- 主迴圈 ---------- */
 const nums = { dt: [], cpu: [], full: [] }, mean = a => a.reduce((s, v) => s + v, 0) / max(1, a.length), one = new Uint8Array(4), keep = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
-let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + onceMap.size + manSun.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
+let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + [...suns, ...back].reduce((s, m) => s + m.size, 0) + onceMap.size + manSun.size + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
 function tick(now, fixed) {
   const dt = fixed ?? min(.05, (now - last) / 1000 || .016); if (last && !fixed) keep(nums.dt, now - last, 60); last = now; clock += dt; const a = performance.now(); let cam; if (still && PLACES[still]) { const p = PLACES[still]; cam = lookFrom(p[0], landHeight(p[0], p[2]) + p[1], p[2], p[3], p[4], p[5]); U.uWalker = [p[0], model ? 9 : 0, p[2]]; } else cam = walk(dt);
   frame(cam, clock); const b = performance.now(); keep(nums.cpu, b - a, 60); if (++count % 20 === 0 || Q.has('bench')) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, UB, one); keep(nums.full, performance.now() - a, 20); }
@@ -252,4 +279,4 @@ function tick(now, fixed) {
 const link = document.getElementById('mode'); link.textContent = lite ? '手機版' : '完整版'; link.onclick = () => { Q.set('lite', lite ? '0' : '1'); location.search = Q; };
 if (still || Q.has('clean')) document.body.classList.add('clean');
 let run = !Q.has('hold'); (function loop(now) { if (run) tick(now); requestAnimationFrame(loop); })(performance.now());
-window.__meadow = { ready: true, fresh, dusks: () => dusks, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
+window.__meadow = { ready: true, looked: () => looked, fresh, dusks: () => dusks, scene: () => S.scene, names: new Map(Object.values(P).map(p => [p.p, p.name])), load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
