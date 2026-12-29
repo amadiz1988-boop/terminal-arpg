@@ -11,7 +11,7 @@ export function createStandTalk({ maps, ask, looks = async () => ({}), turns = (
     towns.set(map, t = { at: now(), people: null, failed: false }); const mine = t;
     mine.done = Promise.resolve().then(() => ask(map)).then(people => { mine.shift = new Set(Object.keys(people).filter(k => k.split(':').length > 3).map(k => k.slice(0, k.lastIndexOf(':')))); mine.people = people; }).catch(() => { mine.failed = true; }); return t;
   }
-  return { enter, ready: map => enter(map)?.done, // 那座城的名單到了
+  return { enter, has: map => maps().includes(map), ready: map => enter(map)?.done, // 那座城的名單到了
     around: (map, [x, y]) => [...new Set(Object.entries(towns.get(map)?.people ?? {}).filter(([, p]) => !p.quiet).map(([id]) => id.split(':').slice(0, 3).join(':')))].map(id => { const [X, Y] = id.split(':')[2].split(',').map(Number); return { id, d: Math.max(Math.abs(X - x) * 1.6, Math.abs(Y - y)) }; }), // 誰站在這附近：直拿手機，左右看得比前後少
     look: key => (faces && Object.hasOwn(faces, key) ? faces[key] : null), get: id => {
     const t = enter(String(id).split(':')[0]), P = t?.people; if (!P) return null; if (Object.hasOwn(P, id)) return P[id]; if (!t.shift.has(id)) return null;
