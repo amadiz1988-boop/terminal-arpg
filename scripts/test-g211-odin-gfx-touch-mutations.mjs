@@ -16,14 +16,14 @@ const MUTANTS = [
   ['會飛的也有腳印', TOUCH, 'if (shape.low > TOUCH.hover) return null; ', '', 'touch: 腳印的種類'],
   // 晴天的草地、泥土、石板什麼都沒有（使用者 12/25）
   ['沒列到的地也有反應', GROUND, '& 0xffffff) ?? 0;', '& 0xffffff) ?? 1;', '地面種類'],
-  ['草地、泥土、石板又有反應', TOUCH, 'return !k || wade(x, z) ? -1 : k; };', 'return wade(x, z) ? -1 : k || LOOK.sand; };', '晴天的草地'],
+  ['草地、泥土、石板又有反應', TOUCH, 'return !k || wade(x, z) ? -1 : k; }, look =', 'return wade(x, z) ? -1 : k || LOOK.sand; }, look =', '晴天的草地'],
   // 腳印
   ['草地、石板也蓋腳印', TOUCH, 'if (soft(cx, cz)) world.stamp(', 'world.stamp(', '腳印: 只在沙地'],
   ['瞬間移動也一路蓋過去', TOUCH, 'if (d > T.jump) {', 'if (false) {', '腳印: 只在沙地'],
   ['左右腳不輪流', TOUCH, 'p.foot = -p.foot;', '', '腳印: 走路一步'],
   ['被擊退不留拖痕', TOUCH, 'was < 0.9 && p.slid >= 0.9', 'false', '腳印: 被擊退'],
   ['同一塊地越疊越深', PRINTS, 'fade(i, T.worn);', 'fade(i, 1);', '腳印表'],
-  ['風大也一樣慢填平', PRINTS, 'clock += dt * (1 + T.gust * Math.max(0, gust - 0.35));', 'clock += dt;', '腳印表'],
+  ['風大也一樣慢填平', PRINTS, 'clock += dt * (fill ?? 1 + T.gust * Math.max(0, gust - 0.35));', 'clock += dt;', '腳印表'],
   // 大招：坑
   ['腳印不抹平', PRINTS, 'fade(i, d < R * 0.8 ? 0 : 0.35);', 'fade(i, 1);', '大招: 範圍裡'],
   ['同一個地方每一波都另外疊一塊', PRINTS, 'const again = k >= 0;', 'k = -1; const again = false;', '大招: 範圍裡'],
@@ -58,7 +58,7 @@ const MUTANTS = [
   ['整組關時人物之後還在畫', TOUCH, 'if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; }', '', '平衡器: 給 0 成'],
   ['整組關時地上的還在畫', TOUCH, 'if (!(given > 0)) return; if (on.print) {', 'if (on.print) {', '平衡器: 給 0 成'],
   ['關著時打中的回來才補', TOUCH, 'if (logic.people.length) logic.clear(); return 0;', 'return 0;', '平衡器: 給 0 成'],
-  ['關著時腳印不會老', TOUCH, 'prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', 'if (few > 0) prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', '平衡器: 給 0 成'],
+  ['關著時腳印不會老', TOUCH, 'prints.prints.step(dt, plan.gust, field.deep > 0 ? field.fill : null); if (few > 0) logic.step(', 'if (few > 0) prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', '平衡器: 給 0 成'],
   // 幾個人同時放大招
   ['疊在一起的大招每塊都整塊畫', PRINTS, 'if (big) bury(b, R * 0.9);', '', '大招: 大的整片翻過去'],
   ['小招也把大的挖掉', PRINTS, 'if (big) bury(b, R * 0.9);', 'bury(b, R * 0.9);', '大招: 大的整片翻過去'],
