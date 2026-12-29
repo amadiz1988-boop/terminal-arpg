@@ -11,8 +11,10 @@ const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊�
 export const SEAS = Object.freeze({
   alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
   izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
-  odin_tem01: Object.freeze({ file: 'sea-odin_tem01', sha: Object.freeze(['ab3b0d135da8ff2900da6d25bfcef3c919a38c85298d7756174dea6719885a2d', 'ee70476aed856f5e2ddf112f38584cdb9a4b82e63edb06302468ba2a60a03455']), level: 8, curb: 8.4, open: true, depthK: 2, surf: 0, boat: null }),
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
+  odin_tem01: Object.freeze({ file: 'sea-odin_tem01', sha: Object.freeze(['08c36415ac4d64279d8d6ede56825d76b29b3fc61f0578c0ba1ca93b2c9e5b57', '806cc055a33d5bfb3b76e2d29e151629968b4740368381b8af34fe5d12255cad']), level: 8, curb: 8.4, depthK: 2, surf: 0, boat: null }), // curb：最外一圈是比水面高一點的擋邊牆，打平成海底（odin-map-chunks.mjs dropCurb）
+  odin_tem02: Object.freeze({ file: 'sea-odin_tem02', sha: Object.freeze(['cfff787d448864fb353fd85afefac219b91888289d1bd580fcb8fe91d0dc68d5', 'd625b99dd0f6a1c53eefb0786a4a922cf817d514e780190955ca68e90fdbcbaf']), level: 8, curb: 9, depthK: 2, surf: 0, boat: null }),
+  odin_tem03: Object.freeze({ file: 'sea-odin_tem03', sha: Object.freeze(['e1d09af501ac04b7c5f8bc40010e5e49171d92fdd2c5c2c866deac27305e6fec', 'd97de196af02435aeb013ce7af6dff5f9111266e39b5a0351e787335898d9459']), level: 8, curb: 9, depthK: 2, surf: 0, boat: null }),
 });
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['6818fc004285a0f8f39259889748ac8c08ac3ef6c8baf6acfa1c6945257816c0', 'b8e8d11672e171f25b01d09840fc2e4bcb5f3f231ba159aed36c9df6af3724fe']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
 export const seaFiles = name => [SHARED, SEAS[name], CAUSTIC]; // 一張海圖要的檔

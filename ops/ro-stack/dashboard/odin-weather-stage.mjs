@@ -2,7 +2,7 @@
 // 三件事：當地的天氣與光照換成事件的樣子（tuneEnvironment，一秒一次）、天空奇觀（天空畫完之後）、漏斗與沙塵牆（角色畫完之後）。
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { GAME_DAY, WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
-import { RED_DAYS, VOLCANO_MAPS, redSky, coatOf, installVolcanoStage, lavaSpot, openAir, openSky, volcanoEnv, volcanoOn } from './odin-volcano-stage.mjs';
+import { RED_DAYS, VOLCANO_MAPS, redSky, coatOf, installVolcanoStage, lavaSpot, volcanoEnv, volcanoOn } from './odin-volcano-stage.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
 import { FUNNELS, LIGHT, funnelAt, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
@@ -144,7 +144,7 @@ export function installWeatherArt(P) {
   // 火山：同一場好幾張圖都看得到，不走上面那個「事件掛在哪張圖」。一秒查一次；換圖、結束就還掉
   function volcano() {
     const map = clean(P.map()), ms = gfx.clock(); if (map === burnMap && Math.abs(ms - burnAt) < 1000) return burning;
-    burnMap = map; burnAt = ms; burning = on && map ? volcanoOn(eventsAt(ms, 0).current, map) : null; const key = burning ? `${burning.id} ${map}` : null; if (key !== fired) { fire?.drop(); fired = key; if (!key) { gfx.coat.ash = 0; gfx.coat.lava = null; } } P.setOpenAir(burning && openAir(burning, ms, map) > 0 ? map : '', Boolean(burning) && openSky(burning, ms, map)); return burning;
+    burnMap = map; burnAt = ms; burning = on && map ? volcanoOn(eventsAt(ms, 0).current, map) : null; const key = burning ? `${burning.id} ${map}` : null; if (key !== fired) { fire?.drop(); fired = key; if (!key) { gfx.coat.ash = 0; gfx.coat.lava = null; } } return burning;
   }
   const firing = (e, view, proj) => { const env = gfx.shadowLight.env, gl = Renderer.gl; return { event: e, now: gfx.clock(), tick: Renderer.tick, map: burnMap, view, proj, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, format: P.depthFormat?.(gfx.rain.kit.glState.fb), level: level(), performanceMode: GraphicsSettings.performanceMode, night: env.tod.night, sun: env.weather.sunDim ?? 1, wind: env.weather.windDir, lights: gfx.shadowLight.lamps }; };
   const flame = () => (fire ??= installVolcanoStage(kitOf(Renderer.gl), { Camera: P.Camera, setSea: P.setSeaVolcano, audio: P.audio, calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches }));
@@ -259,7 +259,7 @@ export function installWeatherArt(P) {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
-    stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; fire?.drop(); fired = burning = null; gfx.coat.ash = 0; gfx.coat.lava = null; P.setOpenAir(''); }, start() { on = true; askedAt = burnAt = -Infinity; },
+    stop() { on = false; coat.clear(); shed = []; drop(); held = live = null; fire?.drop(); fired = burning = null; gfx.coat.ash = 0; gfx.coat.lava = null; }, start() { on = true; askedAt = burnAt = -Infinity; },
     diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), coat: coat.size, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null, bolt: bolt?.diagnostics() ?? null, veil: veil?.diagnostics() ?? null, ring: ring?.diagnostics() ?? null, act: act?.diagnostics() ?? null }),
   };
 }

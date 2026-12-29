@@ -23,13 +23,15 @@ const SPAWNS = readdirSync(INFO).filter(f => f.endsWith('.json')).map(f => {
 void test('洞穴判斷：本服有怪的地圖逐張——地下城 100% 是洞穴、野外 0 張；建築室內不是；enclosed 一成立就是', () => {
   const dun = SPAWNS.filter(r => r.kind === 'dungeon'), field = SPAWNS.filter(r => r.kind === 'field');
   assert.ok(dun.length >= 150 && field.length >= 130, `地下城 ${dun.length}、野外 ${field.length}`);
-  const missed = dun.filter(r => !isCave(r.map)).map(r => r.map), wrong = field.filter(r => isCave(r.map)).map(r => r.map);
+  const isles = ['odin_tem01', 'odin_tem02', 'odin_tem03']; // 奧丁神殿三張：四面是海的露天群島，不是洞穴（使用者 12/30）
+  const missed = dun.filter(r => !isCave(r.map) && !isles.includes(r.map)).map(r => r.map), wrong = field.filter(r => isCave(r.map)).map(r => r.map);
   console.log(`地下城 ${dun.length} 張（洞穴 ${dun.length - missed.length}）：${dun.map(r => r.map).join(' ')}`);
   console.log(`野外 ${field.length} 張（誤判 ${wrong.length}）：${field.map(r => r.map).join(' ')}`);
   console.log(`其他有怪的圖（城鎮、室內、活動）洞穴：${SPAWNS.filter(r => r.kind === 'other' && isCave(r.map)).map(r => r.map).join(' ')}`);
   assert.deepEqual(missed, [], '地下城都是洞穴');
   assert.deepEqual(wrong, [], '野外沒有一張是洞穴');
-  for (const m of ['gef_dun00', 'pay_dun00', 'prt_sewb1', 'glast_01', 'odin_tem01', 'moro_vol', 'nameless_n', 'gl_chyard']) assert.equal(isCave(m), true, m);
+  for (const m of ['gef_dun00', 'pay_dun00', 'prt_sewb1', 'glast_01', 'moro_vol', 'nameless_n', 'gl_chyard']) assert.equal(isCave(m), true, m);
+  for (const m of isles) { assert.equal(isCave(m), false, m); assert.equal(climateOf(m), 'temperate', m); }
   assert.equal(isCave('prt_in', { building: true }), false, '建築室內（DB.isIndoor）不是洞穴');
   assert.equal(isCave('prt_in', { building: 1 }), true, 'building 只認 true');
   assert.equal(isCave('prt_fild08', { enclosed: true }), true, 'enclosed 成立就是洞穴');

@@ -4,8 +4,8 @@ import { PANE, burstCoat, burstQuakes, burstShake, burstTime, installBurst } fro
 import { installVolcanoFar, SITES } from './odin-gfx-volcano-far.mjs';
 import { installVolcanoNear, lavaLight } from './odin-gfx-volcano-near.mjs';
 import { ASH_COLOR, BODY, FALL, fallEnv, fallLook, glassOf, installVolcanoAsh } from './odin-gfx-volcano-ash.mjs';
-import { OUT, seaLook, setSeaVolcano } from './odin-sea-volcano.mjs';
-import { GAME_DAY, WEATHER, timeOfDay } from './odin-gfx-sky.mjs';
+import { seaLook, setSeaVolcano } from './odin-sea-volcano.mjs';
+import { GAME_DAY } from './odin-gfx-sky.mjs';
 import { depthCopy } from './odin-gfx-funnel.mjs';
 import { installVolcanoSound } from './odin-volcano-sound.mjs';
 
@@ -13,11 +13,6 @@ const clamp = x => Math.min(1, Math.max(0, x)), mix = (a, b, t) => a + (b - a) *
 export const VOLCANO_MAPS = Object.freeze([...new Set([...Object.keys(SITES), ...FALL.maps])]);
 // 這張圖現在有沒有火山：同一場爆發好幾張圖都看得到，不只事件掛的那一張。list＝eventsAt(ms, 0).current
 export const volcanoOn = (list, map) => (VOLCANO_MAPS.includes(map) ? list.find(e => e.kind === 'ashfall') ?? null : null);
-// 神殿島在天色表裡算「室內地下城」（固定正午、頭上是星雲）：火山期間當成戶外。回 0～1，太陽從正午慢慢移到現在的位置，不會跳一下
-export function openAir(event, now, map) { const q = OUT[map] ? burstTime(event, now) : null; return q === null ? 0 : smooth(-300, -180, q) * smooth(0, 120, (event.phases.clear - now) / 1000); }
-// 頭上換成真的天空：日光走到現在這一刻之後才換（夜裡才不會先閃一次藍天），離開時先換回星雲、日光再回正午
-export const openSky = (event, now, map) => openAir(event, now, map) >= 0.999;
-const CALM = { cloud: 0, wind: 0, wet: 0, puddle: 0 }; // 洞穴沒有天氣（odin-gfx-sky.mjs environment）；當地的雨、雲、風照同一個比例進來
 // 天色：落灰的圖變昏黃、轉黑、路燈亮；神殿島天光照傘雲蓋多少變暗。沒有事件回原來那一份
 export function volcanoEnv(env, event, now, map, hero = null) { const out = airEnv(env, event, now, map), L = hero && !env.indoor ? lavaSpot(event, now, map, env.tod.night) : null; if (!L || !env.tod.rim) return out;
   // 夜裡角色的輪廓光改從火口來（只有這個方向的邊緣亮，不描整圈）
@@ -37,7 +32,7 @@ export function redSky(env, event, now) {
 }
 function airEnv(env, event, now, map) {
   if (!event || env.indoor) return env; const night = env.tod.night, look = fallLook(event, now, map), sea = seaLook(event, now, map, night); if (!look && !sea) return env;
-  if (!look) { const k = openAir(event, now, map), noon = timeOfDay(90), m = (a, b) => (Array.isArray(b) ? b.map((c, i) => mix(a?.[i] ?? c, c, k)) : typeof b === 'number' ? mix(a ?? b, b, k) : b), tod = Object.fromEntries(Object.entries(env.tod).map(([n, v]) => [n, m(noon[n], v)])); return { ...env, wind: (env.wind ?? 0) * k, weather: Object.fromEntries(Object.entries(env.weather).map(([n, v]) => { const from = CALM[n] ?? WEATHER.clear[n]; return [n, typeof v === 'number' && typeof from === 'number' ? mix(from, v, k) : v]; })), sun: { ...env.sun, elev: mix(60, env.sun.elev, k), az: mix(180, env.sun.az, k) }, tod: { ...tod, sun: tod.sun.map(c => c * sea.sun), sky: by(tod.sky, sea.air) } }; } // 從平常的固定正午慢慢換過去
+  if (!look) return { ...env, tod: { ...env.tod, sun: env.tod.sun.map(c => c * sea.sun), sky: by(env.tod.sky, sea.air) } };
   const f = fallEnv(look, night), k = f.shroud.k, w = env.weather; return { ...env, shroud: f.shroud, direct: f.direct, lamps: f.lamps, tod: { ...env.tod, sun: by(env.tod.sun, f.light), sky: by(env.tod.sky, f.light), sprite: by(env.tod.sprite, f.light) }, weather: { ...w, rain: mix(w.rain, 0, k), snow: mix(w.snow ?? 0, 0, k) } };
 }
 // 地上、身上各多少灰：爆發點兩樣都有（塵牆撲過＋之後的落灰），取多的
