@@ -55,8 +55,8 @@ describe('committed state', () => {
     // appearance-loader.mjs:100-102: RAP1 legacy refs have no weapon/shield shard, so the three paper-doll pages draw none.
     expect(cells['charselect_equip/weapon_view_job'].have).toBe(0);
     expect(cells['charselect_equip/shield_view'].have).toBe(0);
-    // A1 (#708): every Native monster is in the tree but the 342 the client has no sprite for.
-    expect(cells['odin_eye/monster']).toMatchObject({ have: 1217, missing: 0, absent: 342 });
+    // A1 (#708): every Native monster is in the tree but the 1299 the client has no sprite for (the TW monsters among them are drawn from their own files, held by test-g211-odin-rbl-closure.mjs).
+    expect(cells['odin_eye/monster']).toMatchObject({ have: 1217, missing: 0, absent: 1299 });
     // A1: every map the record lists as covered is whole in the tree; the rest (world.uncovered: the client lacks their .gnd / textures) are 原廠無.
     // Derived from the record, not pinned (#718 moved g8l_hub from uncovered to covered: 1244/22 -> 1245/21).
     const world = readJson(PATHS.rblRecord).world, absentMaps = Object.keys(world.uncovered).length;

@@ -162,7 +162,7 @@ function plan(base, candidate, removed = []) {
       if($errors.Count){throw 'POWERSHELL_PARSE_FAILED'};
       $allowed=$ast.Find({param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$allowedExt'},$true);
       . ([scriptblock]::Create($allowed.Extent.Text));
-      foreach($name in @('Get-Plan','Sha','Get-Url')){
+      foreach($name in @('Get-Plan','Sha','Get-Url','Get-DashboardListen')){
         $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true);
         . ([scriptblock]::Create($fn.Extent.Text));
       };
