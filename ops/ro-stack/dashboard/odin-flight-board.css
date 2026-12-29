@@ -28,11 +28,12 @@
 .fb-times { grid-column: 1 / -1; display: flex; justify-content: space-between; padding: 0 2px; } .fb-times .fb-value { font-size: 16px; }
 .fb-key { grid-column: 1 / -1; height: 46px; border: 0; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%); color: #fff; font: 700 18px var(--glass-font, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif); letter-spacing: 0.1em; } .fb-key:disabled { background: rgb(255 255 255 / 18%); }
 
-/* 完整看板 */
-.fb-board { width: 100%; padding: 12px 10px 6px; border-radius: 22px; background: rgb(52 57 84 / 68%); }
-.fb-title { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; } .fb-logo { width: 34px; height: 34px; border-radius: 50%; background: #fff; object-fit: cover; }
-.fb-h { font-size: 20px; font-weight: 700; } .fb-sub { flex: 1; font-size: 14px; color: rgb(255 255 255 / 86%); } .fb-now { font-size: 22px; font-weight: 700; }
-.fb-board table { width: 100%; border-collapse: collapse; } .fb-board th { padding: 4px 4px 5px; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); text-align: left; white-space: nowrap; }
-.fb-board td { height: 42px; padding: 0 4px; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 14px; white-space: nowrap; } .fb-board td:first-child { font-size: 17px; font-weight: 700; } .fb-board :is(th, td):last-child { width: 1%; text-align: right; }
-.fb-board .fb-dest { display: block; font-size: 16px; font-weight: 700; } .fb-from { display: block; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); } .fb-gateno { font-weight: 700; } .fb-pier { margin-right: 3px; font-size: 11px; font-weight: 400; }
-.fb-board .is-here td { background: rgb(255 255 255 / 13%); }
+/* 完整看板：上半出發、下半抵達 */
+.fb-board { width: 100%; padding: 9px 10px 4px; border-radius: 22px; background: rgb(52 57 84 / 68%); }
+.fb-title { display: flex; align-items: center; gap: 8px; padding: 0 4px 2px; } .fb-logo { width: 32px; height: 32px; border-radius: 50%; background: #fff; object-fit: cover; } .fb-h { flex: 1; font-size: 18px; font-weight: 700; } .fb-now { font-size: 22px; font-weight: 700; }
+.fb-board table { width: 100%; border-collapse: collapse; table-layout: fixed; } .fb-board caption { padding: 5px 4px 1px; font-size: 15px; font-weight: 700; text-align: left; }
+.fb-way { display: inline-block; width: 18px; height: 14px; margin-right: 6px; vertical-align: -1px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 13h16M3 9.5 13.5 2.5M8.5 2h5.2v5'/%3E%3C/svg%3E"); }
+.fb-way.is-in { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 13h16M4 1.5 14 8.8M9 9.4h5.2V4'/%3E%3C/svg%3E"); }
+.fb-board th { height: 18px; padding: 0 4px; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); text-align: left; white-space: nowrap; } .fb-board th:nth-child(1) { width: 46px; } .fb-board th:nth-child(3) { width: 52px; } .fb-board th:nth-child(4) { width: 42px; } .fb-board th:nth-child(5) { width: 62px; } .fb-board th:last-child { text-align: center; }
+.fb-board td { height: 37px; padding: 0 4px; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 13.5px; white-space: nowrap; } .fb-board td:first-child { font-size: 17px; font-weight: 700; }
+.fb-board .fb-dest { display: block; font-size: 16px; font-weight: 700; } .fb-via { display: block; font-size: 10.5px; font-weight: 400; color: rgb(255 255 255 / 80%); } .fb-gateno { font-weight: 700; } .fb-pier { margin-right: 2px; font-size: 10.5px; font-weight: 400; }

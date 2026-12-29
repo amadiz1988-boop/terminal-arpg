@@ -1,7 +1,7 @@
 // 航班顯示：狀態跟著班表走、沒有停飛通知就不會出現延誤或取消、看板順序與內容
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { departures, left, status } from '../ops/ro-stack/dashboard/odin-flight-board.mjs';
+import { left, station, status } from '../ops/ro-stack/dashboard/odin-flight-board.mjs';
 import { flight } from '../ops/ro-stack/dashboard/odin-ship-motion.mjs';
 
 const E = Date.UTC(2026, 11, 29, 6, 16), S = 1000, epochs = { air: E, ship: E };
@@ -14,9 +14,10 @@ test('狀態照時刻走一遍', () => {
   }
 });
 test('延誤、取消只聽伺服器的', () => { const f = flight('air', 0, E); assert.equal(status(f, E, { 'air-0': 'late' }).text, '延誤'); assert.equal(status(f, E, { 'air-0': 'cancel' }).text, '取消'); assert.equal(status(f, E, { 'air-4': 'late' }).text, '開放登艇'); });
-test('看板：照時間排、不列已經走掉的、同一分鐘本站先', () => {
-  for (let t = 0; t < 3600; t += 7) { const L = departures(E + t * S, epochs); assert.equal(L.length, 6); assert.equal(new Set(L.map(f => f.id)).size, 6); L.forEach((f, i) => { assert.ok(E + t * S < f.departAt + 20 * S); if (i) assert.ok(Math.floor(f.departAt / 6e4) >= Math.floor(L[i - 1].departAt / 6e4)); }); }
-  assert.deepEqual(departures(E + 6 * S, epochs, { here: 'einbroch' }).map(f => f.code), ['G8-211', 'GS-801', 'G8-212', 'GS-802', 'G8-213', 'GS-801']);
-  assert.equal(departures(E, epochs, { here: 'alberta' })[0].code, 'GS-801');
+test('看板只列本站：出發三班、抵達三班，照時間排，不列已經走掉的', () => {
+  for (const here of ['einbroch', 'yuno', 'lighthalzen', 'izlude', 'alberta']) for (let t = 0; t < 3600; t += 7) { const now = E + t * S, L = station(here, now, epochs), times = [L.out.map(q => q.f.departAt), L.in.map(q => q.f.arriveAt)];
+    assert.ok(L.out.length === 3 && L.in.length === 3 && L.out.every(q => q.f.from === here && now < q.f.departAt + 20 * S) && L.in.every(q => q.f.to === here && now < q.f.arriveAt + 120 * S)); for (const v of times) assert.deepEqual(v, [...v].sort((a, b) => a - b)); }
+  const L = station('einbroch', E + 6 * S, epochs); assert.deepEqual(L.out[0].via, ['lighthalzen', 'izlude']); assert.deepEqual(L.out.map(q => q.f.code), ['G8-211', 'G8-211', 'G8-211']); assert.deepEqual(L.in.map(q => [q.f.code, status(q.f, E + 6 * S).key]), [['G8-214', 'there'], ['G8-214', 'due'], ['G8-214', 'due']]);
+  assert.deepEqual(new Set(station('izlude', E, epochs).out.map(q => q.f.kind)), new Set(['air', 'ship'])); assert.deepEqual(station('alberta', E, epochs).out[0].via, []);
 });
 test('倒數不會變負', () => { assert.equal(left(65999), '1:05'); assert.equal(left(-5), '0:00'); });

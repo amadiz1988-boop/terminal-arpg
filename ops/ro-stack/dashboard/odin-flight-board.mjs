@@ -23,11 +23,13 @@ export function status(f, now, hold = {}) {
   if (now < f.arriveAt - NEAR[f.kind] * 1000) return { key: 'gone', text: w.gone };
   return now < f.arriveAt ? { key: 'near', text: w.near } : { key: 'there', text: '已抵達' };
 }
-// 看板：剛走的留 20 秒（同廣播），其餘是接下來的班次；同一分鐘的，本站先
-export function departures(now, epochs, { count = 6, here = '' } = {}) {
-  const all = Object.entries(epochs).flatMap(([kind, epoch]) => { const n = Number(flightAt(kind, now, epoch).id.split('-')[1]); return Array.from({ length: count + 1 }, (_, i) => flight(kind, n + i, epoch)); });
-  const minute = f => Math.floor(f.departAt / 60000);
-  return all.filter(f => now < f.departAt + 20000).sort((a, b) => minute(a) - minute(b) || (b.from === here) - (a.from === here) || a.departAt - b.departAt).slice(0, count);
+// 抵達那一區看的是「到我們這裡了沒」：還沒從上一站離開就是準時
+const inbound = (f, now, hold) => now < f.departAt && !hold?.[f.id] ? { key: 'due', text: '準時' } : status(f, now, hold);
+// 看板只列本站：出發（剛走的留 20 秒，同廣播）、抵達（剛到的留 2 分鐘）。via＝同一艘接著去哪，繞回本站之前
+export function station(here, now, epochs, count = 3) {
+  const all = Object.entries(epochs).flatMap(([kind, epoch]) => { const n = Number(flightAt(kind, now, epoch).id.split('-')[1]); return Array.from({ length: count * 4 + 4 }, (_, i) => flight(kind, n - 1 + i, epoch)); });
+  const via = f => { const L = [], n = Number(f.id.split('-')[1]); for (let i = 1; i < 8; i++) { const { to } = flight(f.kind, n + i, epochs[f.kind]); if (to === here) break; L.push(to); } return L; };
+  return { out: all.filter(f => f.from === here && now < f.departAt + 20000).sort((a, b) => a.departAt - b.departAt).slice(0, count).map(f => ({ f, via: via(f) })), in: all.filter(f => f.to === here && now < f.arriveAt + 120000).sort((a, b) => a.arriveAt - b.arriveAt).slice(0, count).map(f => ({ f, via: [] })) };
 }
 
 const el = (cls, ...kids) => { const e = document.createElement('span'); e.className = cls; e.append(...kids); return e; };
@@ -50,12 +52,10 @@ export function gate(f, now, { hold } = {}) {
   const w = WORD[f.kind], s = status(f, now, hold), can = s.key === 'open' || s.key === 'last', key = Object.assign(document.createElement('button'), { type: 'button', className: 'fb-key', disabled: !can, textContent: can ? (f.kind === 'air' ? '登艇' : '登船') : s.text });
   return box('section', 'fb-gate', el('fb-no', el('fb-name', w.gate), el('fb-big', gateOf(f))), el('fb-to', el('fb-dest', CITY[f.to]), el('fb-code', f.code)), el('fb-times', field('開放', clock(f.openAt)), field('截止', clock(f.departAt))), key);
 }
-// 完整看板：時間｜目的地｜班次｜登機門｜狀態；本站的班次標亮，其他站寫出從哪裡出發
-export function board(now, epochs, { here = '', hold, logo = '', count = 6 } = {}) {
-  const t = document.createElement('table'), row = (tag, cells) => { const r = document.createElement('tr'); for (const c of cells) { const d = document.createElement(tag); d.append(c); r.append(d); } return r; }, head = document.createElement('thead'), body = document.createElement('tbody');
-  head.append(row('th', ['時間', '目的地', '班次', '登機門', '狀態']));
-  for (const f of departures(now, epochs, { count, here })) { const r = row('td', [clock(f.departAt), el('fb-dest', CITY[f.to], ...(f.from === here ? [] : [el('fb-from', `${CITY[f.from]} 出發`)])), f.code, el('fb-gateno', ...(f.kind === 'ship' ? [el('fb-pier', '碼頭')] : []), gateOf(f)), chip(status(f, now, hold))]); if (f.from === here) r.className = 'is-here'; body.append(r); }
-  t.append(head, body); const mark = Object.assign(new Image(), { alt: 'G8LAND', className: 'fb-logo' }); if (logo) mark.src = logo;
-  const title = el('fb-title', ...(logo ? [mark] : []), el('fb-h', '出發'), el('fb-sub', here ? `${CITY[here]}` : ''), el('fb-now', clock(now)));
-  return box('section', 'fb-board', title, t);
+// 完整看板：上半出發、下半抵達，都是 時間｜目的地（出發地）｜班次｜登機門｜狀態
+export function board(here, now, epochs, { hold, logo = '' } = {}) {
+  const row = (tag, cells) => { const r = document.createElement('tr'); for (const c of cells) { const d = document.createElement(tag); d.append(c); r.append(d); } return r; }, L = station(here, now, epochs), port = Object.keys(GATE).filter(k => GATE[k][here] && epochs[k] !== undefined), mark = Object.assign(new Image(), { alt: 'G8LAND', className: 'fb-logo' }); if (logo) mark.src = logo;
+  const part = (title, place, list, come) => { const t = document.createElement('table'), head = document.createElement('thead'), body = document.createElement('tbody'); t.createCaption().append(el(`fb-way${come ? ' is-in' : ''}`), title); head.append(row('th', ['時間', place, '班次', port.length === 1 ? WORD[port[0]].gate : '登機門', '狀態']));
+    for (const { f, via } of list) body.append(row('td', [clock(come ? f.arriveAt : f.departAt), el('fb-dest', CITY[come ? f.from : f.to], ...(via.length ? [el('fb-via', `${f.kind === 'air' ? '續飛' : '續航'} ${via.map(c => CITY[c]).join('、')}`)] : [])), f.code, el('fb-gateno', ...(f.kind === 'ship' && port.length > 1 ? [el('fb-pier', '碼頭')] : []), GATE[f.kind][here]), chip((come ? inbound : status)(f, now, hold))])); t.append(head, body); return t; };
+  return box('section', 'fb-board', el('fb-title', ...(logo ? [mark] : []), el('fb-h', `${CITY[here]}${port.includes('air') ? '空港' : '港'}`), el('fb-now', clock(now))), part('出發', '目的地', L.out, false), part('抵達', '出發地', L.in, true));
 }
