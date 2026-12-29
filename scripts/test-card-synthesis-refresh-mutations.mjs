@@ -37,7 +37,11 @@ function run(name, target, source) {
   if (target) writeFileSync(mutant, imports(source, new URL(target, root), replacements));
   // The UI imports no controller; the test imports the real controller or its single mutated source.
   let tests = imports(readFileSync(testUrl, 'utf8'), testUrl, replacements).replaceAll('import.meta.url', JSON.stringify(testUrl.href));
-  if (target === app) tests = tests.replace("const file = rel => new URL('../' + rel,", `const file = rel => rel === ${JSON.stringify(app)} ? new URL(${JSON.stringify(mutant.href)}) : new URL('../' + rel,`);
+  // The test reads app.js as part of the page's ordered file list, so the mutated file goes in through that reader's override.
+  if (target === app) {
+    assert.equal(tests.split('playerPageSource()').length, 2, 'the page source seam moved');
+    tests = tests.replace('playerPageSource()', () => `playerPageSource({'app.js': new URL(${JSON.stringify(mutant.href)})})`);
+  }
   const path = resolve(out, name + '-test.mjs'); writeFileSync(path, tests);
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=30000', path], {encoding: 'utf8', timeout: 40000, maxBuffer: 2 * 1024 * 1024});
   assert.ifError(result.error);

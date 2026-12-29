@@ -32,6 +32,13 @@ test('分句：第一句先走、太短的併起來、一個字都不少；角�
   assert.deepEqual(anonymous('小明，來。小明！', '小明'), { sent: '你，來。你！', map: [0, 0, 1, 2, 3, 4, 4, 5] }); assert.equal(anonymous('你好', '').sent, '你好');
 });
 
+test('★第一句太長（使用者 12/30：等太久沒聲音）：在逗號切開先送前段；字和花費一樣多；短句和後面的句子不切', () => {
+  const long = '哎呀你總算來了，我剛剛還在想今天會不會有人陪我聊聊天，結果一轉頭就看到你站在樹下。真好！我去泡一壺熱茶，順便拿兩塊剛烤好的餅乾過來，你先坐。', got = sentences(long);
+  assert.deepEqual(got.slice(0, 2), ['哎呀你總算來了，我剛剛還在想今天會不會有人陪我聊聊天，', '結果一轉頭就看到你站在樹下。']); assert.equal(got.join(''), long);
+  assert.ok(Math.abs(got.reduce((sum, part) => sum + voiceCost(part, TWD), 0) - voiceCost(long, TWD)) < 1e-9, '同字數同價');
+  assert.deepEqual(sentences('今天風很大，帽子要抓緊喔。'), ['今天風很大，帽子要抓緊喔。'], '不長就不切'); assert.equal(sentences('沒有逗號的一句話長到不行但是就是沒有地方可以切開。').length, 1); assert.equal(got.at(-1).includes('，'), true, '後面的句子照舊整句');
+});
+
 test('正常：字先送、聲音一段一段跟上，用付費模型、同一位的聲音；只送 NPC 的話，不帶玩家的話和名字', async () => {
   const w = await rig({ reply: () => '小明，今天風很大喔。帽子要抓緊！' }); await w.open(); const [line] = w.lines(); assert.deepEqual([line.live, line.text], [true, '小明，今天風很大喔。帽子要抓緊！']);
   assert.deepEqual(w.parts().map(p => [p.part, p.of, p.from, p.starts.length]), [[0, 2, 0, 10], [1, 2, 10, 6]]); assert.ok(w.sent.every(s => s.commandId === line.commandId && s.to === 7));

@@ -117,6 +117,8 @@ const PAGE_MODULE = resolve(import.meta.dirname, 'legacy-parity-page.mjs');
 export async function openParityPage() {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    // Background.js reads its picture list at load; no picture is wanted here.
+    if (path === '/api/auction/assets/loading/loading-manifest.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('[]'); return; }
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
     const [root, rel] = path === '/g4/page.mjs' ? [PAGE_MODULE, ''] : path.startsWith('/rbl/') ? [OUT, path.slice(5)] : path.startsWith('/dash/') ? [DASH, path.slice(6)] : [null, null];
     const file = root && join(root, rel);

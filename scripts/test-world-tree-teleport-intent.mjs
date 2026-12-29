@@ -159,7 +159,7 @@ test('every teleport launcher sends a request id and the server threads it into 
   const app = playerPageSource().replace(/\r\n/g, '\n'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
   // B2: each World Map press mints one command id, sent as both requestId and commandId (app.js 6963/8704: farm via
   // /api/grind-target, town via /api/world-map-teleport).
-  assert.equal((app.match(/body: JSON\.stringify\(\{mapId, requestId: commandId, commandId\}\)/g) ?? []).length, 2,
+  assert.equal((app.match(/body: JSON\.stringify\(\{mapId, requestId: commandId, commandId(?:, \.\.\.\(view && \{view: true\}\))?\}\)/g) ?? []).length, 2,
     'World Map town and farm submits');
   assert.equal((app.match(/const commandId = crypto\.randomUUID\(\), charId = Number\(lastState\?\.character\?\.charId\), scope = appCommandScope\(charId\);/g) ?? []).length, 2,
     'a fresh id per press');
@@ -224,6 +224,9 @@ function dashboardWorld() {
       readCharacterControllerStatus: async () => status(),
       pushedLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),
+      // W-S-12: after the wait the controller is the entry read with the pushed fields laid over it (0 SQL)
+      stateSseBroker: {}, mirrorControllerStatus: (base, _charId, min) => (world.revision >= min ? {...base, ...status()} : null),
+      mirrorLiveRow: (_broker, _charId, min) => (world.revision >= min ? {resident: true, ageMs: 0, revision: world.revision, hp: 100, runtimePhase: world.phase} : null),
       readAgentStateRow: async () => null, sleep: async () => {},
       getOwnershipCommand: async (_, charId, commandId) => {
         if (!rows.has(commandId)) throw new FakeHttpError(404, 'command_not_found');
