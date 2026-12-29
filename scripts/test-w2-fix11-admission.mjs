@@ -358,7 +358,11 @@ test('the fail-closed "system state unreadable" 503 is a refusal at every site t
   // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
   // G8L-211 F098 removes queueEdenEnrollment and its pre-write site (main dashboard.mjs:7767): six become five.
   // G8L-211 P4 W-b removes queueOnboardingResume and its pre-write site (main 4acd01416 dashboard.mjs:7475): five become four.
-  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 4,'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
+  // G8L-211 D1 (1f9b622bd) removes the unreferenced queue guard and its site: four become three. M7 (2f1430884) moves the job-change
+  // site to social-chat.mjs unchanged: two here, one there.
+  const social = readFileSync(new URL('../ops/ro-stack/social-chat.mjs', import.meta.url), 'utf8');
+  assert.equal(social.split(`HttpError(503, '${text}', 0, '', 'refused')`).length - 1, 1, 'job change, before its command is queued');
+  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 2,'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
   // P4 W-b also removes the two quest-only sites of this form (commitRegisteredJobChange, sendQuestCommitCommand): two become zero.
   assert.equal(count(`HttpError(503, '${text}')`), 0);
   // fix1: the same five pre-write refusals, including the one moved into shared admission; no lower coverage floor.

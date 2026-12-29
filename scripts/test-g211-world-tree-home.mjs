@@ -76,7 +76,7 @@ test('gacha: the card click opens the machine of the god shown, in the game page
   const node = () => ({classList: {add() {}, remove() {}, contains: () => true}, after() {}});
   const before = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, MutationObserver: globalThis.MutationObserver};
   globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : s === '#auction' ? node() : null), querySelectorAll: () => [], createElement: node,
-    head: {append: link => link.onload()}};
+    body: {append: link => link.onload()}}; // service-shell loadStyle: the panel's stylesheet goes into body and is awaited
   globalThis.window = {addEventListener() {}}; globalThis.MutationObserver = class {observe() {}}; globalThis.openedGacha = opened;
   globalThis.fetch = async () => ({ok: true, json: async () => ({onHub: true})});
   // Only the panel program is a stand-in; the entry, the duty roster and the way it is mounted are the real ones.

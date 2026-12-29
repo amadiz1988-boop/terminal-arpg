@@ -42,7 +42,7 @@ const CHECKS = {
     p.html.delete('odin-fs'); p.did(all); assert.deepEqual([p.$('#mapFreshness').textContent, p.$('#duration').textContent], ['資料延遲 900 毫秒', '00:00:03'], '離開全螢幕補上');
   },
   bag(source) {
-    const p = page(['setInventory', 'renderInventory'], source, { inventoryLoading: false, inventoryItems: [], inventoryCategory: 'use', optimisticItemActions: new Map(), renderInventoryList: node => node.replaceChildren(), renderGearBag() {} }), drawn = run => p.did(run).filter(x => x === '#inventoryList 重建').length;
+    const p = page(['setInventory', 'renderInventory'], source, { inventoryLoading: false, inventoryItems: [], inventoryCategory: 'use', optimisticItemActions: new Map(), renderInventoryList: node => node.replaceChildren(), renderGearBag() {}, renderBagCount() {} }), drawn = run => p.did(run).filter(x => x === '#inventoryList 重建').length;
     const a = [{ itemId: 1 }], b = [{ itemId: 2 }], push = list => () => p.c.setInventory(list, true);
     assert.equal(drawn(push(a)), 1); assert.equal(drawn(push(a)), 0, '同一份清單再推一次：不重建'); assert.equal(drawn(push(b)), 1, '換了清單就重建');
     assert.equal(drawn(() => p.c.setInventory(b)), 1, '不是推送來的（用道具、換分頁）照畫'); p.time.now += 4999; assert.equal(drawn(push(b)), 0); p.time.now += 2; assert.equal(drawn(push(b)), 1, '五秒保險重畫：晚到的名稱、圖示');
