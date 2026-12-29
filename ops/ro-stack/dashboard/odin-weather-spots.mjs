@@ -59,7 +59,7 @@ export const KINDS = Object.freeze({
   hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
-  eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry },
+  eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry, unseen: '暫關：天頂白弧、白斑、月面透星點還在修，修好拿掉這句＋test-g211-weather-on.mjs 名單' },
   bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry, unseen: '照片裡原本有月亮，會有兩顆；修法在 #1178，合了再排' },
   rainbow: { name: '彩虹', size: 'small', grade: 'wonder', radius: 50, hours: DAY, after: 'rain' },
   fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry, unseen: '沒有螢火蟲的畫面' },
