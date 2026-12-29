@@ -11,9 +11,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const target = new URL('./test-state-sse.mjs', import.meta.url).href;
 const cases = [
   ['rejects a request', 'assert.equal(response.status, 401);'],
-  ['pushes the first state', "assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');"],
-  ['legacy fingerprint', "await next('full');"],
-  ['ends the stream', "await next('full');"],
+  ['pushes the Native first full', "assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');"],
+  ['a fingerprint change writes nothing', "await next('full');"],
+  ['Q7: a new account observer', 'assert.equal(old.writableEnded, true);'],
 ];
 for (const [name, boundary] of cases) {
   test(`state SSE failure cleanup: ${name}`, {timeout: 15000}, () => {

@@ -72,12 +72,12 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['menu does not hug the left edge', 'top-bar.css', '--menu-edge-l: max(4px,', '--menu-edge-l: max(30px,', systemMenuChecks],
   ['the settings run under the bottom keys', 'top-bar.css', ' - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }', ' - 4px); }', systemMenuChecks],
   ['the page shows under the settings', 'top-bar.css', '{ visibility: hidden; transition: visibility 0s 200ms; }', '{ }', systemMenuChecks],
-  ['the stick and the chat key float over the settings', 'chat-dock.css', "body:has(#topBar > :is(.top-bar-menu, .top-bar-sheet):not([hidden])) :is(.odin-explore, #game > #chatDockToggle),\n", '', systemMenuChecks],
+  ['the stick and the chat key float over the settings', 'chat-dock.css', "body:has(#topBar > :is(.top-bar-menu, .top-bar-sheet):not([hidden])) :is(.odin-explore, .odin-hero-layer, #game > #chatDockToggle),\n", '', systemMenuChecks],
   ['tap targets shrink to 30px (the tabs, sized by the glass sheet since 12/24)', 'pages-glass.css', 'min-height: 44px;\n    margin: 0;\n    padding: 0 9px;', 'min-height: 30px;\n    margin: 0;\n    padding: 0 9px;', systemMenuChecks],
   ['the old 更多 key comes back in the bottom bar', 'mobile-nav.js', "tabs.id = 'gameNavigation';", "tabs.id = 'gameNavigation'; tabs.insertAdjacentHTML('beforeend', '<button class=\"nav-more-button\" type=\"button\">更多</button>');", systemMenuChecks],
   ['系統 tab key comes back', 'index.html', '<span id="mainMailBadge" aria-label="郵件提醒"></span></button>', '<span id="mainMailBadge" aria-label="郵件提醒"></span></button><button data-tab="system">系統</button>', systemMenuChecks],
   ['logout in the menu is not the original handler', 'app.js', "$('#logout').onclick = async () => {", "$('#logout').onclick = async () => { return;", systemMenuChecks],
-  ['server lamp is not driven by the push', 'app.js', "  $('#worldLamp').textContent = ok ? '世界伺服器正常' : '服務異常';", '', systemMenuChecks],
+  ['server lamp is not driven by the push', 'player-character.js', "  $('#worldLamp').textContent = ok ? '世界伺服器正常' : '服務異常';", '', systemMenuChecks],
 ];
 
 for (const [name, file, from, to, checks = topBarChecks] of MUTANTS) {

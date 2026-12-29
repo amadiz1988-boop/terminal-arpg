@@ -521,7 +521,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     // auto／explore：按鈕三段（自動 → 主動）；自動中 stick、lift 不作用，turn、look、zoom 只換視角。
     pad: () => (drone.on() && !drone.landing() ? { auto: () => drone.exploring(), explore: on => { drone.explore(on); emit(true); }, stick: (x, y) => drone.stick(x, y), lift: v => drone.lift(v), home: () => { if (!droneLand(true)) droneEnd(true); }, turn: (dy, dp) => drone.turn(dy, dp), level: () => drone.level(), gyro: createGyro, GYRO } : null),
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
-    heading: () => (wanted || drone.on() ? null : tilt.heading()), follow: (dir, on) => tilt.follow(dir, on), // 搖桿帶動鏡頭（odin-stick-follow.mjs）：沉浸與空拍機開著時沒有
+    heading: () => (wanted || drone.on() ? null : tilt.heading()), follow: (deg, on) => tilt.follow(deg, on), // 搖桿帶動鏡頭（odin-stick-follow.mjs）：沉浸與空拍機開著時沒有
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
     map(tick, teleport) { if (teleport) pulse?.hold(3000); else pulse?.load(); droneEnd(true); tilt.reset(); director.map(tick, teleport); guard.quiet(tick); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）

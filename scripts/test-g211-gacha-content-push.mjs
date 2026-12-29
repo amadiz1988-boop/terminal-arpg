@@ -8,7 +8,11 @@ import {chain, canDraw, flush, fireRetry} from './lib/gacha-page-chain.mjs';
 import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
 import {readGachaEntry} from '../ops/ro-stack/gacha-media.mjs';
 import {readGachaNativeModel, GACHA_MACHINES, gachaWeekStart} from '../ops/ro-stack/gacha-read-model.mjs';
-import {GACHA_POLICY} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {createCommandAbandon} from '../ops/ro-stack/command-abandon.mjs';
+import {commandWriteGrant, createCommandGate} from '../ops/ro-stack/command-gate.mjs';
+import {enqueueCommand} from '../ops/ro-stack/command-queue-writer.mjs';
+import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
+import {GACHA_POLICY, gachaRedeemReadback, gachaRowsReached} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 // The command POST keeps its delivery identity in the browser's storage and locks: Node has neither.
 const browser = browserRecoveryFixture();
@@ -61,20 +65,21 @@ const redeemReceipt = (body, commandId, before, after) => {
   return {schema: 'g8l125-gacha-receipt/1', commandId, requestId: commandId, operation: 'GACHA_REDEEM', accountId: AID, charId: CID, resultingRevision: after.body.revision,
     status: 'CONFIRMED', outcome: 'CONFIRMED', reason: 'OK', mutated: true, currencyItemId: 60000, currencyDelta: a - b, currencyBefore: b, currencyAfter: a,
     inventoryGenerationAfter: after.body.inventoryGeneration, prices: [], rewards: [], request,
+    picklog: [{itemId: 4001, amount: -request.amount, type: 'N'}, {itemId: 60000, amount: a - b, type: 'N'}],
     redeem: {source: 'inventory', sourceIndex: 2, itemId: 4001, amount: request.amount, itemIdentity: request.itemIdentity, inventoryGenerationBefore: before.body.inventoryGeneration,
-      sourceAmountBefore: 6, sourceAmountAfter: 6 - request.amount, storageGenerationBefore: null, storageGenerationAfter: null}};
+      sourceAmountBefore: before.body.inventory[2].amount, sourceAmountAfter: before.body.inventory[2].amount - request.amount, storageGenerationBefore: null, storageGenerationAfter: null}};
 };
 const kafraOf = (w) => ({consistent: true, accountId: AID, charId: CID, revision: w.body.revision, inventoryGeneration: w.body.inventoryGeneration, storageGeneration: 3,
   inventory: w.body.inventory, storage: []});
 
 // The page opened on the World Tree. The next world, the order of its frames and what is missing are the test's.
-async function opened({now = world(), ...options} = {}) {
+async function opened({now = world(), usable = true, ...options} = {}) {
   const state = {now, sent: null};
   const h = chain({svc: true, clock, live: {map: now.f.map, revision: now.f.rev}, native: await exportNative(now), f: {phase: 'IDLE', mode: 'PERSISTENT_IDLE', ...now.f}, kafra: () => kafraOf(state.now),
     post: async (url, body) => { state.sent = {url, body}; return {command: {commandId: body.commandId, charId: CID, action: 'service_' + url.slice(5).replace('/', '_'), expectedRevision: body.expectedRevision, status: 'QUEUED', reasonCode: null, resultingRevision: null}}; }, ...options});
   for (let i = 0; i < 50 && !h.sse.length; i++) await flush();
   await flush();
-  assert.equal(h.get('gachaHub.onHub()'), true); assert.equal(canDraw(h), true, 'usable from the one read');
+  assert.equal(h.get('gachaHub.onHub()'), true); assert.equal(canDraw(h), usable, 'usable from the one read');
   const reveals = []; h.reveals(reveals);
   let sid = 0;
   return Object.assign(h, {state, revealed: reveals,
@@ -99,7 +104,7 @@ async function opened({now = world(), ...options} = {}) {
 const one = {rev: 21, gen: 11, coins: 995, scrolls: 3, count: 66}, ten = {rev: 22, gen: 12, coins: 920, scrolls: 13, count: 76};
 
 test('open, draw 1, draw 10, exchange, reconnect: /api/gacha is read once, at the opening; every entry equals the export read of that moment', async () => {
-  const h = await opened();
+  const h = await opened({catalog: CATALOG});
   try {
     assert.equal((await h.draw(1, world(one))).ok, true);
     assert.equal(h.revealed.length, 1); assert.equal(h.revealed[0].results.length, 1); h.revealed[0].onClose();
@@ -118,7 +123,7 @@ test('open, draw 1, draw 10, exchange, reconnect: /api/gacha is read once, at th
     const before = h.state.now, card = before.body.inventory[2];
     const done = h.get('liveTransaction')('redeem', {inventoryGeneration: 12, source: 'inventory', itemId: 4001, amount: 2, inventoryIndex: 2, itemIdentity: card.itemIdentity});
     await flush();
-    const next = world({...ten, rev: 23, gen: 13, coins: 922, cards: 4});
+    const next = world({...ten, gen: 13, coins: 922, cards: 4}); // an exchange keeps the revision
     h.move(next); h.body(); await flush(); h.hint(); await flush();
     h.confirm(redeemReceipt(h.state.sent.body, h.state.sent.body.commandId, before, next)); await flush();
     assert.equal((await done).ok, true); assert.equal((await done).delta, 2);
@@ -212,6 +217,263 @@ test('off the World Tree nothing is sent; the open-gacha list is bounded and doe
     assert.equal(h.gachaPush.size(), 512);
     const text = readFileSync(new URL('../ops/ro-stack/persistent-agent/gacha-push.mjs', import.meta.url), 'utf8');
     assert.doesNotMatch(text, /setInterval|setTimeout|\bsql\s*\(|fetch\(/);
+  } finally { h.stop(); }
+});
+
+// An exchange leaves the character's revision as it is (Native execute_gacha_redeem: resultingRevision = the expected one) and moves only the inventory
+// generation. R143, first exchange after a reload: CONFIRMED came before the pushed change, and the rows in hand, of the same revision, passed for current.
+const CATALOG = JSON.parse(readFileSync(new URL('../ops/ro-stack/dashboard/card-synthesis-pools.json', import.meta.url), 'utf8'));
+const unwritten = () => ({consistent: false, available: false, accountId: AID, charId: CID, reason: 'KAFRA_READBACK_STALE'});
+const NEXT = [world(), world({gen: 11, coins: 1002, cards: 4}), world({gen: 12, coins: 1004, cards: 2}), world({gen: 13, coins: 1006, cards: 0})];
+const DONE = {done: 1, coins: 2, cards: 2, stopped: ''};
+async function exchangePage(options = {}) {
+  const rows = {answer: () => kafraOf(NEXT[0])}, timers = new Map();
+  let receipt = null, id = 0;
+  const h = await opened({page: 'exchange', catalog: CATALOG, kafra: () => rows.answer(), readCommand: () => ({command: h.command(receipt)}),
+    busTimers: {setTimer: (fn, ms) => { timers.set(++id, {fn, ms}); return id; }, clearTimer: (t) => timers.delete(t)}, ...options});
+  return Object.assign(h, {rows,
+    command: (r) => ({commandId: r.commandId, charId: CID, action: 'service_gacha_redeem', expectedRevision: h.state.sent.body.expectedRevision,
+      status: 'CONFIRMED', reasonCode: null, resultingRevision: r.resultingRevision, confirmedAt: '2026-10-15T00:00:00Z', receipt: r}),
+    reads: () => h.count('/api/kafra'), posts: () => h.count('/api/gacha/redeem'), message: () => h.get('transactionMessage'), pending: () => h.get('client.pending'),
+    written(n) { rows.answer = () => kafraOf(NEXT[n]); },
+    // Picks `count` × 2 cards; the caller sends the frames of the nth command with `frames`.
+    async exchange(count = 1) {
+      const card = h.state.now.body.inventory[2], pick = {source: 'inventory', itemId: 4001, itemIdentity: card.itemIdentity, amount: 2, name: '卡片', slot: 2}, state = {};
+      void h.get('redeemBatch')(Array(count).fill(pick)).then((value) => { state.value = plain(value); });
+      await flush(); return state;
+    },
+    receipt: (n) => redeemReceipt(h.state.sent.body, h.state.sent.body.commandId, NEXT[n - 1], NEXT[n]),
+    async frames(n, order) {
+      receipt = h.receipt(n);
+      if (h.state.now !== NEXT[n]) h.move(NEXT[n]);
+      for (const step of order) { if (step === 'confirm') h.confirm(receipt); else h[step](NEXT[n]); await flush(); }
+    },
+    deadlines: (ms) => [...timers].filter(([, t]) => t.ms === ms),
+    deadline(ms = 6000) { const due = h.deadlines(ms); assert.equal(due.length, 1); timers.delete(due[0][0]); due[0][1].fn(); return flush(); }});
+}
+async function exchangeAgain(h, n) { // the next exchange goes out at once, from rows that show the one before it
+  const posts = h.posts(), next = await h.exchange(); assert.equal(h.posts(), posts + 1); assert.equal(h.state.sent.body.inventoryGeneration, NEXT[n - 1].body.inventoryGeneration);
+  h.written(n); await h.frames(n, ['body', 'hint', 'confirm']); assert.deepEqual(next.value, DONE);
+}
+// The fields the exact check (gachaRedeemReadback) compares that differ between a receipt and rows.
+const differs = (r, rows) => Object.entries({revision: [rows.revision, r.resultingRevision], inventoryGeneration: [rows.inventoryGeneration, r.inventoryGenerationAfter],
+  currency: [rows.inventory.find((x) => x.itemId === 60000).amount, r.currencyAfter], sourceAmount: [rows.inventory.find((x) => x.itemId === 4001)?.amount ?? 0, r.redeem.sourceAmountAfter]})
+  .filter(([, [a, b]]) => a !== b).map(([name]) => name);
+
+test('R143: the first exchange after a reload is confirmed while the rows in hand are of the same revision but the old inventoryGeneration', async () => {
+  const h = await exchangePage();
+  try {
+    const batch = await h.exchange(), r = h.receipt(1), held = plain(h.get('redeemSnapshot'));
+    assert.deepEqual(differs(r, held), ['inventoryGeneration', 'currency', 'sourceAmount'], 'the revision does not tell them apart');
+    assert.equal(gachaRedeemReadback(r, held), false); assert.equal(gachaRowsReached(held, h.command(r)), false);
+    h.written(1); await h.frames(1, ['confirm']);
+    assert.equal(h.pending(), null); assert.deepEqual(batch.value, DONE); assert.match(h.message(), /^兌換完成：2 張，轉蛋貨幣 \+2$/);
+    await h.frames(1, ['body', 'hint']); // the cards and the wallet follow the push
+    assert.equal(h.get('liveEntry.native.wallet.balance'), 1002); assert.equal(h.get('redeemSnapshot.inventory')[2].amount, 4);
+    assert.equal(h.revealed.length, 1); h.revealed[0].onClose(); await exchangeAgain(h, 2);
+  } finally { h.stop(); }
+});
+
+const field = (change) => () => { const rows = structuredClone(kafraOf(NEXT[1])); change(rows); return rows; };
+const ROWS = {
+  'not consistent': unwritten, 'of before the exchange, same revision': () => kafraOf(NEXT[0]), written: () => kafraOf(NEXT[1]),
+  'only the inventoryGeneration differs': field((r) => { r.inventoryGeneration = 10; }), 'only the currency differs': field((r) => { r.inventory[0].amount = 1000; }),
+  'only the card amount differs': field((r) => { r.inventory[2].amount = 6; }), 'older revision': field((r) => { r.revision = 19; }),
+  'newer: changed again since': () => kafraOf(world({rev: 21, gen: 12, coins: 1002, cards: 4})), 'the read fails': () => { throw Error('network'); },
+};
+for (const [name, answer] of Object.entries(ROWS)) for (const order of [['confirm', 'body', 'hint'], ['body', 'confirm', 'hint'], ['body', 'hint', 'confirm'], ['confirm']])
+  test(`first exchange after a reload, rows ${name}, ${order.join(' → ')}: done at once, once`, async () => {
+    const h = await exchangePage();
+    try {
+      const batch = await h.exchange(); h.rows.answer = answer;
+      await h.frames(1, order.slice(0, order.indexOf('confirm') + 1));
+      assert.equal(h.pending(), null); assert.deepEqual(batch.value, DONE); assert.match(h.message(), /^兌換完成/);
+      assert.equal(h.revealed.length, 1); assert.equal(h.revealed[0].results[0].qty, 2); assert.equal(h.button('再確認一次'), undefined);
+      await h.frames(1, order.slice(order.indexOf('confirm') + 1)); await h.frames(1, ['confirm']);
+      assert.equal(h.revealed.length, 1, 'settled once'); assert.equal(h.posts(), 1); assert.ok(h.reads() <= 3, 'reads: ' + h.reads());
+      assert.equal(h.count('/api/gacha'), 1); assert.equal(h.deadlines(6000).length, 0);
+    } finally { h.stop(); }
+  });
+
+for (const [name, change] of [['no receipt', () => null], ['another payout', (r) => ({...r, currencyDelta: 3})], ['another command', (r) => ({...r, requestId: 'x'})]])
+  test(`exchange confirmed with ${name}: not closed; the page says it is still checking, 再確認一次 closes it`, async () => {
+    const h = await exchangePage();
+    try {
+      const batch = await h.exchange(2), r = h.receipt(1); h.written(1); await h.frames(1, ['body', 'hint']);
+      h.bus.deliver({command: {...h.command(r), receipt: change(r)}}); await flush();
+      assert.ok(h.pending()); assert.match(h.message(), /還在確認結果，請稍候/); assert.equal(batch.value.done, 0); assert.equal(h.revealed.length, 0); assert.equal(h.posts(), 1);
+      h.button('再確認一次').onclick(); await flush();
+      assert.equal(h.pending(), null); assert.match(h.message(), /兌換完成，轉蛋貨幣 \+2/); assert.equal(h.button('再確認一次'), undefined);
+    } finally { h.stop(); }
+  });
+
+for (const order of [['confirm', 'body'], ['confirm']]) test(`batch, ${order.join(' → ')} → notice: the next exchange waits for rows that show the one before it, then goes out from them`, async () => {
+  const h = await exchangePage();
+  try {
+    const batch = await h.exchange(2); h.rows.answer = () => kafraOf(NEXT[0]); await h.frames(1, order);
+    assert.equal(h.pending(), null); assert.equal(h.posts(), 1, 'nothing goes out from old rows'); assert.equal(batch.value, undefined);
+    h.written(1); await h.frames(1, ['hint']); assert.equal(h.posts(), 2); assert.equal(h.state.sent.body.inventoryGeneration, 11);
+    h.written(2); await h.frames(2, ['confirm']); assert.deepEqual(batch.value, {done: 2, coins: 4, cards: 4, stopped: ''}); assert.equal(h.revealed.length, 1);
+  } finally { h.stop(); }
+});
+
+for (const there of [true, false]) test(`batch: no notice of the written rows comes: one read at the deadline, ${there ? 'and it goes on' : 'then it stops, nothing left pending'}`, async () => {
+  const h = await exchangePage();
+  try {
+    const batch = await h.exchange(2); h.rows.answer = () => kafraOf(NEXT[0]); await h.frames(1, ['confirm']); const reads = h.reads();
+    assert.equal(h.posts(), 1); if (there) h.written(1); await h.deadline(); assert.equal(h.reads(), reads + 1);
+    if (there) { assert.equal(h.posts(), 2); h.written(2); await h.frames(2, ['confirm']); assert.equal(batch.value.done, 2); return; }
+    assert.deepEqual(batch.value, {...DONE, stopped: '讀取卡片失敗，請稍後手動確認'}); assert.equal(h.pending(), null); assert.equal(h.deadlines(6000).length, 0, 'no repeat');
+  } finally { h.stop(); }
+});
+
+for (const by of ['its push', '再確認一次']) test(`batch of three: the middle one is slow (past 15 s), closed by ${by}: the rest still goes out`, async () => {
+  const h = await exchangePage();
+  try {
+    const batch = await h.exchange(3); h.written(1); await h.frames(1, ['body', 'hint', 'confirm']); assert.equal(h.posts(), 2);
+    h.written(2); await h.frames(2, ['body', 'hint']); await h.deadline(15000);
+    assert.equal(batch.value, undefined); assert.ok(h.pending()); assert.equal(h.get('busy'), false); assert.equal(h.posts(), 2);
+    if (by === 'its push') await h.frames(2, ['confirm']); else { h.button('再確認一次').onclick(); await flush(); }
+    assert.equal(h.posts(), 3, 'the third goes out'); h.written(3); await h.frames(3, ['body', 'hint', 'confirm']);
+    assert.deepEqual(batch.value, {done: 3, coins: 6, cards: 6, stopped: ''}); assert.equal(h.pending(), null); assert.match(h.message(), /^兌換完成：6 張，轉蛋貨幣 \+6$/);
+    assert.equal(h.revealed.length, 0, 'a late result does not animate');
+  } finally { h.stop(); }
+});
+
+test('batch: a refused one still stops it', async () => {
+  const h = await exchangePage();
+  try {
+    const batch = await h.exchange(2), r = h.receipt(1), b = r.currencyBefore;
+    h.bus.deliver({command: {...h.command(r), status: 'REJECTED', reasonCode: 'GACHA_INVENTORY_STALE', confirmedAt: null, receipt: {...r, status: 'REJECTED', outcome: 'REJECTED', reason: 'GACHA_INVENTORY_STALE',
+      mutated: false, currencyDelta: 0, currencyBefore: b, currencyAfter: b, inventoryGenerationAfter: 10, picklog: [], redeem: null}}}); await flush();
+    assert.equal(batch.value.done, 0); assert.equal(h.posts(), 1); assert.equal(h.revealed.length, 0); assert.doesNotMatch(h.message(), /兌換完成/);
+  } finally { h.stop(); }
+});
+
+for (const [name, leave] of [['the tab', (h) => h.get("showPage('gacha')")], ['the page', (h) => h.leave()], ['the character', (h) => h.get('liveEntry = {...liveEntry, charId: 99}')]])
+  test(`batch waiting for the rows of its first exchange: leaving ${name} ends it; the notice sends and reports nothing there`, async () => {
+    const h = await exchangePage();
+    try {
+      const batch = await h.exchange(2); h.rows.answer = unwritten; await h.frames(1, ['confirm', 'body']);
+      await leave(h); await flush(); h.written(1); await h.frames(1, ['hint']);
+      assert.equal(h.posts(), 1); assert.equal(h.revealed.length, 0); assert.equal(h.pending(), null);
+      if (name !== 'the character') assert.deepEqual([batch.value.done, batch.value.stopped], [1, '已離開交易畫面']);
+    } finally { h.stop(); }
+  });
+
+test('gachaRowsReached: a storage exchange also needs its storage generation; no exchange before = any rows', () => {
+  const command = {receipt: {inventoryGenerationAfter: 11, redeem: {storageGenerationAfter: 4}}}, rows = {consistent: true, inventoryGeneration: 11, storageGeneration: 4};
+  assert.equal(gachaRowsReached(rows, command), true); assert.equal(gachaRowsReached({...rows, storageGeneration: 3}, command), false);
+  assert.equal(gachaRowsReached({...rows, inventoryGeneration: 10}, command), false); assert.equal(gachaRowsReached({...rows, consistent: false}, command), false);
+  assert.equal(gachaRowsReached(null, command), false); assert.equal(gachaRowsReached(null, null), true);
+});
+
+// The request never reached the server (left or offline at the press). The id is closed at the server first, by the command row's primary key
+// (command-abandon.mjs, the real one here): either that closes it for good, or the original request was first and its own result comes back.
+function server() {
+  const rows = new Map(), net = {down: false, loseAnswer: false}, state = {executed: 0, abandons: 0, beforeAbandon: null, posts: []};
+  class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+  const sql = async (text) => {
+    if (text.startsWith('INSERT IGNORE')) {
+      const [, id, action, hash] = /VALUES \('([^']+)',\d+,'(\w+)','.*?','(\w+)',\d+,/s.exec(text);
+      if (rows.has(id)) return '0';
+      rows.set(id, action === 'abandon' ? {action, hash, status: 'ABANDONED', reason: 'COMMAND_NOT_DELIVERED', rev: 0, receipt: null} : {action, hash, status: 'QUEUED', reason: '', rev: 20, receipt: null});
+      if (action !== 'abandon') state.executed += 1; // Native takes QUEUED rows, one per id
+      return '1';
+    }
+    const id = /command_id IN \('([^']+)'\)/.exec(text)[1], row = rows.get(id);
+    return row ? [id, CID, row.action, row.rev, row.status, row.reason, row.receipt?.resultingRevision ?? '', row.receipt ? NOW * 1000 : '',
+      row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', 5, '', row.hash, AID].join('\t') : '';
+  };
+  const push = createCommandResultPush({sql, broker: {clearWake() {}, publish() {}}}), close = createCommandAbandon({sql, push, HttpError}), gate = createCommandGate({mode: 'enforce'});
+  return Object.assign(state, {rows, net,
+    // The redeem request arrives (again, or late).
+    arrive: (body) => gate.dispatch({method: 'POST', path: '/api/gacha/redeem', body}, () => enqueueCommand(commandWriteGrant('service_gacha_redeem'),
+      {commandId: body.commandId, charId: CID, action: 'service_gacha_redeem', payload: '{}', payloadHash: 'a'.repeat(64), expectedRevision: 20}, {sql})),
+    page: {
+      post: async (url, body) => { state.posts.push(body); return new Promise(() => {}); }, // sent, never answered
+      readCommand: () => {
+        if (net.down) throw Error('network');
+        if (net.busy) return {httpStatus: 503, message: 'DATABASE_BUSY'};
+        const id = state.posts.at(-1).commandId, row = rows.get(id);
+        // readGachaCommand: a closed id is not a gacha command either.
+        return !row || row.action === 'abandon' ? {httpStatus: 404, message: 'command_not_found'} : {command: {commandId: id, charId: CID, action: row.action, expectedRevision: 20, status: row.status, reasonCode: null,
+          resultingRevision: row.receipt?.resultingRevision ?? null, confirmedAt: row.receipt ? NOW * 1000 : null, receipt: row.receipt}};
+      },
+      abandon: async (charId, commandId) => {
+        if (net.down) throw Error('network');
+        state.abandons += 1; await state.beforeAbandon?.();
+        const body = {action: 'abandon', commandId}, command = await gate.dispatch({method: 'POST', path: `/api/ro/agents/${charId}/ownership/commands`, body}, () => close(account, charId, body));
+        if (net.loseAnswer) throw Error('network');
+        return command;
+      }},
+  });
+}
+const NOT_SENT = '剛才沒有送出，請再按一次';
+async function pressed(s, count = 1) { // pressed, no answer for 15 s
+  const stored = new Map(), h = await exchangePage({...s.page, stored}), batch = await h.exchange(count);
+  h.first = s.posts[0]; h.batch = batch; h.stored = stored; assert.equal(s.posts.length, 1); assert.ok(h.pending());
+  return h;
+}
+const again = async (h) => { h.button('再確認一次').onclick(); await flush(); };
+
+for (const how of ['再確認一次', 'a reload']) test(`exchange that never reached the server: ${how} closes its id and frees the page; the request arriving late is not taken`, async () => {
+  const s = server(); let h = await pressed(s);
+  try {
+    if (how === 'a reload') { h.leave(); h.stop(); h = await exchangePage({...s.page, stored: h.stored}); await flush(); }
+    else { await h.deadline(15000); await again(h); await flush(); }
+    assert.equal(h.pending(), null); assert.match(h.message(), new RegExp(NOT_SENT)); assert.equal(h.button('再確認一次'), undefined); assert.equal(h.revealed.length, 0);
+    assert.equal(h.get("canTransact('redeem')"), true); const first = s.posts[0];
+    await s.arrive(first); await s.arrive(first); assert.equal(s.executed, 0, 'late and repeated: refused by the id');
+    void h.exchange(); await flush(); assert.equal(s.posts.length, 2); assert.notEqual(s.posts[1].commandId, first.commandId);
+    await s.arrive(s.posts[1]); await s.arrive(s.posts[1]); assert.equal(s.executed, 1, 'two presses, one exchange');
+  } finally { h.stop(); }
+});
+
+test('the request arrives between the lookup and the close: nothing is freed, its own result settles it once', async () => {
+  const s = server(), h = await pressed(s);
+  try {
+    await h.deadline(15000); s.beforeAbandon = () => s.arrive(h.first); await again(h);
+    assert.equal(s.rows.get(h.first.commandId).status, 'QUEUED'); assert.ok(h.pending(), 'taken: still waiting'); assert.doesNotMatch(h.message(), new RegExp(NOT_SENT));
+    assert.equal(h.get("canTransact('redeem')"), false); h.state.sent = {url: '/api/gacha/redeem', body: h.first}; h.written(1); await h.frames(1, ['confirm']);
+    assert.equal(h.pending(), null); assert.match(h.message(), /兌換完成/); assert.equal(s.executed, 1); assert.equal(s.posts.length, 1);
+  } finally { h.stop(); }
+});
+
+test('the request arrives and is done between the lookup and the close: settled from its receipt', async () => {
+  const s = server(), h = await pressed(s);
+  try {
+    await h.deadline(15000); h.state.sent = {url: '/api/gacha/redeem', body: h.first};
+    s.beforeAbandon = async () => { await s.arrive(h.first); Object.assign(s.rows.get(h.first.commandId), {status: 'CONFIRMED', receipt: h.receipt(1)}); };
+    await again(h); assert.equal(h.pending(), null); assert.match(h.message(), /^兌換完成：2 張，轉蛋貨幣 \+2$/); assert.equal(s.executed, 1);
+  } finally { h.stop(); }
+});
+
+test('offline: kept, nothing is closed; back online the same id is closed. A lost answer of the close is asked again', async () => {
+  const s = server(), h = await pressed(s);
+  try {
+    s.net.down = true; await h.deadline(15000); await again(h);
+    assert.ok(h.pending()); assert.equal(s.rows.size, 0); assert.match(h.message(), /再確認一次/); assert.equal(h.get("canTransact('redeem')"), false);
+    s.net.down = false; s.net.busy = true; await again(h); assert.ok(h.pending()); assert.equal(s.abandons, 0, 'only a clear not-found closes the id');
+    s.net.busy = false; s.net.loseAnswer = true; await again(h);
+    assert.equal(s.rows.get(h.first.commandId).status, 'ABANDONED'); assert.ok(h.pending(), 'closed there, not known here: kept');
+    s.net.loseAnswer = false; await again(h); assert.equal(h.pending(), null); assert.match(h.message(), new RegExp(NOT_SENT)); assert.equal(s.abandons, 2);
+  } finally { h.stop(); }
+});
+
+test('a request known to have been taken (result unknown) is never closed by a missing row', async () => {
+  const s = server(), h = await pressed(s);
+  try {
+    h.get('client').isUncertain({commandId: h.first.commandId, status: 'ACCEPTED', reasonCode: 'GACHA_RESULT_UNKNOWN'}); await h.deadline(15000); await again(h);
+    assert.ok(h.pending()); assert.equal(s.abandons, 0); assert.equal(s.rows.size, 0);
+  } finally { h.stop(); }
+});
+
+test('batch whose first exchange was not sent: 再確認一次 ends it with that sentence, nothing else goes out', async () => {
+  const s = server(), h = await pressed(s, 2);
+  try {
+    await h.deadline(15000); await again(h);
+    assert.deepEqual(h.batch.value, {done: 0, coins: 0, cards: 0, stopped: NOT_SENT}); assert.equal(h.pending(), null); assert.equal(s.posts.length, 1);
   } finally { h.stop(); }
 });
 

@@ -71,11 +71,11 @@ const playOf = async () => {
 };
 export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null} = {}) {
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(); let context;
   try {
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     fixture.state.map = 'g8l_hub'; fixture.state.inventory.push({...row(40, 4001, 5), equipMask: 0}); // five 波利卡片 for the synthesis case
-    const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), page = await context.newPage();
+    context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}); const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const json = body => route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(body)});
     let gacha = gachaEntry(5, 9, 0);
@@ -178,7 +178,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       await card('gacha'); await opened('gacha'); await draw(); await until(() => draws === 1, 'the draw was sent');
       await cross('gacha'); await atHome('gacha 抽獎送出中 ×');
       await card('gacha'); await opened('gacha');
-      await page.locator('#gacha .svc-board', {hasText: '查詢原指令'}).waitFor();
+      await page.locator('#gacha .svc-board', {hasText: '再確認一次'}).waitFor();
       assert.equal(await page.locator('#gacha .pull:enabled').count(), 0, 'no new draw while the first has no answer');
       assert.equal(draws, 1, 'closing and coming back never sends the draw again');
       await cross('gacha'); await atHome('gacha 有未確認指令時 ×'); release();
@@ -238,5 +238,8 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     assert.equal(documents, documentsBefore, 'a reconnect loads no document');
     assert.deepEqual(errors, [], 'no page error');
     return {streams, services: services.length};
-  } finally { await browser.close(); fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+  } finally {
+    try { await context?.close(); }
+    finally { try { await browser.close(); } finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); } }
+  }
 }

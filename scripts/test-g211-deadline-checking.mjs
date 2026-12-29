@@ -171,7 +171,7 @@ test('C1 app.js：道具期限到不回滾、顯示「結果確認中」；聊�
   const skill = app.slice(app.indexOf("$('#skillList').onclick ="), app.indexOf("$('#firstJobChoices').onclick ="));
   assert.match(skill, /StateDelta\.followResult\(commandId,/, '技能：追蹤原指令識別');
   assert.ok(skill.indexOf('StateDelta.followResult(commandId,') < skill.indexOf("api('/api/skill-point'"), '技能：POST 回應遺失前就已觀察，不依賴 posted.commandId');
-  const reset = app.slice(app.indexOf('async function submitCharacterReset('), app.indexOf("$('#resetStats').onclick"));
+  const reset = app.slice(app.indexOf('async function submitCharacterReset('), app.indexOf('\n}\n', app.indexOf('async function submitCharacterReset(')) + 3);
   assert.match(reset, /StateDelta\.followResult\(commandId,/, '重置：用送出前產生的原指令識別續等');
   assert.ok(reset.indexOf('followResult(commandId,') < reset.indexOf("api('/api/character-reset'"), '重置：POST 回應遺失前就已觀察');
   assert.ok(!/commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)/.test(app), 'commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)');

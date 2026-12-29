@@ -19,7 +19,7 @@ export const CORE_SCRIPTS = Object.freeze({
   'state-delta-view': {file: 'state-delta-view.js', requires: ['state-delta'], provides: ['StateDelta.createLabelHold', 'StateDelta.traceStatePush', 'StateDelta.createFullWait',
     'StateDelta.logPositionLabel', 'StateDelta.pushedValueOmitted', 'StateDelta.withoutOmittedFields']},
   'command-tracking': {file: 'command-tracking.js', requires: [], provides: ['CommandTracking']},
-  'state-delta-commands': {file: 'state-delta-commands.js', requires: ['state-delta', 'command-tracking'], provides: ['StateDelta.pressLocked', 'StateDelta.heldPressNotice',
+  'state-delta-commands': {file: 'state-delta-commands.js', requires: ['state-delta', 'command-tracking'], provides: ['StateDelta.pressLocked', 'StateDelta.heldPressNotice', 'StateDelta.toast', 'StateDelta.tellBagFull',
     'StateDelta.createCommandReplay', 'StateDelta.followResult', 'StateDelta.settleAutomationCommand', 'StateDelta.settleItemCommand', 'StateDelta.itemRefusalText',
     'StateDelta.serverReasonText']},
   // Not a <script> in index.html yet (W6-B); still a classic script that tests run in a vm.

@@ -298,6 +298,69 @@ test('MINOR 1：換角清除 held 拒絕原因，換回原角色也不能復活'
   assert.equal(h.c.StateDelta.heldPressNotice(state, false), undefined, '回 A 不復活舊 held');
 });
 
+// R146 驗收（G8L-211 12/29）：背包滿按玩家狩獵被拒，原因只寫在 #automationNotice（手機第一屏以下），玩家以為按鈕壞了。
+// 每一種「按了沒有開始」都要在畫面上層說一句白話（#worldMapArrivalToast，和「已抵達」同一個）。
+function withToast(h) {
+  const said = [], classes = new Set(['hidden']);
+  const node = { classList: { add: c => classes.add(c), remove: c => classes.delete(c) }, get textContent() { return said.at(-1); }, set textContent(v) { said.push(v); } };
+  h.c.document.querySelector = key => (key === '#worldMapArrivalToast' ? node : null);
+  return Object.assign(h, { said, toastShown: () => !classes.has('hidden') });
+}
+
+test('按玩家狩獵被拒：畫面上層說出白話原因（Native 拒絕、晚到拒絕、HTTP 拒絕、忙碌、狀態還沒來、指令太多）', async () => {
+  for (const code of ['INVENTORY_FULL_NOTHING_STORABLE', 'WORLD_MAP_BUSY', 'A_CODE_NOBODY_WORDS']) {
+    const h = withToast(page());
+    h.standby(null);
+    const one = await h.press();
+    assert.deepEqual(h.said, [], '還沒有結果：不說話');
+    await h.push(one.id, 'REJECTED', code);
+    assert.deepEqual(h.said, [h.c.StateDelta.automationReasonText(code)], code);
+    assert.ok(h.toastShown() && !CODE_LIKE.test(h.said[0]) && /[\u4e00-\u9fff]/.test(h.said[0]));
+  }
+  const late = withToast(page());
+  late.standby(null);
+  const one = await late.press();
+  await late.push(one.id, 'ACCEPTED', 'RUNTIME_RESTARTED_RESULT_UNKNOWN');
+  await late.push(one.id, 'REJECTED', 'WORLD_MAP_BUSY');
+  assert.equal(late.said.at(-1), text('WORLD_MAP_BUSY'));
+
+  const http = withToast(page());
+  http.standby(null);
+  http.c.api = async () => { throw Object.assign(new Error('farm_map_not_released'), { status: 409, code: 'farm_map_not_released', payload: { admission: 'refused', code: 'farm_map_not_released' } }); };
+  await http.press();
+  assert.deepEqual(http.said, [http.c.StateDelta.automationReasonText('farm_map_not_released')]);
+
+  const busy = withToast(page());
+  busy.standby(null);
+  busy.c.taskInProgress = () => true;
+  await busy.press();
+  assert.deepEqual(busy.said, ['目前正在忙，完成後會自動恢復掛機。']);
+
+  const cold = withToast(page()); // no behavior frame yet
+  await cold.press();
+  assert.deepEqual(cold.said, ['正在讀取角色即時狀態']);
+
+  const many = withToast(page());
+  many.standby(null);
+  for (let i = 0; i < 24; i++) many.c.itemCommandObservers.set(i, {});
+  await many.press();
+  assert.deepEqual(many.said, ['指令確認中，請稍候']);
+});
+
+test('背包滿了照樣狩獵：白話說一次；滿著不重複、整理過再滿才再說；待機中不說', async () => {
+  const h = withToast(page());
+  const FULL = '背包滿了，東西撿不起來';
+  h.full('IDLE', { slots: [100, 100] });
+  assert.deepEqual(h.said, [], '待機中不說');
+  h.delta({ phase: 'AUTO_FARM', mode: 'AUTO_FARM' });
+  assert.deepEqual(h.said, [FULL], '開始狩獵說一次');
+  h.stream(); h.delta({ slots: [99, 100] }); h.delta({ slots: [100, 100] });
+  h.delta({ phase: 'SUPPLY' }); h.delta({ phase: 'AUTO_FARM' });
+  assert.deepEqual(h.said, [FULL], '同一次滿不重複');
+  h.delta({ slots: [60, 100] }); h.delta({ slots: [100, 100] });
+  assert.deepEqual(h.said, [FULL, FULL], '整理過再滿才再說');
+});
+
 test('全程沒有 unhandled rejection', async () => {
   await flush();
   assert.deepEqual(unhandled, []);

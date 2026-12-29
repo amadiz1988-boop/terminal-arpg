@@ -138,7 +138,7 @@ const MUTANTS = [
   ['four across', 'gear-page.css', 'flex: 1 0 66px; grid-template-columns: repeat(5,', 'flex: 1 0 66px; grid-template-columns: repeat(4,'],
   ['the plate runs under the keys', 'gear-page.css', '  & .gear-bag { display: grid; flex: 1 0 66px;', '  & .gear-bag { display: grid; flex: 1 0 900px;'],
   ['the bag gives up its three rows', 'gear-page.css', 'flex-basis: calc((min(100vw, 496px) - 75px) / 2 + 22px);', 'flex: 0 0 66px;'],
-  ['a missing figure is a dash', 'app.js', ".filter(([, , value]) => value !== '—')", ''],
+  ['a missing figure is a dash', 'player-character.js', ".filter(([, , value]) => value !== '—')", ''],
   ['the fighting figures are dropped', 'state-delta.js', "if (f.stats[key] !== undefined) derived[key] = f.stats[key];\n      if", 'if (false) derived[key] = 0;\n      if'],
   ['the notice stays', 'app.js', 'if (message && !keep) setItemActionNotice.timer', 'if (false) setItemActionNotice.timer'],
   ['a free accessory side says 換上', 'gear-bag.js', 'compared.target === 136 &&', 'false &&'],

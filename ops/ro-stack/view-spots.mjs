@@ -10,7 +10,7 @@ export const VIEW_SPOTS = Object.freeze({
   yuno_fild03: spot('g8lv_yuno3', [100, 278], [77, 245]), // 火山口 (42,369) 山腳下
 });
 const SCENES = new Map(Object.entries(VIEW_SPOTS).map(([scene, view]) => [view.targetMap, scene]));
-// 指令要的那一列（command-admission.mjs mapRow('town', …)）；不是觀賞區的圖回 null
+// 指令要的那一列（command-admission.mjs mapRow('view', …)，請求要帶 view: true）；不是觀賞區的圖回 null
 export const viewRow = map => (Object.hasOwn(VIEW_SPOTS, map)
   ? { map, targetMap: VIEW_SPOTS[map].targetMap, landing: VIEW_SPOTS[map].spots[0], townTeleportAvailable: true } : null);
 export const sceneOf = map => SCENES.get(map) ?? map;

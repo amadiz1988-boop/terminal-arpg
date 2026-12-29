@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { directLoopbackRequest } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 
 // G8L-211 I-24: the tunnel connects from 127.0.0.1, so a loopback socket alone must not unlock internal endpoints.
-const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
+const source = dashboardSourceWithReadRoutes();
 const req = (headers = {}, ...[address = '127.0.0.1']) => ({ socket: { remoteAddress: address }, headers });
 const proxied = [{ 'cf-ray': 'abc' }, { 'cf-connecting-ip': '203.0.113.9' }, { 'cf-ipcountry': 'TW' },
   { 'x-forwarded-for': '203.0.113.9' }, { 'x-forwarded-host': 'example.invalid' }, { forwarded: 'for=203.0.113.9' }];
@@ -69,7 +70,7 @@ test('GAP-3: every /api/internal route the server loads, run with a tunnelled lo
   const queryMonitor = await import('../ops/ro-stack/dashboard-query-monitor.mjs');
   const routes = [];
   for (const file of reachServer('.')) {
-    const text = readFileSync(file, 'utf8');
+    const text = /(^|[\\/])ops[\\/]ro-stack[\\/]dashboard\.mjs$/.test(file) ? source : readFileSync(file, 'utf8'); // the health body lives in dashboard-read-routes.mjs
     if (!text.includes('/api/internal/')) continue;
     const sf = parseScript(text, file);
     for (const h of internalRouteHandlers(sf)) if (/pathname/.test(text.slice(text.lastIndexOf('\n', h.pos), text.indexOf('\n', h.pos)))) routes.push({ file, path: h.literal.text, ifStatement: h.ifStatement, sf });
@@ -123,11 +124,12 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
     reloadRoAssetIndexes: () => { calls.push(['items']); return 'v2'; },
     assetVersions: { scan: async () => { calls.push(['assets']); } },
     rolloutGate: { reload: async () => { calls.push(['policy']); return { revision: 5 }; } },
+    npcChat: { reload: async () => { calls.push(['chat']); return 'on'; } }, npcLore: { refresh: async () => { calls.push(['lore']); } },
   });
   assert.equal(reply.status, 200);
   assert.equal(reply.body.stateSse.odinEyeMaintenance, true);
   assert.deepEqual(applied.map((s) => s.odinEyeMaintenance), [true], 'the broker takes the new settings once');
-  assert.deepEqual(calls, [['combat', { force: true }], ['items'], ['assets'], ['policy']]);
+  assert.deepEqual(calls, [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['lore']]);
   assert.equal((await stateSseRollout.settings()).odinEyeMaintenance, true, 'kept after the reload');
 });
 

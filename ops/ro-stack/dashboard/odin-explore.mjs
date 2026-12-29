@@ -16,7 +16,7 @@
 import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
-import { STICK_FOLLOW, createLock, followOn } from './odin-stick-follow.mjs';
+import { STICK_FOLLOW, createGrip, followOn, thumbDeg } from './odin-stick-follow.mjs';
 
 export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §2; 12/05 user: the knob goes 38 px at most)
 // Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most. 150 (stick
@@ -114,8 +114,8 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // the stage's glassRub), in full screen and in the window alike.
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
-// follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭現在的左右角，null＝鏡頭不是玩家的；turn(dir, held)：走的世界方向給鏡頭；on()：試玩頁自己決定開關 }。
-// 只在全螢幕；關著時（預設）下面每一條都照原本的。
+// follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭的左右角，null＝鏡頭不是玩家的；turn(deg, held)：拇指的角度給鏡頭；on()：試玩頁自己決定開關 }。
+// 只在全螢幕；關著時下面每一條都照原本的。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
@@ -144,15 +144,15 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   // be a tap ({id, x, y, t}); capture, the element holding the stick's finger; tapId, the last tap's command; to, the walk cell marked ("x,y").
   let press = null, tapper = null, capture = zone, tapId = null, to = '', walkTo = null;
   const keys = new Set();
-  let leading = false, followed = follow !== null && followOn(view); const grip = createLock(stickDir);
+  let leading = false, followed = follow !== null && followOn(view); const grip = createGrip(stickDir);
   const followChanged = () => { followed = follow !== null && followOn(view); };
   const unlead = () => { if (leading) { leading = false; grip.reset(); follow.turn(null, false); } };
-  // 搖桿或鍵盤的位移照「按下時的鏡頭」換成世界方向，也告訴鏡頭往哪轉；undefined＝這次不帶鏡頭，照原本的走法
+  // 搖桿或鍵盤的位移照現在的鏡頭換成世界方向，也告訴鏡頭拇指偏多少；undefined＝這次不帶鏡頭，照原本的走法
   function lead(x, y) {
     const yaw = follow !== null && (follow.on?.() ?? followed) && screen() ? follow.yaw() : null;
     if (!Number.isFinite(yaw)) { unlead(); return undefined; }
-    const dir = grip.read(x, y, yaw, leading ? want : null, now());
-    leading = true; follow.turn(dir, true);
+    const dir = grip.read(x, y, yaw);
+    leading = true; follow.turn(dir === null ? null : thumbDeg(x, y), true);
     return dir;
   }
   const leadKeys = () => { if (!keys.size) { unlead(); return undefined; } let x = 0, y = 0; for (const code of keys) { x += KEYS[code][0]; y += KEYS[code][1]; } return lead(x * 100, y * 100); };

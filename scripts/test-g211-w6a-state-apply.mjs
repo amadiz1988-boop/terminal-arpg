@@ -306,7 +306,7 @@ const NATIVE_CASES = [
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
   ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
-  ['cycles', {cycles: {supply: 1}}, ['afk']],
+  ['cycles', {cycles: {supply: 1}}, ['afk', 'counters']],
   ['current standby reason (W1 hotfix part2: Native state, not arv history)', {standbyReason: 'STORAGE_FULL'}, ['automation']],
   ['arv is history, not current standby state', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, []],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
@@ -322,6 +322,7 @@ const stamp = derived => ({character: {charId: 7}, derived, partial: true});
 // F119 (near), N-SKILL (sk), N-STATS2 (stats.d), W-A (notice), #262 (*Maxed), patch and service frames write.
 const BODY_CASES = [
   ['mode (W6-B projection)', 'mode', stamp({agentMode: 'MANUAL'}), ['afk', 'automation']],
+  ['three endless potions (hunt settings page reads them)', 'potion', stamp({potion: {hp: [20, 1000]}}), []],
   ['slots (W6-B projection, F038)', 'slots', stamp({inventorySlots: [5, 100], inventoryMaxSlots: [100, 100]}), []],
   ['near monsters (F119)', 'near', stamp({monsters: [{id: 1, x: 2, y: 3}]}), ['minimap']],
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
@@ -395,8 +396,8 @@ for (const [label, f, expected] of NATIVE_CASES)
     expectCells(push(first.next, f).dirty, [], `${label} repeated`);
   });
 
-// project() writes most fields to both character.* and derived.*; a patch or service state can carry either half alone
-// (patchPartial drops only the keys Native already pushed), so each half must reach the same cells on its own.
+// project() writes most fields to both character.* and derived.*; a service state can carry either half alone,
+// so each half must reach the same cells on its own.
 // Not stats: mergePartialCharacter copies derived.<stat> over character.<stat>, so a character-only stat is no change.
 const SPLIT_FIELDS = ['hp', 'sp', 'zeny', 'map', 'x', 'y', 'exp', 'lv', 'job', 'skp'];
 for (const [label, f, expected] of NATIVE_CASES.filter(([, f]) => SPLIT_FIELDS.includes(Object.keys(f)[0])))
@@ -441,7 +442,7 @@ test('row: service frame state is painted cell by cell (not the whole page); an 
   assert.deepEqual(unknown, ['derived.fooBar'], `UNREPORTED:derived.fooBar ${unknown.join(',')}`);
 });
 
-test('row: removed paths (gone frame, patch del) dirty the cells of the deleted paths, never an unknown field', () => {
+test('row: removed paths (gone frame, any `removed` list) dirty the cells of the deleted paths, never an unknown field', () => {
   const state = startState();
   // The real gone frame through the delta client: removed [['ownership'], ['automationControllerEpoch']].
   let gone = null;
@@ -452,8 +453,8 @@ test('row: removed paths (gone frame, patch del) dirty the cells of the deleted 
   const unknown = [], onUnknown = paths => unknown.push(...paths);
   expectCells(body(state, gone, {onUnknown}).dirty, ['automation'], 'gone');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
-  // Patch del through the real patchPartial: only the deleted path's cells.
-  const del = paths => StateDelta.patchPartial({}, null, paths);
+  // Any other removed list: only the deleted path's cells.
+  const del = paths => ({partial: true, removed: paths});
   expectCells(body(state, del([['automationControllerEpoch']]), {onUnknown}).dirty, ['automation'], 'del controller epoch');
   expectCells(body(state, del([['character', 'name']]), {onUnknown}).dirty, ['identity'], 'del character.name');
   expectCells(body(state, del([['grindTarget']]), {onUnknown}).dirty, [], 'del of a path the model does not hold');

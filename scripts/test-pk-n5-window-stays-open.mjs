@@ -4,9 +4,9 @@
 // unchanged). Everything here runs the real dashboard.mjs readers on a real relay + mirror; the clock is this file's own. The
 // database side is what Native 2a leaves: live_status at the last transition, the refine / gacha / storage rows of a watched
 // character rewritten every 10 s (kLiveWatchedServiceMs), nothing else refreshed.
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
@@ -30,7 +30,7 @@ const account = { characterId: CID, accountId: AID };
 let now = OPENED;
 Date.now = () => now;
 
-const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const dashboard = dashboardSourceWithReadRoutes();
 const cut = (from, to) => {
   const start = dashboard.indexOf(from), end = dashboard.indexOf(to, start);
   assert.ok(start >= 0 && end > start, from);

@@ -115,3 +115,8 @@ export function createBlend() {
     },
   };
 }
+
+// 建築室內的地圖：原廠鏡頭在這些圖不給左右轉（vendor/rbl/Renderer/Camera.js:374、:394）。抄自客戶端 data.grf 的 data/indoorrswtable.txt（146 張）；
+// 網頁不跑 DB.init，那張表沒載，DB.isIndoor 一律是 false。只給搖桿帶動鏡頭用，不填回 DB：填了手指轉鏡頭、縮放、洞穴判斷都會跟著變。
+const ROOMS = new Set('1@4mag 1@ecl 1@gef_in 1@sthc 1@thts 1@vrcas 1@vrgen 2@vrclo air_evt airplane airplane_01 airport alberta_in alde_alche aldeba_in ama_in01 ama_in02 arena_room auction_01 auction_02 ayo_in01 ayo_in02 ba_in01 bat_room bra_in01 cmd_in01 cmd_in02 conch_in d_mond01 dew_in01 dic_in01 ecl_in01 ecl_in02 ecl_in03 ecl_in04 ecl_tdun04 ein_in01 gef_tower geffen_in gon_in har_in01 hu_in01 icas_in in_orcs01 itemmall iz_ng01 izlude_in jalbe_in jawaii_in job3_guil01 job3_guil02 job4_bio job4_mag kh_mansion kh_rossi kh_school kh_vila lasa_in01 lhz_airport lhz_cu_evt lhz_cube lhz_in01 lhz_in02 lhz_in03 lhz_que01 lou_in01 lou_in02 ma_in01 ma_zif01 ma_zif02 ma_zif03 ma_zif04 ma_zif05 ma_zif06 ma_zif07 ma_zif08 ma_zif09 mal_in01 mal_in02 man_in01 mbase_in memohall mid_campin moc_castle moc_para01 monk_in morocc_in mosk_in nakhyang nameless_in new_1-2_evt nif_in paramk payon_in01 payon_in02 payon_in03 prt_are_in prt_cas prt_cas_evt prt_cas_q prt_castle prt_ch_evt prt_church prt_elib prt_evt_in prt_in prt_in_evt prt_pri00 pub_cat que_avan01 que_ba que_bingo que_dan02 que_god01 que_god02 que_house_s que_job01 que_ng que_rachel que_sign01 que_thor ra_in01 ra_temin rebel_in s_atelier sec_in01 spl_in01 spl_in02 sword_1-1 sword_2-1 sword_3-1 thana_step um_in un_bk_q un_bunker un_myst ve_in ve_in02 x_prt_in xmas_in y_airport yuno_in01 yuno_in03 yuno_in04 yuno_in05 yuno_pre'.split(' '));
+export const indoorMap = name => ROOMS.has(name);

@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ function functionsNamed(names) {
 }
 
 // Extract actual functions without importing Dashboard's DB/server startup.
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/account-admission.mjs', import.meta.url), 'utf8');
+const source = dashboardSourceWithReadRoutes() + '\n' + readFileSync(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/account-admission.mjs', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../ops/ro-stack/admin-fixture-routes.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const declarations = ast.statements.filter(n => ts.isFunctionDeclaration(n) && ['sql', 'executeSql'].includes(n.name?.text))
   .map(n => source.slice(n.getStart(ast), n.end)).join('\n');
@@ -539,7 +540,7 @@ test('local HTTP catches preserve pre-start overload for the common 503 response
     ts.forEachChild(node, visit);
   };
   visit(ast);
-  assert.equal(catches.length, 4);
+  assert.equal(catches.length, 3); // farm, fixture navigation, auction (GET /api/auction had its own until it was retired)
   const queue = admission.createDatabaseWriteAdmission({ concurrent: 1 }); // saturated: one lane (write-lane)
   const hold = deferred(), begun = deferred();
   t.after(() => hold.resolve());
