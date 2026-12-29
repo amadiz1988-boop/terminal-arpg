@@ -1,0 +1,606 @@
+{
+  "id": "gl_chyard_",
+  "name": "修道院公墓",
+  "category": "SCRIPT_GATED",
+  "dungeon": null,
+  "totalMonsters": 358,
+  "normalMonsterCount": 358,
+  "levelRange": {
+    "min": 110,
+    "max": 134
+  },
+  "fullLevelRange": {
+    "min": 110,
+    "max": 143
+  },
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [
+    {
+      "id": 2481,
+      "name": "守墓怨靈",
+      "level": 110,
+      "count": 91
+    },
+    {
+      "id": 21716,
+      "name": "幻影殭屍",
+      "level": 110,
+      "count": 91
+    },
+    {
+      "id": 21719,
+      "name": "廢柴殭屍",
+      "level": 134,
+      "count": 36
+    }
+  ],
+  "resourceMonsters": [],
+  "bossMonsters": [],
+  "monsters": [
+    {
+      "id": 2481,
+      "aegisName": "NG_WRAITH_DEAD",
+      "name": "守墓怨靈",
+      "count": 91,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 18923,
+      "baseExp": 2098,
+      "jobExp": 1727,
+      "attackMin": 721,
+      "attackMax": 122,
+      "defense": 93,
+      "magicDefense": 53,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2506,
+          "aegisName": "Manteau_",
+          "name": "斗篷",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 60,
+          "attack": 0,
+          "defense": 13,
+          "slots": 1,
+          "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 153,
+          "ratePerTenThousand": 4400
+        },
+        {
+          "amount": 11500,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 16000,
+          "ratePerTenThousand": 10
+        },
+        {
+          "amount": 27500,
+          "ratePerTenThousand": 10
+        }
+      ]
+    },
+    {
+      "id": 2733,
+      "aegisName": "C5_NG_WRAITH_DEAD",
+      "name": "狡猾守墓怨靈",
+      "count": 2,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 180000,
+      "level": 110,
+      "hp": 94615,
+      "baseExp": 10490,
+      "jobExp": 25905,
+      "attackMin": 865,
+      "attackMax": 122,
+      "defense": 93,
+      "magicDefense": 53,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/championmobs.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2506,
+          "aegisName": "Manteau_",
+          "name": "斗篷",
+          "ratePerTenThousand": 25,
+          "type": "防具",
+          "weight": 60,
+          "attack": 0,
+          "defense": 13,
+          "slots": 1,
+          "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 153,
+          "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 11500,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 3750
+        },
+        {
+          "amount": 16000,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 27500,
+          "ratePerTenThousand": 50
+        }
+      ]
+    },
+    {
+      "id": 21716,
+      "aegisName": "TW_2100597_21716",
+      "name": "幻影殭屍",
+      "count": 91,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 110,
+      "hp": 18923,
+      "baseExp": 2098,
+      "jobExp": 1727,
+      "attackMin": 721,
+      "attackMax": 122,
+      "defense": 93,
+      "magicDefense": 53,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61325,
+          "aegisName": "TW_Card_C325",
+          "name": "幻影殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幻影殭屍掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 228,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 1291,
+      "aegisName": "WRAITH_DEAD",
+      "name": "狂暴惡靈",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 37420,
+      "baseExp": 3351,
+      "jobExp": 2772,
+      "attackMin": 995,
+      "attackMax": 160,
+      "defense": 88,
+      "magicDefense": 56,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2506,
+          "aegisName": "Manteau_",
+          "name": "斗篷",
+          "ratePerTenThousand": 4,
+          "type": "防具",
+          "weight": 60,
+          "attack": 0,
+          "defense": 13,
+          "slots": 1,
+          "description": "披在肩上輕便的外衣。\n系列: 披挂用  防禦: 13\n重量: 60\n裝備: 劍士系列/商人系列/盜賊系列/跆拳/拳聖"
+        },
+        {
+          "itemId": 603,
+          "aegisName": "Old_Blue_Box",
+          "name": "神秘箱子",
+          "ratePerTenThousand": 2,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
+        },
+        {
+          "itemId": 2898,
+          "aegisName": "Black_Rosary",
+          "name": "暗黑幸運珠鏈",
+          "ratePerTenThousand": 2,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "具有卓魔法防禦效果之黑色幸運珠鏈, 利用妙勒尼深礦裡稀有的黑原石精製而成。\nMDEF+15。\n系列: 飾品 防禦: 0\n重量: 10\n要求等級: 90\n裝備: 全職業"
+        },
+        {
+          "itemId": 4189,
+          "aegisName": "Wraith_Dead_Card",
+          "name": "狂暴惡靈卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到物理傷害時,有機率讓敵人陷入詛咒。\n系列: 卡片\n裝備: 鎧甲\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 153,
+          "ratePerTenThousand": 2207
+        },
+        {
+          "amount": 11500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 225,
+          "ratePerTenThousand": 350
+        },
+        {
+          "amount": 27500,
+          "ratePerTenThousand": 3
+        }
+      ]
+    },
+    {
+      "id": 21717,
+      "aegisName": "TW_2100598_21717",
+      "name": "廢柴殭屍",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 37420,
+      "baseExp": 3351,
+      "jobExp": 2772,
+      "attackMin": 995,
+      "attackMax": 160,
+      "defense": 88,
+      "magicDefense": 56,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2480,
+      "aegisName": "NG_EVIL_DRUID",
+      "name": "墮落神父",
+      "count": 22,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 60000,
+      "level": 134,
+      "hp": 72837,
+      "baseExp": 3370,
+      "jobExp": 3237,
+      "attackMin": 1409,
+      "attackMax": 143,
+      "defense": 160,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2217,
+          "aegisName": "Biretta_",
+          "name": "聖職之帽",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 8,
+          "slots": 1,
+          "description": "戴上去會有權威感,象徵聖職者的帽子。\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 服事系列"
+        },
+        {
+          "itemId": 1624,
+          "aegisName": "Lich_Bone_Wand",
+          "name": "里奇的骷髏魔杖",
+          "ratePerTenThousand": 1,
+          "type": "武器",
+          "weight": 80,
+          "attack": 60,
+          "defense": 0,
+          "slots": 2,
+          "description": "用強壯的里奇的骷髏所做成的杖,從杖裡不斷湧出的詛咒的氣息, 對威脅杖的主人下達詛咒\nMatk+170,Int+1, Dex+1。\n當受到物理攻擊時, 以較低的機率對畫面裡的所有敵人施展詛咒,\n依據精煉值的不同得到詛咒的機率更高,\n當精煉值9以上時, 額外增加 Matk+3%, MSP+300\n不死型屬性\n系列: 杖  攻擊: 60\n重量: 80\n武器等級: 3\n要求等級: 70\n裝備: 進階魔法師/服事 系列"
+        },
+        {
+          "itemId": 2508,
+          "aegisName": "Ragamuffin_Cape",
+          "name": "抗魔斗篷",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 50,
+          "attack": 0,
+          "defense": 4,
+          "slots": 0,
+          "description": "對魔法有優秀的防禦力斗篷。\n不可破壞, MDEF+10。\n系列: 披挂用  防禦: 4\n重量: 50\n裝備: 初學者以外的全職業"
+        },
+        {
+          "itemId": 1557,
+          "aegisName": "Book_Of_The_Apocalypse",
+          "name": "預言錄",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 80,
+          "attack": 120,
+          "defense": 0,
+          "slots": 0,
+          "description": "預言世界末日的書籍。\n暗屬性\n對地 水 火 風屬性的傷害+7%。\n對聖屬性怪物會多得到,5%的追加傷害。\n系列: 書籍 攻擊力: 120\n重量: 80      屬性: 暗\n武器等級: 4\n要求等級: 40\n裝備: 祭司/賢者/拳聖"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 60,
+          "ratePerTenThousand": 2000
+        }
+      ]
+    },
+    {
+      "id": 21718,
+      "aegisName": "TW_2100596_21718",
+      "name": "暗之首領",
+      "count": 20,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 60000,
+      "level": 134,
+      "hp": 72837,
+      "baseExp": 3370,
+      "jobExp": 3237,
+      "attackMin": 1409,
+      "attackMax": 143,
+      "defense": 160,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61331,
+          "aegisName": "TW_Card_C331",
+          "name": "暗之首領卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由暗之首領掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21719,
+      "aegisName": "TW_2100598_21719",
+      "name": "廢柴殭屍",
+      "count": 36,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 60000,
+      "level": 134,
+      "hp": 72837,
+      "baseExp": 3370,
+      "jobExp": 3237,
+      "attackMin": 1409,
+      "attackMax": 143,
+      "defense": 160,
+      "magicDefense": 41,
+      "size": "大型",
+      "race": "不死",
+      "element": "不死 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 276,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2479,
+      "aegisName": "NG_MIMIC",
+      "name": "受詛咒寶箱",
+      "count": 34,
+      "respawnMinMs": 0,
+      "respawnMaxMs": 60000,
+      "level": 143,
+      "hp": 24958,
+      "baseExp": 1384,
+      "jobExp": 1294,
+      "attackMin": 1787,
+      "attackMax": 159,
+      "defense": 139,
+      "magicDefense": 46,
+      "size": "中型",
+      "race": "無形",
+      "element": "無 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/glastheim.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 617,
+          "aegisName": "Old_Violet_Box",
+          "name": "神秘紫箱",
+          "ratePerTenThousand": 10,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
+        },
+        {
+          "itemId": 603,
+          "aegisName": "Old_Blue_Box",
+          "name": "神秘箱子",
+          "ratePerTenThousand": 50,
+          "type": "消耗品",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
+        },
+        {
+          "itemId": 7940,
+          "aegisName": "Special_Alloy_Trap",
+          "name": "特殊合金陷阱",
+          "ratePerTenThousand": 1000,
+          "type": "其他",
+          "weight": 0.2,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "專為獵人們而改良的輕便又牢靠的陷阱。\n\n重量 : 0.1"
+        },
+        {
+          "itemId": 2626,
+          "aegisName": "Rosary_",
+          "name": "幸運珠鏈",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 750,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 270
+        }
+      ]
+    }
+  ]
+}

@@ -12,13 +12,13 @@
     "redLabels": 29,
     "townLabels": 29,
     "redDungeonGroups": 25,
-    "redDungeonFloors": 122,
-    "visibleUniqueFloors": 360,
-    "farmEnabledFloors": 287,
-    "teleportEnabledFloors": 294,
-    "visibleRootDescendants": 360,
+    "redDungeonFloors": 127,
+    "visibleUniqueFloors": 366,
+    "farmEnabledFloors": 301,
+    "teleportEnabledFloors": 308,
+    "visibleRootDescendants": 366,
     "nonPersistentChildrenBlocked": 2,
-    "nonVisibleMapsDeferred": 135,
+    "nonVisibleMapsDeferred": 129,
     "questAccessReviewRequired": 0,
     "visibleLabelUnclassified": 0,
     "visibleFloorUnclassified": 0
@@ -26,7 +26,6 @@
   "blockedByReason": {
     "TOWN_NOT_SUPPORTED_FOR_WORLD_TELEPORT": 22,
     "NO_AUTHORIZED_NORMAL_SPAWN_EVIDENCE": 35,
-    "MAP_ACCESS_RESTRICTED": 8,
     "NO_ELIGIBLE_NORMAL_FARM_MONSTER": 1
   },
   "deferredMaps": [
@@ -128,14 +127,6 @@
     },
     {
       "mapId": "gl_cas01_",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
-      "mapId": "gl_cas02_",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
-      "mapId": "gl_chyard_",
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
     {
@@ -335,10 +326,6 @@
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
     {
-      "mapId": "lhz_dun04",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
       "mapId": "lhz_in01",
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
@@ -363,23 +350,11 @@
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
     {
-      "mapId": "moc_prydn1",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
-      "mapId": "moc_prydn2",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
       "mapId": "mosk_que",
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
     {
       "mapId": "new_1-3",
-      "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
-    },
-    {
-      "mapId": "nyd_dun01",
       "reason": "OUT_OF_CURRENT_WORLD_MAP_SCOPE"
     },
     {
@@ -1234,13 +1209,17 @@
           "floorDisplayName": "朱諾 諾可羅德 3樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 171,
+          "eligibleMonsterCount": 167,
+          "teleportSafeLanding": {
+            "x": 120,
+            "y": 120,
+            "source": "rathena-script-warp:npc/re/warps/dungeons/mag_dun.txt:19"
+          },
+          "paidCostZenyFromBaseLevel67": 1710,
           "mapDetail": "/ro/data/map-info/mag_dun03.json"
         }
       ]
@@ -3528,7 +3507,7 @@
     },
     {
       "regionId": "region-49",
-      "displayLabel": "oz_dun01",
+      "displayLabel": "歐茲迷宮 1樓",
       "labelKind": "normal",
       "entryMap": "oz_dun01",
       "rootVisibility": "ROOT_VISIBLE",
@@ -3539,12 +3518,12 @@
       "childFloors": [
         {
           "mapId": "oz_dun01",
-          "floorLabel": "oz_dun01",
+          "floorLabel": "歐茲迷宮 1樓",
           "classification": "PERSISTENT_NORMAL_CHILD"
         },
         {
           "mapId": "oz_dun02",
-          "floorLabel": "oz_dun02",
+          "floorLabel": "歐茲迷宮 2樓",
           "classification": "PERSISTENT_NORMAL_CHILD"
         }
       ],
@@ -3555,38 +3534,46 @@
         "y2": 268
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 2,
       "floors": [
         {
           "mapId": "oz_dun01",
-          "displayName": "oz_dun01",
-          "floorDisplayName": "oz_dun01",
+          "displayName": "歐茲迷宮 1樓",
+          "floorDisplayName": "歐茲迷宮 1樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 177,
+          "eligibleMonsterCount": 145,
+          "teleportSafeLanding": {
+            "x": 112,
+            "y": 34,
+            "source": "rathena-warp:oz_dun02:to_oz_dun01"
+          },
+          "paidCostZenyFromBaseLevel67": 1770,
           "mapDetail": "/ro/data/map-info/oz_dun01.json"
         },
         {
           "mapId": "oz_dun02",
-          "displayName": "oz_dun02",
-          "floorDisplayName": "oz_dun02",
+          "displayName": "歐茲迷宮 2樓",
+          "floorDisplayName": "歐茲迷宮 2樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 181,
+          "eligibleMonsterCount": 145,
+          "teleportSafeLanding": {
+            "x": 142,
+            "y": 279,
+            "source": "rathena-warp:oz_dun01:to_oz_dun02"
+          },
+          "paidCostZenyFromBaseLevel67": 1810,
           "mapDetail": "/ro/data/map-info/oz_dun02.json"
         }
       ]
@@ -5587,13 +5574,17 @@
           "floorDisplayName": "艾音貝赫礦山3樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 188,
+          "eligibleMonsterCount": 292,
+          "teleportSafeLanding": {
+            "x": 268,
+            "y": 279,
+            "source": "rathena-script-warp:npc/re/warps/dungeons/ein_dun.txt:14"
+          },
+          "paidCostZenyFromBaseLevel67": 1880,
           "mapDetail": "/ro/data/map-info/ein_dun03.json"
         }
       ]
@@ -5654,7 +5645,8 @@
       "rootMap": "lhz_dun01",
       "childMaps": [
         "lhz_dun02",
-        "lhz_dun03"
+        "lhz_dun03",
+        "lhz_dun04"
       ],
       "childFloors": [
         {
@@ -5671,6 +5663,11 @@
           "mapId": "lhz_dun03",
           "floorLabel": "活體實驗研究所 地下 3樓",
           "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "lhz_dun04",
+          "floorLabel": "活體實驗研究所 地下 4樓",
+          "classification": "PERSISTENT_NORMAL_CHILD"
         }
       ],
       "position": {
@@ -5682,7 +5679,7 @@
       "worldMapSelectable": true,
       "farmMapAvailable": true,
       "teleportAvailable": true,
-      "floorCount": 3,
+      "floorCount": 4,
       "floors": [
         {
           "mapId": "lhz_dun01",
@@ -5728,14 +5725,37 @@
           "floorDisplayName": "活體實驗研究所 地下 3樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 140,
+          "eligibleMonsterCount": 397,
+          "teleportSafeLanding": {
+            "x": 140,
+            "y": 133,
+            "source": "rathena-script-warp:npc/warps/dungeons/lhz_dun.txt:47"
+          },
+          "paidCostZenyFromBaseLevel67": 1400,
           "mapDetail": "/ro/data/map-info/lhz_dun03.json"
+        },
+        {
+          "mapId": "lhz_dun04",
+          "displayName": "活體實驗研究所 地下 4樓",
+          "floorDisplayName": "活體實驗研究所 地下 4樓",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 141,
+          "eligibleMonsterCount": 452,
+          "teleportSafeLanding": {
+            "x": 147,
+            "y": 273,
+            "source": "rathena-script-warp:npc/re/instances/WolfchevLaboratory.txt:2178"
+          },
+          "paidCostZenyFromBaseLevel67": 1410,
+          "mapDetail": "/ro/data/map-info/lhz_dun04.json"
         }
       ]
     },
@@ -6572,11 +6592,18 @@
       "entryMap": "spl_fild01",
       "rootVisibility": "ROOT_VISIBLE",
       "rootMap": "spl_fild01",
-      "childMaps": [],
+      "childMaps": [
+        "nyd_dun01"
+      ],
       "childFloors": [
         {
           "mapId": "spl_fild01",
           "floorLabel": "史波浪壯麗原野",
+          "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "nyd_dun01",
+          "floorLabel": "史波浪壯麗粗暴者的傷口 1樓",
           "classification": "PERSISTENT_NORMAL_CHILD"
         }
       ],
@@ -6589,7 +6616,7 @@
       "worldMapSelectable": true,
       "farmMapAvailable": true,
       "teleportAvailable": true,
-      "floorCount": 1,
+      "floorCount": 2,
       "floors": [
         {
           "mapId": "spl_fild01",
@@ -6609,6 +6636,25 @@
           },
           "paidCostZenyFromBaseLevel67": 1130,
           "mapDetail": "/ro/data/map-info/spl_fild01.json"
+        },
+        {
+          "mapId": "nyd_dun01",
+          "displayName": "史波浪壯麗粗暴者的傷口 1樓",
+          "floorDisplayName": "史波浪壯麗粗暴者的傷口 1樓",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 101,
+          "eligibleMonsterCount": 137,
+          "teleportSafeLanding": {
+            "x": 72,
+            "y": 125,
+            "source": "rathena-script-warp:npc/quests/quests_13_2.txt:1086"
+          },
+          "paidCostZenyFromBaseLevel67": 1010,
+          "mapDetail": "/ro/data/map-info/nyd_dun01.json"
         }
       ]
     },
@@ -7245,7 +7291,9 @@
         "gl_sew02",
         "gl_sew03",
         "gl_sew04",
-        "gl_step"
+        "gl_step",
+        "gl_cas02_",
+        "gl_chyard_"
       ],
       "childFloors": [
         {
@@ -7327,6 +7375,16 @@
           "mapId": "gl_step",
           "floorLabel": "克雷斯特漢姆古城 樓梯密穴",
           "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "gl_cas02_",
+          "floorLabel": "幻象迴廊 2樓",
+          "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "gl_chyard_",
+          "floorLabel": "修道院公墓",
+          "classification": "PERSISTENT_NORMAL_CHILD"
         }
       ],
       "position": {
@@ -7338,7 +7396,7 @@
       "worldMapSelectable": true,
       "farmMapAvailable": true,
       "teleportAvailable": true,
-      "floorCount": 16,
+      "floorCount": 18,
       "floors": [
         {
           "mapId": "gl_cas01",
@@ -7643,6 +7701,36 @@
           },
           "paidCostZenyFromBaseLevel67": 560,
           "mapDetail": "/ro/data/map-info/gl_step.json"
+        },
+        {
+          "mapId": "gl_cas02_",
+          "displayName": "幻象迴廊 2樓",
+          "floorDisplayName": "幻象迴廊 2樓",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 34,
+          "eligibleMonsterCount": 190,
+          "teleportSafeLanding": null,
+          "paidCostZenyFromBaseLevel67": 340,
+          "mapDetail": "/ro/data/map-info/gl_cas02_.json"
+        },
+        {
+          "mapId": "gl_chyard_",
+          "displayName": "修道院公墓",
+          "floorDisplayName": "修道院公墓",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 110,
+          "eligibleMonsterCount": 356,
+          "teleportSafeLanding": null,
+          "paidCostZenyFromBaseLevel67": 1100,
+          "mapDetail": "/ro/data/map-info/gl_chyard_.json"
         }
       ]
     },
@@ -11326,8 +11414,8 @@
         "y2": 762
       },
       "worldMapSelectable": true,
-      "farmMapAvailable": false,
-      "teleportAvailable": false,
+      "farmMapAvailable": true,
+      "teleportAvailable": true,
       "floorCount": 3,
       "floors": [
         {
@@ -11336,13 +11424,17 @@
           "floorDisplayName": "龍巢穴1樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 18,
+          "eligibleMonsterCount": 90,
+          "teleportSafeLanding": {
+            "x": 24,
+            "y": 143,
+            "source": "rathena-warp:lasa_fild02:lasadun01_in"
+          },
+          "paidCostZenyFromBaseLevel67": 180,
           "mapDetail": "/ro/data/map-info/lasa_dun01.json"
         },
         {
@@ -11351,13 +11443,17 @@
           "floorDisplayName": "龍巢穴2樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 140,
+          "eligibleMonsterCount": 90,
+          "teleportSafeLanding": {
+            "x": 22,
+            "y": 171,
+            "source": "rathena-warp:lasa_dun01:lasadun01_to2f"
+          },
+          "paidCostZenyFromBaseLevel67": 1400,
           "mapDetail": "/ro/data/map-info/lasa_dun02.json"
         },
         {
@@ -11366,13 +11462,17 @@
           "floorDisplayName": "龍巢穴3樓",
           "worldMapSelectable": true,
           "childClassification": "PERSISTENT_NORMAL_CHILD",
-          "farmMapAvailable": false,
-          "teleportAvailable": false,
-          "reason": "MAP_ACCESS_RESTRICTED",
-          "minFarmLevel": null,
-          "eligibleMonsterCount": 0,
-          "teleportSafeLanding": null,
-          "paidCostZenyFromBaseLevel67": null,
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 148,
+          "eligibleMonsterCount": 170,
+          "teleportSafeLanding": {
+            "x": 190,
+            "y": 18,
+            "source": "rathena-warp:lasa_dun02:lasadun02_to3f"
+          },
+          "paidCostZenyFromBaseLevel67": 1480,
           "mapDetail": "/ro/data/map-info/lasa_dun03.json"
         }
       ]
@@ -11722,7 +11822,9 @@
         "moc_pryd03",
         "moc_pryd04",
         "moc_pryd05",
-        "moc_pryd06"
+        "moc_pryd06",
+        "moc_prydn1",
+        "moc_prydn2"
       ],
       "childFloors": [
         {
@@ -11754,6 +11856,16 @@
           "mapId": "moc_pryd06",
           "floorLabel": "地下2樓",
           "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "moc_prydn1",
+          "floorLabel": "夢羅克金字塔地下1樓 夢魘",
+          "classification": "PERSISTENT_NORMAL_CHILD"
+        },
+        {
+          "mapId": "moc_prydn2",
+          "floorLabel": "夢羅克金字塔地下2樓 夢魘",
+          "classification": "PERSISTENT_NORMAL_CHILD"
         }
       ],
       "position": {
@@ -11765,7 +11877,7 @@
       "worldMapSelectable": true,
       "farmMapAvailable": true,
       "teleportAvailable": true,
-      "floorCount": 6,
+      "floorCount": 8,
       "floors": [
         {
           "mapId": "moc_pryd01",
@@ -11880,6 +11992,44 @@
           },
           "paidCostZenyFromBaseLevel67": 520,
           "mapDetail": "/ro/data/map-info/moc_pryd06.json"
+        },
+        {
+          "mapId": "moc_prydn1",
+          "displayName": "夢羅克金字塔地下1樓 夢魘",
+          "floorDisplayName": "夢羅克金字塔地下1樓 夢魘",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 115,
+          "eligibleMonsterCount": 312,
+          "teleportSafeLanding": {
+            "x": 220,
+            "y": 9,
+            "source": "rathena-warp:moc_prydn2:PyramidsN2-1"
+          },
+          "paidCostZenyFromBaseLevel67": 1150,
+          "mapDetail": "/ro/data/map-info/moc_prydn1.json"
+        },
+        {
+          "mapId": "moc_prydn2",
+          "displayName": "夢羅克金字塔地下2樓 夢魘",
+          "floorDisplayName": "夢羅克金字塔地下2樓 夢魘",
+          "worldMapSelectable": true,
+          "childClassification": "PERSISTENT_NORMAL_CHILD",
+          "farmMapAvailable": true,
+          "teleportAvailable": true,
+          "reason": "SUPPORTED",
+          "minFarmLevel": 115,
+          "eligibleMonsterCount": 232,
+          "teleportSafeLanding": {
+            "x": 192,
+            "y": 8,
+            "source": "rathena-warp:moc_prydn1:PyramidsN1-2"
+          },
+          "paidCostZenyFromBaseLevel67": 1150,
+          "mapDetail": "/ro/data/map-info/moc_prydn2.json"
         }
       ]
     },

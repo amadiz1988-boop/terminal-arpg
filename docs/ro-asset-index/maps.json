@@ -3112,6 +3112,40 @@
       }
     },
     {
+      "mapId": "ein_dun03",
+      "internalName": "ein_dun03",
+      "aliases": [
+        "ein_dun03"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/ein_dun03.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/ein_dun03.bmp",
+        "sourceSha256": "82dd48877e114a14558902353e12e7aa79da91763acfa05c3fa4b7a9b4792e0b",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/ein_dun03.png",
+        "webSha256": "8efef2878783c10b540ee10cb37a684e60bda7da4f4cd554d80178eb6945a729",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
       "mapId": "ein_fild03",
       "internalName": "ein_fild03",
       "aliases": [
@@ -4312,6 +4346,40 @@
       }
     },
     {
+      "mapId": "gl_cas02_",
+      "internalName": "gl_cas02_",
+      "aliases": [
+        "gl_cas02_"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/gl_cas02_.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/gl_cas02_.bmp",
+        "sourceSha256": "77323c55acf24c153644ea953e868b272d7392693c19129c744877c9a6912611",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/gl_cas02_.png",
+        "webSha256": "61b2e69e9eee62f292feb8550cd30f6fdd5ef50a5011d6954861276d3105eb2e",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
       "mapId": "gl_church",
       "internalName": "gl_church",
       "aliases": [
@@ -4374,6 +4442,40 @@
         "conversion": "BMP to PNG; exact RGB preserved; magenta key made transparent",
         "webPath": "/ro/client/minimaps/gl_chyard.png",
         "webSha256": "f1218fca00db0651e60cfc302e47010d67a6e63a00189e270102e6ab3365f8a6",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "gl_chyard_",
+      "internalName": "gl_chyard_",
+      "aliases": [
+        "gl_chyard_"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/gl_chyard_.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/gl_chyard_.bmp",
+        "sourceSha256": "fd409cf5327182548db7d836fa945ad991600d3c93c2bf8fad696b7d991f4e4d",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/gl_chyard_.png",
+        "webSha256": "dff1d6bc976794f4cf735544d949debde4c18cb8482e4743d52850861bc91be5",
         "modified": true,
         "verified": true,
         "availability": "AVAILABLE"
@@ -6452,6 +6554,108 @@
       }
     },
     {
+      "mapId": "lasa_dun01",
+      "internalName": "lasa_dun01",
+      "aliases": [
+        "lasa_dun01"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/lasa_dun01.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/lasa_dun01.bmp",
+        "sourceSha256": "bfa97882e8b2151285bfd5d1e24ef3efe07d91b94811d9379a276012a59c2e81",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/lasa_dun01.png",
+        "webSha256": "c553244644c45776e84f178518083d951fa93f584f1a7f26e9c085e9b02eedb9",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "lasa_dun02",
+      "internalName": "lasa_dun02",
+      "aliases": [
+        "lasa_dun02"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/lasa_dun02.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/lasa_dun02.bmp",
+        "sourceSha256": "af27b93ec570f0c409ae8cd48b9ba15c015ad90a6ff2481b24de50c41ec54138",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/lasa_dun02.png",
+        "webSha256": "dd1592fd20749a04f15a136a207eeff7d6313f6244d5a4832a808086cbf5cbe5",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "lasa_dun03",
+      "internalName": "lasa_dun03",
+      "aliases": [
+        "lasa_dun03"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/lasa_dun03.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/lasa_dun03.bmp",
+        "sourceSha256": "7998f6c86b2f662f2835e37f39c6bf5de918fa1b6653a2dcf2aa9ee4f11e69ec",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/lasa_dun03.png",
+        "webSha256": "146ef27c6e85ae5fd24ebb925cfd6f98447358dfe35ec1a61b2f65efa8b46ea0",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
       "mapId": "lasa_fild01",
       "internalName": "lasa_fild01",
       "aliases": [
@@ -6642,6 +6846,74 @@
         "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
         "webPath": "/ro/client/minimaps/lhz_dun02.png",
         "webSha256": "44cc3cc3d73e303e4152aa6b9946e87d7512f654bef7b215bb3362906991f4ab",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "lhz_dun03",
+      "internalName": "lhz_dun03",
+      "aliases": [
+        "lhz_dun03"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/lhz_dun03.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/lhz_dun03.bmp",
+        "sourceSha256": "923b6e5ee09a9e3285f9502d34c88288bb0061f14fbf80e2e9a477758ca59ac6",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/lhz_dun03.png",
+        "webSha256": "31ac147faab09f0ee23e9810eeaab17b2d21e22ee27941bd2f8452ed3cdd251b",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "lhz_dun04",
+      "internalName": "lhz_dun04",
+      "aliases": [
+        "lhz_dun04"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/lhz_dun04.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/lhz_dun04.bmp",
+        "sourceSha256": "cdd8a459811fb270784b6d846af9777aaae237cbca934b6aba6c52315c8b9333",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/lhz_dun04.png",
+        "webSha256": "b0a844656cf5a9b58fea06530ce3396b7be2ebecbd439394eac5f9e6b18239f5",
         "modified": true,
         "verified": true,
         "availability": "AVAILABLE"
@@ -7482,6 +7754,40 @@
         "conversion": "BMP to PNG; exact RGB preserved; magenta key made transparent",
         "webPath": "/ro/client/minimaps/mag_dun02.png",
         "webSha256": "f3a8c85b0428740a7732cecfd90a919580b4001d07f93b90131afc0b5e4ee05c",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "mag_dun03",
+      "internalName": "mag_dun03",
+      "aliases": [
+        "mag_dun03"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/mag_dun03.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/mag_dun03.bmp",
+        "sourceSha256": "6abc31b17eb09174bfc42b30ed6e24813fc9b515a4d24ff62d498c70d41d068b",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/mag_dun03.png",
+        "webSha256": "53c7dce79006d0d0e1c38c2e451c10a0819935c4d3cc3fc523e081a00cf3c94a",
         "modified": true,
         "verified": true,
         "availability": "AVAILABLE"
@@ -8986,6 +9292,74 @@
       }
     },
     {
+      "mapId": "moc_prydn1",
+      "internalName": "moc_prydn1",
+      "aliases": [
+        "moc_prydn1"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/moc_prydn1.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/moc_prydn1.bmp",
+        "sourceSha256": "ce553fcd23a32f3068a48911f9da47d9c07590d1730e1809bfcc1bdc965e81b3",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/moc_prydn1.png",
+        "webSha256": "5f515fdb2164eb5c2203904d5e20e49a00d2cb941ac36658b45bc6f1c9e7c4a5",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "moc_prydn2",
+      "internalName": "moc_prydn2",
+      "aliases": [
+        "moc_prydn2"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/moc_prydn2.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/moc_prydn2.bmp",
+        "sourceSha256": "129a53423970b713ac3f24f2c479d6c2b915555325022c37ee37edfa200ffc23",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/moc_prydn2.png",
+        "webSha256": "f23e903ca15435b83f58176a66b0be40b647ba3891de615204b4ce4f9c228846",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
       "mapId": "moc_ruins",
       "internalName": "moc_ruins",
       "aliases": [
@@ -9532,6 +9906,40 @@
       }
     },
     {
+      "mapId": "nyd_dun01",
+      "internalName": "nyd_dun01",
+      "aliases": [
+        "nyd_dun01"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/nyd_dun01.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/nyd_dun01.bmp",
+        "sourceSha256": "cc09690efde74432b65d9f837bde5355758e2e4fa8f864169880d2e952d14a05",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/nyd_dun01.png",
+        "webSha256": "7d4b4248a660987c58248c7f4a248b09049094c9961def5fcfdf0e70d9afb963",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
       "mapId": "odin_tem01",
       "internalName": "odin_tem01",
       "aliases": [
@@ -9696,6 +10104,74 @@
         "conversion": "BMP to PNG; exact RGB preserved; magenta key made transparent",
         "webPath": "/ro/client/minimaps/orcsdun02.png",
         "webSha256": "f0b331571c02ba58e5349aed3cb5a097d1ef66f4dc50463f0fff3fe5b050a382",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "oz_dun01",
+      "internalName": "oz_dun01",
+      "aliases": [
+        "oz_dun01"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/oz_dun01.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/oz_dun01.bmp",
+        "sourceSha256": "d3977d78b56ea2706a4d930c4428f438c0d4d6a61d9aa1cf315e1b3b7ebbcbd1",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/oz_dun01.png",
+        "webSha256": "f9b0419bbbd2bc42e4b6b58d0a8d8828c46af92fc11cdc32bbf772454b68885b",
+        "modified": true,
+        "verified": true,
+        "availability": "AVAILABLE"
+      }
+    },
+    {
+      "mapId": "oz_dun02",
+      "internalName": "oz_dun02",
+      "aliases": [
+        "oz_dun02"
+      ],
+      "translationStatus": "english-fallback",
+      "verificationGrade": "D",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "client-map-minimap-v1",
+          "sourcePath": "data.grf:data/texture/유저인터페이스/map/oz_dun02.bmp",
+          "verifiedAt": "2026-12-06"
+        }
+      ],
+      "assetStatus": "ready",
+      "miniMap": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data/texture/유저인터페이스/map/oz_dun02.bmp",
+        "sourceSha256": "88cef1451328963e074a3b6ab699b807f38198998edf360a42edb16953a95d5a",
+        "archiveSha256": null,
+        "sourceWidth": 512,
+        "sourceHeight": 512,
+        "assetRole": "map-minimap",
+        "conversion": "BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent",
+        "webPath": "/ro/client/minimaps/oz_dun02.png",
+        "webSha256": "04d79639a1917b3aaaf1ef40bb8381a78969a31cf800e7261734a914090343e1",
         "modified": true,
         "verified": true,
         "availability": "AVAILABLE"
