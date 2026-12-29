@@ -13,6 +13,7 @@ import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import EntityComposer from './vendor/rbl/Renderer/Entity/EntityComposer.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
+import Poison from './vendor/rbl/Renderer/Effects/PoisonEffect.js';
 import Configs from './vendor/rbl/Core/Configs.js';
 import Client from './vendor/rbl/Core/Client.js';
 import PacketVer from './vendor/rbl/__stubs__/Network/PacketVerManager.js';
@@ -203,6 +204,7 @@ export function watchContext({ Renderer, getContext, parts = () => [], on, doc =
     PostProcess.recreateFbo(gl, c.width, c.height);
     SpriteBatch.contextRestored();
     SpriteRenderer.contextRestored?.(); // M43：單畫路徑的 uniform 快取（打包時加，scripts/gen-odin-rbl-bundle.mjs spriteRestore）
+    Poison.contextRestored?.(); // 中毒畫面那張 1×1 白圖：打包後不再每格問還在不在，換了環境要說一聲（gen-odin-rbl-bundle.mjs poisonKeep）
     EntityComposer.reset();
     try { reloadDamage(gl); } catch (error) { console.error('damage glyphs not reloaded', error); } // 幾個字樣讀不到，不能讓整個畫面回不來
     texturesReset(); // odin-rbl-textures 的解碼／上傳快取
