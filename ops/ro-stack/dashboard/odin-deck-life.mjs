@@ -1,7 +1,7 @@
 // G8L-211 居民去看風景、搭船搭飛空艇：把時間表（odin-sight-plan.mjs）接到會生活的城鎮（odin-town-life.mjs）上。
 // 不另做一套畫人的：一座城的劇本外面包一層，時間表裡的人照時間表、其他人照舊；點人、聊天、泡泡、表情、放圖收圖、人數上限全部沿用。甲板＝一座沒有居民的城，只有時間表裡的人。
 // 大家看到的一樣：全部由班次編號算，伺服器 0 封包、沒有計時器。只有「第幾次遇到」「今天找過玩家幾次」是這支手機自己的。沒裝＝和以前完全一樣。
-import { hash32 } from './odin-gfx-sky.mjs';
+import { gameHour, hash32 } from './odin-gfx-sky.mjs';
 import { STYLES, far, heading, pose, trace } from './odin-town-path.mjs';
 import { createTown } from './odin-town-plan.mjs';
 import { ACTS, MOOD_NAMES, SIGHT, boardAt, createArea, createCrowd, deckCrowd, draw, lurch, murmurs, offAt, shoreArea, walk } from './odin-sight-plan.mjs';
@@ -10,6 +10,7 @@ const FOREVER = 1e15; // 包過的城直接用伺服器時刻查（班次不照�
 const PASS = 15000; // 穿過空港裡面多久
 const EARLY = 150000, LATE = 160000; // 岸上：船到前多久開始有人來、開走後多久一定都走了
 const ACTIVE = new Set(['board', 'cruise', 'calm']); // 甲板上可以找玩家說話的階段；其他時候大家顧自己
+const LEG = Object.freeze({ 登船: 'board', 等候: 'wait', 剛起飛: 'depart', 剛開船: 'depart', 航行中: 'cruise', 亂流中: 'bump', 大浪中: 'bump', 亂流後: 'calm', 大浪後: 'calm', 快到站: 'near', 下船後: 'landed', 船來之前: 'before', 船到了: 'docked', 看完了: 'gone' }), DOES = Object.freeze({ 走: 'walk', 看: 'look', 望: 'gaze', 抓: 'hold-rail', 扶: 'hold-rail', 躲: 'hide', 換邊: 'cross', 聊: 'talk', 靠: 'lean', 跳: 'cheer', 排: 'queue', 送: 'wave-off', 退: 'step-back', 等: 'wait' });
 const FACE = Object.freeze({ 開心: 18, 平靜: null, 驚訝: 0, 害羞: 4, 難過: 28, 生氣: 7 });
 
 // data：public/ro/data/town-life/sight.json；book：台詞與個性（私有素材，沒有就只有動作）；ships：船班（odin-ship-*.mjs）；away(編號, 時刻)：正在外出（odin-town-travel.mjs）；walkable(x, y)：現在這張圖的走路格
@@ -31,12 +32,14 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
 
   // ---- 時間表 → 一個人一份 { key, from, to, segs, cues, jolts }
   const script = (p, key, extra = {}) => { const cues = extra.cues ?? []; for (const a of p.acts) { const A = ACTS[a.act]; if (A?.emo !== undefined) cues.push({ t: a.t0 + 500, emo: A.emo }); if (A?.hop) cues.push({ t: a.t0 + 500, hop: A.hop }); if (a.brace) cues.push({ t: a.brace + 900 + hash32('sigh', p.id, a.brace) % 2500, emo: [4, 9, 33][hash32('relief', p.id, a.brace) % 3] }); } return { key, who: p.id, acts: p.acts, segs: p.segs, from: p.segs[0].t0, to: p.segs.at(-1).t1, ...extra, cues: cues.toSorted((a, b) => a.t - b.t) }; };
-  const talk = (list, ps, lines) => { for (const m of lines) list.find(s => s.who === m.p.id)?.cues.push({ t: m.t, stage: m.stage, act: ACTS[m.act]?.say ?? { 扶: '踉蹌扶欄', 排: '去出口排隊' }[m.act] ?? '' }); for (const s of list) s.cues.sort((a, b) => a.t - b.t); return list; };
+  const talk = (list, ps, lines) => { const said = new Set(); for (const m of lines.toSorted((a, b) => a.t - b.t)) { const k = `${m.p.id}:${m.stage}`; if (said.has(k)) continue; said.add(k); /* 同一趟、同一個時候的話只說一次 */ list.find(s => s.who === m.p.id)?.cues.push({ t: m.t, stage: m.stage, act: ACTS[m.act]?.say ?? { 扶: '踉蹌扶欄', 排: '去出口排隊' }[m.act] ?? '' }); } for (const s of list) s.cues.sort((a, b) => a.t - b.t); return list; };
   function deck(f, map, walkable) {
     const area = keep(areas, map, () => { const s = spots(walkable, f.kind); return createArea({ ...s, keep: (x, y) => Math.abs(x - s.from[0]) < 3 && Math.abs(y - s.from[1]) < 3 }); }), b = ships.bump(f), ps = deckCrowd({ f, people: people(f), area, bump: b, near: ships.NEAR[f.kind] }), jolts = [...(b?.jolts.length ? b.jolts : []), { at: 0, k: 0.45 }, { at: (f.arriveAt - f.departAt) / 1000, k: 0.45 }];
-    const at = s => f.departAt + s * 1000, stage = t => (t < f.departAt ? '等候' : t < at(75) ? (f.kind === 'air' ? '剛起飛' : '剛開船') : b && t >= at(b.from) && t < at(b.to) ? (f.kind === 'air' ? '亂流中' : '大浪中') : b && t >= at(b.to) && t < at(b.to + 45) ? (f.kind === 'air' ? '亂流後' : '大浪後') : t > f.arriveAt - ships.NEAR[f.kind] * 1000 ? '快到站' : '航行中');
+    const at = s => f.departAt + s * 1000, stage = t => (t < f.departAt ? '登船' : t < at(75) ? (f.kind === 'air' ? '剛起飛' : '剛開船') : b && t >= at(b.from) && t < at(b.to) ? (f.kind === 'air' ? '亂流中' : '大浪中') : b && t >= at(b.to) && t < at(b.to + 45) ? (f.kind === 'air' ? '亂流後' : '大浪後') : t > f.arriveAt - ships.NEAR[f.kind] * 1000 ? '快到站' : '航行中');
     const list = ps.map(p => script(p, `r${p.id}`, { f, stage, jolts, cues: b?.jolts.length ? [{ t: f.departAt + (b.jolts[0].at + 0.35) * 1000 + p.j * 260, emo: [0, 4, 0, 23][p.j % 4] }] : [] }));
-    return talk(list, ps, murmurs(ps, f.openAt + 40000, f.arriveAt - 8000, f.id, quiet(f)).map(m => ({ ...m, stage: m.t < f.departAt ? '登船' : stage(m.t) })));
+    const has = (p, t) => Boolean(book?.say?.[p.id]?.some(v => v.by === 'me' && v.on === stage(t))), lines = murmurs(ps, f.openAt + 40000, f.arriveAt - 8000, f.id, [...quiet(f), ...(b ? [[at(b.from), at(b.to)]] : [])], has).map(m => ({ ...m, stage: stage(m.t) }));
+    if (b) draw(`gasp-${f.id}`, ps.filter(p => has(p, at(b.from + 1))).map(p => p.id), 2).forEach((id, k) => lines.push({ t: at(b.from + 1.6 + k * 2.6), p: ps.find(p => p.id === id), act: '扶', stage: stage(at(b.from + 1)) })); // 搖起來那幾秒：最多兩個人先後叫一聲
+    return talk(list, ps, lines);
   }
 
   // ---- 岸上：等船的乘客、來看船的本地人、剛下船的乘客
@@ -122,7 +125,7 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
     return { ...base, data: { ...base.data, cast: all }, T: FOREVER, time: ms => ms, agents, where, sights: true,
       now(a, ms) { load(ms); if (find(a.p, ms)) return byLap.get(a); return a.extra ? null : base.now(a, ms); },
       distance(a, ms, x, y, near) { const s = find(a.p, ms), rest = soon(a.p, ms); if (!s) { if (a.extra || a.lap?.extra) return [Infinity, rest]; const [d, left] = base.distance(a.sight ? a.lap : a, base.time(ms), x, y, near); return [d, Math.min(left, rest)]; } const o = where(a, ms, {}); return [Math.max(Math.abs(o.x - x), Math.abs(o.y - y)), 2000]; },
-      state: (a, ms) => { const s = find(a.p, ms); if (!s) return null; return { f: s.f, stage: s.stage(ms), act: s.acts.find(v => ms >= v.t0 && ms < v.t1)?.act ?? '走', deck: Boolean(decks[map]) }; },
+      state: (a, ms) => { const s = find(a.p, ms); if (!s) return null; return { f: s.f, stage: s.stage(ms), dusk: gameHour(ms) >= 17 && gameHour(ms) < 19, act: s.acts.find(v => ms >= v.t0 && ms < v.t1)?.act ?? '走', deck: Boolean(decks[map]) }; },
     };
   }
 
@@ -130,16 +133,18 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   const read = () => { try { return JSON.parse(store?.getItem(`g8l-ride-${charId()}`) ?? '{}'); } catch { return {}; } };
   const times = (who, f, mark = false) => { const all = read(), v = all[who]; if (v?.[1] === f.id) return v[0]; const n = (v?.[0] ?? 0) + 1; if (mark) { all[who] = [n, f.id]; try { store?.setItem(`g8l-ride-${charId()}`, JSON.stringify(all)); } catch { /* 不能存：每次都當第一次 */ } } return n; };
   const NAME = { einbroch: '艾音布羅克', yuno: '朱諾', lighthalzen: '里希塔樂', izlude: '依斯魯得', alberta: '艾爾貝塔' };
-  function line2(who, f, stage, by, nth) { // 挑一句；條件不合的不說
-    const L = (book?.say?.[who] ?? []).filter(v => v.on === stage && v.by === by && fits(v.if, f, nth, book.say[who])); return L.length ? L[hash32('line', f.id, who, stage) % L.length] : null;
+  function line2(who, f, stage, by, nth, dusk = false) { // 挑一句；條件不合的不說
+    const L = (book?.say?.[who] ?? []).filter(v => v.on === stage && v.by === by && fits(v.if, f, nth, book.say[who], dusk)); return L.length ? L[hash32('line', f.id, who, stage) % L.length] : null;
   }
-  const fits = (cond, f, nth, all) => { if (!cond) return true; const [, k, op, v] = cond.match(/^(.+?)(>=|=)(.+)$/) ?? []; if (k === '次') return op === '=' ? nth === Number(v) : nth >= Number(v); if (k === '下一站') return v === '其他' ? !all.some(w => w.if === `下一站=${NAME[f.to]}`) : v === NAME[f.to]; return false; };
+  const fits = (cond, f, nth, all, dusk) => { if (!cond) return true; const [, k, op, v] = cond.match(/^(.+?)(>=|=)(.+)$/) ?? []; if (k === '次') return op === '=' ? nth === Number(v) : nth >= Number(v); if (k === '下一站') return v === '其他' ? !all.some(w => w.if === `下一站=${NAME[f.to]}`) : v === NAME[f.to]; return k === '時段' && (v === '黃昏') === dusk; };
   return {
     has: map => Object.hasOwn(decks, map) || Object.hasOwn(data.maps, map), deck: map => Object.hasOwn(decks, map),
     town: (map, base, walkable) => town(map, base ?? createTown({ map, T: 7200000, nodes: [], seats: [], cast: [], still: [], eggs: [], script: '' }), walkable),
     murmur: (who, f, cue) => { const v = line2(who, f, cue.stage, 'me', times(who, f)); return v && { text: v.t, emo: FACE[v.f] ?? null, id: v.n }; },
-    greets: (who, s) => room() && Boolean(line2(who, s.f, s.stage, 'ask', times(who, s.f))),
-    hello: (who, s) => { const v = line2(who, s.f, s.stage, 'ask', times(who, s.f, true)); if (!v) return null; count(who); return { hi: v.t, scene: true }; },
+    greets: (who, s) => room() && Boolean(line2(who, s.f, s.stage, 'ask', times(who, s.f), s.dusk)),
+    hello: (who, s) => { const v = line2(who, s.f, s.stage, 'ask', times(who, s.f, true), s.dusk); if (!v) return null; count(who); return { hi: v.t, scene: true }; },
+    // 他現在在做什麼（代號，給聊天的現場資訊；中文句子由伺服器自己寫）
+    doing: (who, s) => ({ at: s.deck ? (s.f.kind === 'air' ? 'airship-deck' : 'ship-deck') : s.f.kind === 'air' ? 'airship-dock' : 'harbor', leg: LEG[s.stage] ?? 'cruise', state: DOES[s.act] ?? 'look', nth: Math.min(3, times(who, s.f)) }),
     speak, may: (map, ms) => !decks[map] || ACTIVE.has(ships.voyage(decks[map], ms, ships.epoch).stage),
     // 這個人這一刻在船上（含上下船前後）：城裡、野外路過都別再出現
     aboard: (id, ms) => ['air', 'ship'].some(k => around(k, ms).some(f => ms > f.openAt - 420000 && ms < f.arriveAt + 180000 && crew(f).includes(id))),

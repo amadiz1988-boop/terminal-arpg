@@ -188,6 +188,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     pause(q) { if (q.at.go && q.lag < LIFE.halt * 1.5) { q.halt = now() + LIFE.halt; q.lag ||= 1; whereIs(q, town.time(last), q.at); } glance(q, [mx, my], now(), LIFE.halt); }, // 停一下、看玩家
     foot(q, box) { const e = q?.on && !q.out && get(q.gid); return e ? spot(e.position[0], e.position[1], box) : null; },
     scene: id => { const q = line.find(v => v.guest && v.p.who === id), s = q && scene(q); return s ? sight.hello(id, s) : null; }, // 看風景的人主動開口：說現場的話，算進今天的次數
+    doing: q => { const s = scene(q); return s ? sight.doing(q.p.who, s) : null; }, // 聊天的現場資訊：他在哪、在做什麼（代號）
     look: q => picture(q.p.c.walk, q.p.who), // 沒有人像的人，橫幅用他自己的走路圖
     now, hero: () => { const p = hero()?.position; return p ? [p[0], p[1]] : null; }, walkable, ready: () => on && (!curtain || now() - entered >= LIFE.veil), // 真人多、手機吃力只少放走動的人（quota），打招呼照來：一次本來就只有一位
     people: r => line.filter(q => q.on && q.fade >= 1 && !q.leaving && q.p.own && Math.abs(q.off) < 0.05 && q.near <= r && greets(q) && town.now(q.lap, last + LIFE.visit) === q.a).map(q => ({ q, x: q.at.x, y: q.at.y, d: q.near })), // 快要出城的不來

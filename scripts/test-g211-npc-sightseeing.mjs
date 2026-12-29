@@ -79,6 +79,8 @@ test('主動開口：說現場的話、算進同一份每日次數；第二次�
   const store = new Map(), told = []; let room = true; const s = make({ store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, room: () => room, count: id => told.push(id) }), [f, g] = flights('air', 2), id = data.riders[0].id, on1 = { f, stage: '航行中' }, on2 = { f: g, stage: '航行中' };
   assert.equal(s.greets(id, on1), true); assert.deepEqual(s.hello(id, on1), { hi: '假台詞一', scene: true }); assert.equal(s.hello(id, on1).hi, '假台詞一'); assert.equal(s.hello(id, on2).hi, '假台詞二'); assert.deepEqual(told, [id, id, id]);
   assert.equal(s.greets(id, { f, stage: '亂流中' }), false); room = false; assert.equal(s.greets(id, on2), false);
+  assert.deepEqual(s.doing(id, { ...on2, act: '抓', deck: true }), { at: 'airship-deck', leg: 'cruise', state: 'hold-rail', nth: 2 }); for (const v of Object.values(s.doing(id, { ...on1, act: '沒見過' })).slice(0, 3)) assert.match(v, /^[a-z][a-z0-9_-]{0,39}$/);
+  const sea = make({ book: { moods, kinds: {}, say: { [id]: [{ on: '航行中', by: 'ask', if: '時段=黃昏', t: '傍晚' }, { on: '航行中', by: 'ask', if: '時段=其他', t: '白天' }] } } }); assert.equal(sea.hello(id, { ...on1, dusk: true }).hi, '傍晚'); assert.equal(sea.hello(id, on1).hi, '白天');
   assert.equal(s.may('deck', f.departAt + 30000), false); assert.equal(s.may('deck', f.departAt + 100000), true); assert.equal(make({ book: null }).greets(id, on1), false); // 抓不到台詞：只有動作
 });
 test('接上舞台：甲板上真的有人、會冒表情、亂流時身體歪；沒裝就沒有人', () => {
@@ -92,3 +94,8 @@ test('接上舞台：甲板上真的有人、會冒表情、亂流時身體歪�
   life.clear(); assert.equal(ents.size, 0); assert.equal(life.diagnostics().broken, false);
 });
 test('長路資料是照現在的城鎮劇本產的', () => { execFileSync(process.execPath, [join(import.meta.dirname, 'gen-sight-routes.mjs'), '--check'], { stdio: 'pipe' }); });
+test('自言自語：同一時間最多一個人出聲，只挑那時候有話說的人；亂流那幾秒一定有人叫出來', () => {
+  const lines = ['登船', '剛起飛', '亂流中'].map((on, k) => ({ n: `m${k}`, on, by: 'me', t: on })), s = make({ book: { moods, kinds: {}, say: Object.fromEntries(data.riders.map(r => [r.id, lines])) } }), town = s.town('deck', null, on), f = busyFlight, said = new Map();
+  play(town, f.openAt, f.arriveAt, 500, (p, o, t, st) => { const c = o?.cue; if (c?.stage && st?.f.id === f.id) said.set(`${p}:${c.t}`, [c.t, s.murmur(data.riders[p].id, f, c)?.text]); });
+  const L = [...said.values()].sort((a, b) => a[0] - b[0]); assert.ok(L.length >= 3 && L.length <= 12 && L.every(v => v[1])); for (let k = 1; k < L.length; k++) assert.ok(L[k][0] - L[k - 1][0] > 2000); assert.ok(L.filter(v => v[1] === '亂流中').length >= 1);
+});

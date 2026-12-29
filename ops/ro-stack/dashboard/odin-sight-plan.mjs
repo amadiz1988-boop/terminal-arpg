@@ -149,10 +149,10 @@ export function shoreArea({ cells, ship, gate, exit, seats = [], reach = SIGHT.r
 }
 
 // 自言自語排在什麼時候：全部的人合計每 SIGHT.murmur 一句，避開廣播 quiet: [[從, 到], …]；挑那一刻站著的人輪流說。回 [{ t, p, act }]
-export function murmurs(ps, t0, t1, salt, quiet = []) {
+export function murmurs(ps, t0, t1, salt, quiet = [], can = () => true) { // can(人, 時刻)：那時候他有話可說
   const L = []; let was = null; for (let t = t0; t < t1; t += SIGHT.murmur + hash32('gap', salt, L.length, t) % 9000) {
     if (quiet.some(([a, b]) => t > a - 5000 && t < b)) continue;
-    const on = ps.flatMap(p => { const a = p.acts.find(v => v.t0 + 1500 < t && v.t1 > t + 4000); return a && p.id !== was ? [[p, a]] : []; }); if (!on.length) continue;
+    const on = ps.flatMap(p => { const a = p.acts.find(v => v.t0 + 1500 < t && v.t1 > t + 4000); return a && p.id !== was && can(p, t) ? [[p, a]] : []; }); if (!on.length) continue;
     const [p, a] = on[hash32('murmur', salt, t) % on.length]; was = p.id; L.push({ t, p, act: a.act });
   }
   return L;
