@@ -12,26 +12,21 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { createHash, webcrypto } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createOpeningPreload } from '../ops/ro-stack/dashboard/opening-preload.mjs';
+import { SW, ORIGIN, sha, countedCrypto, settle, fakeCaches, swWorld, fakeServer } from './lib/asset-sw-world.mjs';
 import { clearAssetCache, cachedAsset, registerAssetCache, warmVersions, ASSET_CACHES } from '../ops/ro-stack/dashboard/asset-cache.mjs';
 
 const DASH = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => fs.readFileSync(path.join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const SW = read('asset-sw.js'), VERSIONS = read('asset-versions.mjs');
+const VERSIONS = read('asset-versions.mjs');
 const swap = (source, from, to) => { assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return source.replace(from, () => to); };
 // asset-versions.mjs 的相對 import 換成絕對網址，才能從 data: URL 載入（變異用）。
 const loadVersions = (source = VERSIONS) => import(`data:text/javascript;base64,${Buffer.from(source
   .replace("'./appearance-static.mjs'", `'${pathToFileURL(path.join(DASH, 'appearance-static.mjs')).href}'`)
   .replace("'./rbl-client-static.mjs'", `'${pathToFileURL(path.join(DASH, 'rbl-client-static.mjs')).href}'`)).toString('base64')}`);
-const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-// sweep() 在背景跑、每個檔算一次雜湊（執行緒池，機器忙時會慢）：還有雜湊在算就重數，30 輪都沒有才算停了。
-let digesting = 0;
-const countedCrypto = { subtle: { digest: async (...args) => { digesting += 1; try { return await webcrypto.subtle.digest(...args); } finally { digesting -= 1; } } } };
-const settle = async () => { for (let idle = 0; idle < 30; idle = digesting ? 0 : idle + 1) await new Promise(resolve => setImmediate(resolve)); };
-
 // 假的 http response：記下 writeHead／setHeader／end。
 function fakeResponse() {
   const res = { status: 0, headers: {}, body: undefined, set: {} };
@@ -150,74 +145,6 @@ function pinRules(mod) {
   }
 }
 
-// ── Service Worker（vm 裡跑真的 asset-sw.js，假的 caches／fetch）────────────
-const ORIGIN = 'https://play.example';
-function fakeCaches() {
-  const stores = new Map();
-  const keyOf = request => { const url = new URL(typeof request === 'string' ? request : request.url, ORIGIN); return url.pathname + url.search; };
-  const open = async name => {
-    if (!stores.has(name)) stores.set(name, new Map());
-    const store = stores.get(name);
-    return {
-      match: async request => { const hit = store.get(keyOf(request)); return hit ? hit.clone() : undefined; },
-      put: async (request, response) => { const bytes = new Uint8Array(await response.arrayBuffer()); store.delete(keyOf(request)); store.set(keyOf(request), new Response(bytes, { status: response.status, headers: response.headers })); },
-      delete: async request => store.delete(keyOf(request)),
-      keys: async () => [...store.keys()].map(key => new Request(ORIGIN + key)),
-    };
-  };
-  return { stores, open, delete: async name => stores.delete(name), match: async () => undefined };
-}
-function swWorld(net, source = SW, hold = null) {
-  const handlers = {}, calls = [], caches = fakeCaches();
-  const fetch = async (input, init = {}) => {
-    const url = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
-    const range = typeof input === 'string' ? init.headers?.range : input.headers?.get?.('range');
-    calls.push({ path: url.pathname + url.search, cache: init.cache, range: range ?? null });
-    if (hold) await hold(url);
-    const answer = net(url, range);
-    return answer instanceof Response ? answer : new Response(null, { status: 404 });
-  };
-  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim: async () => {} } };
-  runInNewContext(source, { self, caches, fetch, crypto: countedCrypto, TextEncoder, ReadableStream, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
-  const waits = [];
-  async function request(pathname, { mode = 'cors', method = 'GET', range = null } = {}) {
-    const headers = new Headers(range ? { range } : {});
-    let responded = Promise.resolve(null);
-    const event = { request: { url: ORIGIN + pathname, method, mode, headers, signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) };
-    handlers.fetch(event);
-    await Promise.all(waits.splice(0)); // the navigation's root load
-    const response = await responded;
-    await Promise.all(waits.splice(0)); await settle();
-    return response;
-  }
-  function raw(pathname, range) {
-    let responded = null;
-    handlers.fetch({ request: { url: ORIGIN + pathname, method: 'GET', mode: 'no-cors', headers: new Headers(range ? { range } : {}), signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) });
-    return responded;
-  }
-  const stored = async () => { await Promise.all(waits.splice(0)); await settle(); };
-  async function message(data) { await handlers.message({ data, waitUntil: p => waits.push(p) }); await Promise.all(waits.splice(0)); await settle(); }
-  return { request, raw, stored, calls, caches, handlers, message };
-}
-// 一台假的伺服器：table = { key: 內容 }，版本＝內容的 sha 前 16；?v= 對才帶 x-asset-v。
-function fakeServer(contents, { untracked = new Set(), redirected = new Set() } = {}) {
-  const table = () => { const shards = {}; for (const [key, text] of Object.entries(contents)) { if (untracked.has(key)) continue; const id = /^\/api\/(auction|gacha)\/assets\//.exec(key)?.[1] ?? createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2); (shards[id] ??= {})[key] = sha(text).slice(0, 16); } return shards; };
-  const shardHash = body => sha(JSON.stringify(body)).slice(0, 16);
-  return (url, range) => {
-    const shards = table();
-    if (url.pathname === '/ro/asset-versions.json') return Response.json({ schema: 'g8-asset-versions/1', shards: Object.fromEntries(Object.entries(shards).map(([id, body]) => [id, shardHash(body)])) });
-    const piece = /^\/ro\/asset-versions\/([0-9a-f]{2}|auction|gacha)\.([0-9a-f]{16})\.json$/.exec(url.pathname);
-    if (piece) return shards[piece[1]] && shardHash(shards[piece[1]]) === piece[2] ? Response.json(shards[piece[1]]) : null;
-    const decoded = decodeURIComponent(url.pathname), key = decoded.startsWith('/ro/client/rbl/') ? decoded.toLowerCase() : decoded, text = contents[key];
-    if (text === undefined) return null;
-    const v = url.searchParams.get('v'), ok = v === sha(text).slice(0, 16);
-    if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range), part = text.slice(Number(a), b ? Number(b) + 1 : undefined); // 同 asset-versions.mjs:145：?v= 對的 206 也帶 x-asset-v
-      return new Response(part, { status: 206, headers: { 'content-range': `bytes ${a}-${Number(a) + part.length - 1}/${text.length}`, ...(ok ? { 'x-asset-v': v } : {}) } }); }
-    const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', 'content-length': String(Buffer.byteLength(text)), ...(ok ? { 'x-asset-v': v } : {}) } });
-    if (redirected.has(key)) Object.defineProperty(response, 'redirected', { value: true });
-    return response;
-  };
-}
 const assetCalls = calls => calls.filter(call => !call.path.startsWith('/ro/asset-versions'));
 
 async function swRules(source = SW) {
@@ -580,36 +507,6 @@ test('service worker: same version from the store with no request, changed file 
 test('service worker: the lobby, auction and gacha files, and the way an iPhone asks for a film (asset-sw.js)', { timeout: 60_000 }, async () => { await privateRules(); });
 
 test('service worker: the page-listed files\' version shards are fetched side by side once (warm-versions)', { timeout: 60_000 }, async () => { await warmRules(); });
-// Chrome 中止同一支影音前後段來源不同的播放：網路回應有網址，本機切的段沒有。交給 <video>／<audio> 的每一段都不帶網址，其餘照伺服器的。
-async function oneSourceRules(source = SW) {
-  const FILM = '/ro/client/npcs/film.mp4', NAMED = '/assets/ui-themes/merchant-trump/loop.0123456789abcdef.mp4', text = 'film-bytes!', base = fakeServer({ [FILM]: text, [NAMED]: text });
-  const asIfFetched = (response, url) => Object.defineProperty(response, 'url', { value: url.href });
-  for (const file of [FILM, NAMED]) {
-    let body, answers = 0;
-    const world = swWorld((url, range) => { const answer = base(url, range); if (url.pathname !== file) return answer;
-      answers++; if (range !== 'bytes=0-') return asIfFetched(answer, url);
-      return asIfFetched(new Response(new ReadableStream({ start(c) { body = c; c.enqueue(new TextEncoder().encode('film-')); } }), { status: 206, statusText: 'Partial Content', headers: { ...Object.fromEntries(answer.headers), etag: '"e"' } }), url); }, source);
-    await world.request('/', { mode: 'navigate' });
-    const first = await Promise.race([world.raw(file, 'bytes=0-'), new Promise(resolve => { setTimeout(resolve, 2000, null); })]);
-    assert.ok(first, 'the first bytes reach the element before the last ones are here');
-    assert.equal(first.url, '', 'the first piece carries no network address');
-    assert.equal(first.status, 206); assert.equal(first.statusText, 'Partial Content'); assert.equal(first.headers.get('content-range'), `bytes 0-${text.length - 1}/${text.length}`);
-    assert.equal(first.headers.get('etag'), '"e"'); if (file === FILM) assert.equal(first.headers.get('x-asset-v'), sha(text).slice(0, 16));
-    const reader = first.body.getReader(); assert.equal(new TextDecoder().decode((await reader.read()).value), 'film-');
-    const jumped = await world.raw(file, 'bytes=5-'); // asked while the rest still comes in: this one goes to the network
-    assert.equal(jumped.url, '', 'a later piece from the network looks the same'); assert.equal(await jumped.text(), 'bytes!');
-    body.enqueue(new TextEncoder().encode('bytes!')); body.close(); assert.equal(new TextDecoder().decode((await reader.read()).value), 'bytes!');
-    await world.stored(); answers = 0;
-    const later = await world.request(file, { range: 'bytes=5-' }); // 擱一陣子再播：從本機切
-    assert.equal(later.url, first.url, 'the pieces before and after the pause have one source'); assert.equal(await later.text(), 'bytes!'); assert.equal(answers, 0, 'the whole file came down once');
-  }
-  // 沒登入之類的回答不動；不是分段的請求也不動（頁面會看它的網址）。
-  const refused = asIfFetched(new Response('{"error":"login"}', { status: 401 }), new URL(ORIGIN + NAMED)), out = swWorld((url, range) => (url.pathname === NAMED ? refused : base(url, range)), source);
-  await out.request('/', { mode: 'navigate' }); assert.equal(await out.raw(NAMED, 'bytes=0-'), refused);
-  const plain = swWorld((url, range) => { const answer = base(url, range); return url.pathname === NAMED ? asIfFetched(answer, url) : answer; }, source);
-  await plain.request('/', { mode: 'navigate' }); assert.notEqual((await plain.raw(NAMED)).url, '');
-}
-test('service worker: every piece of a film or song has one source, before and after a pause (asset-sw.js)', { timeout: 60_000 }, async () => { await oneSourceRules(); });
 test('service worker and server name a URL the same way', { timeout: 30_000 }, async () => {
   await keyParity(await import('../ops/ro-stack/dashboard/asset-versions.mjs'));
 });
@@ -735,11 +632,6 @@ const SW_MUTANTS = [
   ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {})); }", 'else release();'],
   ['whole file before the first byte', 'void stored.then(finish); return response;', 'await stored; finish(); return response;'],
   ['public list asks the table', "if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request);", ''],
-  ['pieces from two sources', "request.headers.has('range') ? answer(event, url).then(own) : answer(event, url)", 'answer(event, url)'],
-  ['first piece only', 'if (!response.url || ', "if (!response.url || !(response.headers.get('content-range') ?? '').startsWith('bytes 0-') || "],
-  ['headers dropped', 'statusText: response.statusText, headers: response.headers }', 'statusText: response.statusText }'],
-  ['refusal rebuilt', '(response.status !== 200 && response.status !== 206)', 'false'],
-  ['every answer rebuilt', "request.headers.has('range') ? answer(event, url).then(own) : answer(event, url)", 'answer(event, url).then(own)'],
   ['stream not kept', "if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);", ''],
   ['stream kept unconfirmed', "&& !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);\n    if (whole)", "&& true;\n    if (whole)"],
   ['partial 206 kept', 'Number(span[1]) + 1 === Number(span[2])', 'true'],
@@ -818,7 +710,7 @@ test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a
   for (const [name, from, to] of SW_MUTANTS) {
     const source = swap(SW, from, to);
     const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
-    try { await swRules(source); await answered(() => privateRules(source)); await answered(() => oneSourceRules(source)); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+    try { await swRules(source); await answered(() => privateRules(source)); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
   }
   for (const [name, from, to] of SERVER_MUTANTS) {
     let mod;

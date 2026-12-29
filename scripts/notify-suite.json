@@ -43,6 +43,7 @@
     "scripts/test-g211-account-viewer-takeover.mjs",
     "scripts/test-g211-actor-still.mjs",
     "scripts/test-g211-asset-cache.mjs",
+    "scripts/test-g211-asset-one-source.mjs",
     "scripts/test-g211-bag-tidy.mjs",
     "scripts/test-g211-bridge-hold.mjs",
     "scripts/test-g211-chat-r4d-browser.mjs",
