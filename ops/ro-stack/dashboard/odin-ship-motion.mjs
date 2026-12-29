@@ -9,7 +9,7 @@ const bump = (a, b, x) => x <= a || x >= b ? 0 : Math.sin(Math.PI * (x - a) / (b
 export const BERTH = Object.freeze({
   air: {
     einbroch: { x: 90, y: 292, z: 20, heading: 180, scale: 1.5, turn: 1, out: 230 },
-    yuno: { x: 112, y: 260, z: 30.2, heading: 90, scale: 1.5, turn: 1, out: 131 },
+    yuno: { x: 110, y: 263.5, z: 30.2, heading: 90, scale: 1.5, turn: 1, out: 131 },
     lighthalzen: { x: 324, y: 61, z: 5.1, heading: 270, scale: 1.4, turn: 1, out: 53 },
     izlude: { x: 228, y: 73, z: -0.1, heading: 278, scale: 1.5, turn: -1, out: 213 },
   },
@@ -24,7 +24,7 @@ export const EXTRA = Object.freeze({ ship: 90, air: 45 });
 // 從停靠點往前（離開）或往回（抵達）積分：s＝離停靠那一刻幾秒；v 格／秒、climb 格／秒、turn 是「轉到第幾成」的速率（最後正規化成總度數）。
 // 抵達是倒著走同一種曲線，所以一定停在停靠點上，速度從頭到尾單調變慢。
 const PLAN = {
-  shipIn: { v: s => 5.1 * ss(5, 62, s) + 1.5 * ss(0, 30, s), turn: s => bump(34, 100, s), deg: 20.5, climb: () => 0 },
+  shipIn: { v: s => 6.2 * ss(5, 62, s) + 1.5 * ss(0, 30, s) - 1.1 * ss(105, 160, s), turn: s => bump(34, 100, s), deg: 20.5, climb: () => 0 },
   shipOut: { v: s => 1.2 * ss(3, 25, s) + 5.4 * ss(15, 75, s), turn: s => bump(18, 80, s), climb: () => 0 },
   shipBack: { v: s => -3 * bump(3, 52, s) + 6.6 * ss(46, 100, s), turn: s => bump(18, 86, s), climb: () => 0 },
   airIn: { v: s => 7.5 * ss(9, 60, s) + 0.7 * ss(80, 115, s), turn: s => bump(16, 70, s), deg: 24.3, climb: s => 0.55 * ss(3, 14, s) + 5.2 * ss(14, 52, s) - 5.75 * ss(CRUISE - 14, CRUISE + 14, s) },
