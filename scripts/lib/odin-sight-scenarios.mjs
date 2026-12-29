@@ -13,6 +13,8 @@ const clockAhead = s => s.page.clock.pauseAt(Date.now() + 2000);
 const linkDead = async s => { const d = await s.diag(); assert.equal(d.session, false); assert.equal(d.held, 0); assert.equal(d.holding, false); };
 const REFUSED = {status: 409, body: {code: 'ownership_conflict', error: 'ownership_conflict', admission: 'refused'}};
 
+// The button goes half -> full -> closed, one step per tap and none during a film (R4b, R5). Where a scenario only needs the wish to turn, on or off,
+// after the opening click, it uses the same toggle() the button's last step calls (toggleBehindLock).
 export const SCENARIOS = [
   // --- PLAN §5 S11-A test 1: the sender.
   {name: 'plan1 click sends odin_eye with exactly the Native payload and does not open', deps: 'send', async run(s) {
@@ -34,9 +36,9 @@ export const SCENARIOS = [
     await s.click();
     await s.waitPosts(1);
     assert.equal(s.posts[0].on, true);
-    await s.click();
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.settled();
     assert.equal(s.posts.length, 1);
     await s.page.clock.runFor(499);
@@ -53,11 +55,11 @@ export const SCENARIOS = [
     await clockAhead(s);
     await s.openEye(); // Native says on, and its answer to the off below has not arrived yet.
     await s.page.clock.runFor(500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, false);
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(2000);
     await s.settled();
     assert.equal(s.posts.length, 2, 'Native already has the last intent');
@@ -66,8 +68,8 @@ export const SCENARIOS = [
     await clockAhead(s);
     await s.click();
     await s.waitPosts(1);
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(500);
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
@@ -249,7 +251,7 @@ export const SCENARIOS = [
   // --- PLAN test 3: closing.
   {name: 'plan3 closing is local at once: 0 rAF, closed view, empty hold, no parse, then off is sent', deps: 'close', async run(s) {
     await s.openEye([mob(100)]);
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.view()).open, false);
     await linkDead(s);
@@ -450,7 +452,7 @@ export const SCENARIOS = [
     const view = await s.view();
     assert.equal(view.blocked, true);
     assert.deepEqual(view.ids, []);
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await s.isOpen(), false);
     await s.waitPosts(2);
   }},
@@ -548,10 +550,10 @@ export const SCENARIOS = [
     await s.click();
     await s.waitPosts(1);
     const first = s.posts[0];
-    await s.click();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(500);
     await s.waitPosts(2);
-    await s.click();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(500);
     await s.waitPosts(3);
     s.receipt(first, 'REJECTED', 'ODIN_EYE_NOT_RESIDENT');
@@ -587,10 +589,10 @@ export const SCENARIOS = [
     s.receipt(s.posts[0]);
     s.eye(true);
     await s.waitOpen();
-    await s.click();
+    await s.toggleBehindLock();
     await s.page.clock.runFor(500);
     await s.waitPosts(2);
-    await s.click();
+    await s.toggleBehindLock();
     await s.settled();
     s.eye(true); // Older than the off still on its way: the eye must wait for the answer to the new on.
     await s.settled();
@@ -677,7 +679,7 @@ export const SCENARIOS = [
     await s.settled();
     assert.equal(s.posts.length, 0);
     assert.equal(await s.isOpen(), false);
-    await s.click();
+    await s.toggleBehindLock();
     await s.until('wanted off', async () => (await s.diag()).wanted === false);
     await s.settled();
     assert.equal(s.posts.length, 0);
@@ -715,7 +717,7 @@ export const SCENARIOS = [
     const held = new Promise(resolve => { release = resolve; });
     await s.page.route('**/odin-sight-link.mjs*', async route => { await held; await route.continue(); });
     await s.click();
-    await s.click();
+    await s.toggleBehindLock();
     release();
     await s.waitLoaded();
     assert.equal((await s.diag()).wanted, false);
@@ -729,8 +731,8 @@ export const SCENARIOS = [
     await s.until('load refused', () => s.evaluate(() => globalThis.__sightProbe.loadFailures >= 1));
     assert.equal(await s.diag(), null);
     fail = false;
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.waitPosts(1);
     await s.grant(s.posts[0], [mob(100)]);
     assert.ok((await s.view()).ids.includes(100));
@@ -741,7 +743,7 @@ export const SCENARIOS = [
     await s.openEye();
     assert.equal(await s.isOpen(), true);
     assert.equal(await kinds(), 'boolean');
-    await s.click();
+    await s.toggleBehindLock();
     assert.equal(await s.isOpen(), false);
     assert.equal(await kinds(), 'boolean');
   }},

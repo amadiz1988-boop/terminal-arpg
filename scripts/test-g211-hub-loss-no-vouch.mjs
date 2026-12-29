@@ -42,7 +42,7 @@ function page(now) {
     close() { this.readyState = 2; this.onclose?.(); }
   }
   const c = vm.createContext({
-    console, URL, URLSearchParams, AbortController, EventSource: Source, fetch: 0,
+    console, performance, URL, URLSearchParams, AbortController, EventSource: Source, fetch: 0,
     crypto: { randomUUID: () => 'page-token' },
     Date: class extends Date { static now() { return now(); } },
     document: { hidden: false, visibilityState: 'visible', addEventListener() {}, body: { children: [] } },
