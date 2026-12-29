@@ -73,6 +73,7 @@ import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
@@ -480,6 +481,8 @@ const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLiv
 const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
 // G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
 attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
+// G8L-211 W-C-19~22: the gacha window goes to the page that has the gacha open (gacha-push.mjs).
+const gachaPush = attachGachaPush({relay: stateSseBroker.relay, broker: stateSseBroker, live: stateSseBroker.live, snapshots: serviceSnapshots, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -1899,12 +1902,13 @@ const jobChangeReaders = {
     return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
-const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.live.released(id) ?? null);
+const countedReadLive = (id) => { serviceSnapshots.fellBack('GACHA_PLACE', 'NO_MIRROR'); return jobChangeReaders.readLive(id); }; // PK-N5 2b
+const gachaLive = gachaHubLive((id) => stateSseBroker.live.mirror(id), countedReadLive, (id) => stateSseBroker.live.released(id) ?? null);
 // G8L-211 PK-N5 1c: the gacha window from the GACHA snapshot when it still is the window's content (one source); else as before.
 function gachaNativeReaders(account) {
   const readers = windowReaders(account?.characterId, 'GACHA');
   const pushedRow = readers.snapshot ? gachaSnapshotRow(readers.snapshot, readers.ageMs, Date.now()) : null;
-  if (!pushedRow) return jobChangeReaders;
+  if (!pushedRow) { if (readers.snapshot) readers.fellBack?.('NO_GACHA_ROW'); return jobChangeReaders; }
   return { ...jobChangeReaders, pushedRow, readState: readers.readState, readModel: readers.readModel,
     readLive: async (charId) => {
       const row = await readers.readLive(charId);
@@ -1987,6 +1991,7 @@ async function readKafraSnapshot(account) {
     const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
     return kafraWindow({ charId, accountId, state, liveRow, model, ...pushed });
   }
+  if (readers.snapshot) readers.fellBack?.('NO_STORAGE_ROW');
   const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
   if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
   try {
@@ -6609,6 +6614,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         services: await serviceHealth(),
         commandWakeEnabled: notifyPersistentAgentCommand.enabled,
+        serviceSnapshots: serviceSnapshots.summary(), // PK-N5 2b: windows that still read the export tables, by kind and reason
         runtime: {
           pid: process.pid,
           uptimeSeconds: process.uptime(),
@@ -6845,6 +6851,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
+    if (account && url.pathname === '/api/gacha' && request.method === 'GET') gachaPush.opened(account); // memory only: whom to push to
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {

@@ -70,17 +70,17 @@ const IMPORT_MODULES = {
   '': 'account-admission account-is-test-login account-external-identity admin-access-auth admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
     'character-query combat-sse command-abandon command-admission command-admission-mark command-gate command-queue-writer command-replay command-request-intent command-result-push command-table route-table cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor dashboard-static-files dashboard-write-scheduler database-write-admission ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
-    'http-compression http-error-status isolated-runtime item-action-admission job-name-resolver local-admin-player-session oauth-account-auth ops-control-plane pa-live-projection pa-notify-relay password-account-gate pet-feature player-settings production-item-drop-files retired-items ro-asset-resolver ' +
+    'http-compression http-error-status isolated-runtime item-action-admission job-name-resolver local-admin-player-session npc-answers npc-backup npc-chat npc-chat-locals.json npc-chat-people.json npc-fixed-voice npc-live-voice npc-lore npc-lore-data.json npc-voice-store oauth-account-auth ops-control-plane pa-live-projection pa-notify-relay password-account-gate pet-feature player-settings production-item-drop-files retired-items ro-asset-resolver ' +
     'service-entry-admission session-capability-cache social-chat static-file-content-cache state-load-context state-route state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
-    'web-latency-trace web-observation web-own-command-admission web-own-command-executor',
+    'web-latency-trace web-observation web-own-command-admission web-own-command-executor zh-tw zh-tw.json',
   'config/': 'voice-limits',
   'persistent-agent/': 'admin-fixture-navigation admin-live await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
-    'native-supply-policy novice-onboarding-spawn player-world-map-projection ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight first-job-content gacha-push handler-native-wait-context handler-native-wait-source kafra-content map-route move-direct ' +
+    'native-supply-policy novice-onboarding-spawn player-world-map-projection portable-window ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'service-snapshots service-window-push south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
+    'service-snapshots service-window-push south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services svcsnap-rows system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
     'production-telemetry telemetry-aggregator',
@@ -109,10 +109,12 @@ const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
 // POC pages never ship, except these exact files the live gacha page loads
 // (dashboard/gacha-shell.mjs navigates to live.html; live.html loads only
-// styles.css and app.js; app.js imports the exact gacha-client.mjs). preview-server.mjs
+// styles.css and app.js; app.js imports the exact gacha-client.mjs) and the live auction
+// page loads (dashboard/auction-shell.mjs imports live-bootstrap.mjs, which imports app.js,
+// and links styles.css). preview-server.mjs
 // and every other /poc/ file stay out.
-export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css', 'gacha-client.mjs']
-  .map(f => 'ops/ro-stack/dashboard/poc/gacha-v1/' + f));
+export const POC_RELEASE_ALLOWLIST = Object.freeze(['gacha-v1/live.html', 'gacha-v1/app.js', 'gacha-v1/styles.css', 'gacha-v1/gacha-client.mjs',
+  'auction-v1/live-bootstrap.mjs', 'auction-v1/app.js', 'auction-v1/styles.css'].map(f => 'ops/ro-stack/dashboard/poc/' + f));
 const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.includes(p);
 // Allowlisted POC bytes must not carry absolute local paths (C:/, Users/).
 const LOCAL_PATH_RE = /(?<![A-Za-z])[A-Za-z]:[\\/]|\bUsers[\\/]/i;

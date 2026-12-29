@@ -472,6 +472,7 @@
         "RainbowWorldMapConfig": "readonly",
         "characterShowcase": "readonly",
         "farmMapAvailabilityData": "readonly",
+        "lastState": "readonly",
         "localizedItemDisplayName": "readonly",
         "selectTownWorldMap": "readonly",
         "selectWorldMap": "readonly",
@@ -710,6 +711,14 @@
       "rules": {
         "typescript/restrict-template-expressions": "off",
         "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/merchant-frozen-ui.mjs"
+      ],
+      "globals": {
+        "lastState": "readonly"
       }
     },
     {
