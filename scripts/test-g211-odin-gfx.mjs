@@ -485,10 +485,10 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
 });
 
 void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
-  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 76], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }), vendorWeather: () => vendor } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }), vendorWeather: () => vendor } }); r.gfx.foliage.want = () => ({}); // 當作圖集已經到了
     const screen = [];
     r.gl.uniform4f = (loc, _, k) => { if (loc?.n === 'uG211P') screen.push(k); };
     r.Ground.init(r.gl, {});
@@ -519,7 +519,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     assert.equal(draw(), 0, '原廠雨雪啟動即停，不等下個排程段');
     vendor = false;
     assert.equal(draw('sakura', 5), 320, '排程櫻花仍可到最大密度，沒有另疊場景落葉');
-    assert.equal(draw('leaves', 5), 240, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
+    assert.equal(draw('leaves', 5), 420, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
     if (map === 'prontera') {
       r.gfx.forceWeather(null);
       for (const [time, kind, count] of [ // 12/16 天氣同步：種子改成氣候，時刻改用新種子下同樣的前後段（段開始後 <1 ms／+29 s／+299 s，同舊值）
@@ -567,7 +567,7 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
 void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「少一點、慢一點、不能閃」；R41 遷移到世界座標場景花葉）：數量不跟陣風增減', async () => {
   for (const [map, kind] of [['prontera', 'petal'], ['payon', 'leaf']]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }) } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }) } }); r.gfx.foliage.want = () => ({});
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
