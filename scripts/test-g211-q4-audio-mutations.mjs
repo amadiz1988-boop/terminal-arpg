@@ -218,7 +218,7 @@ const cases = [
   { name: 'gen-record-duplicate-inverted', file: GEN, pattern: '^generator: the files are', edits: [['if (Object.hasOwn(files, track)) throw', 'if (!Object.hasOwn(files, track)) throw']] },
   { name: 'gen-record-no-fallback-check', file: GEN, pattern: '^generator: the files are', edits: [["  if (!files['01.mp3']) throw new Error('asset record: BGM 01.mp3 (the fallback) is missing');\n", '']] },
   { name: 'gen-record-fallback-inverted', file: GEN, pattern: '^generator: the files are', edits: [["if (!files['01.mp3']) throw", "if (files['01.mp3']) throw"]] },
-  { name: 'gen-record-order-by-text', file: GEN, pattern: '^generator: the files of the record', edits: [['.sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));', '.sort());']] },
+  { name: 'gen-record-order-by-text', file: GEN, pattern: '^generator: the files of the record', edits: [['Object.entries(files).sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));', 'Object.entries(files).sort());']] },
   // ---- missingTracks ----
   { name: 'gen-missing-null-named', file: GEN, pattern: '^generator: missing lists', edits: [['new Set(Object.values(tracks).filter(Boolean));', 'new Set(Object.values(tracks));']] },
   { name: 'gen-missing-prototype-is-a-file', file: GEN, pattern: '^generator: missing lists', edits: [['.filter(track => !Object.hasOwn(files, track))', '.filter(track => !(track in files))']] },
