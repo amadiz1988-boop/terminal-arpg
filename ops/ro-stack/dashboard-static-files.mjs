@@ -390,6 +390,7 @@ const browserFiles = [
   "odin-fx-gl.mjs",
   "odin-fxprobe.mjs",
   "odin-gfx-actor.mjs",
+  "odin-gfx-ash.mjs",
   "odin-gfx-dustwall.mjs",
   "odin-gfx-funnel.mjs",
   "odin-gfx-glsl.mjs",
