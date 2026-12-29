@@ -14,6 +14,7 @@ export function faceOf(F, key, own) {
   if (!F && !own?.faces) return null; const at = String(key ?? '').split(':'), k = at[1] === '?' ? Object.keys(F ?? {}).find(n => { const p = n.split(':'); return p[0] === at[0] && p[2] === at[2]; }) : key;
   const f = k || own ? npcFace(k ?? '', { own, town: F, look: n => F?.[n] }) : null; return f ? portraitOf({ own: f })('own') : null;
 }
+export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
 // post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；voice()：手勢裡解鎖過的播放器；faces()：人像名單（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
 export function mountStory({ post, map, layer, voice = () => null, hush = () => {}, faces = null, doc = document, win = window }) {
   let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, fresh = false, album = null; const news = new Set(); // news：還沒翻開看過的新線索
@@ -29,7 +30,7 @@ export function mountStory({ post, map, layer, voice = () => null, hush = () => 
     entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own));
-  function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? r.book : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
+  function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
   async function film(f) { // 第一次看的過場：放完或跳過都記一次。載不到就算了，下次開手札伺服器會再給
     try { const { openStoryReplay } = await import('./odin-story-replay.mjs'); await new Promise(ok => { openStoryReplay({ film: f, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
   }
