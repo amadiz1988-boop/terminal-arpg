@@ -4,7 +4,7 @@ import { endingOf, hasClue, meets, wasAsked } from './story-text.mjs';
 
 export const REPLY_MAX = 8 * 1024, BOOK_MAX = 16 * 1024, BOOK_ROWS = 40;
 const live = v => v !== undefined && v !== null && v.retired !== true, own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
-const bytes = v => Buffer.byteLength(JSON.stringify(v)), prefix = id => id.slice(0, 3);
+const bytes = v => Buffer.byteLength(JSON.stringify(v));
 const line = (id, row, mood) => ({ id, text: row.text ?? '', mood: row.mood ?? mood ?? 'calm' });
 export const emptyProgress = () => ({ run: 1, clues: [], choices: {}, endings: [], asked: {} });
 
@@ -22,7 +22,13 @@ function about(text) {
   for (const p of puzzles) { from(p.gives, { puzzle: p.id }); for (const c of p.needs) { if (!users.has(c)) users.set(c, []); users.get(c).push(p); } }
   for (const [c, ps] of users) if (ps.every(p => isSide(text, p))) side.add(c);
   for (const p of puzzles) if (isSide(text, p)) side.add(p.gives);
-  known.set(text, a = { givers, choices, side }); return a;
+  const maps = new Map(); // 地圖 → 那裡到得了的人；keys＝畫面上點得到的寫法（會走動的角色編號、站著的位置）
+  for (const id in text.bind.rows) {
+    const row = text.bind.rows[id]; if (row['狀態'] !== '到得了' || !live(text.npcs[id])) continue;
+    const keys = [...(row.npc_id && row.npc_id !== id ? [row.npc_id] : []), ...(row['點擊位置'] ?? '').split(';').map(s => s.trim()).filter(s => s && text.bind.at(s).includes(id))];
+    if (!maps.has(row['地圖'])) maps.set(row['地圖'], []); maps.get(row['地圖']).push({ id, keys });
+  }
+  known.set(text, a = { givers, choices, side, maps }); return a;
 }
 // 支線謎題＝第 1 章裡、不是那一章大謎題的。別的章也可以有兩題，那不是支線
 const isSide = (text, p) => p.chapter === 1 && text.chapters[1]?.puzzle !== p.id;
@@ -54,7 +60,7 @@ function offer(text, npc, p, just) {
   return c && { choice: { id: c.id, text: c.text ?? '', options: c.options.filter(live).map(o => ({ id: o.id, label: o.label })) } };
 }
 const talk = (npc, rest) => {
-  const push = { npc: npc.id, name: npc.name ?? '', ...rest }; // 太大先拿掉提示，手札裡看得到
+  const push = { npc: npc.id, name: npc.name ?? '', ...(npc.kind && { kind: npc.kind }), ...rest }; // 太大先拿掉提示，手札裡看得到
   return bytes(push) > REPLY_MAX - 128 && push.gained.length ? { ...push, gained: push.gained.map(({ id, name }) => ({ id, name })) } : push;
 };
 const no = (error, more) => ({ error, ...(more && { push: more }) });
@@ -64,15 +70,6 @@ export function whoIs(text, command, turn = 0) {
   if (command.op === 'choose') return text.choices[command.choice]?.npc ?? null;
   const ids = command.spot !== undefined ? text.bind.at(command.spot) : [command.cast !== undefined ? text.bind.cast(command.cast) : command.npc];
   const here = ids.filter(id => live(text.npcs[id])); return here.length ? here[turn % here.length] : null;
-}
-// 判斷時要用到哪幾座城的「問過」（編號前三個字母）
-export function townsFor(text, npcId) {
-  const npc = text.npcs[npcId], whens = [...(npc.opens ?? []), ...(npc.asks ?? []), ...(npc.asks ?? []).flatMap(a => a.variants ?? []), ...(about(text).choices.get(npcId) ?? [])];
-  return [...new Set([prefix(npcId), ...whens.flatMap(r => r.when?.asked ?? []).filter(r => r.includes('.')).map(prefix)])];
-}
-// 手札要寫「從誰那裡得到」：有好幾位會給同一條時，才需要知道問過誰
-export function townsForBook(text, p) {
-  return [...new Set(p.clues.map(([id]) => (about(text).givers.get(id) ?? []).filter(g => g.ask)).filter(g => g.length > 1).flat().map(g => prefix(g.npc)))];
 }
 // 進度裡這一版不認得的編號：留著，不顯示
 export const strangers = (text, p) => [...p.clues.map(c => c[0]).filter(id => !text.clues[id]), ...Object.keys(p.choices).filter(id => !text.choices[id]), ...p.endings.filter(id => !text.endings[id]), ...Object.keys(p.asked).filter(id => !text.npcs[id])];
@@ -120,12 +117,18 @@ function solve(text, p, clues, now) {
   return no('story_no_link', best?.less ? { less: best.less } : best?.more ? { more: best.more } : undefined);
 }
 
+// 離約期滿還有幾天：只看解開了幾題大謎題，不管哪幾題
+function daysLeft(text, p) {
+  const n = Object.values(text.chapters).filter(c => live(c) && text.puzzles[c.puzzle] && solved(p, text.puzzles[c.puzzle])).length, days = text.daysLeft?.[n - 1];
+  return days === undefined ? {} : { daysLeft: days };
+}
+
 function book(text, p, { chapter, page = 1 }) {
   const mine = p.clues.filter(c => text.clues[c[0]]), puzzles = visible(text, p), pageOf = z => (isSide(text, z) ? 0 : z.chapter), has = new Set(mine.map(c => chapterOf(text, text.clues[c[0]])));
   const name = n => (has.has(n) && live(text.chapters[n]) ? { name: text.chapters[n].name ?? '' } : {}); // 還沒拿到任何一頁的章，不送章名
   const done = n => { const z = text.puzzles[text.chapters[n]?.puzzle]; return Boolean(z && solved(p, z)); };
   const tabs = [...new Set([...has, ...puzzles.map(pageOf)])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
-  const out = { chapter: at, ...name(at), page, more: false, chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), clues: [] };
+  const out = { chapter: at, ...name(at), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), clues: [] };
   const room = BOOK_MAX - 256 - bytes(out); let n = 1, used = 0, rows = 0;
   for (const [id, , run] of mine) {
     const c = text.clues[id]; if (chapterOf(text, c) !== at) continue;
@@ -143,4 +146,71 @@ function book(text, p, { chapter, page = 1 }) {
 function from(text, p, id) {
   const all = about(text).givers.get(id) ?? [], sure = all.filter(g => (g.ask ? wasAsked(p, g.npc, g.ask) : g.choice ? own(p.choices, g.choice) === g.option : false)), who = sure[0] ?? (all.length === 1 ? all[0] : null);
   return who ? { from: who.puzzle ? null : text.npcs[who.npc]?.name ?? '' } : {};
+}
+
+// ---- 頭上的記號、一點方向 ----
+export const peopleOn = (text, map) => about(text).maps.get(map) ?? [];
+export const mapsOf = (text, town) => [...about(text).maps].filter(([, people]) => people.some(n => text.townOf[n.id] === town)).map(([map]) => map); // 一座城的街上和室內
+// 站在他面前一直問下去（不去找別人）會走到的樣子：問得到的題、新線索
+function talkOut(text, id, p) {
+  const npc = text.npcs[id], fresh = [], can = new Set(); let q = p, more = true;
+  while (more) {
+    more = false;
+    for (const a of npc.asks ?? []) {
+      if (can.has(a.id) || !canAsk(npc, a, q)) continue;
+      can.add(a.id); more = true;
+      const gives = (a.gives ?? []).filter(c => live(text.clues[c]) && !hasClue(q, c)); fresh.push(...gives);
+      q = { ...q, asked: { ...q.asked, [id]: ((own(q.asked, id) ?? 0) | (1 << (Number(a.id.slice(1)) - 1))) >>> 0 }, clues: [...q.clues, ...gives.map(c => [c, 0, q.run])] };
+    }
+  }
+  return { p: q, fresh, can };
+}
+// 'main'｜'side'｜null：現在去跟他說話，拿得到新線索（choose 開了的話，或遇得到還沒決定的選擇）才有。沒說過話不算、只有閒聊不算
+export function markOf(text, id, p, { choose = true } = {}) {
+  const a = about(text), npc = text.npcs[id], choices = choose ? a.choices.get(id) ?? [] : [];
+  if (!choices.length && !(npc.asks ?? []).some(q => q.gives?.length)) return null;
+  const end = talkOut(text, id, p), found = [...end.fresh.map(c => !a.side.has(c)), ...choices.filter(c => live(c) && own(p.choices, c.id) === undefined && meets(c.when, end.p, id)).map(c => c.side !== true)];
+  return found.includes(true) ? 'main' : found.length ? 'side' : null;
+}
+// 這張地圖上誰有記號：{ 點擊寫法: 'main'｜'side' }。同一格有兩位時，有一位是主線就算主線
+export function marksOn(text, map, p, options) {
+  const on = {};
+  for (const n of peopleOn(text, map)) { const mark = markOf(text, n.id, p, options); if (mark) for (const k of n.keys) if (on[k] !== 'main') on[k] = mark; }
+  return on;
+}
+
+// 玩家要一點方向：只說城名，step 2 才說人名；不說線索、不說要問哪一題。here＝玩家現在的地圖；isOpen(編號)＝那位現在開放了沒；solve＝能不能把線索放在一起想
+export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve }) {
+  const a = about(text), townOf = id => text.towns[text.townOf[id]]?.name ?? '', home = text.townOf[peopleOn(text, here)[0]?.id];
+  const near = id => home !== undefined && text.townOf[id] === home, can = id => { const n = text.npcs[id], row = text.bind.rows[id]; return live(n) && row?.['狀態'] === '到得了'; };
+  const main = Object.values(text.chapters).filter(live).sort((x, y) => x.chapter - y.chapter).map(c => text.puzzles[c.puzzle]).filter(live);
+  const side = () => Object.values(text.puzzles).filter(z => live(z) && isSide(text, z) && z.needs.some(c => (a.givers.get(c) ?? []).some(g => g.npc && near(g.npc))));
+  const left = (kind === 'side' ? side() : main).filter(z => !solved(p, z)); let closed = false, soon = false;
+  const outs = new Map(), talked = id => { if (!outs.has(id)) outs.set(id, talkOut(text, id, p).can); return outs.get(id); };
+  for (const z of left) {
+    const seen = new Set(), found = [], todo = [{ clue: z.gives }]; let ready = false;
+    const want = when => { for (const c of when?.has ?? []) todo.push({ clue: c }); };
+    while (todo.length) {
+      const { clue, npc, ask } = todo.pop(), key = clue ?? `${npc}.${ask}`; if (seen.has(key)) continue; seen.add(key);
+      if (clue !== undefined) {
+        if (hasClue(p, clue)) continue;
+        for (const g of a.givers.get(clue) ?? []) {
+          if (g.ask) todo.push({ npc: g.npc, ask: g.ask });
+          else if (g.puzzle) { const { needs } = text.puzzles[g.puzzle]; if (needs.every(c => hasClue(p, c))) ready = true; for (const c of needs) todo.push({ clue: c }); }
+        }
+        continue;
+      }
+      if (!can(npc)) continue;
+      if (talked(npc).has(ask)) { if (!wasAsked(p, npc, ask) || text.npcs[npc].asks.find(q => q.id === ask).gives?.some(c => !hasClue(p, c))) found.push(npc); continue; }
+      for (let q = text.npcs[npc].asks.find(x => x.id === ask); q; q = text.npcs[npc].asks.find(x => x.id === q.after)) { // 還問不到：看缺什麼，往回找
+        want(q.when); for (const ref of q.when?.asked ?? []) { const [who, other] = ref.includes('.') ? ref.split('.') : [npc, ref]; if (!wasAsked(p, who, other)) todo.push({ npc: who, ask: other }); }
+      }
+    }
+    if (ready && canSolve) return { say: 'think' };
+    if (ready) soon = true; // 線索夠了，但「放在一起想」還沒開：沒有別的事能做時要講清楚，不然像壞掉
+    const open = found.filter(isOpen).sort((x, y) => near(y) - near(x) || (x < y ? -1 : x > y ? 1 : 0)); if (found.length > open.length) closed = true;
+    if (open.length) return depth === 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '' } : { say: 'town', town: townOf(open[0]) };
+  }
+  if (!left.length && kind !== 'side' && main.length && !p.endings.length) return { say: 'end' };
+  return { say: soon ? 'soon' : closed ? 'closed' : 'none' };
 }
