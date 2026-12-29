@@ -165,7 +165,7 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far =
     assert.ok(lap >= 2, `圖裡靠邊那一帶也看得到風斑：${lap}`);
     const away = [24, 30, 36, 45, 52].map(d => [gap(blown.sky[row(d)], on.sky[row(d)]), gap(blown.sky[row(d)], later.sky[row(d)])]);
     assert.ok(Math.max(...away.slice(0, 3).map(v => v[0])) > 4 && Math.max(...away.slice(3).map(v => v[0])) > 2, `圖外一塊深一塊淺，遠處也還在：${away}`); assert.ok(Math.max(...away.map(v => v[1])) > 4, `而且會漂：${away}`);
-    const drone = await shot({ on: false, tour: true }); assert.deepEqual(drone.rim, on.rim); assert.ok(gap(drone.sky[edge - 1], drone.all[edge]) <= 3, `城鎮空拍機（沒有空氣）也接得上：${drone.sky[edge - 1]}／${drone.all[edge]}`); assert.ok(gap(drone.sky[row(24)], (await shot({ on: false, tour: true, body: [0.6, 0.1, 0.1] })).sky[row(24)]) > 20, '圖外是自己的水的顏色，不是原廠那張');
+    const drone = await shot({ on: false, tour: true }); assert.deepEqual(drone.rim, on.rim); assert.ok(gap(drone.sky[edge - 1], drone.all[edge]) <= 3, `城鎮空拍機（沒有空氣）也接得上：${drone.sky[edge - 1]}／${drone.all[edge]}`); assert.ok(gap(drone.sky[row(24)], (await shot({ on: false, tour: true, body: [0.6, 0.6, 0.6] })).sky[row(24)]) > 20, '圖外是自己的水的顏色，不是原廠那張');
     const dark = (await shot({ body: [0.02, 0.02, 0.02] })).sky[row(24)]; assert.ok(dark[2] > 100 && dark[2] < 140, `看得越斜越映天：水色幾乎是黑的，斜看還有天空的六成亮 ${dark}`);
   }
   const sea = { body: null, sheet: { texture: null, opacity: 1, wave: [0, 0, 0] }, ...narrow }, flat = swapOnce(swapOnce(SKY_SRC, SOFT, 'near = 0.0'), 'own = step(2.5, uFarSea.z)', 'own = 0.0'); assert.ok(!flat.includes('step(2.5')); assert.deepEqual((await shot(sea)).sky, (await shot({ ...sea, src: flat })).sky, '海（新海面）的圖外照舊');
