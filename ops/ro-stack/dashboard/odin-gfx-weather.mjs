@@ -323,7 +323,8 @@ export const CAVE_LOOK = Object.freeze({ sun: Object.freeze([0, -1, 0]), zenith:
 export function skyLookOf(env, sun, place = null) {
   if (place?.cave === true) return { ...CAVE_LOOK, cave: true, nebula: caveNebula(place.map) };
   if (!env || env.indoor) return null; // 建築室內：原本的晴天
-  const night = env.tod.night, elev = env.sun.elev, cover = Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.5));
+  const night = env.skyNight ?? env.tod.night, elev = env.sun.elev, // skyNight：日蝕讓地上暗下來、燈亮了，但天上還是白天那張照片
+    cover = Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.5));
   const dusk = Math.exp(-(((elev - 2) / 7) ** 2)) * (1 - cover * 0.6); // 太陽在地平線附近：天邊橘紅
   const gray = [0.56, 0.6, 0.66].map(c => c * (1 - 0.8 * night));
   let zenith = mix3([0.17, 0.43, 0.86], [0.02, 0.035, 0.1], night), horizon = mix3([0.74, 0.87, 0.98], [0.07, 0.09, 0.17], night);
@@ -331,5 +332,5 @@ export function skyLookOf(env, sun, place = null) {
   zenith = mix3(zenith, gray, cover * 0.85); horizon = mix3(horizon, gray.map(c => c * 1.12), cover * 0.85);
   if (env.weather.smog > 0) { const s = [0.47, 0.43, 0.39].map(c => c * (1 - 0.7 * night)); zenith = mix3(zenith, s, 0.85 * env.weather.smog); horizon = mix3(horizon, s, 0.9 * env.weather.smog); } // 原廠 cloud3 灰褐
   const r = x => Math.round(x * 1000) / 1000; // cloud：雲的亮度，夜裡與黃昏變暗（黃昏不再純白，天邊橘光由 uGlow 染）
-  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null };
+  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null };
 }
