@@ -402,8 +402,8 @@ void test('WebGL2 兩槽與夜深：夜景照片→星雲交叉淡入時 B 槽�
 
 // ---- FPS-4 c（12/23 天空不白算）：權重 0 的照片不讀、照片蓋滿時漸層不算；畫面和「全部都算」逐點相同。ALL：把三個判斷拿掉＝以前的算法 ----
 const LF = SKY_SRC.replaceAll('\r\n', '\n'), swapped = pairs => pairs.reduce((t, [a, b]) => { assert.equal(t.split(a).length, 2, '錨點 ' + a); return t.replace(a, () => b); }, LF);
-const BASE_IF = "'  if (left > 0.0 || uNebA.x + uNebB.x > 0.5) {'", A_IF = "'  if (uMix.x > 0.0) c += tap(uPhotoA", B_IF = "'  if (uMix.y > 0.0) c += tap(uPhotoB";
-const ALL = swapped([[BASE_IF, "'  {'"], [A_IF, "'  c += tap(uPhotoA"], [B_IF, "'  c += tap(uPhotoB"]]);
+const BASE_IF = "'  if (left > 0.0 || uNebA.x + uNebB.x > 0.5) {'", A_IF = "'  if (uMix.x > 0.0) c += (uRiseA.w", B_IF = "'  if (uMix.y > 0.0) c += (uRiseB.w", LEAN = [', thin = parts[1][1] === 0 && !relaying,', ', thin = false,']; // LEAN：只有一張照片時用沒有第二張那段的精簡程式；要讓第二張照樣讀，得連它一起關
+const ALL = swapped([[BASE_IF, "'  {'"], [A_IF, "'  c += (uRiseA.w"], [B_IF, "'  c += (uRiseB.w"], LEAN]);
 void test('WebGL2 天空不白算：白天、黃昏、夜、陰天、洞穴、第一張淡入、換照片途中，每一點都和全部都算一樣', { timeout: 180000 }, async () => {
   const up = cam(20, 35), level = cam(30, 0), sunny = cam(41, 25), down = cam(0, -60), pos = { type: 'pos' }, solid = (...rgb) => ({ type: 'solid', rgb });
   const DUSK = { ...DAY, glow: [0.8, 0.35, 0.1], night: 0.3, zenith: [0.2, 0.2, 0.5], horizon: [0.9, 0.5, 0.3] }, NIGHT = { ...DAY, night: 1, sunVisible: 0, zenith: [0.02, 0.03, 0.1], horizon: [0.06, 0.08, 0.2], sun: [-0.5, 0.5, -0.6] }, GREY = { ...DAY, cover: 0.9 };
@@ -417,6 +417,6 @@ void test('WebGL2 天空不白算：白天、黃昏、夜、陰天、洞穴、�
 void test('WebGL2 天空不白算：平常只有一張照片時，第二張的位置不讀、漸層不算（以前兩樣都算了再乘 0）；星雲疊在漸層上，漸層照算', { timeout: 180000 }, async () => {
   const up = cam(20, 35), dirty = { ...DAY, zenith: [NaN, NaN, NaN] }, steps = [...load(DAY, up), shot(DAY, up, T + 1000), { ...shot(DAY, up, T + 1001), poison: true }, shot(dirty, up, T + 1002)], patterns = { clear: GRAY, trifid: GRAY }, lit = r => r.out.slice(-3).map(o => block({ ...o, W: r.W, H: r.H }, 60, 130)[1]);
   const now = lit(await inChrome(skyRun, { src: LF, patterns, steps })); assert.ok(now.every(v => v > 190), String(now));
-  for (const [name, pairs, k] of [['第二張照樣讀', [[B_IF, "'  c += tap(uPhotoB"]], 1], ['漸層照樣算', [[BASE_IF, "'  {'"]], 2]]) { const v = lit(await inChrome(skyRun, { src: swapped(pairs), patterns, steps })); assert.ok(v[0] > 190 && v[k] < 10, '改壞要看得出來：' + name + ' ' + v); }
+  for (const [name, pairs, k] of [['第二張照樣讀', [[B_IF, "'  c += (uRiseB.w"], LEAN], 1], ['漸層照樣算', [[BASE_IF, "'  {'"]], 2]]) { const v = lit(await inChrome(skyRun, { src: swapped(pairs), patterns, steps })); assert.ok(v[0] > 190 && v[k] < 10, '改壞要看得出來：' + name + ' ' + v); }
   const cave = [...load(CAVE, up), shot(CAVE, up, T + 9000)], a = await inChrome(skyRun, { src: LF, patterns, steps: cave }), b = await inChrome(skyRun, { src: swapped([[BASE_IF, "'  if (left > 0.0) {'"]]), patterns, steps: cave }); assert.notDeepEqual(a.out.at(-1).px, b.out.at(-1).px, '改壞要看得出來：星雲底下的漸層沒了');
 });
