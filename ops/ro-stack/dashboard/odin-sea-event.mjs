@@ -1,5 +1,5 @@
 // G8L-211 氣象事件在海上的樣子：颱風天大浪（高峰時每半分鐘左右一道打上岸，中間夾一道瘋狗浪）、夜光海。只有算式：事件＋伺服器時刻 → 幾個數字，每個人算出來都一樣；沒有事件就把原本的天氣原封不動還回去。不扣血、不影響掛機。
-// 事件＝全服排程的那一筆（odin-weather-events.mjs）：{ id, kind: 'typhoon'｜'noctiluca', map, x, y, strength 0～1, phases: { announce, warn, peak, fade, clear }, rogueAt }，時間都是毫秒（發布 → 警戒 → 高峰 → 減弱 → 解除）
+// 事件＝全服排程的那一筆（odin-weather-events.mjs）：{ id, kind: 'typhoon'｜'noctiluca', map, x, y, strength 0～1, phases: { announce, warn, peak, fade, clear }, rogueAt, eye: { from, until } }，時間都是毫秒（發布 → 警戒 → 高峰 → 減弱 → 解除）
 // 哪一道浪、幾點打上岸、漫多遠、推誰往哪邊：只有 surges() 這一份。畫面（odin-sea-crash.mjs、odin-sea-surge.mjs）照它畫，遊戲伺服器照 surgeForces() 推人（odin-nature-force.mjs 的 typhoon 那一格）。
 // 原廠對照：roBrowserLegacy 的天氣只有地圖旗標（雨、雪、雲），沒有海況，也沒有全服同一時間的事件。
 import { WEATHER, hash32, pool, setWeatherEvents, weatherAt, wetOf } from './odin-gfx-sky.mjs';
@@ -9,6 +9,11 @@ const SEC = 1e3, RAD = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, unit =
 export const ramp = (p, ms) => (ms < p.warn ? 0.3 * smooth(p.announce, p.warn, ms) : mix(0.3, 1, smooth(p.warn, p.peak, ms))) * (1 - smooth(p.fade, p.clear, ms));
 // 長浪比風雨早到（漸強那段的兩成）、晚走（漸弱那段的四成）：真的颱風還很遠時，天沒變、岸邊的浪先大起來。看前後這段時間裡最強的那一刻
 export const lead = p => 0.2 * (p.peak - p.announce), lag = p => 0.4 * (p.clear - p.fade), swellRamp = (p, ms) => ramp(p, Math.min(ms + lead(p), Math.max(ms - lag(p), (p.peak + p.fade) / 2)));
+// 颱風眼（事件表的 eye＝風停雨停的那一分多鐘）：0 眼外、1 眼裡；進去前 before 秒風雨就收小，出來 after 秒吹回來，wind 眼裡剩多少風。雲和天色讀 weather.eye（別處不要再算一次時間）；浪照打
+// 依據：Bowditch《American Practical Navigator》2017 第 39 章 3909 節——眼牆一過，風一下掉到微風、雨停、雲薄得看得到太陽或星星、能見度變好，但浪仍從四面八方亂打；對面的牆一到，風從反方向一樣突然地吹回來
+export const EYE = Object.freeze({ before: 15, after: 10, wind: 0.12 });
+export const eyeAt = ({ eye }, ms) => (eye ? smooth(eye.from - EYE.before * SEC, eye.from, ms) * (1 - smooth(eye.until, eye.until + EYE.after * SEC, ms)) : 0);
+const turned = ({ eye, phases: p }, ms, dir) => { const [x, y] = dir, a = eye ? Math.PI * smooth(eye.from, eye.until, ms) * (1 - smooth(p.fade, p.clear, ms)) : 0; return a ? [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] : dir; }; // 風向趁眼裡沒風時轉過去，減弱那段再慢慢轉回原本的
 // 浪漫得上去的直岸線：靠海那一排整排走得到、往裡十幾格都是平的（照 data/<圖>.gat 量）。at＝岸線、from～to＝沿岸哪一段（都是 x、z 座標，一格寬 1）、dir＝往陸地是 RO 的哪個方向、main＝平常的長浪比這段岸的正面偏幾度（瘋狗浪從另一邊來）
 export const SHORES = Object.freeze({ alberta: Object.freeze([{ at: 216, from: 188, to: 204, dir: 2, main: 18 }, { at: 248, from: 33, to: 113, dir: 2, main: 18 }].map(Object.freeze)) }); // 碼頭最前端、東邊那條長堤
 const STEP = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]], WIDE = 14; // STEP：RO 方向 0～7 往哪一格；WIDE：一道浪最多打上左右各幾格（再過去浪頭矮了，漫不上來）
@@ -55,11 +60,12 @@ export function withEvents(list, map, ms, now, was) {
     sea.swell = Math.max(sea.swell, swellRamp(p, ms) * mix(0.7, 1, strength)); sea.surge = surges(e).find(w => ms < w.at + SURGE.gone * SEC) ?? null; if (k <= 0) continue;
     const from = ms < (p.peak + p.fade) / 2 ? was(Math.min(ms, p.announce)) : was(Math.max(ms, p.clear)); for (const key of Object.keys(WEATHER.storm)) out[key] = mix(from[key], mix(WEATHER.rain[key], WEATHER.storm[key], strength), k);
     Object.assign(out, { kind: 'storm', prevKind: from.kind, blend: k, wet: Math.max(from.wet, wetOf(out.rain)), puddle: Math.max(from.puddle, pool(out.rain, ms - p.warn)) });
+    const calm = eyeAt(e, ms); out.eye = calm; out.windDir = turned(e, ms, now.windDir); out.rain *= 1 - calm; out.fog *= 1 - calm; out.wind = mix(out.wind, EYE.wind, calm); // 地面照樣是濕的
   }
   return out;
 }
 // 接上全服排程：list(地圖, 時刻) → 這時候的事件。天氣、海面、玻璃、天空就都跟著
 let watched = () => []; export const watchEvents = list => { watched = list; setWeatherEvents((map, ms, now) => withEvents(list(map, ms), map, ms, now, t => weatherAt(map, t))); };
 export const blowing = (map, ms) => watched(map, ms).some(e => e.map === map && e.kind !== 'noctiluca' && ms >= e.phases.warn && ms < e.phases.clear); // 這張圖現在有會推人的天氣嗎（夜光海只是看的）
-// 試看（?event=typhoon｜glow，預設關）：進到一張圖就從頭跑一次，三分多鐘看完——發布 20 秒、漸強 20 秒、高峰兩分鐘（三道大浪、夾一道瘋狗浪）、漸弱 40 秒
-export const trial = (kind, seen = {}) => (map, ms) => [seen[map] ??= { id: `try-${kind}`, kind: kind === 'glow' ? 'noctiluca' : kind, map, x: 213, y: 196, strength: 1, phases: { announce: ms, warn: ms + 20e3, peak: ms + 40e3, fade: ms + 160e3, clear: ms + 200e3 }, rogueAt: kind === 'glow' ? null : ms + 100e3 }];
+// 試看（?event=typhoon｜glow，預設關）：進到一張圖就從頭跑一次，三分多鐘看完——發布 20 秒、漸強 20 秒、高峰兩分鐘（三道大浪、夾一道瘋狗浪、最後 20 秒颱風眼）、漸弱 40 秒
+export const trial = (kind, seen = {}) => (map, ms) => [seen[map] ??= { id: `try-${kind}`, kind: kind === 'glow' ? 'noctiluca' : kind, map, x: 213, y: 196, strength: 1, phases: { announce: ms, warn: ms + 20e3, peak: ms + 40e3, fade: ms + 160e3, clear: ms + 200e3 }, rogueAt: kind === 'glow' ? null : ms + 100e3, eye: kind === 'glow' ? null : { from: ms + 125e3, until: ms + 145e3 } }];
