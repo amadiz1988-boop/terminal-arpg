@@ -1,6 +1,7 @@
+/* oxlint-disable typescript/no-explicit-any -- 受測的是純 JS 模組，沒有型別可用 */
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error 純 JS 模組
-import { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } from '../../ops/ro-stack/dashboard/odin-gfx-vortex.mjs';
+import * as M1 from '../../ops/ro-stack/dashboard/odin-gfx-vortex.mjs';
+const { VORTEX, VORTEX_TIERS, carryAt, vortexCamera, vortexItem, vortexShot } = M1 as any;
 
 const times = Array.from({ length: Math.round(VORTEX.total * 60) }, (_, i) => i / 60);
 const apply = (m: number[], v: number[]) => [0, 1, 2, 3].map(r => m[r] * v[0] + m[r + 4] * v[1] + m[r + 8] * v[2] + m[r + 12]);

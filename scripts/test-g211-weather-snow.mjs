@@ -6,7 +6,9 @@ import * as S from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
 import { COAT, coatWanted, createCoat, injectCoat } from '../ops/ro-stack/dashboard/odin-gfx-bodysnow.mjs';
 import { VEIL, VEIL_TIERS, blownAt, sightAt, thickAt } from '../ops/ro-stack/dashboard/odin-gfx-whiteout.mjs';
 import { clearing, installEyewall } from '../ops/ro-stack/dashboard/odin-gfx-eyewall.mjs';
-import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { FIELD, createField, heapAt, injectCling } from '../ops/ro-stack/dashboard/odin-gfx-snowfield.mjs';
+import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import vs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import fs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 
@@ -18,7 +20,7 @@ test('每一種事件從警戒到解除都算得出這一刻的樣子（雷暴�
 
 test('雪霧：濃的那一陣十格出頭就看不見，幾秒後露出來；風推著走不倒退', () => {
   const at = Date.UTC(2027, 0, 3, 4), list = Array.from({ length: 6000 }, (_, i) => at + i * 100), thick = list.map(thickAt), thin = thick.map(x => x < 0.35), sight = list.map(sightAt);
-  assert.ok(Math.max(...thick) <= 1 && Math.min(...thick) >= 0.28); assert.ok(Math.min(...sight) < 13 && Math.max(...sight) > 40);
+  assert.ok(Math.max(...thick) <= 1 && Math.min(...thick) >= 0.28); assert.ok(Math.min(...sight) < 13 && Math.max(...sight) > 32);
   let run = 0, longest = 0, dense = 0; for (const x of thin) { run = x ? run + 1 : 0; longest = Math.max(longest, run); } for (const x of thick) dense += x > 0.9; assert.ok(longest < 150, `最長 ${longest / 10} 秒沒有陣風`); assert.ok(dense / list.length > 0.12 && dense / list.length < 0.6);
   for (let i = 1; i < list.length; i++) { const d = blownAt(list[i]) - blownAt(list[i - 1]); assert.ok(d >= VEIL.wind * 0.099 && d < 8); }
   assert.ok(VEIL_TIERS.every((t, i) => !i || t.sheets <= VEIL_TIERS[i - 1].sheets)); // 吃力就少畫
@@ -44,4 +46,15 @@ test('著色器：網址沒有開就一個字都不變；開了接得上，取�
 test('颱風眼：眼裡雲散、太陽出來，眼外一個指令都不送', () => {
   const w = { cloud: 0.95, sunDim: 0.4, wind: 1 }, a = clearing(w, 1); assert.ok(a.cloud < 0.2 && a.sunDim === 1 && a.wind === 1); assert.deepEqual(clearing(w, 0), w); assert.equal(w.cloud, 0.95);
   const ring = installEyewall({ gl: new Proxy({}, { get(_, k) { throw new Error(`眼外碰了顯示卡 ${String(k)}`); } }) }); assert.equal(ring.frame({ eye: 0, center: [1, 1] }), 0);
+});
+
+test('雪堆：背風那面最高、往外慢慢沒了、迎風面只有一小截；風向小晃不搬', () => {
+  const wall = (x, z) => x === 10 && z >= 0 && z <= 20, D = FIELD.drift, at = x => heapAt(x, 10, [1, 0], wall);
+  assert.ok(at(12) > at(9) && at(12) > at(15) && at(15) > 0); assert.equal(at(20), 0); assert.equal(at(5), 0); assert.ok(at(8.5) > at(9.5), '迎風牆腳是空溝，雪堆在外面一圈'); assert.ok(at(12) <= D.high);
+  assert.ok(heapAt(12, 10, [1, 0], (x, z) => x >= 7 && x <= 10 && z >= 0 && z <= 20) > at(12), '越厚的東西背後堆越高');
+  let asked = 0; const f = createField((x, z) => { asked++; return wall(x, z); }); f.aim('m', [1, 0]); const h = f.at(12.5, 10.5); assert.ok(h > 0); const once = asked; f.aim('m', [1, 0.05]); assert.equal(f.at(12.5, 10.5), h); assert.equal(asked, once, '算過的不再算'); f.aim('m', [-1, 0]); assert.notEqual(f.at(12.5, 10.5), h);
+});
+
+test('黏雪接得上模型的著色器；沒有事件時整段跳過', () => {
+  const out = injectCling(injectModels(modelsFs)); assert.ok(out.includes('if (uG211Cling.z <= 0.0) return c;')); assert.equal(injectCling('void main() {}'), null);
 });

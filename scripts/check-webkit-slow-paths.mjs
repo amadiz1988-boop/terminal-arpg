@@ -29,6 +29,7 @@ export const ONCE = Object.freeze({
   'odin-fx-gl.mjs': { '拿畫布上傳貼圖': [1, '特效圖第一次用到時一張一次；有 rgba 的不走畫布'] },
   'odin-fxprobe.mjs': { '問顯示晶片 isEnabled': [1, '只有網址帶 ?fxprobe=1 的量測頁'], '問顯示晶片 readPixels': [1, '只有網址帶 ?fxprobe=1 的量測頁：就是要等顯示晶片畫完'] },
   'odin-gfx-funnel.mjs': { '問顯示晶片 isEnabled': [3, KEPT], '問顯示晶片 getParameter 的狀態': [1, '只有沒帶 trackGlState 的測試頁會問；遊戲裡直接答'], '問顯示晶片 checkFramebufferStatus': [1, '第一次要用深度圖、改畫面大小時各一次'] },
+  'odin-finger-film.mjs': { '拿畫布上傳貼圖': [1, '大招「指滅」演的 20 秒裡，影片有新的一格才傳（一秒 30 次）；手機成本由 phone-lab ?ab=finger 量，沒過就不用這條路'] },
   'odin-gfx-light.mjs': { '問顯示晶片 isEnabled': [8, KEPT] },
   'odin-gfx-look.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-prints.mjs': { '問顯示晶片 isEnabled': [4, KEPT], '拿畫布上傳貼圖': [1, '第一次踩出坑時載入一次（解好的圖片）'] },

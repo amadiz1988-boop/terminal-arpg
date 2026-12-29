@@ -7,7 +7,7 @@ export const PATH_MAX = 120; // 伺服器一條路線最多幾點（g211-nature-
 export const WALKS = Object.freeze({
   tornado: Object.freeze({ secs: 170, gap: 60, most: 3, speed: Object.freeze([1, 1.4]), near: Object.freeze([6.5, 9.5]), loop: 1.5, turn: 75, pull: 9 }),
   spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([12, 15]), loop: 0.7, turn: 30, pull: 0 }),
-  devil: Object.freeze({ secs: 70, gap: 25, most: 4, speed: Object.freeze([0.8, 1.5]), near: Object.freeze([2.5, 6]), loop: 0.8, turn: 50, pull: 0 }),
+  devil: Object.freeze({ secs: 70, gap: 25, most: 4, speed: Object.freeze([0.8, 1.5]), near: Object.freeze([2.5, 6]), loop: 0.8, turn: 50, pull: 2 }),
 });
 // 四種長相，每一趟抽一種。base／top 底部與頂端半徑（格，最粗的時候）、flare 往上張開的彎度、waist 腰身縮幾成、at 腰在多高、wind 塵土底盤的半徑、odds 幾成機會
 export const BUILDS = Object.freeze({
@@ -58,6 +58,9 @@ export const PULL = Object.freeze({ grab: 3, ms: Object.freeze([1000, 600]), fig
 export function pullAt(d, R) { if (!(d < R)) return null; const near = clamp((R - d) / Math.max(0.1, R - PULL.grab)); return { near, ms: mix(...PULL.ms, near), fight: mix(...PULL.fight, near), grab: d <= PULL.grab }; }
 // odin-nature-force.mjs 的 tornado 那一格：每一趟拉一筆、捲一筆，中心跟著走
 export const tornadoForce = event => funnelTrips(event).flatMap(t => [{ act: 'pull', dir: 'in', walk: [...PULL.ms], fight: PULL.fight.map(v => Math.round(v * 100)), rest: PULL.rest, path: funnelPath(t, WALKS.tornado.pull) }, { act: 'carry', lift: PULL.lift, path: funnelPath(t, WALKS.tornado.pull).map(p => [p[0], p[1], p[2], p[3] > PULL.grab ? PULL.grab : 0]) }]);
+// 塵捲風：走進兩格內被帶著走，每 5 秒往外甩一次；坐下、背風、三人擠一起就站得住（和沙塵暴同一套規則）
+export const devilForce = (event, safe) => funnelTrips(event).flatMap(t => { const path = funnelPath(t, WALKS.devil.pull), out = [{ act: 'pull', dir: 'in', walk: [1000, 1000], safe, path }];
+  for (let at = t.start + 12000; at < t.end - 10000 && out.length < 24; at += 5000) { const [x, y] = walkAt(t, at).map(Math.round); out.push({ act: 'gust', at, dir: 'out', r: 1, x, y, cells: 2, rest: 9000, safe }); } return out; });
 // 這一刻在 (x, y) 離中心幾格（沒有漩渦＝無限遠）：觀賞落點到場前先問，要 ≥14
 export const funnelGap = (event, now, x, y) => { const t = funnelTrips(event).find(t => now >= t.start && now < t.end); if (!t) return Infinity; const p = walkAt(t, now); return Math.hypot(p[0] - x, p[1] - y); };
 // 夜裡碰到電線的藍青閃光（要不要用由接線決定：只在晚上、附近有城鎮）：每 7 秒一格、約四成會閃一次，一次約 1 秒，相鄰兩次至少隔 5 秒。回 { power 0～1, pos: [x, z]（漏斗腳）, rgb }，沒有＝null

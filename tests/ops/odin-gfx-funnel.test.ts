@@ -153,7 +153,9 @@ describe('沙塵暴牆：推進與空氣', () => {
     expect(inside.exposure).toBeLessThan(near.exposure); expect(near.exposure).toBeLessThan(far.exposure + 1e-9); expect(inside.exposure).toBeGreaterThan(0.4);
     const red = (a: any) => a.sun.color[0] / a.sun.color[2]; expect(red(inside)).toBeGreaterThan(4); expect(red(far)).toBeLessThan(1.6);
     expect(inside.fog.rgb[0]).toBeGreaterThan(inside.fog.rgb[2]); expect(inside.fog.near).toBeLessThan(inside.fog.far);
-    let last = Infinity; for (let d = 200; d > -10; d -= 5) { const v = at(d).visibility; expect(v).toBeLessThanOrEqual(last); last = v; }
+    let last = Infinity; for (let d = 200; d > -5; d -= 5) { const v = at(d).visibility; expect(v).toBeLessThanOrEqual(last); last = v; }
+    expect(at(0).visibility).toBeLessThan(15); expect(at(-40).visibility).toBeGreaterThan(at(0).visibility * 1.5); expect(at(-40).fog.rgb[0]).toBeGreaterThan(at(0).fog.rgb[0]); // 剛過最暗、看不遠，之後才慢慢亮回來
+    expect(at(120).cover).toBeLessThan(0.05); expect(at(38).cover).toBeGreaterThan(0.95); // 人還沒進牆，太陽就被擋住了
   });
   it('牆高、寬有份量：寬是高的 5 倍以上', () => { expect(WALL.width / WALL.height).toBeGreaterThan(5); });
 });
@@ -184,7 +186,7 @@ describe('真的 WebGL2（無頭 Chromium、SwiftShader）', () => {
     for (const kind of ['tornado', 'wall']) {
       const soft = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 1}), hard = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 0});
       expect(hard.glError).toBe(0); expect(hard.changed).toBeGreaterThan(0.01);
-      expect(soft.contact, `${kind} 交界`).toBeLessThan(hard.contact);
+      if (kind === 'tornado') expect(soft.contact, `${kind} 交界`).toBeLessThan(hard.contact); else expect(soft.contact, `${kind} 交界`).toBeLessThanOrEqual(hard.contact); // 沙塵牆的牆腳本來就貼地化開，不靠深度
     }
     expect(errors).toEqual([]);
   }, 120_000);

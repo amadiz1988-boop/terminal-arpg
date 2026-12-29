@@ -1491,7 +1491,7 @@ function loadOdinExplore() {
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
       camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
-      follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設關）
+      follow: { yaw: () => odinRblStage?.cameraYaw?.() ?? null, turn: (deg, held) => odinRblStage?.cameraFollow?.(deg, held) }, // G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs；預設開）
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
       person: (x, y) => odinGreetBar?.tap(x, y) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
@@ -2885,24 +2885,20 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
   return { ...state, player: { ...state.player, currentMap: player.currentMap, phase: player.phase ?? state.player?.phase } };
 }
 
-function showWorldMapArrival(name) {
-  const toast = $('#worldMapArrivalToast');
-  toast.textContent = `已抵達 ${name}`;
-  toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 3000);
-}
+function showWorldMapArrival(name) { StateDelta.toast(`已抵達 ${name}`); }
 
-function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場（odin-weather-live.mjs），同一條路，只換說明和落點
+function selectTownWorldMap(mapId, visit = false) { // visit：「去看看」，有觀賞區就去觀賞區（prt_fild05 兩邊都有）；{ event }＝飛到氣象現場（odin-weather-live.mjs），同一條路，只換說明和落點
+  const scene = visit?.event ? visit : null;
   clearInterval(worldMapCooldownTimer);
   // 觀賞區（kind 'view'）和同名的狩獵圖同一個地圖名：到了沒有看 Native 的 explore.viewSpot
-  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId) ?? farmMapAvailabilityData?.viewSpots?.find((row) => row.map === mapId);
+  const spot = (rows) => rows?.find((row) => row.map === mapId), town = (visit ? spot(farmMapAvailabilityData?.viewSpots) : null) ?? spot(farmMapAvailabilityData?.towns);
   if (!town) { if (scene) showWorldMapNotice('彩虹橋到不了這個地方'); return; }
   const view = town.kind === 'view';
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
     if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && worldMapCooldownLeft(town) === 0) {
-      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId, scene), () => null);
+      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId, visit), () => null);
       return;
     }
     showWorldMapNotice(town.buttonState === 'ALREADY_ON_TARGET_MAP'
@@ -2944,8 +2940,7 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId}),
-        ...(scene && {body: JSON.stringify({mapId, requestId: commandId, commandId, weatherEvent: scene.event, ...(view && {view: true})})}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(view && {view: true}), ...(scene && {weatherEvent: scene.event})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
@@ -3085,6 +3080,7 @@ function applyStateBody(incoming) {
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state;
+  globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -3666,8 +3662,10 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   scheduleOdinRblWarmup(); // G8L-211 12/02 C: Legacy's stage before the first open
 }
 async function act(action) {
-  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }
-  if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
+  // #automationNotice is below the first screen on a phone: an answer to a press is also said over the page.
+  const say = text => { $('#automationNotice').textContent = text; StateDelta.toast(text); };
+  if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); StateDelta.toast($('#automationNotice').textContent); return; }
+  if (itemCommandObservers.size >= 24) { say('指令確認中，請稍候'); return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
@@ -3675,8 +3673,7 @@ async function act(action) {
   );
   if (taskInProgress()) {
     renderAfkStatus(lastState, true);
-    $('#automationNotice').textContent =
-      '目前正在忙，完成後會自動恢復掛機。';
+    say('目前正在忙，完成後會自動恢復掛機。');
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       reject: true,
@@ -3700,7 +3697,7 @@ async function act(action) {
   }).catch(error => {
     if (!current()) return;
     if (!rejectAppCommand(error, commandId, Number(characterId)))
-      $('#automationNotice').textContent = '結果未定，繼續等候伺服器推送';
+      say('結果未定，繼續等候伺服器推送');
   });
   try {
     if (!await waiting || !current()) return;
@@ -3711,6 +3708,7 @@ async function act(action) {
     else syncAutomationControls(lastState);
     renderAfkStatus(lastState, taskInProgress());
     $('#automationNotice').textContent = StateDelta.automationReasonText(error.code, error.message);
+    StateDelta.toast($('#automationNotice').textContent);
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       error: true,
