@@ -8,6 +8,7 @@ import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { stickDir } from '../ops/ro-stack/dashboard/odin-explore.mjs';
+import { indoorMap } from '../ops/ro-stack/dashboard/odin-look.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), SRC = 'odin-stick-follow.mjs';
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
@@ -118,6 +119,11 @@ void test('開關：預設關；?follow=1 打開；減少動態效果時預設�
   const M = await load(`${read(SRC)}\n// 另一份`); M.followSet(view('?follow=1'), false); assert.equal(M.followOn(view('?follow=1', 'on', false)), false, '這一頁按過關，網址不再打開');
 });
 
+void test('室內圖照客戶端的清單：商店、教堂、城堡是；城、野外、地城、世界樹不是', () => {
+  for (const map of ['prt_in', 'prt_church', 'prt_castle', 'geffen_in', 'payon_in01', 'alberta_in', 'airplane']) assert.equal(indoorMap(map), true, map);
+  for (const map of ['prontera', 'geffen', 'prt_fild08', 'gef_dun00', 'pay_dun00', 'in_sphinx1', 'g8l_hub', '', null]) assert.equal(indoorMap(map), false, String(map));
+});
+
 // ---- 真的舞台 ----
 let browser;
 before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); });
@@ -129,7 +135,7 @@ try {
   const V = '/vendor/rbl/', load = f => import(V + f).then(m => m.default);
   const { createRblStage } = await import('/odin-rbl-stage.mjs'), { createOdinExplore } = await import('/odin-explore.mjs');
   const [MapRenderer, Camera, PathFinding] = await Promise.all(['Renderer/MapRenderer.js', 'Renderer/Camera.js', 'Utils/PathFinding.js'].map(load));
-  const stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
+  const stage = createRblStage({ scope: { maps: ['prontera', 'geffen', 'prt_in'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   document.getElementById('win').append(stage.canvas); stage.size(390, 844, 1);
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open(), self = { id: 10, kd: 'pc', cls: 0, x: 150, y: 150, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'n', look: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] };
@@ -173,6 +179,7 @@ const STAGE = {
   },
   finger: async page => { await push(page, LEFT); await page.clock.runFor(500); await page.evaluate(() => { window.stage.cameraLook(300, 300); window.stage.cameraLook(330, 300); }); await page.clock.runFor(32); await page.evaluate(() => window.stage.cameraLook(null)); await page.clock.runFor(1200); const a = (await cam(page)).yaw; await page.clock.runFor(2000); const b = await cam(page); near(b.yaw, a, 0.1, '手動之後不再自動轉'); near(M0.wrap(b.dirs.at(-1) * 45 - b.yaw - 90), 0, 25.6, '往新畫面的左邊走'); await page.mouse.up(); },
   map: async page => { await push(page, LEFT); await page.clock.runFor(800); await page.evaluate(() => window.enterMap('geffen')); await page.clock.runFor(1500); near((await cam(page)).yaw, 0, 0.5, '換地圖歸零，不接著轉'); await page.mouse.up(); await page.clock.runFor(300); await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '再按下照常'); await page.mouse.up(); },
+  indoor: async page => { await page.evaluate(() => window.enterMap('prt_in')); await page.clock.runFor(500); await STAGE.still(page); await page.evaluate(() => { window.sent.length = 0; window.enterMap('prontera'); }); await page.clock.runFor(500); await push(page, LEFT); await page.clock.runFor(1500); assert.ok((await cam(page)).yaw > 50, '走出來照常'); await page.mouse.up(); },
   keys: async page => {
     await page.keyboard.down('KeyA'); await page.clock.runFor(2500); const n = await cam(page); near(n.yaw, 55 * 2.17, 5, 'A 一直轉'); assert.deepEqual(n.dirs, [2, 3, 4, 5].slice(0, n.dirs.length)); assert.ok(n.dirs.length >= 3); await page.keyboard.up('KeyA'); await page.clock.runFor(700); const a = await cam(page); assert.equal(a.dirs.at(-1), null);
     for (const key of ['KeyS', 'KeyW']) { await page.keyboard.down(key); await page.clock.runFor(1500); near((await cam(page)).yaw, a.yaw, 0.1, `${key} 不轉`); await page.keyboard.up(key); await page.clock.runFor(300); }
@@ -189,6 +196,7 @@ const BROKEN = [
   ['舞台不推鏡頭', 'odin-look-stage.mjs', 'if (yaw !== null) {', 'if (false) {', 'walk'],
   ['一圈不退', 'odin-look-stage.mjs', 'yaw > 270 ? -360', 'yaw > 9999 ? -360', 'walk'],
   ['換圖不清', 'odin-look-stage.mjs', 'reset() { turn.cancel(); ', 'reset() { ', 'map', "if (held && (finger || (wrote !== null && Math.abs(wrap(final - wrote)) > 0.01)))", 'if (held && finger)'],
+  ['室內也轉（R144 上線後的樣子）', 'odin-rbl-stage.mjs', 'indoorMap(map) ? null', 'DB.isIndoor(Camera.currentMap) ? null', 'indoor'],
   ['預設開', SRC, 'DEFAULT_ON = false', 'DEFAULT_ON = true', 'still'],
   ['視窗裡也轉', 'odin-explore.mjs', '&& screen() ? follow.yaw()', '? follow.yaw()', 'windowed'],
   ['掛機不放手', 'odin-explore.mjs', "    unlead();\n    zone.classList.remove('is-float');", "    zone.classList.remove('is-float');", 'afk'],
