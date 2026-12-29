@@ -447,7 +447,7 @@ function appPart(mutant) {
   }
   const lobby = { play() { log.lobbyPlays++; return Promise.resolve(); } };
   const context = vm.createContext({ Audio: FakeAudio, Blob, URL: { createObjectURL: () => 'blob:silence' }, Uint8Array, DataView, window: {}, audioPrefs: { musicEnabled: true, musicVolume: 50 },
-    worldMapTravelPresentation: null, $: () => lobby, currentMusic: '/ro/client/bgm/01-title.mp3' }); // a track is set (setMusicContext); null: muted
+    worldMapTravelPresentation: null, loadNpcVoice() {}, $: () => lobby, currentMusic: '/ro/client/bgm/01-title.mp3' }); // a track is set (setMusicContext); null: muted
   vm.runInContext(`let odinRblStage = null; let combatAudioContext = null;\n${text}\nglobalThis.t = { unlock: unlockAudio, take() { odinMusicTaken = true; return odinMusicAudio; }, stage(s) { odinRblStage = s; }, primed: () => odinMusicPrimed };`, context);
   return { t: context.t, log, context };
 }
