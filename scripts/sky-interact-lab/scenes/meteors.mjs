@@ -1,5 +1,5 @@
 // 流星雨的測試場景。火流星的光直接換掉月光的方向，所以全部影子一起掃
-import { fireballs, installMeteor } from '../../../ops/ro-stack/dashboard/odin-meteor-touch.mjs';
+import { FIREBALL, fireballs, installMeteor } from '../../../ops/ro-stack/dashboard/odin-meteor-touch.mjs';
 import { mix, skyDir } from '../math.mjs';
 const MOON = skyDir(38, 140);
 export const kind = 'meteors', toward = 0, install = installMeteor;
