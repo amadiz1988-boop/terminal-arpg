@@ -49,12 +49,12 @@ export function createPages({ sheet, body, prev, next, number, ready = () => tru
 }
 
 // 換上做好的小件（相紙、膠帶、書籤、火漆、封面）：樣式裡有給 --journal-* 才去載，載到了才在 data-art 記一筆、由樣式換上；沒給、載不到就一直是佔位。
-// 內頁兩張（--journal-page／--journal-spread）不經過這裡：整張不透明，樣式直接蓋在佔位的紙上，載不到就看到佔位。
+// 內頁兩張（--journal-page／--journal-spread）不經過這裡：整張不透明，樣式直接蓋在佔位的紙上，載不到就看到佔位；直式那張只多記一筆，讓畫的書籤帶收起來。
 let covered = false; // 封面只在這次開網頁第一次翻開時出現
 export function dressBook({ page, still = false, win = window }) {
   const doc = page.ownerDocument, style = win.getComputedStyle(page), since = win.performance.now(), up = win.innerHeight > win.innerWidth;
   const load = name => { const [, , url] = /^url\((["']?)(.+)\1\)$/.exec(style.getPropertyValue(`--journal-${name}`).trim()) ?? []; if (!url) return Promise.reject(new Error('none')); const img = new win.Image(); img.src = url; return img.decode(); };
-  for (const name of ['frame', 'tape', 'tab', 'seal']) load(name).then(() => { page.dataset.art = `${page.dataset.art ?? ''} ${name}`.trim(); }, () => {});
+  for (const name of ['frame', 'tape', 'tab', 'seal', ...(up ? ['page'] : [])]) load(name).then(() => { page.dataset.art = `${page.dataset.art ?? ''} ${name}`.trim(); }, () => {});
   if (covered || still || !up) return; covered = true;
   load('cover').then(() => { if (!page.isConnected || win.performance.now() - since > 700) return; const cover = doc.createElement('div'); cover.className = 'story-cover'; cover.setAttribute('aria-hidden', 'true'); cover.addEventListener('animationend', () => cover.remove()); page.append(cover); }, () => {}); // 載太慢就不出來了，不擋已經在看的人
 }
