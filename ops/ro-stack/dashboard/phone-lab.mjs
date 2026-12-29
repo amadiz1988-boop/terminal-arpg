@@ -48,9 +48,9 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
   undersea: { scene: { map: DEEP, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: DEEPS }, // 海底洞窟五樓（odin-undersea.mjs）：30 隻怪＋一直放技能＝最忙的時候；舊＝原廠樣子
-  // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
-  sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
-  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 只量，沙灘還沒上線
+  // 海面（odin-sea.mjs）：站在碼頭邊、平常的俯視鏡頭（浪拍牆的水花在畫面裡），身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。storm：同一個碼頭平視外海。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
+  sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: WATER, spot: [215, 188], use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
+  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 沙灘
   water: { scene: { map: FIELD, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'river' }, reload: RIVER, spot: [348, 286] }, // 河（odin-fresh.mjs，預設開）：站在岸上看河，鏡頭照走路的速度來回移三格（倒影要跟著重畫＝最貴的時候），水邊 30 隻怪、一直放技能；舊＝原廠的水
   // 暴風時浪花撞碼頭、海水打上玻璃（odin-sea-crash.mjs）：同一片海，舊＝沒有浪花，新＝有。後兩段叫一道大浪來打：4.5 秒、5.5 秒後開始量，「整格」剛好落在撲到眼前那一秒、水蓋上玻璃那一秒。?ab=spray 一次比完
   spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
@@ -108,7 +108,7 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
-  if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 海面預設關
+  if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 暴風的浪花預設關
   memory.set('g8l-touch', (new URLSearchParams(location.search).get('ab') ?? '').startsWith('touch') ? 'new' : 'old'); // 只有 ?ab=touch、touchsand 裝；別項的雨、怪不混進水花與沙塵，才能和以前的數字比
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   if (PAIR?.spot) AT[PAIR.scene.map] = PAIR.spot; // 城鎮：玩家聚集的地方，比抵達點人多；河：水邊
