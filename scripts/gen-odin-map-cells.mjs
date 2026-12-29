@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { INVENTORY_PATH, exploreReachableMaps } from './lib/explore-maps.mjs';
+import { DECKS } from '../ops/ro-stack/view-spots.mjs';
 import { CODE_TYPES, ENTRY_BYTES, HEADER_BYTES, LIMITS, MAGIC, STORED, TYPE, cellCode, fnv1a } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
@@ -127,7 +128,7 @@ export async function selectMaps(nativeRoot, merged) {
     .map(async (path) => ({ path, text: await nativeText(path) })));
   const projection = buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache, graph, townFlagMaps, mapNames, sourceIndex, savedPointSources });
   const explore = exploreReachableMaps({ records: readJson(INVENTORY_PATH).records, graph }); // a map outside map_cache fails buildOutputs
-  return [...new Set([...projection.rows.keys(), ...explore])].sort((a, b) => (a < b ? -1 : 1)); // map ids are unique: no equal case
+  return [...new Set([...projection.rows.keys(), ...explore, ...Object.values(DECKS).map(deck => deck.scene)])].sort((a, b) => (a < b ? -1 : 1)); // map ids are unique: no equal case
 }
 
 export function buildOutputs(merged, sources, maps) {

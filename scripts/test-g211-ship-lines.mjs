@@ -45,6 +45,7 @@ test('登船口走得到、下船點走得到，下船的人就在登船口裡�
 });
 test('甲板代號不外露，也不能從世界地圖過去', () => {
   for (const { targetMap, scene } of Object.values(DECKS)) { assert.equal(sceneOf(targetMap), scene); assert.equal(viewRow(scene), null); assert.equal(viewRow(targetMap), null); }
+  for (const { scene } of Object.values(DECKS)) { assert.match(read('dashboard/player-tables.js'), new RegExp(`\\n  ${scene}: '[\\u4e00-\\u9fff]+'`), '甲板有中文名'); assert.ok(walkable(scene)(224, 64), '頁面有甲板的走路格子'); }
   for (const f of ['odin-ship-lines.mjs', 'odin-ship-motion.mjs']) assert.doesNotMatch(read(`dashboard/${f}`), /g8lv_/);
 });
 test('接線：連上就送、改設定就送、沒寫 ships 就是不營運', () => {
