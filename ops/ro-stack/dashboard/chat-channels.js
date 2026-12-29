@@ -265,7 +265,7 @@ async function loadSocialOnce() {
     if (globalThis.socialCapabilityPushes !== pushesAtStart) return;
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
     const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
-    chatCapabilities = data.capabilities ?? null;
+    chatCapabilities = data.capabilities ?? null; globalThis.applyStory?.();
     applyChatReadiness(true);
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
