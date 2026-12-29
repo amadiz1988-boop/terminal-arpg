@@ -16,7 +16,7 @@ import { BUILDS, walkAt } from './odin-gfx-funnel-path.mjs';
 export const FUNNELS = Object.freeze({
   tornado: Object.freeze({ dark: 1, height: 46, base: 1.9, top: 8.5, flare: 2.1, skirt: Object.freeze([1.6, 4.6, 9]), disc: 7.5, deck: 74, dense: 1.5, spin: 0.42, rise: 0.16, span: 44, puff: Object.freeze([80, 1.4, 3.7, 9, 0]), bits: 70,
     colour: Object.freeze([0.5, 0.5, 0.49]), dust: Object.freeze([0.46, 0.38, 0.29]), shade: Object.freeze([0.16, 0.13, 0.1]) }),
-  spout: Object.freeze({ dark: 0.75, height: 44, base: 0.85, top: 5.2, flare: 3.2, skirt: Object.freeze([2.1, 4.4, 4.6]), disc: 13, deck: 62, dense: 0.62, spin: 0.5, rise: 0.22, span: 36, puff: Object.freeze([56, 0.9, 2.2, 3.8, 1]), bits: 40,
+  spout: Object.freeze({ dark: 0.75, height: 44, base: 0.85, top: 5.2, flare: 3.2, skirt: Object.freeze([2.1, 3.8, 4.6]), disc: 13, deck: 62, dense: 0.62, spin: 0.5, rise: 0.22, span: 36, puff: Object.freeze([56, 0.9, 2.2, 3.8, 1]), bits: 40,
     colour: Object.freeze([0.66, 0.71, 0.75]), dust: Object.freeze([0.95, 0.94, 0.92]), shade: Object.freeze([0.05, 0.13, 0.18]) }),
   devil: Object.freeze({ dark: 0, height: 11, base: 1.5, top: 2.5, flare: 1.25, skirt: Object.freeze([1.1, 3, 1.5]), disc: 4.4, deck: 0, dense: 1.9, spin: 0.8, rise: 0.42, span: 30, puff: Object.freeze([64, 0.5, 1.3, 3.4, 0]), bits: 26, // 底直徑 2.5 格、頂 4 格：一根實心的塵柱，中間濃、邊緣整圈化開（對照表：底部最濃、邊緣毛、沒有清楚的殼）
     colour: Object.freeze([0.86, 0.67, 0.44]), dust: Object.freeze([0.72, 0.58, 0.41]), shade: Object.freeze([0.3, 0.22, 0.14]) }),
@@ -214,7 +214,7 @@ export const FUNNEL_VS = [
   '  else { float b = 1.0 - (1.0 - h) * (1.0 - h), low = uMat * uLow, g = pow(max(h, 0.02), 0.4), wide = uK.y * 1.25, neck = uK.x * 0.85; r = mix(mix(uK.x, uK.y, b), mix(wide, neck, g), low); y = h * uK.z; slope = mix((uK.y - uK.x) * 2.0 * (1.0 - h), (neck - wide) * 0.4 * g / max(h, 0.02), low) / uK.z; } // uLow：土地上貼地往外掃、往上收成絲；沙漠與海面是往外張的碗',
   '  vec3 w = vec3(mid.x + e.x * r, uO.z + y, mid.y + e.y * r); vB = part == 4 ? 0.0 : wave(w.xz) * (part == 2 ? exp(-h * 9.0) : 1.0); w.y += vB; // 水龍捲：底部跟著浪起伏',
   '  vN = part == 0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(e.x + e.y * twist, -slope, e.y - e.x * twist)); vW = w; vS = vec2(a, h); vP = part;',
-  '  if (part == 1 && uMat > 0.5) { vec2 d = w.xz - uE.xz; float L = max(length(d), 0.01), t = clamp(dot(uO.xy - uE.xz, d) / (L * L), 0.0, 1.0), hh = clamp((mix(uE.y, w.y, t) - uO.z) / uO.w, 0.0, 1.0); vF = dot(axis(hh) - uE.xz, vec2(-d.y, d.x) / L) / reach(hh, back + 3.14159265, 1.0) + 9.0 * (1.0 - smoothstep(0.08, 0.12, (mix(uE.y, w.y, max(t - uR.x * 1.8 / L, 0.0)) - uO.z) / uO.w)); } // 這一點的視線離柱子軸心幾成：0 正中、1 邊緣；柱腳那一小段是化開的，不算擋住',
+  '  if (part == 1 && uMat > 0.5) { vec2 d = w.xz - uE.xz; float L = max(length(d), 0.01), t = clamp(dot(uO.xy - uE.xz, d) / (L * L), 0.0, 1.0), hh = clamp((mix(uE.y, w.y, t) - uO.z) / uO.w, 0.0, 1.0); vF = abs(dot(axis(hh) - uE.xz, vec2(-d.y, d.x) / L) / reach(hh, back + 3.14159265, 1.0)) + 9.0 * (1.0 - smoothstep(0.08, 0.12, (mix(uE.y, w.y, max(t - uR.x * 1.8 / L, 0.0)) - uO.z) / uO.w)); } // 這一點的視線離柱子軸心幾成：0 正中、1 邊緣；先取絕對值：一正一負的兩點內插會經過 0，多丟一條；柱腳那一小段是化開的，不算擋住',
   '  vec4 v = eyeSpace(w); vD = -v.z;',
   '  gl_Position = uP * v; if (part == 0) { v.z = min(v.z + mix(0.35, min(1.6, uB.w * 0.12), uHalf), -1.01); vec4 near = uP * v; gl_Position.z = near.z / near.w * gl_Position.w; } // 暗影貼地：深度往鏡頭讓一點，地面微微起伏也不會破',
   '}',
@@ -440,7 +440,7 @@ export function installFunnel({ gl, glState = null, WebGL = null }) {
       const small = F.puff[1] * size, big = F.puff[2] * size, puffs = Math.round(F.puff[0] * T.part), all = puffs + Math.round(F.bits * T.part);
       if (all && look.dust > 0.01) {
         p = made.bits; K.common(p, c); gl.uniform1f(U('uLow'), low); gl.uniform3f(U('uW'), ...sea);
-        gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform2f(U('uV'), ...drag); gl.uniform4f(U('uQ'), G.wind * (water ? 0.9 : 1.15), F.puff[3] * size, look.dust * look.alpha, F.spin); gl.uniform4f(U('uZ'), small, big, water, o.proj[5] * (o.height ?? 844) / 2);
+        gl.uniform4f(U('uO'), at.pos[0], at.pos[1], ground, H); gl.uniform2f(U('uV'), ...drag); gl.uniform4f(U('uQ'), G.wind * (water ? 0.75 : 1.15), F.puff[3] * size, look.dust * look.alpha, F.spin); gl.uniform4f(U('uZ'), small, big, water, o.proj[5] * (o.height ?? 844) / 2);
         gl.uniform1f(U('uSoft'), devil ? 1 : 0); gl.uniform1f(U('uCount'), puffBudget(puffs, T.cover, o.proj, Math.hypot(c.eye[0] - at.pos[0], c.eye[1] - ground, c.eye[2] - at.pos[1]), small, big, G.wind * 3 + big)); gl.uniform2i(U('uM'), puffs, all); gl.uniform3f(U('uDust'), ...dust.map(v => v * (1 + clamp((land.look[0] - 0.6) / 0.4) * 0.4))); gl.uniform3f(U('uBit'), ...(water ? F.dust : devil ? [0.42, 0.34, 0.2] : [0.2, 0.15, 0.1]));
         gl.drawArrays(gl.TRIANGLES, 0, all * 6); last = { particles: all, vertices: vertices + all * 6, draws: 2 };
       }
