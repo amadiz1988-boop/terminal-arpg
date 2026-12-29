@@ -442,6 +442,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     fogBase ??= { exist: fog.exist, near: fog.near, far: fog.far, color: [...fog.color] };
     const f = state.sky && env ? env.weather.fog : 0, on = airOn && env && !env.indoor; if (!on) setSkyAir(null);
     if (lit.look.depth && f <= 0.01 && !on && env && !env.indoor && lit.now) { const a = farAir(hourOf(env.sun.elev, env.tod.night), Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2)); fogged = true; fog.use = fog.exist = true; fog.near = a.near; fog.far = a.far; fog.color.set(a.rgb); return; } // 城鎮質感：遠近分開
+    const rim = f <= 0.01 && !on && !fogBase.exist && env && !env.indoor && skyline(m); if (rim) { fogged = fog.use = fog.exist = true; fog.near = 1e4; fog.far = 2e4; fog.color.set(rim); return; } // 空拍機、沒有霧的圖：霧放在看不到的遠處（近處一點都不變），地圖的邊才會淡進天邊（odin-sky.mjs edged）
     if (f <= 0.01 && !on) { if (fogged) { fogged = false; fog.exist = fogBase.exist; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(fogBase.color); } return; }
     const n = env.tod.night, day = [0.8, 0.82, 0.86], night = [0.38, 0.44, 0.58], sand = [0.8, 0.68, 0.5], sd = env.weather.sand;
     const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
