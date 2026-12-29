@@ -112,6 +112,12 @@ export function gustBurst(t) {
   return u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 : 0;
 }
 
+// 同一支陣風到這一刻總共把地上的東西推了多遠（格，每陣 7 格）：陣風來才走，風停就停在原地
+export function gustTravel(t) {
+  const P = 10, k = Math.floor(t / P), r = Math.abs(Math.sin(k * 91.7) * 43758.5) % 1, u = Math.min(1, Math.max(0, (t - k * P - r * 3) / (2 + 2 * r)));
+  return 7 * (k + u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
+}
+
 // 頭上最高面：回 Float32Array(W*H*2)，每格（高度往上為正, 屋頂／樹冠＝1；地面＝0，有給 shore（puddleShore）就是這裡的水窪要扣多少 0～0.49，見 PUDDLE_FLAT）。ground(i, j)＝第 i、j 格中心的地面高度（往上為正）；
 // buffer＝Legacy Models.init 的頂點（每頂點 9 個 float，前 3 個是世界座標，y 往下為正；Map/Models.js）。三角形投到格子中心取最高面，
 // 離地 ≥ RAIN.roofMin 才算。分片：每處理 slice 個三角形 yield 一次（換圖時在載入畫面切小段做，單段不超過 50 ms）。

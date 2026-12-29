@@ -15,7 +15,7 @@ import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { SKY_SHADERS, createSky } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { SKY_SHADERS, createSky, setAir, setHorizon } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -156,7 +156,7 @@ function visit(map = 'g8l_hub', { packs = PACKS, fresh = true, later = true, amo
   const o = { Water: { full: !later, init() {}, render: () => log.push('vendor water'), g8lFull() { return this.full; }, g8lFill() { this.full = true; } }, EntityManager: { forEach() {}, render: (...a) => { if (!a[4]) log.push('people'); } }, EffectManager: { render() {} }, PostProcess: { prepare() {} }, Altitude: { getCellHeight: () => 0 }, Ground: { g8lMesh: { vertices: {}, chunks: { dry() {}, sea: () => 0 } }, render() { return 'land'; } }, Models: { host: { init() {} }, render() {} } };
   const sea = installSea({ gl: L.gl, ...o, fresh, torches, amount: () => amount, mode: () => set.mode, spare: (name, done) => asks.push({ name, give: () => done('pictures') }), fetch: async url => { urls.push(url); const pack = packs[/gfx-bake\/([\w-]+?)(-pc)?\.bin/.exec(url)[1]]; return pack ? new Response(gzipSync(new Uint8Array(pack))) : { ok: false, status: 404 }; } }); sea.hook(); let t = 1e6;
   const enter = () => { if (sea.covers(map)) sea.enter(map); o.Water.init(L.gl, { images: later ? { later } : [], g8lChunks: land.data.waterChunks }); o.Models.host.init(L.gl, house.data); };
-  const frame = (ms = 16) => { t += ms; log.length = L.calls.length = L.masks.length = 0; const fog = { use: false, exist: false, color: [0.6, 0.7, 0.8], near: 1, far: 2 }, light = { ambient: [0.5, 0.5, 0.5], diffuse: [0.5, 0.5, 0.5] }; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state: { sky: set.mode !== 'off', wind: true }, level: set.level, t, programs: {} }); o.Ground.render(L.gl, set.view, PR, 'normal', fog, light); L.calls.push(['-- ground']); o.EffectManager.render(L.gl, 0, 0, 0, t, true); o.EntityManager.render(L.gl, 0, 0, 0, false); L.calls.push(['-- people']); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); return sea.diagnostics(); };
+  const frame = (ms = 16) => { t += ms; log.length = L.calls.length = L.masks.length = 0; const fog = { use: Boolean(set.misty), exist: Boolean(set.misty), color: [0.6, 0.7, 0.8], near: 1, far: 2 }, light = { ambient: [0.5, 0.5, 0.5], diffuse: [0.5, 0.5, 0.5] }; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state: { sky: set.mode !== 'off', wind: true }, level: set.level, t, programs: {} }); o.Ground.render(L.gl, set.view, PR, 'normal', fog, light); L.calls.push(['-- ground']); o.EffectManager.render(L.gl, 0, 0, 0, t, true); o.EntityManager.render(L.gl, 0, 0, 0, false); L.calls.push(['-- people']); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); return sea.diagnostics(); };
   const run = (n, ms) => { let d; for (let i = 0; i < n; i++) d = frame(ms); return d; }, ready = async () => { await until(() => { frame(); return !sea.busy(); }); return run(12); }, draws = () => L.calls.filter(c => /^draw/.test(c[0])); return { ...L, sea, log, urls, asks, set, enter, frame, run, ready, draws, code: c => c.at(-1).text };
 }
 test('進圖 → 每格三筆（水底、水面、水下的柱子）→ 下雨 → 看不到水＝一筆都不畫 → 離圖全放掉；原廠那 32 張小圖從頭到尾不要、不佔記憶體', async () => {
@@ -202,5 +202,6 @@ test('貼圖格：同一支著色器裡，一般貼圖和疊圖不能指到同�
 // 放最後：createSky 之後，整個模組都有天空可以映
 test('和海面共用一套，海面自己的兩件事不套到淡水：海平線的霾（霧照遊戲自己的遠近）、一般俯視時換掉的天色（倒影照舊映天空自己）', async () => {
   createSky({ load: async () => null }); const g = visit(), of = n => g.calls.filter(c => c[1]?.n === n); g.enter(); await g.ready(); g.run(200, 50); const [, , U] = of('U').at(-1); near(U[AT.uTk + 3], 1, 1e-6, '霧從幾格開始'); near(1 / U[AT.uTl + 3], 1, 1e-6, '到幾格全是霧');
+  g.set.misty = true; const rim = (on, air) => { setHorizon(on); setAir(air); try { g.frame(300); return of('uF').at(-1)[2][43]; } finally { setHorizon(false); setAir(false); } }; assert.deepEqual([rim(false, false), rim(true, false), rim(true, true)], [0, 1, 0], '地圖邊：只有空拍機看得到天邊時，水才跟旁邊的地一起淡（遠處照遊戲的霧，不先變灰）；俯視、沉浸照舊'); g.set.misty = false;
   let sky = 0; for (let i = 0; i < 9; i++) { g.frame(300); sky += of('uZenith').length; assert.equal(of('uAmb').length, 0); } assert.ok(sky > 0, '倒影有在更新'); g.sea.leave(); assert.equal(g.kinds(), '');
 });

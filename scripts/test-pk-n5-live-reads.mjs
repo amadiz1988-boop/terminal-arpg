@@ -150,7 +150,7 @@ test('admin roster: saved values from char/state, pushed values only for a chara
     'SERVER_AGENT', 'SERVER_AGENT', 'ACTIVE', 'PERSISTENT_IDLE', '', '', '', 'NULL', 'NULL', '', '', 0, 0].join('\t');
   const {listAdminCharacters} = load(['listAdminCharacters', 'adminFreshness'], {stateSseBroker: r.broker,
     sql: async (q) => { r.sql.push(q); return [row(CID), row(8)].join('\n'); },
-    resolveJobName: () => 'Novice', JOB_MAPPING_SOURCE: 'x', parseAdminFarmTargetSource: () => null,
+    resolveJobName: () => 'Novice', sceneOf: map => map, JOB_MAPPING_SOURCE: 'x', parseAdminFarmTargetSource: () => null,
     readAdminCharacterActivity: async () => ({available: false, byChar: new Map()})});
   const [pushed, saved] = await listAdminCharacters(10);
   assert.doesNotMatch(r.sql[0], /persistent_agent_live_/);

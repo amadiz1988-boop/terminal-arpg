@@ -209,6 +209,8 @@ export function weatherAt(map, ms) {
 // 陣風：底風 × (0.55～1.15)，幾個不同週期的正弦疊起來（8～40 秒一陣）；t 秒。
 export const gust = (base, t) => base * (0.85 + 0.18 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53 + 1.7) + 0.08 * Math.sin(t * 1.37 + 0.4));
 
+let events = null; // 全服氣象事件（odin-sea-event.mjs withEvents）：(地圖, 時刻, 原本的天氣) → 疊上事件的天氣。沒接＝沒有事件，一切照舊
+export const setWeatherEvents = fn => { events = fn; };
 // 整體環境：map＋伺服器時刻 → 太陽方向、時段色、天氣、風。室內＝正午、無天氣（照原廠樣子），只留玩家火把。
 // 全服氣象事件（odin-weather-stage.mjs，預設不裝）在這裡把當地的天氣與光照換成事件的樣子：地面、天空、玻璃、雨雪都讀同一份，不會各說各話。沒裝＝原值原樣。
 let tuner = null;
@@ -217,7 +219,7 @@ export function environment(map, ms, forcedKind = null, cave = false) { // force
   const climate = climateOf(map);
   if (climate === 'indoor' || cave === true) return { climate, indoor: true, sun: { elev: 60, az: 180 }, tod: timeOfDay(90), weather: { ...WEATHER.clear, cloud: 0, wind: 0, wet: 0, puddle: 0, kind: 'clear', windDir: [1, 0] }, wind: 0 };
   const sun = gameSun(ms), tod = timeOfDay(sun.elev, sun.az < 180); // 太陽在東半邊＝上午（R9 晨光組）
-  let weather = weatherAt(map, ms);
+  let weather = weatherAt(map, ms); if (events) weather = events(mapKey(map), ms, weather);
   if (forcedKind && WEATHER[forcedKind]) weather = { ...weather, ...WEATHER[forcedKind], kind: forcedKind, wet: wetOf(WEATHER[forcedKind].rain), puddle: pool(WEATHER[forcedKind].rain, Infinity) };
   // R10：拿掉 R6「夜裡天氣遮光拉回」（為 65% 底線而設，雨夜只比雨天白天暗 9%）；雨夜照樣被雲雨再壓暗（中控 12/10）
   const out = { climate, indoor: false, sun, tod, weather, wind: gust(weather.wind, ms / 1000) };

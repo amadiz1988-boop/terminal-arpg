@@ -25,30 +25,32 @@ test('四張圖、十一個點；代號和原圖一對一，換回來就是原�
 });
 
 // 真的 mapRow：從 dashboard.mjs 取出來跑
-const mapRow = vm.runInNewContext(`(${between(dashboard, '(kind, mapId) => (kind === \'farm\' ? playerWorldMapProjection', ',\n  farmProfile')})`,
-  { viewRow, playerWorldMapProjection: { farmRows: new Map(SCENES.map(map => [map, { map }])), townRows: new Map([['prontera', { map: 'prontera', landing: { x: 156, y: 191 } }]]) } });
-async function press(id, mapId) {
+const mapRow = vm.runInNewContext(`(${between(dashboard, '(kind, mapId) => (kind === \'view\' ? viewRow', ',\n  farmProfile')})`,
+  { viewRow, playerWorldMapProjection: { farmRows: new Map(SCENES.map(map => [map, { map }])), townRows: new Map([['prontera', { map: 'prontera', landing: { x: 156, y: 191 } }], ['prt_fild05', { map: 'prt_fild05', landing: { x: 274, y: 243 } }]]) } }); // prt_fild05 同時是城鎮目的地
+async function press(id, mapId, view = false) {
   let sent = null;
   const admission = createCommandAdmission({ mapRow, farmProfile: async () => ({}), currentRevision: () => 7,
     capabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) },
     enqueue: async (account, charId, body, payload) => { sent = payload; return { commandId: body.commandId }; },
     refuse: (status, code) => Object.assign(new Error(code), { status }) });
   const commandId = '11111111-1111-4111-8111-111111111111';
-  await admission.admitCommandRow(COMMAND_TABLE.find(row => row.id === id), { accountId: 1, characterId: 2 }, { mapId, commandId, requestId: commandId });
+  await admission.admitCommandRow(COMMAND_TABLE.find(row => row.id === id), { accountId: 1, characterId: 2 }, { mapId, commandId, requestId: commandId, ...(view && { view: true }) });
   return sent;
 }
 
 test('去看看送觀賞圖的代號和第一個點；一般城鎮、按狩獵都還是原來的圖', async () => {
   for (const scene of SCENES) {
-    const sent = await press('travel.town', scene), { targetMap, spots: [at] } = VIEW_SPOTS[scene];
+    const sent = await press('travel.town', scene, true), { targetMap, spots: [at] } = VIEW_SPOTS[scene];
     assert.deepEqual([sent.targetMap, sent.kind, sent.anchorX, sent.anchorY], [targetMap, 'town', at.x, at.y]);
     assert.deepEqual([(await press('hunt.target', scene)).targetMap, (await press('hunt.target', scene)).kind], [scene, 'farm']);
   }
   assert.deepEqual([(await press('travel.town', 'prontera')).targetMap, (await press('travel.town', 'prontera')).anchorX], ['prontera', 156]);
+  assert.deepEqual([(await press('travel.town', 'prt_fild05')).targetMap, (await press('travel.town', 'prt_fild05')).anchorX], ['prt_fild05', 274], '沒說要去觀賞區就是原本的城鎮目的地');
 });
 
 test('代號不能從網頁直接指定，沒有觀賞區的野外圖也不能當城鎮去', async () => {
-  for (const map of ['g8lv_prt08', 'prt_fild01']) await assert.rejects(press('travel.town', map), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
+  for (const map of ['g8lv_prt08', 'prt_fild01']) for (const view of [true, false]) await assert.rejects(press('travel.town', map, view), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
+  for (const [map, view] of [['prt_fild08', false], ['prontera', true]]) await assert.rejects(press('travel.town', map, view), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' }, `${map} 不靠名字猜`);
   await assert.rejects(press('hunt.target', 'g8lv_prt08'), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
   assert.equal(mapRow('farm', 'zz_none'), null);
   const bare = vm.runInNewContext(`(${mapRow})`, { viewRow, playerWorldMapProjection: { farmRows: new Map(), townRows: new Map() } });
@@ -80,7 +82,7 @@ test('瀏覽器拿得到的檔案沒有代號；直接讀資料庫地圖名的�
   const leaked = readdirSync(dir, { recursive: true }).filter(file => /\.(m?js|html|css|json)$/.test(file) && CODE.test(readFileSync(join(dir, file), 'utf8')));
   assert.deepEqual(leaked, []);
   assert.match(between(dashboard, 'async function queryCharacter(', '\n}\n'), /map: sceneOf\(row\[23\]\)/);
-  assert.match(between(readFileSync(join(root, 'ops/ro-stack/admin-roster.mjs'), 'utf8'), 'async function listAdminCharacters(', 'return {'), /r\[7\] = sceneOf\(r\[7\]\)/);
+  assert.match(between(read('ops/ro-stack/admin-roster.mjs'), 'async function listAdminCharacters(', 'PK-N5 1a'), /r\[7\] = sceneOf\(r\[7\]\)/);
 });
 
 function page() {
@@ -93,9 +95,9 @@ function page() {
     lastState: { character: { charId: 2 }, derived: {} }, supplyTravelRefused: () => false, prepareWorldMapTravelFilm() {}, showWorldMapNotice() {},
     CommandTracking: { scope: () => ({ signal: new AbortController().signal, abort() {} }) }, worldMapTravelLifetime: { signal: null },
     appCommandScope: () => ({ isCurrent: () => true }), deliverAppCommand() {}, settleWorldMapPressFailure: error => { throw error; },
-    farmMapAvailabilityData: { towns: [{ map: 'prontera', name: '普隆德拉', buttonState: 'AVAILABLE' }], viewSpots: [{ map: 'prt_fild08', name: '普隆德拉原野', kind: 'view', buttonState: 'AVAILABLE' }] },
+    farmMapAvailabilityData: { towns: [{ map: 'prontera', name: '普隆德拉', buttonState: 'AVAILABLE' }, { map: 'prt_fild05', name: '普隆德拉西門外', kind: 'town', buttonState: 'AVAILABLE' }], viewSpots: [{ map: 'prt_fild08', name: '普隆德拉原野', kind: 'view', buttonState: 'AVAILABLE' }, { map: 'prt_fild05', name: '普隆德拉西門外', kind: 'view', buttonState: 'AVAILABLE' }] },
     worldMapTravelPresentation: { state: 'MAP_PORTAL_OPEN', beginSubmission: () => true, preflightAccepted: info => arrived.push(['出發', info.name]), authoritativeArrival: (map, name) => arrived.push(['抵達', map, name]) },
-    api: async (url, init) => { posted.push([url, JSON.parse(init.body).mapId]); return {}; } });
+    api: async (url, init) => { posted.push([url, JSON.parse(init.body).mapId, JSON.parse(init.body).view === true]); return {}; } });
   vm.runInContext(`globalThis.waitForWorldMapAuthority = predicate => new Promise(done => { const check = () => { if (predicate({ player })) { waiters.delete(check); done({ player, towns: farmMapAvailabilityData.towns }); } }; waiters.add(check); check(); });
 ${between(app, 'function odinExploreState(', '\n}\n')}\n}\n${between(app, 'function selectTownWorldMap(', '\nfunction supplyTravelRefused(')}`, context);
   return { context, $, arrived, posted };
@@ -104,12 +106,12 @@ const settle = () => new Promise(done => setTimeout(done, 5));
 
 test('頁面：在同名的狩獵圖上按去看看，等到伺服器說站在觀賞區才算抵達，名字是中文', { timeout: 5000 }, async () => {
   const h = page();
-  h.context.selectTownWorldMap('prt_fild08');
+  h.context.selectTownWorldMap('prt_fild08', true);
   assert.equal(h.$('#worldMapConfirmTitle').textContent, '前往普隆德拉原野觀賞區？抵達後可以自由走動，不會遇到怪物。');
   assert.equal(h.$('#worldMapConfirmSubmit').textContent, '去看看');
   const done = h.$('#worldMapConfirmSubmit').onclick();
   await settle();
-  assert.deepEqual(h.posted, [['/api/world-map-teleport', 'prt_fild08']]);
+  assert.deepEqual(h.posted, [['/api/world-map-teleport', 'prt_fild08', true]]);
   h.context.odinExploreState({ explore: { allowed: false, mapExplorable: false } });
   await settle();
   assert.deepEqual(h.arrived, [['出發', '普隆德拉原野']], '還在狩獵圖上，不能說抵達');
@@ -126,4 +128,15 @@ test('頁面：一般城鎮的字和到站判斷不變', { timeout: 5000 }, asyn
   h.context.player = { currentMap: 'prontera' };
   await h.$('#worldMapConfirmSubmit').onclick();
   assert.deepEqual(h.arrived.at(-1), ['抵達', 'prontera', '普隆德拉']);
+});
+
+test('頁面：同時是城鎮又是觀賞圖（普隆德拉西門外），去看看去觀賞區，從城鎮清單按去城鎮', { timeout: 5000 }, async () => {
+  for (const [visit, text] of [[true, '去看看'], [false, '前往城鎮']]) {
+    const h = page();
+    h.context.selectTownWorldMap('prt_fild05', visit);
+    assert.equal(h.$('#worldMapConfirmSubmit').textContent, text);
+    h.$('#worldMapConfirmSubmit').onclick();
+    await settle();
+    assert.deepEqual(h.posted, [['/api/world-map-teleport', 'prt_fild05', visit]]);
+  }
 });

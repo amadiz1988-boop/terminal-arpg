@@ -171,6 +171,7 @@ async function listAdminCharacters(limit = 200) {
     .filter(Boolean)
     .map((line) => {
       const r = line.split('\t');
+      r[7] = sceneOf(r[7]);
       // PK-N5 1a: saved values from `char`/state; a character this server receives pushes for (someone views it) shows the
       // pushed values instead. Without a push the resident flag is char.online and the age is unknown (never a live-table read).
       const pushed = mirrorLiveRow(stateSseBroker, Number(r[0]), 0);

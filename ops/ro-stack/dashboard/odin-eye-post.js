@@ -24,7 +24,7 @@
       glow.className = 'odin-eye-post'; glow.setAttribute('aria-hidden', 'true');
       glow.width = Math.round((root.innerWidth || hostRect.width) * st.dpr); glow.height = Math.round((root.innerHeight || hostRect.height) * st.dpr);
       doc.body.append(glow);
-      st.post = { host, svg, fe, map, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
+      st.post = { host, svg, fe, map, data: null, sent: false, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
     }
     function postFrame(t, th) {
       const p = st.post;
@@ -37,14 +37,16 @@
       const wave = (r) => { const x = r - Rf, env = Math.exp(-((x / w) ** 2)); return { d: amp * Math.sin((x / lam) * Math.PI) * env, env, ph: (x / lam) * Math.PI }; };
       const mg = p.map?.getContext?.('2d');
       if (mg && p.fe) {
-        const mw = p.map.width, mh = p.map.height, data = mg.createImageData(mw, mh), px = data.data;
+        // 位移圖和上一格一個點都沒差就不再轉成網址（toDataURL 把整張圖讀回來壓成 PNG）：濾鏡用的還是同一張，畫面相同。
+        const mw = p.map.width, mh = p.map.height, data = (p.data ??= mg.createImageData(mw, mh)), px = data.data;
         for (let y = 0; y < mh; y++)
           for (let x = 0; x < mw; x++) {
-            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4;
+            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4, red = px[i], green = px[i + 1];
             px[i] = 128 - ((d * dx) / r / 48) * 255; px[i + 1] = 128 - ((d * dy) / r / 48) * 255; px[i + 2] = 128; px[i + 3] = 255;
+            if (px[i] !== red || px[i + 1] !== green) p.sent = false;
           }
-        mg.putImageData(data, 0, 0);
-        try { p.fe.setAttribute('href', p.map.toDataURL()); p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
+        if (!p.sent) mg.putImageData(data, 0, 0);
+        try { if (!p.sent) { p.fe.setAttribute('href', p.map.toDataURL()); p.sent = true; } p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
       }
       const g = p.glow.getContext?.('2d');
       if (!g) return;

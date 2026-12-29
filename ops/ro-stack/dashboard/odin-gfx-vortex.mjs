@@ -161,7 +161,7 @@ export function installVortex({ gl, glState = null, WebGL = null }) {
         else { const a = hash(id, 5) * TAU, m = Math.hypot(1, 0.6), hs = Math.sin(q.turn / 2) / m; X.set([...q.pos, id < 10 ? 1.05 : mix(0.55, 1, hash(id, 7)), Math.cos(a) * hs, 0.6 * hs, Math.sin(a) * hs, Math.cos(q.turn / 2), q.show, 0.12], at); }
       }
       if (n) {
-        p = made.solid; gl.bindVertexArray(made.mesh.vao); K.common(p, { view: C.view, proj: C.proj, eye: S.eye, now: S.t * 1000, light: { dir: [0.3, 0.9, 0.2], sun, sky }, fog: { rgb: [0.33, 0.31, 0.29].map((v, i) => mix(v, 0.74, S.pale) * (1 - S.black)), near: mix(5, -30, S.pale), far: mix(34, 2, S.pale) } });
+        p = made.solid; gl.bindVertexArray(made.mesh.vao); K.common(p, { view: C.view, proj: C.proj, eye: S.eye, now: S.t * 1000, light: { dir: [0.3, 0.9, 0.2], sun, sky }, fog: { rgb: [0.33, 0.31, 0.29].map(v => mix(v, 0.74, S.pale) * (1 - S.black)), near: mix(5, -30, S.pale), far: mix(34, 2, S.pale) } });
         gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, made.noise); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, sheets.length ? o.mobs.tex : made.noise);
         gl.uniform4fv(U('uX[0]'), X); if (sheets.length) gl.uniform4fv(U('uR[0]'), R); gl.uniform3f(U('uDust'), 0.42, 0.35, 0.27); const from = sheets.length ? 0 : made.mesh.ends[4]; gl.drawArrays(gl.TRIANGLES, from, made.mesh.ends[to - 1] - from); draws++;
       }

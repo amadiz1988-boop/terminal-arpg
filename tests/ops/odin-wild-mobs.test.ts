@@ -1,12 +1,13 @@
+/* oxlint-disable typescript/no-explicit-any -- 受測的是純 JS 模組，沒有型別可用 */
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error 純 JS 模組
-import { rideOf } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
-// @ts-expect-error 純 JS 模組
-import { PULL, funnelGap, funnelPath, funnelSpark, funnelTrips, girth, pullAt, tornadoForce, walkAt, WALKS } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs';
-// @ts-expect-error 純 JS 模組
-import { foamTail, funnelShape } from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
-// @ts-expect-error 純 JS 模組
-import { createHerd, mobFrame, mobSheet, MOST, wildKinds } from '../../ops/ro-stack/dashboard/odin-wild-mobs.mjs';
+import * as M1 from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
+import * as M2 from '../../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs';
+import * as M3 from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
+import * as M4 from '../../ops/ro-stack/dashboard/odin-wild-mobs.mjs';
+const { rideOf } = M1 as any;
+const { PULL, funnelGap, funnelPath, funnelSpark, funnelTrips, girth, pullAt, tornadoForce, walkAt, WALKS } = M2 as any;
+const { foamTail, funnelShape } = M3 as any;
+const { createHerd, mobFrame, mobSheet, MOST, wildKinds } = M4 as any;
 
 const P = Date.UTC(2026, 11, 29), event = (o = {}): any => ({ id: 'w9-0', kind: 'tornado', x: 208, y: 190, view: { x: 220, y: 189 }, strength: 1, phases: { peak: P, fade: P + 15 * 60e3 }, ...o });
 const ids = Array.from({ length: 60 }, (_, i) => `w${i}-0`);
@@ -38,7 +39,7 @@ describe('會走的龍捲風：路線', () => {
     expect(near).toBeGreaterThan(6); expect(near).toBeLessThan(10); expect(far[0]).toBeGreaterThan(40); expect(far.at(-1)).toBeGreaterThan(40); expect(mean).toBeGreaterThan(0.7); expect(mean).toBeLessThan(1.5); expect(Math.max(...v)).toBeLessThan(2.8); expect(Math.min(...v)).toBeLessThan(0.5 * mean); } });
   it('給伺服器的格式：毫秒一路變大、最多 120 點、半徑在範圍內、整行放得進 16 KB，和畫面差不到一格', () => { for (const id of ids) { const force = tornadoForce(event({ id, phases: { peak: P, fade: P + 20 * 60e3 } })); expect(JSON.stringify(force).length).toBeLessThan(14000); for (const f of force) { expect(f.path.length).toBeLessThanOrEqual(120); f.path.forEach((p: number[], i: number) => { if (i) expect(p[0]).toBeGreaterThan(f.path[i - 1][0]); expect(p[3]).toBeGreaterThanOrEqual(0); expect(p[3]).toBeLessThanOrEqual(f.act === 'pull' ? 9 : 3); }); } }
     const t = funnelTrips(event())[0], path = funnelPath(t, 9); for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], w = walkAt(t, (a[0] + b[0]) / 2); expect(Math.hypot((a[1] + b[1]) / 2 - w[0], (a[2] + b[2]) / 2 - w[1])).toBeLessThan(1); } });
-  it('粗細：成形細、成熟最寬、最後細如繩；四種長相都會抽到，上寬下窄', () => { expect(girth(0.02)).toBeLessThan(0.45); expect(girth(0.5)).toBeGreaterThan(0.95); expect(girth(0.95)).toBeLessThan(0.2); const seen = new Set(); for (const id of ids) for (const t of funnelTrips(event({ id }))) { seen.add(t.build); const G = funnelShape(t, t.start + 85000); expect(G.radius(0.8)).toBeGreaterThan(1.6 * G.radius(0.05)); } expect([...seen].sort()).toEqual(['cone', 'rope', 'stove', 'wedge']); });
+  it('粗細：成形細、成熟最寬、最後細如繩；四種長相都會抽到，上寬下窄', () => { expect(girth(0.02)).toBeLessThan(0.45); expect(girth(0.5)).toBeGreaterThan(0.95); expect(girth(0.95)).toBeLessThan(0.2); const seen = new Set(); for (const id of ids) for (const t of funnelTrips(event({ id }))) { seen.add(t.build); const G = funnelShape(t, t.start + 85000); expect(G.radius(0.8)).toBeGreaterThan(1.6 * G.radius(0.05)); } expect([...seen].sort((a: any, b: any) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(['cone', 'rope', 'stove', 'wedge']); });
   it('同一高度的粗細 10 秒內會脹縮；上面落後底部，變繩時落後最多', () => { const t = funnelTrips(event())[0], r = Array.from({ length: 20 }, (_, i) => funnelShape(t, t.start + 80000 + i * 500).radius(0.4)); expect(Math.max(...r) / Math.min(...r)).toBeGreaterThan(1.12); const lag = (s: number) => Math.hypot(...(funnelShape(t, t.start + s * 1000).trail.at(-1) as [number, number])); expect(lag(80)).toBeGreaterThan(1.2); });
   it('落點到場前可以先問離中心幾格；沒有漩渦＝無限遠', () => { const t = funnelTrips(event())[0]; expect(funnelGap(event(), t.start + 80000, 220, 189)).toBeLessThan(12); expect(funnelGap(event(), P - 1, 220, 189)).toBe(Infinity); expect(funnelTrips({ kind: 'aurora' })).toEqual([]); expect(WALKS.tornado.secs / 3).toBeLessThan(120); });
 });
