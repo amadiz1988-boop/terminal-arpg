@@ -1,5 +1,5 @@
 // G8L-211 擋風玻璃裂痕（odin-glass-crack.mjs）：真的 WebGL2。玻璃的四種畫法 over／wet／dry／damp × 乾、雨：沒在裂＝畫面逐點相同、不多一次繪製、不多一張貼圖；備好還沒裂＝畫面逐點相同；
-// 裂了＝多一次繪製、只動到有裂縫的方格、沒有任何 GL 錯誤；補完＝回到原樣、貼圖、程式、緩衝全還。真的圖在私有素材庫，這裡用一張假的（左半：往右錯開、亮；右半：上半張最先出現、下半張很晚）。對照一律和同一時刻比（雨滴會動），繪製數看一段加總（雨天玻璃隔格更新，單格一多一少）。
+// 裂了＝每格固定多一次繪製（玻璃不退回舊畫法）、只動到有裂縫的方格、沒有任何 GL 錯誤；補完＝回到原樣、貼圖、程式、緩衝全還。真的圖在私有素材庫，這裡用一張假的（左半：往右錯開、亮；右半：上半張最先出現、下半張很晚）。對照一律和同一時刻比（雨滴會動），繪製數看一段加總（雨天玻璃隔格更新，單格一多一少）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,12 +15,12 @@ async function measure(plan, weather, served = {}) {
     await page.route(`${ORIGIN}/**`, route => { const p = new URL(route.request().url()).pathname.slice(1); if (!p) return route.fulfill({ contentType: 'text/html', body: `<!doctype html><canvas width=${W} height=${H}></canvas>` }); try { return route.fulfill({ contentType: 'text/javascript', body: served[p] ?? read(p) }); } catch { return route.fulfill({ status: 404, body: '' }); } });
     await page.goto(`${ORIGIN}/`);
     const out = await page.evaluate(async ({ W, H, plan, weather }) => {
-      const { installGlass } = await import('/odin-glass.mjs'), { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js'), { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js'), { CRACKS, wearCrack } = await import('/odin-glass-crack.mjs');
+      const { installGlass } = await import('/odin-glass.mjs'), { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js'), { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js'), { CRACKS, wearCrack } = await import('/odin-glass-crack.mjs'), { wearWash } = await import('/odin-sea-wash.mjs');
       let seed = 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
       const gl = document.querySelector('canvas').getContext('webgl2', { antialias: false, preserveDrawingBuffer: true }), S = { t: 1000, draws: 0, Texture: 0, Program: 0, Buffer: 0, VertexArray: 0 };
       for (const k of ['Texture', 'Program', 'Buffer', 'VertexArray']) { const make = gl[`create${k}`].bind(gl), kill = gl[`delete${k}`].bind(gl); gl[`create${k}`] = () => { S[k]++; return make(); }; gl[`delete${k}`] = x => { if (x) S[k]--; kill(x); }; }
       for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements']) { const f = gl[k].bind(gl); gl[k] = (...a) => { S.draws++; f(...a); }; }
-      const glass = installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: createShaderProgram, map: () => 'prt_fild08', now: () => S.t, clock: () => 1797908400000, plan: () => plan }); glass.force({ weather, wet: weather === 'rain' ? 1 : 0 });
+      const glass = installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: createShaderProgram, map: () => 'prt_fild08', now: () => S.t, clock: () => 1797908400000, plan: () => plan }); glass.force({ weather, wet: weather === 'rain' ? 1 : 0 }); wearWash({ gl, glass, PostProcess, now: () => S.t }); // 照遊戲（odin-glass-stage.mjs）：海浪那一層包在裂痕外面
       const get = async () => { const [w, h] = CRACKS['tall-2'].size, c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.fillStyle = 'rgb(170,128,200)'; x.fillRect(0, 0, w / 2, h); x.fillStyle = 'rgb(0,0,0)'; x.fillRect(w / 2, 0, w / 2, h); x.fillStyle = 'rgb(200,200,200)'; x.fillRect(w / 2, h / 2, w / 2, h / 2); return createImageBitmap(await c.convertToBlob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
       const VS = '#version 300 es\nin vec2 aPosition; out vec2 vUv; void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }', scene = createShaderProgram(gl, VS, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; void main() { o = vec4(0.25 + 0.1 * vUv.x, 0.33, 0.22, 1.0); }'), quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
       const out = { errs: [] }, frame = (dt = 0) => { S.t += dt; S.draws = 0; PostProcess.prepare(gl); gl.useProgram(scene); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); PostProcess.render(gl); const e = gl.getError(); if (e) out.errs.push(e); return S.draws; };
@@ -29,11 +29,11 @@ async function measure(plan, weather, served = {}) {
       out.drawBare = still(); out.bare = px(); out.held0 = held(); busy = true; still(); busy = false; still(); out.held1 = held();
       wearCrack({ gl, glass, now: () => S.t, get }); out.drawIdle = still(); out.idle = px(); out.heldIdle = held();
       const ready = async dt => { for (let i = 0; i < 1500 && !glass.crack.diagnostics().ready; i++) { frame(dt); await new Promise(ok => { setTimeout(ok, 15); }); } return glass.crack.diagnostics(); };
-      glass.crack.start('tall', 0, 5000); out.ready = await ready(0); out.drawReady = still(); out.waiting = px(); glass.crack.stop(); busy = true;
+      glass.crack.start('tall', 0, 5000); out.ready = await ready(0); out.drawReady = still(); out.waiting = px(); glass.crack.stop();
       const crack = async () => { glass.crack.start('tall', 0, 0); glass.crack.shock(); glass.crack.shock(); await ready(1); S.t += 200; };
       await crack(); out.drawOn = still(); out.on = px(); out.heldOn = held(); glass.crack.stop(); out.drawBusy = still(); out.busy = px(); out.heldBusy = held(); // 同一時刻：有裂、沒裂
       await crack(); glass.crack.heal(); frame(300); out.half = px(); glass.crack.stop(); frame(); frame(); out.halfBare = px(); // 補到一半、同一時刻沒裂
-      await crack(); glass.crack.heal(); frame(300); frame(200); busy = false; out.drawAfter = still(); out.heldAfter = held(); out.after = glass.crack.diagnostics(); return out;
+      await crack(); glass.crack.heal(); frame(300); frame(200); out.drawAfter = still(); out.heldAfter = held(); out.after = glass.crack.diagnostics(); return out;
     }, { W, H, plan, weather });
     out.errors = errors; return out;
   } finally { await page.close(); }

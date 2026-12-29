@@ -20,7 +20,7 @@ const NIGHT = GAME_EPOCH + (4100 + 23 / 24) * GAME_DAY, tick = () => new Promise
 // 假的顯示卡：記下每一次呼叫；live＝還沒還的東西；good＝著色器編得過、done＝編好了沒
 function paper(size = [390, 844]) {
   const told = [], live = new Set(), set = { good: true, done: true }; let id = 0;
-  const gl = new Proxy({ drawingBufferWidth: size[0], drawingBufferHeight: size[1], canvas: { width: size[0], height: size[1] } }, { get: (o, k) => (k in o ? o[k] : typeof k !== 'string' || /^[A-Z0-9_]+$/.test(k) ? k : (...a) => {
+  const gl = new Proxy({ drawingBufferWidth: size[0], drawingBufferHeight: size[1], canvas: { width: size[0], height: size[1] }, getContextAttributes: () => ({ depth: true, antialias: false }) }, { get: (o, k) => (k in o ? o[k] : typeof k !== 'string' || /^[A-Z0-9_]+$/.test(k) ? k : (...a) => {
     told.push([k, ...a.map(x => (ArrayBuffer.isView(x) ? `${x.length}` : x))]);
     if (k === 'getExtension') return a[0] === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'DONE' } : null; if (k === 'getParameter') return a[0] === 'VIEWPORT' ? [0, 0, ...size] : null; if (k === 'isEnabled') return false; if (k === 'getProgramParameter') return a[1] === 'DONE' ? set.done : set.good; if (k === 'getUniformLocation') return a[1]; if (k === 'getAttribLocation') return 0; if (k === 'getProgramInfoLog') return '編不過';
     if (/^create(Texture|Program|VertexArray|Buffer|Framebuffer)$/.test(k)) { const x = { k, id: ++id }; live.add(x); return x; } if (/^delete/.test(k)) live.delete(a[0]); return { id: 0 };
@@ -52,12 +52,18 @@ const RULES = {
   },
   async plans(mod) { // 2、3
     for (const plan of PLANS) for (const weather of WEATHERS) {
-      const name = `${plan} ${weather}`, R = rig({ mod, plan, weather }), was = rig({ crack: false, plan, weather }); let busy = false; was.glass.over({ live: () => busy, plain: () => true, step() {}, draw() {}, rub() {}, at: () => false, clear() {}, lost() {} }); for (let i = 0; i < 6; i++) { R.frame(); was.frame(); } // was＝掛一個什麼都不畫的層，同樣幾格說自己有東西：玻璃自己換畫法會多留的小圖兩邊一樣
+      const name = `${plan} ${weather}`, R = rig({ mod, plan, weather }), was = rig({ crack: false, plan, weather }); let busy = false; was.glass.over({ live: () => busy, plain: () => true, lone: () => true, step() {}, draw() {}, rub() {}, at: () => false, clear() {}, lost() {} }); for (let i = 0; i < 6; i++) { R.frame(); was.frame(); } // was＝掛一個什麼都不畫的層，同樣幾格說自己有東西
       assert.equal(R.glass.crack.start('tall', 0, 300), true); for (let i = 0; i < 12; i++) { assert.equal(cracks(R.frame()), i && R.told.some(c => c[0] === 'viewport' && c[1] === -2) ? 1 : 0, `${name}：還沒開始裂，只有暖機那一次`); was.frame(); await tick(); }
       assert.equal(R.glass.crack.diagnostics().ready, true, name); assert.equal(R.glass.crack.diagnostics().live, false); R.skip(200); was.skip(200); busy = true;
       const on = () => { was.frame(); const c = R.frame(); assert.equal(cracks(c), 1, `${name}：一格一筆`); return c; }; let c = on(); assert.ok(c.some(x => x[0] === 'bindTexture' && x[2] === 'scene'), `${name}：看得到後面的景`); assert.deepEqual(c.findLast(x => x[0] === 'blendFunc').slice(1), ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA'], `${name}：混色還原`);
       R.glass.crack.shock(); on(); R.glass.crack.shock(); on(); R.skip(9000); was.skip(9000); on(); R.glass.crack.heal(); on(); R.skip(HEAL); was.skip(HEAL); busy = false; was.frame(); was.frame(); R.frame(); c = R.frame(); assert.equal(cracks(c), 0, `${name}：補完就不畫`); assert.equal(R.glass.crack.diagnostics().set, null);
       const sum = X => { let n = 0; for (let i = 0; i < 80; i++) { const d = X.frame(); if (i >= 40) n += draws(d); } return n; }, [now, before] = [sum(R), sum(was)]; assert.ok(Math.abs(now - before) <= 2, `${name}：回到原樣（40 格 ${now} 筆，原本 ${before}）`); assert.equal(R.live.size, was.live.size, `${name}：東西都還了`);
+    }
+  },
+  async cost(mod) { // 裂的時候每一格只比沒裂多一筆：玻璃不退回舊畫法、不多畫厚度圖、小圖照舊隔格（sea：照遊戲，海浪那一層包在外面）
+    for (const sea of [false, true]) for (const plan of [null, 'over', 'wet', 'dry', 'damp', 'once']) for (const weather of WEATHERS) {
+      const o = { mod, plan, weather, sea }, R = rig(o), off = rig({ ...o, crack: false }), extra = []; R.glass.crack.start('tall', 0); for (let i = 0; i < 12; i++) { R.frame(); off.frame(); await tick(); } for (let i = 0; i < 20; i++) { const c = R.frame(); assert.equal(cracks(c), 1); extra.push(draws(c) - draws(off.frame())); }
+      assert.deepEqual(extra, extra.map(() => 1), `${plan} ${weather}${sea ? ' 有海浪層' : ''}：每格多一筆`);
     }
   },
   async heals(mod) { // 2
@@ -118,6 +124,7 @@ const MUTANTS = [
   ['plans', "live: () => crack.live() || Boolean(other?.live())", "live: () => Boolean(other?.live())"],
   ['plans', "g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);", "g.disable(g.BLEND);"],
   ['plans', "if (G.tex) gl.deleteTexture(G.tex);", ""],
+  ['cost', "lone: () => !other?.live(), ", ""],
   ['heals', "if (run) run.heal ??= now();", "if (run) run.heal = now();"],
   ['heals', "if (run) run.heal ??= now();", "stop();"],
   ['heals', "run.heal ??= now();", "run.heal ??= run.at;"],

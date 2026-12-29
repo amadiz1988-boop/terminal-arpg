@@ -114,7 +114,7 @@ export function createCrack({ gl, on = () => true, now = () => performance.now()
 export function wearCrack({ gl, glass, on, now, get }) {
   const crack = createCrack({ gl, on, now, get }), { over } = glass; let other = null;
   glass.over = layer => { other = layer; }; glass.crack = { start: crack.start, shock: crack.shock, heal: crack.heal, stop: crack.stop, diagnostics: crack.diagnostics };
-  over({ live: () => crack.live() || Boolean(other?.live()), plain: () => !other?.live(), step(t, env) { other?.step(t, env); crack.step(); }, draw(g, o) { other?.draw(g, o); crack.draw(g, o); },
+  over({ live: () => crack.live() || Boolean(other?.live()), plain: () => !other?.live(), lone: () => !other?.live(), step(t, env) { other?.step(t, env); crack.step(); }, draw(g, o) { other?.draw(g, o); crack.draw(g, o); },
     rub: (...a) => other?.rub(...a), at: (...a) => Boolean(other?.at(...a)), clear(moved) { other?.clear(moved); crack.clear(moved); }, lost() { other?.lost(); crack.lost(); } });
   return glass;
 }
