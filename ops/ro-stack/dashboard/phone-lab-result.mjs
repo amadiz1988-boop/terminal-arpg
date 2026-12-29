@@ -26,11 +26,16 @@ export const mid = list => { const s = [...list].sort((a, b) => a - b), n = s.le
 const fastest = (list, k) => { const n = list[0][k].length; let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(...list.map(x => x[k][i])); return sum / n; };
 // heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍（奇數輪不看正中間那輪：兩邊輪數不一樣，多的那邊取最快會偏低）。新舊交替的看舊的那幾輪。只有一兩輪時電腦上同一版也會跳兩成，超過門檻只是請人再量一次，不能當成變熱的證據
 export function judge(takes) {
-  const same = takes.rain ?? takes['life-0'] ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), heat = list => { const half = Math.floor(list.length / 2); return round(fastest(list.slice(-half), 'ms') / Math.max(0.01, fastest(list.slice(0, half), 'ms')), 100); };
+  const same = takes.rain ?? takes['life-0'] ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), heat = list => { const half = Math.floor(list.length / 2); if (!half) return 1; return round(fastest(list.slice(-half), 'ms') / Math.max(0.01, fastest(list.slice(0, half), 'ms')), 100); };
   return { rows, heat: Math.max(heat(same), takes['panewet-old'] ? heat(takes['panedry-old']) : 0) };
 }
 export const worst = r => r.rows.reduce((a, b) => (b.ms > a.ms ? b : a));
 export const word = r => { const ms = worst(r).ms; return ms <= LIMIT.cool ? '順' : ms <= LIMIT.frame ? '勉強' : '不順'; };
+// ?ab=pane 花了多久：log 是一段一段的秒數，尾巴 c＝等手機涼（每一輪的開頭）；use＝採用第幾輪；short＝時間到，只量到一半
+export function took({ total, log, use, short }) {
+  const rounds = []; for (const x of log) if (x.endsWith('c')) rounds.push([x.slice(0, -1)]); else rounds.at(-1)?.push(x);
+  return `共 ${total} 秒，${rounds.length > 1 ? `手機變熱，自動重量了一輪，採用第 ${use} 輪` : '沒有重量'}${short ? '。時間到了，這一輪只量到一半，看不出手機有沒有變熱' : ''}。${rounds.map(([c, ...n], i) => `第 ${i + 1} 輪：等手機涼 ${c} 秒${n.length ? `，${n.length} 次載入各 ${n.join('、')} 秒` : ''}`).join('；')}`;
+}
 export const isHot = r => r.heat > LIMIT.hot;
 export const abOf = r => (r.rows.length === 2 && r.rows[0].id.endsWith('-old') ? r.rows[0].id.slice(0, -4) : null);
 const change = (a, b) => (Math.abs(a - b) < 0.3 ? '差不多' : `${b < a ? '省' : '多'} ${round(Math.abs(a - b))} 毫秒`);
@@ -52,6 +57,7 @@ export const encode = r => ['L2', r.version, r.px, r.heat, ...r.rows.map(x => `$
 export function decode(text) { // 不是這一頁的結果就回 null
   const [mark, version, px, heat, ...rest] = String(text ?? '').trim().split('|'); if (!/^L2?$/.test(mark) || !(Number(heat) > 0)) return null;
   const rows = rest.map(x => /^([\w-]+):([\d.]+)\/([\d.]+)$/.exec(x)).filter(m => m && Object.hasOwn(NAMES, m[1])).map(([, id, ms, main]) => ({ id, ms: +ms, main: +main }));
-  return rows.length ? { version, px, rows, heat: Number(heat), ...(mark === 'L' ? { old: true } : {}) } : null;
+  const t = rest.find(x => x.startsWith('took:'))?.slice(5).split(';'), use = t?.findIndex(x => x.startsWith('use')), spent = use > 0 ? { total: +t[0], log: t.slice(1, use), use: +t[use].slice(3), short: t.includes('short') } : null;
+  return rows.length ? { version, px, rows, heat: Number(heat), ...(mark === 'L' ? { old: true } : {}), ...(spent ? { spent } : {}) } : null;
 }
-export const explain = r => [`免登入測試頁（舞台檔 ${r.version}、畫布 ${r.px}${r.old ? '、舊量法：整格偏高' : ''}）${sentence(r)}${isHot(r) ? `（手機變熱，最後是一開始的 ${r.heat} 倍，這次不準）` : ''}`, ...r.rows.map(x => `${NAMES[x.id]}：整格 ${x.ms}、主程式 ${x.main} 毫秒`)];
+export const explain = r => [`免登入測試頁（舞台檔 ${r.version}、畫布 ${r.px}${r.old ? '、舊量法：整格偏高' : ''}）${sentence(r)}${isHot(r) ? `（手機變熱，最後是一開始的 ${r.heat} 倍，這次不準）` : ''}`, ...r.rows.map(x => `${NAMES[x.id]}：整格 ${x.ms}、主程式 ${x.main} 毫秒`), ...(r.spent ? [took(r.spent)] : [])];
