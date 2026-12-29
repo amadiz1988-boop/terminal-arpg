@@ -21,7 +21,7 @@ export const BLOCK = [
   'vec2 uwSpot(vec2 u) { return (0.5 + clamp(u, 0.0, 1.0) * vec2(47.0, 95.0)) / vec2(180.0, 132.0); }', // 水色小圖在 uwSee 的左上 48x96；右邊 128x128 是剪影（給影子用，建築才不必多佔一張圖）；最下面 4 行＝隔著幾格水剩幾成（SEE）
   'vec3 uwBack(float h) { return mix(mix(uwC.rgb, uwZ.rgb, smoothstep(0.02, 0.62, h)), uwB.rgb, smoothstep(0.0, 0.45, -h)); }',
   'float uwMurk(vec3 w) { return 1.0 + uwQ.w * sin(w.x * 5.0 + uwA.y * 0.03 + 2.0 * sin(w.y * 4.0 - uwA.y * 0.025)) * sin(w.y * 6.0 + w.z * 4.0 - uwA.y * 0.035); }', // 水不是均勻的：有的地方濃一點，遠處建築才不會整片一樣平
-  'vec3 uwHaze(float d, float h) { return uwC.w * uwL.rgb * vec3(0.10, 0.40, 0.46) * (1.0 - exp(-0.22 * d)) * (0.55 + 0.75 * smoothstep(0.25, -0.55, h)); }', // 自己的燈照亮鏡頭前的水
+  'vec3 uwHaze(float d, float h) { return uwC.w * uwL.rgb * vec3(0.10, 0.40, 0.46) * (1.0 - exp(-0.22 * d)) * (0.55 + 0.75 * (1.0 - smoothstep(-0.55, 0.25, h))); }', // 自己的燈照亮鏡頭前的水
 ].join(NL);
 const PACK = Object.freeze({ floor: 0.68, wall: 0.64, coral: 0.5 }); // 世界光影包在水裡打幾折：使用者看過的明暗（沒有包的時候）差不多這麼亮
 // 光影包的光：只拿形狀（哪裡暗、哪裡亮）。原廠的藍色（tint）不要，水色由 uwWater 給，兩個疊在一起房子會變成鮮藍色。紅那一格沒有乘過藍色，拿它當亮度
@@ -37,7 +37,7 @@ const FRAG = [
   '  for (int i = 0; i < 12; i += 4) { vec4 b = uwO[i + 1]; float up = p.y - b.x; if (b.y <= 0.0 || up <= 0.0) continue; vec4 a = uwO[i], c = uwO[i + 2], e = uwO[i + 3]; vec2 q = p.xz + vec2(uwZ.w, uwB.w) * up - a.xy, l = vec2(dot(q, a.zw), dot(q, vec2(-a.w, a.z)) * abs(e.z)); l.y -= uwTurn(l.x, c); if (max(abs(l.x), abs(l.y)) > 0.5) continue;',
   '    if (e.x > 0.0) { float w0 = max(abs(l.y) - e.w, 0.0), w = w0; vec2 S = uwFlap(w0, e); float k = 0.667 * S.x * S.x; w = w0 + k * w * w * w; w = w0 + k * w * w * w; l += vec2(S.y * w, sign(l.y) * (w - w0)); }',
   '    if (c.w == 5.0 && dot(l, l) > 0.068) continue; vec2 g = clamp(l + 0.5, 0.02, 0.98), h = c.w > 3.5 ? vec2(c.w - 4.0, 1.0) : vec2(c.w, 0.0), j = vec2(mod(h.x, 2.0), floor(h.x * 0.5)); vec2 t = textureLod(uwSee, (vec2(52.0, 0.0) + (j + g) * 64.0) / vec2(180.0, 132.0), 0.0).rg; float f = b.z + b.w * up;',
-  '    o = max(o, b.y * smoothstep(0.5 - f, 0.5 + f, mix(t.x, t.y, h.y)) * smoothstep(0.5, 0.42, max(abs(l.x), abs(l.y))) * exp(-0.045 * up)); }',
+  '    o = max(o, b.y * smoothstep(0.5 - f, 0.5 + f, mix(t.x, t.y, h.y)) * (1.0 - smoothstep(0.42, 0.5, max(abs(l.x), abs(l.y)))) * exp(-0.045 * up)); }',
   '  return 1.0 - o * vec3(1.0, 0.92, 0.86); }',
   'vec3 uwGleam(vec3 p) { if (uwR.y <= 0.0) return vec3(1.0); float g = 0.0; for (int i = 0; i < 12; i += 4) { vec4 b = uwO[i + 1]; if (b.y < 0.0) { vec3 q = vec3(p.x - uwO[i].x, p.y - b.x, p.z - uwO[i].y); g -= b.y * exp(-0.22 * dot(q, q)); } } return 1.0 + g * vec3(0.04, 0.28, 0.66); }', // 深海會發光的生物貼近掠過：角色身上帶一點藍（兩三格內才有）；影子濃度是負的＝會發光
 ].join(NL);
@@ -104,18 +104,18 @@ export const MOTE = [
   '  float i = float(gl_VertexID); vec3 s = vec3(hh(i * 1.13 + 0.7), hh(i * 2.71 + 3.1), hh(i * 3.97 + 5.3)); float w = hh(i * 5.17 + 9.1), t = uwA.y;',
   '  vec3 dr = vec3(uwF.x, (0.022 + uwR.w) * t * (0.4 + w), uwF.y) + 0.07 * sin(t * (0.25 + 0.3 * w) + s.yzx * 6.283);', // 一起漂、慢慢沉，各自只有一點點不同
   '  vec3 p = fract(s + (dr - uEye.xyz) / uBox.xyz) * uBox.xyz - 0.5 * uBox.xyz + uEye.xyz; vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05);',
-  '  float r = mix(0.005, 0.026, w * w * w * w) * (1.0 + 2.6 * smoothstep(1.8, 0.4, d)), px = 2.0 * r * uEye.w / d;',
+  '  float r = mix(0.005, 0.026, w * w * w * w) * (1.0 + 2.6 * (1.0 - smoothstep(0.4, 1.8, d))), px = 2.0 * r * uEye.w / d;',
   '  vec3 L = vec3(0.10, 0.17, 0.19) + uwL.rgb * vec3(0.30, 0.42, 0.44) / (1.0 + d * d * 0.09); for (int k = 0; k < uLn; k++) { vec3 q = uLp[k].xyz - p; float a = clamp(1.0 - dot(q, q) / (uLp[k].w * uLp[k].w), 0.0, 1.0); L += uLc[k].rgb * a * a * 1.5; }',
-  '  float sk = 0.0; if (w > 0.35) for (int k = 0; k < 8; k++) { vec3 q = uSp[k].xyz - p; float age = t - uSp[k].w - hh(i * 9.1) * 0.5; if (age > 0.0 && age < 2.2) sk = max(sk, exp(-age * 1.9) * smoothstep(2.4, 0.6, length(q)) * step(0.50, hh(i * 3.3 + uSp[k].w))); } L += vec3(0.08, 0.70, 1.60) * 9.0 * sk;', // 發光小生物：被碰到才閃，約一兩秒
-  '  px *= 1.0 + 1.4 * sk; float a = min(1.0, px * px / 4.0) * smoothstep(0.25, 0.9, d) * smoothstep(0.5 * uBox.x, 0.3 * uBox.x, d) * (0.6 + 0.4 * sin(t * (0.5 + w) + i)) / (1.0 + 4.0 * smoothstep(1.8, 0.4, d));',
-  '  vC = vec4(L * (1.0 + 9.0 * uwR.w) * exp(-uwK.rgb * d) * a, smoothstep(1.8, 0.8, d)); vR = px; gl_Position = uProj * v; gl_PointSize = clamp(px, 2.2, 52.0);',
+  '  float sk = 0.0; if (w > 0.35) for (int k = 0; k < 8; k++) { vec3 q = uSp[k].xyz - p; float age = t - uSp[k].w - hh(i * 9.1) * 0.5; if (age > 0.0 && age < 2.2) sk = max(sk, exp(-age * 1.9) * (1.0 - smoothstep(0.6, 2.4, length(q))) * step(0.50, hh(i * 3.3 + uSp[k].w))); } L += vec3(0.08, 0.70, 1.60) * 9.0 * sk;', // 發光小生物：被碰到才閃，約一兩秒
+  '  px *= 1.0 + 1.4 * sk; float a = min(1.0, px * px / 4.0) * smoothstep(0.25, 0.9, d) * (1.0 - smoothstep(0.3 * uBox.x, 0.5 * uBox.x, d)) * (0.6 + 0.4 * sin(t * (0.5 + w) + i)) / (1.0 + 4.0 * (1.0 - smoothstep(0.4, 1.8, d)));',
+  '  vC = vec4(L * (1.0 + 9.0 * uwR.w) * exp(-uwK.rgb * d) * a, (1.0 - smoothstep(0.8, 1.8, d))); vR = px; gl_Position = uProj * v; gl_PointSize = clamp(px, 2.2, 52.0);',
   '}',
 ].join(NL);
 export const DOT = [
   '#version 300 es',
   'precision highp float;',
   'in vec4 vC; in float vR; out vec4 o;',
-  'void main() { float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0) discard; o = vec4(vC.rgb * mix((1.0 - r * r) * 1.3, 0.55 * smoothstep(1.0, 0.75, r), vC.a), 0.0); }', // 貼近鏡頭的失焦成平的圓斑
+  'void main() { float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0) discard; o = vec4(vC.rgb * mix((1.0 - r * r) * 1.3, 0.55 * (1.0 - smoothstep(0.75, 1.0, r)), vC.a), 0.0); }', // 貼近鏡頭的失焦成平的圓斑
 ].join(NL);
 // 氣泡：原廠氣泡點一直冒（一陣一陣），事件（呼吸、打中、死亡）冒一團；位置全在顯示卡算
 export const BUB = [
@@ -131,7 +131,7 @@ export const BUB = [
   '  float R = mix(0.012, 0.095, c * c * c), age = u * T, rise = max(0.30, 2.0 * sqrt(2.0 * R)); if (uKind.y > 0.5) R *= 0.75; R *= 1.0 + 0.55 * u;', // 上升越快的越大；越往上水壓越小、泡越大
   '  float sp = uKind.y > 0.5 ? 0.42 : 0.16; vec2 o = (vec2(hh(s * 6.1), hh(s * 7.9)) - 0.5) * sp * (1.0 + (uKind.y > 0.5 ? 1.6 : 0.6) * sqrt(max(u, 0.0))) + smoothstep(0.014, 0.04, R) * 0.07 * vec2(sin(age * (6.0 + 3.0 * a) + s), cos(age * (6.0 + 3.0 * a) + s)) * min(1.0, age * 1.5);', // 小的直直上，大的繞圈
   '  vec3 p = E.xyz + vec3(o.x + uwF.z * age, -rise * age, o.y + uwF.w * age); vec4 v = uView * vec4(p, 1.0); float d = max(-v.z, 0.05), px = 2.0 * R * uEye.w / d;',
-  '  vC = vec4(exp(-uwK.rgb * d), on * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.86, u) * min(1.0, px / 3.0) * smoothstep(0.35, 0.9, d)); vB = vec3(px, smoothstep(0.02, 0.07, R) * 0.16 * sin(age * 13.0 + s), c);',
+  '  vC = vec4(exp(-uwK.rgb * d), on * smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.86, 1.0, u)) * min(1.0, px / 3.0) * smoothstep(0.35, 0.9, d)); vB = vec3(px, smoothstep(0.02, 0.07, R) * 0.16 * sin(age * 13.0 + s), c);',
   '  gl_Position = vC.a <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * v; gl_PointSize = clamp(px * 1.15, 2.5, 120.0);',
   '}',
 ].join(NL);
@@ -143,7 +143,7 @@ export const BUBF = [
   'in vec4 vC; in vec3 vB; out vec4 o;',
   'void main() {',
   '  vec2 q = (gl_PointCoord * 2.0 - 1.0) * 1.15; q *= vec2(1.0 - vB.y, 1.0 + vB.y + 0.42 * smoothstep(8.0, 44.0, vB.x) * step(q.y, 9.0)); if (vB.x > 14.0) q.y += 0.12 * q.x * q.x; float r = length(q); if (r > 1.0) discard;',
-  '  float ring = smoothstep(0.60, 0.90, r) * (1.0 - smoothstep(0.93, 1.0, r)), up = 0.5 - 0.5 * q.y / max(r, 1e-3), dotk = smoothstep(0.24, 0.05, length(q - vec2(-0.32, -0.42))), low = smoothstep(0.42, 0.0, length((q - vec2(0.18, 0.55)) * vec2(1.0, 1.7)));',
+  '  float ring = smoothstep(0.60, 0.90, r) * (1.0 - smoothstep(0.93, 1.0, r)), up = 0.5 - 0.5 * q.y / max(r, 1e-3), dotk = (1.0 - smoothstep(0.05, 0.24, length(q - vec2(-0.32, -0.42)))), low = (1.0 - smoothstep(0.0, 0.42, length((q - vec2(0.18, 0.55)) * vec2(1.0, 1.7))));',
   '  vec3 lit = vec3(0.46, 0.80, 0.82), c = lit * ring * (0.22 + 0.95 * up * up) + vec3(0.92, 1.0, 0.98) * dotk * 0.85 + lit * low * 0.30 * step(6.0, vB.x);',
   '  float a = 0.07 + 0.30 * ring; o = vec4(c * vC.rgb, a) * vC.a;',
   '}',
@@ -178,7 +178,7 @@ export const SEE = [
   GLOW,
   'in vec2 vN; out vec4 o;',
   'void main() { if (gl_FragCoord.y > 128.0) { bool who = gl_FragCoord.y > 130.0; float x = (gl_FragCoord.x - 0.5) * 0.5363128; vec4 E = exp(-x * vec4(uwK.rgb * (who ? uwA.w : 1.0), uwK.a)); o = vec4((1.0 + uwL.rgb * (who ? vec3(0.10, 0.30, 0.36) : vec3(1.0)) * E.rgb / (1.0 + x * x / (uwL.w * uwL.w))) * E.rgb / 1.75, 1.0 - E.a); return; }',
-  '  vec3 r = normalize(vec3(vN * vec2(48.0 / 47.0, 96.0 / 95.0) * uwV.zw, -1.0)), w = vec3(dot(r, uwX.xyz), dot(r, uwU.xyz), dot(r, uwY.xyz)); float k = uwMurk(w); o = sqrt(vec4((uwBack(w.y) + uwGlow(w)) * (0.72 + 0.28 * k * k), uwC.w * (0.55 + 0.75 * smoothstep(0.25, -0.55, w.y)))); }',
+  '  vec3 r = normalize(vec3(vN * vec2(48.0 / 47.0, 96.0 / 95.0) * uwV.zw, -1.0)), w = vec3(dot(r, uwX.xyz), dot(r, uwU.xyz), dot(r, uwY.xyz)); float k = uwMurk(w); o = sqrt(vec4((uwBack(w.y) + uwGlow(w)) * (0.72 + 0.28 * k * k), uwC.w * (0.55 + 0.75 * (1.0 - smoothstep(-0.55, 0.25, w.y))))); }',
 ].join(NL);
 // 揚起的泥沙：腳步、被打中時貼著地面一團，慢慢漲大、跟著水流漂走、幾秒後散掉
 export const SILT = [
@@ -199,7 +199,7 @@ export const SILTF = [
   '#version 300 es',
   'precision highp float;',
   'in vec4 vC; in vec2 vS; out vec4 o;',
-  'void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float n = sin(q.x * 4.0 + vS.x + 2.0 * sin(q.y * 3.0 + vS.x * 1.7 + vS.y * 2.0)) * sin(q.y * 5.0 - vS.x * 2.3 + 1.5 * sin(q.x * 3.5)), m = sin(q.x * 9.0 - vS.x * 1.3 + 2.2 * sin(q.y * 6.0 + vS.y * 3.0)) * sin(q.y * 8.0 + vS.x + 1.7 * sin(q.x * 7.0)), a = smoothstep(1.0, 0.05, length(q * vec2(1.0, 1.15)) + 0.24 * n + 0.10 * m) * (0.82 + 0.34 * n + 0.18 * m) * vC.a; a = clamp(a, 0.0, 1.0); o = vec4(vC.rgb * a, a); }',
+  'void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float n = sin(q.x * 4.0 + vS.x + 2.0 * sin(q.y * 3.0 + vS.x * 1.7 + vS.y * 2.0)) * sin(q.y * 5.0 - vS.x * 2.3 + 1.5 * sin(q.x * 3.5)), m = sin(q.x * 9.0 - vS.x * 1.3 + 2.2 * sin(q.y * 6.0 + vS.y * 3.0)) * sin(q.y * 8.0 + vS.x + 1.7 * sin(q.x * 7.0)), a = (1.0 - smoothstep(0.05, 1.0, length(q * vec2(1.0, 1.15)) + 0.24 * n + 0.10 * m)) * (0.82 + 0.34 * n + 0.18 * m) * vC.a; a = clamp(a, 0.0, 1.0); o = vec4(vC.rgb * a, a); }',
 ].join(NL);
 // 頭頂游過的生物：一張會彎的網格貼剪影，拍翼、甩尾、轉彎傾斜全在顯示卡算；魚群一條一隻
 export const LIFE = [
@@ -231,17 +231,17 @@ export const LIFEF = [
   BLOCK,
   FRAG,
   'uniform sampler2D uLifeT; uniform vec4 uM; const vec3 BLUE = vec3(0.10, 0.52, 1.0);', // 燈籠魚、螢火魷量到的峰值約 470 奈米
-  'float beads(vec2 p, float gap, float row, float a, float b) { float i = floor(p.x / gap + 0.5), n = fract(sin(i * 12.9 + row * 78.0) * 437.5), r = max(0.014, 0.8 * fwidth(p.x)), k = 0.014 / r; vec2 q = vec2(p.x - gap * (i + 0.45 * (n - 0.5)), p.y - row - 0.022 * (fract(n * 7.3) - 0.5)); return (0.15 + 0.85 * n) * k * k * exp(-dot(q, q) / (r * r)) * smoothstep(a, a + 0.06, p.x) * smoothstep(b, b - 0.06, p.x); }', // 一排發光點：間隔、高低、明暗都不齊；離遠了點變大變淡，總亮度不變，才不會一格一格閃
+  'float beads(vec2 p, float gap, float row, float a, float b) { float i = floor(p.x / gap + 0.5), n = fract(sin(i * 12.9 + row * 78.0) * 437.5), r = max(0.014, 0.8 * fwidth(p.x)), k = 0.014 / r; vec2 q = vec2(p.x - gap * (i + 0.45 * (n - 0.5)), p.y - row - 0.022 * (fract(n * 7.3) - 0.5)); return (0.15 + 0.85 * n) * k * k * exp(-dot(q, q) / (r * r)) * smoothstep(a, a + 0.06, p.x) * (1.0 - smoothstep(b - 0.06, b, p.x)); }', // 一排發光點：間隔、高低、明暗都不齊；離遠了點變大變淡，總亮度不變，才不會一格一格閃
   'in vec2 vL; in vec3 vP; in vec3 vK; out vec4 o;',
   'void main() {',
   '  float d = gl_FragCoord.z / gl_FragCoord.w; if (vK.x == 8.0) {', // 鮟鱇魚：釣竿頂端一點藍綠光，只隱約照出嘴和臉
-  '    vec2 p = vL, n = vec2(0.30, 0.17); p.y += 0.05 * smoothstep(-0.1, -0.45, p.x) * sin(uwA.y * 0.9); float z = length(vL - n), body = smoothstep(0.05, -0.05, length((p - vec2(0.0, -0.05)) / vec2(0.25, 0.18)) - 1.0), tail = smoothstep(0.02, 0.0, abs(p.y + 0.05) - 0.03 - 0.45 * max(-0.27 - p.x, 0.0)) * step(-0.42, p.x) * step(p.x, -0.2), gape = smoothstep(0.022, 0.0, abs(p.y + 0.06 + 1.3 * (p.x - 0.12) * (p.x - 0.26)) - 0.012) * smoothstep(0.05, 0.12, p.x), rod = smoothstep(0.012, 0.0, abs(p.y - 0.10 - 0.075 * sin((p.x - 0.08) / 0.23 * 1.9))) * step(0.08, p.x) * step(p.x, 0.31);',
-  '    float lit = exp(-z * 5.5), m = max(max(body, tail), rod * 0.7); vec3 g = vec3(0.10, 0.80, 0.86) * (exp(-z * z / 0.0007) * 1.3 + 0.34 * exp(-z / 0.045) * smoothstep(0.19, 0.05, z)) + vec3(0.10, 0.42, 0.46) * lit * m * (1.0 - 0.9 * gape * body) * 1.5; o = vec4(g * exp(-uwK.rgb * d) * uM.w, 0.35 * m) * uM.x; return; }',
+  '    vec2 p = vL, n = vec2(0.30, 0.17); p.y += 0.05 * (1.0 - smoothstep(-0.45, -0.1, p.x)) * sin(uwA.y * 0.9); float z = length(vL - n), body = (1.0 - smoothstep(-0.05, 0.05, length((p - vec2(0.0, -0.05)) / vec2(0.25, 0.18)) - 1.0)), tail = (1.0 - smoothstep(0.0, 0.02, abs(p.y + 0.05) - 0.03 - 0.45 * max(-0.27 - p.x, 0.0))) * step(-0.42, p.x) * step(p.x, -0.2), gape = (1.0 - smoothstep(0.0, 0.022, abs(p.y + 0.06 + 1.3 * (p.x - 0.12) * (p.x - 0.26)) - 0.012)) * smoothstep(0.05, 0.12, p.x), rod = (1.0 - smoothstep(0.0, 0.012, abs(p.y - 0.10 - 0.075 * sin((p.x - 0.08) / 0.23 * 1.9)))) * step(0.08, p.x) * step(p.x, 0.31);',
+  '    float lit = exp(-z * 5.5), m = max(max(body, tail), rod * 0.7); vec3 g = vec3(0.10, 0.80, 0.86) * (exp(-z * z / 0.0007) * 1.3 + 0.34 * exp(-z / 0.045) * (1.0 - smoothstep(0.05, 0.19, z))) + vec3(0.10, 0.42, 0.46) * lit * m * (1.0 - 0.9 * gape * body) * 1.5; o = vec4(g * exp(-uwK.rgb * d) * uM.w, 0.35 * m) * uM.x; return; }',
   '  vec2 h = vK.x > 3.5 ? vec2(vK.x - 4.0, 1.0) : vec2(vK.x, 0.0), g = clamp(vL + 0.5, 0.01, 0.99); vec4 t = texture(uLifeT, (vec2(mod(h.x, 2.0), floor(h.x * 0.5)) + g) * 0.5); float v = mix(t.r, t.a, h.y), e = 0.018 + 0.0012 * d + fwidth(v) * 0.7, a = smoothstep(0.5 - e, 0.5 + e, v); if (a < 0.004 && uM.w <= 0.0) discard;',
   '  vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); float thin = 1.0 - smoothstep(0.50, 0.66, v); vec3 sky = uwBack(0.8), c = (uwBack(-0.3) * (0.45 + 0.65 * abs(n.y)) + sky * 0.35 * thin) * vK.z;',
-  '  if (vK.x == 5.0) { float r = length(vL), rim = smoothstep(0.12, 0.235, r) * step(r, 0.245), q = length(abs(vL) - 0.052), gon = smoothstep(0.022, 0.0, abs(q - 0.026)); vec4 b = texture(uwSee, uwSpot(gl_FragCoord.xy * uwV.xy * 0.5)); o = vec4(b.rgb * b.rgb * (0.74 + 0.46 * rim + 0.26 * gon) + (vec3(0.020, 0.060, 0.080) + 0.10 * uwBack(0.5)) * (0.7 + 1.3 * rim + 0.7 * gon) * exp(-0.03 * d), 1.0); float ring = (r - 0.228) / 0.010, th = atan(vL.y, vL.x); if (uM.w > 0.0) o.rgb += BLUE * uM.w * exp(-uwK.rgb * d) * (exp(-ring * ring) * (0.75 + 0.25 * cos(th * 32.0)) + 0.12 * exp(-abs(r - 0.228) / 0.03) + 0.16 * gon + (r < 0.23 ? 0.06 + 0.10 * r * r / 0.053 : 0.16 * exp((0.23 - r) * 7.0) * a)) / max(a, 0.05) * step(r, 0.36); a *= r < 0.245 ? 0.36 + 0.26 * rim + 0.20 * gon : 0.55 * smoothstep(0.50, 0.26, r); o = vec4(o.rgb * a, a) * uM.x; return; }', // 水母半透明：吃到背後的光：傘緣亮一圈、中間四個環
+  '  if (vK.x == 5.0) { float r = length(vL), rim = smoothstep(0.12, 0.235, r) * step(r, 0.245), q = length(abs(vL) - 0.052), gon = (1.0 - smoothstep(0.0, 0.022, abs(q - 0.026))); vec4 b = texture(uwSee, uwSpot(gl_FragCoord.xy * uwV.xy * 0.5)); o = vec4(b.rgb * b.rgb * (0.74 + 0.46 * rim + 0.26 * gon) + (vec3(0.020, 0.060, 0.080) + 0.10 * uwBack(0.5)) * (0.7 + 1.3 * rim + 0.7 * gon) * exp(-0.03 * d), 1.0); float ring = (r - 0.228) / 0.010, th = atan(vL.y, vL.x); if (uM.w > 0.0) o.rgb += BLUE * uM.w * exp(-uwK.rgb * d) * (exp(-ring * ring) * (0.75 + 0.25 * cos(th * 32.0)) + 0.12 * exp(-abs(r - 0.228) / 0.03) + 0.16 * gon + (r < 0.23 ? 0.06 + 0.10 * r * r / 0.053 : 0.16 * exp((0.23 - r) * 7.0) * a)) / max(a, 0.05) * step(r, 0.36); a *= r < 0.245 ? 0.36 + 0.26 * rim + 0.20 * gon : 0.55 * (1.0 - smoothstep(0.26, 0.50, r)); o = vec4(o.rgb * a, a) * uM.x; return; }', // 水母半透明：吃到背後的光：傘緣亮一圈、中間四個環
   '  if (uM.w > 0.0) { a *= vK.x > 6.5 ? 0.85 : 0.62; c += uwBack(0.0) * 0.8; }', // 深海的魚和魷魚半透明，只比背景暗一點
-  '  o = vec4(uwWater(c, d * uM.y, 1.0) * a, a); if (uM.w > 0.0) { vec2 y = vL - vec2(-0.045, 0.022); float n = vK.x > 6.5 ? 0.9 * beads(vL, 0.058, 0.034, -0.36, 0.42) + 0.7 * beads(vL, 0.079, -0.006, -0.30, 0.40) + 0.5 * beads(vL, 0.067, -0.040, -0.05, 0.36) + 0.8 * exp(-dot(y, y) / 0.0004) + (0.07 + 0.22 * smoothstep(0.62, 0.50, v)) * a : 1.3 * beads(vL, 0.078, 0.052, -0.30, 0.34) + 0.8 * beads(vL, 0.190, 0.004, -0.34, 0.40) + 0.09 * exp(-pow((vL.y - 0.03) / 0.06, 2.0)) * smoothstep(0.42, 0.1, abs(vL.x)); o.rgb += (BLUE * n + vec3(0.22, 0.24, 0.0) * n * n) * uM.w * vK.z * exp(-uwK.rgb * d); }',
+  '  o = vec4(uwWater(c, d * uM.y, 1.0) * a, a); if (uM.w > 0.0) { vec2 y = vL - vec2(-0.045, 0.022); float n = vK.x > 6.5 ? 0.9 * beads(vL, 0.058, 0.034, -0.36, 0.42) + 0.7 * beads(vL, 0.079, -0.006, -0.30, 0.40) + 0.5 * beads(vL, 0.067, -0.040, -0.05, 0.36) + 0.8 * exp(-dot(y, y) / 0.0004) + (0.07 + 0.22 * (1.0 - smoothstep(0.50, 0.62, v))) * a : 1.3 * beads(vL, 0.078, 0.052, -0.30, 0.34) + 0.8 * beads(vL, 0.190, 0.004, -0.34, 0.40) + 0.09 * exp(-pow((vL.y - 0.03) / 0.06, 2.0)) * (1.0 - smoothstep(0.1, 0.42, abs(vL.x))); o.rgb += (BLUE * n + vec3(0.22, 0.24, 0.0) * n * n) * uM.w * vK.z * exp(-uwK.rgb * d); }',
   '  o *= uM.x;',
   '}',
 ].join(NL);
@@ -251,7 +251,7 @@ export const LITE = [
   'precision highp float; precision highp sampler2DArray;',
   'uniform sampler2DArray uwCau; uniform vec2 uL; in vec2 vN; out vec4 o;', // 混合：蓋上去的顏色＋底圖×a
   'void main() { float m = smoothstep(0.78, 1.42, length(vN * vec2(1.0, 0.94)) + 0.10 * sin(vN.x * 3.0 + 1.0) * sin(vN.y * 4.0)) * uL.y; if (m > 0.0) m *= 0.65 + 0.7 * texture(uwCau, vec3(vN * vec2(0.5, 0.9), 1.0), 3.0).r; float rr = length(vN * vec2(0.86, 0.80) - vec2(0.22, -0.30));',
-  '  o = vec4(sqrt(4.0 * (vec3(0.050, 0.105, 0.125) * m + uL.y * vec3(0.030, 0.050, 0.052) * exp(-pow((rr - 1.12) / 0.035, 2.0)) * smoothstep(0.1, -0.7, vN.x) * (0.5 + 0.5 * vN.y))), (1.0 - uL.x * smoothstep(0.55, 1.35, length(vN))) * (1.0 - m)); }',
+  '  o = vec4(sqrt(4.0 * (vec3(0.050, 0.105, 0.125) * m + uL.y * vec3(0.030, 0.050, 0.052) * exp(-pow((rr - 1.12) / 0.035, 2.0)) * (1.0 - smoothstep(-0.7, 0.1, vN.x)) * (0.5 + 0.5 * vN.y))), (1.0 - uL.x * smoothstep(0.55, 1.35, length(vN))) * (1.0 - m)); }',
 ].join(NL);
 export const PANE = ['#version 300 es', 'precision highp float;', `uniform sampler2D uT; uniform float uK; in vec2 vN; out vec4 o; void main() { mediump vec4 c = texture(uT, vN * 0.5 + 0.5); o = vec4(c.rgb * c.rgb * (0.25 * uK) + ${DITHER}, 1.0 - (1.0 - c.a) * uK); }`].join(NL); // uK＝淡進淡出到幾成
 // 貼在玻璃外面的小氣泡（位置由主程式給，最多 14 顆）
@@ -268,7 +268,7 @@ export const GBUBF = [
   'uniform sampler2D uTex; uniform vec2 uPx, uCut; in vec4 vB; out vec4 o;',
   'void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; float a = 0.09 * sin(vB.w * 7.0); q *= vec2(1.04 + a, 1.12 - a); float r = length(q); if (r > 1.0) discard;',
   '  vec2 u = vB.xy + q * vB.z / uPx * (1.0 + 7.0 * r * r); vec3 c = texture(uTex, clamp(u, 0.012, 0.988) * uCut).rgb * (1.12 - 0.35 * r); float ring = smoothstep(0.66, 0.86, r) * (1.0 - smoothstep(0.94, 1.0, r)), up = 0.5 + 0.5 * q.y / max(r, 1e-3);',
-  '  c = mix(c, vec3(0.42, 0.74, 0.78) * (0.10 + 0.95 * up * up), ring * 0.85); c += vec3(0.85, 0.98, 1.0) * smoothstep(0.20, 0.03, length(q - vec2(-0.34, 0.42))) * 0.8 + vec3(0.25, 0.5, 0.52) * smoothstep(0.30, 0.0, length((q - vec2(0.25, -0.55)) * vec2(1.0, 1.8))) * 0.35; o = vec4(c, 1.0) * (smoothstep(1.0, 0.95, r) * 0.95); }',
+  '  c = mix(c, vec3(0.42, 0.74, 0.78) * (0.10 + 0.95 * up * up), ring * 0.85); c += vec3(0.85, 0.98, 1.0) * (1.0 - smoothstep(0.03, 0.20, length(q - vec2(-0.34, 0.42)))) * 0.8 + vec3(0.25, 0.5, 0.52) * (1.0 - smoothstep(0.0, 0.30, length((q - vec2(0.25, -0.55)) * vec2(1.0, 1.8)))) * 0.35; o = vec4(c, 1.0) * ((1.0 - smoothstep(0.95, 1.0, r)) * 0.95); }',
 ].join(NL);
 
 // ---- 遊戲自己的著色器 → 水裡的樣子 ----

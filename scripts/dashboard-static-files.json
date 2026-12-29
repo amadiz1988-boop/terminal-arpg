@@ -1017,6 +1017,7 @@
     "odin-rbl-context.mjs",
     "odin-rbl-textures.mjs",
     "odin-rbl-uploads.mjs",
+    "odin-stick-follow.mjs",
     "odin-town-life.mjs",
     "odin-town-path.mjs",
     "odin-town-plan.mjs",
@@ -1046,6 +1047,9 @@
     "service-back.mjs",
     "service-link.mjs",
     "poc/live-redirect.js",
+    "stick-follow-lab.css",
+    "stick-follow-lab.html",
+    "stick-follow-lab.mjs",
     "poc/gacha-v1/preview.mjs"
   ]
 }
