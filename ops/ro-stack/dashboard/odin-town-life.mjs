@@ -405,7 +405,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     async around(name, at) { // logo 階段：進場時畫面上會有哪幾位（頁面先載他們第一句的聲音）
       open(name); await opened.get(name); const ms = broken ? null : time(), next = towns.get(name); return ms === null || !next ? [] : close(next, ms, at).map(([p, d]) => { const c = next.data.cast[p]; return { id: c.local ? `${name}:${c.id}:${c.at}` : c.id, d }; });
     },
-    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,
+    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN, gidOf: who => line.find(q => q.on && q.fade >= 1 && !q.leaving && String(q.p.who) === who)?.gid ?? null,
     rows(name, list, at) { // 進場前先解好的圖：名單上的人換成「現在到幾秒內會出現在 at 附近的那幾位」的走路圖
       const ms = broken ? null : time(), next = towns.get(name);
       if (ms === null || !next) return list;
