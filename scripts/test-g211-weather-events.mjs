@@ -56,12 +56,12 @@ const CHECKS = {
         if (w.text.includes('今日')) assert.equal(gameDay(n.at), gameDay(e.phases.peak));
         if (/(夜空出現|上空流星)/.test(w.text)) assert.ok(night(n.at), n.id);
         if (/雨勢停歇|雨後放晴/.test(w.text)) { const now = weatherAt(e.map, n.at); assert.ok(now.rain === 0 && weatherAt(e.map, now.startsAt - 1).rain > 0 && h > 6 && h < 18, n.id); }
-        if (w.text.includes('全食階段')) assert.equal(n.at, e.phases.peak);
+        if (w.text.includes('全食階段')) assert.equal(n.at, e.phases.peak); assert.doesNotMatch(w.text, /解除|已經結束/);
         if (w.text.includes('異常巨浪')) assert.ok(n.at === e.rogueAt && n.at > e.phases.peak && n.at < e.phases.fade);
       }
-      const p = e.phases; if (n.moment === 'publish') assert.equal(n.at, p.announce); if (n.moment === 'soon') assert.equal(n.at, p.peak - 10 * MIN); if (n.moment === 'clear') assert.equal(n.at, p.clear);
+      const p = e.phases; assert.equal(n.at, n.moment === 'ahead' ? p.announce : n.words.some(w => w.text.includes('全食階段')) ? p.peak : p.peak - 10 * MIN); assert.doesNotMatch(n.words.map(w => w.text).join(''), /結束|解除/);
     }
-    for (const from of STARTS) for (const e of month(E, from)) { const said = E.cycleNotices(E.cycleAt(e.phases.announce)).filter(n => n.event.id === e.id).map(n => n.moment); for (const m of ['publish', 'soon', 'clear']) assert.equal(said.filter(x => x === m).length, 1, `${e.id} ${m}`); }
+    for (const from of STARTS) for (const e of month(E, from)) { const said = E.cycleNotices(E.cycleAt(e.phases.announce)).filter(n => n.event.id === e.id).map(n => n.moment); assert.deepEqual(said, ['ahead', 'now'], e.id); }
   },
   hosts({ E }) { for (const from of STARTS) { const list = E.noticesBetween(from, from + 30 * DAY); assert.ok(list.every(n => n.host >= 0 && n.host < 7)); list.forEach((n, i) => { if (i) assert.ok(n.at >= list[i - 1].at && n.host !== list[i - 1].host, `${list[i - 1].id} ${n.id} 連著同一位`); }); assert.equal(new Set(list.map(n => n.host)).size, 7); } },
 };
@@ -69,11 +69,11 @@ const REAL = { E: events, S: spots };
 void test('三十天：同時最多一大兩小、時間長度、同地不撞', () => CHECKS.schedule(REAL));
 void test('三十天：每種現象都出現', () => CHECKS.variety(REAL));
 void test('三十天：發生地和台詞念的地名一致，停用與待補的不會排到', () => CHECKS.places(REAL));
-void test('三十天：每一句念的時候都是真的（今晚、今晚八點、雨停、全食、瘋狗浪）；發布、高峰前 10 分鐘、解除各一則', () => CHECKS.words(REAL));
+void test('三十天：每一句念的時候都是真的（今晚、今晚八點、雨停、全食、瘋狗浪）；一件事只有預告、正在發生各一則，結束不播', () => CHECKS.words(REAL));
 void test('三十天：相鄰兩則不同主播，七位都輪到', () => CHECKS.hosts(REAL));
 
 void test('任意兩台結果相同：不同時區、不同語言、不同查詢順序', () => {
-  const ask = `import{createHash}from'node:crypto';const E=await import(${JSON.stringify(pathToFileURL(join(DASH, 'odin-weather-events.mjs')).href)});const h=createHash('sha256');const t0=${STARTS[0]};const q=[...Array(400).keys()].map(i=>t0+i*6.7*60e3);const back=process.env.BACK?[...q].reverse():q;const m=new Map(back.map(t=>[t,JSON.stringify([E.eventsAt(t),E.catchUp(t),E.nextNotice(t)])]));for(const t of q)h.update(m.get(t));console.log(h.digest('hex'))`;
+  const ask = `import{createHash}from'node:crypto';const E=await import(${JSON.stringify(pathToFileURL(join(DASH, 'odin-weather-events.mjs')).href)});const h=createHash('sha256');const t0=${STARTS[0]};const q=[...Array(400).keys()].map(i=>t0+i*6.7*60e3);const back=process.env.BACK?[...q].reverse():q;const m=new Map(back.map(t=>[t,JSON.stringify([E.eventsAt(t),E.noticesNow(t),E.nextNotice(t)])]));for(const t of q)h.update(m.get(t));console.log(h.digest('hex'))`;
   const at = env => execFileSync(process.execPath, ['--input-type=module', '-e', ask], { encoding: 'utf8', env: { ...process.env, ...env } }).trim();
   const a = at({ TZ: 'Asia/Taipei', LANG: 'zh_TW.UTF-8' }), b = at({ TZ: 'America/New_York', LANG: 'en_US.UTF-8', BACK: '1' }); assert.match(a, /^[0-9a-f]{64}$/); assert.equal(a, b);
 });
@@ -85,20 +85,25 @@ void test('eventsAt：現在的與未來兩小時內發布的', () => {
     assert.deepEqual([...current, ...upcoming].map(e => e.id).sort(), all.filter(e => e.phases.clear > t && e.phases.announce <= t + 120 * MIN).map(e => e.id).sort());
   }
 });
-void test('上線補一則：有事件就有一則、說的是現在的狀況；沒事件就沒有', () => {
+// 使用者 12/29：進行中＝正在發生、預告期＝預告，每件事剛好一則；結束的那一刻起什麼都沒有
+const nowCheck = E => {
   const seen = new Set();
   for (let i = 0; i < 6000; i++) {
-    const t = STARTS[1] + i * 7 * MIN, n = events.catchUp(t), { current } = events.eventsAt(t, 0); assert.equal(n === null, current.length === 0); if (!n) { seen.add('none'); continue; }
-    const phase = events.phaseAt(n.event, t); seen.add(phase); const text = n.words.map(w => w.text).join(''); assert.ok(n.words.length && n.host >= 0);
-    if (current.some(e => e.phase === 'peak')) assert.equal(phase, 'peak'); if (phase === 'peak') { assert.match(text, /正值高峰/); assert.doesNotMatch(text, /即將/); } if (phase === 'fade') assert.match(text, /正在減弱/);
+    const t = STARTS[1] + i * 7 * MIN, list = E.noticesNow(t), live = E.cycleEvents(E.cycleAt(t)).filter(e => e.phases.announce <= t && t < e.phases.clear); assert.deepEqual(list.map(n => n.event.id).sort(), live.map(e => e.id).sort()); if (!list.length) seen.add('none');
+    list.forEach((n, k) => {
+      const text = n.words.map(w => w.text).join(''), said = E.cycleNotices(E.cycleAt(t)).find(x => x.id === n.id); seen.add(n.moment); assert.equal(n.host, said.host, '中途進來也是同一位主播'); assert.equal(n.moment, t < said.at || n.moment === 'ahead' ? 'ahead' : 'now');
+      if (n.moment === 'ahead') assert.ok(t < n.event.phases.peak && /預計約\d+分鐘後/.test(text)); else assert.ok(/正在發生/.test(text) && !/即將達到高峰/.test(t < n.event.phases.peak ? '' : text), text); if (k && list[k - 1].moment === 'ahead') assert.equal(n.moment, 'ahead', '正在發生的先播');
+    });
   }
-  assert.deepEqual([...seen].sort(), ['fade', 'forecast', 'none', 'peak', 'warn']);
-});
+  assert.deepEqual([...seen].sort(), ['ahead', 'none', 'now']);
+  for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
+};
+void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
 void test('台詞表和台詞庫文件逐字相同、順序相同（48 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
   assert.equal(doc.length, 48); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
-  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [21, 28, 30]);
+  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 21, 28, 30]);
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;
@@ -124,9 +129,31 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
   assert.ok(!ids(p.announce - 1).includes(e.id) && ids(p.announce).includes(e.id) && ids(p.clear - 1, e.map).includes(e.id) && !ids(p.clear).includes(e.id) && !ids(p.peak, 'g8l_hub').length);
   const m = marks.marksAt(p.peak, e.map).find(x => x.id === e.id), went = []; assert.ok(m.pulse && m.color.startsWith('#') && m.label.includes(e.name)); assert.deepEqual(marks.markPoint({ x: 49.5, y: 24.5 }, { width: 100, height: 100 }), { left: 0.5, top: 0.75 });
   assert.equal(marks.pressMark(m, p.peak), false); assert.equal(marks.pressMark(m, p.peak, to => went.push(to)), true); assert.equal(marks.pressMark(m, p.clear, to => went.push(to)), false); assert.deepEqual(went, [{ map: e.map, x: e.view.x, y: e.view.y }]);
-  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'fog', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
+  assert.deepEqual(Object.keys(spots.KINDS).filter(k => spots.KINDS[k].unseen).sort(), ['ashfall', 'fireflies', 'hail', 'heatwave', 'mirage', 'noctiluca', 'typhoon']); // 工作單：沒有畫面的先不排
   assert.equal(spots.shownText('姜餅城一帶'), '薑餅城一帶'); // 畫面上的城名照遊戲
   for (const kind of Object.keys(spots.KINDS)) assert.match(marks.markIcon(kind), /<path d="M[^"]+"/, kind);
+});
+
+// 大船、飛空艇：預設關＝和沒有這兩筆一樣；打開只靠改資料（暫存夾裡改），排程、播報、標示、飛過去的觀賞點就都有了
+const copied = async (dir, name, edit) => { const home = mkdtempSync(join(dir, `${name}-`)); for (const f of ['odin-weather-events.mjs', 'odin-weather-spots.mjs', 'odin-weather-marks.mjs', 'odin-gfx-sky.mjs']) copyFileSync(join(DASH, f), join(home, f)); const at = join(home, 'odin-weather-spots.mjs'); writeFileSync(at, edit(readFileSync(at, 'utf8'))); const load = f => import(pathToFileURL(join(home, f)).href); return { E: await load('odin-weather-events.mjs'), S: await load('odin-weather-spots.mjs'), M: await load('odin-weather-marks.mjs') }; };
+void test('觀賞事件（大船、飛空艇）：預設關；打開就排、天氣警報優先時只播取消那一句', async () => {
+  assert.deepEqual(spots.SHOWS.map(s => [s.kind, s.on]), [['ship', false], ['airship', false]]); assert.ok(month(events, STARTS[0]).every(e => !e.show));
+  const csv = spots.SHOWS.flatMap(s => Object.values(s.says).flat()); assert.equal(new Set(csv).size, 12, '台詞檔 12 句（結尾另計）'); for (const s of spots.SHOWS) assert.ok(s.at - s.lead >= 0 && s.at + s.come + s.stay + s.leave <= s.every && 240 % s.every === 0, `${s.kind} 落在同一段裡`);
+  const dir = mkdtempSync(join(tmpdir(), 'weather-shows-'));
+  try {
+    const { E, M } = await copied(dir, 'on', t => t.replaceAll('on: false', 'on: true').replace('spots: []', "spots: [{ place: '吉芬', ...PLACES.吉芬[0] }]")); let held = 0, sailed = 0;
+    for (const from of STARTS) {
+      const list = month(E, from), weather = list.filter(e => !e.show); assert.deepEqual(weather, month(events, from), '天氣一件都沒變');
+      for (const e of list.filter(x => x.show)) {
+        const clash = weather.some(w => ['yellow', 'orange', 'red'].includes(w.grade) && (w.map === e.map || w.place === e.place) && w.phases.warn < e.phases.clear && e.phases.warn < w.phases.clear), p = e.phases, at = t => E.noticesNow(t).filter(n => n.event.id === e.id), text = t => at(t)[0].words[0].text; assert.equal(e.held, clash, e.id);
+        if (clash) { held++; assert.deepEqual(E.cycleNotices(E.cycleAt(p.announce)).filter(n => n.event.id === e.id).map(n => n.moment), ['held']); assert.deepEqual(at(p.announce)[0].words.map(w => w.text), e.show.says.held); assert.ok(!E.eventsAt(p.peak, 0).current.some(x => x.id === e.id) && !M.marksAt(p.peak).some(x => x.id === e.id), '取消＝沒有標示、飛不過去'); continue; }
+        sailed++; assert.deepEqual([p.announce, p.warn, p.peak, p.fade].map(at).map(l => l.map(n => n.moment)), [['ahead'], ['now'], ['now'], ['now']]); ['ahead', 'come', 'stay', 'leave'].forEach((k, i) => { const said = text([p.announce, p.warn, p.peak, p.fade][i]); assert.ok(e.show.says[k].length ? e.show.says[k].includes(said) : /正在進行，約再持續\d+分鐘/.test(said), k); }); assert.equal(at(p.clear).length, 0); assert.match(M.marksAt(p.peak).find(x => x.id === e.id).icon, /d="M/); assert.ok(E.eventsAt(p.peak, 0).current.find(x => x.id === e.id).view);
+      }
+      E.noticesBetween(from, from + 30 * DAY).forEach((n, i, all) => { if (i) assert.notEqual(n.host, all[i - 1].host); });
+    }
+    assert.ok(held > 0 && sailed > 500, `取消 ${held}、到場 ${sailed}`);
+    const off = await copied(dir, 'nopri', t => t.replaceAll('on: false', 'on: true')); assert.ok(month(off.E, STARTS[0]).every(e => e.kind !== 'airship'), '沒有停靠點就不排');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 // ── 改壞 ──
@@ -144,8 +171,12 @@ const MUTANTS = [
   ['words', EV, "return evening(ms) === evening(peak) && inHours(peak, KINDS.noctiluca.hours);", 'return true;', '不同晚也說今晚'],
   ['words', EV, "if (K.after !== 'rain') return true;", 'return true;', '沒下雨也有彩虹'],
   ['words', EV, 'K.hours && !(', 'false && !(', '白天有流星雨'],
+  ['now', EV, 'e.phases.clear > ms && e.phases.announce <= ms + ahead)', 'e.phases.clear + 5 * MIN > ms && e.phases.announce <= ms + ahead)', '結束了還在播'],
+  ['now', EV, "ms < nowFrom(event) ? 'ahead' : 'now'", "'ahead'", '正在發生還說預告'],
+  ['words', EV, "[['ahead', event.phases.announce], ['now', nowFrom(event)]]", "[['ahead', event.phases.announce], ['now', nowFrom(event)], ['now', event.phases.fade]]", '同一種播兩次'],
   ['hosts', EV, 'if (h !== before && mod(h + reach, HOSTS) !== after) return h;', 'return h;', '兩輪接頭同一位'],
 ];
+CHECKS.now = ({ E }) => nowCheck(E);
 void test('改壞任何一條規則，檢查會變紅', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'weather-mutants-'));
   try {
@@ -156,4 +187,24 @@ void test('改壞任何一條規則，檢查會變紅', async () => {
       const load = f => import(pathToFileURL(join(home, f)).href), mutant = { E: await load(EV), S: spots }; assert.throws(() => CHECKS[check](mutant), undefined, `活著的改壞：${why}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 頁面端「播過沒有」：不開瀏覽器，假的頁面讓樣式載不到（每一則一輪到就跳過），只看它挑了哪幾則。真的畫面與聲音在 test-g211-weather-news.mjs
+void test('頁面端：同一則只播一次、重新整理不重播、背景不挑也不連線、回到前景只看當下、結束了什麼都沒有', async () => {
+  const { createWeatherNews } = await import('../ops/ro-stack/dashboard/odin-weather-news.mjs'), kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: k => void kept.delete(k) }, hadWindow = globalThis.window; globalThis.window = Object.assign(new EventTarget(), { localStorage: store }); globalThis.localStorage ??= store;
+  const tick = () => new Promise(r => setTimeout(r, 30)), calls = [], sounds = []; let ms = 0;
+  const open = () => {
+    const on = {}, doc = { hidden: false, body: { append() {} }, addEventListener: (k, f) => { on[k] = f; }, removeEventListener: k => { delete on[k]; }, createElement: () => { const f = {}; return { dataset: {}, addEventListener: (k, g) => { f[k] = g; }, remove() {}, f }; }, head: { append: link => { said.push(ms); queueMicrotask(() => link.f.error()); }, querySelector: () => null } }, said = [];
+    const news = createWeatherNews({ doc, now: () => ms, store, fetcher: async p => { calls.push(p); return { ok: false, status: 404 }; }, makeAudio: () => { sounds.push(1); return {}; } });
+    return { news, said, see: hidden => { doc.hidden = hidden; on.visibilitychange(); } };
+  };
+  try {
+    const e = month(events, STARTS[0]).find(x => events.eventsAt(x.phases.announce + MIN, 0).current.length === 1 && events.eventsAt(events.nowFrom(x) + MIN, 0).current.length === 1 && events.eventsAt(x.phases.clear + MIN, 0).current.length === 0), heard = () => Object.keys(JSON.parse(kept.get('g8l-weather-heard') ?? '{}')), now = events.nowFrom(e), on = { on: true, index: '/i.json' };
+    ms = e.phases.announce + MIN; let page = open(); page.news.set(on); await tick(); assert.deepEqual(heard(), [`${e.id}:ahead`]); assert.equal(page.said.length, 1); page.see(true); page.see(false); await tick(); assert.equal(page.said.length, 1, '回到前景不重播'); page.news.stop();
+    page = open(); page.news.set(on); await tick(); assert.equal(page.said.length, 0, '重新整理不重播');
+    page.see(true); const asked = calls.length; ms = now + MIN; await tick(); assert.deepEqual([page.said.length, calls.length], [0, asked], '背景：不挑、不連線'); page.see(false); await tick(); assert.deepEqual([page.said.length, heard()], [1, [`${e.id}:ahead`, `${e.id}:now`]]); page.news.stop();
+    kept.clear(); page = open(); page.news.set(on); await tick(); assert.deepEqual(heard(), [`${e.id}:now`], '中途打開只有正在發生，不補預告'); page.news.stop();
+    kept.clear(); ms = e.phases.clear; page = open(); page.news.set(on); await tick(); assert.deepEqual([page.said.length, heard()], [0, []], '結束了什麼都不出'); page.news.stop();
+    kept.clear(); ms = now - 60; page = open(); page.news.set(on); await tick(); assert.deepEqual(heard(), [`${e.id}:ahead`]); ms = now + 5; await new Promise(r => setTimeout(r, 150)); assert.deepEqual(heard(), [`${e.id}:ahead`, `${e.id}:now`], '開著的頁面：一顆鬧鐘睡到那一刻'); page.news.stop(); assert.equal(sounds.length, 0);
+  } finally { if (hadWindow === undefined) delete globalThis.window; else globalThis.window = hadWindow; }
 });

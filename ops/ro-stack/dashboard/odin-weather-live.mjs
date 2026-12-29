@@ -2,7 +2,7 @@
 // 只有伺服器總開關開著、網址又有 ?weatherart=1，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
 import { serverNow } from './odin-gfx-sky.mjs';
-import { eventsAt, noticesBetween } from './odin-weather-events.mjs';
+import { eventsAt, noticesNow } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { createWeatherNews, whereText } from './odin-weather-news.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
@@ -60,7 +60,7 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
   }
 
   // ── 彩虹橋大地圖：小頭像貼在那一格旁邊（格子由 world-map-grid-config 的歸屬決定，不用手抓座標）──
-  const hostOf = e => { const n = noticesBetween(e.phases.announce - 1, now()).filter(x => x.event.id === e.id).at(-1); return n?.host ?? 0; };
+  const hostOf = e => noticesNow(now()).find(n => n.event.id === e.id)?.host ?? 0;
   function clearPins() { clearTimeout(pinTimer); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; card?.remove(); card = null; }
   async function bridge(cells, nodes) {
     clearPins(); if (!on || !nodes) return; css();

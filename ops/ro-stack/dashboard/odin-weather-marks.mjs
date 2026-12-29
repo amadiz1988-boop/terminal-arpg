@@ -1,5 +1,6 @@
 // 小地圖上的異常氣候標示（純函式）：現在該標哪些事件、標在圖上哪裡、長什麼樣。不畫、不連線；接法寫在 docs/cloud/weather-1-news-wiring.md。
 import { eventsAt } from './odin-weather-events.mjs';
+import { SHOWS } from './odin-weather-spots.mjs';
 
 export const GRADES = Object.freeze({ blue: '#4aa3ff', yellow: '#ffd43b', orange: '#ff922b', red: '#ff4d4f', wonder: '#c79bff' });
 // 24×24 的線條圖示，一種現象一個
@@ -11,7 +12,7 @@ const SHAPES = Object.freeze({
   rainbow: 'M2 18a10 10 0 0 1 20 0M6 18a6 6 0 0 1 12 0M10 18a2 2 0 0 1 4 0', fireflies: 'M6 7v.01M16 5v.01M12 12v.01M19 14v.01M5 17v.01M14 19v.01M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0', mirage: 'M12 11V4M12 5c-2-2-5-1-6 1M12 5c2-2 5-1 6 1M3 12h18M12 15v5M6 16h3M15 19h4',
   heatwave: 'M6 20c-3-4 3-6 0-10s1-5 1-6M12 20c-3-4 3-6 0-10s1-5 1-6M18 20c-3-4 3-6 0-10s1-5 1-6', petals: 'M12 12c-4-2-4-7 0-9 4 2 4 7 0 9M12 12c4-2 8 1 8 5-4 2-8-1-8-5M12 12c-4-2-8 1-8 5 4 2 8-1 8-5', leaves: 'M5 19c0-9 5-14 14-14 0 9-5 14-14 14M5 19l8-8',
 });
-export const markIcon = kind => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SHAPES[kind]}"/></svg>`;
+export const markIcon = kind => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SHAPES[kind] ?? SHOWS.find(s => s.kind === kind)?.icon}"/></svg>`;
 
 // 發布之後、解除之前都標；高峰中 pulse（要不要閃由畫的人決定）。map 給了就只回那張圖的（小地圖），不給＝全部（世界地圖）
 export function marksAt(ms, map = null) {

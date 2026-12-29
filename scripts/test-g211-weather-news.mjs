@@ -13,7 +13,7 @@ import { PUSH_A, openPage } from './lib/top-bar-browser-checks.mjs';
 const SHOTS = process.env.WEATHER_SHOTS, MIN = 60e3, FROM = Date.UTC(2026, 11, 29), PER = 0.05; // 假語音每字 0.05 秒
 const TALL = { width: 390, height: 844, mobile: true, insets: { top: 47, bottom: 34, left: 0, right: 0 } }, WIDE = { width: 844, height: 390, mobile: true, insets: { top: 0, bottom: 21, left: 47, right: 47 } };
 const NOTICES = E.noticesBetween(FROM, FROM + 30 * 24 * 60 * MIN), find = (kind, moment, ok = () => true) => NOTICES.find(n => n.event.kind === kind && n.moment === moment && ok(n));
-const lone = n => NOTICES.every(o => o === n || Math.abs(o.at - n.at) > 4 * MIN) && E.eventsAt(n.at, 0).current.length === 1; // 前後 4 分鐘沒有別則
+const lone = n => NOTICES.every(o => o === n || o.event === n.event || Math.abs(o.at - n.at) > 4 * MIN) && E.eventsAt(n.at, 0).current.length === 1; // 前後 4 分鐘沒有別則
 function wav(seconds) { // 8 kHz 單聲道 16 位元
   const n = Math.round(seconds * 8000), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 6000), 44 + i * 2); return b;
@@ -70,23 +70,23 @@ void test('純函式：設定預設關、索引只收自己網站；字數照時
   assert.equal(variantOf(INDEX, LINES[4].text, 3).voice_id, 'voice-3'); assert.equal(variantOf(INDEX, '沒有這句', 3), null); assert.equal(variantOf({ lines: [{ text: 'a', variants: [{ voice_id: 'v', audio: 'x', timing: 'y', ready: false }] }] }, 'a', 0), null); assert.equal(variantOf(null, 'a', 0), null);
 });
 void test('關著：頁面零變化、零請求；沒有事件：零下載', async () => {
-  const quietAt = (() => { for (let t = FROM; ; t += MIN) if (!E.eventsAt(t, 0).current.length && E.nextNotice(t).at - t > 5 * MIN) return t; })(), n = find('tornado', 'soon');
+  const quietAt = (() => { for (let t = FROM; ; t += MIN) if (!E.eventsAt(t, 0).current.length && E.nextNotice(t).at - t > 5 * MIN) return t; })(), n = find('tornado', 'now');
   const same = () => [document.documentElement.outerHTML.includes('weather'), document.documentElement.className, document.head.children.length, document.body.children.length];
   await Promise.all([[quietAt, { on: true, index: '/weather-voice/index.json' }], [n.at, { on: false, index: '/weather-voice/index.json' }], [n.at, null]].map(([at, setting]) => stage(TALL, at, async ({ page, bar, asked, all }) => {
     const was = await page.evaluate(same); await page.waitForTimeout(1200); assert.equal(await bar(), null); assert.deepEqual(asked, []); assert.deepEqual(all.filter(p => p.endsWith('.css')), []); assert.deepEqual(await page.evaluate(same), was);
   }, { setting })));
 });
 void test('直式：到時間才播、那一句對應的主播、字跟著聲音走；不擋按鈕；播完收掉、版面還原', async () => {
-  const n = find('tornado', 'soon', lone), voiced = [...n.words[0].text].length, whole = shownText(n.words.map(w => w.text).join(''));
+  const n = find('tornado', 'now', lone), voiced = [...n.words[0].text].length, whole = shownText(n.words.map(w => w.text).join(''));
   await stage(TALL, n.at, async ({ page, bar, until, asked, shot }) => {
     const first = await until(b => b?.playing && b.t > 0.3, '開始念'); assert.equal(first.tag, '大型警報'); assert.equal(first.grade, 'red'); assert.equal(first.said + first.rest, whole); assert.deepEqual(asked.filter(p => p.endsWith('.wav')).map(p => `/weather-voice/${p}`).slice(0, 1), [pathOf(n)]); assert.deepEqual(await covered(page), []);
     for (let i = 0; i < 5; i++) { const b = await bar(); if (!b.playing) break; const gap = Math.floor(b.t / PER) + 1 - [...b.said].length; assert.ok(gap >= -1 && gap <= 6, `聲音到第 ${Math.floor(b.t / PER) + 1} 字，畫面到第 ${[...b.said].length} 字`); await page.waitForTimeout(150); }
-    await shot('portrait-hunt.png'); await until(b => [...b.said].length > voiced, '接著跑時間那段'); await page.click('.wn-line'); assert.equal(await page.textContent('.wn-track'), whole); assert.match(await page.textContent('.wn-where'), /・.+約 \d+ 分/); await shot('portrait-open.png'); await page.click('.wn-shut');
+    await shot('portrait-hunt.png'); await until(b => [...b.said].length > voiced, '接著念收尾語、跑時間那段'); await page.click('.wn-line'); assert.equal(await page.textContent('.wn-track'), whole); assert.match(await page.textContent('.wn-where'), /・.+約 \d+ 分/); await shot('portrait-open.png'); await page.click('.wn-shut');
     await until(b => b === null, '播完收掉', 20000); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('weather-news-on')), false);
   });
 });
 void test('主播的臉：內嵌時間表就不抓時間檔；念的時候嘴會換、停了就閉；內容往下讓、播完還原；飛到現場那顆鈕', async () => {
-  const n = find('tornado', 'soon', lone), top = page => page.evaluate(() => Math.round(document.querySelector('#game > .panel.active').getBoundingClientRect().top)), mouth = page => page.evaluate(() => [...document.querySelectorAll('.wn-face b.on')].map(b => b.style.cssText.length + ':' + [...b.parentNode.children].indexOf(b)).join());
+  const n = find('tornado', 'now', lone), top = page => page.evaluate(() => Math.round(document.querySelector('#game > .panel.active').getBoundingClientRect().top)), mouth = page => page.evaluate(() => [...document.querySelectorAll('.wn-face b.on')].map(b => b.style.cssText.length + ':' + [...b.parentNode.children].indexOf(b)).join());
   await Promise.all([TALL, WIDE].map((size, i) => stage(size, n.at, async ({ page, until, asked, bar, shot }) => {
     await until(b => b?.id === n.id && b.playing && b.t > 0.2, '開始念'); const seen = new Set(); for (let k = 0; k < 14; k++) { seen.add(await mouth(page)); await page.waitForTimeout(60); } assert.ok(seen.size > 2, `嘴型 ${seen.size} 種`); assert.equal(asked.filter(p => p.endsWith('.timing.json')).length, 0); assert.equal(await page.textContent('.wn-name'), `主播${n.host}`);
     const b = await bar(), at = await top(page); assert.ok(at >= b.box.bottom, `內容 ${at} 讓到條的下緣 ${b.box.bottom}`); await shot(`talk-${i}.png`);
@@ -95,7 +95,7 @@ void test('主播的臉：內嵌時間表就不抓時間檔；念的時候嘴會
   }, { hosts: true, visit: { text: '飛到現場看', why: i ? '等級不夠' : null } })));
 });
 void test('橫式與全螢幕狩獵：不擋按鈕、小地圖；全螢幕是細條、點開看全文', async () => {
-  const at = find('sandstorm', 'soon', lone).at, wonder = find('meteors', 'publish', n => lone(n) && n.words[0].voice).at, bolt = find('thunder', 'soon', lone).at;
+  const at = find('sandstorm', 'now', lone).at, wonder = find('meteors', 'ahead', n => lone(n) && n.words[0].voice).at, bolt = find('thunder', 'now', lone).at;
   await Promise.all([
     stage(WIDE, at, async ({ page, until, shot }) => { await until(b => b?.playing && b.t > 0.6, '橫式'); assert.deepEqual(await covered(page), []); await shot('landscape-hunt.png'); }),
     ...[[TALL, wonder, 'portrait-immersive'], [WIDE, bolt, 'landscape-immersive']].map(([size, when, name]) => stage(size, when, async ({ page, until, shot }) => {
@@ -105,7 +105,7 @@ void test('橫式與全螢幕狩獵：不擋按鈕、小地圖；全螢幕是細
   ]);
 });
 void test('沒有聲音也照走：索引缺、音檔缺、不准播、靜音（零下載）、只關語音（零下載）', async () => {
-  const n = find('tornado', 'soon', lone), walk = async ({ until, bar }) => { const a = await until(b => b && [...b.said].length >= 2, '自己走'); assert.equal(a.playing, false); await until(b => [...b.said].length > [...a.said].length + 3, '繼續走'); assert.ok(await bar()); };
+  const n = find('tornado', 'now', lone), walk = async ({ until, bar }) => { const a = await until(b => b && [...b.said].length >= 2, '自己走'); assert.equal(a.playing, false); await until(b => [...b.said].length > [...a.said].length + 3, '繼續走'); assert.ok(await bar()); };
   await Promise.all([
     stage(TALL, n.at, walk, { missing: p => p === 'index.json' }), stage(TALL, n.at, walk, { missing: p => p.endsWith('.wav') }), stage(TALL, n.at, walk, { missing: p => p.endsWith('.timing.json') }),
     stage(TALL, n.at, walk, { before: () => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('no gesture', 'NotAllowedError')); } }),
@@ -114,19 +114,19 @@ void test('沒有聲音也照走：索引缺、音檔缺、不准播、靜音（
   ]);
 });
 void test('念到一半關語音或聲音卡住：字從那裡接下去；音量跟著設定', async () => {
-  const n = find('tornado', 'soon', lone);
+  const n = find('tornado', 'now', lone);
   await Promise.all([
     stage(TALL, n.at, async ({ page, until }) => { await until(b => b?.playing && b.t > 0.3, '開始'); const loud = await page.evaluate(() => { const was = sounds[0].volume; window.roAudio.set({ soundVolume: 10 }); return [was, sounds[0].volume]; }); assert.ok(loud[1] > 0 && loud[1] < loud[0]); const a = await until(b => b?.playing, '還在念'); await page.evaluate(() => news.voice(false)); const c = await until(b => b.sound === null, '聲音停'); assert.ok([...c.said].length >= [...a.said].length); await until(b => [...b.said].length > [...c.said].length + 3, '字繼續'); }),
     stage(TALL, n.at, async ({ page, until }) => { await until(b => b?.playing && b.t > 0.3, '開始'); await page.evaluate(() => { sounds[0].playbackRate = 0; }); const a = await until(b => b.playing, '卡住'); await until(b => [...b.said].length > [...a.said].length + 3 && b.sound === null, '三秒後自己走'); }),
   ]);
 });
-void test('背景不播、回來補播；上線補一則；伺服器關掉就全部收乾淨', async () => {
-  const n = find('tornado', 'soon', lone), quiet = n.at - MIN;
+void test('背景不播、回來只看當下、同一則不重播；伺服器關掉就全部收乾淨', async () => {
+  const n = find('tornado', 'now', lone), quiet = n.at - MIN;
   await Promise.all([
     stage(TALL, n.at - 1500, async ({ page, bar, until, see, asked }) => { // 先補一則（已發布）→ 切到背景 → 時間到也不播 → 回來才播
-      assert.equal((await until(b => b, '上線補一則')).id, `${n.event.id}:late`); await see(true); assert.equal(await bar(), null); const had = asked.length; await page.waitForTimeout(2000); assert.equal(await bar(), null); assert.equal(asked.length, had); assert.equal(await page.evaluate(() => sounds.every(a => a.paused)), true); await see(false); assert.equal((await until(b => b, '回來補播')).id, n.id);
+      assert.equal((await until(b => b, '上線：預告期播預告')).id, `${n.event.id}:ahead`); await see(true); assert.equal(await bar(), null); const had = asked.length; await page.waitForTimeout(2000); assert.equal(await bar(), null); assert.equal(asked.length, had); assert.equal(await page.evaluate(() => sounds.every(a => a.paused)), true); await see(false); assert.equal((await until(b => b, '回來看當下：正在發生')).id, n.id);
     }),
-    stage(TALL, quiet, async ({ page, until, see }) => { await until(b => b, '補一則'); await see(true); await page.evaluate(ms => { window.skip = ms; }, n.event.phases.peak - quiet + 4 * MIN); await see(false); const b = await until(x => x, '離開很久：說現在的狀況'); assert.match(b.said + b.rest, /正值高峰/); }),
+    stage(TALL, quiet, async ({ page, until, see }) => { await until(b => b, '補一則'); await see(true); await page.evaluate(ms => { window.skip = ms; }, n.event.phases.peak - quiet + 4 * MIN); await see(false); const b = await until(x => x, '離開很久：說現在的狀況'); assert.equal(b.id, n.id); assert.match(b.said + b.rest, /約再持續\d+分鐘/); await see(true); await see(false); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => document.querySelector('.weather-news').hidden), true, '同一則不重播'); }),
     stage(TALL, n.at, async ({ page, bar, until }) => { await until(b => b?.playing, '播'); await page.evaluate(() => news.set({ on: false })); assert.equal(await bar(), null); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.weather-news, link[data-weather-news]').length, document.documentElement.classList.contains('weather-news-on'), sounds[0].paused, news.state().running]), [0, false, true, false]); }),
   ]);
 });

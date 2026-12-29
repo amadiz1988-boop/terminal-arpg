@@ -115,3 +115,9 @@ for (const e of current) if (e.map === 現在的地圖) 畫(e.kind, e.focus ?? {
 
 ![橫式](weather-1-news/landscape-hunt.png)
 ![橫式全螢幕](weather-1-news/landscape-immersive.png)
+
+## 2026-12-29 改的規則（以這一節為準）
+
+- 一件事只播「預告」（發布時）與「正在發生」（畫面看得到時）兩種，每種每支手機最多一次（`localStorage` 的 `g8l-weather-heard`）；結束、解除不播。收尾語（47、48 句）接在這兩種後面。
+- 頁面剛打開、回到前景、鬧鐘到了，都只問 `noticesNow(現在)`：進行中就播正在發生、預告期就播預告、結束的沒有。背景不播也不排鬧鐘；不推播、不輪詢。
+- 不是天氣的觀賞事件（大船、飛空艇）：`odin-weather-spots.mjs` 的 `SHOWS` 加一筆（種類、地點與觀賞點、時刻、各階段台詞、圖示），排程、播報、地圖標示、飛過去都會跟著有；`on: true` 才排。同地有黃色以上警報時天氣優先，只播延誤／停飛那一句。畫面另外接。

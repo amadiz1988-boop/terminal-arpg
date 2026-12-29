@@ -35,8 +35,8 @@ export function seafogVisibility(event, now, at) {
   return inside > 0 ? 3 / (SEAFOG.dense * look.dense * inside * look.alpha * (1 - 0.6 * look.holes)) : null;
 }
 let table = null;
-export const seafogTable = () => (table ??= bakeTable(FOG_SIZE, // R 霧團：大而軟的一球一球，球和球糊在一起，細節只佔一點（太細、有縫就像一張白色的網）；A 另一層更大的起伏
-  (x, y) => { const w = 0.035, a = x + w * Math.sin(2 * Math.PI * (y * 2 + 0.3)) + w * 0.5 * Math.sin(2 * Math.PI * (x + y * 3)), b = y + w * Math.sin(2 * Math.PI * (x * 2 + 0.6)) + w * 0.5 * Math.sin(2 * Math.PI * (x * 3 - y)), X = a - Math.floor(a), Y = b - Math.floor(b); return 0.5 * value(X, Y, 4, 7) + 0.42 * puff(X, Y, 6, 13, 0.22) + 0.2 * puff(X, Y, 13, 29, 0.25) + 0.1 * value(X, Y, 23, 41) + 0.04 * value(X, Y, 47, 53); },
+export const seafogTable = () => (table ??= bakeTable(FOG_SIZE, // R 霧團：大而軟的一球一球，球和球糊在一起，細節只佔一點（太細、有縫就像一張白色的網），扭曲要小：剪切超過 0.2，俯視就會變成一絲一絲的布簾；A 另一層更大的起伏
+  (x, y) => { const w = 0.012, a = x + w * Math.sin(2 * Math.PI * (y + 0.3)), b = y + w * Math.sin(2 * Math.PI * (x + 0.6)), X = a - Math.floor(a), Y = b - Math.floor(b); return 0.4 * value(X, Y, 4, 7) + 0.56 * puff(X, Y, 6, 13, 0.22) + 0.22 * puff(X, Y, 13, 29, 0.25) + 0.07 * value(X, Y, 23, 41); },
   (x, y) => 0.6 * value(x, y, 3, 61) + 0.4 * value(x, y, 7, 71), 5));
 
 // 霧的算式，全畫面與霧片共用。uO (事件 x, z, 地面, 霧頂高)、uW (往陸地 x, z, 前緣, 前緣寬)、uS 霧圖捲動 (x, z) 與捲動相位兩個、uA (整體, 濃度, 破洞, 捲動 0/1)、uMe (主角 x, z, 半徑, 留幾成)
