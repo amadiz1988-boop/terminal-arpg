@@ -7,13 +7,13 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { worldAnimated, worldGround, worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { BUB, HALO, LIFEF, MOTE, SEE, SILT, underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
-import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
+import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid, softShade } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
 import { SEE_SIZE, UNIT, createDrawer } from '../ops/ro-stack/dashboard/odin-undersea-draw.mjs';
 import { readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
 import { LOOK, UNDERSEA, installUndersea, placesOf, shades, stepBack, underseaOn } from '../ops/ro-stack/dashboard/odin-undersea.mjs';
 import { GFX } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { KNOBS } from '../ops/ro-stack/dashboard/odin-balance.mjs';
-import { ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
+import { createWaters, ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
 
 const seeded = (seed = 7) => () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
@@ -210,6 +210,34 @@ test('地面光紋：4 樓看得出網狀，5、6 樓和原來一樣；糊幾級
   assert.deepEqual([0, 0.5, 1].map(d => ['caustic', 'causticScale', 'causticBlur'].map(k => mixDepth(LOOK[k], d))), [[0.35, 0.13, 0], [0.10, 0.075, 3], [0.10, 0.075, 3]]);
   const f = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea-glsl.mjs', import.meta.url), 'utf8'), js = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea.mjs', import.meta.url), 'utf8');
   assert.match(f, /uwI\.w, uwI\.x\), uwI\.y\)\.ra/); assert.match(js, /put\(32, slice % 32, at\(S\.causticBlur\), c - slice, at\(S\.causticScale\)\)/); assert.match(js, /at\(S\.caustic\) \* amount\('seacast'\)/);
+});
+
+// ---- 地面的影子邊（中控 12/29：原廠地圖檔自帶的影子邊是一條直線，玩家看起來像畫錯）----
+const tiles = (width, height, f, ring = 0) => { const s = new Uint8Array(width * height * 64); for (let y = 0; y < height * 8; y++) for (let x = 0; x < width * 8; x++) s[x + y * width * 8] = x % 8 % 7 && y % 8 % 7 ? f(x >> 3, y >> 3) : ring; return { width, height, shadowMap: s }; }; // 一塊地磚 8×8 點，最外圈是隔壁的
+test('影子邊：直直的一條柔成漸層，整片亮、整片暗的地方一點不變；每塊地磚最外圈不算；沒有地磚的洞口不多一圈光；沒有影子資料就當全亮', () => {
+  const edge = [105, 105, 105, 105, 105, 105, 105, 124, 180, 236, 255, 255, 255, 255, 255, 255]; // 原廠一步從 105 跳到 255；柔過以後一塊地磚（2 格）最多走三成八
+  const across = softShade(tiles(16, 12, x => (x < 8 ? 105 : 255))), along = softShade(tiles(12, 16, (_, y) => (y < 8 ? 105 : 255), 77)); assert.deepEqual([across.w, across.h, along.w, along.h], [16, 12, 12, 16]);
+  for (let y = 0; y < 12; y++) assert.deepEqual([...across.data.subarray(y * 16, y * 16 + 16)], edge, `直的邊，第 ${y} 排`); for (let x = 0; x < 12; x++) assert.deepEqual(edge.map((_, y) => along.data[x + y * 12]), edge, `橫的邊，第 ${x} 行`);
+  const hole = tiles(12, 8, (x, y) => (x > 4 && x < 8 && y > 2 && y < 6 ? 255 : 120)), tileColor = new Uint8Array(12 * 8 * 4).fill(255); for (let y = 3; y < 6; y++) for (let x = 5; x < 8; x++) tileColor.fill(0, (x + y * 12) * 4, (x + y * 12) * 4 + 4); // 原廠把沒有地磚的格子填成全亮
+  const round = softShade({ ...hole, tileColor }).data; for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) if (!(x > 6 && x < 8 && y > 4 && y < 6)) assert.equal(round[x + y * 12], 120, `洞口 ${x},${y}`); assert.ok(Math.max(...softShade(hole).data) > 200, '真的是亮地磚就照樣柔');
+  assert.deepEqual(softShade({}), { w: 1, h: 1, data: Uint8Array.of(255) });
+});
+test('影子邊：在頂點讀，片段一張圖都不多讀；側牆、沒在水裡、有光影包的時候照原本的', async () => {
+  const [gVs, gFs] = await Promise.all([vendor('Map/Ground.vs.raw.js', groundVsFill), vendor('Map/Ground.fs.raw.js')]), plain = G.injectGround(gVs, gFs);
+  for (const [why, p] of [['沒有光影包', plain], ['有光影包', worldGround(plain)]]) {
+    const [v, f] = underseaShaders('ground', p.vs, p.fs), set = v.indexOf('uwShade = uwA.x > 0.0 && vTileColorCoord != vec2(0.0) ? textureLod(uwSoft, vTileColorCoord, 0.0).r : -1.0;'), use = /if \(uwShade >= 0\.0( && uG211World < 0\.5)?\) lightmap\.a = mix\(lightmap\.a, uwShade, uwA\.x\);/.exec(f);
+    assert.ok(set > v.indexOf('vTileColorCoord = aTileColorCoord') && set > 0, `${why}：座標算好之後才讀`); assert.ok(use && use.index > f.indexOf('vec4 lightmap = ') && use.index < f.indexOf('g211Shade(lightmap.a)'), `${why}：乘上去之前換掉`); assert.equal(Boolean(use[1]), why === '有光影包'); assert.ok(!f.includes('uwSoft'), why);
+  }
+});
+test('影子邊：進圖上傳一次，之後每格一個呼叫都不多；離圖放掉；換了新的 WebGL 環境會補回來', async () => {
+  const ground = tiles(10, 6, x => (x < 5 ? 105 : 255)), g = game(), want = [...softShade(ground).data], ups = () => g.calls.map((c, i) => [c, i]).filter(([c]) => c[0] === 'texImage2D' && c[3] === 'R8');
+  g.sea.enter('iz_dun05', ground); await until(() => !g.sea.busy()); const [[up, i], ...more] = ups(); assert.equal(more.length, 0); assert.deepEqual([up[4], up[5], [...up[9]]], [10, 6, want]);
+  assert.deepEqual([g.calls[i - 1], g.calls[i + 1]], [['pixelStorei', 'UNPACK_ALIGNMENT', 1], ['pixelStorei', 'UNPACK_ALIGNMENT', 4]], '寬不是 4 的倍數，一排一排要緊接著'); assert.equal(g.calls.slice(0, i).findLast(c => c[0] === 'activeTexture')[1], `TEXTURE0${UNIT.soft}`);
+  const p = g.WebGL.createShaderProgram(g.gl, 'uwA', ''); g.sea.compiled(p, 'ground'); assert.ok(g.calls.some(c => c[0] === 'uniform1i' && c[1].p === p && c[1].n === 'uwSoft' && c[2] === UNIT.soft), '地面的程式知道去哪一格讀');
+  g.frame(); g.calls.length = 0; g.frame(); assert.ok(g.calls.length > 0 && !g.calls.some(c => c[1] === `TEXTURE0${UNIT.soft}` || c[3] === 'R8'));
+  g.live.clear(); g.sea.lost(); await until(() => !g.sea.busy()); assert.deepEqual(ups().map(([c]) => [...c[9]]), [want], '新的環境：再傳一次'); assert.ok(g.kinds().includes('Texture')); g.sea.leave(); assert.ok(!g.kinds().includes('Texture'), '離圖：貼圖全部放掉');
+  const got = [], water = createWaters([{ covers: () => true, enter: (...a) => got.push(a), leave() {} }]), r = rig({ io: { water } }), data = tiles(2, 2, () => 255); r.Ground.init(r.gl, data); assert.equal(got.length, 1); assert.equal(got[0][1], data, '原廠地面檔原封不動傳到');
+  assert.ok(![UNIT.caustic, UNIT.see].includes(UNIT.soft));
 });
 
 test('有光影包的圖：珊瑚、水草照樣算會擺的（光影包自己的清單沒有那兩張）', () => {

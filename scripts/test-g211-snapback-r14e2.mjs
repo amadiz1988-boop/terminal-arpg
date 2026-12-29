@@ -126,7 +126,9 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   const paint = incoming => {
     render.state = render.mergeDashboardState(render.state, incoming, 'push');
     // G8L-211 hotfix: the guarded counter loop (a counter the body does not carry keeps what the screen shows).
-    vm.runInNewContext(source.match(/for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\\u2014';|for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\u2014';/)[0], render);
+    const counters = source.match(/const write = \(selector, text\) => \{[^\n]*\n\s*for \(const \[selector, value\] of \[\['#kills'[\s\S]*?toLocaleString\(\)\);/)?.[0];
+    assert.ok(counters, 'the counter writer moved');
+    vm.runInNewContext(`{${counters}}`, render);
   };
   const client = context.StateDelta.createDeltaClient({apply: paint, fullState: paint, getState: () => render.state,
     reconnect() {throw Error('unexpected reconnect');}});

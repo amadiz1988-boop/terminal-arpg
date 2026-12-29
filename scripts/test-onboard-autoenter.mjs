@@ -60,7 +60,7 @@ function harness({ session = validSession(), postError, sessionError, leanError,
       $('#characterSelectForm').dataset.state = 'empty';
     },
     loadAccountAudio: async () => {}, loadGameplayModules: async () => {},
-    loadOfficialDamageAssets: async () => {}, hydrateGameEntryBackground: async () => {},
+    loadOfficialDamageAssets: async () => {}, loadRoAssetResolver: async () => {}, loadDeferredScript: async () => {}, odinSightWanted: false, primeHubLooksEarly() {}, scheduleOdinRblWarmup() {}, hydrateGameEntryBackground: async () => {},
     prepareCharacterSelectionCore: async () => {},
     hydrateCharacterSelectionEquipment: async () => {},
     loadGameEntryLeanState: async () => {

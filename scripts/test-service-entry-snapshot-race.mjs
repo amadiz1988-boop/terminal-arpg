@@ -355,6 +355,7 @@ class ConsumerElement extends EntryElement {
     const list = super.classList;
     return {...list, toggle: (name, force = !list.contains(name)) => { if (force) list.add(name); else list.remove(name); return force; }};
   }
+  toggleAttribute(name, on) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); return on; }
   get isConnected() { return this.tag === 'document' || this.parent?.isConnected === true; }
   get parentElement() { return this.parent; }
   prepend(...nodes) { for (const node of [...nodes].reverse()) { node.remove(); node.parent = this; this.children.unshift(node); } }
@@ -370,7 +371,10 @@ registerHooks({load: (url, context, next) => /\/poc\/auction-v1\/live-bootstrap\
   ? {format: 'module', shortCircuit: true, source: 'export const mountAuction = (host, options) => { auctionMounts.push(options.query); return {dispose() {}}; };'} : next(url, context)});
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
-  document.body = document; document.hidden = true; document.head = {append: link => link.onload()}; globalThis.auctionMounts = navigations;
+  document.body = document; document.hidden = true; document.head = {append: link => link.onload()};
+  const append = document.append; // service-shell loadStyle: a service's own stylesheet goes after the page's, in body, and is awaited
+  document.append = (...nodes) => { append.apply(document, nodes); for (const node of nodes) if (node.rel === 'stylesheet') node.onload(); };
+  globalThis.auctionMounts = navigations;
   document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
@@ -658,7 +662,8 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
         assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, index + 1);
       }
       const before = f.requests.length;
-      assert.equal(before, failures.includes('lookup') ? 7 : 8);
+      assert.equal(before, failures.includes('lookup') ? 6 : 7);
+      assert.equal(f.requests.some(r => r.path.endsWith('/ownership')), false, 'the pushed ownership is sent directly, not read first');
       assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, failures.filter(v => v === 'service').length);
       retry.click(); await f.settle();
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);

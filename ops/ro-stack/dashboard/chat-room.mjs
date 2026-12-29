@@ -8,20 +8,13 @@
 // (chat-room-contract.mjs) or, for a line, the public chat a room member's client sends (rAthena CHAT_WOS in a room).
 import { CHATROOM_LIMITS, CHATROOM_PASS_MAX_BYTES, CHATROOM_TITLE_MAX_BYTES, chatroomField, chatroomSound, chatroomTextRefusal,
   isChatroomEvent } from './chat-room-contract.mjs';
+import { ReasonText } from './reason-text.generated.mjs';
 
 export const ROOM_LINES = 100; // the window keeps the latest lines (Legacy ChatRoom keeps its log in the DOM; bounded here)
 const LINE_MAX_BYTES = 80; // the public chat rule (public-chat-contract.mjs PUBLIC_CHAT_MAX_BYTES)
 // The Web's own refusals (chat-room-contract.mjs); Native's CHATROOM_* sentences are reason-text.json's.
 // Wording from the original client (data/msgstringtable.txt, Legacy DB.getMessage): 13 請輸入聊天室的名稱.
-const WEB_TEXT = Object.freeze({
-  CHATROOM_TITLE_EMPTY: '請輸入聊天室的名稱',
-  CHATROOM_TITLE_TOO_LONG: '聊天室名稱太長（最多 36 位元組，中文約 12 字）',
-  CHATROOM_PASSWORD_TOO_LONG: '密碼太長（最多 8 位元組）',
-  CHATROOM_TEXT_CONTROL_CHARACTER: '包含不允許的字元',
-  CHATROOM_LIMIT_INVALID: '人數上限不正確',
-  CHATROOM_REQUEST_INVALID: '聊天室資料不正確',
-  CHATROOM_NOT_ALLOWED_HERE: '待機中、在可探索的城鎮打開奧丁之眼，才能開聊天室',
-});
+const WEB_TEXT = ReasonText.scope('chatRoom'); // reason-text.json scope chatRoom
 const ICON = Object.freeze({
   room: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',

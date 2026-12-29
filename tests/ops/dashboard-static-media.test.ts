@@ -29,6 +29,7 @@ beforeAll(async () => {
   writeFileSync(fake, `
 export function formatMysqlResult() { return ''; }
 export function isRetryableDatabaseError() { return false; }
+export async function ensureDashboardSchema() {}
 export function createDashboardDatabase() {
   return {pool: new Proxy({}, {get: () => async () => [[], []]}), close: async () => {},
     config: Object.freeze({poolSize: 1}), async queryText() { return ''; }};

@@ -28,7 +28,8 @@ function ensureRig({ targetRules = {}, ownershipRevision = 5, applied = { applie
     getOwnershipStatus: async () => ({ revision: ownershipRevision, targetRules }),
     configureSavedNativeSupplyPolicy: async () => { calls.push('configure'); return applied; },
     awaitLiveRevision: async () => pushed, farmOperations: { assertCurrent() {} },
-    readCharacterControllerStatus: async () => fresh,
+    // W-S-12: after the wait the controller is the entry read with the pushed fields laid over it (0 SQL)
+    mirrorControllerStatus: () => fresh,
   };
   const run = runInNewContext(section('async function ensureIdleFarmSupplyPolicy(', '\n// G8L-197: one press') + '\nensureIdleFarmSupplyPolicy', context);
   return { run: () => run(account, controller), calls };

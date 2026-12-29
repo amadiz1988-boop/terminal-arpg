@@ -18,7 +18,7 @@ function fixture({module, fetch} = {}) {
   context.window = context;
   vm.runInContext(source('command-tracking.js').replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()'), context);
   const app = playerPageSource(), start = app.indexOf('async function readClassicAsset(');
-  const end = app.indexOf('\nasync function loadItemIconManifest', start);
+  const end = app.indexOf('\n', start);
   assert.ok(start >= 0 && end > start);
   const code = app.slice(start, end).replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()');
   vm.runInContext(code, context);

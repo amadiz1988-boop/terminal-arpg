@@ -173,11 +173,27 @@ test('stale service data after film cannot veto a confirmed new arrival',async()
   assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId);
   assert.equal(f.readbacks().length,0);
 });
-test('media failure never opens service and retry reuses the confirmed command',async()=>{
-  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
-  assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ANIMATION_INCOMPLETE');
-  assert.equal(f.events.some(e=>e.state==='READY'),false);
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+// User, 12/29 (R150: 倉庫's film failed 0.8 s in, and then no service opened): the film is only the picture of the trip. Once the server
+// confirmed the arrival the service opens without it, and nothing of this entry is left to refuse the next service.
+for(const film of ['failed','fallback'])test(`a film that cannot play (${film}) opens the confirmed service all the same, and the next service too`,async()=>{
+  const f=fixture();assert.equal(await f.session.enter('MERCHANT',7,async()=>film),true);
+  assert.equal(f.session.state,'READY');assert.equal(f.events.some(e=>e.state==='ERROR'),false);assert.equal(f.posts().length,1);
+  assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  f.session.leave(7);await f.session.enter('REFINE',7,async()=>film);
+  assert.equal(f.posts().length,2);assert.equal(f.events.some(e=>e.detail==='SERVICE_PREVIOUS_ENTRY_PENDING'),false);
+});
+test('a film that cannot play opens nothing before the server confirms the arrival',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent)); // a pending entry plays its film before the answer
+  const f=fixture({storage,push:null,request:path=>path.includes('/commands/')?{command:{...command,status:'ACCEPTED',receipt:null}}:undefined});
+  const run=f.session.enter('MERCHANT',7,async()=>'failed');await flush();await flush();
+  assert.equal(f.session.busy,true);assert.equal(f.events.some(e=>['READY','ERROR'].includes(e.state)),false);
+  f.deliver(pushedResult);assert.equal(await run,true);assert.equal(f.session.state,'READY');assert.equal(f.posts().length,0);
+});
+test('a refused entry says the refusal, whatever the film did',async()=>{
+  const f=fixture({push:{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE',receipt:null}}});
+  const storage=f.storage;storage.setItem('service-entry-pending-7',JSON.stringify(intent));
+  await f.session.enter('MERCHANT',7,async()=>'failed');
+  assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'NO_ROUTE');assert.equal(storage.getItem('service-entry-pending-7'),null);
 });
 test('100 parallel mixed-service calls share a single pending entry and media run',async()=>{
   const media=deferred(),f=fixture();let films=0;
@@ -413,6 +429,27 @@ test('media play is single-flight and ignores a premature ended event',async()=>
   await flush();assert.equal(plays,1);v.currentTime=2;v.ended=false;
   v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
   v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
+});
+// 12/29: a film loaded ahead and left paused for 40 s lost its source (MEDIA_ERR_NETWORK the moment it was played): the browser had put the
+// service worker that was streaming it to sleep. The file itself is on the device by then, so the same film is loaded once more.
+const lose=v=>{v.error={code:2};v.dispatchEvent(new Event('error'));};
+test('a film whose source was lost while it waited is loaded again once and plays; its sound stays as it was',async()=>{
+  const v=new Video(),m=createServiceMedia(v,{timing:{load:50,playback:50},getAudio:()=>({muted:false,volume:1})});let plays=0;
+  v.load=()=>{v.loads++;v.error=null;v.currentTime=0;};
+  await m.preload();const film=v.src;v.error={code:2}; // lost before the press: the first play() is refused
+  v.play=()=>{plays++;return v.error?Promise.reject(Error('NotSupportedError')):Promise.resolve();};
+  const p=m.play();await flush();assert.equal(v.loads,2,'one reload for one loss');
+  v.dispatchEvent(new Event('canplay'));await flush();
+  assert.equal(v.src,film,'the same film');assert.equal(v.hidden,false);assert.equal(v.muted,false);assert.equal(plays,2);
+  v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
+});
+test('a film that loses its source part way goes on from that frame; lost a second time it has failed',async()=>{
+  const v=new Video(),m=createServiceMedia(v,{timing:{load:50,playback:50}});
+  v.load=()=>{v.loads++;v.error=null;v.currentTime=0;};
+  const p=m.play();await flush();v.currentTime=3;lose(v);v.dispatchEvent(new Event('canplay'));await flush();
+  assert.equal(v.currentTime,3);lose(v);assert.equal(await p,'failed');assert.equal(v.loads,2);
+  const q=m.play();await flush();lose(v);await flush();m.stop();assert.equal(await q,'cancelled','left while it loads again');
+  v.dispatchEvent(new Event('canplay'));await flush();assert.equal(v.hidden,true);m.dispose();
 });
 test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
   const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
