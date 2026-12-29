@@ -68,15 +68,15 @@ test('表：排到的每一件伺服器都收、每次算都一樣、沙牆高�
   const [e] = list.values(); FORCES.probe = () => [{ act: 'carry', r: 3 }]; const probe = natureOf({ ...e, kind: 'probe' }); delete FORCES.probe; accepted(probe); assert.deepEqual({ ...probe.to, text: CARRY_TO.text }, CARRY_TO, '落點只有一個地方寫');
   assert.deepEqual([dirOf(0, 5), dirOf(-3, 3), dirOf(9, 1), dirOf(-1, -9), dirOf(4, -3), dirOf(0, 0)], [0, 1, 6, 4, 5, -1]);
 });
-test('水龍捲：先關著不送；打開後只有慢慢走過去、沒有捲走，中心一直在海上、離碼頭 3 格以外 9 格以內', () => {
-  const S = FROM, sea = (id, at, view) => ({ id, kind: 'waterspout', map: 'alberta', x: at[0], y: at[1], view: { x: view[0], y: view[1] }, phases: { warn: S - 5 * MIN, peak: S, fade: S + 10 * MIN, clear: S + 15 * MIN } });
+test('水龍捲：先關著不送；打開後只有慢慢走過去、沒有捲走，中心一直在海上、最近時離碼頭 3～6 格', () => {
+  const S = FROM, sea = (id, at, view, pier) => ({ pier, id, kind: 'waterspout', map: 'alberta', x: at[0], y: at[1], view: { x: view[0], y: view[1] }, phases: { warn: S - 5 * MIN, peak: S, fade: S + 10 * MIN, clear: S + 15 * MIN } });
   const p = readPack(new Uint8Array(readFileSync(new URL('../public/ro/data/odin-map-cells/alberta.bin', import.meta.url)))), dry = [];
   for (let by = 0; by < p.blocksY; by++) for (let bx = 0; bx < p.blocksX; bx++) { const b = readBlock(p, bx, by); b.types.forEach((t, i) => { if (t & 2) dry.push([bx * 64 + i % b.width, by * 64 + Math.floor(i / b.width)]); }); }
   assert.ok(OFF.has('waterspout')); assert.equal(natureOf(sea('w0', [213, 196], [204, 196])), null); OFF.delete('waterspout');
   try {
     for (const s of PLACES.艾爾貝塔) for (let i = 0; i < 20; i++) {
-      const n = natureOf(sea(`w${i}`, s.at, s.view)); accepted(n); assert.ok(n.force.every(f => f.act === 'pull')); assert.equal(n.to, undefined);
-      for (const f of n.force) { const live = f.path.filter(q => q[3] > 0), gap = q => Math.min(...dry.map(c => Math.hypot(c[0] - q[1], c[1] - q[2]))), d = Math.min(...live.map(gap)); assert.ok(d > 3 && d < 8.5, `離碼頭 ${d}`); }
+      const n = natureOf(sea(`w${i}`, s.at, s.view, s.pier)); accepted(n); assert.ok(n.force.every(f => f.act === 'pull')); assert.equal(n.to, undefined);
+      for (const f of n.force) { const live = f.path.filter(q => q[3] > 0), gap = q => Math.min(...dry.map(c => Math.hypot(c[0] - q[1], c[1] - q[2]))), d = Math.min(...live.map(gap)); assert.ok(d > 3 && d < 6, `離碼頭 ${d}`); }
     }
   } finally { OFF.add('waterspout'); }
 });

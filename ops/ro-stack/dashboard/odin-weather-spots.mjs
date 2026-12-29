@@ -1,6 +1,6 @@
 // 全服氣象事件的地點與台詞表（純資料，docs/cloud/weather-1-news.md 第 1 點）。
 // 地點：at 事件中心、view 最佳觀看點，兩個都站得到（scripts/test-g211-weather-events.mjs 拿 public/ro/data/odin-map-cells 逐格驗：可走、和那張圖最大的那塊地連著、
-//   從觀看點直直走得到中心）；focus 是海上的位置（浪、水龍捲本身），本來就站不到。todo: true 的不會被排到。
+//   從觀看點直直走得到中心）；focus 是海上的位置（浪、水龍捲本身），本來就站不到；pier 觀看點往海那邊走幾格是碼頭最後一格（水龍捲從那裡算起離多遠）。todo: true 的不會被排到。
 const spot = (map, at, view, more = {}) => Object.freeze({ map, at: Object.freeze(at), view: Object.freeze(view), ...more });
 const three = (map, ...pairs) => pairs.map(([at, view]) => spot(map, at, view));
 const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.mjs SEAS 沒有這張圖的海，climateOf 也判成室內（_dun），現在去了看不到海' });
@@ -8,8 +8,8 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
   艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
-    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]) }),
-    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]) }),
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11 }),
+    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), pier: 13 }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),

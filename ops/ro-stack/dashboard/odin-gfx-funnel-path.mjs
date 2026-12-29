@@ -6,7 +6,7 @@ export const PATH_MAX = 120; // 伺服器一條路線最多幾點（g211-nature-
 // secs 一趟走多久、gap 下一趟隔多久、most 一場最多幾趟、speed 每秒幾格、near 離觀賞點最近幾格、loop 擺線半徑、turn 消散前往左轉幾度、pull 吸人的半徑
 export const WALKS = Object.freeze({
   tornado: Object.freeze({ secs: 170, gap: 60, most: 3, speed: Object.freeze([1, 1.4]), near: Object.freeze([6.5, 9.5]), loop: 1.5, turn: 75, pull: 9 }),
-  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([16, 17.5]), loop: 0.7, turn: 30, pull: 9, shore: 1.5 }), // near：兩個觀賞點離碼頭最後一格 11、13 格，所以中心永遠在海上、離碼頭 3.5～7 格；岸邊的人在吸力範圍裡，站在觀賞點的不在
+  spout: Object.freeze({ secs: 200, gap: 60, most: 3, speed: Object.freeze([0.35, 0.55]), near: Object.freeze([3, 4]), loop: 0.7, turn: 30, pull: 9, shore: 1.5 }), // near 從碼頭最後一格算起（event.pier＝觀賞點離那一格幾格）：中心永遠在海上，最近的時候離碼頭 3～5 格；岸邊的人在吸力範圍裡，站在觀賞點的不在
   devil: Object.freeze({ secs: 70, gap: 25, most: 4, speed: Object.freeze([0.8, 1.5]), near: Object.freeze([2.5, 6]), loop: 0.8, turn: 50, pull: 2 }),
 });
 // 四種長相，每一趟抽一種。base／top 底部與頂端半徑（格，最粗的時候）、flare 往上張開的彎度、waist 腰身縮幾成、at 腰在多高、wind 塵土底盤的半徑、odds 幾成機會
@@ -25,7 +25,7 @@ const LEAD = 180000; // 第一趟：警戒最後 3 分鐘雲盤先轉
 const kept = new Map();
 export function funnelTrips(event) {
   const W = WALKS[kindOf(event?.kind)], from = event?.phases?.peak, to = event?.phases?.fade; if (!W || !(to > from)) return [];
-  const key = [event.id, event.kind, event.x, event.y, event.view?.x, event.view?.y, from, to, event.side].join('|'); if (kept.has(key)) return kept.get(key);
+  const key = [event.id, event.kind, event.x, event.y, event.view?.x, event.view?.y, from, to, event.side, event.pier].join('|'); if (kept.has(key)) return kept.get(key);
   const span = (to - from) / 1000, n = Math.max(1, Math.min(W.most, Math.floor((span + W.gap) / (W.secs + W.gap)))), secs = Math.min(W.secs, span), rest = (span - n * secs) / n, out = [];
   for (let i = 0; i < n; i++) out.push(trip(event, W, i, from + Math.round((rest * (i + 0.5) + secs * i) * 1000), secs));
   if (kept.size >= 16) kept.delete(kept.keys().next().value);
@@ -33,7 +33,7 @@ export function funnelTrips(event) {
 }
 function trip(event, W, i, start, secs) {
   const unit = (...p) => hash32('funnel', event.id, i, ...p) / 4294967296, N = Math.round(secs), view = event.view ?? { x: event.x - 11, y: event.y }, dx = event.x - view.x, dy = event.y - view.y, away = Math.hypot(dx, dy) || 1, n = [dx / away, dy / away];
-  const near = mix(...W.near, unit('near')), side = (event.side ?? (unit('side') < 0.5 ? -1 : 1)) * (i % 2 ? -1 : 1), base = mix(...W.speed, unit('speed')), rate = TAU / mix(10, 14, unit('loop')), wave = unit('wave') * TAU, spin = unit('spin') * TAU, course = Math.atan2(n[0] * side, -n[1] * side), mid = Math.round(N * 0.47);
+  const near = mix(...W.near, unit('near')) + (W.shore ? event.pier ?? 13 : 0), side = (event.side ?? (unit('side') < 0.5 ? -1 : 1)) * (i % 2 ? -1 : 1), base = mix(...W.speed, unit('speed')), rate = TAU / mix(10, 14, unit('loop')), wave = unit('wave') * TAU, spin = unit('spin') * TAU, course = Math.atan2(n[0] * side, -n[1] * side), mid = Math.round(N * 0.47);
   // 速度：剛落地慢、成熟最快、消散又慢，中間快快慢慢；方向：緩緩彎，消散前往左轉（北半球）
   const pace = u => base * mix(0.45, 1, smooth(0.05, 0.3, u)) * mix(1, 0.7, smooth(0.78, 1, u)), step = t => { const u = t / N, v = pace(u) * (1 + 0.24 * Math.sin(t * TAU / 17 + wave)), a = course + 0.22 * Math.sin((t - mid) * TAU / 95) + W.turn * Math.PI / 180 * smooth(0.74, 0.97, u); return [Math.cos(a) * v, Math.sin(a) * v]; };
   const line = Array.from({ length: N + 1 }, () => [0, 0]); for (let t = mid + 1; t <= N; t++) { const v = step(t - 0.5); line[t] = [line[t - 1][0] + v[0], line[t - 1][1] + v[1]]; } for (let t = mid - 1; t >= 0; t--) { const v = step(t + 0.5); line[t] = [line[t + 1][0] - v[0], line[t + 1][1] - v[1]]; }
