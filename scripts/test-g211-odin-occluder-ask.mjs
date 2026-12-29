@@ -37,6 +37,10 @@ const walk = t => [t / 150, 0, 0], follow = t => [t / 150, -40, 40]; // 走路 1
 const since = (log, from, ok) => log.find(([t, s]) => t >= from && ok(s))?.[0] - from; // from 之後多久才變成那樣
 
 const CHECKS = {
+  '小東西整個淡看的是主角真正站的地方，不是慢一拍的鏡頭焦點；沒有那個參數的程式不送': async ask => {
+    const { OccluderFade, Camera } = await vendor(), sent = [], gl = { uniform1i() {}, uniform1f() {}, uniform3fv() {}, uniform3f: (...v) => sent.push(v) }, Session = { Entity: { position: [10, 20, 3] } }, tell = u => OccluderFade.setUniforms(gl, u, OccluderFade.MODE.DITHER);
+    ask({ OccluderFade, Camera, Session }); Camera.focus = [8, -3, 20]; tell({ uG8lHero: 'hero' }); tell({}); Session.Entity = null; tell({ uG8lHero: 'hero' }); assert.deepEqual(sent, [['hero', 10.5, -3, 20.5]]);
+  },
   '鏡頭和主角都沒動：2 秒問一次；iPhone 每次只讀一回（以前每格都讀）': async ask => {
     const was = await play({}), now = await play({ ask }), phone = await play({ ask, waits: true });
     assert.ok(was.reads.length > 550 && was.draws.length > 150, `以前：讀 ${was.reads.length}、重畫 ${was.draws.length}`);
@@ -115,6 +119,7 @@ const MUTANTS = [
   ['一點點動不算動（停下來晚 44 格）', 'v === here[i]', 'Math.abs(v - here[i]) <= 0.05', '停下來：'],
   ['只和上一格比、停住的那個位置沒問到', 's.here.every((v, i) => v === here[i])', 's.here.map((v, i) => { const eq = v === here[i]; s.here[i] = here[i]; return eq; }).every(Boolean)', '停下來：'],
   ['會動的站著也 2 秒才問', 'same && k !== QUERY.ANIMATED ?', 'same ?', '站著不動、會動的模型'],
+  ['送成鏡頭焦點', 'const p = Session?.Entity?.position;', 'const p = Camera.focus;', '小東西整個淡看的'], ['沒那個參數也送', 'if (p && uniform.uG8lHero)', 'if (p)', '小東西整個淡看的'],
   ['旗子掃過一格就信', 's.doubt = flip && s.same && !s.doubt', 's.doubt = false', '站著不動、會動的模型'],
   ['站著時答案變了永遠不信', 'flip && s.same && !s.doubt', 'flip && s.same', '站著不動、會動的模型'],
   ['走路時也要問兩次才信', 's.same = same;', 's.same = true;', '走進樹後'],
@@ -132,5 +137,5 @@ for (const [name, from, to, hit, from2, to2] of MUTANTS) void test(`改壞也抓
 });
 
 void test('舞台有裝，而且和貼圖載入接上；裝在原廠檔之外（原廠檔一個字都沒改由 rbl-vendor 測試守）', () => {
-  const stage = code('odin-rbl-stage.mjs'); assert.match(stage, /occluderAsk = installOccluderAsk\(\{ OccluderFade, Camera, loading: texturesLoading \}\)[\s\S]*camera: Camera, ask: occluderAsk[ ,]/);
+  const stage = code('odin-rbl-stage.mjs'); assert.match(stage, /occluderAsk = installOccluderAsk\(\{ OccluderFade, Camera, Session, loading: texturesLoading \}\)[\s\S]*camera: Camera, ask: occluderAsk[ ,]/);
 });
