@@ -11,11 +11,11 @@ const BOOK = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 
 // 手札裡的小人像。own：伺服器給他是哪一張（站著的居民：{ from } 或整份）；沒給就照 hero-card.mjs npcFace 找，外觀寫 ? 的只比地圖和座標；找不到回 null（只寫名字）
 export function faceOf(F, key, own) {
-  if (!F && !own?.faces) return null; const at = String(key ?? '').split(':'), k = at[1] === '?' ? Object.keys(F ?? {}).find(n => { const p = n.split(':'); return p[0] === at[0] && p[2] === at[2]; }) : key;
-  const f = k || own ? npcFace(k ?? '', { own, town: F, look: n => F?.[n] }) : null; return f ? portraitOf({ own: f })('own') : null;
+  const { town = {}, look = {} } = F ?? {}, at = String(key ?? '').split(':'), k = at[1] === '?' ? Object.keys({ ...town, ...look._as }).find(n => { const p = n.split(':'); return p[0] === at[0] && p[2] === at[2]; }) : key;
+  const f = k || own ? npcFace(k ?? '', { own, town, look: n => look[n] }) : null; return f ? portraitOf({ own: f })('own') : null;
 }
 export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
-// post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；voice()：手勢裡解鎖過的播放器；faces()：人像名單（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
+// post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；voice()：手勢裡解鎖過的播放器；faces()：人像名單 { town: town-faces, look: look-faces }（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
 export function mountStory({ post, map, layer, voice = () => null, hush = () => {}, faces = null, doc = document, win = window }) {
   let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, fresh = false, album = null; const news = new Set(); // news：還沒翻開看過的新線索
   const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); }, off: clear });

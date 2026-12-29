@@ -14,11 +14,12 @@ export function portraitOf(faces, base = '/ro/client/tw-face/') {
 }
 
 // 居民的人像，全站只有這一套規則（打招呼、聊天、劇情、手札）：他自己的 → 對照表指定的 → 同外觀共用的（使用者 12/29：底色照城鎮）→ 回 null，用他的小人。名字由呼叫的人填他自己的
+// 同外觀只查 look-faces：town-faces 的 98～101 是「人」的編號，不是外觀
 // id「地圖:外觀:x,y」；own：名單給他的 face；town：town-faces；look(鍵)：look-faces，另外三欄 _as { 位置: 編號 }、_no [位置]（人像性別和他的聲音相反，不借）、_town { 地圖: 底色 }
 export function npcFace(id, { own = null, town = null, look = () => null } = {}) {
   const find = key => town?.[key] ?? look(key) ?? null, lent = own && (own.faces ? own : find(own.from)); if (lent) return { ...lent, ...own };
   const mine = find(id), [map, kind, spot] = String(id).split(':'); if (mine || !spot) return mine;
-  const face = find(look('_as')?.[id]) ?? (look('_no')?.includes(id) ? null : find(kind)); return face && { ...face, color: look('_town')?.[map] ?? face.color };
+  const face = find(look('_as')?.[id]) ?? (look('_no')?.includes(id) ? null : look(kind)); return face && { ...face, color: look('_town')?.[map] ?? face.color };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條
