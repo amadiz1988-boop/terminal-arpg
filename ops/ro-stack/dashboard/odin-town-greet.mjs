@@ -179,7 +179,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   function greet(v, me) { // 開口、開橫幅
     enter('wait', { leash: Math.max(rules.leash, len(me[0] - v.x, me[1] - v.y) + 3) }); const id = idOf(v.q);
     if (v.asked) { const w = v.words, hi = (v.cold ? fresh(w?.[`cold${v.cold}`], `${id}cold${v.cold}`) : v.late ? fresh(w?.free, `${id}free`) : fresh(w?.hi, `${id}hi`)) ?? pick(v.line.hi); emo(v.q, v.cold === 3 ? 6 : v.cold ? 9 : 2); say(v.q, hi); bar.open(id, hi, () => look(v.q), { by: 'player', ...(v.cold && { cold: v.cold }), ...scene(v.q) }); return; }
-    const news = today(id), hi = (v.fresh = news && roll() < 0.7 ? news : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(id, hi, () => look(v.q), scene(v.q));
+    const news = today(id), hi = (v.fresh = news && (news.scene || roll() < 0.7) ? news : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(id, hi, () => look(v.q), scene(v.q));
   }
   // 第一次的提示：站著、附近有閒著的人，他腳下亮一圈幾秒。bar.hint 沒給或用過了就完全不做
   function endTip(done = false) { if (tip?.q || (tip && done)) bar.hint?.(null, done); if (tip?.q || done) tip = null; }

@@ -78,6 +78,12 @@ void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進
     await page.evaluate(m => { odinExploreField = { viewSpot: true }; push(m, 'IDLE'); }, SEEN.map); await page.waitForSelector('.weather-back'); await shot('fly-6-野外到了.png');
   }, { at: SEEN_AT });
 });
+void test('去看風景、搭船的居民跟著航班開關：試搭只有帶 ?ships=1 的頁面有；只開天氣沒有', async () => {
+  for (const [ships, query, weather, want] of [['try', '?ships=1', false, true], [true, '', false, true], ['try', '', true, false], [undefined, '?ships=1', true, false]]) await game(async ({ page, all }) => {
+    await page.evaluate(() => { odinSightWanted = true; applyWeather(); }); if (want) await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.includes('odin-sight-on.mjs')), null, { timeout: 20000 }); else await page.waitForTimeout(1500);
+    assert.equal(all.some(p => p.includes('odin-sight-on')), want, `${ships} ${query}`);
+  }, { query, capabilities: { ...weather && { weather: { on: true } }, ...ships && { ships: { on: ships } } } });
+});
 void test('開關缺一個：零個氣象請求、零節點，大地圖和以前一樣', async () => {
   for (const o of [{ query: '?weatherart=0' }, { capabilities: {} }]) await game(async ({ page, all }) => {
     await page.evaluate(() => openWorldMap()); await page.waitForSelector('.rainbow-cell'); await page.waitForTimeout(800); assert.deepEqual(all.filter(p => /weather|sky-wonders|gfx-funnel|dustwall/.test(p)), []); assert.equal(await page.evaluate(() => document.querySelectorAll('[class*="weather"]').length), 0);
