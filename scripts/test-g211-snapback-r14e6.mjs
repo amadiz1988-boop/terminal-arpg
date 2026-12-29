@@ -156,12 +156,12 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
 test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET of the stop', async () => {
   const previous = globalThis.StateDelta, ctx = {setTimeout, clearTimeout}; loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus = ctx.StateDelta.createCommandBus(); globalThis.StateDelta = {commands: bus};
-  bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 21, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
+  bus.observe(7, 'full', {map: 'g8l_hub', mode: 'SERVICE_FAILED', rev: 20, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const calls = [], session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
     calls.push([path, options?.method ?? 'GET']);
     if (path === '/api/merchant?view=state') return {charId: 7, revision: 21, available: true, consistent: true, map: 'g8l_hub', shops: [{npcName: 'Tool Dealer', targetMap: 'g8l_hub'}]};
     if (!options) return {ownership: {...idle, agentMode: 'SERVICE_FAILED', revision: 20}};
-    if (path === '/api/automation') return {ownership: idle, controller};
+    if (path === '/api/automation') { bus.observe(7, 'delta', {mode: 'PERSISTENT_IDLE', rev: 21}); return {ownership: idle, controller}; }
     assert.equal(JSON.parse(options.body).expectedRevision, 21);
     return {controller, snapshot: {charId: 7, revision: 21, available: true, consistent: true, map: 'g8l_hub', shops: [{npcName: 'Tool Dealer', targetMap: 'g8l_hub'}]},
       command: {commandId: id, charId: 7, action: 'service_enter', status: 'CONFIRMED', resultingRevision: 21,
