@@ -90,6 +90,14 @@ void test('裝置時鐘往回撥：原廠整格丟錯，換過的照畫，動作
     w.frame(0); assert.equal(w.draws.length, 1); assert.equal(e.animation.tick, clock); const seen = new Set(); for (let i = 0; i < 60; i++) { clock += 16; w.frame(0); assert.equal(w.draws.length, 1); seen.add(w.draws[0]); } assert.ok(seen.size > 1, '動作停住了');
   } assert.ok(broke > 0, '原廠沒有重現'); } finally { Date.now = real; }
 });
+void test('主角和守護神（一半大、半透明）相鄰，誰先畫都一樣：每一格大小、顏色都是自己的，和原廠相同；捷徑照省', async t => {
+  Date.now = () => clock; try { for (const guardianFirst of [true, false]) {
+    clock = 4e7; const w = {}; for (const key of ['old', 'now']) { const x = w[key] = await world({ files: library(random(9)), ...(key === 'now' ? { same: SAME } : {}) }), hero = new x.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), pet = new x.Entity({ at: [1, 0, 0], dir: 0, wear: 1 }); pet.xSize = pet.ySize = 2.5; pet.effectColor[3] = 0.5; x.list.push(...(guardianFirst ? [pet, hero] : [hero, pet])); for (const e of x.list) e.setAction({ action: ACTION.SIT, repeat: true }); }
+    for (let i = 0; i < 3; i++) { clock += 16; w.old.frame(0); w.now.frame(0); } const from = [w.old.captured, w.now.captured];
+    for (let i = 0; i < 200; i++) { clock += 16; w.old.frame(0); w.now.frame(0); const tag = `${guardianFirst ? '守護神' : '主角'}先畫，第 ${i} 格`; assert.equal(w.now.draws.length, 2); assert.deepEqual(w.now.draws.map(d => d.split('／').slice(-7, -5).map(Number)), guardianFirst ? [[2.5, 2.5], [5, 5]] : [[5, 5], [2.5, 2.5]], `${tag} 大小`); assert.deepEqual(w.now.draws, w.old.draws, `${tag} 和原廠`); }
+    const [was, now] = [w.old.captured - from[0], w.now.captured - from[1]]; t.diagnostic(`抓圖層 ${was} → ${now}`); assert.ok(now < was * 0.3, `捷徑沒在走：抓圖層 ${was} → ${now}`);
+  } } finally { Date.now = real; }
+});
 void test('真機紀錄：平常都是 0；同一張圖大小變了、主角整格沒畫才各記一次', async () => {
   Date.now = () => clock; try {
     clock = 3e7; const w = await world({ files: library(random(9)), same: SAME }), big = new w.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }), small = new w.Entity({ at: [1, 0, 0], dir: 0, wear: 0 }); w.alike.odd().sizeBad = w.alike.odd().gone = 0; small.xSize = small.ySize = 2.5; w.list.push(small, big); // 主角排在守護神後面：以前會縮成一半
