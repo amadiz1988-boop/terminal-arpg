@@ -80,15 +80,16 @@ export function sendClouds(gl, at, ride, ms, slots, sun, amount) {
 // 給別的水用：著色器接 FAR_GLSL，呼叫 g8lFar(顏色, 世界座標 xz, 視線深度)＝那裡該淡成什麼；每格送一次 farUniforms(gl, 名字 → 位置, fog)。圖裡的霧＝seaFog（原廠水面也吃這個），圖外和天空這邊同一條，接得上。
 export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.13, 0.36, 0.45], haze: 0.65 }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；haze：沒海的圖，地平線那一帶往這一刻的地平線色（更亮的淡藍白）靠幾成；body：沒有下載原廠水面圖的地圖（自己的水），遠處的水什麼顏色
 export const FAR_GLSL = [
-  'uniform vec4 uFarFog, uFarMap; uniform vec3 uFarAir; uniform vec2 uFarGust; // 原廠的霧（顏色、有沒有）；地圖長寬、霧的起訖；地平線的顏色；風斑一格幾分之一、漂到哪',
+  'uniform vec4 uFarFog, uFarMap; uniform vec3 uFarAir; uniform float uFarDrift; // 原廠的霧（顏色、有沒有）；地圖長寬、霧的起訖；地平線的顏色；風斑漂到哪',
   'float g8lOut(vec2 p) { return length(max(max(-p, p - uFarMap.xy), 0.0)); } // 離地圖邊幾格（圖裡＝0）',
-  'vec3 g8lOwn(vec3 body, float up, vec3 gust) { float f = 1.0 - up; f *= f; return uFarAir * sqrt(mix(body, vec3(1.0), (0.035 + 0.6 * f * f) * (0.45 + 0.385 * gust.g + 0.715 * gust.b))); } // 自己的水：看得越斜越映天（up：視線往下多陡，1＝正下方），再照風斑一塊深一塊淺（gust，平均 0.5），遠處才像水、不是一片霧。圖裡的水在地圖邊淡成它、圖外也畫它，接得上',
+  'vec3 g8lOwn(vec3 body, float up, float gust) { float f = 1.0 - up; f *= f; return uFarAir * sqrt(mix(body, vec3(1.0), (0.035 + 0.6 * f * f) * gust)); } // 自己的水：看得越斜越映天（up：視線往下多陡，1＝正下方）；gust：這裡的風斑多亮，平均 1',
   'float g8lCalm(vec2 p) { return smoothstep(0.0, 50.0, g8lOut(p)); } // 遠方的水多平：0＝照原來的水紋，1＝只剩顏色和一點亮帶；圖邊是 0，接得上',
   `vec3 g8lFar(vec3 c, vec2 p, float depth) { float k = min(g8lOut(p) / ${FAR.reach}.0, 1.0); c = mix(c, uFarAir * 0.72, 0.5 * g8lCalm(p)); c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return mix(c, uFarAir, k * (2.0 - k)); } // 先映出天空的顏色（黃昏、雨、夜的海跟著天空走），再淡成霧`,
 ].join(NL);
 let farMap = { width: 1e6, height: 1e6, sheet: () => null }, farAir = [0, 0, 0]; // 這張圖：長寬、水位（往下為正）、水在哪裡 mask（貼圖）、水面從哪到哪 box（x、z 最小，x、z 最大）、sheet(tick)＝這一格的水面圖
 export const setFarMap = next => { farMap = next; };
-const GUST = Object.freeze({ k: 1 / 22, speed: 1 / 44000 }), OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (airOn && farMap.own ? OWN : farMap.sheet(tick)); // 自己的水（只有沉浸才接到圖外，空拍機照舊）：不透明、沒有原廠的起伏。GUST：風斑一張鋪 22 格、兩秒漂一格
+export const GUST = Object.freeze({ k: 1 / 9, speed: 1 / 44000, lap: '(w.g * 0.308 + w.b * 0.572 - 0.44)' }); // 自己的水在遠處看到的風斑，圖裡靠邊那一帶（odin-fresh-glsl.mjs）和圖外畫同一張，接縫才看不出來：一張鋪 9 格（鋪大了一坨一坨像雲）、五秒漂一格；lap：讀到的那一點 w 比平均亮多少
+const OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (airOn && farMap.own ? OWN : farMap.sheet(tick)); // 自己的水（只有沉浸才接到圖外，空拍機照舊）：不透明、沒有原廠的起伏
 export const farOwn = (body, gust) => { farMap.own = body; farMap.gust = gust; }; // 河湖池每格說：現在圖裡畫的是自己的水（它自己的顏色、風斑那張圖長住在第幾格），還是原廠的（null）
 export function farRim() { // 自己的水在哪裡接上圖外的水：水面的範圍，離地圖邊 16 格以上的那幾邊放到很遠（waterMask 補到邊也是這麼遠）；不必接＝null
   const { box, width, height, own } = farMap; if (!airOn || !own || !box) return null; farMap.rim ??= box.map((v, i) => (i < 2 ? (v < 16 ? v : -1e6) : [width, height][i - 2] - v < 16 ? v : 1e6)); return farMap.rim.some(v => Math.abs(v) < 1e6) ? farMap.rim : null;
@@ -122,7 +123,7 @@ export function seaFog(fog) {
 export function farUniforms(gl, loc, ground) {
   const fog = seaFog(ground);
   gl.uniform4f(loc('uFarFog'), fog.color[0], fog.color[1], fog.color[2], fog.use && fog.exist ? 1 : 0);
-  gl.uniform4f(loc('uFarMap'), farMap.width, farMap.height, fog.near, fog.far); gl.uniform3f(loc('uFarAir'), ...farAir); gl.uniform2f(loc('uFarGust'), GUST.k, farMap.own ? farMap.drift ?? 0 : 0);
+  gl.uniform4f(loc('uFarMap'), farMap.width, farMap.height, fog.near, fog.far); gl.uniform3f(loc('uFarAir'), ...farAir); gl.uniform1f(loc('uFarDrift'), farMap.drift ?? 0);
 }
 export function skyChoice(search = globalThis.location?.search ?? '', store = null) { // ?sky=old 退回以前的樣子、?sky=new 回來，記在這支裝置上（同 odin-sea.mjs seaChoice）
   let q = null; const ok = v => v === 'old' || v === 'new';
@@ -186,7 +187,7 @@ const SEA = [
   'vec3 sea(vec3 d, vec2 p, float depth, vec4 g) {',
   '  vec3 c = bottom(depth);',
   '  if (!under(d)) { float calm = g8lCalm(p); vec2 q = p + calm * 5.0 * sin(p.yx * 0.13 + p * 0.05); // 越遠越平：讀越小張的縮圖，只查一次圖；水紋帶一點歪，看不出一格一格',
-  '    vec3 w = uFarBody; if (uFarSea.z != 2.0) w = textureGrad(uFarSheet, fract(q * uFarSea.x + uFarGust.y), g.xy * (1.0 + 20.0 * calm), g.zw * (1.0 + 20.0 * calm)).rgb; if (uFarSea.z > 2.5) w = g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z)), w); c = mix(c, w, uFarSea.y); }',
+  `    vec3 w = uFarBody; float own = step(2.5, uFarSea.z), wide = 1.0 + mix(20.0, 2.0, own) * calm; if (uFarSea.z != 2.0) w = textureGrad(uFarSheet, fract(q * uFarSea.x + uFarDrift), g.xy * wide, g.zw * wide).rgb; if (own > 0.5) w = g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z)), 1.0 + ${GUST.lap}); c = mix(c, w, uFarSea.y); }`, // 自己的水：風斑一路留到天邊（有風的湖面，遠處也有淡淡的橫紋）
   '  return g8lFar(c, p, depth);',
   '}',
   // 視線離開地圖的那一點（o：沿 d.xz 走幾倍），那裡是水邊就接海，不是就接陸地的天邊；s：圖裡的點看它自己
@@ -388,7 +389,7 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
   function build(gl) {
     if (!program) compile(gl);
     for (const p of [program, lean, low, floor, dry]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const far = ['uBand', 'uRay', 'uToWorld', 'uFar', 'uFarSea', 'uFarFloor', 'uFarBody', 'uFarBox', 'uFarWave', 'uFarSheet', 'uFarWet', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarGust'], places = (p, names) => Object.fromEntries(names.map(name => [name, gl.getUniformLocation(p, name)]));
+    const far = ['uBand', 'uRay', 'uToWorld', 'uFar', 'uFarSea', 'uFarFloor', 'uFarBody', 'uFarBox', 'uFarWave', 'uFarSheet', 'uFarWet', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarDrift'], places = (p, names) => Object.fromEntries(names.map(name => [name, gl.getUniformLocation(p, name)]));
     lowAt = places(low, far); floorAt = places(floor, far); dryAt = places(dry, far); const whole = [...far, 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir', ...CLOUD_UNIFORMS]; uniforms = places(program, whole); leanAt = places(lean, whole);
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
@@ -458,7 +459,7 @@ export function createSky({ load, small = () => false, amount = () => 1 } = {}) 
     gl.activeTexture(gl.TEXTURE0);
   }
   function beyond(gl, uniforms, m, tick, fog, haze) { // 圖外（FAR）：眼睛由 modelView 反推，同 airFog
-    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = seaNow(tick), own = sea === OWN; farAir = haze; farMap.drift = tick * GUST.speed % 1; farUniforms(gl, name => uniforms[name], fog);
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = seaNow(tick), own = sea === OWN; farAir = haze; farMap.drift = own ? tick * GUST.speed % 1 : 0; farUniforms(gl, name => uniforms[name], fog);
     gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, own ? GUST.k : 0.1, sea?.opacity ?? 0, sea ? (own ? 3 : sea.texture ? 1 : 2) : 0, edged(fog) ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
     gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(own ? farMap.own : FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, farMap.mask ?? null); gl.uniform1i(uniforms.uFarWet, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sea?.texture ?? null); gl.uniform1i(uniforms.uFarSheet, own ? farMap.gust : 0);
