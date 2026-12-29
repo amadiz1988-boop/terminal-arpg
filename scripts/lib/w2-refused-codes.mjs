@@ -11,6 +11,7 @@
 // error is.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { PORTABLE_MOVED } from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 // the mutation runner / self-test points the scan at a mutant copy of one source (the worktree stays untouched)
@@ -90,6 +91,9 @@ export const KNOWN_DYNAMIC = Object.freeze({
 //   GACHA_POLICY_PENDING: the REJECTED receipt reason (scripts/test-gacha-transaction.mjs:92), shown through the same table.
 export const NATIVE_GACHA_REASONS = Object.freeze(['GACHA_COSTUME_LOCKED', 'GACHA_INSUFFICIENT_CURRENCY', 'GACHA_COINS_REQUIRED', 'GACHA_POLICY_PENDING']);
 const collapse = (text) => text.replace(/\s+/g, ' ').trim();
+// Codes dashboard.mjs imports by name: a site that names one is read as the code itself.
+const NAMED_CODES = Object.freeze({ PORTABLE_MOVED });
+const named = (args) => args.map((arg) => (Object.hasOwn(NAMED_CODES, arg.trim()) ? `'${NAMED_CODES[arg.trim()]}'` : arg));
 const isLiteralMarker = (arg) => arg !== undefined && arg !== "''" && arg !== '""';
 const dynamicPart = (expression) => collapse(expression).replace(/'[^']*'/g, '').replace(/[\s|?:.&]/g, '').length > 0;
 
@@ -99,7 +103,7 @@ const dynamicPart = (expression) => collapse(expression).replace(/'[^']*'/g, '')
 export function refusedSites() {
   const sites = [];
   for (const call of constructorCalls(dashboardSource)) {
-    const [status, expression = '', , publicCode = "''", marker] = call.args;
+    const [status, expression = '', , publicCode = "''", marker] = named(call.args);
     if (!isLiteralMarker(marker) || !/^\d{3}$/.test(status)) continue;
     const literals = [...expression.matchAll(/'([^']*)'/g)].map((m) => m[1]);
     sites.push({ line: call.line, status: Number(status), literals, expression: collapse(expression), publicCode: publicCode.slice(1, -1),
@@ -108,10 +112,10 @@ export function refusedSites() {
   // 4xx the manual-travel path can throw (marked refused by claimManualRefusal after the fact), marked or not
   for (const name of MANUAL_PATH_FUNCTIONS) {
     for (const call of constructorCalls(functionSource(name))) {
-      const [status, expression = ''] = call.args;
+      const [status, expression = '', , publicCode = "''"] = named(call.args);
       if (!/^4\d\d$/.test(status)) continue;
       const literals = [...expression.matchAll(/'([^']*)'/g)].map((m) => m[1]);
-      sites.push({ line: 0, status: Number(status), literals, expression: collapse(expression), publicCode: '', dynamic: dynamicPart(expression),
+      sites.push({ line: 0, status: Number(status), literals, expression: collapse(expression), publicCode: publicCode.slice(1, -1), dynamic: dynamicPart(expression),
         marker: `manual path (${name})` });
     }
   }

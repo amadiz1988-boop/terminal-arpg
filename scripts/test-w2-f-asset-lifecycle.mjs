@@ -13,7 +13,7 @@ const deferred = () => {let resolve; const promise = new Promise(r => {resolve =
 for (const stage of ['headers', 'blob', 'reader', 'decode']) test(`card art ${stage} cannot exhaust four slots or release a slot twice`, async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const downloads = [], images = [], readers = [], bodies = [];
-  const context = {console, ...http, AbortController, setTimeout, clearTimeout,
+  const context = {displayItem: ({itemId}) => ({name: `card ${itemId}`}), console, ...http, AbortController, setTimeout, clearTimeout,
     window: {roAssetResolver: {resolveItemAsset: ({itemId}) => ({cardArt: {assetRole: 'card-art', verified: true, webPath: `/card/${itemId}`}})}},
     Image: class {constructor() {images.push(this);} decode() {const body = deferred(); bodies.push(body); return body.promise;}
       set src(value) {this.value = value; if (stage === 'decode') queueMicrotask(() => this.onload?.());}},

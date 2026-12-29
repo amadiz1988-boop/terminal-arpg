@@ -337,7 +337,7 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
   try {
     const page = await openPage(browser, server, DESKTOP);
     const earlyRender = await page.evaluate(() => {
-      try { renderSkillTree({classId: 0}, {skills: [{id: 65000, level: 0, up: true}], skillsReady: true, skillPoint: 3}); return null; }
+      try { renderSkillTree({classId: 0}, {skills: [{id: 65000, level: 0, up: true}], skillsReady: true, skillPoint: 3}); return document.querySelector('#skillList [data-skill-id="65000"]') ? 'drew a nameless 技能 #65000' : null; }
       catch (error) { return error.message; }
     });
     assert.equal(earlyRender, null, 'Native rows arriving before lazy UI assets must not interrupt character rendering');

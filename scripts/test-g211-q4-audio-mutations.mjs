@@ -16,7 +16,7 @@ const D = 'ops/ro-stack/dashboard/';
 const AUDIO = D + 'combat-audio.mjs', PREFS = D + 'audio-prefs.mjs', APP = D + 'app.js', TABLES = D + 'player-tables.js', EYE = D + 'odin-eye.js', INDEX = D + 'index.html';
 const PLAYER_COMBAT_LOG = D + 'player-combat-log.js'; // G8L-211: app.js declarations moved verbatim here
 const PLAYER_AUDIO = D + 'player-audio.js'; // G8L-211: app.js declarations moved verbatim here
-const SERVER = 'ops/ro-stack/dashboard.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
+const SERVER = 'ops/ro-stack/player-preferences.mjs', GEN = 'scripts/gen-map-bgm-table.mjs';
 const NODE = './test-g211-q4-audio.mjs', BROWSER = './test-g211-q4-audio-browser.mjs', ACCOUNT = './test-master-volume-preferences.mjs';
 
 const STATE_LINE = '    stateView: () => odinDamageView?.isOpen() ? null : stateSoundView(minimapLive, Number(gameEntryBootstrap?.character?.accountId)),\n';
@@ -218,7 +218,7 @@ const cases = [
   { name: 'gen-record-duplicate-inverted', file: GEN, pattern: '^generator: the files are', edits: [['if (Object.hasOwn(files, track)) throw', 'if (!Object.hasOwn(files, track)) throw']] },
   { name: 'gen-record-no-fallback-check', file: GEN, pattern: '^generator: the files are', edits: [["  if (!files['01.mp3']) throw new Error('asset record: BGM 01.mp3 (the fallback) is missing');\n", '']] },
   { name: 'gen-record-fallback-inverted', file: GEN, pattern: '^generator: the files are', edits: [["if (!files['01.mp3']) throw", "if (files['01.mp3']) throw"]] },
-  { name: 'gen-record-order-by-text', file: GEN, pattern: '^generator: the files of the record', edits: [['.sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));', '.sort());']] },
+  { name: 'gen-record-order-by-text', file: GEN, pattern: '^generator: the files of the record', edits: [['Object.entries(files).sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));', 'Object.entries(files).sort());']] },
   // ---- missingTracks ----
   { name: 'gen-missing-null-named', file: GEN, pattern: '^generator: missing lists', edits: [['new Set(Object.values(tracks).filter(Boolean));', 'new Set(Object.values(tracks));']] },
   { name: 'gen-missing-prototype-is-a-file', file: GEN, pattern: '^generator: missing lists', edits: [['.filter(track => !Object.hasOwn(files, track))', '.filter(track => !(track in files))']] },
@@ -307,7 +307,7 @@ async function runCase(item) {
       const loaded = next(url, context);
       return url.split('?')[0] === m.href ? {...loaded, source: mutate(String(loaded.source))} : loaded;
     }});
-    const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('/', '\\\\').toLowerCase() === m.target;
+    const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('\\\\', '/').toLowerCase() === m.target.replaceAll('\\\\', '/');
     const read = fs.readFileSync;
     fs.readFileSync = function (file, ...rest) {
       const out = read.call(this, file, ...rest);

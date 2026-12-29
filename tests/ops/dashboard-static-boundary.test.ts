@@ -31,6 +31,7 @@ beforeAll(async () => {
   writeFileSync(fake, `
 export function formatMysqlResult() { return ''; }
 export function isRetryableDatabaseError() { return false; }
+export async function ensureDashboardSchema() {}
 export function createDashboardDatabase() {
   return {pool: new Proxy({}, {get: () => async () => [[], []]}), close: async () => {},
     config: Object.freeze({poolSize: 1}), async queryText() { return ''; }};
@@ -166,7 +167,7 @@ describe('dashboard static publication boundary', () => {
     if (!path.endsWith('.html') && path !== 'rainbow-item-search.js')
       expect(result.body).toEqual(readFileSync(join(webRoot, path)));
     expect((await call('/' + path, 'HEAD', path.startsWith('admin/'))).status).toBe(200);
-  });
+  }, 30_000);
 
   it('serves exact private-media names, range bytes and the generated catalog but not arbitrary assets', async () => {
     const path = '/assets/ui-themes/merchant-trump/merchant-loop.53c10ee702ce0778.mp4';

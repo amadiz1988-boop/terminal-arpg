@@ -56,14 +56,14 @@ export function createTurn() {
   };
 }
 
-// 設定（只存在這支裝置）。預設開；系統開了「減少動態效果」的預設關。網址 ?follow=1 這一頁打開。改了發 window 事件 STICK_FOLLOW，搖桿立刻照新的。
+// 設定（只存在這支裝置）。預設開，不看系統的動畫設定（使用者 12/25）。網址 ?follow=1 這一頁打開。改了發 window 事件 STICK_FOLLOW，搖桿立刻照新的。
 export const STICK_FOLLOW = 'ghost-island.stick-follow.v1', DEFAULT_ON = true;
 let here = null; // 這一頁裡玩家自己按過開關
 export function followOn(view, base = DEFAULT_ON) {
   if (here !== null) return here;
   if (/[?&]follow=1(&|$)/.test(view.location?.search ?? '')) return true;
   let kept = null; try { kept = view.localStorage.getItem(STICK_FOLLOW); } catch { /* 無痕模式 */ }
-  return kept === 'on' || (kept !== 'off' && base && view.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true);
+  return kept === 'on' || (kept !== 'off' && base);
 }
 export function followSet(view, on) {
   here = on === true; try { view.localStorage.setItem(STICK_FOLLOW, here ? 'on' : 'off'); } catch { /* 無痕模式：這一頁有效 */ }

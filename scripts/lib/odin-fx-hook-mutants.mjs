@@ -19,7 +19,7 @@ export const HOOK_INPUTS = [
     'odin-fx-data.generated.js', 'archive/self-written/odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'archive/self-written/odin-ground.js', 'odin-rbl-adapter.mjs', 'player-combat-event.mjs', 'rift-viewer/rift-core.js',
     ...['excerpts.js', 'Renderer/Entity/EntityAction.js', 'Renderer/Entity/EntityAnimations.js', 'Renderer/Entity/EntityWalk.js', 'Utils/PathFinding.js'].map(file => `vendor/robrowser-legacy/${file}`)].map(file => `ops/ro-stack/dashboard/${file}`),
   'ops/ro-stack/production-item-drop-files.mjs', 'ops/ro-stack/web-experience/player-web-observatory.mjs',
-  ...['gen-dashboard-asset-versions.mjs', 'generate-odin-fx-data.mjs', 'generate-odin-fx-pack.mjs', 'test-g211-fx-eye.mjs', 'test-g211-fx-hook-browser.mjs'].map(file => `scripts/${file}`),
+  ...['gen-dashboard-asset-versions.mjs', 'generate-odin-fx-data.mjs', 'generate-odin-fx-pack.mjs', 'archive/self-written/test-g211-fx-eye.mjs', 'archive/self-written/test-g211-fx-hook-browser.mjs'].map(file => `scripts/${file}`),
   'docs/project-control/odin-damage-v1-private-assets.json', // Q3: the numbers' GL double (damage-gl-double.mjs) reads the recorded frame of each runtime file
   ...['damage-gl-double.mjs', 'mutation-scope.mjs', 'odin-fx-app-fixture.mjs', 'odin-fx-codecs.mjs', 'odin-fx-fault-cases.mjs', 'odin-fx-fixture.mjs', 'odin-fx-hook-cases.mjs', 'odin-fx-hook-heap-probe.mjs', 'odin-fx-hook-killers.json', 'odin-fx-hook-legacy-cases.mjs', 'odin-fx-hook-life-cases.mjs',
     'odin-fx-hook-mutants.mjs', 'odin-fx-hook-sight-cases.mjs', 'odin-fx-pack.mjs', 'odin-fx-review-cases.mjs', 'odin-fx-shared-gl-cases.mjs', 'rbl-effect-tables.mjs', 'rbl-sound-tables.mjs', 'ro-client-image.mjs'].map(file => `scripts/lib/${file}`),
