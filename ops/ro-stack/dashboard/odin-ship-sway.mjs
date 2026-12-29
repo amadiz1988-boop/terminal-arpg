@@ -29,7 +29,7 @@ export function sway(f, ms, { storm = false, k = 1 } = {}) {
   for (const q of ['roll', 'pitch', 'heave']) out[q] *= awake;
   const b = bump(f, { storm }); if (b && s > b.from && s < b.to) {
     const t = s - b.from, L = b.to - b.from, w = ss(0, 0.9, t) * (1 - ss(L - 1.4, L, t)), a = dice(n, 5) * TAU; out.big = w; for (const q of ['roll', 'pitch', 'heave']) out[q] *= 1 - w;
-    if (sea) { const v = (L / 2 - t + 0.35) * SWELL.speed / SWELL.wide, tip = 2 * Math.tanh(v) / Math.cosh(v) ** 2 / 0.7698; out.pitch += SWELL.pitch * w * tip; out.roll -= SWELL.roll * w * tip; } // 船頭、右舷先被抬起來，過了浪頂再沉下去；船慢海面 0.35 秒
+    if (sea) { const v = (L / 2 - t + 0.35) * SWELL.speed / SWELL.wide, tip = 2 * Math.tanh(v) / Math.cosh(v) ** 2 / 0.76981; out.pitch += SWELL.pitch * w * tip; out.roll -= SWELL.roll * w * tip; } // 船頭、右舷先被抬起來，過了浪頂再沉下去；船慢海面 0.35 秒
     else { out.heave += 0.29 * w * (0.62 * Math.sin(TAU * 0.83 * t + a) + 0.38 * Math.sin(TAU * 1.31 * t + 2 * a)); out.roll += 1.25 * w * (0.6 * Math.sin(TAU * 0.61 * t + a + 1) + 0.4 * Math.sin(TAU * 1.07 * t)); out.pitch += 0.45 * w * Math.sin(TAU * 0.74 * t + 3 * a); }
   }
   if (b) for (const { at } of b.jolts) out.heave -= 0.12 * ss(at - 0.6, at - 0.1, s) * (1 - ss(at, at + 0.25, s)); // 每一下頂撞之前先沉一點，頂到的時候彈回來
