@@ -1473,14 +1473,15 @@ const openNpcTalk = async options => {
     return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
   } catch (error) { odinNpcVoice?.hold(false); throw error; }
 };
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text), voice: { can: () => odinNpcVoice?.can() === true, near: list => odinNpcVoice?.near(list), planned: new Map(), close: new Set() }, // near：畫面上的人第一句先載；planned、close：挑好的那一句、先載了誰
+const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text, tapped) => odinNpcVoice?.speak(id, text, tapped), voice: { can: () => odinNpcVoice?.can() === true, near: (...a) => odinNpcVoice?.near(...a), leave: () => odinNpcVoice?.leave(), planned: new Map(), // near：整座城的第一句先載，看得到的排前面；planned：挑好的那一句
+    after: async (npc, lines, scene) => { odinNpcVoice?.after(npc, lines); if (!scene) return; const { urls } = await npcPost({ ...scene, commandId: crypto.randomUUID(), op: 'peek', npc }).catch(() => ({})); if (urls?.length) odinNpcVoice?.after(npc, lines, urls); } }, // 剛開口的這位接下來會說的：表情的回應、「要聊聊嗎」的第一句（伺服器先算好）
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 // 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）
 let odinStandTalk = null, npcWords = null, npcVoicesPrimed = false; const loadStandTalk = () => odinStandTalk ??= Promise.all([import('./odin-stand-talk.mjs'), import('./service-rotation.mjs'), import('./valkyrie-film.mjs')]).then(([{ createStandTalk }, { taipeiWeekday }, { valkyrieDuty }]) => createStandTalk({ turns: () => { const d = taipeiWeekday(); return [valkyrieDuty.peek().id, `sin-${d}`, d % 2 ? 'dark' : 'red']; }, maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people, looks: () => fetch('/ro/data/look-faces.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))) })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
 // logo 還在的時候（人物的圖也在這時候解）：進場看得到的居民，第一句的聲音先載好（使用者 12/30）。不擋進遊戲；一頁一次，之後由 odin-town-greet.mjs 接手
 function primeNpcVoices() {
   const at = lastState?.character, chat = chatCapabilities?.npcChat; if (npcVoicesPrimed || !chat?.fixedVoice || !chat.tap || !at?.map || !Number.isFinite(at.x) || !(at.map === 'g8l_hub' || odinSightWanted)) return;
-  npcVoicesPrimed = true; if (globalThis.navigator?.connection?.saveData) return; loadNpcVoice();
+  npcVoicesPrimed = true; loadNpcVoice();
   void Promise.all([import('./odin-first-words.mjs'), import('./odin-greet-bar.mjs'), loadStandTalk(), loadOdinRblStage(), odinNpcVoiceLoad]).then(async ([{ primeFirstWords }, { tapWords }, stand, stage]) =>
     primeFirstWords({ map: at.map, at: [at.x, at.y], walkers: await stage?.npcAround?.(at.map, [at.x, at.y]), stand, words: npcWords ??= tapWords(), voice: npcTalk.voice })).catch(error => console.warn('NPC first words unavailable', error));
 }

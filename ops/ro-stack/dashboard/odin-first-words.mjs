@@ -5,10 +5,10 @@ export function firstOf(id, words, line, cold = 0, late = false) {
   const [L, key] = cold ? [words?.[`cold${cold}`], `cold${cold}`] : late ? [words?.free, 'free'] : [words?.hi, 'hi']; return L?.length ? [L, id + key] : [line?.hi ?? [], `${id}line`];
 }
 // logo 階段：進場的地方看得到誰（走動的由劇本算、站著的看名單），由近到遠。還沒有人物、還沒有畫面，只有名單和角色在哪。
-// walkers：[{ id, d }]（d：離畫面中間幾格，14 以內看得到）；stand：odin-stand-talk.mjs；words(編號) → Promise 台詞；voice：{ can, near, planned, close }
+// walkers：[{ id, d }]（d：離畫面中間幾格，14 以內看得到）；stand：odin-stand-talk.mjs；words(編號) → Promise 台詞；voice：{ can, near, planned }
 export async function primeFirstWords({ map, at, walkers = [], stand, words, voice, most = 12, roll = Math.random }) {
   if (!voice.can()) return 0; await stand?.ready(map);
   const here = [...walkers, ...(stand?.around(map, at) ?? [])].filter(p => p.d <= 14).toSorted((a, b) => a.d - b.d).slice(0, most), list = [];
-  for (const { id } of here) { const own = stand?.get(id), [L, key] = firstOf(id, own?.tap ?? await words(id).catch(() => null), own); if (!L.length) continue; const text = L[Math.floor(roll() * L.length) % L.length]; voice.planned.set(key, text); voice.close.add(id); list.push([own?.npc ?? id, text]); }
-  if (voice.can()) await voice.near(list); return list.length;
+  for (const { id } of here) { const own = stand?.get(id), [L, key] = firstOf(id, own?.tap ?? await words(id).catch(() => null), own); if (!L.length) continue; const text = L[Math.floor(roll() * L.length) % L.length]; voice.planned.set(key, text); list.push([own?.npc ?? id, text]); }
+  if (voice.can()) await voice.near(list, [], { most: 150 * 1024 }); return list.length;
 }
