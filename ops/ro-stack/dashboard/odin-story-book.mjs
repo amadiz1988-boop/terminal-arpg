@@ -29,6 +29,10 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
     const img = placed.has(s.id) ? null : image(s.poster); if (!img) return []; placed.add(s.id); const box = el('figure', 'story-scene'), look = key('story-photo', ''); look.setAttribute('aria-label', '放大看'); look.append(img); look.addEventListener('click', () => void show(look, s)); box.append(look); img.addEventListener('error', () => { box.remove(); pages?.fit(); });
     const play = key('story-play', ''); play.setAttribute('aria-label', '從頭再看一次'); play.addEventListener('click', () => void show(play, s, true)); box.append(play); return [box];
   }
+  const watched = new Set(); async function first(film) { // 還沒看過的過場：放一次，放完或跳過才告訴伺服器；同一支這次只放一次
+    if (!film?.id || over || !open || watched.has(film.id)) return false; watched.add(film.id);
+    try { const { openStoryReplay } = await import('./odin-story-replay.mjs'); if (!open || over) return false; await new Promise(ok => { page.inert = true; over = openStoryReplay({ film, home: page.parentNode, doc, leave: '跳過', done: () => { over = null; page.inert = false; ok(); } }).close; }); await send('seen', { film: film.id }); return open; } catch { return false; } // 沒記到：下次開手札伺服器會再給
+  }
   async function show(from, s, replay = false) { // 重看：按了才問伺服器（op film）；只看，不送 seen
     if (over || thinking || from.dataset.busy) return; from.dataset.busy = '1'; tell(''); const mine = turn;
     try { const [{ openStoryPhoto, openStoryReplay }, r] = await Promise.all([import('./odin-story-replay.mjs'), replay ? send('film', { film: s.id }) : null]); if (!open || mine !== turn || over || thinking) return; if (replay && !r?.film) throw new Error('no film'); page.inert = true; from.dataset.busy = ''; over = (replay ? openStoryReplay : openStoryPhoto)({ film: replay ? { ...s, ...r.film } : s, home: page.parentNode, doc, done: () => { over = null; page.inert = false; } }).close; }
@@ -49,7 +53,7 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
   function found(r) { // 想通了：一句旁白、新的一頁，按了翻到那裡
     const at = r.solved?.chapter ?? (kind === 'side' ? 0 : last), under = [head, paper, foot], veil = el('div', 'story-found'), box = el('div', 'story-found-box'), onward = key('story-found-key', '看看新的一頁'), days = daysText(r.solved?.daysLeft); veil.setAttribute('role', 'status');
     box.append(el('p', 'story-found-line', r.line?.text ?? '')); if (r.gained?.length) box.append(el('b', '', `新的一頁：${r.gained.map(c => c.name).join('、')}`)); if (r.solved?.done && at > 0) box.append(el('small', '', days ? `這一章的事想通了 · ${days}` : '這一章的事想通了'));
-    onward.addEventListener('click', () => { veil.remove(); for (const e of under) e.inert = false; side(at === 0 ? 'side' : 'main'); back.focus({ preventScroll: true }); void load(at); }); for (const e of under) e.inert = true; /* 底下那些先按不到 */ for (const c of r.gained ?? []) news.add(c.id); box.append(onward); veil.append(box); page.append(veil); onward.focus({ preventScroll: true });
+    onward.addEventListener('click', () => { veil.remove(); for (const e of under) e.inert = false; side(at === 0 ? 'side' : 'main'); back.focus({ preventScroll: true }); void first(r.film).then(() => { if (open) void load(at); }); }); for (const e of under) e.inert = true; /* 底下那些先按不到 */ for (const c of r.gained ?? []) news.add(c.id); box.append(onward); veil.append(box); page.append(veil); onward.focus({ preventScroll: true });
   }
   think.addEventListener('click', () => { if (!trying) ponder(!thinking); }); go.addEventListener('click', () => void attempt());
   function paint(r, add) {
@@ -62,8 +66,16 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
       const box = el('div', 'story-clues'); box.append(...(r.clues ?? []).map(clue)); body.append(box); body.append(...loose.slice(1).flatMap(photo)); /* 對得上線索的貼在那條旁邊；對不上的第一張貼在章名下面，其他的貼在後面 */ if (!r.clues?.length) body.append(el('p', 'story-empty', EMPTY[kind])); body.scrollTop = 0;
     }
     body.querySelector('.story-soon')?.remove(); if (r.soon === true) body.append(el('p', 'story-soon', SOON)); // 主線接下來的還沒開放
+    body.querySelector('.story-ends')?.remove(); if (kind === 'main' && r.endings?.length && (r.chapters ?? []).every(c => c.chapter <= r.chapter)) body.append(ends(r)); // 最後一章的最後面
     if (r.more) { const b = key('story-more', '更早的幾頁'); b.addEventListener('click', () => void load(r.chapter, (r.page ?? 1) + 1)); body.append(b); }
     think.hidden = !solve() || !(thinking || body.querySelector('.story-clue[data-id]')); mark(); body.dataset.sides = body.querySelector('.story-scene') || body.querySelector('.story-person') ? '1' : ''; const newest = add ? null : [...body.querySelectorAll('.story-clue')].find(a => news.has(a.dataset.id)); if (pages) pages.refresh(newest ?? null, !add); else newest?.scrollIntoView?.({ block: 'center' }); // 新的那一頁就在眼前
+  }
+  function ends(r) { // 走過的結局，和「從頭再走一次」；還有沒有別的結局不說
+    const box = el('section', 'story-ends'), again = key('story-more', '從頭再走一次'); let sure = false; box.append(el('h4', '', '走到過的結局'), ...r.endings.map(e => el('p', '', e.name)), again);
+    again.addEventListener('click', async () => {
+      if (!sure) { sure = true; again.textContent = '確定，從頭再走'; tell('記下的線索都留著，做過的決定會重新來過。'); return; } if (again.disabled) return; again.disabled = true;
+      try { await send('restart', { run: r.run }); if (!open) return; news.clear(); tell('又回到最開始的那一天。'); step = 1; void load(null); } catch (error) { if (!open) return; if (error?.code === 'story_run') { tell(''); void load(null); return; } again.disabled = false; tell(error?.code === 'story_busy' ? '先歇一下，等一會兒再按' : '剛剛沒接上，再按一次'); }
+    }); return box;
   }
   function arrange(two) { // 橫式第一攤：左邊是章的圖，右邊章名底下還有空位就接著寫線索（最多三條，放不下就留在下一攤）；那條的人和圖跟著到左邊
     const top = body.querySelector('.story-opening'), left = top?.querySelector('.story-left'), box = body.querySelector('.story-clues'); if (!left || !box) return;
@@ -73,7 +85,7 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
   }
   async function load(want, at = 1) {
     const mine = ++turn; for (const [k, b] of Object.entries(tab)) b.setAttribute('aria-selected', String(k === kind)); page.dataset.kind = kind; body.dataset.busy = '1';
-    try { const r = await send('book', { ...(want === null ? {} : { chapter: want }), ...(at > 1 ? { page: at } : {}) }); if (mine !== turn || !open) return; if (kind === 'main') last = r.chapter; paint(r, at > 1); seen(); }
+    try { const r = await send('book', { ...(want === null ? {} : { chapter: want }), ...(at > 1 ? { page: at } : {}) }); if (mine !== turn || !open) return; if (kind === 'main') last = r.chapter; paint(r, at > 1); seen(); if (r.film) void first(r.film).then(ok => { if (ok && mine === turn) void load(want); }); }
     catch { if (mine === turn && open && at === 1) { const b = key('story-more', '再打開一次'); b.addEventListener('click', () => void load(want, at)); marks.hidden = true; body.replaceChildren(el('p', 'story-empty', '手札暫時翻不開。'), b); pages?.refresh(); } }
     finally { if (mine === turn) delete body.dataset.busy; }
   }

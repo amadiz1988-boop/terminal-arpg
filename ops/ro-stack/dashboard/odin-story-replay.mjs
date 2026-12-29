@@ -7,8 +7,8 @@ import { applySoundVolume, audioPrefs } from './audio-prefs.mjs';
 export const REPLAY = Object.freeze({ step: 45, least: 4, each: 0.16, stuck: 6000 }); // 沒有旁白時逐字一個字幾毫秒；沒寫總長時最少放幾秒、最後一句每個字多留幾秒；影片多久沒動就改放圖
 const own = src => (typeof src === 'string' && /^\/(?![/\\])/.test(src) ? src : ''); // 只收自己網站的檔
 
-function screen({ cls, home, doc, done }) {
-  const el = (tag, c, text = '') => { const e = doc.createElement(tag); e.className = c; if (text) e.textContent = text; return e; }, page = el('section', `story-show ${cls}`), back = el('button', 'story-show-back', '返回'), img = el('img', 'story-show-img'), was = doc.activeElement; let open = true;
+function screen({ cls, home, doc, done, leave = '返回' }) {
+  const el = (tag, c, text = '') => { const e = doc.createElement(tag); e.className = c; if (text) e.textContent = text; return e; }, page = el('section', `story-show ${cls}`), back = el('button', 'story-show-back', leave), img = el('img', 'story-show-img'), was = doc.activeElement; let open = true;
   back.type = 'button'; img.alt = ''; img.draggable = false; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', '看過的畫面'); page.append(back, img);
   function close() { if (!open) return; open = false; img.removeAttribute('src'); page.remove(); done(); was?.focus?.({ preventScroll: true }); }
   img.addEventListener('error', () => { img.hidden = true; }); for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'click']) page.addEventListener(type, event => event.stopPropagation(), { passive: true });
@@ -21,10 +21,10 @@ export function openStoryPhoto({ film, home = document.body, doc = document, don
 }
 
 // film：{ poster, video?, seconds?, lines?: [{ at, text, audioUrl?, captionStarts? }] }。有影片照影片的時間走，沒有（或放不出來）就放圖、自己算時間；聲音關掉也有字
-export function openStoryReplay({ film, home = document.body, doc = document, win = window, done = () => {}, rules = REPLAY }) {
+export function openStoryReplay({ film, home = document.body, doc = document, win = window, done = () => {}, leave, rules = REPLAY }) { // leave：左上那顆寫什麼（第一次看是「跳過」）
   const lines = (film.lines ?? []).filter(l => l?.text && Number.isFinite(l.at)).toSorted((a, b) => a.at - b.at), last = lines.at(-1), length = film.seconds > 0 ? film.seconds : Math.max(rules.least, last ? last.at + rules.least + last.text.length * rules.each : 0);
   let at = -1, voice = null, player = null, timer = 0, full = 0, zero = win.performance.now(), movie = null; const still = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const v = screen({ cls: 'story-show-replay', home, doc, done: () => { win.clearTimeout(timer); voice?.stop(); movie?.pause(); movie?.removeAttribute('src'); done(); } }), words = v.el('div', 'story-show-words'); words.setAttribute('aria-live', 'polite'); v.page.append(words); v.show(film.poster);
+  const v = screen({ cls: 'story-show-replay', home, doc, leave, done: () => { win.clearTimeout(timer); voice?.stop(); movie?.pause(); movie?.removeAttribute('src'); done(); } }), words = v.el('div', 'story-show-words'); words.setAttribute('aria-live', 'polite'); v.page.append(words); v.show(film.poster);
   const now = () => (movie ? movie.currentTime : (win.performance.now() - zero) / 1000);
   function say(n) { // 換到第 n 句
     voice?.stop(); at = n; const p = v.el('p', ''), line = lines[n], step = still ? 0 : rules.step; words.replaceChildren(p); words.scrollTop = 0; full = win.performance.now() + [...line.text].length * step;

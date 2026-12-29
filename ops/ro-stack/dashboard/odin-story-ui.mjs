@@ -30,6 +30,9 @@ export function mountStory({ post, map, layer, voice = () => null, hush = () => 
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own));
   function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? r.book : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
+  async function film(f) { // 第一次看的過場：放完或跳過都記一次。載不到就算了，下次開手札伺服器會再給
+    try { const { openStoryReplay } = await import('./odin-story-replay.mjs'); await new Promise(ok => { openStoryReplay({ film: f, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
+  }
   function gained(list) { fresh = true; for (const c of list) news.add(c.id); door(); say(`鬼島手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
   function clear() { drop(); book?.close(); news.clear(); fresh = false; door(); }
   win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
@@ -39,7 +42,7 @@ export function mountStory({ post, map, layer, voice = () => null, hush = () => 
     async open({ key, id, sheet, card, stay, done }) { // 點了有劇情的人（odin-greet-bar.mjs）：問到第一句才開小窗；說不成就一行字
       const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
       const blank = { color: '#6f7f9a', faces: { calm: BLANK } }, who = first.kind === 'thing' ? blank : sheet; if (!card.show({ id, name: first.name, ...(who && { who: { ...who, name: first.name } }) })) card.show({ id, name: first.name, who: { ...blank, name: first.name } });
-      hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
+      hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, film, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
     },
     read, diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), fresh, marks: paint?.diagnostics() ?? null }),
   };

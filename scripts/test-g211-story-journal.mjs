@@ -94,6 +94,18 @@ const spoils = async overrides => {
   await Promise.all([run({ books: bare, overrides }, async page => { assert.equal(await page.locator('.story-scene, .story-side, .story-person, .story-play, .story-book-body img, [data-fresh]').count(), 0, '沒給：完全不出現'); assert.doesNotMatch(await page.textContent('.story-book'), /還有幾|未解鎖|尚未|\?\?\?|undefined|null/); }),
     run({ books: bad, overrides }, async (page, { gets }) => { await page.waitForFunction(() => !document.querySelector('.story-scene') && document.querySelector('.story-face')); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.story-person').length, document.querySelectorAll('.story-face').length]), [2, 1]); assert.doesNotMatch(await page.textContent('.story-book'), /沒有名字|undefined/); assert.ok(gets.every(p => !p.includes('evil'))); assert.deepEqual((await seen(page)).cut, []); })]);
 };
+// 第一次看的過場、結局、從頭再走一次（接口第 7、8 節）
+const firsts = async overrides => {
+  const film = { id: 'F09', poster: '/art/s2.svg', seconds: 30, lines: [{ at: 0, text: '湯匙躺在桌上。' }] }, one = { ...BOOKS[1], chapters: [{ chapter: 1, name: '一' }], more: false }, sent = (page, op) => page.evaluate(op => w.sent.filter(s => s[0] === op).map(s => s[1]), op);
+  await run({ books: { ...BOOKS, 1: { ...one, film } }, overrides }, async page => {
+    await page.waitForSelector('.story-show-replay'); assert.equal(await page.textContent('.story-show-back'), '跳過'); assert.deepEqual(await sent(page, 'seen'), [], '放完或跳過才算看過');
+    await page.click('.story-show-back'); await page.waitForFunction(() => w.sent.filter(s => s[0] === 'book').length === 2); await page.waitForTimeout(200); assert.deepEqual(await sent(page, 'seen'), [{ film: 'F09' }]); assert.equal(await page.locator('.story-show-replay').count(), 0, '伺服器又給同一支也不再放'); assert.equal(await page.locator('.story-ends').count(), 0, '沒走過結局：什麼都不提');
+  });
+  await run({ books: { ...BOOKS, 1: { ...one, run: 3, endings: [{ id: 'E3', name: '告示牌還在' }] } }, overrides }, async page => {
+    await page.keyboard.press('End'); await quiet(page); assert.match(await page.textContent('.story-ends'), /告示牌還在/); await page.click('.story-ends button'); assert.deepEqual(await sent(page, 'restart'), [], '先問一次'); await page.click('.story-ends button'); await page.waitForFunction(() => w.sent.at(-1)[0] === 'book'); assert.deepEqual(await sent(page, 'restart'), [{ run: 3 }]);
+  });
+};
+test('第一次的過場放一次就好；走過結局才看得到「從頭再走一次」，按兩次才送', TIME, () => firsts());
 test('不劇透：沒給的欄位完全不出現；不是自己網站的圖不載；載不到的圖整塊拿掉', TIME, () => spoils());
 const reads = async overrides => { await Promise.all([UP, SIDE].flatMap(view => ['main', 'side'].map(kind => run({ view, overrides, args: { kind } }, async page => {
   await page.click('.story-book-way'); await page.waitForFunction(() => document.querySelector('.story-book-said').textContent);
@@ -127,6 +139,7 @@ test('★故意改壞要紅', TIME, async () => {
     ['滑過去也算點', swap(P, 'swiped = true; by(', 'by('), thinks], ['紙往反方向翻', swap(C, 'transform-origin: 0 50%; backface-visibility', 'transform-origin: 100% 50%; backface-visibility'), flips], ['方向反了', swap(P, 'by(dx < 0 ? 1 : -1)', 'by(dx < 0 ? -1 : 1)'), turns], ['紙片會被切成兩半', swap(C, 'padding: 13px 0 15px; color: var(--ink); break-inside: avoid;', 'padding: 13px 0 15px; margin-right: -60px;'), turns],
     ['Esc 連手札一起關', swap(B, 'if (over) over(); else close();', 'close();'), replays], ['重看送進度', swap(R, "v.back.addEventListener('click', v.close);", "w.sent.push(['seen']); v.back.addEventListener('click', v.close);"), replays], ['不照秒數換句', swap(R, 'l.at <= t', 'l.at <= t + 1'), times], ['影片壞了就卡住', swap(R, "movie.addEventListener('error', picture);", '').constructor === Object ? { [R]: read(R).replace("movie.addEventListener('error', picture);", '').replace('.catch(picture)', '.catch(() => {})').replace('stuck: 6000', 'stuck: 60000') } : {}, movies], ['關掉重看，焦點沒回到播放鈕', swap(R, 'was?.focus?.({ preventScroll: true });', ''), replays],
     ['別人網站的圖也收', swap(B, "if (typeof src !== 'string' || !/^\\/(?![/\\\\])/.test(src)) return null;", ''), spoils], ['字太小', swap(C, '.story-clue-from { display: block; margin-top: 2px; color: var(--ink-soft); font-size: 15px; }', '.story-clue-from { font-size: 13px; }'), reads], ['按鈕太小', swap(C, '.story-chapter { flex: none; min-width: 44px; height: 44px;', '.story-chapter { flex: none; min-width: 44px; height: 30px;'), reads],
+    ['過場一放就算看過', swap(B, 'watched.add(film.id);', "watched.add(film.id); void send('seen', { film: film.id });"), firsts], ['重走一按就送', swap(B, 'let sure = false;', 'let sure = true;'), firsts],
     ['想通了不翻過去', swap(B, 'for (const c of r.gained ?? []) news.add(c.id);', ''), thinks],
   ]);
   for (let i = 0; i < bad.length; i += 5) await Promise.all(bad.slice(i, i + 5).map(([why, files, check]) => assert.rejects(() => check(files), e => { assert.ok(e.name === 'AssertionError' || e.name === 'TimeoutError', `${why}：${e.message}`); return true; }, `沒抓到：${why}`)));
