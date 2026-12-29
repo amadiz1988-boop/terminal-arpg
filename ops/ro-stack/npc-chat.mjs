@@ -16,6 +16,7 @@ export const DEFAULTS = Object.freeze({
   enabled: false, turns: 10, // 一次聊幾句
   chatsPerDay: 5, // 每人每天幾次
   tap: false, // 玩家可以點居民搭話（使用者 12/26）：不算在 chatsPerDay 裡、沒有次數上限
+  stand: false, // 站著不動的 NPC 也能點了聊天（使用者 12/29）：人設在私有檔 stand.json；要和 tap 一起開
   dailyTwd: null, // 全服每天最多花多少（新台幣）；null 或 0 ＝不限制（使用者 12/25）
   fixedVoice: false, // 固定語音：true ＝全部的人；[帳號編號, …] ＝只有這幾個帳號聽得到（上線前試聽）
   liveVoice: false, // 現場想的話也出聲（付費，npc-live-voice.mjs）：true／[帳號編號, …]，同上
@@ -49,6 +50,9 @@ export function costOf(usage, ms) {
   const hit = Number(usage?.prompt_cache_hit_tokens) || 0, all = Number(usage?.prompt_tokens) || 0, out = Number(usage?.completion_tokens) || 0;
   return (hit * PRICE.hit + Math.max(0, all - hit) * PRICE.miss + out * PRICE.out) / 1e6 * (peak(ms) ? 2 : 1) * TWD;
 }
+// 站著不動的 NPC（私有檔 <runtime>/npc-chat/stand.json，不進 repo）：{ v: 1, people: [人設（同 npc-chat-locals.json）＋ voice 聲音編號、face 借哪張人像、stand { hi, bye, re, tap } ] }。缺東西的那位不收
+const SAYS = ['ident', 'internal', 'task', 'item', 'blocked', 'news', 'limit', 'leave', 'fallback', 'crisis'], full = (o, keys) => keys.every(k => Array.isArray(o?.[k]) && o[k].length > 0);
+const standable = p => /^[a-z0-9_]+:\d+:\d+,\d+$/.test(p?.id) && p.id.startsWith(`${p.town}:`) && typeof p.name === 'string' && p.name !== '' && full(p, ['who', 'why', 'tag', 'look', 'ex', 'bye']) && Array.isArray(p.rel) && Array.isArray(p.habit) && full(p.say, SAYS) && full(p.stand, ['hi', 'bye', 're']) && full(p.stand.tap, ['hi']);
 export const cleanText = value => String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function createGuard(rules) {
@@ -83,7 +87,7 @@ const VEIL = { internal: '（他問了一件你聽不懂、也跟這裡無關的
 const TOWNS = { prontera: '普隆德拉' }; // 人物表 town → 城名
 export function buildSystem(rules, p) {
   const he = p.sex === '男', you = he ? '你' : '妳', list = rows => rows.map(r => `- ${Array.isArray(r) ? r[0] : r}`).join('\n');
-  const at = p.town && (p.city ?? TOWNS[p.town] ?? '這座城'), local = !at ? s => s : s => s.replace(/^這裡是世界樹.*?作客的旅人，/, `這裡是${at}。${p.guest ? `${you}從外地來，現在待在這座城，` : `${you}從小就住在這座城，是本地人，`}`).replace(/【[^】\n]*都在世界樹】[\s\S]*?(?=\n\n【|$)/, `【${you}住的地方】\n- ${p.guest ? `${you}從外地來，現在待在${at}。除了家鄉和這裡，別的城沒去過，也沒去過世界樹` : `${you}一輩子都住在${at}，沒有去過別的城，也沒去過世界樹`}。別的地方都是聽旅人說的，不要說自己去過。\n- 波利和冒險者對${you}來說天天都看得到，很平常。`).replaceAll(`${you}只是來作客聊天的`, `${you}只是住在這裡的人`); // RO 本地人不出城（使用者 12/25）
+  const at = p.town && (p.city ?? TOWNS[p.town] ?? '這座城'), local = !at ? s => s : s => s.replace(/^這裡是世界樹.*?作客的旅人，/, `這裡是${at}。${p.guest ? `${you}從外地來，現在待在這座城，` : `${you}從小就住在這座城，是本地人，`}`).replace(/【[^】\n]*都在世界樹】[\s\S]*?(?=\n\n【|$)/, `【${you}住的地方】\n- ${p.guest ? `${you}從外地來，現在待在${at}。除了家鄉和這裡，別的城沒去過，也沒去過世界樹` : p.far ? `${you}常在外面跑，去過的地方只有「${you}是誰」寫到的，也沒去過世界樹` : `${you}一輩子都住在${at}，沒有去過別的城，也沒去過世界樹`}。別的地方都是聽旅人說的，不要說自己去過。\n- 波利和冒險者對${you}來說天天都看得到，很平常。`).replaceAll(`${you}只是來作客聊天的`, `${you}只是住在這裡的人`); // RO 本地人不出城（使用者 12/25）
   return [local(he ? rules.male : rules.female), local(he ? rules.moreMale : rules.moreFemale),
     `【${you}是誰】\n${you}是${p.name}。這些是${you}做過的事：\n${list(p.who)}\n- ${at ? '住在這裡' : '來這裡的原因'}：${p.why[0]}`,
     `【${you}的個性】\n${p.traits}\n喜歡：${p.likes}\n討厭、地雷：${p.hates}`,
@@ -158,9 +162,9 @@ export function summary(u, balance = null) {
 }
 
 export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
-  const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
+  const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), stand: join(dir, 'stand.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
-  let config = DEFAULTS, backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, unsaved = false, lost = '', running = 0, settling = Promise.resolve();
+  let config = DEFAULTS, standing = [], backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, unsaved = false, lost = '', running = 0, settling = Promise.resolve();
   const usage = () => { const day = taiwanDay(now()); if (use?.day !== day) { const old = use; use = fresh(day); if (old) { settle(old, day); save(); } } return use; };
   const mine = id => usage().people[id] ??= none();
   // 換日結算：換日後第一次有人用、設定重讀或開機時補上，不另外計時。中間沒人用的日子也各寫一行 0；已經寫過的日子不重寫
@@ -195,6 +199,8 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   const lives = account => Boolean(lookupVoice?.voice) && allows(config.liveVoice, account) && Boolean(voiceKey);
   async function reload() { // 開機與 config-reload 各讀一次；不定時重讀
     try { config = { ...DEFAULTS, ...await json(files.config) }; } catch { config = DEFAULTS; }
+    let more = []; if (config.stand === true && config.tap === true) try { const f = await json(files.stand); if (f.v !== 1 || !Array.isArray(f.people)) throw new Error('format'); more = f.people.filter(p => standable(p) && !people.some(o => o.id === p.id)); if (more.length < f.people.length) warn('npc stand skipped', f.people.length - more.length); } catch (error) { warn('npc stand not loaded', error.code ?? 'format'); }
+    standing = more; byId.clear(); for (const p of [...people, ...standing]) byId.set(p.id, p); systems = new Map(); for (const [id, c] of chats) if (!byId.has(c.npc)) chats.delete(id); // 關掉的時候正在聊：下一句就收到「聊完了」
     if (!keep && config.liveVoiceKeepMB > 0) keep = createVoiceStore({ dir: join(dir, 'voice-keep'), max: config.liveVoiceKeepMB * 2 ** 20, now, warn });
     lookupVoice = [config.fixedVoice, config.liveVoice].some(v => v === true || Array.isArray(v)) ? fixedVoice ?? await loadNpcFixedVoice(dir, warn) : undefined;
     try { const r = await json(files.rules); if (r.v !== 1 || KEYS.some(k => typeof r[k] !== 'string')) throw new Error('format'); guard = createGuard(r); rules = r; systems = new Map(); } catch { rules = guard = null; }
@@ -236,7 +242,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     const kin = config.reuseAnswers === true && msg && !kind && !off && !last && !chat.cold && !chat.care && !chat.low && !chat.field && !p.only ? kinOf(msg, p.name) : null, first = kin && !(chat.kins ??= new Set()).has(kin); if (kin) chat.kins.add(kin); // 同一種問題：這場問過第二次就交給模型
-    const others = people.filter(o => o !== p).map(o => o.name), again = first ? answers.pick(account.accountId, p.id, kin, text => guard.answer(text) === '' && shareable(text, { name: account.characterName, others })) : null;
+    const others = [...byId.values()].filter(o => o !== p).map(o => o.name), again = first ? answers.pick(account.accountId, p.id, kin, text => guard.answer(text) === '' && shareable(text, { name: account.characterName, others })) : null;
     if (again) { const s = usage().saved; s.n++; s.again = (s.again ?? 0) + 1; s.twd += costOf(TYPICAL, now()); save(); return { ...again, wait: Math.round(600 + roll() * 600) }; }
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...(chat.facts ?? [...nowFacts(now()), ...goneFacts(p, gone('g8l_hub', now()).map(id => byId.get(id)?.name))]), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
@@ -302,14 +308,14 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       if ((hears(account) || lives(account)) && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
         try { fixedClip = lookupVoice(npc, out.text); next = foresee(account, byId.get(npc), chats.get(id), out); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
       }
-      const model = listening && voice.ready() && !fixedClip && !out.help && typeof out.text === 'string' && lives(account) && !byId.get(npc)?.mute ? lookupVoice.voice(npc) : null; // 有錄音的照舊播錄音
+      const model = listening && voice.ready() && !fixedClip && !out.help && typeof out.text === 'string' && lives(account) && !byId.get(npc)?.mute ? lookupVoice.voice(npc) ?? byId.get(npc)?.voice ?? null : null; // 有錄音的照舊播錄音；站著的人聲音編號寫在自己的人設裡
       send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}), ...(model && { live: true }), ...(next.length && { next }) });
       if (model) void voice.say(id, { voice: model, text: out.text, name: account.characterName }, live => send(account, { commandId, live })).catch(error => warn('npc live voice failed', error?.name));
     }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }
   const fail = (status, error) => ({ status, body: { error } });
-  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜hush, npc, text, hear }；錄音用 audio/wav＋x-command-id
+  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜hush｜stand, npc, text, hear }；錄音用 audio/wav＋x-command-id
   async function handle(account, request, { requestBody, requestBinary }) {
     if (!account?.characterId) return fail(401, 'login_required');
     if (!open()) return fail(503, 'npc_chat_off');
@@ -325,6 +331,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     }
     const body = await requestBody(request, 2048);
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
+    if (body.op === 'stand') return { status: 200, body: { commandId: body.commandId, people: Object.fromEntries(standing.filter(p => p.town === body.npc).map(p => [p.id, { name: p.name, face: p.face ?? null, hi: p.stand.hi, bye: p.stand.bye, re: p.stand.re, tap: p.stand.tap }])) } }; // 這座城有誰站著可以聊：只有名字、招呼、人像
     if (body.op !== 'voice') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
     if (body.op === 'hush') return { status: 200, body: { commandId: body.commandId } };
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
@@ -347,5 +354,5 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
-    capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
+    capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }), ...(standing.length && { stand: [...new Set(standing.map(p => p.town))] }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
 }
