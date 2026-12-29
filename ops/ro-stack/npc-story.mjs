@@ -10,7 +10,7 @@ import { mapsOf } from './story-engine.mjs';
 import { createStory } from './story-service.mjs';
 import { createStoryText } from './story-text.mjs';
 
-const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve']; // 還沒開：choose（關鍵選擇和結局）
+const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart'];
 const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false });
 
 // 同時最多幾句，其他的排著：伺服器重開後大家一起回來，不能把整個網站的連線佔滿
@@ -45,7 +45,13 @@ export function createStoryStore(query, most = 4) {
         : `UPDATE web_story_progress SET run=${row[0]},clues=${row[1]},choices=${row[2]},endings=${row[3]},rev=${row[4]} WHERE char_id=${id(who)} AND rev=${id(rev)};SELECT ROW_COUNT();`, 'player_required', `story:${who}`);
       if (out.trim() !== '1') throw Object.assign(new Error('STORY_REV'), { name: 'STORY_REV' });
     },
-    saveAsked: rows => sql(`INSERT INTO web_story_asked (char_id,town,npc,asked) VALUES ${rows.map(r => { if (!/^[A-Z]{3}$/.test(r.town)) throw new TypeError('story town'); return `(${id(r.id)},'${r.town}',${id(r.npc)},${id(r.asked)})`; }).join(',')} ON DUPLICATE KEY UPDATE asked=asked|VALUES(asked);`, 'player_required', 'story:asked'),
+    // 從頭再走一次：一句改兩張表，加一輪、清抉擇、清「問過」一起成功或一起失敗。線索和結局不動
+    async restart(who, { run, rev }) {
+      const out = await sql(`UPDATE web_story_progress p LEFT JOIN web_story_asked a ON a.char_id=p.char_id SET p.run=${id(run)},p.choices='{}',p.rev=${id(rev + 1)},a.asked=0 WHERE p.char_id=${id(who)} AND p.rev=${id(rev)};SELECT ROW_COUNT();`, 'player_required', `story:${who}`);
+      if (!(Number(out) >= 1)) throw Object.assign(new Error('STORY_REV'), { name: 'STORY_REV' }); // 列數＝進度 1 列＋清掉的「問過」
+    },
+    // 只寫得進同一輪的（還沒有進度那一列＝第 1 輪）：重來之後才到的「問過」不會又寫回去。LOCK：看完第幾輪到寫完之間，重來要等
+    saveAsked: rows => sql(`INSERT INTO web_story_asked (char_id,town,npc,asked) SELECT v.char_id,v.town,v.npc,v.asked FROM (${rows.map((r, i) => { if (!/^[A-Z]{3}$/.test(r.town)) throw new TypeError('story town'); const as = name => (i ? '' : ` AS ${name}`); return `SELECT ${id(r.id)}${as('char_id')},'${r.town}'${as('town')},${id(r.npc)}${as('npc')},${id(r.asked)}${as('asked')},${id(r.run)}${as('run')}`; }).join(' UNION ALL ')}) v LEFT JOIN web_story_progress p ON p.char_id=v.char_id WHERE COALESCE(p.run,1)=v.run LOCK IN SHARE MODE ON DUPLICATE KEY UPDATE asked=web_story_asked.asked|VALUES(asked);`, 'player_required', 'story:asked'),
   };
 }
 
@@ -79,7 +85,7 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
   return {
     reload, forget: story.forget, stats: story.stats,
     handle: (account, body) => story.handle(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, body),
-    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true } } : {}; }, // 沒開的帳號完全沒有這一欄
+    capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true, choose: true } } : {}; }, // 沒開的帳號完全沒有這一欄
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {
       const t = current(), open = maps(account); if (!t || !open.size) return false;

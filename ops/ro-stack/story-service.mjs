@@ -12,9 +12,10 @@ const SHAPE = {
   open: b => ['npc', 'spot', 'cast'].filter(k => b[k] !== undefined).length === 1 && (b.cast !== undefined ? word(b.cast) || Number.isInteger(b.cast) : word(b.npc ?? b.spot)),
   ask: b => word(b.npc) && word(b.ask), choose: b => word(b.choice) && word(b.option), bye: b => word(b.npc),
   solve: b => Array.isArray(b.clues) && b.clues.length >= 2 && b.clues.length <= 5 && b.clues.every(word) && new Set(b.clues).size === b.clues.length,
+  restart: b => whole(b.run, 1),
   book: b => (b.chapter === undefined || whole(b.chapter, 0)) && (b.page === undefined || whole(b.page, 1)),
 };
-const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'] };
+const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'] };
 
 // 站著的：同一張地圖、任何一個點擊位置 6 格內；會走動的、沒寫位置的、拿不到座標的：只看同一張地圖
 function isNear(text, npc, place) {
@@ -34,14 +35,14 @@ function within(ms, promise) {
 // ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
 export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, timeoutMs = 5000, warn = console.warn }) {
   const canChoose = ops.includes('choose');
-  const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → 整數
+  const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → { run: 第幾輪問的, asked: 整數 }；從頭再走一次之後，上一輪的不算
   const asked = createCoalescedKeyWriter({ write: async keys => {
-    const rows = keys.filter(key => late.has(key)).map(key => { const [who, npc] = key.split(':'); return { key, value: late.get(key), row: { id: Number(who), town: npc.slice(0, 3), npc: Number(npc.slice(4)), asked: late.get(key) } }; });
+    const rows = keys.filter(key => late.has(key)).map(key => { const [who, npc] = key.split(':'); return { key, value: late.get(key), row: { id: Number(who), town: npc.slice(0, 3), npc: Number(npc.slice(4)), ...late.get(key) } }; });
     try { if (rows.length) await within(timeoutMs, store.saveAsked(rows.map(r => r.row))); } finally { for (const r of rows) if (late.get(r.key) === r.value) late.delete(r.key); }
   } });
-  function noteAsked(who, npc, value) {
+  function noteAsked(who, npc, run, value) {
     const key = `${who}:${npc}`; if (!late.has(key) && late.size >= 4096) late.delete(late.keys().next().value);
-    late.set(key, value); asked.note(key);
+    late.set(key, { run, asked: value }); asked.note(key);
   }
 
   function session(id) {
@@ -56,7 +57,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   async function load(id, s, story) { // 這次上線第一次用到才讀，一次讀完
     const { progress, asked: rows = [] } = await within(timeoutMs, store.load(id)), { run: round = 1, clues = [], choices = {}, endings = [], rev } = progress ?? {}, before = {};
     for (const r of rows) before[`${r.town}-${String(r.npc).padStart(3, '0')}`] = r.asked >>> 0;
-    for (const [key, value] of late) if (key.startsWith(`${id}:`)) { const npc = key.slice(key.indexOf(':') + 1); before[npc] = ((before[npc] ?? 0) | value) >>> 0; }
+    for (const [key, value] of late) if (key.startsWith(`${id}:`) && value.run === round) { const npc = key.slice(key.indexOf(':') + 1); before[npc] = ((before[npc] ?? 0) | value.asked) >>> 0; }
     s.progress = { run: round, clues, choices, endings, ...(rev !== undefined && { rev }) }; s.asked = before;
     const odd = strangers(story, { ...s.progress, asked: {} }); if (odd.length) warn(`npc story: 角色 ${id} 的進度有這一版不認得的編號（留著）：${odd.slice(0, 10).join('、')}`);
   }
@@ -89,10 +90,10 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (spoken) {
       turn = s.turns.get(body.spot) ?? 0; npc = whoIs(story, body, turn);
       if (!npc) return reject(body.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
-      const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject('story_off');
+      const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject(body.op === 'choose' ? 'story_locked' : 'story_off'); // 選擇：不說出有這個編號
       place = await where(account); near = isNear(story, npc, place); if (!near && body.op !== 'choose') return reject('story_far');
     }
-    if (body.op === 'look' || body.op === 'guide') {
+    if (body.op === 'look' || body.op === 'guide' || body.op === 'restart') {
       place = await where(account); if (body.op === 'look' && !open?.has(place?.map)) { s.shown = null; return reject(place?.map ? 'story_off' : 'story_busy'); }
     }
     let result;
@@ -101,7 +102,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
       const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
       if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
-      result = step(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, body, now(), turn);
+      result = step(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, body, now(), turn, { choose: canChoose });
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」
     } catch (e) { warn('npc story: 讀不到進度', e?.name); return reject('story_busy'); } // 什麼都沒改，等一下再試
     if (result.error) return reject(result.error, result.push);
@@ -109,18 +110,19 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     const { asked: seen, ...progress } = result.progress;
     if (!canChoose && result.push) { delete result.push.choice; delete result.push.ending; progress.endings = s.progress.endings; } // 選擇和結局還沒開：不說、也不記
     if (result.save) {
-      try { await within(timeoutMs, store.saveProgress(id, progress)); if (progress.rev !== undefined) progress.rev++; } catch (e) {
+      try { await within(timeoutMs, result.again ? store.restart(id, progress) : store.saveProgress(id, progress)); if (progress.rev !== undefined) progress.rev++; } catch (e) {
         s.progress = null; warn('npc story: 進度寫入結果未定', e?.name); return { status: 'UNKNOWN' }; // 不知道寫進去沒有：記憶體丟掉，下次照資料庫的
       }
     }
     s.progress = progress; s.asked = seen;
-    if (result.asked) noteAsked(id, result.asked, seen[result.asked]);
+    if (result.asked) noteAsked(id, result.asked, progress.run, seen[result.asked]);
+    const map = place?.map ?? s.shown?.map; if (result.again) s.talk = s.shown = null; // 記號整份重送
     if (body.op === 'open') {
       s.talk = { npc, text: story };
       if (body.spot !== undefined) { s.turns.delete(body.spot); s.turns.set(body.spot, turn + 1); if (s.turns.size > SPOTS) s.turns.delete(s.turns.keys().next().value); }
     }
     const { push } = result, clip = npc && push.line && voice(account, npc, push.line.text); if (clip) Object.assign(push.line, clip);
-    return { status: 'CONFIRMED', ...push, ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, place?.map ?? s.shown?.map, open)) };
+    return { status: 'CONFIRMED', ...push, ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, map, open)) };
   }
 
   const fail = (status, error) => ({ status, body: { error } });
@@ -168,6 +170,7 @@ export function createMemoryStore() {
     loadProgress: async id => { counts.loadProgress++; return structuredClone(progress.get(id) ?? null); },
     loadAsked: async id => { counts.loadAsked++; return [...rows.entries()].filter(([k]) => k.startsWith(`${id}:`)).map(([k, asked]) => ({ town: k.split(':')[1], npc: Number(k.split(':')[2]), asked })); },
     saveProgress: (id, p) => write('saveProgress', () => progress.set(id, structuredClone(p))),
-    saveAsked: list => write('saveAsked', () => { for (const r of list) rows.set(`${r.id}:${r.town}:${r.npc}`, r.asked); }),
+    restart: (id, p) => write('saveProgress', () => { progress.set(id, structuredClone(p)); for (const k of rows.keys()) if (k.startsWith(`${id}:`)) rows.set(k, 0); }),
+    saveAsked: list => write('saveAsked', () => { for (const r of list) if ((progress.get(r.id)?.run ?? 1) === r.run) rows.set(`${r.id}:${r.town}:${r.npc}`, r.asked); }),
   };
 }
