@@ -221,7 +221,7 @@ export const DUST_VS = [
 export const DUST_FS = [
   HEAD, 'in vec2 vQ; in vec4 vC; in float vD; flat in int vP; out vec4 o; uniform vec3 uSun; uniform vec3 uSky; uniform vec4 uFog; uniform vec2 uFr;',
   'void main() {',
-  '  float a = vC.a * (vP == 3 ? smoothstep(1.0, 0.1, dot(vQ, vQ)) : vP == 1 ? smoothstep(1.0, 0.75, abs(vQ.x) + 0.3 * abs(vQ.y)) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
+  '  float a = vC.a * (vP == 3 ? (1.0 - smoothstep(0.1, 1.0, dot(vQ, vQ))) : vP == 1 ? (1.0 - smoothstep(0.75, 1.0, abs(vQ.x) + 0.3 * abs(vQ.y))) : (1.0 - vQ.y * vQ.y) * (vP == 0 ? 1.0 - vQ.x * vQ.x : 1.0)); if (a < 0.006) discard;',
   '  o = vec4(mix(vC.rgb * (uSky + uSun * 0.5), uFog.rgb, uFog.a * smoothstep(uFr.x, uFr.y, vD)) * a, a);',
   '}',
 ].join(NL);
