@@ -73,6 +73,7 @@ import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {attachGachaPush} from './persistent-agent/gacha-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
@@ -480,6 +481,8 @@ const exportReaders = {readState: (charId) => readAgentStateRow(charId), readLiv
 const windowReaders = (charId, kind) => serviceReaders(serviceSnapshots, charId, kind, exportReaders);
 // G8L-211 W-C-16/17: a pushed refine / card synthesis window goes to its watching page at once (service-window-push.mjs).
 attachServiceWindowPush({relay: stateSseBroker.relay, broker: stateSseBroker, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
+// G8L-211 W-C-19~22: the gacha window goes to the page that has the gacha open (gacha-push.mjs).
+const gachaPush = attachGachaPush({relay: stateSseBroker.relay, broker: stateSseBroker, live: stateSseBroker.live, snapshots: serviceSnapshots, maxAgeMs: LIVE_STATUS_MAX_AGE_MS});
 // G8L-211 PK-N5 D3: admin / rescue / fixture tools take the live row from the push (a viewer's mirror, or one bounded subscription).
 const adminLive = createAdminLive({relay: stateSseBroker.relay, live: stateSseBroker.live, fail: (status, code) => new HttpError(status, code)});
 // G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
@@ -6845,6 +6848,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
     }
+    if (account && url.pathname === '/api/gacha' && request.method === 'GET') gachaPush.opened(account); // memory only: whom to push to
     if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, gachaNativeReaders(a)) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {

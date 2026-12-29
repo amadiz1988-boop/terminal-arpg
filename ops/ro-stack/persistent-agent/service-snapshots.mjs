@@ -22,6 +22,16 @@ export function mirrorConfirms(live, charId, { revision, zeny, map, weight }) {
   return Boolean(f) && int(f.rev) && f.rev === revision && int(f.zeny) && f.zeny === zeny && f.map === map && pair(f.weight, 0) === weight;
 }
 
+// One kept content {body, epoch, at} is still what its window shows: the mirror of this connection confirms every value it depends on.
+// A page of the portable storage (`page`) is never a World Tree window's content.
+export function snapshotConfirmed({ relay, live, clock = Date.now }, cid, entry) {
+  const body = entry?.body, status = body?.status;
+  return Boolean(status) && body.page === undefined && relay.position(cid)?.epoch === entry.epoch && clock() >= entry.at &&
+    mirrorConfirms(live, cid, { revision: body.revision, zeny: status.zeny, map: status.map, weight: status.weight }) &&
+    live.mirror(cid).f.inv?.gen === body.inventoryGeneration &&
+    (body.character === undefined || Number(live.mirror(cid).f.job) === body.character.classId);
+}
+
 export function createServiceSnapshots({ relay, live, clock = Date.now, limit = SERVICE_SNAPSHOT_LIMIT }) {
   const entries = new Map(); // characterId -> Map(serviceKind -> { epoch, at, body | null })
   const metrics = { stored: 0, lost: 0, served: 0, missed: 0 };
@@ -48,12 +58,8 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
   function current(characterId, kind) {
     const cid = Number(characterId);
     const entry = relay?.serviceSnapshots === true ? entries.get(cid)?.get(kind) : null;
-    const body = entry?.body, status = body?.status;
-    // A page of the portable storage (`page`) is never a World Tree window's content.
-    const ok = Boolean(status) && body.page === undefined && relay.position(cid)?.epoch === entry.epoch && clock() >= entry.at &&
-      mirrorConfirms(live, cid, { revision: body.revision, zeny: status.zeny, map: status.map, weight: status.weight }) &&
-      live.mirror(cid).f.inv?.gen === body.inventoryGeneration &&
-      (body.character === undefined || Number(live.mirror(cid).f.job) === body.character.classId);
+    const body = entry?.body;
+    const ok = snapshotConfirmed({ relay, live, clock }, cid, entry);
     metrics[ok ? 'served' : 'missed'] += 1;
     return ok ? { body, ageMs: 0 } : null;
   }
