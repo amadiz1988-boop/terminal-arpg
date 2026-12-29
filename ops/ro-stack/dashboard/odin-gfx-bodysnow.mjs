@@ -25,8 +25,9 @@ const COAT_FS = [
   '  vec2 at = px / vec2(7.0, 9.0) / tall, k = floor(at), f = at - k; f *= f * (3.0 - 2.0 * f); float lump = mix(mix(g211Grain(k), g211Grain(k + vec2(1.0, 0.0)), f.x), mix(g211Grain(k + vec2(0.0, 1.0)), g211Grain(k + 1.0), f.x), f.y);',
   '  float down = 0.0, in1 = 0.0, run = 1.0; for (int i = 1; i < 7 && run > 0.02; i++) { run *= g211Alpha(uv + u * float(i) * tall, size); down += run; } // 離上緣幾點',
   '  run = 1.0; for (int i = 1; i < 4 && run > 0.02; i++) { run *= g211Alpha(uv + w * float(i) * tall, size); in1 += run; } // 離迎風那一邊幾點',
-  '  float cap = min(vG211Coat.x * (1.2 + 4.6 * lump), 4.6) * low, lee = min(vG211Coat.x * abs(uG211CoatW.x) * (3.6 * lump - 0.5), 2.4) * low, on = max(clamp(cap - down, 0.0, 1.0), clamp(lee - in1, 0.0, 1.0));',
-  '  c *= mix(vec3(1.0), vec3(0.6, 0.7, 0.9), clamp(cap + 1.4 - down, 0.0, 1.0) * (1.0 - on)); // 雪蓋底下一條淡藍的影子',
+  '  float flat2 = g211Alpha(uv + w * 1.5 * tall, size) * g211Alpha(uv - w * 1.5 * tall, size), cap = min(sqrt(vG211Coat.x) * (1.8 + 5.0 * lump), 4.6) * low * (0.2 + 0.8 * flat2), lee = min(vG211Coat.x * abs(uG211CoatW.x) * (3.6 * lump - 0.9), 2.0) * low, // flat2：陡的邊（手臂、臉側）站不住雪',
+  '    on = max(clamp(cap - down, 0.0, 1.0), clamp(lee - in1, 0.0, 1.0));',
+  '  c *= mix(vec3(1.0), vec3(0.6, 0.7, 0.9), clamp(cap + 1.4 - down, 0.0, 1.0) * clamp(cap - 0.6, 0.0, 1.0) * (1.0 - on)); // 雪蓋底下一條淡藍的影子',
   '  return mix(c, uG211CoatC.rgb * mix(vec3(0.78, 0.83, 0.9), vec3(1.0), smoothstep(0.4, 1.0, min(down, in1))), on); // 最外一點壓暗，白雪地上才看得出輪廓',
   '}',
 ].join(NL);
@@ -48,7 +49,7 @@ export function createCoat() {
       here.add(p.id); const r = seed(p.id); let b = book.get(p.id);
       if (!b) { if (!now) continue; book.set(p.id, b = { on: p.mine ? 0 : 0.7 * r * level, wet: 0, x: p.x, z: p.z }); } // 早就在那裡的人身上已經有一些；自己剛到是乾淨的
       const walked = Math.min(3, Math.hypot(p.x - b.x, p.z - b.z)); b.x = p.x; b.z = p.z;
-      const cap = level * (COAT.cap[0] + (COAT.cap[1] - COAT.cap[0]) * r);
+      const cap = level * (p.mine ? 1 : COAT.cap[0] + (COAT.cap[1] - COAT.cap[0]) * r);
       if (now) { b.wet = Math.max(0, b.wet - dt / COAT.dry); if (b.on < cap) b.on = Math.min(cap, b.on + dt / COAT.fill * cap); b.on = Math.max(Math.min(b.on, 0.35 * cap), b.on - COAT.step * walked - (p.fight ? COAT.fight * dt : 0)); }
       else { const gone = Math.min(b.on, dt / COAT.melt); b.on -= gone; b.wet = b.on > 0 && kind === 'snow' ? Math.min(1, b.wet + 1.6 * gone) : Math.max(0, b.wet - dt / COAT.dry); }
     }

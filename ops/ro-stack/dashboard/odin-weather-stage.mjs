@@ -99,7 +99,7 @@ export function tuned(env, e, ms, at = null) {
     out.ownThunder = true; const { turn, gust: more } = outflowOf(e, ms), [a, b] = weather.windDir ?? [1, 0], c = Math.cos(turn), s = Math.sin(turn); weather.windDir = [a * c - b * s, a * s + b * c]; out.wind = Math.min(1, out.wind + 0.3 * more * q);
   }
   const lie = LIE[e.kind]; if (lie || e.kind === 'blizzard') out.art = { art: q, lie: lie ? [lie, ease((ms - e.phases.warn) / (e.phases.peak - e.phases.warn)) * ease((e.phases.clear - ms) / BACK)] : null };
-  if (e.kind === 'bloodmoon') out.moonless = true; // 夜景照片自己有一顆月亮：先換成沒有月亮的星空，天上才不會兩顆
+  if (e.kind === 'bloodmoon') out.moonless = q; // 夜景照片自己有一顆月亮：先換成沒有月亮的星空，天上才不會兩顆
   const w = wonderOf(e, ms, { ...env.sun, night: tod.night, cover: Math.max(0, (weather.cloud - 0.42) / 0.5) }), L = w && wonderLight(w);
   if (L) { out.skyNight = tod.night; out.sunShown = L.sunVisible; const lit = bodyLit(e, ms); out.tod = { ...tod, sun: by(tod.sun, L.sun.map(c => c * lit)), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
   return out;
@@ -140,7 +140,7 @@ export function installWeatherArt(P) {
     return live;
   }
   // 離主角最近的幾個人：身上積雪、雪流繞著他們
-  function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, npc: m.objecttype === T.TYPE_NPC, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
+  function near([x, z]) { const out = []; EntityManager.forEach(m => { const p = m.position, T = m.constructor; if (!p || m.objecttype === T.TYPE_EFFECT || m.objecttype === T.TYPE_ITEM || m.objecttype === T.TYPE_WARP) return; const d = Math.hypot(p[0] + 0.5 - x, p[1] + 0.5 - z); if (d < COAT.range && (m === Session.Entity || (gfx.actorShadow?.drew(m) ?? true))) out.push({ id: m.GID, x: p[0], z: p[1], d, mine: m === Session.Entity, npc: m.objecttype === T.TYPE_NPC, fight: m.action === m.ACTION.ATTACK || m.action === m.ACTION.HURT }); }); return out.sort((a, b) => a.d - b.d).slice(0, COAT.few); }
   // 身上的雪、沙：沒有事件、身上也乾了＝一格只比一次大小
   const coat = createCoat(), bodies = new Float32Array(COAT.few * 4); let crowd = [], sent = 0, blown = 0;
   function dress(e, view) {

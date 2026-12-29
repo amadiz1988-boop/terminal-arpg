@@ -165,3 +165,22 @@ void test('背景不播、回來只看當下、同一則不重播；伺服器關
     stage(TALL, n.at, async ({ page, bar, until }) => { await until(b => b?.playing, '播'); await page.evaluate(() => news.set({ on: false })); assert.equal(await bar(), null); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.weather-news, link[data-weather-news]').length, document.documentElement.classList.contains('weather-news-on'), sounds[0].paused, news.state().running]), [0, false, true, false]); }),
   ]);
 });
+void test('航程播音：全螢幕直式照一般直式的大小，頭像、名字、標籤、兩行字都在；天氣那條照舊是細條', async () => {
+  const size = page => page.evaluate(() => { const r = document.querySelector('.weather-news'), b = r.getBoundingClientRect(), on = q => { const e = r.querySelector(q), c = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && c.width > 0 && c.height > 0; }; return { box: [b.left, b.top, b.width, b.height].map(Math.round), head: on('.wn-head'), name: on('.wn-name'), face: on('.wn-face'), view: Math.round(r.querySelector('.wn-view').getBoundingClientRect().height) }; });
+  const say = (page, kind) => page.evaluate(([f, k]) => { void window.news.say({ face: f, tag: '機長廣播', kind: k, text: '各位旅客您好，我們正在爬升，城市很快就會變小，靠船邊的旅客請扶好欄杆。' }); }, [{ ...HOSTS[2], img: '/weather-voice/face.svg' }, kind]);
+  let plain; await stage(TALL, FROM, async ({ page, until }) => { await say(page, 'voyage'); await until(b => b?.said.length > 1, '一般直式'); await page.waitForTimeout(600); plain = await size(page); }, { setting: null });
+  await stage(TALL, FROM, async ({ page, until, shot }) => { await say(page, 'voyage'); await until(b => b?.said.length > 1, '全螢幕直式'); await page.waitForTimeout(600); const full = await size(page); assert.deepEqual(full, plain); assert.deepEqual([full.head, full.name, full.face, full.view], [true, true, true, 46]); await shot('voyage-fullscreen.png'); }, { setting: null, before: immersive });
+  await stage(TALL, FROM, async ({ page, until }) => { await say(page, ''); await until(b => b?.said.length > 1, '細條'); const strip = await size(page); assert.equal(strip.head, false); assert.equal(strip.box[3], 40); }, { setting: null, before: immersive });
+});
+void test('別的播報也走同一條：指定主播、自己帶聲音、按鈕可有可無、排隊；沒開天氣也能用；過期不播、背景收掉', async () => {
+  await stage(TALL, FROM, async ({ page, until, see }) => {
+    const face = i => ({ ...HOSTS[i], img: '/weather-voice/face.svg' }), first = '各位旅客，飛空艇開始登艇。', line = i => LINES[i].text, n = [...line(1)].length;
+    await page.evaluate(([f, a, b, starts]) => { window.done = []; const own = { face: f, who: f.voice_id, tag: '登艇廣播' }; for (const [k, o] of [[0, { ...own, text: a, where: '艾音布羅克登艇塔', button: { text: '前往', go: () => { window.went = 'gate'; } } }], [1, { ...own, text: '過期的', until: 1 }], [2, { ...own, text: b, clip: { src: '/weather-voice/audio/weather-002/v1.wav', starts, quiet: [] } }]]) void window.news.say(o).then(ok => window.done.push([k, ok])); }, [face(3), first, line(1), Array.from({ length: n }, (_, i) => i * PER)]);
+    const one = await until(b => b?.said.length > 2, '第一則'); assert.equal(one.tag, '登艇廣播'); assert.equal(await page.locator('.wn-name').textContent(), '主播3'); assert.equal(one.said + one.rest, first);
+    await page.click('.wn-line'); assert.equal(await page.locator('.wn-where').textContent(), '艾音布羅克登艇塔'); await page.click('.wn-go'); assert.equal(await page.evaluate(() => window.went), 'gate');
+    const two = await until(b => b?.playing && b.sound?.endsWith('/weather-002/v1.wav'), '第二則有聲音', 20000); assert.equal(two.said + two.rest, line(1)); await page.click('.wn-line'); assert.equal(await page.locator('.wn-go').isVisible(), false, '沒給按鈕就沒有');
+    assert.deepEqual(await page.evaluate(() => window.done), [[0, true], [1, false]]);
+    await page.evaluate(f => { void window.news.say({ face: f, text: '請繫好安全帶。', tag: '亂流', urgent: true }).then(ok => window.done.push(['急', ok])); }, face(4)); const now = await until(b => b?.tag === '亂流', '插隊'); assert.equal(now.playing, false); assert.deepEqual((await page.evaluate(() => window.done)).at(-1), [2, false], '被停的那句');
+    await see(true); assert.equal(await until(b => b === null, '背景收掉'), null); assert.deepEqual((await page.evaluate(() => window.done)).at(-1), ['急', false]); assert.equal(await page.evaluate(() => window.news.say({ text: '背景' })), false);
+  }, { setting: null });
+});
