@@ -505,13 +505,14 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }, { passive: false });
   enter.addEventListener('pointerdown', () => enter.classList.add('is-pressed'));
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) enter.addEventListener(type, () => enter.classList.remove('is-pressed'));
-  enter.addEventListener('click', () => {
-    const offer = near[0];
-    if (!shown || !offer || enterId !== null) return;
-    armed = true; arm(ENTER_ARM_MS, label.textContent); // the loading bar says where to
-    enterId = post1({ action: 'explore_enter', warpId: offer.id }, enterFailed);
+  const through = (warpId, name) => {
+    if (!shown || enterId !== null) return false;
+    armed = true; arm(ENTER_ARM_MS, name); // the loading bar says where to
+    enterId = post1({ action: 'explore_enter', warpId }, enterFailed);
     if (enterId === null) enterFailed(null, null);
-  });
+    return true;
+  };
+  enter.addEventListener('click', () => { if (near[0]) through(near[0].id, label.textContent); });
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   function onKey(event) {
     const p = pad();
@@ -561,6 +562,9 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (room) { keys.clear(); unlead(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
       render();
     },
+    // G8L-211 飛空艇（odin-ship-desk.mjs）：登艇、下艇走同一個 enter；角色自己走幾步走同一個 tap。shown：眼睛全開、可以探索；idle：玩家沒在推搖桿，角色也沒在走
+    through, shown: () => shown, idle: () => shown && !room && pointer === null && keys.size === 0 && want === null && walkTo === null && !pad(),
+    walk(x, y) { if (!shown || room || pad()) return false; return post1({ action: 'explore_move', x, y }, () => {}) !== null; }, // 自己走的那幾步走不成就算了，不出提示
     mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
     diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {

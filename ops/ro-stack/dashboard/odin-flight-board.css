@@ -37,3 +37,20 @@
 .fb-board th { height: 18px; padding: 0 4px; font-size: 11px; font-weight: 400; color: rgb(255 255 255 / 78%); text-align: left; white-space: nowrap; } .fb-board th:nth-child(1) { width: 46px; } .fb-board th:nth-child(3) { width: 52px; } .fb-board th:nth-child(4) { width: 42px; } .fb-board th:nth-child(5) { width: 62px; } .fb-board th:last-child { text-align: center; }
 .fb-board td { height: 37px; padding: 0 4px; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 13.5px; white-space: nowrap; } .fb-board td:first-child { font-size: 17px; font-weight: 700; }
 .fb-board .fb-dest { display: block; font-size: 16px; font-weight: 700; } .fb-via { display: block; font-size: 10.5px; font-weight: 400; color: rgb(255 255 255 / 80%); } .fb-gateno { font-weight: 700; } .fb-pier { margin-right: 2px; font-size: 10.5px; font-weight: 400; }
+
+/* 放在哪（odin-ship-desk.mjs）：航班條在最上面、主播小視窗接在它下面、登機門牌在右下角。左上小地圖、右上全螢幕按鈕不蓋；甲板上沒有要找的路，小地圖收起來 */
+.ship-desk { --ship-top: calc(142px + env(safe-area-inset-top)); position: fixed; z-index: 40; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; } .ship-desk[hidden], .ship-desk > [hidden], .ship-note[hidden] { display: none; }
+.ship-desk .fb { pointer-events: auto; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(48 53 80 / 84%); } /* 底下的遊戲每格在動，不用模糊（手機發熱） */
+html.ship-deck .ship-desk { --ship-top: calc(52px + env(safe-area-inset-top)); } html.ship-deck #game .combat-window > .odin-minimap { visibility: hidden; }
+html.odin-explore-lock:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 142px); } html.odin-explore-lock.ship-deck:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 44px); }
+.ship-top { position: absolute; top: var(--ship-top); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); max-width: 480px; }
+.ship-side { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); }
+.ship-note { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; padding: 8px 12px; border-radius: 12px; background: rgb(30 33 52 / 92%); color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.ship-board { position: absolute; top: calc(var(--ship-top) + 58px); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); max-width: 480px; } .ship-board .fb { background: rgb(44 49 74 / 94%); }
+.ship-sway { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 14px; font-size: 15px; } .ship-sway input { width: 22px; height: 22px; }
+html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(200px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); }
+html.ship-desk-on.ship-deck:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on.ship-deck:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(110px + env(safe-area-inset-top)); }
+@media (orientation: landscape) {
+  html.odin-fs .ship-desk, html.odin-fs.ship-deck .ship-desk { --ship-top: calc(44px + env(safe-area-inset-top)); } html.odin-fs .ship-top { left: calc(144px + env(safe-area-inset-left)); width: 420px; right: auto; } html.odin-fs .ship-board { left: calc(144px + env(safe-area-inset-left)); max-height: calc(100dvh - 110px); overflow-y: auto; pointer-events: auto; width: 420px; right: auto; }
+  html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(102px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); }
+}

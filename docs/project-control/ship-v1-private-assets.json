@@ -1,0 +1,160 @@
+{
+ "schema": "ship-private-assets/1",
+ "source": "鬼島航空船模型塗裝（使用者自有）與 RO 地圖烤成的遠景；私有，不進公開 Git。由 E:/codex-task-data/g211-ship-events/tools/gamepack.py 產生",
+ "publicRoot": "public",
+ "relativeRoot": "ro/client/ship",
+ "pack": "pack.0b569b13a0d064b5.json",
+ "totalBytes": 14559363,
+ "files": [
+  {
+   "path": "air-plates.3d044d48efa42161.bin.gz",
+   "bytes": 87,
+   "sha256": "3d044d48efa42161696348fd31fd67e5411c4599bdc12a91abbad2ceee12bd90"
+  },
+  {
+   "path": "air-plates.4f098cd134b45167.astc.gz",
+   "bytes": 42372,
+   "sha256": "4f098cd134b451670a69c4a3b2ed983fe0a509912c93efe6c00058d266f22f52"
+  },
+  {
+   "path": "air-plates.85ae553e2ec5cc7c.webp",
+   "bytes": 53496,
+   "sha256": "85ae553e2ec5cc7cd714b303616ad70516c3891e7e85a533c3a1dce1ec70c560"
+  },
+  {
+   "path": "airship-c.13405c7f361858e7.astc.gz",
+   "bytes": 1959479,
+   "sha256": "13405c7f361858e79d6c11d5fa0c87357abd0aef87d6b9f44d701af5fb8c79fc"
+  },
+  {
+   "path": "airship-c.fb149cc66ccd3d0a.webp",
+   "bytes": 404416,
+   "sha256": "fb149cc66ccd3d0a3c7ee7a24be466cd55cec13417adcd19502f374db196b2a1"
+  },
+  {
+   "path": "airship-d.3fce6b89ad557b79.webp",
+   "bytes": 86890,
+   "sha256": "3fce6b89ad557b79f84d6693da646ea392979db0ca617ebdde0416ecef34a5b0"
+  },
+  {
+   "path": "airship-d.fa4bf4fa70b3cb79.astc.gz",
+   "bytes": 82021,
+   "sha256": "fa4bf4fa70b3cb79f4adf2a1f6b56bbf0756e942809244af85563e1106496282"
+  },
+  {
+   "path": "airship-n.0c5fbfc3d83ad214.webp",
+   "bytes": 446722,
+   "sha256": "0c5fbfc3d83ad21446537b7f6bfe77a59f968df14d66fa1349255d0205597081"
+  },
+  {
+   "path": "airship-n.eb331a24bab81e89.astc.gz",
+   "bytes": 1790379,
+   "sha256": "eb331a24bab81e897b82b79597f0db485eb48d82c6f69efe31ee699d8601fe0a"
+  },
+  {
+   "path": "airship.fd6f889f4f9ea76f.bin.gz",
+   "bytes": 217494,
+   "sha256": "fd6f889f4f9ea76fd781ae29739961eb57fc33aab29b9a8c996ac00bdfc3fb31"
+  },
+  {
+   "path": "detail.70ebfb05c64b4b87.webp",
+   "bytes": 393356,
+   "sha256": "70ebfb05c64b4b87ea31cf65ee2625fb1046c1f08706cf95699f3916d2649fd4"
+  },
+  {
+   "path": "detail.bd38a2507956270c.astc.gz",
+   "bytes": 563832,
+   "sha256": "bd38a2507956270c43598b3a1a19a1f6e81eee0a534733c820c94845cbb23b6f"
+  },
+  {
+   "path": "ein-city.d528e312251c16ae.bin.gz",
+   "bytes": 341611,
+   "sha256": "d528e312251c16aeb8ad632373be53777eeb21c81d57c117b7d7d0f52e5ccac7"
+  },
+  {
+   "path": "ein-top.cd0f061f7bba24a9.webp",
+   "bytes": 789658,
+   "sha256": "cd0f061f7bba24a9ae80da60478392f1d3a8d7f1870a09982e8abb6d9d695789"
+  },
+  {
+   "path": "ein-top.d26125e89e341497.astc.gz",
+   "bytes": 1285872,
+   "sha256": "d26125e89e3414975389b3ff9f6d85c0fb1f4b0fbbb43b451ec295128c8633a3"
+  },
+  {
+   "path": "ein-tower.2808ccb829cd974f.astc.gz",
+   "bytes": 503121,
+   "sha256": "2808ccb829cd974f6b95af1d071ea8491521b14eeff0e443b62452a2fafa96cf"
+  },
+  {
+   "path": "ein-tower.80a64741c3ec5628.webp",
+   "bytes": 583494,
+   "sha256": "80a64741c3ec562878edca9d1a801d9217b0019603ad1b1bf22a6509c0d08bcc"
+  },
+  {
+   "path": "ein-tower.dd5654c318ca726d.bin.gz",
+   "bytes": 36036,
+   "sha256": "dd5654c318ca726d78a2ecdcbbfbd2f59e3fc5a70fd54e995245364a72d282f3"
+  },
+  {
+   "path": "ein-wall.7185aba6201f57db.astc.gz",
+   "bytes": 589596,
+   "sha256": "7185aba6201f57db4e3ac5e32cc6d6809dada43250ee43e9d088e93594a88fde"
+  },
+  {
+   "path": "ein-wall.d52e1f92bf5d3231.webp",
+   "bytes": 390730,
+   "sha256": "d52e1f92bf5d3231259872285a531956f8b315dbfe43eca6ed7a654392629e51"
+  },
+  {
+   "path": "land-ein-yuno.59b43c867c31da14.astc.gz",
+   "bytes": 228644,
+   "sha256": "59b43c867c31da14a8f4e731d01ebe16e3fe45aa1411411653b90b1aede6f3ea"
+  },
+  {
+   "path": "land-ein-yuno.cef69f8b8ee83c14.webp",
+   "bytes": 230828,
+   "sha256": "cef69f8b8ee83c14b5a4756d5e9204aadcfd715ffd19a7393b086d7420299d9d"
+  },
+  {
+   "path": "pack.0b569b13a0d064b5.json",
+   "bytes": 2506,
+   "sha256": "0b569b13a0d064b5a0e6ab3a6f554f45efbd5dd15e6bde5cb375ae245b8cd7bc"
+  },
+  {
+   "path": "sky-env.6d4511f6b80a3a7d.webp",
+   "bytes": 4382,
+   "sha256": "6d4511f6b80a3a7d5cd7317b640a07b5c24e9372d24763940b0637e2e37dbd2d"
+  },
+  {
+   "path": "sky-env.ce110c6709c7d8ce.astc.gz",
+   "bytes": 5259,
+   "sha256": "ce110c6709c7d8ce6f084551a8bc23071d89a3026567a2233c25a8d0e99002d2"
+  },
+  {
+   "path": "yuno-city.bc094e9a7dfe096e.bin.gz",
+   "bytes": 447393,
+   "sha256": "bc094e9a7dfe096eecdbf54cced4a5c91d3a2a2d8049c1427a7329166c765753"
+  },
+  {
+   "path": "yuno-top.207be7ae27d01469.webp",
+   "bytes": 797046,
+   "sha256": "207be7ae27d01469d58a808f7e371b782243b0c8edd81b0fdd420096a8a3c120"
+  },
+  {
+   "path": "yuno-top.85bbab9549208ea3.astc.gz",
+   "bytes": 1192825,
+   "sha256": "85bbab9549208ea3f733280854c1dfa28494b16af52d63cb9515a9cbbf329c10"
+  },
+  {
+   "path": "yuno-wall.2deb0f06c3166601.webp",
+   "bytes": 487026,
+   "sha256": "2deb0f06c316660196215a2854731e24c6a03af29a7bb621a26593c471b44b75"
+  },
+  {
+   "path": "yuno-wall.f22c8bb891040785.astc.gz",
+   "bytes": 602792,
+   "sha256": "f22c8bb8910407851d4e0343a6ddb63f3b75908f73e6d0aca7b0cf93281ba0d0"
+  }
+ ]
+}

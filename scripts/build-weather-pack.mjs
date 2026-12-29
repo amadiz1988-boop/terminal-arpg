@@ -7,9 +7,9 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' } } });
+const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' }, rel: { type: 'string', default: 'ro/client/weather' }, record: { type: 'string', default: 'weather-live-v1' }, only: { type: 'string', default: '' } } }); // --rel、--record、--only：同一套格式的另一包（飛空艇：ro/client/ship-voice、ship-voice-v1、代號開頭）
 if (!o.voice?.length || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = 'ro/client/weather', OUT = join(ROOT, 'public', REL), files = [];
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = o.rel, OUT = join(ROOT, 'public', REL), files = [];
 const json = p => JSON.parse(readFileSync(p, 'utf8')), sha = b => createHash('sha256').update(b).digest('hex');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 function put(name, ext, bytes) { const h = sha(bytes), path = `${name}.${h.slice(0, 16)}.${ext}`; writeFileSync(join(OUT, path), bytes); files.push({ path, bytes: bytes.length, sha256: h }); return path; }
@@ -20,12 +20,12 @@ const hosts = order.map(id => {
   const p = people.find(x => x.voice_id === id), t = talk[p.key];
   return { voice_id: id, name: p.name, color: p.color, img: put(`face-${p.key}`, 'webp', readFileSync(join(talkDir, 'out/talk', t.img))), size: t.size, face: t.face, patch: t.patch };
 });
-const lines = dirs.flatMap(({ dir, index: { lines } }) => lines.map(l => ({ id: l.id, text: l.text, variants: l.variants.filter(v => v.ready).map(v => {
+const lines = dirs.flatMap(({ dir, index: { lines } }) => lines.filter(l => new RegExp(o.only).test(l.id)).map(l => ({ id: l.id, text: l.text, variants: l.variants.filter(v => v.ready).map(v => {
   if (!order.includes(v.voice_id)) throw new Error(`沒有這位主播：${l.id} ${v.voice_id}`); const timing = json(join(dir, v.timing)); if (timing.text !== l.text || timing.starts.length !== [...l.text].length) throw new Error(`時間表對不上：${l.id} ${v.voice_id}`);
   return { voice_id: v.voice_id, audio: put(`${l.id}-${order.indexOf(v.voice_id) + 1}`, 'ogg', readFileSync(join(dir, v.audio))), starts: timing.starts, quiet: quiet[v.audio] ?? [], ready: true };
 }) })));
 if (o.mobs) put('mobs', 'webp', readFileSync(o.mobs)); // 檔名寫在 odin-weather-stage.mjs MOB_SHEET
 const pack = put('pack', 'json', Buffer.from(JSON.stringify({ schema: 'weather-pack/1', hosts, lines })));
-writeFileSync(join(ROOT, 'docs/project-control/weather-live-v1-private-assets.json'), `${JSON.stringify({ schema: 'weather-live-private-assets/1', source: '主播臉部圖集與播報語音（使用者自有素材）；私有，不進公開 Git。語音正本：ghost-island-assets chore/weather-broadcast-voice',
+writeFileSync(join(ROOT, `docs/project-control/${o.record}-private-assets.json`), `${JSON.stringify({ schema: `${o.record.replace(/-v\d+$/, '')}-private-assets/1`, source: '主播臉部圖集與播報語音（使用者自有素材）；私有，不進公開 Git。語音正本：ghost-island-assets chore/weather-broadcast-voice',
   generators: ['scripts/build-weather-pack.mjs'], publicRoot: 'public', relativeRoot: REL, pack, totalBytes: files.reduce((n, f) => n + f.bytes, 0), files: files.sort((a, b) => (a.path < b.path ? -1 : 1)) }, null, 1)}\n`);
 console.log(pack, files.length, '檔', files.reduce((n, f) => n + f.bytes, 0), 'bytes');

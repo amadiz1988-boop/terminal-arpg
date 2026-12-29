@@ -8,7 +8,7 @@ import { flight, flightAt } from './odin-ship-motion.mjs';
 import { FLIGHT_LINES } from './odin-flight-lines.mjs';
 import { eventsAt, nextNotice, noticesNow } from './odin-weather-events.mjs';
 
-export const FLIGHTS_ON = false; // 航程（上得了船、到得了下一站）和停靠畫面看過才打開；頁面和伺服器讀同一個
+export { FLIGHTS_ON } from './odin-ship-on.mjs';
 // board：登船口旁（傳過來站的地方）；view：岸上看進站的地方，沒有＝進站那一則不能點
 export const PORTS = Object.freeze({
   air: Object.freeze({ einbroch: { name: '艾音布羅克', key: 'ein', board: [92, 278], view: [119, 226] }, yuno: { name: '朱諾', key: 'yuno', board: [52, 207] }, lighthalzen: { name: '里希塔樂', key: 'lhz', board: [265, 76] }, izlude: { name: '依斯魯得', key: 'izl', board: [200, 73] } }),

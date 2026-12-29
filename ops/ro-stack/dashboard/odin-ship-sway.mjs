@@ -26,6 +26,19 @@ export function sway(f, ms, { storm = false, k = 1 } = {}) {
     if (sea) { const u = t / L; out.pitch += 1.35 * w * Math.sin(TAU * u); out.heave += 0.29 * w * Math.sin(TAU * u - 0.5); out.roll += 0.4 * w * Math.sin(TAU * u * 1.5 + a); } // 一個大浪：抬起來、落下去
     else { out.heave += 0.29 * w * (0.62 * Math.sin(TAU * 0.83 * t + a) + 0.38 * Math.sin(TAU * 1.31 * t + 2 * a)); out.roll += 1.25 * w * (0.6 * Math.sin(TAU * 0.61 * t + a + 1) + 0.4 * Math.sin(TAU * 1.07 * t)); out.pitch += 0.45 * w * Math.sin(TAU * 0.74 * t + 3 * a); }
   }
+  if (b) for (const { at } of b.jolts) out.heave -= 0.12 * ss(at - 0.6, at - 0.1, s) * (1 - ss(at, at + 0.25, s)); // 每一下頂撞之前先沉一點，頂到的時候彈回來
+  if (b) out.heave = Math.max(-0.29, out.heave);
   const j = jolt(s) + jolt(s - end); out.heave += (sea ? 0.06 : 0.14) * j; out.roll += (sea ? 0.7 : 0.3) * j; // 離地、著地輕顛；離岸、靠岸碰一下
   for (const q of ['roll', 'pitch', 'heave']) out[q] *= k; return out;
+}
+// 亂流時外面的雲多往後跑了多遠（倍數 × 秒）：速度平滑加到約三倍再降回，直接給累積好的距離，雲不會跳；到站前慢慢還掉
+export function rush(f, ms, { storm = false, k = 1 } = {}) {
+  const b = k ? bump(f, { storm }) : null, s = (ms - f.departAt) / 1000, end = TRAVEL[f.kind]; if (!b || s <= b.from || s >= end) return 0;
+  const run = (a, z, x) => { const u = Math.min(1, Math.max(0, (x - a) / (z - a))); return (z - a) * (u ** 3 - u ** 4 / 2) + Math.max(0, x - z); }; // ss 的積分
+  return 2 * k * (run(b.from, b.from + 0.9, s) - run(b.to - 1.4, b.to, s)) * (1 - ss(end - 60, end, s));
+}
+// 站著的人被頂到：往哪邊滑幾格（0.12 秒滑出、0.5 秒站回），at＝第幾下
+export function stagger(f, ms, { storm = false, k = 1 } = {}) {
+  const s = (ms - f.departAt) / 1000, L = k ? bump(f, { storm })?.jolts ?? [] : [], i = L.findIndex(j => s >= j.at && s < j.at + 0.62); if (i < 0) return null;
+  const u = s - L[i].at; return { at: i, step: 0.5 * k * Math.sign(L[i].dir[0]) * (u < 0.12 ? ss(0, 0.12, u) : 1 - ss(0.12, 0.62, u)) };
 }

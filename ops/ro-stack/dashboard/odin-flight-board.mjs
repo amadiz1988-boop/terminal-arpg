@@ -8,6 +8,7 @@ const GATE = Object.freeze({ air: Object.freeze({ einbroch: 'A1', yuno: 'A2', li
 const WORD = Object.freeze({ air: Object.freeze({ gate: '登機門', open: '開放登艇', last: '最後登艇', closed: '登艇截止', gone: '已起飛', near: '即將降落', go: '起飛' }), ship: Object.freeze({ gate: '碼頭', open: '開放登船', last: '最後登船', closed: '登船截止', gone: '已開船', near: '即將進港', go: '開船' }) });
 const HM = new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
+export const LATE = '已截止登船，請等下一班';
 export const gateOf = f => GATE[f.kind][f.from];
 export const clock = ms => HM.format(ms);
 export const left = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -48,7 +49,7 @@ export function strip(f, now, { mode = 'gate', hold, next } = {}) {
 }
 // 登機門牌：放在登艇鈕上方，和按鈕同一張卡
 export function gate(f, now, { hold } = {}) {
-  const w = WORD[f.kind], s = status(f, now, hold), can = s.key === 'open' || s.key === 'last', key = Object.assign(document.createElement('button'), { type: 'button', className: 'fb-key', disabled: !can, textContent: can ? (f.kind === 'air' ? '登艇' : '登船') : s.text });
+  const w = WORD[f.kind], s = status(f, now, hold), can = s.key === 'open' || s.key === 'last', late = s.key === 'closed', key = Object.assign(document.createElement('button'), { type: 'button', className: 'fb-key', disabled: !can && !late, textContent: can ? (f.kind === 'air' ? '登艇' : '登船') : s.key === 'due' ? `${clock(f.openAt)} 靠站` : s.text }); key.dataset.act = can ? 'on' : 'late'; // 截止後仍按得下去，按了給 LATE 那一句
   return box('section', 'fb-gate', el('fb-no', el('fb-name', w.gate), el('fb-big', gateOf(f))), el('fb-to', el('fb-dest', CITY[f.to]), el('fb-code', f.code)), el('fb-times', field('開放', clock(f.openAt)), field('截止', clock(shutAt(f)))), key);
 }
 // 完整看板：上半出發、下半抵達，都是 時間｜目的地（出發地）｜班次｜登機門｜狀態
