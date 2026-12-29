@@ -3,8 +3,8 @@
   "source": "Authorized RO client (ro-client-full/kr-feb2026/raw) and TW tree (ro-client-full/tw-dec2026) ACT/SPR derivatives; private licensed bytes, not for public Git. Generator: scripts/build-ro-monster-thumbnails.mjs",
   "runtimeDir": "public/ro/client/monsters",
   "publicRoot": "/ro/client/monsters/",
-  "fileCount": 844,
-  "totalBytes": 1181712,
+  "fileCount": 863,
+  "totalBytes": 1211838,
   "files": [
     {
       "path": "abyssman_mj.webp",
@@ -100,6 +100,15 @@
       "mobIds": [
         2151,
         2906
+      ]
+    },
+    {
+      "path": "alphoccio.webp",
+      "bytes": 1784,
+      "sha256": "cb155613f5162c180b8a4e0197954f3c4c402a5de767ca4028967995c6601b38",
+      "mobIds": [
+        2226,
+        2233
       ]
     },
     {
@@ -209,6 +218,14 @@
       ]
     },
     {
+      "path": "aqua_elemental.webp",
+      "bytes": 924,
+      "sha256": "9e589f2295f16ab7a89ea7b64efafc780a25e0d24c77e66fabdff70e5bf01804",
+      "mobIds": [
+        2016
+      ]
+    },
+    {
       "path": "archangeling.webp",
       "bytes": 778,
       "sha256": "75171c488bdfa19571dc0c13d5beffa06caa2c05265b1bf98fb5843b8564b33d",
@@ -300,6 +317,14 @@
       "sha256": "b0fd4a5035f303cf6771ff3d3d52f76905fb100e2e395bd5f75e29e20898ac9f",
       "mobIds": [
         1101
+      ]
+    },
+    {
+      "path": "baphomet.webp",
+      "bytes": 1542,
+      "sha256": "8b6f2c482f378f07c77f24ce5e4db576637eac8b115bca1ce91eb8fe6db19b1e",
+      "mobIds": [
+        2483
       ]
     },
     {
@@ -449,6 +474,16 @@
       ]
     },
     {
+      "path": "celia.webp",
+      "bytes": 2048,
+      "sha256": "0f4909b37ba54b0d2d0eef4db60786ffff8aac2476ca6ff80c53adef7bdec12b",
+      "mobIds": [
+        2223,
+        2230,
+        2875
+      ]
+    },
+    {
       "path": "cendrawasih.webp",
       "bytes": 916,
       "sha256": "8d1629fe7aa2faf1b8441400beef98683c125325ce88e70e6bd91358c29d32aa",
@@ -483,6 +518,15 @@
       ]
     },
     {
+      "path": "chen.webp",
+      "bytes": 1932,
+      "sha256": "71ae06529c76c2c7bf72294b91faf7820561cf3d0daef5d3ff3605f88ddd1e78",
+      "mobIds": [
+        2224,
+        2231
+      ]
+    },
+    {
       "path": "chepet.webp",
       "bytes": 1974,
       "sha256": "e9e0b274ab22c678a3517a9c1649f5fdb8adca0da8a7d17601d5b34231301570",
@@ -495,7 +539,8 @@
       "bytes": 2520,
       "sha256": "80bb62e342929a8f0e5fb5e67a068ddc711fc7cca81fc55ed98935a20427cb12",
       "mobIds": [
-        1283
+        1283,
+        2485
       ]
     },
     {
@@ -884,11 +929,21 @@
       ]
     },
     {
+      "path": "draco.webp",
+      "bytes": 978,
+      "sha256": "a4928add18bcf4d0d2378806a42018e040200a18db81482db8094ab70b6e3f1d",
+      "mobIds": [
+        2013,
+        2849
+      ]
+    },
+    {
       "path": "dragon_egg.webp",
       "bytes": 930,
       "sha256": "926664b49ed425c5e395586ba507b3dfc993743625c1afc64e3c32320c9c2caf",
       "mobIds": [
-        1721
+        1721,
+        2014
       ]
     },
     {
@@ -941,6 +996,14 @@
       "sha256": "b6234e49ddc838ca717ced3ff628c7fa11c3545b4450a1f7155703b46f75f922",
       "mobIds": [
         1504
+      ]
+    },
+    {
+      "path": "duneyrr.webp",
+      "bytes": 2040,
+      "sha256": "fbb33f94e4ddd7af2c8aba780857bafb014d5e99afdf7fe4d4707a2c5f01ba40",
+      "mobIds": [
+        2018
       ]
     },
     {
@@ -1138,6 +1201,7 @@
       "sha256": "7b5408ae7c71e5c5c9031f4fea559c86fd40ceef3b41f4dac0de49ca1d8bb1a4",
       "mobIds": [
         1117,
+        2480,
         2838
       ]
     },
@@ -1265,6 +1329,15 @@
       ]
     },
     {
+      "path": "flamel.webp",
+      "bytes": 2010,
+      "sha256": "0e0b20143bd2f0bc61b0ffd4e9cc15c7acf7caa1d0ef8dec27cfed8fcced32fa",
+      "mobIds": [
+        2222,
+        2229
+      ]
+    },
+    {
       "path": "freezer.webp",
       "bytes": 1254,
       "sha256": "8eafcd042d6a0c15197218a3f6f1ce209962b1e531fe8693c6a5d6d8dd82369c",
@@ -1375,6 +1448,15 @@
         1368,
         2824,
         2825
+      ]
+    },
+    {
+      "path": "gertie.webp",
+      "bytes": 1894,
+      "sha256": "e36be4e6351b47256808ea68b195e59283b669fbc60db54217a420d9373b8601",
+      "mobIds": [
+        2225,
+        2232
       ]
     },
     {
@@ -2440,6 +2522,54 @@
       ]
     },
     {
+      "path": "n_ancient_mummy.webp",
+      "bytes": 1304,
+      "sha256": "881dd87980fab6231a53fd87f20334447b4c6dadb7a14a06d3f1b8ccc5eb205e",
+      "mobIds": [
+        2360
+      ]
+    },
+    {
+      "path": "n_arclouse.webp",
+      "bytes": 598,
+      "sha256": "b61149efda5dd72364d4a143305d0398dabcf4d5d7d6f5aac53831b7e05e0fea",
+      "mobIds": [
+        2358
+      ]
+    },
+    {
+      "path": "n_mimic.webp",
+      "bytes": 1022,
+      "sha256": "513b8c807571af59dc063b8292294caf1b1c6f1ce46bcc083761a946ee02bf17",
+      "mobIds": [
+        2356
+      ]
+    },
+    {
+      "path": "n_minorous.webp",
+      "bytes": 1820,
+      "sha256": "07907da94ca455b7d676d431bf3b67dd6cf0c778a2845a0bf945d91a6816f351",
+      "mobIds": [
+        2353
+      ]
+    },
+    {
+      "path": "n_mummy.webp",
+      "bytes": 1058,
+      "sha256": "5530f514bf102b170c27abaeb2ee3817b99bf39b88a4191de156554acffb22f0",
+      "mobIds": [
+        2354
+      ]
+    },
+    {
+      "path": "n_vorit.webp",
+      "bytes": 1602,
+      "sha256": "31eac2c3962df460954cf8970e848e81867b998931fb89c80b308eb1175e25c8",
+      "mobIds": [
+        2355
+      ]
+    },
+    {
       "path": "naga.webp",
       "bytes": 1704,
       "sha256": "55f4cf2a3996883fc900722103bf1edd5c2dabf8b33c6cb2e3f97697cab2eb2f",
@@ -2912,6 +3042,23 @@
       ]
     },
     {
+      "path": "randel.webp",
+      "bytes": 2052,
+      "sha256": "4b4e9c0b255a3128e872fa44d561ef6aac6ec5e3edf7779f4b6b7ae3b6dfd2b9",
+      "mobIds": [
+        2221,
+        2228
+      ]
+    },
+    {
+      "path": "rata.webp",
+      "bytes": 1892,
+      "sha256": "0bf33093645ade6f619b2ad65ce01de311346eb2b5c566ef19bc452cdd8bb369",
+      "mobIds": [
+        2017
+      ]
+    },
+    {
       "path": "rawrel.webp",
       "bytes": 1692,
       "sha256": "bc814c30a47ceb0a465b4f8cef1f5933ca01dee01e2f08e697d159581b0914c2",
@@ -3007,6 +3154,7 @@
       "sha256": "b140eff2fff60f539b2039096c3ff8f53a2a201c91fbc576326706731e5be715",
       "mobIds": [
         1195,
+        2478,
         2681,
         2682
       ]
@@ -3539,6 +3687,15 @@
       "sha256": "8c434de0045155af1bac6aa8ed1137d426c0d5e0c427efa9a16263e584f2f388",
       "mobIds": [
         20593
+      ]
+    },
+    {
+      "path": "trentini.webp",
+      "bytes": 2028,
+      "sha256": "658ede23ad61fc24e189eb8959b539f8d4e09cf65b3f7afc3c36eb58d4ea7d76",
+      "mobIds": [
+        2227,
+        2234
       ]
     },
     {
@@ -4863,6 +5020,7 @@
       "sha256": "482422f893912668e20de9d2fe466026ac7ac4fc3ccdaab130c1ad8628cc79e7",
       "mobIds": [
         21724,
+        21753,
         21983
       ]
     },
@@ -4872,6 +5030,7 @@
       "sha256": "30b77423b2ab3f97f0c1639ed066d6bc1e5e1c56095a2bb97e76c588579e0a35",
       "mobIds": [
         21728,
+        21754,
         21969
       ]
     },
@@ -4967,7 +5126,8 @@
       "sha256": "13f56a38fa255832444d50cea5c86fc36f1315a8c65ed85acd01da94975bb811",
       "mobIds": [
         20886,
-        20887
+        20887,
+        21707
       ]
     },
     {
@@ -5222,6 +5382,7 @@
       "bytes": 2474,
       "sha256": "519505d0fc0f0caff5a1b5e897579b5c401f164d9345173d028909b9b89834b9",
       "mobIds": [
+        21718,
         21928
       ]
     },
@@ -5232,7 +5393,8 @@
       "mobIds": [
         21625,
         21665,
-        21666
+        21666,
+        21716
       ]
     },
     {
@@ -5245,6 +5407,9 @@
         21428,
         21634,
         21635,
+        21717,
+        21719,
+        21794,
         21933
       ]
     },
@@ -6239,6 +6404,7 @@
       "bytes": 1288,
       "sha256": "0c8ea2f87bbd94bcd508dfddab99b91bcef3b10a4ad91d43c52c365d405daecc",
       "mobIds": [
+        21709,
         21878,
         21922
       ]
@@ -6248,7 +6414,8 @@
       "bytes": 2262,
       "sha256": "6017b9e77f09f11fade42b7b932c2321cb4dfeea729a0ccbaf24800a96c93727",
       "mobIds": [
-        21756
+        21756,
+        21780
       ]
     },
     {
@@ -6265,6 +6432,7 @@
       "bytes": 1538,
       "sha256": "424e8cefee8a915882a36f4ec42c07346e1d3c420a3295e16bc3eeca993cda1b",
       "mobIds": [
+        21781,
         21911
       ]
     },
@@ -6283,7 +6451,8 @@
       "sha256": "05bbe25b861e86f5877cdca9b74928f99b2ff3aae1a5bc269dac3ca21cd21fb2",
       "mobIds": [
         21431,
-        21434
+        21434,
+        21708
       ]
     },
     {
@@ -6308,7 +6477,8 @@
       "bytes": 2142,
       "sha256": "4affd3c0b771632b01d0ca92faa2d770590126a93c530325f9b4687cd3ca3d49",
       "mobIds": [
-        21643
+        21643,
+        21779
       ]
     },
     {
@@ -6374,6 +6544,9 @@
       "bytes": 2036,
       "sha256": "a25f641940ed2789a7b27ea01226dc05a527c4653492465e40f5ddfba201e11e",
       "mobIds": [
+        21778,
+        21782,
+        21783,
         21951,
         22252
       ]
@@ -6528,7 +6701,8 @@
       "bytes": 1502,
       "sha256": "125c586d663749f2428ffff6dc62abd4abdd02d564467fe546158969e99c2c94",
       "mobIds": [
-        21550
+        21550,
+        21714
       ]
     },
     {
@@ -6536,6 +6710,7 @@
       "bytes": 1358,
       "sha256": "1556b14d494bef7dfc2d6b90f4858fcef049d025261492800be8cc13144708db",
       "mobIds": [
+        21715,
         21882
       ]
     },
@@ -6545,7 +6720,8 @@
       "sha256": "127f8ef60e655fd57607a9f0b56d7528743d90a0056d245497d86ab837d78716",
       "mobIds": [
         21382,
-        21662
+        21662,
+        21713
       ]
     },
     {
@@ -6573,7 +6749,8 @@
       "bytes": 1316,
       "sha256": "55ddccd6326774971bc446cc6b5ce0d98f20ce37b13cd53d727dcaf651ef8656",
       "mobIds": [
-        21161
+        21161,
+        21964
       ]
     },
     {
@@ -6815,7 +6992,8 @@
       "sha256": "f2d9867d48a821e24b2cc62244e22a3338a5435eb4f4520842c69d0a400c8811",
       "mobIds": [
         21570,
-        21612
+        21612,
+        21792
       ]
     },
     {
@@ -7293,7 +7471,9 @@
       "sha256": "8db241527f74afab7d4eb6b425ae9cf9e777ba9584023f34ccac7202699d191c",
       "mobIds": [
         1208,
-        2620
+        2477,
+        2620,
+        2734
       ]
     },
     {
@@ -7409,11 +7589,21 @@
       ]
     },
     {
+      "path": "wraith_dead.webp",
+      "bytes": 1598,
+      "sha256": "c073314527e3d5855e93ab5d87b269624c268a73d77b7ff01fe5a296fae506ce",
+      "mobIds": [
+        1291,
+        2733
+      ]
+    },
+    {
       "path": "wraith.webp",
       "bytes": 1610,
       "sha256": "68889c6127b2e027ebb7d191031be22562668053852cf19afca5028928fb5deb",
       "mobIds": [
-        1192
+        1192,
+        2481
       ]
     },
     {
@@ -7488,6 +7678,7 @@
     "1097": "/ro/client/monsters/dummy_10_fire.webp",
     "1179": "/ro/client/monsters/whisper_.webp",
     "2081": "/ro/client/monsters/hydra.webp",
+    "2479": "/ro/client/monsters/c5_mimic.webp",
     "2615": "/ro/client/monsters/wilow.webp",
     "2618": "/ro/client/monsters/whisper_.webp",
     "2632": "/ro/client/monsters/thief_bug.webp",
@@ -7499,7 +7690,9 @@
     "2679": "/ro/client/monsters/c3_roda_frog.webp",
     "2701": "/ro/client/monsters/c5_poporing.webp",
     "2702": "/ro/client/monsters/c5_poporing.webp",
+    "2747": "/ro/client/monsters/c5_minorous.webp",
     "2749": "/ro/client/monsters/c5_minorous.webp",
+    "2752": "/ro/client/monsters/c5_mimic.webp",
     "2765": "/ro/client/monsters/mandragora.webp",
     "2771": "/ro/client/monsters/c2_lunatic.webp",
     "2787": "/ro/client/monsters/kind_of_beetle.webp",

@@ -55,7 +55,7 @@ export function installStageStrike(L, options) {
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k, mute) { if (!q.miss && !mute) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     calm: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true, // 只把劈開那一下的重震減半，整套照演（使用者 12/25、中控 12/29）
-    onSkip(ms) { reel.go(); audio.hush(ms); }, watched: options.watched, floor: options.floor, fallen: options.fallen, // 玩家按跳過：鏡頭馬上接著走，聲音跟著畫面淡掉
+    onSkip(ms) { reel.go(); audio.hush(ms); options.onSkip?.(); }, watched: options.watched, floor: options.floor, fallen: options.fallen, // 玩家按跳過：鏡頭馬上接著走，聲音跟著畫面淡掉
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
     onTap: options.onTap,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),

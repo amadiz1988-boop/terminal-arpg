@@ -3,7 +3,6 @@
 // 檢查的訊息只寫編號和原因，不寫台詞或線索內容，因為會進記錄檔。
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setImmediate as nextTurn } from 'node:timers/promises';
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const live = v => v?.retired !== true;
@@ -14,6 +13,9 @@ const refOf = (ref, npc) => (ref.includes('.') ? ref : `${npc}.${ref}`);
 // 進度：{ run, clues: [[編號, 取得時間, 第幾輪], …], choices: {"K1":"a"}, endings: […], asked: {"TST-001": 32 位元整數} }
 export const hasClue = (progress, id) => progress.clues.some(c => c[0] === id && c[2] === progress.run);
 export const wasAsked = (progress, npc, ask) => ((progress.asked[npc] ?? 0) >>> (Number(ask.slice(1)) - 1) & 1) === 1;
+
+// 支線的選擇（B1）：跟關鍵選擇（K1）一樣記，只是數「選了幾個 a」和判斷結局時不算
+export const isAside = id => id.startsWith('B');
 
 // facts 四個查詢：clue(編號)、asked("TST-001.q2")、choice("K1") → 選了什麼、chosen("a") → 幾個選 a。不認得的條件一律不符合
 function holds(when, npc, facts) {
@@ -30,7 +32,7 @@ export function meets(when, progress, npc) {
     clue: id => hasClue(progress, id),
     asked: ref => { const [who, ask] = ref.split('.'); return wasAsked(progress, who, ask); },
     choice: id => (Object.hasOwn(progress.choices, id) ? progress.choices[id] : undefined),
-    chosen: side => Object.values(progress.choices).filter(v => v === side).length,
+    chosen: side => Object.entries(progress.choices).filter(([id, v]) => v === side && !isAside(id)).length,
   });
 }
 // 由上往下第一個符合的；不寫 when 的一定符合
@@ -40,7 +42,7 @@ export const endingOf = (endings, progress) => endings.find(e => live(e) && meet
 // 佔用主程式超過 4 毫秒就讓別的工作先做
 function breather(ms = 4) {
   let since = performance.now();
-  return { due: () => performance.now() - since > ms, rest: async () => { await nextTurn(); since = performance.now(); } };
+  return { due: () => performance.now() - since > ms, rest: async () => { await new Promise(next => { setImmediate(next); }); since = performance.now(); } };
 }
 function freeze(value) {
   if (value === null || typeof value !== 'object') return value;
@@ -93,11 +95,11 @@ async function readBind(source, report, air) {
 }
 
 // ---- 檢查 ----
-const FORM = { npc: /^[A-Z]{3}-\d{3}$/, ask: /^q[1-9]\d*$/, open: /^o[1-9]\d*$/, variant: /^v[1-9]\d*$/, clue: /^C\d{3}$/, puzzle: /^P\d{2}$/, choice: /^K[1-9]\d*$/, option: /^[a-z]$/, ending: /^E[1-9]\d*$/ };
+const FORM = { npc: /^[A-Z]{3}-\d{3}$/, ask: /^q[1-9]\d*$/, open: /^o[1-9]\d*$/, variant: /^v[1-9]\d*$/, clue: /^C\d{3}$/, puzzle: /^P\d{2}$/, choice: /^[KB][1-9]\d*$/, option: /^[a-z]$/, ending: /^E[1-9]\d*$/ };
 const FIELDS = Object.fromEntries(Object.entries({
-  chapters: 'v chapters', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
+  chapters: 'v chapters daysLeft', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
   clue: 'id name chapter page hint terms retired', puzzle: 'id chapter question needs ordered gives text retired',
-  choice: 'id npc when text options mood retired', option: 'id label text gives mood retired', ending: 'id name text when retired',
+  choice: 'id npc when text options side mood retired', option: 'id label text gives mood retired', ending: 'id name text when retired',
   npc: 'id name kind open opens asks chat mood retired', ask: 'id ask text after when gives ends variants mood retired', open: 'id when text mood retired', variant: 'id when text mood retired',
   chat: 'persona style start unlock locked unknown', unlock: 'id when text',
 }).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -141,7 +143,7 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
   };
 
   fields('chapters.json', 'chapters', chapters); fields('clues.json', 'clues', clues); fields('choices.json', 'choices', choices);
-  const text = { npcs: dict(), clues: index(list('clues.json', clues, 'clues'), 'clue'), puzzles: index(list('clues.json', clues, 'puzzles'), 'puzzle'), choices: index(list('choices.json', choices, 'choices'), 'choice'), endings: index(list('choices.json', choices, 'endings'), 'ending'), endingList: list('choices.json', choices, 'endings'), chapters: dict(), towns: dict() };
+  const text = { npcs: dict(), clues: index(list('clues.json', clues, 'clues'), 'clue'), puzzles: index(list('clues.json', clues, 'puzzles'), 'puzzle'), choices: index(list('choices.json', choices, 'choices'), 'choice'), endings: index(list('choices.json', choices, 'endings'), 'ending'), endingList: list('choices.json', choices, 'endings'), chapters: dict(), towns: dict(), townOf: dict() };
   const final = dict(), asksOf = dict();
   for (const { map, data } of towns) {
     const where = `towns/${map}`; fields(where, 'town', data);
@@ -152,13 +154,13 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
       if (air.due()) await air.rest();
       index([npc], 'npc', '', text.npcs);
       if (text.npcs[npc.id] !== npc) continue; // 編號不對或重複，上面報過了
-      final[npc.id] = data.status === '定稿'; asksOf[npc.id] = index(list(npc.id, npc, 'asks'), 'ask', `${npc.id}.`);
+      final[npc.id] = data.status === '定稿'; text.townOf[npc.id] = map; asksOf[npc.id] = index(list(npc.id, npc, 'asks'), 'ask', `${npc.id}.`);
     }
   }
 
   // ---- 條件 ----
   const active = o => Object.values(o).filter(live), options = o => (Array.isArray(o.options) ? o.options.filter(v => isObject(v) && live(v)) : []);
-  const sides = dict(); for (const c of active(text.choices)) for (const side of new Set(options(c).map(o => o.id))) sides[side] = (sides[side] ?? 0) + 1;
+  const sides = dict(); for (const c of active(text.choices)) if (!isAside(c.id)) for (const side of new Set(options(c).map(o => o.id))) sides[side] = (sides[side] ?? 0) + 1;
   const condition = (id, when, npc) => {
     if (when === undefined) return;
     if (!isObject(when)) return bent(id, 'when 要是物件');
@@ -174,6 +176,7 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
         for (const [k, picks] of Object.entries(want)) {
           if (!Array.isArray(picks) || !picks.length) bent(id, `條件 ${k} 要列出至少一個選項`);
           else if (!text.choices[k]) error(id, `條件指到不存在的關鍵選擇 ${k}`);
+          else if (!npc && isAside(k)) error(id, `結局不能看支線的選擇 ${k}`);
           else for (const p of picks) if (!(text.choices[k].options ?? []).some?.(o => o?.id === p)) error(id, `條件指到不存在的選項 ${k}.${p}`);
         }
       } else if (kind === 'chosen' && isObject(want)) {
@@ -231,6 +234,8 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
     const id = `第 ${c.chapter} 章`; fields(id, 'chapter', c);
     if (!Number.isInteger(c.chapter) || c.chapter < 1) bent(id, '章要是 1 以上的整數'); else if (text.chapters[c.chapter]) error(id, '重複'); else text.chapters[c.chapter] = c;
   }
+  const days = list('chapters.json', chapters, 'daysLeft', 'number'); if (days.some(n => !Number.isInteger(n) || n < 0)) error('chapters.json', 'daysLeft 要是 0 以上的整數');
+  text.daysLeft = days;
   const chapterOk = n => Boolean(text.chapters[n] && live(text.chapters[n]));
   for (const c of active(text.chapters)) {
     const id = `第 ${c.chapter} 章`, puzzle = text.puzzles[c.puzzle];
@@ -251,6 +256,7 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
   }
   for (const c of Object.values(text.choices)) {
     const names = index(list(c.id, c, 'options'), 'option', `${c.id}.`), tell = soft(final[c.npc]);
+    if (c.side !== (isAside(c.id) ? true : undefined)) error(c.id, '支線的選擇編號要用 B、而且寫 side: true；主線的都不要');
     if (!text.npcs[c.npc]) error(c.id, '指到不存在的 NPC'); else condition(c.id, c.when, c.npc);
     for (const o of Object.values(names)) {
       const at = `${c.id}.${o.id}`, gained = gives(at, o);
@@ -288,6 +294,7 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
     const most = dict(); for (const e of endings) for (const [side, n] of Object.entries(e.when?.chosen ?? {})) most[side] = Math.max(most[side] ?? 0, n);
     let counted = new Map([['', {}]]); const exact = [];
     for (const c of active(text.choices)) {
+      if (isAside(c.id)) continue;
       const picks = options(c).map(o => o.id);
       if (named.has(c.id)) { exact.push([c.id, [undefined, ...picks]]); continue; }
       const next = new Map();
@@ -406,7 +413,7 @@ export async function loadStory(dir, { version = '', prev = null } = {}) {
     for (const id in group) { if (air.due()) await air.rest(); freeze(group[id]); }
     Object.freeze(group);
   }
-  Object.freeze(text.endingList); freeze(text.towns);
+  Object.freeze(text.endingList); Object.freeze(text.daysLeft); Object.freeze(text.townOf); freeze(text.towns);
   return { text: Object.freeze({ version, ...text, bind }), errors, warnings };
 }
 
