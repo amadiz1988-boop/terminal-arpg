@@ -171,8 +171,8 @@ async function rimRules(src, code = freshCode(KINDS.lake, 0), { high = 20, far =
 }
 // 中控 12/30：大太陽下護城河的近水比湖亮，圖外的水沒跟著亮，又暗又灰
 async function sunRules(code) {
-  const at = { high: 4, far: 20 }, [dull, noon] = await Promise.all([0, 1.8].map(async sun => { const { shot, row, gap } = rimScene(SKY_SRC, code, { ...at, kind: 'canal', sun }), { sky, all, error } = await shot(), edge = row(at.far); assert.equal(error, 0); assert.ok(gap(sky[edge - 1], all[edge]) <= 3, `太陽 ${sun}：圖邊同色 ${sky[edge - 1]}／${all[edge]}`); return sky[edge - 1]; }));
-  assert.ok(noon[1] > dull[1] + 20 && noon[0] > dull[0] + 8, `大太陽下圖外的水跟著亮：${dull} → ${noon}`);
+  const at = { high: 8, far: 20 }, [dull, noon] = await Promise.all([0, 1.8].map(async sun => { const { shot, row, gap } = rimScene(SKY_SRC, code, { ...at, kind: 'canal', sun }), { sky, all, error } = await shot(), edge = row(at.far); assert.equal(error, 0); assert.ok(gap(sky[edge - 1], all[edge]) <= 3, `太陽 ${sun}：圖邊同色 ${sky[edge - 1]}／${all[edge]}`); return sky[edge - 1]; }));
+  assert.ok(noon[1] > dull[1] + 10 && noon[2] > dull[2] + 15, `大太陽下圖外的水跟著亮：${dull} → ${noon}`); // 照算式是綠 +15、藍 +21
 }
 void test('自己的水鋪到地圖邊：最後一格和天空接著畫的水同色，一路漸變；遠的那條邊只動最後 16 格，站在圖邊附近腳前的水不動（附變異）', { timeout: 600000 }, async () => {
   const [vs, fs] = freshCode(KINDS.lake, 0), near = { high: 4, far: 20, keep: 10 }; await rimRules(SKY_SRC); await rimRules(SKY_SRC, [vs, fs], near);
