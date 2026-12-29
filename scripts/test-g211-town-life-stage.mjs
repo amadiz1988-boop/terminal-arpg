@@ -277,3 +277,11 @@ test('★玩家點人（使用者 12/26）：點到誰就是誰；點自己、�
   assert.ok(near > 5 && empty > 50 && hits > 60 && stops >= 2 && kinds.has('free') && kinds.size >= 4, JSON.stringify([empty, hits, stops, [...kinds]]));
   const w = world(); await settle(); let host; w.base(); w.life.greet(h => { host = h; return { frame() {}, enter() {}, leave() {}, drop() {}, coming: () => false, pose: (g, o) => o }; }); w.run(8); const n = HUB_NPCS.npcs.find(v => !movers.has(v[0]) && w.inside(v[1], v[2])); if (n) same(id(host.at(...px(w, n[1], n[2]), BOX)), null, '站著的 NPC');
 });
+test('天上有東西（流星雨）：走路的人停下腳步、轉向那個方位，看完沿原路接著走；不是居民的回 false', async () => {
+  let done = 0; for (const hour of [9, 13, 17]) {
+    const w = world({ hour }); await settle(); w.base(); w.run(4); assert.equal(w.life.watch(123, [0, 1], 4500), false);
+    for (let k = 0; k < 40 && !done; k++) { w.run(3); const p = w.shown().find(q => q.go && w.inside(q.x, q.y)); if (!p) continue; const e = w.ents.get(p.gid), at = () => [e.position[0], e.position[1]];
+      assert.equal(w.life.watch(p.gid, [0, 1], 4500), true); w.run(1); const was = at(); if (!w.ents.has(p.gid)) continue; w.run(2.5); if (!w.ents.has(p.gid)) continue; assert.ok(Math.hypot(at()[0] - was[0], at()[1] - was[1]) < 0.05, '站住了'); assert.equal(e.direction, 4, '朝北看'); let last = at(), most = 0; for (let f = 0; f < 90 && w.ents.has(p.gid); f++) { w.frame(); most = Math.max(most, Math.hypot(at()[0] - last[0], at()[1] - last[1])); last = at(); } assert.ok(most < 0.36, `一格走 ${most}`); done++; }
+  }
+  assert.ok(done >= 1, `${done}`);
+});

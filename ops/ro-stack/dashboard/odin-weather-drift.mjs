@@ -15,7 +15,8 @@ export const DRIFT = freeze({
 });
 const TAU = Math.PI * 2, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 const unit = (...k) => hash32('drift', ...k) / 4294967296;
-export const windOf = event => { const a = unit(event.id, 'way') * TAU; return [Math.cos(a), Math.sin(a)]; };
+// 櫻吹雪：從樹（事件中心）吹向觀看點；落葉每一場自己一個方向
+export const windOf = event => { if (event.kind === 'petals' && event.x !== undefined) { const x = event.view.x - event.x, y = event.view.y - event.y, n = Math.hypot(x, y) || 1; return [x / n, y / n]; } const a = unit(event.id, 'way') * TAU; return [Math.cos(a), Math.sin(a)]; };
 
 // 最強的幾次：把高峰平分成三或四段，每段裡挑一刻；前後都留空
 export function gustsOf(event) {

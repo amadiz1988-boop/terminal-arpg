@@ -5,6 +5,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
+import { pickCast } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
+import { FIREBALL, shineAt } from '../ops/ro-stack/dashboard/odin-meteor-touch.mjs';
 import { cameraOf } from './sky-interact-lab/test-kit.mjs';
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url), read = f => readFileSync(new URL(f, DASH), 'utf8').replaceAll('\r\n', '\n'), KINDS = ['eclipse', 'meteors', 'bloodmoon', 'rainbow'], MIN = 60e3;
@@ -22,11 +24,11 @@ function fakeGl() {
   return { gl, log, alive };
 }
 function world(S, { people = [], calm = false, depth = () => 0, held = null } = {}) { // 只有天象接線那一層
-  const { gl, log, alive } = fakeGl(), told = [], asked = { near: 0 }, coat = { lamp: null, leaves: null, held };
+  const { gl, log, alive } = fakeGl(), told = [], seen = [], asked = { near: 0 }, coat = { lamp: null, leaves: null, held };
   const gfx = { coat, lamps: () => [[500, 0, 500, 6, 1, 1, 1]], poolAt: depth, shadowLight: { env: { weather: { puddle: 0.6 } } } };
   const WebGL = { createShaderProgram: () => gl.createProgram() }, glState = { on: {}, blend: [1, 0, 1, 0], program: null, depthMask: true, buffer: null };
-  const skies = S.createSkyTouches({ gfx, kit: () => ({ gl, glState, WebGL }), height: () => 2, near: () => { asked.near++; return people; }, emote: (id, emo) => told.push([id, emo]), calm: () => calm });
-  return { skies, gfx, log, alive, told, asked };
+  const skies = S.createSkyTouches({ gfx, kit: () => ({ gl, glState, WebGL }), height: () => 2, near: () => { asked.near++; return people; }, emote: (id, emo) => told.push([id, emo]), watch: (...a) => seen.push(a), calm: () => calm });
+  return { skies, gfx, log, alive, told, seen, asked };
 }
 const wonder = (W, e, ms, more = {}) => W.wonderOf({ ...e, intensity: E.intensityAt(e, ms) }, ms, { elev: 15, az: 200, night: e.kind === 'eclipse' || e.kind === 'rainbow' ? 0 : 1, cover: 0, ...more });
 const lookAt = d => { const n = Math.hypot(...d); return cameraOf(Math.atan2(d[0], d[2]) * 180 / Math.PI, Math.asin(-d[1] / n) * 180 / Math.PI); };
@@ -47,10 +49,10 @@ const CHECKS = {
     }
   },
   第四級一個指令都不送(S, W) { for (const kind of KINDS) { const e = EVENTS[kind], x = world(S, { depth: () => 1 }); for (let t = 0; t < 12e3; t += 200) frame(x, W, e, mid(e) + t, [e.view.x, e.view.y], cameraOf(0, 20), 4); assert.deepEqual(x.log, [], kind); } },
-  火流星照亮大家只有一秒(S, W) {
+  火流星照亮大家只有兩秒(S, W) {
     const e = EVENTS.meteors, x = world(S), me = [100, 100], lit = []; let most = 0;
     for (let t = e.phases.warn; t < e.phases.warn + 300e3; t += 50) { frame(x, W, e, t, me, cameraOf(0, -50)); const L = x.gfx.coat.lamp; if (L) { lit.push(t); most = Math.max(most, L[5]); assert.ok(L.every(Number.isFinite) && L[1] < -10, '在天上'); assert.ok(Math.hypot(L[0] - 100, L[1] + 2, L[2] - 100) < L[3] * 0.6, '主角照得到'); } }
-    const runs = lit.filter((t, i) => i === 0 || t - lit[i - 1] > 50); assert.ok(runs.length >= 1 && runs.length <= 3); assert.ok(lit.length / runs.length * 50 < 1500, '一秒多就沒了'); for (let i = 1; i < runs.length; i++) assert.ok(runs[i] - runs[i - 1] > 90e3, '強光隔很久'); assert.ok(most > 0.3 && most < 2.5, `${most}`);
+    const runs = lit.filter((t, i) => i === 0 || t - lit[i - 1] > 50); assert.ok(runs.length >= 1 && runs.length <= 3); assert.ok(lit.length / runs.length * 50 < 2300, '兩秒就沒了'); for (let i = 1; i < runs.length; i++) assert.ok(runs[i] - runs[i - 1] > 90e3, '強光隔很久'); assert.ok(most > 0.3 && most < 2.5, `${most}`);
   },
   飛到一半離開燈也收掉(S, W) { const e = EVENTS.meteors, x = world(S); for (let t = e.phases.warn; t < e.phases.clear && !x.gfx.coat.lamp; t += 50) frame(x, W, e, t, [100, 100], cameraOf(0, -50)); assert.ok(x.gfx.coat.lamp); x.skies.free(); assert.equal(x.gfx.coat.lamp, null); },
   只有居民會有表情(S, W) {
@@ -65,6 +67,14 @@ const CHECKS = {
     for (const kind of ['eclipse', 'bloodmoon']) { const e = { ...EVENTS[kind], intensity: 1 }, ms = mid(e), base = Sky.environment(e.map, ms), out = W.tuned(base, e, ms); assert.ok(S.bodyLit(e, ms) < 1e-6 && out.tod.sun.every(v => v < 1e-6), `${kind} 地上還有影子`);
       for (let i = 0; i < 3; i++) assert.ok(out.tod.sprite[i] / base.tod.sprite[i] >= 0.75, `${kind} 角色太暗 ${out.tod.sprite[i] / base.tod.sprite[i]}`); }
     for (const kind of ['meteors', 'rainbow']) { const e = EVENTS[kind]; assert.equal(S.bodyLit(e, mid(e)), 1); }
+  },
+  居民停下來往火流星看(S, W) {
+    const e = EVENTS.meteors, people = [{ id: 1, x: 1, z: 0, npc: true }, { id: 2, x: 2, z: 0, npc: false }], x = world(S, { people }); for (let t = e.phases.warn; t < e.phases.warn + 200e3 && !x.seen.length; t += 50) frame(x, W, e, t, [0, 0], cameraOf(0, -50));
+    assert.equal(x.seen.length, 1, '只有居民，玩家的角色不替他轉'); const [id, way, ms] = x.seen[0], w = wonder(W, e, mid(e)); assert.equal(id, 1); assert.equal(ms, S.SKY_TOUCH.watchMs); const a = ((Math.atan2(way[0], way[1]) * 180 / Math.PI - w.toward + 540) % 360) - 180; assert.ok(Math.abs(a) < 45, `往火流星那邊看 ${a}`);
+  },
+  燈柱落地才有影子(S) {
+    const post = (x, z, from) => { const v = new Float32Array(16 * 9); for (let k = 0; k < 16; k++) v.set([x + (k % 2 ? 0.1 : -0.1) * (k > 11 ? 3 : 1), -(from + (3 - from) * Math.floor(k / 4) / 3), z], k * 9); return { vertices: v, infos: [{ keptFrom: 0, kept: 16 }] }; }, L = [[5, -2.8, 5]];
+    const [p] = S.postsFrom(post(5, 5, 0), L, () => 0); assert.ok(Math.abs(p.high - 3.3) < 0.01); assert.ok(Math.abs(p.wide[0] - 0.1) < 0.01 && Math.abs(p.wide[7] - 0.3) < 0.01, `柱細燈寬 ${p.wide}`); assert.ok(p.wide.every(w => w > 0), '中間不斷掉'); assert.deepEqual(S.postsFrom(post(5, 5, 2), L, () => 0), [], '掛在半空的不算'); assert.deepEqual(S.postsFrom(post(9, 9, 0), L, () => 0), [], '旁邊的東西不算');
   },
   水窪挑深的又隔開(S) {
     assert.deepEqual(S.poolsNear(() => 0.3, [10, 10]), []); const got = S.poolsNear(() => 1, [10, 10]); assert.equal(got.length, S.SKY_TOUCH.pool.most); for (const [i, a] of got.entries()) for (const b of got.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 3);
@@ -91,9 +101,13 @@ test('沒給新的欄位＝天空奇觀和以前一樣；流星自己那套火�
   for (let t = 0; t < LOOP; t += 0.5) { const n = activeMeteors(t, 1, 0, a), all = a.slice(0, n * 12), m = activeMeteors(t, 1, 0, a, true); for (let i = 0; i < m; i++) assert.ok(a[i * 12 + 3] < 0.0082, '沒有大的'); big += n - m; rest += m; assert.deepEqual(a.slice(0, m * 12), all.slice((n - m) * 12)); } assert.ok(big > 20 && rest > 200);
   const p = wonderPlan({ kind: 'meteors', strength: 1, night: 1, time: 1 }, cam.view, cam.proj); assert.deepEqual([p.own, p.dim, p.double, p.wipe], [false, 1, 1, 0]);
 });
+test('人影：火流星飛過的大半段都跟著它轉，不只最亮那一瞬；很淡的時候還是背著月亮', async () => { // 月亮最亮時（普隆德拉半夜）人影挑光的分數約 0.26
+  const S = await import('../ops/ro-stack/dashboard/odin-sky-events.mjs'), moon = { dir: [0.9, -0.4, 0], power: 0.265 }, was = pickCast([0, 0, 0], moon, []), byFire = u => { const l = S.fireLamp({ dir: [0.5, -0.6, -0.6], color: [0.82, 1, 0.94], k: FIREBALL.light * shineAt(u) }, [0, 0], 0, [0.94, 0.92, 0.93]); return pickCast([0, 0, 0], moon, [l], was)?.id === l; };
+  for (const u of [0.25, 0.5, 0.78, 0.9]) assert.equal(byFire(u), true, `飛到 ${u}`); assert.equal(byFire(0.03), false);
+});
 const mutants = [ // [檔, 原文, 改壞, 哪一條要紅]
   ['odin-sky-events.mjs', 'if (gfx.coat.held)', 'if (false)', '只在日蝕的圖找樹'], ['odin-sky-events.mjs', 'if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', 'near(me ?? [0, 0]); if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }', '沒有事件一個指令都不送'], ['odin-sky-events.mjs', 'off(); touch?.free();', 'off();', '每種都畫得出來而且結束收乾淨'], ['odin-sky-events.mjs', 'if (gfx.coat.lamp) gfx.coat.lamp = null;', '', '飛到一半離開燈也收掉'],
-  ['odin-sky-events.mjs', 'if (npcs.has(r.id)) emote', 'emote', '只有居民會有表情'], ['odin-sky-events.mjs', ": e.kind === 'bloodmoon' ? 1 - bloodClock(e, ms).deep : 1", ': 1', '全黑沒有影子但看得清楚人'], ['odin-sky-events.mjs', 'if (!(up >= T.high)) continue;', '', '樹在葉子那裡'], ['odin-sky-events.mjs', 'if (d >= P.least)', 'if (true)', '水窪挑深的又隔開'], ['odin-sky-events.mjs', 'if (ECLIPSE_MAPS.has(map)) try', 'if (true) for (const x of models.vertices) try', '只在日蝕的圖找樹'],
+  ['odin-sky-events.mjs', 'if (npcs.has(r.id)) {', '{', '只有居民會有表情'], ['odin-sky-events.mjs', 'if (o.look) watch(r.id', 'if (false) watch(r.id', '居民停下來往火流星看'], ['odin-sky-events.mjs', '&& p.low < 0.5', '', '燈柱落地才有影子'], ['odin-sky-events.mjs', ": e.kind === 'bloodmoon' ? 1 - bloodClock(e, ms).deep : 1", ': 1', '全黑沒有影子但看得清楚人'], ['odin-sky-events.mjs', 'if (!(up >= T.high)) continue;', '', '樹在葉子那裡'], ['odin-sky-events.mjs', 'if (d >= P.least)', 'if (true)', '水窪挑深的又隔開'], ['odin-sky-events.mjs', 'if (ECLIPSE_MAPS.has(map)) try', 'if (true) for (const x of models.vertices) try', '只在日蝕的圖找樹'],
   ['odin-weather-stage.mjs', "own: e.kind === 'meteors'", 'own: false', '同一份時程'], ['odin-weather-stage.mjs', 'clock?.strength ??', '', '同一份時程', true], ['odin-weather-stage.mjs', 'L.sun.map(c => c * lit)', 'L.sun', '全黑沒有影子但看得清楚人'],
 ];
 test('變異：每一條都抓得到', async () => {

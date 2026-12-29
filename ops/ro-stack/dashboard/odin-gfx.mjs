@@ -681,7 +681,10 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   }
   // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、貼地霧團、煙火走 GPU（odin-gfx-weather.mjs，取代上面螢幕空間的雪）；空拍機的天空跟台北時刻與天氣。
   // 原廠在跑同一種（Legacy 地圖表／伺服器送的 SnowWeather、SakuraWeatherEffect、CloudWeatherEffect、PokJukWeatherEffect）就照原廠畫、我們不疊（同雨 R7 B3）。
-  const weather = installWeather({ gl, glState, WebGL, Altitude, noise, now }), SMOG_MIST_ALPHA = 0.78;
+  // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
+  const shadowLight = { get flat() { return Boolean(water?.now?.flat); }, take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+    uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } };
+  const weather = installWeather({ gl, glState, WebGL, Altitude, noise, now, light: shadowLight }), SMOG_MIST_ALPHA = 0.78;
   let vendorFx = () => ({}), forcedShow = null, forcedPerf = 0, show = null, showAt = -Infinity, lookAt = -Infinity;
   const groundInit = Ground.init;
   Ground.init = function (...args) { const r = groundInit.apply(this, args); weather.onMap(); show = null; showAt = -Infinity; return r; };
@@ -721,9 +724,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); drawTouch(args[4]); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
     coat, poolAt, foliage: weather.foliage, waterUp: () => (MapRenderer.water?.vertCount > 0 ? -MapRenderer.water.level : -Infinity), actor: actor.on, touch: touch?.on ?? null, relief, seams, rain: Object.assign(rain, { kit: { gl, glState, WebGL, noise } }), /* rain：測試頁換一種雨來量（phone-lab.mjs rainAs） */ light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0 || Boolean(water?.now?.busy?.()), lighting: () => baking > 0, /* 光影還在載：河湖池拍岸上的倒影要等它（odin-fresh.mjs） */ prefetchBake,
-    // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
-    shadowLight: { get flat() { return Boolean(water?.now?.flat); }, take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
-      uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },
+    shadowLight,
     contextRestored() { slow = null; weather.foliage.lost(); thunder.contextRestored(); touch?.contextRestored(); glState.reread(); seams.again(); relief?.contextRestored(); if (lit.lost()) { bake = null; void loadBake(mapName); } water?.lost(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...lit.diagnostics() } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,

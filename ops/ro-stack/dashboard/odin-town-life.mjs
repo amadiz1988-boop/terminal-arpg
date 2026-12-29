@@ -382,6 +382,11 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     clear() { for (const p of people) if (p.bad) spoiled.add(p.c.walk); leave(); undye(); on = false; }, // 離開這張圖
     frame() { if (!on || !town) return; try { step(); } catch (error) { giveUp(error); } },
     loud, heard,
+    watch(gid, way, ms) { // 抬頭看天上（odin-sky-events.mjs）：停下腳步、轉向那個方位，之後照原路晚一點點走。不是他們＝false
+      const q = gid >= GID && gid < GID + SPAN ? line.find(p => p.gid === gid && p.on) : null; if (!q) return false; if (last === null || q.guest) return true;
+      if (q.at.go && q.lag < LIFE.halt * 1.5) { q.halt = now() + ms; q.lag ||= 1; whereIs(q, town.time(last), q.at); }
+      glance(q, [q.at.x + way[0] * 50, q.at.y + way[1] * 50], now(), ms); return true;
+    },
     greet(make) { greeter = make(guests); if (on) greeter.enter(); },
     elsewhere(id, out) { if (out) elsewhere.add(id); else elsewhere.delete(id); due = -Infinity; }, // 這支手機把他演在別處（野外）：城裡先不畫，也不會來打招呼；false＝照行程回來
     owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,

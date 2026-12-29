@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CELLS, FOLIAGE_GLSL, LEAF_PACK, cellTable, createFoliage } from '../ops/ro-stack/dashboard/odin-gfx-foliage.mjs';
+import { CELLS, FOLIAGE_GLSL, LEAF_PACK, cellTable, createFoliage, sunWay } from '../ops/ro-stack/dashboard/odin-gfx-foliage.mjs';
 import { installDrift } from '../ops/ro-stack/dashboard/odin-gfx-drift.mjs';
 import { createDrift, gustsOf } from '../ops/ro-stack/dashboard/odin-weather-drift.mjs';
 
@@ -34,5 +34,11 @@ void test('事件那一層：圖集沒到一片都不畫；到了也只畫一次
   const layer = installDrift({ ...f, foliage: { want: () => tex, bind: at => at('uLeaf') } }), state = createDrift({ kind: 'leaves', piles: [{ x: 3, y: 3 }] }), men = [{ id: 1, x: 5, z: 5, y: 0 }, { id: 2, x: 6, z: 5, y: 0, bare: true }]; for (let t = 0; t < 20; t += 0.1) state.step(0.1, men);
   const go = () => { f.calls.length = 0; const n = layer.frame({ ms: T0 + MIN, event, gusts: gustsOf(event), state, people: men, view: [], proj: [], center: [5, 5] }); return [n, f.calls.filter(c => c[0] === 'drawArrays').length]; };
   assert.deepEqual(go(), [0, 0]); tex = {}; assert.deepEqual(go(), [1, 1]); const last = name => f.calls.filter(c => c[0] === name).at(-1); assert.equal(last('useProgram')[1], 'was'); assert.equal(last('activeTexture')[1], 100); assert.ok(f.calls.some(c => c[0] === 'bindTexture' && c[2] === 'rain'));
+});
+void test('花葉和地面吃同一份光：每次畫都送 gfx.shadowLight 的值；空中的對到順著陽光落地的那一點', () => {
+  assert.deepEqual(sunWay(null), [0, 0]); const [x, z] = sunWay([0.6, -0.8, 0]); assert.ok(Math.abs(x + 0.75) < 1e-9 && Math.abs(z) < 1e-9, '太陽在東邊，影子往西'); assert.ok(Math.hypot(...sunWay([1, -0.01, 0])) <= 4, '太陽貼地時有上限');
+  const f = fake(), seen = [], T0 = 1.8e12, event = { id: 'w1-1', kind: 'petals', x: 5, y: 12, view: { x: 5, y: 5 }, phases: { announce: T0 - 27e5, warn: T0 - 9e5, peak: T0, fade: T0 + 9e5, clear: T0 + 138e4 } };
+  installDrift({ ...f, light: { sun: [0, -1, 0], uniforms: p => seen.push(p) }, foliage: { want: () => ({}), bind() {} } }).frame({ ms: T0 + 6e4, event, gusts: gustsOf(event), state: createDrift({ kind: 'petals' }), view: [], proj: [], center: [5, 5] });
+  assert.equal(seen.length, 1); assert.ok(f.calls.findIndex(c => c[0] === 'uniform2f') < f.calls.findIndex(c => c[0] === 'drawArrays'));
 });
 void test('舊的星形葉、假花瓣算式沒有留下', () => { for (const f of ['weather', 'drift']) { const s = readFileSync(new URL(`../ops/ro-stack/dashboard/odin-gfx-${f}.mjs`, import.meta.url), 'utf8'); for (const old of ['lobe', '0.84, 0.3, 0.12', '0.94, 0.44, 0.6', 'k == 1 ? 0.62']) assert.equal(s.includes(old), false, `${f}：${old}`); } });

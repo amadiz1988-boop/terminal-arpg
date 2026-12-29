@@ -23,6 +23,7 @@ import { installSand } from './odin-weather-sandstorm.mjs';
 import { installWhiteout, sightAt } from './odin-gfx-whiteout.mjs';
 import { SKY_TOUCH, bodyLit, createSkyTouches, skyClock } from './odin-sky-events.mjs';
 import { cycleAt, cycleEvents, eventsAt } from './odin-weather-events.mjs';
+import { heading } from './odin-town-path.mjs';
 
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
@@ -138,7 +139,7 @@ export function installWeatherArt(P) {
     const env = gfx.shadowLight.env; if (!env) return; facing = null; // 天色還沒算好就不知道太陽在哪，下一格再轉
     const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch);
   }
-  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); debris?.dispose(); wall?.dispose(); sea?.dispose(); bolt?.dispose(); storm?.dispose(); drift?.dispose(); veil?.dispose(); ring?.dispose(); act?.dispose(); skies.free(); if (mobs?.tex) Renderer.gl.deleteTexture(mobs.tex); wonders = funnel = debris = wall = sea = bolt = storm = drift = heaps = veil = ring = act = mobs = null; lift.clear(); hurt.clear(); }; // 結束：貼圖與程式全部還給顯示卡
+  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); debris?.dispose(); wall?.dispose(); sea?.dispose(); bolt?.dispose(); storm?.dispose(); drift?.dispose(); veil?.dispose(); ring?.dispose(); act?.dispose(); skies.free(); turnBack(true); if (mobs?.tex) Renderer.gl.deleteTexture(mobs.tex); wonders = funnel = debris = wall = sea = bolt = storm = drift = heaps = veil = ring = act = mobs = null; lift.clear(); hurt.clear(); }; // 結束：貼圖與程式全部還給顯示卡
   // 這張圖現在的事件（一秒查一次；換圖馬上查）。強度每格照時刻算
   function now() {
     const map = clean(P.map()), ms = gfx.clock();
@@ -168,7 +169,12 @@ export function installWeatherArt(P) {
   // 推開霧的人（第一個是主角）
   const foggers = () => { const me = heroAt(); return me ? near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, h: Altitude.getCellHeight(q.x, q.z) || 0 })) : []; };
   const kitOf = gl => ({ gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL }), groundOf = e => Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])); // 往上為正
-  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), skies = createSkyTouches({ gfx, kit: () => kitOf(Renderer.gl), height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, near, emote: (id, emo) => P.local?.({ e: 'emo', id, emo }), calm: () => still?.matches === true }); // 四個天象的互動
+  // 居民轉過去看天上：城鎮裡走動的交給 odin-town-life.mjs（會停下腳步）；站著的人只轉身，看完轉回來。只在自己的畫面上
+  const turned = new Map(), lookUp = (id, way, ms) => {
+    if (P.watch?.(id, way, ms)) return; const m = EntityManager.get(id); if (!m || m.walk?.total) return;
+    const was = turned.get(id)?.was ?? m.direction, dir = heading(way[0], way[1]); m.direction = dir; turned.set(id, { was, dir, until: gfx.clock() + ms });
+  }, turnBack = all => { for (const [id, t] of turned) if (all || gfx.clock() >= t.until || gfx.clock() < t.until - 20e3) { turned.delete(id); const m = EntityManager.get(id); if (m?.direction === t.dir) m.direction = t.was; } }; // 這段時間被別的事轉走的不動他
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), skies = createSkyTouches({ gfx, kit: () => kitOf(Renderer.gl), height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, near, emote: (id, emo) => P.local?.({ e: 'emo', id, emo }), watch: lookUp, calm: () => still?.matches === true }); // 四個天象的互動
   const wonderNow = e => { const env = gfx.shadowLight.env; return wonderOf(e, gfx.clock(), { ...env.sun, night: env.skyNight ?? env.tod.night, cover: P.skyLook().cover ?? 0, photo: P.photoSun() }); };
   function sheetOf(gl, e) { // 怪物圖：龍捲風那張圖才載，一場一次；載不到就只捲東西
     if (e.kind !== 'tornado') return null;
@@ -203,7 +209,7 @@ export function installWeatherArt(P) {
   // 櫻吹雪、落葉：空中的、會跑的、葉堆、身上積的，一次畫完；最強的那一瞬身邊的居民抬頭看
   function blow(e, ms, view, proj) {
     const env = gfx.shadowLight.env, me = heroAt(), calm = still?.matches === true, up = (x, z) => Math.max(Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, gfx.waterUp()); if (!me || env.indoor || !(sway(e, ms) > 0)) return;
-    drift ??= installDrift({ ...kitOf(Renderer.gl), foliage: gfx.foliage, heightAt: up });
+    drift ??= installDrift({ ...kitOf(Renderer.gl), foliage: gfx.foliage, light: gfx.shadowLight, heightAt: up });
     heaps ??= { gusts: gustsOf(e), state: createDrift({ kind: e.kind, piles: e.kind === 'leaves' ? pilesOf(e, { open: (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0 }) : [] }), at: ms, seen: null };
     const men = near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, y: up(q.x + 0.5, q.z + 0.5), bare: q.mob, npc: q.npc })), gust = heaps.gusts.find(t => ms >= t && ms < t + 1000);
     heaps.state.step(Math.min(0.1, Math.max(0, ms - heaps.at) / 1000), men); heaps.at = ms;
@@ -243,7 +249,7 @@ export function installWeatherArt(P) {
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args);
-    if (args[5]) { const e = on ? now() : null; if (e && WONDERS.includes(e.kind) && gfx.shadowLight.env) guard(() => { const [, view, proj] = args; if (skies.step(e, gfx.clock(), heroAt(), { view, proj, level: level(), w: wonderNow(e), tint: gfx.shadowLight.env.tod.tint })) skies.ground(view, proj); }); return r; } // 地面之後、角色之前那一次
+    if (args[5]) { const e = on ? now() : null; if (e && WONDERS.includes(e.kind) && gfx.shadowLight.env) guard(() => { const [, view, proj] = args; if (skies.step(e, gfx.clock(), heroAt(), { view, proj, level: level(), w: wonderNow(e), tint: gfx.shadowLight.env.tod.tint })) skies.ground(view, proj); if (turned.size) turnBack(false); }); return r; } // 地面之後、角色之前那一次
     last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && WONDERS.includes(e.kind)) guard(() => { last.draws = skies.above(args[1], args[2], Renderer.gl.drawingBufferWidth / Renderer.gl.drawingBufferHeight); }); if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e?.kind === 'typhoon' && e.eye && gfx.shadowLight.env) guard(() => { // 警戒期就編好；眼外不畫
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, me = heroAt(), [gl, view, proj] = args; ring ??= installEyewall(kitOf(gl)); ring.prepare();

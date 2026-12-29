@@ -1,5 +1,6 @@
 // G8L-211 真的落葉與櫻花：一張圖集 50 格（24 種葉、24 種花瓣與花萼、2 種整朵花），全部是真實照片去背；平常的落葉櫻花（odin-gfx-weather.mjs）和氣象事件的（odin-gfx-drift.mjs）共用同一份，遊戲裡沒有第二種畫法。
 // 每一片用自己的編號挑一格，大小、明暗小幅變化。圖集是私有素材（作者與授權見交付資料夾），裝法照水的貼圖包（odin-water-pack.mjs：手機 ASTC、桌機 -pc 同一份內容）。用到才抓；還沒到或抓不到＝那幾片先不畫。
+import { LIGHT } from './odin-gfx-glsl.mjs';
 import { fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
 
 export const LEAF_PACK = Object.freeze({ file: 'leaf-petal', sha: Object.freeze(['0e5ea308559efe9dcab62ff09744eeaf19dd6cf72a1d23fa9f0b61c6cc3e72fc', '48b40bbb3185973802bbc8a2a8cd5f3ca060e0c841d7acc0d83fabb9f92e1b7a']), bytes: Object.freeze([160881, 699306]) });
@@ -17,6 +18,14 @@ export const FOLIAGE_GLSL = [
 ].join(NL);
 // 片段：z 是這一片自己的 -1～1，px 是一個像素跨過多少 z。最小兩級的格邊有很淡的殘留：透明度 0.2 以下壓掉，遠處才不會有淡框
 export const FOLIAGE_FS = 'uniform sampler2D uLeaf; vec4 leafAt(vec4 cell, vec2 z, float px) { if (max(abs(z.x), abs(z.y)) > 1.0) return vec4(0.0); vec4 c = textureLod(uLeaf, cell.xy + (z * 0.5 + 0.5) * vec2(cell.z, cell.z * 2.0), log2(max(px * 0.5 * cell.z * 1024.0, 1.0)) - 0.4); c.a = clamp((c.a - 0.2) * 1.25, 0.0, 1.0); return c; }';
+// 地面的那一份光（太陽有沒有被樹、房子擋住、天光、雲影，odin-gfx-glsl.mjs LIGHT；同人形影的用法）：曬得到＝1、顏色不變，影子裡只剩天光，所以變暗、偏冷；最暗留三成五。沒有光影檔的地圖只吃雲影，沒接上（測試頁）＝1。
+// 頂點：vG211Pos＝拿哪一點去問有沒有被擋住。平面的光影檔問這一片順著陽光落到地上的那一點（uSunWay＝每高一格，影子往旁邊移幾格）；
+// 光影包（uG211World，odin-gfx-world-glsl.mjs worldRead）是立體的，直接問這一片自己：往山坡上推的那一點埋在土裡，空中的花瓣會全黑（12/30 天津町）
+export const LIT_VS = 'out vec3 vG211Pos; uniform vec2 uSunWay; uniform float uG211World; void litAt(vec3 w, float g) { if (uG211World > 0.5) { vG211Pos = vec3(w.x, -w.y, w.z); return; } vec2 p = w.xz + uSunWay * max(w.y - g, 0.0); vG211Pos = vec3(p.x, -g, p.y); }';
+export const LIT_FS = ['precision highp sampler2D; in vec3 vG211Pos;', LIGHT,
+  'vec3 leafLit() { if (uG211On < 0.5) return vec3(1.0); float cl = g211Cloud(vG211Pos.xz); if (uG211HasBake < 0.5) return vec3(mix(1.0, cl, 0.6));',
+  '  vec3 s = g211Bake(vG211Pos.xz); return clamp((uG211Sun * s.r * cl + uG211Sky * s.g) / max(uG211Sun + uG211Sky, vec3(0.01)), 0.35, 1.0); }'].join(NL);
+export const sunWay = d => { if (!d) return [0, 0]; const up = Math.max(0.25, Math.abs(d[1])); return [-d[0] / up, -d[2] / up]; }; // d：往太陽的方向（y 往上為負）
 export function cellTable(cells, out = new Float32Array(CELLS * 4)) { // 檔裡的 [x, y, 邊長, 真實半寬] → uCell
   cells.forEach(([x, y, size, half], i) => { const cut = size * INSET; out.set([(x + cut) / SHEET[0], (y + cut) / SHEET[1], (size - 2 * cut) / SHEET[0], half * (1 - 2 * INSET)], i * 4); }); return out;
 }

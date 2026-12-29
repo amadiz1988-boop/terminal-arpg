@@ -11,7 +11,8 @@ function sheet() {
 const MIN = 60e3, T0 = 1.8e12, leaves = new URLSearchParams(location.search).get('kind') === 'leaves', HOUSES = [[84, 109, 13, 10, 7], [100, 111, 14, 11, 8], [78, 92, 9, 13, 7], [116, 94, 11, 15, 8], [117, 76, 12, 14, 7], [80, 72, 10, 14, 8], [94, 66, 15, 10, 7]];
 const inside = (x, y) => HOUSES.some(([a, b, w, d]) => x >= a - 0.5 && x <= a + w + 0.5 && y >= b - 0.5 && y <= b + d + 0.5), TREES = [[93, 104], [107, 105], [90, 88], [113, 90], [98, 82]];
 const event = { id: leaves ? 'w-lab-1' : 'w-lab-2', kind: leaves ? 'leaves' : 'petals', view: { x: 101, y: 97 }, phases: { announce: T0 - 40 * MIN, warn: T0 - 15 * MIN, peak: T0, fade: T0 + 15 * MIN, clear: T0 + 23 * MIN } };
-const gusts = gustsOf(event), piles = leaves ? pilesOf(event, { open: (x, y) => !inside(x, y) && !TREES.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5) }) : [], heap = piles.find(p => Math.hypot(p.x - 101, p.y - 97) < 9) ?? { x: 101, y: 97 }, C = [heap.x + 0.5, heap.y + 0.5], tool = installDrift({ gl, glState, WebGL, foliage: createFoliage({ gl, glState, load: async () => sheet() }) });
+const foliage = createFoliage({ gl, glState, load: async () => sheet() }); while (!foliage.want()) await new Promise(r => setTimeout(r)); // 圖集先到，第一格就畫得出來
+const gusts = gustsOf(event), piles = leaves ? pilesOf(event, { open: (x, y) => !inside(x, y) && !TREES.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5) }) : [], heap = piles.find(p => Math.hypot(p.x - 101, p.y - 97) < 9) ?? { x: 101, y: 97 }, C = [heap.x + 0.5, heap.y + 0.5], tool = installDrift({ gl, glState, WebGL, foliage });
 let memory = createDrift({ kind: event.kind, piles }), run = null;
 const PINK = [0.93, 0.66, 0.75], RED = [0.72, 0.34, 0.16], tree = leaves ? RED : PINK;
 start({

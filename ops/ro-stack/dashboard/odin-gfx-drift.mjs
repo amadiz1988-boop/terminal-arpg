@@ -1,6 +1,6 @@
 // G8L-211 櫻吹雪、落葉互動的畫面：空中的花瓣繞開人、走過去在背後捲一圈；地上的被撥開、被陣風推著滾；葉堆踢得起來；停久了身上會積。規則在 odin-weather-drift.mjs。
 // 事件期間空中的花葉只有這一層（odin-gfx-weather.mjs 那邊的量是 0，只留鋪地）。每一片挑共用圖集的一格（odin-gfx-foliage.mjs，大小也在那裡）；位置全部在頂點著色器用編號算，每格只送一小包數字。
-import { FOLIAGE_FS, FOLIAGE_GLSL } from './odin-gfx-foliage.mjs';
+import { FOLIAGE_FS, FOLIAGE_GLSL, LIT_FS, LIT_VS, sunWay } from './odin-gfx-foliage.mjs';
 import { DRIFT, bigAt, windAt, windOf } from './odin-weather-drift.mjs';
 
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
@@ -13,7 +13,7 @@ const VS = [
   'precision highp float; precision highp int; uniform mat4 uMV, uP; uniform highp sampler2D uH; uniform ivec4 uN; uniform ivec3 uM; // 各段到第幾片；(每堆幾片, 每人幾片, 前幾個人會撥開花瓣)',
   'uniform float uT, uKind; uniform vec4 uC, uW, uG; // 中心 xz＋高度圖原點；風向 xz、空中與地上被帶了幾格；(最強 0～1, 掃到哪, 陣風, 空中剩幾成)',
   'uniform vec4 uAt[24], uBody[24], uVel[8], uTrail[32], uHeap[10], uKick[10]; // 人 (x, 高, z, 身上幾片)、(半寬, 身高, 掉之前幾片, 掉了幾秒)；速度；痕跡 (x, z, 幾秒前)；葉堆 (x, 高, z, 多滿)、(方向, 踢了幾秒)',
-  'out vec2 vQ; out float vA; out vec3 vCol; flat out vec4 vCell;', FOLIAGE_GLSL,
+  'out vec2 vQ; out float vA; out vec3 vCol; flat out vec4 vCell;', FOLIAGE_GLSL, LIT_VS,
   'float h1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }',
   'float h2(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }',
   'float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }',
@@ -21,7 +21,7 @@ const VS = [
   'vec2 wrap(vec2 p) { return uC.xy + mod(p - uC.xy + 15.0, 30.0) - 15.0; } // 世界對齊的盒子：鏡頭移動時花瓣不跟著跑',
   'float rim(vec2 p) { vec2 e = abs(p - uC.xy); return 1.0 - smoothstep(12.5, 15.0, max(e.x, e.y)); }',
   'mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }',
-  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vA = 0.0; vCol = vec3(0.0); vCell = vec4(0.0); }',
+  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vA = 0.0; vCol = vec3(0.0); vCell = vec4(0.0); vG211Pos = vec3(0.0); }',
   'void part(inout vec3 w, float g, float feel) { // 人把花瓣推開；走動的人在背後捲一小圈',
   '  for (int i = 0; i < uM.z; i++) { vec4 A = uAt[i]; vec2 d = w.xz - A.xz; if (dot(d, d) > 9.0 || w.y > A.y + uBody[i].y + 0.7) continue; float n = max(length(d), 0.02), R = uBody[i].x + 0.5; vec2 v = uVel[i].xy; float s = min(1.0, length(v) / 2.5);',
   '    if (n < R) w.xz += d / n * (R - n) * feel; if (s > 0.1) { vec2 B = A.xz - v / max(length(v), 0.01) * 1.0, k = w.xz - B; float e = exp(-dot(k, k) * 0.9) * s * feel; w.xz = B + turn(2.6 * e * (dot(k, vec2(-v.y, v.x)) > 0.0 ? 1.0 : -1.0)) * k + v * 0.14 * e; w.y += 0.55 * e; } }',
@@ -55,7 +55,7 @@ const VS = [
   '    float side = j % 2 == 0 ? 1.0 : -1.0; body = j < (leaf > 0.5 ? 3 : 5) ? vec2((n - mix(2.0, 1.0, leaf)) * mix(0.15, 0.24, leaf), mix(0.93, 0.99, leaf) - 0.028 * (n - 2.0) * (n - 2.0) * (1.0 - leaf)) : vec2(side * (0.2 + 0.05 * h1(n + f)), 0.57 - 0.018 * (n - 5.0) * (1.0 - leaf)); body = vec2(body.x * B.x * 2.0, body.y * B.y); if (!on) { body += vec2(side * 0.5 * B.w, -B.y * 0.9 * B.w * B.w + 0.2 * sin(B.w * 9.0)); a = 1.0 - smoothstep(0.8, 1.1, B.w); } w = A.xyz; stick = true; size *= mix(0.95, 0.62, leaf); up = 0.0;',
   '  }',
   '  if (a <= 0.01) { hide(); return; }',
-  '  float fade = a, spin = uT * (1.6 + 2.6 * r3) * (1.0 + 1.5 * uG.x) + r0 * 6.2832, flat_ = mix(1.0, 0.25 + 0.75 * abs(cos(spin)), up); vec2 e = turn(r1 * 6.2832 + up * uT * (0.5 + r2)) * (q * vec2(flat_, 1.0)) * size;',
+  '  litAt(w, stick ? w.y : ground(w.xz)); float fade = a, spin = uT * (1.6 + 2.6 * r3) * (1.0 + 1.5 * uG.x) + r0 * 6.2832, flat_ = mix(1.0, 0.25 + 0.75 * abs(cos(spin)), up); vec2 e = turn(r1 * 6.2832 + up * uT * (0.5 + r2)) * (q * vec2(flat_, 1.0)) * size;',
   '  if (stick) { vec4 v = uMV * vec4(w.x, -w.y, w.z, 1.0); vec3 y = normalize((uMV * vec4(0.0, -1.0, 0.0, 0.0)).xyz); v.xyz += y * body.y + vec3(body.x + e.x, e.y, 0.14); gl_Position = uP * v; }',
   '  else { w.y += size * up; vec3 lay = (uMV * vec4(e.x, 0.0, e.y, 0.0)).xyz; gl_Position = uP * (uMV * vec4(w.x, -w.y, w.z, 1.0) + vec4(mix(lay, vec3(e, 0.0), up), 0.0)); gl_Position.z -= 0.0004 * gl_Position.w * (1.0 - up); } // 平躺到立起連著轉；離地就抬高半片，下緣不會被地面切成直線',
   '  if (!stick) fade *= smoothstep(1.7, 2.3, gl_Position.w); // 太靠近鏡頭的淡掉，不擋畫面',
@@ -64,12 +64,12 @@ const VS = [
 ].join(NL);
 const FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in float vA; in vec3 vCol; flat in vec4 vCell; out vec4 o; uniform vec3 uTint;', FOLIAGE_FS,
-  'void main() { vec4 c = leafAt(vCell, vQ, max(length(dFdx(vQ)), length(dFdy(vQ)))); float a = c.a * vA; if (a < 0.02) discard; o = vec4(c.rgb * vCol * uTint * a, a); }',
+  'precision highp float; in vec2 vQ; in float vA; in vec3 vCol; flat in vec4 vCell; out vec4 o; uniform vec3 uTint;', FOLIAGE_FS, LIT_FS,
+  'void main() { vec4 c = leafAt(vCell, vQ, max(length(dFdx(vQ)), length(dFdy(vQ)))); float a = c.a * vA; if (a < 0.02) discard; o = vec4(c.rgb * vCol * leafLit() * uTint * a, a); }',
 ].join(NL);
 
-// gl、glState（odin-gfx.mjs trackGlState）、WebGL（Legacy Utils/WebGL.js）；heightAt(x, z)：世界座標的地面高度（往上為正）
-export function installDrift({ gl, glState, WebGL, foliage, heightAt = () => 0 }) {
+// gl、glState（odin-gfx.mjs trackGlState）、WebGL（Legacy Utils/WebGL.js）；light：gfx.shadowLight，和地面同一份光；heightAt(x, z)：世界座標的地面高度（往上為正）
+export function installDrift({ gl, glState, WebGL, foliage, light = null, heightAt = () => 0 }) {
   let program = null, vao = null, height = null, key = null, flakes = 0, uploads = 0; const loc = new Map(), U = n => { if (!loc.has(n)) loc.set(n, gl.getUniformLocation(program, n)); return loc.get(n); };
   const at = new Float32Array(MAX_PEOPLE * 4), body = new Float32Array(MAX_PEOPLE * 4), vel = new Float32Array(NEAR * 4), trail = new Float32Array(DRIFT.trail * 4), heap = new Float32Array(DRIFT.piles * 4), kick = new Float32Array(DRIFT.piles * 4), grid = new Float32Array(GRID * GRID);
   function prepare() { if (program) return; program = WebGL.createShaderProgram.call(WebGL, gl, VS, FS); loc.clear(); vao = gl.createVertexArray(); height = gl.createTexture(); key = null; }
@@ -86,7 +86,7 @@ export function installDrift({ gl, glState, WebGL, foliage, heightAt = () => 0 }
       const on = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE].map(c => glState.on[c]), func = [...glState.blend], prev = glState.program, mask = glState.depthMask, vaoWas = glState.vao ?? null, unit = glState.unit, set = (c, v) => (v ? gl.enable(c) : gl.disable(c));
       gl.activeTexture(gl.TEXTURE12); const texWas = glState.tex2d.get(gl.TEXTURE12) ?? null, leafWas = glState.tex2d.get(gl.TEXTURE11) ?? null; gl.bindTexture(gl.TEXTURE_2D, height);
       if (key !== `${ox},${oz}`) { key = `${ox},${oz}`; uploads++; for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) grid[y * GRID + x] = heightAt(ox + x, oz + y); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, GRID, GRID, 0, gl.RED, gl.FLOAT, grid); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); } // 走 4 格才重送一次
-      gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.useProgram(program); gl.bindVertexArray(vao);
+      gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.useProgram(program); light?.uniforms(program); gl.uniform2f(U('uSunWay'), ...sunWay(light?.sun)); gl.bindVertexArray(vao);
       gl.uniformMatrix4fv(U('uMV'), false, view); gl.uniformMatrix4fv(U('uP'), false, proj); gl.uniform1i(U('uH'), 12); gl.uniform4i(U('uN'), air, ground, heaps, total); gl.uniform3i(U('uM'), T.pile, Math.max(1, T.body[leaf]), Math.min(NEAR, n)); gl.uniform1f(U('uT'), Math.max(0, ms - event.phases.announce) / 1000); gl.uniform1f(U('uKind'), leaf); gl.uniform3f(U('uTint'), ...tint);
       gl.uniform4f(U('uC'), center[0], center[1], ox, oz); gl.uniform4f(U('uW'), way[0], way[1], wind.air, wind.slide); gl.uniform4f(U('uG'), big.env, big.go, calm ? wind.now * 0.5 : wind.now, Math.max(wind.amount, big.env));
       gl.uniform4fv(U('uAt'), at); gl.uniform4fv(U('uBody'), body); gl.uniform4fv(U('uVel'), vel); gl.uniform4fv(U('uTrail'), trail); gl.uniform4fv(U('uHeap'), heap); gl.uniform4fv(U('uKick'), kick);

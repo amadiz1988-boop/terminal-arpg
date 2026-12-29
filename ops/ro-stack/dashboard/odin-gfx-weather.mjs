@@ -12,7 +12,7 @@
 //     炸開高度 8 格（在主角頭上）改成 11～18 格（空拍機抬頭看得到），上升速度 2.5→9 格/秒（不然要升 5 秒）。
 // 為什麼不能直接用原廠：原廠每片／每顆一次 draw call，手機 CPU 4× 雪約 +5 ms、煙火上千顆更多（g211-vendor-weather run-A.json 桌機 雪 +1.3 ms）；
 //   而且雪、櫻花、落葉、雲霧素材正式站 404（同報告 4-1）。伺服器／Legacy 地圖表真的開了原廠天氣時照原廠畫、我們不疊（odin-gfx.mjs weatherPlan 看 vendorFx）。
-import { FOLIAGE_FS, FOLIAGE_GLSL, createFoliage } from './odin-gfx-foliage.mjs';
+import { FOLIAGE_FS, FOLIAGE_GLSL, LIT_FS, LIT_VS, createFoliage, sunWay } from './odin-gfx-foliage.mjs';
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
 
 // 四種落下物：speed 落速（格/秒）、top 生成高度（格）、box 主角周圍盒子半邊長（格）、size 大小（格）、rest 落地後留幾秒、sway 搖擺幅度（格）、swayHz、drift 受風比例。
@@ -76,7 +76,7 @@ export const FLAKE_VS = [
   'uniform vec4 uT; // (秒, 風 x 格/秒, 風 z 格/秒, 全服氣象事件的量 0～1)',
   'uniform vec4 uC; // (主角 x, 主角 z, 主角腳下高度（往上為正）, 水面高度)',
   'uniform vec3 uL; // 鋪地：(幾塊, 種類 1 花瓣 2 落葉, 鋪了幾成)',
-  FOLIAGE_GLSL,
+  FOLIAGE_GLSL, LIT_VS,
   'uniform ivec4 uN; // 累計終點：雪、櫻花、落葉、霧團',
   'uniform sampler2D uH; uniform vec2 uHO; // 主角周圍 64×64 格地面高度（往上為正）、左下角格號',
   'out vec2 vQ; out float vA; flat out int vKind; out vec3 vCol; out vec2 vUV; out float vSoft; flat out vec4 vCell;',
@@ -87,7 +87,7 @@ export const FLAKE_VS = [
   `const float SW[4] = ${arr(k => k.sway)}, SWF[4] = ${arr(k => k.swayHz)}, DR[4] = ${arr(k => k.drift)};`,
   `const vec4 SL0 = vec4(${SNOW_LAYERS.map(l => f(l[0])).join(', ')}, 1.0), SLA = vec4(${SNOW_LAYERS.map(l => f(l[1])).join(', ')}, 0.0), SLB = vec4(${SNOW_LAYERS.map(l => f(l[2])).join(', ')}, 0.0);`,
   `const vec4 SLS = vec4(${SNOW_LAYERS.map(l => f(l[3])).join(', ')}, 0.0), SLO = vec4(${SNOW_LAYERS.map(l => f(l[4])).join(', ')}, 0.0), SLV = vec4(${SNOW_LAYERS.map(l => f(l[5])).join(', ')}, 1.0);`,
-  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); vSoft = 0.0; vCell = vec4(0.0); }',
+  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); vSoft = 0.0; vCell = vec4(0.0); vG211Pos = vec3(0.0); }',
   'float groundAt(vec2 xz) { ivec2 c = ivec2(floor(xz - uHO)); return all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, ivec2(64))) ? texelFetch(uH, c, 0).r : uC.z; }',
   'float slopeAt(vec2 xz) { vec2 a = xz - 0.5, i = floor(a) + 0.5, f = a - floor(a); return mix(mix(groundAt(i), groundAt(i + vec2(1.0, 0.0)), f.x), mix(groundAt(i + vec2(0.0, 1.0)), groundAt(i + 1.0), f.x), f.y); }',
   'void lie(int i, vec2 q) { // 鋪在地上的：一塊裡有很多片（片段著色器排），每一片各挑圖集的一格',
@@ -95,7 +95,7 @@ export const FLAKE_VS = [
   '  float edge = 1.0 - smoothstep(0.75, 1.0, max(far.x, far.y)), rot = r1 * 6.2832; vec2 xz = at + mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * q * 1.1; bool wet = slopeAt(at) < uC.w - 0.1;',
   '  if (edge <= 0.0 || (wet && leaf)) { hide(); return; }',
   '  gl_Position = uP * uMV * vec4(xz.x, -(wet ? uC.w + 0.05 : slopeAt(xz) + 0.03), xz.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;',
-  '  vQ = q; vSoft = hf(u + 4u); vUV = vec2(0.0); vCell = vec4(0.0); vKind = leaf ? 6 : 5; vCol = vec3(1.0); vA = edge * uL.z * (wet ? 0.95 : 0.12 + 0.5 * r0 * r0);',
+  '  { float g = slopeAt(xz); litAt(vec3(xz.x, g, xz.y), g); } vQ = q; vSoft = hf(u + 4u); vUV = vec2(0.0); vCell = vec4(0.0); vKind = leaf ? 6 : 5; vCol = vec3(1.0); vA = edge * uL.z * (wet ? 0.95 : 0.12 + 0.5 * r0 * r0);',
   '}',
   'void main() {',
   '  int id = gl_VertexID, p = id / 6, c = id % 6;',
@@ -128,7 +128,7 @@ export const FLAKE_VS = [
   '    a = smoothstep(0.0, 0.8, age) * (onGround > 0.5 ? 1.0 - (age - fall) / rest : 1.0); // 淡入（原廠 FADEIN）、落地後慢慢淡掉',
   '  }',
   '  if (gale) { vec2 e = abs(w.xz - uC.xy) / B; a = min(a, 1.0) * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y))); }',
-  '  if (a <= 0.0) { hide(); return; }',
+  '  if (a <= 0.0) { hide(); return; } litAt(w, g);',
   '  float spin = age * (1.6 + 2.6 * r3) + r0 * 6.2832, rot = r1 * 6.2832 + age * (0.5 + r2) * (k == 0 ? 0.3 : 1.0) * (1.0 - onGround);',
   '  float flat_ = k == 1 || k == 2 ? mix(0.25 + 0.75 * abs(cos(spin)), 1.0, onGround) : 1.0; // 花瓣／葉子翻轉（側面變窄）；落地平躺',
   '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, 1.0)) * size;',
@@ -142,7 +142,7 @@ export const FLAKE_VS = [
 ].join(NL);
 export const FLAKE_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; flat in vec4 vCell; out vec4 o;', FOLIAGE_GLSL, FOLIAGE_FS,
+  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; flat in vec4 vCell; out vec4 o;', FOLIAGE_GLSL, FOLIAGE_FS, LIT_FS,
   'uniform vec3 uTint; uniform vec4 uMist; uniform sampler2D uNoise; // uTint 時段色；uMist＝霧團顏色＋濃度',
   'void main() {',
   '  float a, px = max(length(dFdx(vQ)), length(dFdy(vQ))); vec3 col = vCol;',
@@ -153,7 +153,7 @@ export const FLAKE_FS = [
   '    if (s > vA || length((c + 0.5 - vec2(row, 0.0)) / G - 0.5) > 0.52) discard; z = mat2(cos(s2 * 6.2832), sin(s2 * 6.2832), -sin(s2 * 6.2832), cos(s2 * 6.2832)) * (z - vec2(s2 - 0.5, s3 - 0.5) * 0.4);',
   '    int i = leafPick(fract(s3 * 7.0), leaf, true); float k = 1.1 / G / min(leafHalf(i, s2), 0.17); vec4 t = leafAt(uCell[i], z * k, px * G * k); a = 0.97 * t.a; col = t.rgb * leafTone(s2); }',
   '  else { float n = texture(uNoise, vUV).r; a = vA * uMist.a * (1.0 - smoothstep(0.15, 1.0, length(vQ))) * smoothstep(0.25, 0.75, n); col = uMist.rgb; }',
-  '  if (a <= 0.003) discard;',
+  '  if (a <= 0.003) discard; if (vKind != 0 && vKind != 3) col *= leafLit();',
   '  o = vec4(col * uTint * a, a);',
   '}',
 ].join(NL);
@@ -253,7 +253,7 @@ export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far
 }
 
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）、Altitude（Legacy Map/Altitude.js）、noise（odin-gfx 的雜訊貼圖）。
-export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), foliage = createFoliage({ gl, glState }) }) {
+export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), foliage = createFoliage({ gl, glState }), light = null }) {
   const flakeP = WebGL.createShaderProgram.call(WebGL, gl, FLAKE_VS, FLAKE_FS), fwP = WebGL.createShaderProgram.call(WebGL, gl, FIREWORK_VS, FIREWORK_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   let amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }, last = null, height = null, hOrigin = [0, 0], counts = [0, 0, 0, 0], sparks = 0, bursts = 0, lying = 0, anchors = new Map(), showKey = null, leafy = false, rebuilds = 0, drawnBursts = [];
@@ -281,7 +281,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     gl.useProgram(flakeP); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(U(flakeP, 'uMV'), false, plan.view); gl.uniformMatrix4fv(U(flakeP, 'uP'), false, plan.proj);
     gl.uniform4f(U(flakeP, 'uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], plan.art ?? 0); gl.uniform4f(U(flakeP, 'uC'), cx, cz, g, plan.water ?? -1e6);
-    gl.uniform3f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.lie?.[1] ?? 0); if (leafy) foliage.bind(name => U(flakeP, name));
+    gl.uniform3f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.lie?.[1] ?? 0); if (leafy) { light?.uniforms(flakeP); gl.uniform2f(U(flakeP, 'uSunWay'), ...sunWay(light?.sun)); foliage.bind(name => U(flakeP, name)); }
     gl.uniform4i(U(flakeP, 'uN'), counts[0], counts[1], counts[2], counts[3]); gl.uniform2f(U(flakeP, 'uHO'), hOrigin[0], hOrigin[1]);
     gl.uniform3f(U(flakeP, 'uTint'), ...(plan.tint ?? [1, 1, 1])); gl.uniform4f(U(flakeP, 'uMist'), ...(plan.mist ?? [0.82, 0.84, 0.88, 0.32]));
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, height); gl.uniform1i(U(flakeP, 'uH'), 12);
