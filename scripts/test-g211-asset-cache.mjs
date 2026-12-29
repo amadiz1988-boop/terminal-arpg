@@ -580,6 +580,36 @@ test('service worker: same version from the store with no request, changed file 
 test('service worker: the lobby, auction and gacha files, and the way an iPhone asks for a film (asset-sw.js)', { timeout: 60_000 }, async () => { await privateRules(); });
 
 test('service worker: the page-listed files\' version shards are fetched side by side once (warm-versions)', { timeout: 60_000 }, async () => { await warmRules(); });
+// Chrome 中止同一支影音前後段來源不同的播放：網路回應有網址，本機切的段沒有。交給 <video>／<audio> 的每一段都不帶網址，其餘照伺服器的。
+async function oneSourceRules(source = SW) {
+  const FILM = '/ro/client/npcs/film.mp4', NAMED = '/assets/ui-themes/merchant-trump/loop.0123456789abcdef.mp4', text = 'film-bytes!', base = fakeServer({ [FILM]: text, [NAMED]: text });
+  const asIfFetched = (response, url) => Object.defineProperty(response, 'url', { value: url.href });
+  for (const file of [FILM, NAMED]) {
+    let body, answers = 0;
+    const world = swWorld((url, range) => { const answer = base(url, range); if (url.pathname !== file) return answer;
+      answers++; if (range !== 'bytes=0-') return asIfFetched(answer, url);
+      return asIfFetched(new Response(new ReadableStream({ start(c) { body = c; c.enqueue(new TextEncoder().encode('film-')); } }), { status: 206, statusText: 'Partial Content', headers: { ...Object.fromEntries(answer.headers), etag: '"e"' } }), url); }, source);
+    await world.request('/', { mode: 'navigate' });
+    const first = await Promise.race([world.raw(file, 'bytes=0-'), new Promise(resolve => { setTimeout(resolve, 2000, null); })]);
+    assert.ok(first, 'the first bytes reach the element before the last ones are here');
+    assert.equal(first.url, '', 'the first piece carries no network address');
+    assert.equal(first.status, 206); assert.equal(first.statusText, 'Partial Content'); assert.equal(first.headers.get('content-range'), `bytes 0-${text.length - 1}/${text.length}`);
+    assert.equal(first.headers.get('etag'), '"e"'); if (file === FILM) assert.equal(first.headers.get('x-asset-v'), sha(text).slice(0, 16));
+    const reader = first.body.getReader(); assert.equal(new TextDecoder().decode((await reader.read()).value), 'film-');
+    const jumped = await world.raw(file, 'bytes=5-'); // asked while the rest still comes in: this one goes to the network
+    assert.equal(jumped.url, '', 'a later piece from the network looks the same'); assert.equal(await jumped.text(), 'bytes!');
+    body.enqueue(new TextEncoder().encode('bytes!')); body.close(); assert.equal(new TextDecoder().decode((await reader.read()).value), 'bytes!');
+    await world.stored(); answers = 0;
+    const later = await world.request(file, { range: 'bytes=5-' }); // 擱一陣子再播：從本機切
+    assert.equal(later.url, first.url, 'the pieces before and after the pause have one source'); assert.equal(await later.text(), 'bytes!'); assert.equal(answers, 0, 'the whole file came down once');
+  }
+  // 沒登入之類的回答不動；不是分段的請求也不動（頁面會看它的網址）。
+  const refused = asIfFetched(new Response('{"error":"login"}', { status: 401 }), new URL(ORIGIN + NAMED)), out = swWorld((url, range) => (url.pathname === NAMED ? refused : base(url, range)), source);
+  await out.request('/', { mode: 'navigate' }); assert.equal(await out.raw(NAMED, 'bytes=0-'), refused);
+  const plain = swWorld((url, range) => { const answer = base(url, range); return url.pathname === NAMED ? asIfFetched(answer, url) : answer; }, source);
+  await plain.request('/', { mode: 'navigate' }); assert.notEqual((await plain.raw(NAMED)).url, '');
+}
+test('service worker: every piece of a film or song has one source, before and after a pause (asset-sw.js)', { timeout: 60_000 }, async () => { await oneSourceRules(); });
 test('service worker and server name a URL the same way', { timeout: 30_000 }, async () => {
   await keyParity(await import('../ops/ro-stack/dashboard/asset-versions.mjs'));
 });
@@ -705,6 +735,11 @@ const SW_MUTANTS = [
   ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {})); }", 'else release();'],
   ['whole file before the first byte', 'void stored.then(finish); return response;', 'await stored; finish(); return response;'],
   ['public list asks the table', "if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request);", ''],
+  ['pieces from two sources', "request.headers.has('range') ? answer(event, url).then(own) : answer(event, url)", 'answer(event, url)'],
+  ['first piece only', 'if (!response.url || ', "if (!response.url || !(response.headers.get('content-range') ?? '').startsWith('bytes 0-') || "],
+  ['headers dropped', 'statusText: response.statusText, headers: response.headers }', 'statusText: response.statusText }'],
+  ['refusal rebuilt', '(response.status !== 200 && response.status !== 206)', 'false'],
+  ['every answer rebuilt', "request.headers.has('range') ? answer(event, url).then(own) : answer(event, url)", 'answer(event, url).then(own)'],
   ['stream not kept', "if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);", ''],
   ['stream kept unconfirmed', "&& !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);\n    if (whole)", "&& true;\n    if (whole)"],
   ['partial 206 kept', 'Number(span[1]) + 1 === Number(span[2])', 'true'],
@@ -783,7 +818,7 @@ test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a
   for (const [name, from, to] of SW_MUTANTS) {
     const source = swap(SW, from, to);
     const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
-    try { await swRules(source); await answered(() => privateRules(source)); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+    try { await swRules(source); await answered(() => privateRules(source)); await answered(() => oneSourceRules(source)); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
   }
   for (const [name, from, to] of SERVER_MUTANTS) {
     let mod;
