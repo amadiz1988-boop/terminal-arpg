@@ -180,7 +180,7 @@ test('主角走過的水：河湖池和海面同一條路；站住不到兩秒�
     walk(); const [a, b, r2] = ring(); assert.equal(r2 > 0, wet, `${map} ${floor}`); if (wet) assert.ok(Math.hypot(x - a, 40.5 - b) < Math.sqrt(r2) && Math.hypot(30.5 - a, 40.5 - b) < Math.sqrt(r2), '圍得住整條'); g.run(60, 33); assert.deepEqual(ring(), [0, 0, 0], '站住兩秒');
     walk(); g.sea.leave(); g.enter(); await g.ready(); g.run(2, 33); assert.deepEqual(ring(), [0, 0, 0], '離開再進來'); g.sea.leave();
   }
-  for (const look of Object.values(KINDS)) assert.match(freshCode(look, 0)[1], /wake\(vP\.xy, n\)[\s\S]*lin = mix\(lin, [^;]+, foam\)[\s\S]*color = /, '先加這一段才出顏色');
+  for (const look of Object.values(KINDS)) assert.match(freshCode(look, 0)[1], /wake\(vP\.xy, V\.xz, n\)[\s\S]*lin = mix\(lin, [^;]+, foam\)[\s\S]*color = /, '先加這一段才出顏色');
 });
 test('室內：不映天空、不編下雨那支；倒影表只映 25 格內的火把，近的先', async () => {
   const at = (x, z, id = 47) => ({ id, pos: [x - 40, -4, z - 40] }), g = visit('prt_sewb1', { torches: () => [at(40, 45), at(40, 30), at(300, 30), at(41, 31, 26)] }); g.enter(); await g.ready(); g.set.env = { ...sky('rain', 1), climate: 'indoor', indoor: true }; g.frame(); const texts = [...g.live].filter(([, k]) => k === 'Program').map(([p]) => p.text); assert.ok(texts.length > 5 && !texts.some(s => s.includes('#define RAIN 1') || s.includes('uCloud')), '沒有下雨、沒有雲'); assert.ok(texts.some(s => s.includes('#define ROOM 1')));

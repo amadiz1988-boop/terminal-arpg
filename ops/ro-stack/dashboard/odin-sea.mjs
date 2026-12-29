@@ -288,6 +288,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   function drip(m, { p, u }, { rows, n }, sheet, warmup = false) { // 腳邊濺起來、身上滴下來的水
     const was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet); gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uD, rows); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : n * DRIP_POINTS); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
+  const kick = (m, front) => { if (m.kicks && m.kick?.u && m.kicks.half(front, m.eye)) drip(m, m.kick, m.kicks, m.foamy); }; // 踩水的水花：人後面的先畫、前面的等人畫完
   function slap(m, warmup = false) { // 浪拍上碼頭的水簾：一段牆一份網格（crownMesh），全部在頂點著色器裡算；沒水花的牆段第一步就丟掉
     const was = glState.program, cull = glState.on[gl.CULL_FACE], e = m.slap; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.foamy); gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); over(); gl.depthMask(false); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.pier); gl.drawElementsInstanced(gl.TRIANGLES, m.crown, gl.UNSIGNED_SHORT, 0, warmup ? 1 : m.piers); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
@@ -297,7 +298,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   // 人都在海面之後畫：人物半透明的邊會占住深度，先畫的話身邊會透出一圈沒有水的地。站在水裡的前面多畫一次、不寫深度：那一次只畫水面以下，海面蓋在上面；這裡只畫水面以上（odin-wade.mjs）
   const awash = () => Boolean(mad && M.flood?.u && M.fury.flood.on), sort = e => { if (e.culled || !e.position) return; const p = e.position, deep = Math.max(M.at.level - p[2], awash() ? M.fury.flood.deep(p[0] + 0.5, p[1] + 0.5) : 0); if (deep > 0.03) feet.push(e, deep); else dry.push(e); }, cull = (list, on) => { for (let i = 0; i < list.length; i++) list[i].culled = on; };
-  const waders = createWade({ gl, glState, SpriteBatch, units: { shore: UNIT.uShore, sky: UNIT.uSkyR }, splash: (x, z, dx, dz, side, k, deep) => M?.kicks?.put(KIND.kick, x + dx * 0.55 - dz * 0.1 * side, 0.01, z + dz * 0.55 + dx * 0.1 * side, [dx, dz], k * (0.35 + Math.min(deep, 0.4))) });
+  const waders = createWade({ gl, glState, SpriteBatch, units: { shore: UNIT.uShore, sky: UNIT.uSkyR }, splash: (x, z, dx, dz, side, k, deep, who) => M?.kicks?.put(KIND.kick, x + dx * 0.55 - dz * 0.1 * side, 0.01, z + dz * 0.55 + dx * 0.1 * side, [dx, dz], k * (0.35 + Math.min(deep, 0.4)), 0, who) });
   const soaked = m => ({ secs: m.now / 1000, glow: m.glow, surf: m.at.surf ? U.subarray(AT.uSurf, AT.uSurf + 4) : null, clock: U[AT.uLevel + 3], size: m.at.surf ? m.data.size : undefined, lit: m.color.map(v => v * Math.max(m.sun[1], 0)) });
   function hook() { // 裝在 installGfx、人物影子之後
     const { init, render } = Water, { render: folk } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
@@ -306,9 +307,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     Water.render = function () { if (live) return; if (!M || M.spare === true) render.apply(this, arguments); if (late) { late = false; const use = pick(M); if (use?.u) paint(M, use, false); } }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     EntityManager.render = function (...args) {
       if (!due || args[4]) return folk.apply(this, args); due = false; feet.length = dry.length = 0; const up = awash(); if (M.at.surf || M.at.look || up) EntityManager.forEach(sort);
-      const legs = feet.length > 0; if (legs) { waders.begin(feet, soaked(M)); waders.below(); cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); waders.above(); } } kicked = seen; const use = pick(M); if (mad && M.fury.c) burst(M, true); if (use?.u) paint(M, use); if (up) pour(M); if (mad && M.fury.n) hits(M, UNDER); try { return folk.apply(this, args); } finally { if (legs) waders.end(); }
+      const legs = feet.length > 0; if (legs) { waders.begin(feet, soaked(M)); waders.below(); cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); waders.above(); } } kicked = seen; const use = pick(M); if (mad && M.fury.c) burst(M, true); if (use?.u) paint(M, use); if (up) pour(M); if (mad && M.fury.n) hits(M, UNDER); if (kicked) kick(M, false); try { return folk.apply(this, args); } finally { if (legs) waders.end(); }
     };
-    EffectManager.render = function (...args) { const r = effects.apply(this, args); if (wet && !args[5]) { wet = false; splash(M); } if (hem && !args[5]) { hem = false; slap(M); } if (mad && !args[5]) { mad = false; hits(M, LATE); if (M.fury.c) burst(M, false); if (M.fury.flood.n && M.drips?.u) drip(M, M.drips, M.fury.flood, M.sheet.grain); } if (kicked && !args[5]) { kicked = false; if (M?.kicks?.n && M.kick?.u) drip(M, M.kick, M.kicks, M.foamy); } return r; }; // 水幕最後畫，才蓋得住雨打在海上的小水花
+    EffectManager.render = function (...args) { const r = effects.apply(this, args); if (wet && !args[5]) { wet = false; splash(M); } if (hem && !args[5]) { hem = false; slap(M); } if (mad && !args[5]) { mad = false; hits(M, LATE); if (M.fury.c) burst(M, false); if (M.fury.flood.n && M.drips?.u) drip(M, M.drips, M.fury.flood, M.sheet.grain); } if (kicked && !args[5]) { kicked = false; if (M) kick(M, true); } return r; }; // 水幕最後畫，才蓋得住雨打在海上的小水花
     PostProcess.prepare = function (...args) { if (M?.low && !seen) raise(M); if (seen && M?.sky && !M.low) { reflect(M, performance.now()); if (M.at.look) pool.mirror(M, U); } live = seen = due = late = wet = hem = mad = false; return prepare.apply(this, args); }; // 倒影趁清畫面之前更新，不打斷場景那一張；浪牆逼到眼前那一秒半不更新；上一格沒畫到海，一半大的小圖就還掉
   }
   return { hook, covers, step, enter,

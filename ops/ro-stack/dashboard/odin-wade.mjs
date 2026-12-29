@@ -45,7 +45,7 @@ export function injectWade(vs, fs) {
   const f = put(put(put(fs, main, `${FS}${NL}${main}${NL}${TOP}`), 'if ( textureSample.a == 0.0 )', `${MARK}if ( textureSample.a == 0.0 )`), 'if (uFogUse) {', `if (vG211Dip.x > 0.0) fragColor.rgb = g211Soak(fragColor.rgb);${NL}    if (uFogUse) {`);
   return v && f ? [v, f] : null;
 }
-// units：海面的岸邊表、天空倒影小圖在第幾格；splash(x, z, 往哪走 x, z, 哪一隻腳 ±1, 多兇, 水多深)：走路時每一步，前腳踩下去那一刻的水花
+// units：海面的岸邊表、天空倒影小圖在第幾格；splash(x, z, 往哪走 x, z, 哪一隻腳 ±1, 多兇, 水多深, 主人的位置)：走路時每一步，前腳踩下去那一刻的水花
 export function createWade({ gl, glState, SpriteBatch = null, units, splash = () => {} }) {
   const U = new Float32Array(16), list = [], gait = new WeakMap(); let prog = null, at = null, low = false;
   function tag(q, from, w) { // 剛寫進批次的那幾筆（一個人可能好幾張圖：身體、頭）用同一個深度
@@ -67,7 +67,7 @@ export function createWade({ gl, glState, SpriteBatch = null, units, splash = ()
       U[1] = secs % 3600; U[2] = glow; U.fill(0, 4, 8); if (surf) U.set(surf, 4); U[8] = clock; U[9] = 1 / size[0]; U[10] = 1 / size[1]; U.set(lit, 12); end(); // 上一格畫到一半出錯、沒收尾：先還原，不會一層包一層
       for (let i = 0; i < people.length; i += 2) {
         const e = people[i], deep = people[i + 1], [x, z] = e.position; let g = gait.get(e); const first = !g; if (first) gait.set(e, g = { x, z, t: -Infinity, stir: 0, foot: NaN, dx: 0, dz: 0 }); const dt = secs - g.t, foot = Math.floor(((e.walk?._motionPhase ?? NaN) - WADE.land[0]) / WADE.land[1]); // 走到第幾張：原廠 EntityRender.js calcAnimation 記在 walk 上
-        if (dt > 0) { const go = Math.hypot(x - g.x, z - g.z), v = dt < 0.5 && go < 4 ? Math.min(1, go / dt / WADE.fast) : e.ACTION && e.action === e.ACTION.WALK ? 1 : 0; g.stir += (v - g.stir) * Math.min(1, dt / (v > g.stir ? 0.08 : 0.35)); if (go > 0.01) { g.dx = (x - g.x) / go; g.dz = (z - g.z) / go; } g.x = x; g.z = z; g.t = secs; if (dt < 0.5 && v > 0.4 && foot > g.foot) splash(x + 0.5, z + 0.5, g.dx, g.dz, foot & 1 ? 1 : -1, v, deep); g.foot = foot; }
+        if (dt > 0) { const go = Math.hypot(x - g.x, z - g.z), v = dt < 0.5 && go < 4 ? Math.min(1, go / dt / WADE.fast) : e.ACTION && e.action === e.ACTION.WALK ? 1 : 0; g.stir += (v - g.stir) * Math.min(1, dt / (v > g.stir ? 0.08 : 0.35)); if (go > 0.01) { g.dx = (x - g.x) / go; g.dz = (z - g.z) / go; } g.x = x; g.z = z; g.t = secs; if (dt < 0.5 && v > 0.4 && foot > g.foot) splash(x + 0.5, z + 0.5, g.dx, g.dz, foot & 1 ? 1 : -1, v, deep, e.position); g.foot = foot; }
         if (first || typeof e.renderEntity !== 'function') continue; // 第一次在水裡看到的那一格先不動：人形影子（odin-actor-shadow.mjs watch）要先包好原廠那一支，不然一出現就在水裡的人永遠沒有影子
         const w = { e, deep, stir: g.stir, own: e.renderEntity }; list.push(w); e.renderEntity = (...a) => draw(w, a);
       }
