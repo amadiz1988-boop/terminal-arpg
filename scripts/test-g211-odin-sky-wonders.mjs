@@ -56,6 +56,11 @@ void test('日蝕、血月：遮住的比例、光照只往暗處走、全食與
   for (const kind of ['rainbow', 'meteors']) assert.equal(wonderLight({ kind, strength: 1, ...GOOD[kind] }), NEUTRAL);
 });
 
+void test('日蝕、血月過最高點（leaving 換邊）那一刻影子不跳', () => {
+  for (const s of [1, 0.999]) { const jump = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); assert.ok(jump(bloodState(s).shadow, bloodState(s, true).shadow) < 0.01, `血月 ${s}`); assert.ok(jump(eclipseState(s).moon, eclipseState(s, true).moon) < 0.01, `日蝕 ${s}`); }
+  assert.ok(bloodState(0.3).shadow[0] > 1 && bloodState(0.3, true).shadow[0] < -1, '還是從一邊進、另一邊出');
+});
+
 void test('流星：同一刻每個人同一批、都離開同一個輻射點、一輪有明顯更亮的火流星、數量有上限、強度小顆數少', () => {
   const out = new Float32Array(METEOR_MAX * 12), again = new Float32Array(METEOR_MAX * 12), radiant = skyDirection(RADIANT.elev, RADIANT.turn); let most = 0, big = 0, full = 0, half = 0, seen = 0;
   for (let t = 0; t < LOOP; t += 0.25) {
@@ -112,6 +117,14 @@ void test('不和地平線、霧打架：貼著地平線幾乎不動，跟著空
     assert.ok(foot <= 4 && high > foot + 3, `${kinds[i]} 地平線邊 ${foot}、上面 ${high}`); });
 });
 
+void test('流星落到地平線：光暈不溢到地平線以下，貼著地平線跟著空氣淡掉', { timeout: 60000 }, async () => {
+  const out = new Float32Array(METEOR_MAX * 12); let hit = null; // 找一顆很亮、頭正好在地平線邊的
+  for (let t = 0; t < LOOP && !hit; t += 0.01) { const n = activeMeteors(t, 1, 0, out); for (let i = 0; i < n; i++) if (out[i * 12 + 7] > 1 && Math.abs(out[i * 12 + 5]) < 0.004) hit = { time: t, az: Math.atan2(out[i * 12 + 4], out[i * 12 + 6]) / RAD }; }
+  assert.ok(hit); const cam = camera(hit.az, 2, 14), [r] = await run([{ o: of('meteors', { time: hit.time, airTop: 0.156 }), cam }]); let below = 0, foot = 0, high = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const h = -rayOf(cam, x, y)[1], v = Math.max(...at(r, x, y)); if (h < -0.001) below = Math.max(below, v); else if (h < 0.01) foot = Math.max(foot, v); else high = Math.max(high, v); }
+  assert.ok(below === 0 && foot < 12 && high > foot, JSON.stringify({ hit, below, foot, high }));
+});
+
 void test('彩虹：以反太陽點為中心，主虹約 42 度紅外紫內、副虹約 51 度順序相反較淡、兩虹之間比外面暗', { timeout: 60000 }, async () => {
   const anti = LOW_SUN.map(v => -v), cams = [camera(90, 30, 44), camera(60, 14, 50), camera(118, 14, 50)], gray = 110, rs = await run(cams.map(cam => ({ o: of('rainbow'), cam, back: Array(3).fill(gray / 255) })));
   const bins = Array.from({ length: 300 }, () => [0, 0, 0, 0]); // 每 0.2 度一格
@@ -145,7 +158,7 @@ void test('時間久了不抖：伺服器時刻那麼大的秒數，畫面和同
 
 void test('日蝕：全食時太陽是黑的、旁邊有白的日冕、天頂比地平線暗；血月：暗紅，不是鮮紅', { timeout: 60000 }, async () => {
   const day = [0.35, 0.52, 0.80], cam = camera(180, 45, 30), wide = camera(180, 28, 60), moon = camera(140, 35, 16);
-  const [half, total, sky, blood, bite] = await run([{ o: of('eclipse', { strength: 0.55 }), cam, back: day }, { o: of('eclipse'), cam, back: day }, { o: of('eclipse'), cam: wide, back: day }, { o: of('bloodmoon'), cam: moon, back: [0.03, 0.05, 0.12] }, { o: of('bloodmoon', { strength: 0.4 }), cam: moon, back: [0.03, 0.05, 0.12] }]);
+  const [half, total, sky, blood, bite] = await run([{ o: of('eclipse', { strength: 0.55 }), cam, back: day }, { o: of('eclipse'), cam, back: day }, { o: of('eclipse'), cam: wide, back: day }, { o: of('bloodmoon'), cam: moon, back: [0.03, 0.05, 0.12] }, { o: of('bloodmoon', { strength: 0.35 }), cam: moon, back: [0.03, 0.05, 0.12] }]);
   const px = Math.tan(1.5 * RAD) * cam.proj[5] * H / 2, C = [W / 2, H / 2]; assert.ok(sum(at(total, ...C)) < 40, `月亮擋住 ${at(total, ...C).join()}`);
   const ring = Array.from({ length: 24 }, (_, i) => at(total, Math.round(C[0] + Math.cos(i * 15 * RAD) * px * 1.18), Math.round(C[1] + Math.sin(i * 15 * RAD) * px * 1.18))), bright = ring.reduce((s, c) => s + sum(c), 0) / 24; assert.ok(bright > 250, `日冕 ${bright}`); assert.ok(ring.every(c => Math.abs(c[0] - c[2]) < 70), '日冕是白的');
   let lit = 0, dark = 0; for (let y = -px | 0; y <= px; y++) for (let x = -px | 0; x <= px; x++) if (Math.hypot(x, y) < px * 0.95) { if (sum(at(half, C[0] + x, C[1] + y)) > 620) lit++; else dark++; } assert.ok(lit > dark * 0.3 && dark > lit * 0.3, `偏食缺一塊 ${lit} ${dark}`);
