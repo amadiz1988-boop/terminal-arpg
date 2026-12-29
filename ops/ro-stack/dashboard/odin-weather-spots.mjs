@@ -18,7 +18,7 @@ export const PLACES = Object.freeze({
   斐揚: Object.freeze(three('payon', [[151, 210], [160, 209]], [[234, 240], [246, 239]], [[118, 59], [126, 57]])),
   斐揚郊外: Object.freeze(three('pay_fild08', [[147, 100], [147, 111]], [[200, 218], [206, 208]])),
   斐揚森林: Object.freeze(three('pay_fild01', [[104, 107], [104, 119]], [[167, 259], [157, 253]], [[248, 252], [237, 248]])),
-  夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]])]),
+  夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]]).map(s => Object.freeze({ ...s, not: Object.freeze(['tornado']) }))]), // 大龍捲風只在城外的遺跡，不進城
   夢羅克沙漠: Object.freeze([...three('moc_fild11', [[208, 190], [220, 189]], [[304, 276], [315, 271]]), ...three('moc_fild12', [[175, 159], [179, 166]], [[74, 358], [86, 361]])]),
   夢羅克郊外: Object.freeze(three('moc_fild07', [[309, 100], [316, 90]], [[140, 109], [147, 105]], [[240, 125], [242, 133]])),
   吉芬: Object.freeze(three('geffen', [[88, 52], [85, 60]], [[151, 57], [148, 49]], [[189, 135], [189, 123]])),
@@ -48,7 +48,8 @@ const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.
 export const KINDS = Object.freeze({
   typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40 },
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY },
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY },
+  // rare 平常不去的地方：odds 幾成機會先試那裡（天氣常常不合，排得成的約一半）、when 那一刻的天氣要合（不合就照舊挑平常的地點）。沙漠的大龍捲風只跟著沙暴前緣來：沙剛捲進來的 15 分鐘內（使用者 12/29「沙漠也會裹著一層沙」；中控 12/30：約草原的三分之一）
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, rare: Object.freeze({ place: '夢羅克', odds: 0.6, when: (w, ms) => w.kind === 'sand' && ms - w.startsAt < 15 * 60e3 }) },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet },

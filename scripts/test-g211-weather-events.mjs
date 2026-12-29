@@ -38,9 +38,16 @@ const CHECKS = {
   variety({ E, S }) { for (const from of STARTS) assert.deepEqual([...new Set(month(E, from).map(e => e.kind))].sort(), Object.keys(S.KINDS).filter(k => !S.KINDS[k].unseen).sort(), '三十天內有畫面的每種都出現，沒畫面的一次都沒有'); },
   places({ E, S }) { // 停用、待補的不會排到；發生地一定有一句台詞念這個地名
     for (const from of STARTS) for (const e of month(E, from)) {
-      assert.ok(S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`);
+      assert.ok(S.KINDS[e.kind].rare?.place === e.place || S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`); // 稀有地點還沒錄音，只有字
       const at = S.PLACES[e.place].find(s => s.map === e.map && s.at[0] === e.x && s.at[1] === e.y); assert.ok(at && !at.todo && !at.not?.includes(e.kind), `${e.id} ${e.map}`);
     }
+  },
+  desert({ E }) { // 沙漠的大龍捲風：很少見（草原的三分之一上下）、只在沙暴剛捲進來時、不進城；塵捲風照舊是主角
+    const n = { grass: 0, sand: 0, devil: 0 }, from = E.cycleAt(STARTS[0]); for (let c = from; c < from + 6 * 365; c++) for (const e of E.cycleEvents(c)) {
+      const dry = /^mo/.test(e.map); if (e.kind === 'dustdevil' && dry) n.devil++; if (e.kind !== 'tornado') continue; n[dry ? 'sand' : 'grass']++; if (!dry) continue;
+      const w = weatherAt(e.map, e.phases.peak); assert.ok(e.map === 'moc_ruins' && w.kind === 'sand' && e.phases.peak - w.startsAt < 15 * MIN, `${e.id} ${e.map} ${w.kind}`);
+    }
+    assert.ok(n.sand / n.grass > 0.2 && n.sand / n.grass < 0.45 && n.devil > 2 * n.sand, JSON.stringify(n));
   },
   words({ E, S }) { // 念的每一句：沒停用、地名對、念的時候是真的
     const text = new Map(S.LINES.map(l => [l.text, l]));
@@ -70,6 +77,7 @@ void test('三十天：同時最多一大兩小、時間長度、同地不撞', 
 void test('三十天：每種現象都出現', () => CHECKS.variety(REAL));
 void test('三十天：發生地和台詞念的地名一致，停用與待補的不會排到', () => CHECKS.places(REAL));
 void test('三十天：每一句念的時候都是真的（今晚、今晚八點、雨停、全食、瘋狗浪）；一件事只有預告、正在發生各一則，結束不播', () => CHECKS.words(REAL));
+void test('一年：沙漠的大龍捲風很少見、只跟著沙暴前緣來、不進城', () => CHECKS.desert(REAL));
 void test('三十天：相鄰兩則不同主播，七位都輪到', () => CHECKS.hosts(REAL));
 
 void test('任意兩台結果相同：不同時區、不同語言、不同查詢順序', () => {
@@ -174,6 +182,7 @@ const MUTANTS = [
   ['now', EV, 'e.phases.clear > ms && e.phases.announce <= ms + ahead)', 'e.phases.clear + 5 * MIN > ms && e.phases.announce <= ms + ahead)', '結束了還在播'],
   ['now', EV, "ms < nowFrom(event) ? 'ahead' : 'now'", "'ahead'", '正在發生還說預告'],
   ['words', EV, "[['ahead', event.phases.announce], ['now', nowFrom(event)]]", "[['ahead', event.phases.announce], ['now', nowFrom(event)], ['now', event.phases.fade]]", '同一種播兩次'],
+  ['desert', EV, ' || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))', '', '晴天憑空出現沙漠龍捲風'], ['desert', SP, 'odds: 0.6', 'odds: 1', '沙漠龍捲風太常出現'],
   ['hosts', EV, 'if (h !== before && mod(h + reach, HOSTS) !== after) return h;', 'return h;', '兩輪接頭同一位'],
 ];
 CHECKS.now = ({ E }) => nowCheck(E);

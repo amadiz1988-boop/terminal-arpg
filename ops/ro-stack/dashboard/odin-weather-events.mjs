@@ -38,12 +38,13 @@ const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
-  const lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), places = placesOf(kind), turn = Math.floor(unit('place', id) * places.length);
-  for (let i = 0; i < places.length; i++) {
-    const place = places[(turn + i) % places.length], where = pickOf(PLACES[place].filter(s => !s.todo && !s.not?.includes(kind)), 'spot', id, place), { map } = where, all = [], liked = [];
+  const { rare } = KINDS[kind], lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), usual = placesOf(kind), turn = Math.floor(unit('place', id) * usual.length), places = usual.map((_, i) => usual[(turn + i) % usual.length]);
+  if (rare && unit('rare', id) < rare.odds) places.unshift(rare.place); // 天氣不合就往下挑平常的
+  for (const place of places) {
+    const where = pickOf(PLACES[place].filter(s => !s.todo && !s.not?.includes(kind)), 'spot', id, place), { map } = where, all = [], liked = [];
     for (let peak = start + lead; peak + length + TIMES.fade * MIN <= start + CYCLE; peak += MIN) {
       const time = { announce: peak - lead, clear: peak + length + TIMES.fade * MIN };
-      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length)) continue; // 同一張圖、同一個地名不會同時有兩件事
+      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length) || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))) continue; // 同一張圖、同一個地名不會同時有兩件事
       all.push(peak); if (KINDS[kind].likes?.(weatherAt(map, peak))) liked.push(peak);
     }
     if (!all.length) continue;
