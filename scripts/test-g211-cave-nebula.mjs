@@ -262,7 +262,7 @@ try {
   };
   const gl = Renderer.gl, mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -10, 1]), proj = new Float32Array([1.2, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]);
   Sky.init(gl, 'prt_fild08.rsw'); // Legacy 的天空：不在 WeatherTable.sky 的圖＝黑、不畫雲（Sky.js:53-58）
-  const draws = look => { setSkyLook(look); let n = 0; const real = gl.drawArrays; gl.drawArrays = (...a) => { n++; return real.apply(gl, a); }; try { Sky.render(gl, mv, proj, { exist: false }, 1000); } finally { gl.drawArrays = real; } return n; };
+  const draws = look => { setSkyLook(look); let n = 0; for (const k of ['drawArrays', 'drawElements']) gl[k] = (...a) => { n++; return WebGL2RenderingContext.prototype[k].apply(gl, a); }; try { Sky.render(gl, mv, proj, { exist: false }, 1000); } finally { delete gl.drawArrays; delete gl.drawElements; } return n; }; // 天空用網格畫（drawElements），兩種都數
   out.dungeon = enter('gef_dun00', 0); out.field = enter('prt_fild08', 0);
   out.wallUp = enter('prt_fild08', 40); out.wallDown = enter('prt_fild08', -40); out.after = enter('prt_fild07', 0);
   out.caveSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], cave: true, nebula: 'trifid' });
