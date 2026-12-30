@@ -131,8 +131,24 @@ void test('只有天黑看得到的（流星雨、極光、血月）：排在遊
     const peak = Date.parse(orders()[0].peakAt), night = ms => environment('payon', ms).tod.night;
     assert.ok(peak > noon && peak - noon <= 120 * MIN, '排在下一段，不是更後面'); assert.ok(night(noon) < 0.75 && night(peak) > 0.75, '那個時刻天空真的是黑的');
     assert.equal(await run(['日蝕', '普隆德拉', '馬上', '--硬排'], opts), 0, '白天的天氣照收');
-    await assert.rejects(run(['日蝕', '普隆德拉', '--下一個天黑'], opts), /不用等天黑/);
+    await assert.rejects(run(['日蝕', '普隆德拉', '--下一個天黑'], opts), /改用 --下一個白天/);
     await assert.rejects(run(['流星雨', '斐揚', '11:40', '--下一個天黑'], opts), /不用再填時間/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+void test('只有白天看得到的（日蝕、彩虹）：排在遊戲晚上不收、列出最近三段白天；--下一個白天 直接排進去', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'weather-order-')), path = join(dir, 'dashboard', 'state-sse-rollout.json'); // T0 10:00 遊戲裡是晚上
+  const opts = { env: { RO_RUNTIME_ROOT: dir }, now: T0, log: () => {}, reload: async () => ({ ok: true }) };
+  try {
+    for (const name of ['日蝕', '彩虹']) await assert.rejects(run([name, '普隆德拉', '馬上', '--硬排'], opts), error => {
+      assert.match(error.message, /只有遊戲裡白天才看得到.*是天黑，沒有排下去/); assert.equal(error.message.match(/\d\d:\d\d～\d\d:\d\d/g).length, 3); assert.match(error.message, /--下一個白天/); return true;
+    }, name);
+    assert.throws(() => readFileSync(path), /ENOENT/, '沒收的什麼都不寫');
+    assert.equal(await run(['日蝕', '普隆德拉', '--下一個白天', '--硬排'], opts), 0);
+    const peak = Date.parse(JSON.parse(readFileSync(path, 'utf8')).weatherOrders[0].peakAt), night = ms => environment('prontera', ms).tod.night;
+    assert.ok(peak > T0 && peak - T0 <= 120 * MIN, '排在下一段，不是更後面'); assert.ok(night(T0) > 0.75 && night(peak) < 0.25, '那個時刻真的是白天');
+    await assert.rejects(run(['流星雨', '斐揚', '--下一個白天'], opts), /改用 --下一個天黑/);
+    await assert.rejects(run(['落葉', '普隆德拉', '--下一個白天'], opts), /不用等白天|不能出現在/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
