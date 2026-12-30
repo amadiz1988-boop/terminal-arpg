@@ -5,7 +5,7 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `odin-weather-events.mjs` | 排程與播報內容（純函式，輸入伺服器時間） |
-| `odin-weather-spots.mjs` | 地名對地圖的表、21 種現象、48 句台詞（與台詞庫逐字相同） |
+| `odin-weather-spots.mjs` | 地名對地圖的表、21 種現象、49 句台詞（與台詞庫逐字相同） |
 | `odin-weather-news.mjs`、`.css` | 跑馬燈與語音 |
 | `odin-weather-marks.mjs` | 小地圖標示與圖示（純函式） |
 | `scripts/weather-events-report.mjs` | 印出統計、停用台詞、待補座標：`node scripts/weather-events-report.mjs 2026-12-29 30` |

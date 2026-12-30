@@ -183,8 +183,8 @@ describe('真的 WebGL2（無頭 Chromium、SwiftShader）', () => {
     expect(errors).toEqual([]);
   }, 120_000);
   it('交界：有深度時建築與地面的切邊比沒有深度柔；沒有深度也照畫、不報錯', async () => {
-    for (const kind of ['tornado', 'wall']) {
-      const soft = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 1}), hard = await lab({kind, u: 0.42, dist: 'near', cam: 'level', level: 4, depth: 0});
+    for (const [kind, u] of [['tornado', 0.5], ['wall', 0.42]] as const) { // 要挑柱子真的插進建築的那一刻：u 0.42 整根站在牆前面，只剩牆腳那條線（兩種都有），量不出柔不柔
+      const soft = await lab({kind, u, dist: 'near', cam: 'level', level: 4, depth: 1}), hard = await lab({kind, u, dist: 'near', cam: 'level', level: 4, depth: 0});
       expect(hard.glError).toBe(0); expect(hard.changed).toBeGreaterThan(0.01);
       if (kind === 'tornado') expect(soft.contact, `${kind} 交界`).toBeLessThan(hard.contact); else expect(soft.contact, `${kind} 交界`).toBeLessThanOrEqual(hard.contact); // 沙塵牆的牆腳本來就貼地化開，不靠深度
     }

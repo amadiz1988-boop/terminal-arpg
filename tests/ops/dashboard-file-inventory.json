@@ -808,6 +808,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-pages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-replay.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-book.mjs",
     "kind": "前端需要"
   },
@@ -3885,6 +3893,14 @@
   },
   {
     "path": "odin-weather-spots.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-funnel-soil.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-vortex-show.mjs",
     "kind": "前端需要"
   }
 ]

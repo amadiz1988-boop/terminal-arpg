@@ -18,7 +18,7 @@ setBumps(true); // 顛簸、湧浪擱置中：算式照測
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), list = p => JSON.parse(read(`docs/project-control/${p}-private-assets.json`)), trips = (fn, count = 240) => { for (let n = 0; n < count; n++) for (const storm of [false, true]) for (const legs of [0, 1]) fn(flight('air', n, GAME_EPOCH), { storm, legs }); };
 
 test('每一句都錄好了；兩段話至少隔 40 秒（亂流提醒和「沒事了」是一組）；第一趟才有歡迎詞，坐過一段才有到站與送客', () => {
-  const voices = new Set(list('ship-voice-v1').files.map(f => f.path.match(/^(.+)-\d+\.[0-9a-f]{16}\.ogg$/)?.[1]).filter(Boolean)), said = new Set();
+  const voices = new Set([...list('ship-voice-v1').files, ...list('weather-live-v1').files /* 機長那 21 句和氣象包同一份，索引指過去 */].map(f => f.path.match(/^(.+)-\d+\.[0-9a-f]{16}\.ogg$/)?.[1]).filter(Boolean)), said = new Set();
   trips((f, o) => {
     const L = cuesOf(f, o); for (const c of L) { assert.ok(voices.has(c.id), c.id); said.add(c.id); }
     L.forEach((c, i) => { const p = L[i - 1]; if (p && !(p.urgent && c.urgent)) assert.ok(c.at - p.at >= (p.urgent ? 40 : 48), `${f.id} ${p.id} → ${c.id} 只隔 ${c.at - p.at}`); });

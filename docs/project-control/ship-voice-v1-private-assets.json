@@ -6,8 +6,8 @@
  ],
  "publicRoot": "public",
  "relativeRoot": "ro/client/ship-voice",
- "pack": "pack.c8011f4da9dc340e.json",
- "totalBytes": 8606852,
+ "pack": "pack.a014df97fc77d47f.json",
+ "totalBytes": 7456343,
  "files": [
   {
    "path": "crew-air-bump-1-blueberry-5.7078bdd0ee2e4f89.ogg",
@@ -1685,26 +1685,6 @@
    "sha256": "821af43301ed80038e87ff2f3fccf29b7fedc8a70e830acbfd75a3c0e92ab0bd"
   },
   {
-   "path": "deck-air-cap-arr-ein-6.f3d9c37cbf188738.ogg",
-   "bytes": 46683,
-   "sha256": "f3d9c37cbf18873805b9be817a41a7bc852f5bf6994244bdab8bfddd740e9207"
-  },
-  {
-   "path": "deck-air-cap-arr-izl-6.ac22394c987557c9.ogg",
-   "bytes": 59828,
-   "sha256": "ac22394c987557c970e3debad7ccc2a14f3c9a90758b91464ff792f43b94e1f6"
-  },
-  {
-   "path": "deck-air-cap-arr-lhz-6.233a039d56612edd.ogg",
-   "bytes": 47589,
-   "sha256": "233a039d56612edd19b8643af9d4e5dee0e14347648e0a99b6268451c6cca466"
-  },
-  {
-   "path": "deck-air-cap-arr-yuno-6.6ee3ca363a0bf394.ogg",
-   "bytes": 45931,
-   "sha256": "6ee3ca363a0bf39459238416507ce1c71c5e29a20f535e1898aa828bcc2573a9"
-  },
-  {
    "path": "deck-air-cap-bump-1-6.c466ebcf0f46a5cd.ogg",
    "bytes": 13565,
    "sha256": "c466ebcf0f46a5cde51776fc42775f99e209734cac4542279583888f45e10b35"
@@ -1713,66 +1693,6 @@
    "path": "deck-air-cap-calm-1-6.b5ded21b974a3aa3.ogg",
    "bytes": 11033,
    "sha256": "b5ded21b974a3aa348a572715a51c52bf83ab9fd9872106dd6748509d7e8501f"
-  },
-  {
-   "path": "deck-air-cap-hi-1-6.9aea328af2517389.ogg",
-   "bytes": 39340,
-   "sha256": "9aea328af2517389d03f5f01f1da7c666774db2dd8f108f0d80cd8b4bc3ed910"
-  },
-  {
-   "path": "deck-air-cap-hi-2-6.7a5ca5d3de227fe9.ogg",
-   "bytes": 34575,
-   "sha256": "7a5ca5d3de227fe9cbf1126d343b450d344cd9ba7710eceb8c2eaa87d0cb2060"
-  },
-  {
-   "path": "deck-air-cap-land-ein-6.ac8ce73d54e8c7ec.ogg",
-   "bytes": 34438,
-   "sha256": "ac8ce73d54e8c7ecd234b821195c26847f74afcc20ddd83cf51aa9b09386e4cd"
-  },
-  {
-   "path": "deck-air-cap-land-izl-6.a274b2e978b9a8f3.ogg",
-   "bytes": 29073,
-   "sha256": "a274b2e978b9a8f329fd4a5cb6c2837c25eae6aa25499837d9c0ba3dbd89d063"
-  },
-  {
-   "path": "deck-air-cap-land-lhz-6.df511a59d6580874.ogg",
-   "bytes": 35572,
-   "sha256": "df511a59d6580874bd1ffc1a25c2df6944c28c059dde92b843e69658f594cd2c"
-  },
-  {
-   "path": "deck-air-cap-land-yuno-6.d015afe646da100c.ogg",
-   "bytes": 29336,
-   "sha256": "d015afe646da100c55719efa97b8826e6cf0799015e29107c3f26a20e6f1067f"
-  },
-  {
-   "path": "deck-air-cap-to-ein-6.904511d63f281bf3.ogg",
-   "bytes": 35396,
-   "sha256": "904511d63f281bf3aeed608a66ec102a16ec248538154cef2ae80021100edce8"
-  },
-  {
-   "path": "deck-air-cap-to-izl-6.83a573943828d12d.ogg",
-   "bytes": 35024,
-   "sha256": "83a573943828d12de329f4639b196666574472b4aa588a71a9d49305204822ee"
-  },
-  {
-   "path": "deck-air-cap-to-lhz-6.aa45399586d36021.ogg",
-   "bytes": 36347,
-   "sha256": "aa45399586d36021d2908f0a393eba8a7b721367e6c2a4a545fe0f383a58a300"
-  },
-  {
-   "path": "deck-air-cap-to-yuno-6.cbeb1ba504e1ca32.ogg",
-   "bytes": 34808,
-   "sha256": "cbeb1ba504e1ca32594f6edcb1dc32ec87f2f6710e5766adf5d1676e557791a5"
-  },
-  {
-   "path": "deck-ship-cap-arr-alb-7.52d453ffd784167b.ogg",
-   "bytes": 47889,
-   "sha256": "52d453ffd784167bf6d75bfe5b6dab3ab42cba20731c294417a973aafce9a685"
-  },
-  {
-   "path": "deck-ship-cap-arr-izl-7.cdcec81b45d25f81.ogg",
-   "bytes": 60510,
-   "sha256": "cdcec81b45d25f8136bf9062092f21881d6c76893d00f3539c2c978c97cf843c"
   },
   {
    "path": "deck-ship-cap-bump-1-7.3badc416cfdebe26.ogg",
@@ -1785,69 +1705,9 @@
    "sha256": "e7e7e75de6a7a43d93706d16fdd0a05342f977f6707f2f9f396f6806c304fba3"
   },
   {
-   "path": "deck-ship-cap-hi-1-7.b0f06172ad7ee8f6.ogg",
-   "bytes": 36304,
-   "sha256": "b0f06172ad7ee8f6ab6de2b18a393526907398d5e5ae9f5c4fc5fef160ce222c"
-  },
-  {
-   "path": "deck-ship-cap-hi-2-7.cc4fa1c63f06126f.ogg",
-   "bytes": 31707,
-   "sha256": "cc4fa1c63f06126f815e8b7d67df5f5c5489d467358185599abd80da9d2592a3"
-  },
-  {
-   "path": "deck-ship-cap-hi-3-7.d3ed645524c1ba03.ogg",
-   "bytes": 24898,
-   "sha256": "d3ed645524c1ba0342da1f7b2753afa38e3c2ad147e4290ed7abf172cfa5b64d"
-  },
-  {
-   "path": "deck-ship-cap-land-alb-7.273a7a3a32c79704.ogg",
-   "bytes": 34146,
-   "sha256": "273a7a3a32c797048799ed2f1db4148eb07d8104f98ab7489de86b6d28a55a57"
-  },
-  {
-   "path": "deck-ship-cap-land-izl-7.80a841e4dd35a016.ogg",
-   "bytes": 34341,
-   "sha256": "80a841e4dd35a01605bc60e0edcb86fbc34a74f221a1b5341bfff798621c9ddf"
-  },
-  {
-   "path": "face-blueberry.c25cb0bcf93020bb.webp",
-   "bytes": 43678,
-   "sha256": "c25cb0bcf93020bbb501894422ffbb1894556edeac590a8bc79d9ac7b0e41f9a"
-  },
-  {
-   "path": "face-grape.271e4ef561b5fa5a.webp",
-   "bytes": 52006,
-   "sha256": "271e4ef561b5fa5a5a8ac57f5296997430c74ded560b873c4c836b039281ae3a"
-  },
-  {
-   "path": "face-kobayashi.b22e6c16966d2162.webp",
-   "bytes": 55836,
-   "sha256": "b22e6c16966d21628f6b46eaa3ac4c51ce74f88c9ca351cd7bcf545e3aea9585"
-  },
-  {
-   "path": "face-linglong.ee51641b4834f850.webp",
-   "bytes": 40092,
-   "sha256": "ee51641b4834f85026dace8d95e9de75addde822411b4f0779b202e1652890a4"
-  },
-  {
-   "path": "face-orange.7848cfd9a3b62df6.webp",
-   "bytes": 49826,
-   "sha256": "7848cfd9a3b62df6642ad0e5cafe0cd30597ac96b37462dc5843528e6f458c28"
-  },
-  {
-   "path": "face-qingmei.b3ad68a39abd92fd.webp",
-   "bytes": 50304,
-   "sha256": "b3ad68a39abd92fd92021cf365b88d201a6e343a6bcb8c01a389cc3f54e6bd11"
-  },
-  {
-   "path": "face-strawberry.678c6833b476602b.webp",
-   "bytes": 45340,
-   "sha256": "678c6833b476602b02af3e8fa00aacf133f1389c1630a900b3b1cc588db3bad4"
-  },
-  {
-   "path": "pack.c8011f4da9dc340e.json",
-   "bytes": 173534,
-   "sha256": "c8011f4da9dc340e04ab01f4b7a8d8d3904802f49fab2935a0ccc94da23fd646"
+   "path": "pack.a014df97fc77d47f.json",
+   "bytes": 173842,
+   "sha256": "a014df97fc77d47f22385d0dbbddc4796a84fa41c068071ae6f5a842474b1fc9"
   }
  ]
 }

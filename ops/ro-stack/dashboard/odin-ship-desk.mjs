@@ -9,7 +9,7 @@ import { stagger } from './odin-ship-sway.mjs';
 import { cueNow, crewOf, numberOf, stormOn } from './odin-ship-voyage.mjs';
 import { PORTS } from './odin-weather-flights.mjs';
 
-export const VOICES = '/ro/client/ship-voice/pack.c8011f4da9dc340e.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const VOICES = '/ro/client/ship-voice/pack.a014df97fc77d47f.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const SWAY = 'ghost-island.ship-sway.v1', AROUND = 40, SECOND = 1000, SAME = 4, EPOCHS = Object.freeze({ air: GAME_EPOCH, ship: GAME_EPOCH });
 const WORDS = Object.freeze({ air: Object.freeze({ on: '登艇', off: '下艇', cap: '機長', crew: '空服員' }), ship: Object.freeze({ on: '登船', off: '下船', cap: '船長', crew: '船務員' }) });
 const typing = doc => /^(INPUT|TEXTAREA|SELECT)$/.test(doc.activeElement?.tagName ?? '') || doc.activeElement?.isContentEditable === true;
