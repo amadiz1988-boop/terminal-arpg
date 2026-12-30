@@ -31,7 +31,7 @@ precision mediump float; uniform sampler2D uTex; in vec2 v; in float a; out vec4
 void main() { o = texture(uTex, v) * a; }`;
 
 // deps：Legacy 的 { EntityManager, Camera, Session, Altitude }；map() → 現在畫著哪張圖；walker(編號) → 會走動的那一位現在的實體編號；picture() → { width, height, data, steps, delay }（Promise，markPicture）
-export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map = () => null, walker = () => null, picture, track = null, calm = () => false, now = () => performance.now(), hidden = () => false, warn = (...a) => globalThis.console?.warn?.(...a) }) {
+export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map = () => null, walker = () => null, spot = () => null, stay = () => {}, picture, track = null, calm = () => false, now = () => performance.now(), hidden = () => false, warn = (...a) => globalThis.console?.warn?.(...a) }) {
   let marks = null, here = null, at = null, movers = [], live = [], had = new Set(), due = 0, last = 0, gpu = null, art = null, asked = false, broken = false; const pos = new Float32Array(MARK.most * 4), how = new Float32Array(MARK.most * 3);
   function people() {
     const L = [], out = new Set(); for (const [id, kind] of movers) { const gid = walker(id), e = gid && EntityManager.get(gid); if (e) { out.add(id); L.push({ id, kind, gid, x: e.position[0], y: e.position[1] }); } } // 會走動的人有些用「地圖:外觀:原位」當編號（odin-town-life.mjs 的 who）：先問他現在走到哪，不在走動才看那一格
@@ -59,7 +59,7 @@ export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map
     m.born ??= t; pos.set([x, y, W, H], n * 4); how.set([calm() ? art.steps - 1 : Math.min(art.steps - 1, Math.floor((t - m.born) / art.delay)), KINDS[m.kind], m.a * (e.effectColor?.[3] ?? 1)], n * 3); return true;
   }
   return {
-    set(next) { marks = next && Object.keys(next.on).length ? next : null; at = marks ? standingMarks(marks) : null; movers = marks ? Object.entries(marks.on) : []; due = 0; },
+    set(next) { marks = next && Object.keys(next.on).length ? next : null; at = marks ? standingMarks(marks) : null; movers = marks ? Object.entries(marks.on) : []; due = 0; if (marks) stay(marks.map, Object.keys(marks.on)); /* 有記號的人不出城旅行 */ }, spot,
     draw(g) { // 一格的最後叫一次
       if (broken || (!marks && !live.length)) return; const spot = map(); if (spot !== here) { here = spot; live = []; had = new Set(); due = 0; } // 換圖：上一張的當下全收
       const t = now(), gap = Math.min(100, t - last); last = t; if (t >= due) choose(t); if (!live.length || !art || g.isContextLost()) return;

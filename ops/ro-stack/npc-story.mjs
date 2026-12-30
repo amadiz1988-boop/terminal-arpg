@@ -8,6 +8,7 @@
 // 退回舊版文本：enabled 改 false → 重讀設定 → current.json 改回舊版 → enabled 改 true → 重讀設定（直接改會因為「上一版的編號不見了」被擋）。
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { castAt, whereIs } from './dashboard/odin-town-plan.mjs';
 import { mapsOf, openPart } from './story-engine.mjs';
 import { loadFilms, mediaName } from './story-films.mjs';
 import { createStory } from './story-service.mjs';
@@ -58,13 +59,19 @@ export function createStoryStore(query, most = 4) {
   };
 }
 
+// 會走動的居民：和玩家畫面同一份城鎮劇本（odin-town-plan.mjs），算落地那一刻的位置。who：寫法 → 第幾位（-1＝不會走）；at：他在哪、接下來往哪走，在屋裡就是他要出來的門口；seen：全部看得到的人（出門旅行的也算在，寧可多避）
+const LAND = 1500, STEP = 1000, INSIDE = 45 * 60_000; // 受理到落地約 1～2 秒；看多遠當方向；最多往後找多久
+export const walkers = (town, ms) => ({ who: key => castAt(town, key),
+  at(p) { const at = whereIs(town, p, ms, { stay: true, wait: INSIDE }), then = at && !at.wait ? whereIs(town, p, ms + STEP, { stay: true }) : null; return at && { ...at, ...(then && Math.hypot(then.x - at.x, then.y - at.y) > 0.3 && { next: [then.x, then.y] }) }; },
+  seen: () => new Map(town.data.cast.map((_, p) => [p, whereIs(town, p, ms, { stay: true })]).filter(([, at]) => at).map(([p, at]) => [p, [at.x, at.y]])) });
+
 // where(帳號) → { map, x, y }（記憶體，0 SQL）；send(帳號, 內容)；voice(帳號, npc_id, 台詞) → { audioUrl, captionStarts }
-export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable, roam }) {
+export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable, towns }) {
   let config = OFF, text = null, part = null, // part：全部的人看得到的那一份（只開幾章）
     everyone = NONE, testers = NONE; const store = createStoryStore(sql), current = () => text?.current() ?? null;
   const maps = account => (config.testers.has(Number(account?.accountId)) ? testers : everyone);
   const story = createStory({ text: account => (current() && (config.testers.has(Number(account?.accountId)) ? current() : part)), store, where, send, warn, maps, ops: OPS, allowed: account => maps(account).size > 0,
-    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }), ...(roam && { roam }), sameMap: () => config.sameMap });
+    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }), ...(towns && { roam: map => { const town = towns(map); return town && walkers(town, (now ?? Date.now)() + LAND); } }), sameMap: () => config.sameMap });
 
   async function readConfig() {
     let c;

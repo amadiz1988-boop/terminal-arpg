@@ -11,9 +11,10 @@ import { chromium } from 'playwright';
 import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 import { blockedText } from '../ops/ro-stack/dashboard/odin-story-go.mjs';
 import { besideCell, emptyProgress, lineAt, openPart } from '../ops/ro-stack/story-engine.mjs';
+import { walkers } from '../ops/ro-stack/npc-story.mjs';
 import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
 import { loadStory } from '../ops/ro-stack/story-text.mjs';
-import { createTown, whereIs } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
+import { createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { openJournal } from './lib/story-journal-page.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/npc-story/', import.meta.url)), clip = c => `${c.repeat(64)}.ogg`, MEDIA = '/api/story/media/';
@@ -24,7 +25,7 @@ async function load(more) { // 假故事加上這幾欄再讀
 const { text: plain } = await load({}), { text, errors } = await load({ wing: WINGS, wingHasty: HASTY }); assert.deepEqual(errors, []);
 const CLUE = { ...emptyProgress(), clues: [['C001', 1, 1]] }; // 下一位：告示牌（testmap 12,10）
 
-function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable = () => true, sameMap = () => false, roam, open = ['testmap'] } = {}) {
+function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable = () => true, sameMap = () => false, roam = () => null, open = ['testmap'] } = {}) {
   const store = createMemoryStore(), sent = [], w = { at, open: new Set(open), me: { accountId: 7, characterId: 70 } }; store.progress.set(70, { run: 1, clues: CLUE.clues, choices: {}, endings: [], rev: 0 });
   w.story = createStory({ text: () => t, store, where: () => w.at, send: (_a, r) => sent.push(r), maps: () => w.open, passable, sameMap, roam, warn() {} });
   w.post = body => w.story.handle(w.me, { commandId: randomUUID(), ...body });
@@ -37,7 +38,7 @@ test('三步才給翅膀：城名 → 人名 → 再問一次；去哪由伺服�
   assert.deepEqual(await w.guide(1), { say: 'town', town: '測試村' }); assert.equal(await w.go('main'), null);
   assert.deepEqual(await w.guide(2), { say: 'person', town: '測試村', name: '告示牌', again: 1, voice: (await w.guide(1), await w.guide(2)).voice }); assert.equal(await w.go('main'), null, '兩步還不行');
   const g = await w.guide(3); assert.equal(g.say, 'wing'); assert.equal(g.name, '告示牌'); assert.ok(WINGS.some(l => l.text === g.line.text)); assert.equal(g.hasty.text, '假的碎念。');
-  assert.equal(/TST-/.test(JSON.stringify(g)), false, '編號不送去網頁'); assert.deepEqual(g.spot, { map: 'testmap', x: 12, y: 10 }, '到了小地圖亮的那一點'); assert.equal(g.twin, undefined);
+  assert.equal(/TST-/.test(JSON.stringify(g)), false, '編號不送去網頁'); assert.deepEqual(g.spot, { map: 'testmap', x: 12, y: 10, who: 'testmap:111:12,10' }, '到了小地圖亮的那一點'); assert.equal(g.twin, undefined);
   assert.deepEqual(await w.go('main'), { map: 'testmap', x: 14, y: 10, here: false }, '離另一位（10,10）遠的那一邊'); assert.equal(await w.go('side'), null, '沒問過支線');
 });
 
@@ -50,7 +51,7 @@ test('跳步被拒；換了下一位、關掉那座城就不算，要從第一�
 
 test('人去不了就不給翅膀；同一張地圖說在這裡，遊戲伺服器認得之後才飛', async () => {
   const far = rig({ passable: () => false }); await far.guide(1); assert.deepEqual(await far.guide(2), { say: 'person', town: '測試村', name: '告示牌' }); assert.notEqual((await far.guide(3)).say, 'wing');
-  const at = { map: 'testmap', x: 30, y: 30 }, here = rig({ at }); await here.guide(1); await here.guide(2); assert.deepEqual(await here.guide(3), { say: 'here', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10 } }); assert.equal(await here.go('main'), null);
+  const at = { map: 'testmap', x: 30, y: 30 }, here = rig({ at }); await here.guide(1); await here.guide(2); assert.deepEqual(await here.guide(3), { say: 'here', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10, who: 'testmap:111:12,10' } }); assert.equal(await here.go('main'), null);
   const same = rig({ at, sameMap: () => true }); for (const n of [1, 2]) await same.guide(n); assert.equal((await same.guide(3)).say, 'wing'); assert.equal((await same.go('main')).here, true);
 });
 
@@ -68,25 +69,28 @@ test('兩位同名：說「頭上有驚嘆號的」，落點離他最近、離�
   const book = await import('../ops/ro-stack/dashboard/odin-story-book.mjs'); assert.equal(book.GUIDE.person({ name: '告示牌', twin: 1 }), '去找頭上有驚嘆號的告示牌。'); assert.equal(book.GUIDE.person({ name: '告示牌' }), '去找告示牌。');
 });
 
-test('會走動、人在街上的也給翅膀：落在他現在那一格旁邊；室內的、不在城裡的只留提示', async () => {
-  const sign = Object.keys(text.bind.rows).find(k => text.bind.rows[k]['點擊位置'].includes('12,10')), walks = inside => ({ ...text, bind: { ...text.bind, rows: { ...text.bind.rows, [sign]: { ...text.bind.rows[sign], 點擊位置: '', 室內外: inside ? '室內' : '街上' } } } });
-  let at = { x: 40, y: 50 }; const asked = [], roam = (id, map) => { asked.push([id, map]); return at; }, all = async w => { for (const n of [1, 2]) await w.guide(n); return w.guide(3); };
-  const w = rig({ story: walks(), roam }), g = await all(w); assert.equal(g.say, 'wing'); assert.deepEqual(g.spot, { map: 'testmap', x: 40, y: 50 }); assert.deepEqual(asked[0], [text.bind.rows[sign].npc_id, 'testmap']);
-  at = { x: 60, y: 50 }; assert.deepEqual(await w.go('main'), { map: 'testmap', x: 62, y: 50, here: false }, '走開了就照新的位置'); at = null; assert.equal(await w.go('main'), null, '出城了');
-  assert.notEqual((await all(rig({ story: walks(), roam }))).say, 'wing'); at = { x: 40, y: 50 }; assert.notEqual((await all(rig({ story: walks(true), roam }))).say, 'wing', '室內');
+// 會走動的人：假的一座城，只有告示牌會走（walks 的形狀見 npc-story.mjs walkers）
+const walksAt = at => map => (map === 'testmap' ? { who: k => (k === 'testmap:111:12,10' ? 0 : -1), at: () => at(), seen: () => new Map(at() ? [[0, [at().x, at().y]]] : []) } : null);
+test('會走動的人：有原位也一樣飛到他現在那裡、落在他前面；走遠了照樣說得上話；在屋裡就到門口、說等一下出來', async () => {
+  let at = { x: 40, y: 50, next: [41, 50] }; const w = rig({ roam: walksAt(() => at) }), all = async r => { for (const n of [1, 2]) await r.guide(n); return r.guide(3); };
+  const g = await all(w); assert.deepEqual(g.spot, { map: 'testmap', x: 40, y: 50, who: 'testmap:111:12,10' }); assert.deepEqual(await w.go('main'), { map: 'testmap', x: 42, y: 50, here: false }, '他走的方向前面');
+  at = { x: 60, y: 50 }; const cell = await w.go('main'); assert.ok(Math.max(Math.abs(cell.x - 60), Math.abs(cell.y - 50)) <= 3, '走開了就照新的位置');
+  w.at = { map: 'testmap', x: 60, y: 48 }; w.post({ op: 'open', spot: 'testmap:111:12,10' }); await turn(); await turn(); assert.equal(w.last().status, 'CONFIRMED', '離原位很遠也說得上話');
+  at = { x: 30, y: 30, wait: 100_000 }; const inn = await all(rig({ roam: walksAt(() => at) })); assert.equal(inn.wait, 2); const { GUIDE } = await import('../ops/ro-stack/dashboard/odin-story-book.mjs'); assert.equal(GUIDE.person({ ...inn, say: 'person' }), '去找告示牌。他在屋裡，等一下就出來，大約 2 分鐘。');
+  at = null; assert.notEqual((await all(rig({ roam: walksAt(() => at) }))).say, 'wing');
 });
 
-test('普隆德拉真的那份劇本：每一位會走的人，一天裡隨時都找得到走得到的一格', () => {
-  const town = createTown(JSON.parse(readFileSync(new URL('../public/ro/data/town-life/prontera.json', import.meta.url), 'utf8'))), T0 = Date.UTC(2026, 11, 30); let seen = 0, inside = 0;
-  for (const { id } of town.data.cast) for (let k = 0; k < 24; k++) { const ms = T0 + k * 1_000_003, a = town.agents.find(v => town.data.cast[v.p].id === id), now = town.now(a, ms), out = now && town.where(now, town.time(ms), {}), at = whereIs(town, id, ms);
-    assert.ok(Number.isInteger(at?.x) && Number.isInteger(at.y) && at.x > 0 && at.y > 0, `${id}`); if (out?.on) { seen++; assert.ok(Math.abs(at.x - out.x) <= 0.5 && Math.abs(at.y - out.y) <= 0.5); } else { inside++; assert.equal(whereIs(town, id, ms, false), null); } }
-  assert.ok(seen > 100 && inside > 10, `${seen}／${inside}`); assert.equal(whereIs(town, 1, T0), null);
+test('普隆德拉真的那份劇本：每一位會走的人一整天都找得到；不讓出城的人不會不見；旁邊有人時他還是最近的一位', () => {
+  const town = createTown(JSON.parse(readFileSync(new URL('../public/ro/data/town-life/prontera.json', import.meta.url), 'utf8'))), T0 = Date.UTC(2026, 11, 30); let inside = 0;
+  for (const [p, c] of town.data.cast.entries()) for (let k = 0; k < 24; k++) { const w = walkers(town, T0 + k * 3_600_000), at = w.at(p); assert.ok(at, `${c.id} 第 ${k} 小時`); if (at.wait) { inside++; continue; }
+    const cell = besideCell({ npc: 'x', map: 'prontera', ...at }, () => true, null, w); assert.ok(Math.max(Math.abs(cell.x - at.x), Math.abs(cell.y - at.y)) <= 3.5); }
+  assert.ok(inside > 10); assert.equal(walkers(town, T0).who('prontera:86:73,140'), town.data.cast.findIndex(c => c.id === 86)); assert.equal(walkers(town, T0).who('86'), -1, '同款的路人不是他'); assert.equal(walkers(town, T0).who('99'), walkers(town, T0).who('prontera:99:163,204'));
 });
 
 test('旁白：全部念完一圈才重複，圈和圈之間也不連著；沒寫 wing 就不念', async () => {
   for (const n of [1, 2, 3, 8, 12, 20]) for (const seed of [1, 70, 150001]) { let last = -1; for (let lap = 0; lap < 12; lap++) { const got = Array.from({ length: n }, (_, i) => lineAt(n, lap * n + i, seed)); assert.equal(new Set(got).size, n); for (const i of got) { if (n > 1) assert.notEqual(i, last, `${n} 句第 ${lap} 圈`); last = i; } } }
   const w = rig(), said = []; for (let i = 0; i < 3; i++) { await w.guide(1); await w.guide(2, { turn: i, hasty: 0 }); said.push((await w.guide(3, { turn: i, hasty: 0 })).line.text); } assert.equal(new Set(said).size, 3);
-  const none = rig({ story: plain }); await none.guide(1); await none.guide(2); assert.deepEqual(await none.guide(3), { say: 'wing', town: '測試村', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10 } }); assert.ok(await none.go('main'));
+  const none = rig({ story: plain }); await none.guide(1); await none.guide(2); assert.deepEqual(await none.guide(3), { say: 'wing', town: '測試村', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10, who: 'testmap:111:12,10' } }); assert.ok(await none.go('main'));
 });
 
 test('錄音：輪到他的那兩句才拿得到；格式錯了整版不換', async () => {

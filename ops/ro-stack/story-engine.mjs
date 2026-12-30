@@ -254,24 +254,27 @@ export function guide(text, p, how, opts) { const { npc: _, ...rest } = guideCor
 
 // 手札的蝴蝶翅膀：下一位是誰、站在哪一格。跟 guide 同一條判斷（現在有新線索、開放中才算）；
 // 沒有名字、沒有固定位置（會走動的人）就回 null。編號只留在伺服器，不送去網頁。
+const keysOf = (text, id) => { const row = text.bind.rows[id]; return [row?.npc_id ?? '', ...(row?.['點擊位置'] ?? '').split(';').map(v => v.trim())].filter(Boolean); };
+export const walksIn = (text, id, walks) => Boolean(walks) && keysOf(text, id).some(k => walks.who(k) >= 0);
 export function nextPerson(text, p, kind, opts) {
   const r = guideCore(text, p, { step: 2, kind }, opts); if (r.say !== 'person' || !r.name) return null;
   const row = text.bind.rows[r.npc], spot = (row?.['點擊位置'] ?? '').split(';').map(v => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(v.trim())).find(m => m && m[1] === row['地圖']);
-  if (spot) return { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], x: Number(spot[2]), y: Number(spot[3]), kind };
-  const at = row?.['室內外'] === '街上' ? opts.roam?.(row.npc_id, row['地圖']) : null; return at ? { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], ...at, kind, roams: true } : null; // 會走動的人：伺服器照城鎮劇本算他現在在哪
+  const map = row?.['地圖'], me = { npc: r.npc, name: r.name, town: r.town, map, kind }, keys = keysOf(text, r.npc), walks = opts.roam?.(map), i = walks ? keys.map(walks.who).find(p => p >= 0) : undefined;
+  if (i !== undefined) { const at = walks.at(i); return at ? { ...me, who: keys.find(k => walks.who(k) === i), ...at } : null; } // 會走動的人：伺服器照城鎮劇本算他落地那一刻在哪（有原位的也一樣）
+  return spot ? { ...me, who: spot[0], x: Number(spot[2]), y: Number(spot[3]) } : null;
 }
 // 同一張地圖上和他同名的其他人
 export const twinsOf = (text, id) => peopleOn(text, text.bind.rows[id]?.['地圖']).filter(n => n.id !== id && text.npcs[n.id].name === text.npcs[id].name);
-// 落點：居民旁邊 2 格、再 3 格，走得到的格子（passable 由伺服器那邊的地圖資料回答）；找不到回 null。先要他是最近的一位，再挑離他最近、離同名的最遠、離其他人最遠
-export function besideCell(person, passable, text) {
-  const spots = L => L.flatMap(n => n.keys).map(k => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(k)).filter(m => m?.[1] === person.map).map(m => [Number(m[2]), Number(m[3])]);
-  const others = text ? spots(peopleOn(text, person.map).filter(n => n.id !== person.npc)) : [], twins = text ? spots(twinsOf(text, person.npc)) : [], cells = [];
-  const gap = (L, x, y) => L.reduce((n, [p, q]) => Math.min(n, (p - x) ** 2 + (q - y) ** 2), 1e9);
-  for (const r of [2, 3]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const x = person.x + dx, y = person.y + dy, d = dx * dx + dy * dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !passable(person.map, x, y)) continue;
-    const near = gap(others, x, y); cells.push([near > d ? 0 : 1, r, d, -gap(twins, x, y), -near, x, y]);
+// 落點：他旁邊 2 格、再 3 格走得到的格子，都不行才 1 格（passable 由伺服器那邊的地圖資料回答）；找不到回 null。先要他是最近的一位，再挑他走的方向前面、離他近、離同名和其他人遠的。walks：這座城會走動的人（npc-story.mjs）
+export function besideCell(person, passable, text = null, walks = null) {
+  const { map, npc, x: X, y: Y, next } = person, mine = text && walks ? keysOf(text, npc).map(walks.who).find(p => p >= 0) : undefined, seen = walks?.seen() ?? new Map();
+  const spots = L => L.flatMap(n => { const i = walks ? keysOf(text, n.id).map(walks.who).find(p => p >= 0) : undefined; if (i !== undefined) return i !== mine && seen.has(i) ? [seen.get(i)] : []; return keysOf(text, n.id).map(k => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(k)).filter(m => m?.[1] === map).map(m => [Number(m[2]), Number(m[3])]); });
+  const others = text ? spots(peopleOn(text, map).filter(n => n.id !== npc)) : [], twins = text ? spots(twinsOf(text, npc)) : [], cells = [], gap = (L, x, y) => L.reduce((n, [p, q]) => Math.min(n, (p - x) ** 2 + (q - y) ** 2), 1e9);
+  for (const [n, r] of [2, 3, 1].entries()) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = Math.round(X) + dx, y = Math.round(Y) + dy, d = (x - X) ** 2 + (y - Y) ** 2; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !passable(map, x, y)) continue;
+    const near = gap(others, x, y), ahead = next ? (next[0] - X) * (x - X) + (next[1] - Y) * (y - Y) : 0; cells.push([near > d ? 0 : 1, n, ahead > 0 ? 0 : 1, d, -gap(twins, x, y), -near, x, y]);
   }
-  const [best] = cells.sort((a, b) => { const k = a.findIndex((v, n) => v !== b[n]); return k < 0 ? 0 : a[k] - b[k]; }); return best ? { x: best[5], y: best[6] } : null;
+  const [best] = cells.sort((a, b) => { const k = a.findIndex((v, n) => v !== b[n]); return k < 0 ? 0 : a[k] - b[k]; }); return best ? { x: best[6], y: best[7] } : null;
 }
 // 旁白輪著用：第 turn 次該念第幾句。每一圈把全部念完、順序打散，圈和圈之間也不會連著同一句。seed：每個角色的順序不一樣
 export function lineAt(count, turn, seed = 0) {

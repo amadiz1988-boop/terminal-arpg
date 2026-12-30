@@ -7,18 +7,18 @@
 // me { id, name }：自己的角色；有給才有扉頁、序（book.preface，一段一句）、目錄，也才記住上次看到哪。
 // solve()＝伺服器開了「放在一起想想」：挑 2～5 頁（可以跨章、跨主線支線，點的先後就是順序），合得起來得到新的一頁；合不起來不扣東西，只說差幾頁。
 import { frontPages, inkIn, layPieces, listPages, numbers } from './odin-story-index.mjs';
-import { askStop, createGift, whom, wingTurns } from './odin-story-go.mjs';
+import { askStop, createGift, inside, whom, wingTurns } from './odin-story-go.mjs';
 import { SPOKEN, speak } from './odin-story-talk.mjs';
 import { voiceElement } from './npc-voice-player.mjs';
 
 const SOON = '後續準備中';
-export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${whom(r)}。`, wing: r => `去找${whom(r)}。`, here: r => `${whom(r)}就在這張地圖上，看看小地圖。`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
+export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${whom(r)}。${inside(r)}`, wing: r => `去找${whom(r)}。${inside(r)}`, here: r => `${whom(r)}就在這張地圖上，看看小地圖。${inside(r)}`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
 export const daysText = n => (Number.isInteger(n) && n >= 0 ? (n === 0 ? '就是今天' : n === 1 ? '明天就期滿了' : `離約期滿還有 ${n} 天`) : '');
 const EMPTY = { main: '跟人聊聊，聽到的事會記在這裡。', side: '城裡的人各有各的事，聽到了會記在這裡。' };
 
 // 手札的字：思源宋體，用 Google Fonts 官方樣式（和投票網站的乳瑪林指南同一套），檔案不進倉庫。有手札按鈕的人先抓樣式和介面用到的字；
 // 打開後等字到齊才寫上去，最多 700 毫秒；等不到，這次開著就一直用手機內建的宋體（data-serif="own"），不會先出現別的字再跳。開省流量的人不抓。
-export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時受祝福蝴蝶翅膀使用狩獵停飛圖張驚嘆號另位小問秒倒身室船搭換暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：聲音才本屬於序目錄章每〇一二三四五六七八九十年月日';
+export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時受祝福蝴蝶翅膀使用狩獵停飛圖他屋裡等約分鐘張驚嘆號另位小問秒倒身室船搭換暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：聲音才本屬於序目錄章每〇一二三四五六七八九十年月日';
 let sheet = null;
 const glyphs = async (doc, text) => { if (!await sheet) return false; const got = await Promise.all([400, 700].map(w => doc.fonts.load(`${w} 16px "Noto Serif TC"`, text))); return got.every(f => f.length > 0); };
 export function fetchSerif(doc = document) {
@@ -53,7 +53,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
     fold(); page.dataset.wing = '1'; way.hidden = true; const from = kind; turns.next('wing'); if (!r.line) said.textContent = GUIDE.wing(r);
     gift = createGift({ r, into: said, home: foot, since, win: doc.defaultView, player: () => (player = voiceElement(doc.defaultView, player ?? voice())), hush, blocked: travel.blocked, take: async early => {
       if (travel.hunting()) { gift.quiet(); if (!await askStop({ page, name: whom(r), cover: end => { over = end; } })) return false; } if (!open) return false;
-      if (early && r.hasty) turns.next('hasty'); setTimeout(() => { close(); travel.fly(from, early ? r.hasty : null, r.spot); }); return true;
+      if (early && r.hasty) turns.next('hasty'); setTimeout(() => { close(); travel.fly(from, early ? r.hasty : null, r.spot && { ...r.spot, wait: r.wait }); }); return true;
     } });
   }
   const para = (cls, text) => { const e = el('p', cls), n = doc.defaultView ? text.search(/\p{Script=Han}(?:\P{Script=Han}*\p{Script=Han}){2}\P{Script=Han}*$/u) : 0; if (n > 0) { e.append(text.slice(0, n), el('span', 'story-keep', text.slice(n))); if (/^[「『]/.test(text)) e.dataset.hang = '1'; } else e.textContent = text; return e; }; // 最後三個字不拆開，不會一個字自己一行

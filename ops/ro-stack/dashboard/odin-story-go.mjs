@@ -7,6 +7,7 @@ import { voiceElement } from './npc-voice-player.mjs';
 import { speak } from './odin-story-talk.mjs';
 
 export const whom = r => `${r.twin ? '頭上有驚嘆號的' : ''}${r.name}`; // twin：同一張地圖還有同名的人
+export const inside = r => (r.wait ? `他在屋裡，等一下就出來${r.wait > 1 ? `，大約 ${r.wait} 分鐘` : ''}。` : ''); // wait：還要幾分鐘
 export const WING = Object.freeze({ show: 800, step: 32, read: 150, used: 2000, fade: 500, burst: 450, dust: 7 }); // 按下後幾毫秒開始浮現；逐字；沒有聲音時一個字算念多久；「使用了…」留多久；淡出；拍一下化成鱗粉多久、幾片
 // 點下去的聲音＝原廠用蝴蝶翅膀回城的那一聲：物品 602 → itemskill AL_TELEPORT 3（rathena db/re/item_db_usable.yml:1086-1095）→ 離場 EF_TELEPORTATION／2（Legacy src/Engine/MapEngine/Entity.js:335,337）→ wav（src/DB/Effects/EffectTable.js:1681,6525）
 export const FLAP = '/ro/client/fx/wav/effect/ef_teleportation.wav';
