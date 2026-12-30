@@ -115,7 +115,7 @@ const SUITES = [
     ['重來沒有一起清問過', 'result.again ? store.restart(id, progress) : ', ''],
     ['重來只送有變的記號', 's.talk = s.shown = null; // 記號', 's.talk = null; // 記號'],
     ['記憶體裡上一輪的問過又算', '&& value.run === round', ''],
-    ['手札不帶第幾輪', 'turn, { choose: canChoose, extras', 'turn, { extras'],
+    ['手札不帶第幾輪', '0, { choose: canChoose, extras', '0, { extras'],
     ['還沒開就記下結局', 'progress.endings = s.progress.endings;', ''],
     ['讀取沒有時限', 'await within(timeoutMs, store.load(id))', 'await store.load(id)'],
     ['寫入沒有時限', 'await within(timeoutMs, result.again ? store.restart(id, progress) : store.saveProgress(id, progress));', 'await store.saveProgress(id, progress);'],
