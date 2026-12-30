@@ -541,6 +541,8 @@ const browserFiles = [
   "odin-story-book.mjs",
   "odin-story-choice.mjs",
   "odin-story-marks.mjs",
+  "odin-story-pages.mjs",
+  "odin-story-replay.mjs",
   "odin-story-talk.mjs",
   "odin-story-ui.mjs",
   "odin-story.css",

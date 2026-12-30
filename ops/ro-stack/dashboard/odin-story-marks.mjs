@@ -13,9 +13,9 @@ export function pickMarks(people, me, had = new Set(), rule = MARK) {
   const L = []; for (const p of people) { const d = Math.max(Math.abs(p.x - me[0]), Math.abs(p.y - me[1])); if (d <= (had.has(p.id) ? rule.far : rule.near) && Object.hasOwn(KINDS, p.kind)) L.push({ ...p, d }); }
   return L.toSorted((a, b) => KINDS[a.kind] - KINDS[b.kind] || a.d - b.d).slice(0, rule.most);
 }
-// 伺服器送來的一份 marks 併進手上的（all：整份換掉；null：熄掉）
+// 伺服器送來的一份 marks 併進手上的（all：整份換掉；null：熄掉）。first：每個人開場那句的錄音，一樣併
 export function mergeMarks(now, marks) {
-  const next = marks.all || now?.map !== marks.map ? {} : { ...now.on }; for (const [id, kind] of Object.entries(marks.on ?? {})) { if (Object.hasOwn(KINDS, kind ?? '')) next[id] = kind; else delete next[id]; } return { map: marks.map, on: next };
+  const fresh = marks.all || now?.map !== marks.map, next = fresh ? {} : { ...now.on }, first = Object.fromEntries(Object.entries({ ...(fresh ? {} : now.first), ...marks.first }).filter(([, url]) => url)); for (const [id, kind] of Object.entries(marks.on ?? {})) { if (Object.hasOwn(KINDS, kind ?? '')) next[id] = kind; else delete next[id]; } return { map: marks.map, on: next, ...(Object.keys(first).length && { first }) };
 }
 // 站著的人：「地圖:外觀:x,y」（外觀是 ? 時只比座標）→ 座標對人。回「x,y」→ [外觀, 編號, 種類]
 export function standingMarks({ map, on }) {

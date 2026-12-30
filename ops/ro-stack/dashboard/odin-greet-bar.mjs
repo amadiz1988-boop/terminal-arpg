@@ -2,6 +2,7 @@
 // 只在可以探索時載入（app.js loadOdinExplore）；NPC 的戲在 odin-town-greet.mjs，只在這支手機演。
 import { drawEmote, loadSprites } from './chat-emotes.mjs';
 import { emotionById } from './emotion-contract.mjs';
+import { npcFace } from './hero-card.mjs';
 import { heroShut, heroTalk } from './hero-talk.mjs';
 import LINES from './odin-greet-lines.mjs';
 import { FACES, createGreeter } from './odin-town-greet.mjs';
@@ -24,7 +25,7 @@ const TIP = 'g8l-npc-tap'; // 可以點人的提示：給過幾次；9＝已經�
 const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 
 // chat：{ about(編號) → 名字，不能聊就回 null；hi(編號) → 今天的 { hi, bye, re } 或 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
-// card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列；不借同外觀別人的臉；沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
+// card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列，沒有就借同外觀的，規則在 hero-card.mjs npcFace；都沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
 // polite：誰今天別再來、誰會纏人（odin-manners.mjs）
 // box()：畫布在螢幕的位置；mayTap()：開了「點居民搭話」（伺服器設定）；words(編號)：被搭話時的台詞
 // stand：站著不動、可以聊的 NPC（odin-stand-talk.mjs）：{ get(編號), enter(城) }；人像借同外觀的，底色換成那座城的
@@ -54,7 +55,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
     try { const opened = await chat.open({ npc, scene, card: shown ? card : null, act: (...a) => greeter?.act(...a), stay: ms => greeter?.hold(ms), done: ({ why, low } = {}) => { const on = window !== null; fold(); window = null; if (on) greeter?.part(why, low); } }); if (mine.gone) opened.close(); else if (window === mine) window = opened; }
     catch (error) { fold(); window = null; greeter?.hold(0); console.warn('NPC chat unavailable', error); }
   }
-  function sheetOf(id, look, name) { const own = person(id)?.face, lent = card && own ? own.faces ? own : card.faces?.[own.from] ?? stand.look?.(own.from) : null, face = lent ? { ...lent, ...own } : card && local(id) ? card.faces?.[id] : null, doll = card && local(id) && !face ? look() : null; return face ? { ...face, name } : doll && { name, color: doll.color, faces: { calm: doll.url }, big: { calm: doll.url } }; } // 橫幅上的臉：名單上的人像，沒有就用他自己的走路圖
+  function sheetOf(id, look, name) { const own = person(id)?.face, face = card && (own || local(id)) ? npcFace(id, { own, town: card.faces, look: key => stand?.look?.(key) }) : null, doll = card && local(id) && !face ? look() : null; return face ? { ...face, name } : doll && { name, color: doll.color, faces: { calm: doll.url }, big: { calm: doll.url } }; } // 橫幅上的臉：名單上的人像，沒有就用他自己的走路圖
   const whoOf = q => q.p.who ?? q.p.c.id, far = hit => { const p = ground?.hero(); return p ? Math.max(Math.abs(p[0] - hit.x), Math.abs(p[1] - hit.y)) : Infinity; };
   function approach(hit, x, y, b) { // 站著的人離太遠：主角先走到他旁邊（同玩家自己點那一格地），到了才開口；走不到、玩家改走別處就算了，不再送第二次
     const me = ground.hero(); let best = null, least = Infinity; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const X = Math.round(hit.x) + i, Y = Math.round(hit.y) + j, d = (X - me[0]) ** 2 + (Y - me[1]) ** 2 - Math.abs(i) - Math.abs(j); if ((i || j) && d < least && ground.walkable(X, Y)) { least = d; best = [X, Y]; } }
@@ -89,6 +90,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  let town = null; attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, peopled: map => story?.has?.(map) === true, arrived: map => { town = map; if (map) stand?.enter(map); }, early: allowed, folk: me => [...(host.folk?.(me) ?? []), ...(stand?.around(town, me) ?? [])], npcOf: id => person(id)?.npc ?? id, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => host.scene?.(id) ?? chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, voice: chat?.voice, speak: (id, text, tapped) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text, tapped); } }); const { frame } = greeter; greeter.frame = () => { if (coming) arrive(); frame(); }; return greeter; });
+  let town = null; attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, peopled: map => story?.has?.(map) === true, arrived: map => { town = map; if (map) { stand?.enter(map); stand?.look?.(map); } }, early: allowed, folk: me => [...(host.folk?.(me) ?? []), ...(stand?.around(town, me) ?? [])], npcOf: id => person(id)?.npc ?? id, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => host.scene?.(id) ?? chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, voice: chat?.voice, speak: (id, text, tapped) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text, tapped); } }); const { frame } = greeter; greeter.frame = () => { if (coming) arrive(); frame(); }; return greeter; });
   return view;
 }

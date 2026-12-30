@@ -808,6 +808,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-pages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-replay.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-book.mjs",
     "kind": "前端需要"
   },
