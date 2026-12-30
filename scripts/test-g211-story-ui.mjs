@@ -60,6 +60,7 @@ test('沒開的帳號：什麼都不送、什麼都不認', async () => { const 
 test('進圖問一次；同一張圖不再問，換圖、重連才問；不在名單的圖不問', async () => {
   const r = rig({ reply: b => (b.op === 'look' ? LOOK : null) }); r.story.allow({ towns: ['testmap', 'testroom'] }); await tick(); r.story.sync(); r.story.sync(); r.story.allow({ towns: ['testmap', 'testroom'] }); assert.equal(r.sent.length, 1);
   assert.equal(r.story.find(9001), '9001'); assert.equal(r.story.find('testmap:777:10,10'), 'testmap:?:10,10'); assert.equal(r.story.find('testmap:54:12,10'), null); assert.deepEqual(r.story.target('testmap:?:10,10'), { spot: 'testmap:?:10,10' }); assert.deepEqual(r.story.target('9001'), { cast: 9001 });
+  assert.deepEqual(['9001', 'testmap:777:10,10', 'testmap:54:12,10'].map(id => r.story.marked(id)), ['9001', 'testmap:?:10,10', null].map(k => k !== null && Boolean(LOOK.marks.on[k])), '頭上有沒有記號');
   r.story.sync(true); assert.equal(r.sent.length, 2); r.go('testroom'); assert.equal(r.shown.at(-1), null, '換圖：記號先收'); assert.equal(r.story.find('9001'), null); assert.equal(r.sent.length, 3); r.go('elsewhere'); assert.equal(r.sent.length, 3);
 });
 test('開場那句的錄音：整份換、一部分改、null＝沒錄音；沒有劇情的人回 null', async () => {
