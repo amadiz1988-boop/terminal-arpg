@@ -1,9 +1,9 @@
 // G8L-211 手札的翻頁：內容用 CSS 分欄排成一頁一頁（直式一頁、橫式攤開兩頁），這裡只管現在翻到哪、翻頁的動畫、哪些圖要載。
 // 手札打開才載這個檔（odin-story-book.mjs）；載不到時手札退回一長頁往下捲。
 // 會彎的紙和手指拖曳在 odin-story-turn.mjs（顯示卡畫）；還沒備好、舊機、顯示卡資源被收回時，用這裡的簡單翻法，一樣翻得動。沒有計時器；沒在翻的時候一格都不跑。
-import { dropArt as dropImage, loadArt as loadImage } from './odin-story-ink.mjs';
+import { drawArt, drawnArt, dropArt as dropImage, freeArt, loadArt as loadImage, tidyArt } from './odin-story-ink.mjs';
 import { applySoundVolume, audioPrefs } from './audio-prefs.mjs';
-const TURN = 420, SWIPE = 44, NEAR = 1200; // 翻一頁幾毫秒；手指橫移多少點算翻頁；剛打開停多久才把前後一頁的圖先載好（翻過頁的人短一點）
+const TURN = 420, SWIPE = 44, NEAR = 2, IDLE = 300; // 翻一頁幾毫秒；手指橫移多少點算翻頁；前後幾頁的圖先畫好；停多久才開始畫
 // 翻頁聲：遊戲原本的兩支真錄音輪流放，快慢差一點點，不會每張都一樣；跟著遊戲的音效開關和音量。載不到就安靜。
 const SOUNDS = ['page-1.eb07f6bee635a188.wav', 'page-2.e665b7fe3ef432fd.wav'].map(f => `/ro/client/story-book/${f}`), PACE = [1, 0.95, 1.05, 0.97, 1.03];
 export function pageSound(win = window) {
@@ -14,7 +14,7 @@ export function pageSound(win = window) {
 
 export function createPages({ sheet, body, prev, next, number, arrange = () => {}, turned = () => {}, laid = () => {}, kept = () => {}, onto = () => {}, ready = () => true, leave = () => {}, closed = false, win = window, sound = pageSound(win) }) { // arrange(攤開兩頁？)：量之前先把右頁的空白排滿；laid(頁碼)：排好了，告訴目錄每樣東西在第幾頁；kept(第幾頁, 那一段)：現在停在哪，給下次打開用；onto(第幾頁, 從最前面數第幾張)：畫面換到哪一頁，0 是章名那一頁、負的是最前面那幾張，頁首跟著換
   const doc = sheet.ownerDocument, page = sheet.closest('.story-book'), events = new AbortController(), { signal } = events;
-  let now = 0, lead = 0, count = 1, wide = 1, tall = 0, turning = [], swiped = false, from = null, top = null, turner = null, gone = false, soon = 0; const rustle = () => sound.play(); // lead：前面不編號的有幾頁（扉頁、序、目錄）；turner：會彎的紙；top：這一頁最前面的那一段，轉向之後翻回它
+  let now = 0, lead = 0, count = 1, wide = 1, tall = 0, turning = [], swiped = false, from = null, top = null, turner = null, gone = false, soon = 0, turn = 0; const bad = new WeakSet(); const rustle = () => sound.play(); // lead：前面不編號的有幾頁（扉頁、序、目錄）；turner：會彎的紙；top：這一頁最前面的那一段，轉向之後翻回它
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
   const level = () => { if (sheet.scrollLeft) sheet.scrollLeft = 0; if (sheet.scrollTop) sheet.scrollTop = 0; }; // 不支援 overflow: clip 的瀏覽器會為了焦點自己捲
   const spread = () => win.getComputedStyle(sheet).getPropertyValue('--two').trim() === '1';
@@ -27,13 +27,15 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
   }
   const note = () => { if (shut) { top = null; kept(-lead, lid); return; } top = [...body.querySelectorAll('.story-front, .story-title, .story-unit, .story-clue')].find(e => where(e) === now) ?? null; kept(now - lead, top); };
   const pictures = () => [...body.querySelectorAll('img[data-src]')].map(img => [img, where(img.parentNode)]), inked = img => !!img.nextElementSibling?.dataset.done;
-  function images(wait = NEAR) { // 翻到才載；停好之後前後一頁也先載，掀起來才看得到圖；離開兩頁以上就放掉。紙在動的時候一張都不載不算
-    if (turner?.busy()) return; for (const [img, at] of pictures()) { if (at === now) loadImage(img); else if (Math.abs(at - now) > 1) dropImage(img); } win.clearTimeout(soon); soon = win.setTimeout(ahead, wait);
+  const far = ([, at]) => Math.abs(at - now), nearby = () => pictures().filter(p => far(p) <= NEAR).sort((a, b) => far(b) - far(a)); // 近的排後面：最後才輪到被放掉
+  function images() { // 這一頁的馬上畫，停一下再輪到前後兩頁；畫過的留著，翻回來就在。紙在動的時候一張都不算
+    if (gone || turner?.busy()) return; for (const p of pictures()) if (far(p) > NEAR && !inked(p[0])) dropImage(p[0]); for (const [img, at] of nearby()) if (at === now) loadImage(img); hush(); soon = win.setTimeout(ahead, IDLE);
   }
-  function ahead() { // 前後一頁：一次一張，算完一張才輪下一張
-    const img = gone || turner?.busy() ? null : pictures().find(([img, at]) => Math.abs(at - now) === 1 && !img.getAttribute('src'))?.[0]; if (!img) return; const go = () => { win.clearTimeout(soon); soon = win.setTimeout(ahead, 120); }; for (const type of ['load', 'error']) img.addEventListener(type, go, { once: true, signal }); loadImage(img);
+  function ahead() { // 前後兩頁先都去抓，再一次畫一張，畫完才輪下一張；全好了就停
+    if (gone || turner?.busy()) return; if (turning.length) { soon = win.setTimeout(ahead, IDLE); return; } const near = nearby(), mine = turn; for (const [img, at] of near) loadImage(img, at === now); tidyArt(new Set(near.map(([img]) => img.nextElementSibling))); const [img, at] = near.findLast(([img]) => !bad.has(img) && !drawnArt(img)) ?? []; if (!img) return;
+    void img.decode().then(() => (mine === turn && !turning.length ? drawArt(img, at === now) : null), () => { if (mine === turn) bad.add(img); }).then(() => { if (mine === turn) { hush(); soon = win.setTimeout(ahead, 60); } });
   }
-  const hold = () => { win.clearTimeout(soon); for (const [img] of pictures()) if (img.getAttribute('src') && !inked(img)) dropImage(img); }; // 開始翻了：載到一半的先放下，落下再載
+  const hush = () => { win.clearTimeout(soon); turn++; }, hold = () => { hush(); for (const [img] of pictures()) img.dueNow = false; }; // 開始翻了：抓到的留著，先不畫，落下再接著
   const painted = () => new Promise(ok => { // 內容到了、這一頁的圖都畫好了（最多等 900 毫秒）：封面翻開時裡面就是完整的一頁
     const all = () => body.childElementCount > 0 && pictures().every(([img, at]) => at !== now || inked(img)); if (all()) { ok(); return; } const see = new win.MutationObserver(() => { if (all()) end(); }), late = win.setTimeout(end, 900); function end() { see.disconnect(); win.clearTimeout(late); ok(); } see.observe(body, { subtree: true, childList: true, attributeFilter: ['data-done'] }); });
   function settle(soft = false) { turner?.finish(soft); for (const { layer, run } of turning) { run?.cancel(); layer.remove(); } turning = []; }
@@ -69,7 +71,7 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
     const stage = sheet.closest('.story-book-paper'); if (!page || !stage || !sheet.animate || !win.WebGL2RenderingContext) return null; const [{ createPaper, look, follow }, { createPrinter }, { createTurner }] = await Promise.all([import('./odin-story-paper.mjs'), import('./odin-story-print.mjs'), import('./odin-story-turn.mjs')]); if (gone) return null;
     const canvas = doc.createElement('canvas'); canvas.className = 'story-turn'; canvas.hidden = true; canvas.setAttribute('aria-hidden', 'true'); const paper = createPaper(canvas, () => { const t = turner; turner = null; if (t) { const n = t.goal(); t.close(); if (now !== n) place(n); images(); note(); } }); if (!paper) return null;
     const printer = createPrinter({ page, win }); await printer.ready(); if (gone) { paper.close(); return null; } settle(); page.append(canvas);
-    const made = createTurner({ page, stage, spread, where, now: () => now, last: () => count - 1, show: place, settled: () => { note(); images(350); }, ready, turned: () => { hold(); turned(); }, rustle, look, follow, paper, printer, canvas, lid: { el: lid, can, rest }, win }); await made.warm(); if (gone) { made.close(); return null; } turner = made; sound.ready(); await painted(); return made;
+    const made = createTurner({ page, stage, spread, where, now: () => now, last: () => count - 1, show: place, settled: () => { note(); images(); }, ready, turned: () => { hold(); turned(); }, rustle, look, follow, paper, printer, canvas, lid: { el: lid, can, rest }, win }); await made.warm(); if (gone) { made.close(); return null; } turner = made; sound.ready(); await painted(); return made;
   }
   const bent = new Promise(ok => { win.setTimeout(() => ok(gone ? null : bend().catch(error => { console.warn('Story paper unavailable', error); return null; })), 60); }); // 先讓第一頁畫出來，再備紙
   let first = true; const watch = new win.ResizeObserver(() => { if (first) { first = false; return; } if (sheet.clientWidth === wide && sheet.clientHeight === tall) return; fit(); void turner?.warm(); }); watch.observe(sheet); // 轉橫、轉直：留在同一段。換內容時已經量過的大小不再排一次（會把正在翻的紙砍掉）
@@ -77,7 +79,7 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
   return {
     shut: () => flip(false), dressed: art => { if (art) void Promise.all([bent, art]).then(([t]) => t?.bind()); }, // 沒印好書皮就用簡單的翻法
     refresh(at = null, reset = true) { if (reset) now = 0; measure(at); }, fit, go, show: e => go(where(e)), bent, swap: (fore, change) => { if (turner) turner.swap(fore, change); else change(); }, state: () => ({ now: turner ? turner.goal() : now, count, turning: turning.length, paper: turner?.state() ?? null }),
-    close() { gone = true; win.clearTimeout(soon); sound.close(); turner?.close(); turner = null; events.abort(); watch.disconnect(); settle(); for (const img of body.querySelectorAll('img')) dropImage(img); },
+    close() { gone = true; win.clearTimeout(soon); sound.close(); turner?.close(); turner = null; events.abort(); watch.disconnect(); settle(); for (const img of body.querySelectorAll('img')) dropImage(img); freeArt(); },
   };
 }
 
