@@ -3,16 +3,18 @@
 // 記錄檔 docs/project-control/weather-live-v1-private-assets.json；索引檔名要和 odin-weather-live.mjs 的 PACK 一樣（測試比對）。
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' }, rel: { type: 'string', default: 'ro/client/weather' }, record: { type: 'string', default: 'weather-live-v1' }, only: { type: 'string', default: '' } } }); // --rel、--record、--only：同一套格式的另一包（飛空艇：ro/client/ship-voice、ship-voice-v1、代號開頭）
+const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' }, rel: { type: 'string', default: 'ro/client/weather' }, record: { type: 'string', default: 'weather-live-v1' }, only: { type: 'string', default: '' }, shared: { type: 'string' } } }); // --rel、--record、--only：同一套格式的另一包（飛空艇：ro/client/ship-voice、ship-voice-v1、代號開頭）
 if (!o.voice?.length || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = o.rel, OUT = join(ROOT, 'public', REL), files = [];
 const json = p => JSON.parse(readFileSync(p, 'utf8')), sha = b => createHash('sha256').update(b).digest('hex');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-function put(name, ext, bytes) { const h = sha(bytes), path = `${name}.${h.slice(0, 16)}.${ext}`; writeFileSync(join(OUT, path), bytes); files.push({ path, bytes: bytes.length, sha256: h }); return path; }
+// --shared <另一包的 record，例 weather-live-v1>：那一包已經有的檔不再放一份，索引直接指過去（../weather/…；頁面照索引的位置解析）
+const other = o.shared ? json(join(ROOT, `docs/project-control/${o.shared}-private-assets.json`)) : null, theirs = new Map(other?.files.map(f => [f.sha256, posix.relative(REL, `${other.relativeRoot}/${f.path}`)]));
+function put(name, ext, bytes) { const h = sha(bytes); if (theirs.has(h)) return theirs.get(h); const path = `${name}.${h.slice(0, 16)}.${ext}`; writeFileSync(join(OUT, path), bytes); files.push({ path, bytes: bytes.length, sha256: h }); return path; }
 const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), dirs = o.voice.map(from => { const found = from.endsWith('.json') ? [basename(from)] : readdirSync(from).filter(f => f.endsWith('-voice-index.json')), dir = from.endsWith('.json') ? dirname(from) : from; if (found.length !== 1) throw new Error(`${from} 有 ${found.length} 份語音索引，請直接指定索引檔`); return { dir, index: json(join(dir, found[0])) }; }), index = dirs[0].index; // 第一夾是氣象，主播順序照它；其他夾（觀賞事件）的主播要是同一批
 // 主播順序＝語音索引裡 voice_id 第一次出現的先後（odin-weather-news.mjs variantOf 同一條規則）
 const order = [...new Set(index.lines.flatMap(l => l.variants.map(v => v.voice_id)))], people = json(join(o.anchors, 'anchors.json')).anchors;

@@ -25,7 +25,7 @@ function about(text) {
   const maps = new Map(); // 地圖 → 那裡到得了的人；keys＝畫面上點得到的寫法（會走動的角色編號、站著的位置）
   for (const id in text.bind.rows) {
     const row = text.bind.rows[id]; if (row['狀態'] !== '到得了' || !live(text.npcs[id])) continue;
-    const keys = [...(row.npc_id && row.npc_id !== id ? [row.npc_id] : []), ...(row['點擊位置'] ?? '').split(';').map(s => s.trim()).filter(s => s && text.bind.at(s).includes(id))];
+    const keys = [...(text.bind.walks[id] ? [text.bind.walks[id]] : []), ...(row['點擊位置'] ?? '').split(';').map(s => s.trim()).filter(s => s && text.bind.at(s).includes(id))];
     if (!maps.has(row['地圖'])) maps.set(row['地圖'], []); maps.get(row['地圖']).push({ id, keys });
   }
   known.set(text, a = { givers, choices, side, maps }); return a;
@@ -70,10 +70,10 @@ const no = (error, more) => ({ error, ...(more && { push: more }) });
 export function opening(npc, p) {
   const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, p, npc.id)); return o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood);
 }
-// 這個指令說的是哪一位；同一格有好幾位時照 turn 輪流
+// 這個指令說的是哪一位；同一格、同一個身體有好幾位時照 turn 輪流
 export function whoIs(text, command, turn = 0) {
   if (command.op === 'choose') return text.choices[command.choice]?.npc ?? null;
-  const ids = command.spot !== undefined ? text.bind.at(command.spot) : [command.cast !== undefined ? text.bind.cast(command.cast) : command.npc];
+  const ids = command.spot !== undefined ? text.bind.at(command.spot) : command.cast !== undefined ? text.bind.body(command.cast) : [command.npc];
   const here = ids.filter(id => live(text.npcs[id])); return here.length ? here[turn % here.length] : null;
 }
 // 進度裡這一版不認得的編號：留著，不顯示

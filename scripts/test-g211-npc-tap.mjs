@@ -44,6 +44,11 @@ test('★沒空：停一下、照他真的在做的事說一句，不開橫幅�
     await s.run(3500); s.g.tap(0, 0, {}); await s.run(200); if (want.length > 1) assert.notEqual(s.said()[1], said); s.mind = { why: 'free' }; await s.run(4000); s.g.tap(0, 0, {}); await s.run(1200); assert.equal(s.open.text, WORDS[19009].free[0]);
   }
 });
+test('★點了就要馬上開口（使用者 12/30）：站得遠的先說再走過來、到了只開窗不重說；好幾位正在走回去時點別人也有回應', async () => {
+  const s = town({ ids: [19009], spots: [[110, 100]] }); s.g.tap(0, 0, {}); await s.run(200); assert.equal(s.said().length, 1); assert.ok(WORDS[19009].hi.includes(s.said()[0])); assert.equal(s.open, null, '人還沒走到');
+  for (let k = 0; k < 400 && s.name() !== 'wait'; k++) await s.run(FRAME); assert.equal(s.open.text, s.said()[0]); assert.equal(s.said().length, 1, '到了不重說');
+  const ids = [19009, 19005, 19000, 19007, 19009, 19005], w = town({ ids, spots: [[103, 100], [97, 100], [100, 103], [100, 97], [103, 103], [97, 97]] }); for (let k = 0; k < ids.length; k++) { assert.equal(w.g.tap(k, 0, {}), true); await w.run(400); assert.equal(w.said().length, k + 1, `第 ${k + 1} 位沒出聲`); } assert.ok(w.g.diagnostics().going <= 3);
+});
 test('★之前拒絕過他：不理＜按叉＜罵人，語氣一級比一級冷；好好聊會好轉，遊戲一天後自己淡掉', async () => {
   for (const [n, act] of [[1, s => s.run(16000)], [2, s => s.g.dismiss(true)], [3, s => { s.g.hold(9000); s.g.part('mad', false); }]]) {
     const s = town({ ids: [19009], spots: [[108, 100]] }); for (let k = 0; k < 4000 && s.name() !== 'wait'; k++) await s.run(FRAME); assert.equal(s.name(), 'wait'); await act(s); await s.run(60000); assert.equal(s.manners.mood(19009), n); s.log.length = 0;

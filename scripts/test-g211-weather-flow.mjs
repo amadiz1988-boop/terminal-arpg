@@ -62,7 +62,8 @@ void test('掛機中：大地圖小頭像 → 點了才出文字 → 先問一�
     await tapPin(page, CITY); assert.match(await page.textContent('.weather-card'), new RegExp(`${CITY.name}.*正在進行`)); assert.ok(await page.locator('.weather-card .wn-face').count() === 1); { const at = await page.evaluate(s => [document.querySelector(s).getBoundingClientRect().bottom, document.querySelector('.weather-card').getBoundingClientRect().top], pin(CITY)); assert.ok(at[0] < at[1], `標記要在小卡上方 ${at}`); } await page.waitForTimeout(600); await shot('map-2-點開.png'); await page.click('.weather-card button:first-child');
     await page.waitForSelector('#worldMapConfirm:not(.hidden)'); assert.equal(await page.textContent('#worldMapConfirmTitle'), '暫停狩獵飛過去？'); assert.deepEqual(await page.evaluate(() => window.sent), []); await shot('fly-1-先問一次.png');
     await page.click('#worldMapConfirmSubmit'); await sent(page, 1); const [url, body] = (await page.evaluate(() => window.sent))[0]; assert.equal(url, '/api/world-map-teleport'); assert.deepEqual([body.mapId, body.weatherEvent, Object.keys(body).length], [CITY.map, CITY.id, 4]);
-    await page.waitForTimeout(400); await shot('fly-2-過場.png'); assert.equal(await page.locator('.weather-back').count(), 0, '還沒到'); await page.evaluate(m => push(m, 'IDLE'), CITY.map); await page.waitForSelector('.weather-back'); await page.waitForFunction(() => document.querySelector('#worldMapOverlay').classList.contains('hidden'), null, { timeout: 30000 }); await page.waitForTimeout(500); await shot('fly-3-到了.png');
+    await page.waitForTimeout(400); await shot('fly-2-過場.png'); assert.equal(await page.locator('.weather-back').count(), 0, '還沒到'); await page.evaluate(m => push(m, 'IDLE'), CITY.map); await page.waitForSelector('.weather-back'); await page.waitForFunction(() => document.querySelector('#worldMapOverlay').classList.contains('hidden'), null, { timeout: 30000 }); await page.waitForTimeout(700); await shot('fly-3-到了.png');
+    { const [toast, back] = await page.evaluate(() => (document.querySelector('#worldMapArrivalToast').textContent = '已抵達 盧恩 米德加茲王國 首都普隆德拉', ['#worldMapArrivalToast', '.weather-back']).map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height }; })); assert.ok(toast.h > 50, `最長的地名折成兩行時也要讓開 ${toast.h}`); assert.ok(back.bottom <= toast.top, `按鈕被提示蓋住：${JSON.stringify([toast, back])}`); }
     await page.click('.weather-back button:first-child'); await page.waitForFunction(() => window.sent.length === 2, null, { timeout: 15000 }); const back = (await page.evaluate(() => window.sent))[1]; assert.deepEqual([back[0], back[1].mapId], ['/api/grind-target', HOME]); await page.waitForTimeout(300); await shot('fly-4-回去.png');
     await page.evaluate(m => push(m, 'AUTO_FARM'), HOME); await page.waitForFunction(() => !document.querySelector('.weather-back')); assert.equal(await page.evaluate(() => localStorage.getItem('g8l-weather-home')), null);
   });
@@ -77,6 +78,12 @@ void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進
     const [url, body] = (await page.evaluate(() => window.sent))[0]; assert.deepEqual([url, body.mapId, body.weatherEvent], ['/api/world-map-teleport', SEEN.map, SEEN.id]);
     await page.evaluate(m => { odinExploreField = { viewSpot: true }; push(m, 'IDLE'); }, SEEN.map); await page.waitForSelector('.weather-back'); await shot('fly-6-野外到了.png');
   }, { at: SEEN_AT });
+});
+void test('去看風景、搭船的居民跟著航班開關：試搭只有帶 ?ships=1 的頁面有；只開天氣沒有', async () => {
+  for (const [ships, query, weather, want] of [['try', '?ships=1', false, true], [true, '', false, true], ['try', '', true, false], [undefined, '?ships=1', true, false]]) await game(async ({ page, all }) => {
+    await page.evaluate(() => { odinSightWanted = true; applyWeather(); }); if (want) await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.includes('odin-sight-on.mjs')), null, { timeout: 20000 }); else await page.waitForTimeout(1500);
+    assert.equal(all.some(p => p.includes('odin-sight-on')), want, `${ships} ${query}`);
+  }, { query, capabilities: { ...weather && { weather: { on: 2 } }, ...ships && { ships: { on: ships } } } });
 });
 void test('開關缺一個：零個氣象請求、零節點，大地圖和以前一樣', async () => {
   for (const o of [{ query: '?weatherart=0' }, { capabilities: {} }]) await game(async ({ page, all }) => {
