@@ -1119,6 +1119,8 @@ const browserFiles = [
   "wardrobe-list.mjs",
   "wardrobe-looks.generated.mjs",
   "wardrobe-model.mjs",
+  "wardrobe-progress.mjs",
+  "wardrobe-random.mjs",
   "wardrobe-session.mjs",
   "wardrobe-shell.mjs",
   "wardrobe-slots.generated.mjs",
