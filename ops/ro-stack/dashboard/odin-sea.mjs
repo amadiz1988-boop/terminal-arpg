@@ -221,9 +221,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   // ---- 水底與沙灘（地面畫完接著畫）
   const corner = (v, n) => Math.round(Math.min(Math.max(v, BED / 2), n - BED / 2) / 16) * 16 - BED / 2;
-  function shoot(m, normal, fog, light) { // 從正上方把鏡頭附近的地面（BED 格見方）照成一張小照片（SNAP 點；一格兩點：一格一點會抽到沙粒的亮點暗點，和旁邊的沙接不起來）：原廠地面自己畫，時段、天氣、光都一樣。1.5 秒補照一次、疊上去三成五（雲影和天色不會一跳一跳）；看的地方走遠了，換一塊重照
+  function shoot(m, normal, fog, light) { // 從正上方把鏡頭附近的地面（BED 格見方）照成一張小照片（SNAP 點；一格兩點：一格一點會抽到沙粒的亮點暗點，和旁邊的沙接不起來；河湖池那張一格一點，只拿來算光）：原廠地面自己畫，時段、天氣、光都一樣。1.5 秒補照一次、疊上去三成五（雲影和天色不會一跳一跳）；看的地方走遠了，換一塊重照
     const { shot, now, spot, data: { size } } = m, x = corner(spot[0], size[0]), z = corner(spot[1], size[1]), moved = !(Math.abs(x - shot.x) <= 16 && Math.abs(z - shot.z) <= 16); if (!moved && Math.abs(now - shot.t) < 1500) return null;
-    if (moved) { shot.x = x; shot.z = z; shot.n = 0; } shot.t = now; shot.n++; const rect = [shot.x + 0.1, shot.z + 0.1, BED - 0.2, BED - 0.2], still = m.at.look ? null : m.lamps; still?.still(true); aside(m.bedFb, SNAP, shot.n > 3 ? 0.35 : 0, () => land.call(Ground, gl, ...topDown(rect), normal, { ...fog, use: false }, light)); still?.still(false); return rect; // 往內縮一點：剛好 8×8 塊，不會多挑一圈
+    if (moved) { shot.x = x; shot.z = z; shot.n = 0; } shot.t = now; shot.n++; const rect = [shot.x + 0.1, shot.z + 0.1, BED - 0.2, BED - 0.2], still = m.at.look ? null : m.lamps; still?.still(true); aside(m.bedFb, m.at.look ? BED : SNAP, shot.n > 3 ? 0.35 : 0, () => land.call(Ground, gl, ...topDown(rect), normal, { ...fog, use: false }, light)); still?.still(false); return rect; // 往內縮一點：剛好 8×8 塊，不會多挑一圈
   }
   function base(m, fog, secs) { // 這兩支另外要的參數；其餘和海面共用 U
     const t = frac(secs / CAUSTIC.period) * CAUSTIC.n; G[0] = live ? 1 : m.mix; G[1] = m.at.depthK; G[2] = 2.6; G[3] = m.tier && m.rain < 0.3 ? 0 : 1; G[4] = Math.floor(t); G[5] = frac(t); G[6] = Math.min(1, m.color[0] * 0.6); G[8] = fog.near; G[9] = 1 / Math.max(1, fog.far - fog.near); G[10] = Number(Boolean(fog.use && fog.exist)); G[11] = 1.25 + 1.55 * U[AT.uStorm]; G[14] = G[15] = 1 / BED;
