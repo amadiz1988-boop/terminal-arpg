@@ -9,7 +9,7 @@ import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { coatWanted, injectCoat } from './odin-gfx-bodysnow.mjs';
 import { injectCling } from './odin-gfx-snowfield.mjs'; import { skyModels } from './odin-sky-models.mjs';
-import { AIR, airFog, airOn, deep, cloudsChoice, edged, farEdge, farInto, farShore, setSkyAir, setSkyLook, setSkyRide, skyline } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
+import { AIR, airFog, airOn, deep, cloudsChoice, edged, farEdge, farInto, farShore, setAirTint, setSkyAir, setSkyLook, setSkyRide, skyline } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
 import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texOn, injectAnimated, injectAnimatedVs, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
@@ -451,19 +451,19 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   function applyFog(fog, m) {
     if (!fog) return;
     fogBase ??= { exist: fog.exist, near: fog.near, far: fog.far, color: [...fog.color] };
-    const f = state.sky && env ? env.weather.fog : 0, on = airOn && env && !env.indoor; if (!on) setSkyAir(null);
-    if (lit.look.depth && f <= 0.01 && !on && env && !env.indoor && lit.now) { const a = farAir(hourOf(env.sun.elev, env.tod.night), Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2)); fogged = true; fog.use = fog.exist = true; fog.near = a.near; fog.far = a.far; fog.color.set(a.rgb); return; } // 城鎮質感：遠近分開
+    const f = state.sky && env ? env.weather.fog : 0, on = airOn && env && !env.indoor, dim = state.sky && env && !env.indoor ? env.air ?? null : null, shade = c => (dim ? c.map((v, i) => v * dim[i]) : c); setAirTint(dim); if (!on) setSkyAir(null); // dim：日蝕、血月時遠處的霧跟著天空暗（天空給的顏色 odin-sky.mjs 已經乘過，這裡只乘固定的那幾個）
+    if (lit.look.depth && f <= 0.01 && !on && env && !env.indoor && lit.now) { const a = farAir(hourOf(env.sun.elev, env.skyNight ?? env.tod.night), Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2)); fogged = true; fog.use = fog.exist = true; fog.near = a.near; fog.far = a.far; fog.color.set(shade(a.rgb)); return; } // 城鎮質感：遠近分開
     const rim = f <= 0.01 && !on && !fogBase.exist && env && !env.indoor && skyline(m); if (rim) { fogged = fog.use = fog.exist = true; fog.near = 1e4; fog.far = 2e4; fog.color.set(rim); return; } // 空拍機、沒有霧的圖：霧放在看不到的遠處（近處一點都不變），地圖的邊才會淡進天邊（odin-sky.mjs edged）
-    if (f <= 0.01 && !on) { if (fogged) { fogged = false; fog.exist = fogBase.exist; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(fogBase.color); } return; }
-    const n = env.tod.night, day = [0.8, 0.82, 0.86], night = [0.38, 0.44, 0.58], sand = [0.8, 0.68, 0.5], sd = env.weather.sand;
+    if (f <= 0.01 && !on) { if (dim && fogBase.exist) { fogged = fog.exist = true; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(shade(fogBase.color)); } else if (fogged) { fogged = false; fog.exist = fogBase.exist; fog.near = fogBase.near; fog.far = fogBase.far; fog.color.set(fogBase.color); } return; }
+    const n = env.skyNight ?? env.tod.night, day = [0.8, 0.82, 0.86], night = [0.38, 0.44, 0.58], sand = [0.8, 0.68, 0.5], sd = env.weather.sand;
     const smog = [0.47, 0.43, 0.39], sm = env.weather.smog ?? 0; // 天氣補齊：工業霧＝原廠 cloud3 灰褐（CloudWeatherEffect.js:25 PROFILE 233）
-    const col = day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; });
+    const col = shade(day.map((c, i) => { const base = (c + (night[i] - c) * n) * (1 - sd) + sand[i] * sd; return base + (smog[i] * (1 - 0.6 * n) - base) * sm; }));
     if (!on) { const far = skyline(m); if (far) for (let i = 0; i < 3; i++) col[i] = far[i] + (col[i] - far[i]) * Math.max(sd, sm); } // 空拍機看得到天邊：雨霧的顏色跟天空走，不是固定的淺灰
     const sky = on ? airFog(m, hero()?.position?.[2] ?? 0, f, col, Math.max(sd, sm)) : null, from = sky ?? (fogBase.exist ? fogBase : { near: 400, far: 700 }); // 狩獵沉浸：遠處淡進天空（odin-sky airFog）；沙塵、工業霧有自己的顏色，天空低處跟著染
     fogged = true; fog.use = true; fog.exist = true; const back = sky ? sky.high : Math.max(0, ((Camera?.zoom ?? 125) - 125) / 2); // 鏡頭拉遠多少格（Camera.js:538 距離＝zoom/2，預設 125）：霧跟著往後推，不然拉到最遠（162 格 > fogFar）整個畫面都是霧色（使用者 12/17 全白）
     const near = GFX.fogNear + (GFX.smogNear - GFX.fogNear) * sm + back, far = GFX.fogFar + back;
     fog.near = from.near + (near - from.near) * f - (sky && lit.look.depth && lit.now ? (AIR.near - LOOK.depth.low) * (1 - f) : 0); fog.far = from.far + (far - from.far) * f;
-    fog.color.set(sky?.rgb ?? (fogBase.exist ? fogBase.color.map((c, i) => c + (col[i] - c) * f) : col));
+    fog.color.set(sky?.rgb ?? (fogBase.exist ? shade(fogBase.color).map((c, i) => c + (col[i] - c) * f) : col));
     const S = env.shroud; if (S?.k > 0) shroud(fog, m, S, n); // 全服氣象事件：白茫、沙牆裡（平常沒有這一欄）
   }
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
