@@ -9,7 +9,7 @@ if (window.RoAppearanceEnabled) window.RoAppearanceReady = import('./appearance-
   renderCharacterShowcase();
 }).catch(error => console.warn('Appearance paperdoll unavailable', error));
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
-window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
+window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: Math.sqrt(audioPrefs.soundVolume / 100) * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
 // Catalog handles are presentation metadata; Native ids, levels and up remain untouched.
@@ -2640,7 +2640,7 @@ function ensureHeimdallMedia() {
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'), skipButton: filmSkipButton($('#worldMapTravelCinematic')),
       status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'), covered: () => document.documentElement.classList.contains('odin-fs'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
-        volume: audioPrefs.soundVolume / 100 * masterGain() }),
+        volume: Math.sqrt(audioPrefs.soundVolume / 100) * masterGain() }), // 人聲的拉桿（applyVoiceVolume）
     });
     return heimdallMedia;
   });

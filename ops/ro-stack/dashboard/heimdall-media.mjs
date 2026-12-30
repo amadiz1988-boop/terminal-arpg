@@ -1,5 +1,6 @@
 // 海姆.馬斯克.達爾 V1. Binaries live in the private asset package (heim-musk-dall/v1);
 // binary ownership and immutable HTTP caching belong to F's deployment layer.
+import { LIFT, liftVoice } from './voice-loudness.mjs';
 const THEME = '/assets/ui-themes/rainbow-bridge/';
 const asset = (id, file, sha256) => Object.freeze({ id, url: THEME + file, sha256 });
 export const HEIMDALL_ENDINGS = Object.freeze(['stern', 'wave', 'salute']);
@@ -279,7 +280,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     shareSeen = null; paintFilmShare(overlay, status, '', null);
     if (loaded !== 'READY' || state !== 'READY') { showFallback(destination); return 'fallback'; }
     const audio = getAudio(); video.muted = audio.muted;
-    video.volume = Math.max(0, Math.min(1, audio.volume));
+    video.volume = Math.max(0, Math.min(1, audio.volume)); liftVoice(video, LIFT.film);
     video.currentTime = 0; video.classList.remove('hidden');
     overlay.dataset.presentation = 'playing';
     played = true; heldBy = hold; playing = true;

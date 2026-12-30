@@ -18,8 +18,8 @@ function tone(seconds, amp = AMP) { // 440 Hz，16-bit 單聲道
   for (let i = 0; i < n; i += 1) wav.writeInt16LE(Math.round(amp * 32767 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
   return wav;
 }
-// 人聲（使用者 12/30：有些人大聲、有些人小聲）：檔案本身多大都拉到同一個大小（voice-loudness.mjs：手機聽到的 -16.5 LUFS；440 Hz 換算成檔案振幅 0.253），再照拉桿開根號
-const VOICE = 0.505, voice = slider => VOICE * Math.sqrt(slider / 100);
+// 人聲（使用者 12/30：有些人大聲、有些人小聲）：檔案本身多大都拉到同一個大小（voice-loudness.mjs：手機聽到的 -12 LUFS；440 Hz 換算成檔案振幅 0.424），再照拉桿開根號
+const VOICE = 0.848, voice = slider => VOICE * Math.sqrt(slider / 100);
 const LONG = tone(30), SHORT = tone(2, 0.12), CLIP = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`;
 function appSlice(app) { // app.js 真的那一段：pageAudioContext、pageAudioCopy
   const from = app.indexOf('function pageAudioContext('), end = app.indexOf('\n}\n', app.indexOf('function pageAudioCopy(')) + 3;
@@ -111,9 +111,16 @@ test('還沒被手勢叫醒：先照原樣響、不會變沒聲音；醒了馬�
   const got = await woken();
   assert.deepEqual(got.before, [0, false]); near(got.woke, 0.1, '醒了'); near(got.back, 0.1, '回來');
 });
-test('語音訊息的播放列：沒人設過音量，照音效音量', async () => {
-  const got = await open(page => page.evaluate(async () => { window.roAudio = { get: () => ({ soundVolume: 40, masterVolume: 50 }) }; await window.inGesture(() => window.pageAudioContext().resume()); await window.inGesture(() => document.getElementById('note').play()); return window.heard(); }));
-  near(got, 0.2, '40% × 50%');
+test('語音訊息的播放列：沒人設過音量，照人聲的拉桿，再放大 2.5 倍；電腦也一樣', async () => {
+  for (const ios of [true, false]) { const got = await open(page => page.evaluate(async () => { window.roAudio = { get: () => ({ soundVolume: 40, masterVolume: 50 }) }; await window.inGesture(() => window.pageAudioContext().resume()); await window.inGesture(() => document.getElementById('note').play()); await new Promise(r => setTimeout(r, 300)); return window.heard(); }), { ios }); near(got, Math.sqrt(0.4) * 0.5 * 2.5, `${ios ? 'iPhone' : '電腦'} 40% × 50%`); }
+});
+const filmed = (ios, files) => open(page => page.evaluate(async () => {
+  const { liftVoice } = await import('/voice-loudness.mjs'), film = document.getElementById('film'), c = window.pageAudioContext(), out = []; await window.inGesture(() => c.resume()); await window.settle(0.05);
+  const say = async volume => { film.volume = volume; await window.inGesture(() => film.play()); await new Promise(r => setTimeout(r, 300)); out.push(await window.heard()); };
+  liftVoice(film, 2.5); liftVoice(film, 2.5); await say(0.5); film.pause(); await say(0.2); await say(0); await say(1); return out;
+}), { ios, files });
+test('★用元素播的人聲（海姆達爾、商人、影片）真的放大：拉桿照樣有用、停了再播還在、最大也不破（iPhone 和電腦）', async () => {
+  for (const ios of [true, false]) { const [half, low, off, full] = await filmed(ios); near(half, 1.25, '50%'); near(low, 0.5, '20%'); near(off, 0, '0'); assert.ok(full > 1.4 && full <= 1.92, `檔案振幅 0.5，放大到 1.25 要被收在 0.95 內：${full}`); }
 });
 const recording = files => open(page => page.evaluate(async () => {
   const c = window.pageAudioContext(), eye = document.getElementById('eye'); await window.inGesture(() => c.resume()); const out = [];
@@ -197,7 +204,7 @@ test('解不開 Opus 的手機：退回解鎖過的同一個元素播', async ()
     const c = window.pageAudioContext(); await window.inGesture(() => c.resume()); c.decodeAudioData = () => Promise.reject(new DOMException('no opus', 'EncodingError')); const { voiceElement } = await import('/npc-voice-player.mjs');
     const a = voiceElement(); a.src = '/long.wav'; a.volume = 0.5; await window.inGesture(() => a.play()); a.pause(); a.clip = new Blob([new Uint8Array(9)]); a.src = '/long.wav'; await a.play(); const level = await window.heard(); return { level, same: voiceElement(window, a) === a, plays: window.nativePlays.length, paused: a.paused };
   }));
-  near(got.level, 0.7, '元素（沒拉齊的補 3 dB）'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
+  near(got.level, 1.25, '元素（沒拉齊的放大 2.5 倍）'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
 });
 
 // ---- 聲音的時鐘停住（使用者 2026-12-30 iPhone：克里姆希爾特主動來聊，整段沒聲音，字只出第一個；一直點畫面才全部出來）----
@@ -299,6 +306,7 @@ for (const [name, files, run] of [
   ['增益不跟著音量', swap('media-volume.js', 'node.gain.gain.value = level(element);', 'node.gain.gain.value = 1;'), async f => { for (const rows of Object.values((await levels(f)).out)) for (const [want, , got] of rows) near(got, want, '音量'); }],
   ['醒了不接', swap('media-volume.js', "if (context.state === 'running') for (const one of playing) route(one);", "if (context.state === 'running') ;"), async f => near((await woken(f)).woke, 0.1, '醒了')],
   ['音量 100 不接，錄影錄不到', swap('media-volume.js', ' && !always.has(element)', ''), async f => { for (const [v, got] of await recording(f)) near(got, v, '錄影'); }],
+  ['iPhone 不放大', swap('media-volume.js', 'node.gain.disconnect(); node.gain.connect(head); node.end = end;', ''), async f => near((await filmed(true, f))[0], 1.25, '放大')],
   ['900 毫秒就整句不播', swap('odin-npc-chat.mjs', 'w.timer = setTimeout(() => { w.late = true; render(); }, 900);', 'w.timer = setTimeout(() => { stopVoice(); render(); }, 900);'), async f => near((await talk({ files: f, slow: 1500 })).level, voice(50), '晚到')],
   ['語音改回元素播放', swap('npc-voice-player.mjs', '((win.roMediaVolume || win.pageAudioContext) && ', '(false && '), async f => near((await talk({ files: f })).level, voice(50), '沒手勢')],
   ['語音不跟拉桿', swap('npc-voice-player.mjs', 'this.#muted ? 0 : this.#volume; this.#media.volume', '1; this.#media.volume'), async f => near((await talk({ files: f })).level, voice(50), '拉桿')],

@@ -1,6 +1,7 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
 import {audioControl, minimizeButton, playServiceSound, primeServiceSounds, audioPrefs as readAudioPrefs} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
+import {LIFT, liftVoice} from './voice-loudness.mjs';
 import {itemNameOf} from './item-name.mjs';
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -149,7 +150,7 @@ export const nearShock = (video, shockAt) => video.currentTime >= shockAt - SHOC
 function playMerchantVoice(video) {
   const voice = video.voice;
   if (!voice) return;
-  voice.volume = Math.min(1, forgeVolume() / 0.7);
+  const prefs = readAudioPrefs(); voice.volume = Math.sqrt(Math.max(0, Math.min(1, prefs.soundVolume / 100))) * Math.max(0, Math.min(1, (prefs.masterVolume ?? 100) / 100)); liftVoice(voice, LIFT.merchant); // 人聲的拉桿（audio-prefs.mjs applyVoiceVolume）；影片的音樂音效照舊
   if (video.muted || voice.ended || !voice.paused) return;
   void voice.play().catch(() => {});
 }

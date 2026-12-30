@@ -23,13 +23,13 @@ function measure(x, phone) { // 標準裡列的 48 kHz 係數；phone：300 Hz �
 }
 const CAST = { 高而大聲: { pitch: 240, low: 0.9, amp: 0.95 }, 高而小聲: { pitch: 240, low: 0.9, amp: 0.13 }, 低沉: { pitch: 115, low: 1.5, amp: 0.8 }, 很低沉又小聲: { pitch: 110, low: 1.55, amp: 0.35 }, 停頓多: { pitch: 180, low: 1.2, amp: 0.4, pause: 0.85, seconds: 6 }, 一個爆點: { pitch: 180, low: 1.2, amp: 0.3, burst: 0.8 }, 只有半秒: { pitch: 200, low: 1.1, amp: 0.3, seconds: 0.6, pause: 0 } };
 function same(mod) {
-  const rows = Object.entries(CAST).map(([who, how]) => { const x = voice(how), before = measure(x, true); mod.level(x, RATE); let peak = 0; for (const v of x) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } return { who, before, phone: measure(x, true), all: measure(x, false), peak }; }), say = JSON.stringify(rows, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v));
-  assert.ok(Math.max(...rows.map(r => r.before)) - Math.min(...rows.map(r => r.before)) > 12, '餵進去的本來差很多'); for (const r of rows) { assert.ok(Math.abs(r.phone + 16.5) < 1.5, `手機 ${say}`); assert.ok(r.all > -17.5 && r.all < -13, `整句 ${say}`); assert.ok(r.peak <= 0.9, `爆音 ${say}`); }
+  const rows = Object.entries(CAST).map(([who, how]) => { const x = voice(how), before = measure(x, true); assert.ok(Math.abs(mod.loudness(x, RATE).phone - before) < 0.5, `量得和標準一樣 ${who}`); mod.level(x, RATE); let peak = 0; for (const v of x) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } return { who, before, phone: measure(x, true), all: measure(x, false), peak }; }), say = JSON.stringify(rows, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v));
+  assert.ok(Math.max(...rows.map(r => r.before)) - Math.min(...rows.map(r => r.before)) > 12, '餵進去的本來差很多'); for (const r of rows) { assert.ok(r.phone > -14.6 && r.phone < -11.4, `手機 ${say}`); assert.ok(r.all > -13.5 && r.all < -9, `整句 ${say}`); assert.ok(r.peak <= 0.951, `爆音 ${say}`); }
 }
-test('★大聲、小聲、低沉、停頓多、有爆點、只有半秒：出來一樣大（手機聽到的 -16.5 LUFS，差不到 1.5），不爆音', async () => same(await load(read('voice-loudness.mjs'))));
-test('沒有聲音的不動；很輕的氣音不拉成雜訊（最多 18 dB）', async () => {
+test('★大聲、小聲、低沉、停頓多、有爆點、只有半秒：出來一樣大（手機聽到的目標 -12 LUFS；尖峰多的收完會差一點），不爆音', async () => same(await load(read('voice-loudness.mjs'))));
+test('沒有聲音的不動；很輕的氣音不拉成雜訊（最多 22 dB）', async () => {
   const { level } = await load(read('voice-loudness.mjs')), none = new Float32Array(RATE); level(none, RATE); assert.ok(none.every(v => v === 0)); level(new Float32Array(0), RATE);
-  const breath = voice({ pitch: 200, low: 1, amp: 0.003 }), was = breath.slice(); level(breath, RATE); const power = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0)), more = power(breath) / power(was); assert.ok(more > 4 && more < 10 ** (18.1 / 20), `${more}`);
+  const breath = voice({ pitch: 200, low: 1, amp: 0.003 }), was = breath.slice(); level(breath, RATE); const power = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0)), more = power(breath) / power(was); assert.ok(more > 4 && more < 10 ** (22.1 / 20), `${more}`);
 });
 test('★拉桿：0 沒聲音、50 比原樣小 3 dB、100 原樣；總音量一起算；每一種人聲的播放都用這一個，沒有自己的底數', async () => {
   const { applyVoiceVolume } = await load(read('audio-prefs.mjs')), at = prefs => { globalThis.window = { roAudio: { get: () => prefs } }; const e = {}; applyVoiceVolume(e); return [e.muted, +e.volume.toFixed(3)]; };
@@ -37,10 +37,14 @@ test('★拉桿：0 沒聲音、50 比原樣小 3 dB、100 原樣；總音量一
   for (const file of ['odin-npc-voice.mjs', 'odin-npc-chat.mjs', 'odin-story-talk.mjs', 'odin-story-replay.mjs', 'odin-weather-news.mjs']) { const s = read(file); assert.ok(s.includes('applyVoiceVolume(') && !s.includes('applySoundVolume') && !/new (win\.)?Audio\(/.test(s), file); }
 });
 test('★講話時音樂和戰鬥音效讓開：拉桿都在 50，人聲至少大 6 dB（地圖音樂 210 首中位 -11.7 LUFS；每秒五下的打鬥在拉桿 50 是 -16.2；都是 12/30 量的）', () => {
-  const to = Number(/DUCK = Object\.freeze\(\{ to: ([\d.]+)/.exec(read('npc-voice-player.mjs'))[1]), db = v => 20 * Math.log10(v), speech = -15 + db(Math.sqrt(0.5)); assert.ok(speech - (-11.7 + db(0.5) + db(to)) > 6 && speech - (-16.2 + db(to)) > 6);
+  const to = Number(/DUCK = Object\.freeze\(\{ to: ([\d.]+)/.exec(read('npc-voice-player.mjs'))[1]), db = v => 20 * Math.log10(v), speech = -10.5 + db(Math.sqrt(0.5)); assert.ok(speech - (-11.7 + db(0.5) + db(to)) > 6 && speech - (-16.2 + db(to)) > 6);
   const app = read('app.js'), audio = read('player-audio.js'), bgm = { volume: -1 }, run = win => new Function('window', '$', 'audioPrefs', 'masterGain', 'odinStrike', `${/function levelBgm\(\) \{[^]*?\n\}/.exec(audio)[0]}\nlevelBgm();`)(win, () => bgm, { musicVolume: 50 }, () => 1, { hush: () => 0.5 });
   run({}); assert.equal(bgm.volume, 0.25); run({ roVoiceDuck: 0.4 }); assert.ok(Math.abs(bgm.volume - 0.1) < 1e-9, '大招和說話一起算');
   assert.ok(audio.includes("addEventListener('ro-voice-duck', levelBgm)")); assert.equal(app.split('* (window.roVoiceDuck ?? 1)').length - 1, 3, '眼睛的音樂、眼睛的音效、小視窗的音效'); assert.ok(app.includes('() => window.roVoiceDuck,'), '舞台當格就重設');
+});
+test('★用元素播的人聲也放大：海姆達爾影片、商人、語音訊息；拉桿和別的人聲同一條', () => {
+  for (const [file, says] of [['heimdall-media.mjs', 'liftVoice(video, LIFT.film)'], ['service-entry-heimdall.mjs', 'liftVoice(video, LIFT.film)'], ['krm-frozen-shared.mjs', 'liftVoice(voice, LIFT.merchant)'], ['media-volume.js', 'voice.liftVoice(target, voice.LIFT.message)'], ['npc-voice-player.mjs', 'liftVoice(media, LIFT.spare, win)']]) assert.equal(read(file).split(says).length, 2, file);
+  assert.equal(read('app.js').split('Math.sqrt(audioPrefs.soundVolume / 100) * masterGain()').length, 3, '兩個影片入口');
 });
 test('把規則改壞都要紅', async () => {
   const source = read('voice-loudness.mjs');

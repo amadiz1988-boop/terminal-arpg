@@ -3,7 +3,7 @@
 // 解不開、或 AudioContext 叫不醒，才退回同一個元素播。在手勢裡播無聲的那一下沒有 clip，固定走元素，把它解鎖。
 // 用法：player.clip = Blob; player.src = 網址; await player.play()。CSP 不准 fetch blob:，所以要另外給 Blob。
 import { onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
-import { level } from './voice-loudness.mjs';
+import { LIFT, level, liftVoice } from './voice-loudness.mjs';
 // 聲音的時鐘會停（使用者 12/30 iPhone：整段沒聲音，字只出第一個就不動）：來電、麥克風、切走再回來之後，state 還寫著 running，currentTime 卻不再走。
 // 所以只信「時鐘有沒有往前走」：走了才算開始播（playing 事件、play() 的結果）；停住就叫醒，叫不醒退回元素；播到一半停住，字照一般時間接著出，到長度就當這句說完。
 const EVENTS = ['playing', 'pause', 'ended', 'error', 'timeupdate', 'durationchange', 'seeked', 'waiting'], WAKE = 400, STILL = 300, STALL = 400, SLOW = 2000; // 毫秒：叫 AudioContext 做事最多等多久；多久沒走算停住；播放中停多久字就自己走；解碼、元素開播最多等多久
@@ -33,16 +33,16 @@ function duck(win, change) {
   const step = () => { const t = win.performance.now() - moved, k = talking ? t / DUCK.down : (t - DUCK.wait) / DUCK.up, u = Math.max(0, Math.min(1, k)), to = talking ? DUCK.to : 1; win.roVoiceDuck = began + (to - began) * u; win.dispatchEvent(new Event('ro-voice-duck')); running = u < 1; if (running) win.requestAnimationFrame(step); };
   step();
 }
-const SPARE = 1.4; // 退回元素播放時沒有拉齊那一步：檔案本身 -18 LUFS，補 3 dB 和大家差不多
+const SPARE = 1.4; // 時鐘叫不醒、退回元素播：沒有拉齊也接不了放大，檔案本身 -18 LUFS，元素最大只能原樣，能補多少補多少
 class VoicePlayer extends EventTarget {
   // #run：這一次播放 { buffer, node, gain, from, media, over, began 真的在響, raw／seen 時鐘上次走到第幾秒／那是什麼時候, slip 停住之後字自己走 { from, at }, top 念到第幾秒（不倒退）, timer }
-  #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; #said = false; clip = null; // #said：正在說話
+  #lift = false; #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; #said = false; clip = null; // #said：正在說話
   constructor(win, media) {
     super(); this.#win = win; this.#media = media ?? new win.Audio();
     for (const type of EVENTS) this.#media.addEventListener(type, () => { const run = this.#run; if (run?.media && !run.over && (type !== 'playing' || run.began)) { this.#talk(run.began && this.clip !== null && !this.#media.paused && !this.#media.ended); this.dispatchEvent(new Event(type)); } });
   }
   #talk(on) { if (on !== this.#said) { this.#said = on; duck(this.#win, on ? 1 : -1); } }
-  #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = Math.min(1, this.#volume * (this.clip ? SPARE : 1)); this.#media.muted = this.#muted; }
+  #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = Math.min(1, this.#volume * (this.clip && !this.#lift ? SPARE : 1)); this.#media.muted = this.#muted; }
   #drop() { const run = this.#run; this.#run = null; if (run) this.#halt(run); }
   #halt(run) { const quiet = run.over; this.#free(run); if (run.media) this.#media.pause(); if (run.node && !quiet) { run.node.onended = null; try { run.node.stop(); } catch { /* 已經停了 */ } } }
   #free(run) { this.#win.cancelAnimationFrame(run.timer); if (run.over) return; run.over = true; if (this.#run === run || !this.#run) this.#talk(false); if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume?.voice(-1); } }
@@ -88,6 +88,7 @@ class VoicePlayer extends EventTarget {
       if (goes) { run.began = true; this.#talk(!run.over); this.dispatchEvent(new Event('playing')); if (run.over && this.#run === run) this.dispatchEvent(new Event('ended')); return; }
       node.onended = null; try { node.stop(); } catch { /* 沒開始 */ } gain.disconnect(); win.roMediaVolume?.voice(-1); Object.assign(run, { node: null, gain: null }); still = true;
     }
+    this.#lift = !still && win.pageAudioContext?.()?.state === 'running'; if (this.#lift) liftVoice(media, LIFT.spare, win); // 只是解不開、時鐘還在走：接放大
     run.media = true; media.src = this.#src; this.#level(); let refused = null; // 解不開，或叫不醒：同一個元素播（iPhone 要在手勢裡播過）
     const started = await within(win, SLOW, media.play().catch(error => { refused = error; throw error; })); mine();
     const goes = started && (await moves(win, () => media.currentTime, STALL) || media.ended); mine();

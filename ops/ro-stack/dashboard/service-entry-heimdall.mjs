@@ -1,5 +1,6 @@
 // Service entry plays the same Heim-Musk-dall film set as the Rainbow Bridge (heimdall-media.mjs):
 // one random ending per transfer, the 16:9 film on wide desktop layouts and the portrait film on phones.
+import {LIFT, liftVoice} from './voice-loudness.mjs';
 import {HEIMDALL_ASSETS as MUSK_ASSETS, pickHeimdallEnding, heimdallWideLayout, createFilmSkip, filmReel, filmTrip, wholeFilm} from './heimdall-media.mjs';
 // Earlier A2 service media stays servable for cached pages; new playback never selects it.
 export const LEGACY_HEIMDALL_ASSETS = Object.freeze({
@@ -64,7 +65,7 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
       if (ticket !== generation) return 'cancelled';
       shareSeen = null; waiting(null);
       if (loaded !== 'READY' || state !== 'READY') return 'failed';
-      const audio = getAudio(); video.muted = audio.muted; video.volume = Math.max(0, Math.min(1, audio.volume));
+      const audio = getAudio(); video.muted = audio.muted; video.volume = Math.max(0, Math.min(1, audio.volume)); liftVoice(video, LIFT.film);
       video.currentTime = 0; video.hidden = false; film = null;
       return new Promise(resolve => {
         let settled = false, timer;
