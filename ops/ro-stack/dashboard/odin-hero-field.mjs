@@ -1,5 +1,5 @@
 // G8L-211 野外的天翼主角（使用者 12/25）：橫幅跟著打、打倒後留下來聊幾句、偶爾有人路過打招呼（野外＝狩獵沉浸開著；城裡＝奧丁之眼看得到就行）。
-// 打倒主角一定留下來（使用者 12/30：「他也沒有留下來跟我聊天」）：他直接開聊天窗找玩家說話，FIELD.quiet 沒理他才道別（窗下緣有一條線在縮，odin-chat-patience.mjs）。只開奧丁之眼也算（on＝'eye'，只有這一段，沒有對戰橫幅和路過的）；掛機走遠了他跟著走；玩家正在跟別人聊、在比斷界、別的視窗蓋著就等結束再開。真的不能留（今天拒絕過他、待滿時間自己走、切到背景時人沒了）用橫幅說一句道別。每一步記進手機紀錄（kind hero）。
+// 打倒主角一定留下來（使用者 12/30：「他也沒有留下來跟我聊天」）：他直接開聊天窗找玩家說話，FIELD.quiet 沒理他才道別（窗下緣有一條線在縮，odin-chat-patience.mjs）。只開奧丁之眼也算（on＝'eye'，只有這一段，沒有對戰橫幅和路過的）；小畫面會蓋到底部選單，轉成全螢幕才開窗，FIELD.quiet 沒轉就走；掛機走遠了他跟著走；玩家正在跟別人聊、在比斷界、別的視窗蓋著就等結束再開。真的不能留（今天拒絕過他、待滿時間自己走、切到背景時人沒了）用橫幅說一句道別。每一步記進手機紀錄（kind hero）。
 // 路過（使用者 12/25）：野外和城裡共用一個節奏，一天合計最多 FIELD.daily 次、不重複同一位，只從正在外出的人裡挑（away：odin-town-travel.mjs，和城裡誰不在同一張表）；世界樹、普隆德拉不來。其他城有居民打招呼時兩套並存，一次只有一個人找玩家（quiet、residents）。
 // 主角怪是伺服器的（tw_hero.cpp：22280～22293，每 5 秒放一次招、打 10 下倒），這裡只看事件。留下來和路過的人是這支手機自己演的：伺服器不知道、別人看不到、點不到、不擋路。
 // 畫法同城裡的居民（odin-town-life.mjs draw）：每格直接寫位置、面向、走了幾格。沒有自己的計時器與請求：frame() 掛在舞台每格的回呼，沒人的時候只比一次時間。
@@ -133,7 +133,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   function line(g, kind) { const f = faces[g.who], own = on !== 'town' ? f[kind === 'hi' ? 'pass' : 'bye'] : null; if (own) return own; const all = says(g.who)[kind], L = all.filter(s => !TREE.test(s)); return (L.length ? L : all)[hash32('hero-line', kind, g.who, slot) % (L.length || all.length)]; }
   function hello(g) { if (g.foe) { g.bowed = now(); return; } const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G !== g || g.phase === 'leave') return; const text = line(g, 'hi'); card.show({ id: Number(g.who), text, actions: can ? button() : null, shut: shoo }); voice(g, text); }); }
   function tell(g, t) { // 認輸演完、時間到
-    if (g.foe && g.phase === 'stay' && !g.told) { if (g.bowed && t >= g.bowed && !playing() && shown() && !chat?.busy?.()) visitor(g, t); return; } // 還沒開口：在比斷界、別的視窗蓋著、別的聊天開著就等
+    if (g.foe && g.phase === 'stay' && !g.told) { if (g.bowed && t >= g.bowed && !playing() && shown() && !chat?.busy?.()) visitor(g, t); else if (g.bowed && on === 'eye' && !shown() && t - g.bowed > rules.quiet) { jot('left', g.who, 'small'); dismiss(); } return; } // 還沒開口：在比斷界、別的視窗蓋著、別的聊天開著就等
     if (!g.chat && t >= g.until && g.phase === 'stay' && !striking()) { if (!g.bid) { g.bid = true; polite.ignored(); g.until = t + rules.bye; const text = g.pass ? line(g, 'bye') : faces[g.who].bye; card.say(text); voice(g, text); card.face('calm'); emo(9); if (g.foe) jot('left', g.who, 'quiet'); } else dismiss(); }
   }
 
@@ -175,7 +175,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     frame() {
       const t = now(), dt = Math.min(100, t - last); last = t;
       const at = place(), here = at === 'home' ? (on !== 'town' && G?.chat ? on : null) : at; // 回到有居民的城：正在聊的讓他聊完
-      if (here !== on) { if (!here) { if (on) close(); on = here; return; } on = here; layer.classList.toggle('is-eye', on === 'eye'); if (on === 'eye') { if (H?.shown) { card.destroy(); H.shown = false; } if (G && !G.foe) { hang(G); remove(); card.destroy(); } } // 離開狩獵沉浸：對戰橫幅和路過的照舊收掉
+      if (here !== on) { if (!here) { if (on) close(); on = here; return; } on = here; if (on === 'eye') { if (H?.shown) { card.destroy(); H.shown = false; } if (G && !G.foe) { hang(G); remove(); card.destroy(); } } // 離開狩獵沉浸：對戰橫幅和路過的照舊收掉
       arrived = t; plan(); EntityManager.forEach(e => { if (!H && e.objecttype === Entity.TYPE_MOB && keyOf.has(e._job) && e.action !== e.ACTION?.DIE) meet({ id: e.GID, cls: e._job, x: e.position[0], y: e.position[1] }); }); }
       if (!on) return; if (G) left = t;
       if (H === null && G === null && (t < due || on === 'eye') && !waiting.length && !gap && !late && !bye) return; // 沒人的時候到這裡為止

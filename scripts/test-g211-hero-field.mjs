@@ -80,7 +80,8 @@ void test('★打倒後掛機照樣往下一隻去：他跟著走、窗不收（
   for (const speed of [2, 4, 6]) { const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); const from = w.now(), run = w.run; w.run = ms => { for (const end = w.now() + ms; w.now() < end;) { w.hero.position[1] += speed * FRAME / 1000; run(FRAME); } }; stays(w, `每秒 ${speed} 格`, { from, near: speed < 6 ? FIELD.follow + 2 : FIELD.lost }); assert.ok(w.drawn.every(e => e.id !== SELF)); assert.equal(w.hero.action, 0); }
 });
 void test('★只開奧丁之眼（沒進狩獵沉浸）：一樣開聊天窗；沒有對戰橫幅、沒有路過的；從沉浸切出來也留著，路過的照舊收掉', () => {
-  const w = stage(); w.where = 'eye'; w.run(200); assert.ok(w.classes.has('is-eye')); w.fight(); w.beat(); w.kill(); assert.equal(w.last('fight'), undefined); stays(w, '只開眼'); assert.ok(w.diary.every(d => d[4] === 'full')); assert.equal(w.opened[0].scene.where, 'field');
+  const w = stage(); w.where = 'eye'; w.run(200); w.fight(); w.beat(); w.kill(); assert.equal(w.last('fight'), undefined); stays(w, '只開眼'); assert.ok(w.diary.every(d => d[4] === 'full')); assert.equal(w.opened[0].scene.where, 'field');
+  const z = stage(); z.where = 'eye'; z.visible = false; z.run(200); z.fight(); z.beat(); z.kill(); z.run(40000); assert.equal(z.opened.length, 0); assert.ok(z.guest()); z.visible = true; stays(z, '小畫面，後來轉成全螢幕'); const u = stage(); u.where = 'eye'; u.visible = false; u.run(200); u.fight(); u.beat(); u.kill(); u.run(80000); assert.equal(u.guest(), undefined); assert.deepEqual([u.opened.length, u.diary.at(-1)[3]], [0, 'small']); // 小畫面會蓋到底部選單：不開窗
   const v = stage(); v.where = 'eye'; v.run(3 * 3600000); assert.equal(v.last('show'), undefined); assert.equal(v.field.state().guest, null); // 路過的規則不放寬
   const x = stage(); x.run(200); x.fight(); x.beat(4); x.where = 'eye'; x.run(100); assert.equal(x.names().at(-1), 'destroy'); x.beat(6); x.kill(); stays(x, '打到一半離開沉浸');
   const y = stage(); while (!y.last('show')) y.run(1000); y.where = 'eye'; y.run(100); assert.equal(y.guest(), undefined); assert.ok(y.last('destroy'));
