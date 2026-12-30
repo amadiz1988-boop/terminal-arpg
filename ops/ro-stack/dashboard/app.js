@@ -1473,7 +1473,23 @@ function applyStory() {
   if (!odinStory && !chatCapabilities?.story) return;
   odinStoryLoad ??= Promise.all([import('./odin-story-ui.mjs'), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/odin-story.css'))]).then(([{ mountStory }]) => { odinStory = mountStory({
     post: body => api('/api/story', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), map: () => pushedPlayerView().currentMap,
-    layer: () => document.querySelector('.odin-explore:not([hidden])'), shelf: () => document.querySelector('.odin-explore'), voice: npcVoiceAudio, faces: () => Promise.all([loadHeroCardFiles(), loadLookFaces().catch(() => ({}))]).then(([files, look]) => ({ town: files.faces, look })), hush: on => odinNpcVoice?.hold(on) }); });
+    layer: () => document.querySelector('.odin-explore:not([hidden])'), shelf: () => document.querySelector('.odin-explore'), voice: npcVoiceAudio, faces: () => Promise.all([loadHeroCardFiles(), loadLookFaces().catch(() => ({}))]).then(([files, look]) => ({ town: files.faces, look })), hush: on => odinNpcVoice?.hold(on),
+    // 「去找〇〇」：座標伺服器算，這裡只送主線／支線；狀態都看既有的推送，不另外讀
+    travel: {
+      state: () => { const { currentMap, phase } = pushedPlayerView(), c = lastState?.character ?? {};
+        return { map: currentMap, x: c.x, y: c.y, hunting: phase === 'AUTO_FARM', dead: phase === 'DEAD' || phase === 'RESPAWNING' || (Number.isFinite(c.hp) && c.hp <= 0),
+          trade: false, room: odinInRoom, // 交易沒有推送欄位，先不擋，Native 會拒絕並回原因（PR 有寫） mapChanging: odinMapLoading, ferry: /ship|ferry|airship/.test(currentMap ?? ''), cutscene: Boolean(document.querySelector('.story-found')),
+          cooldownLeft: globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? 0 }; },
+      teleport: kind => { const commandId = crypto.randomUUID(); return api('/api/world-map-teleport', { method: 'POST', command: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyGo: kind, requestId: commandId, commandId }) }); },
+      walk: (x, y) => odinExplore?.go(x, y) === true,
+      eye: async () => { // 走路指令要開著奧丁之眼才收；沒開就先打開，打不開就說原因
+        if (odinExplore?.shown()) return { ok: true };
+        if (odinEyeMaintFlag) return { ok: false, why: '奧丁之眼維護中，現在打不開' };
+        document.querySelector('#odinEyeToggle')?.click();
+        for (let i = 0; i < 20 && !odinExplore?.shown(); i++) await new Promise(done => setTimeout(done, 150));
+        return odinExplore?.shown() ? { ok: true } : { ok: false, why: '奧丁之眼打不開，先打開奧丁之眼再去' };
+      },
+    } }); });
   odinStoryLoad.then(() => { odinStory.allow(chatCapabilities?.story); if (odinExploreLoad) void loadOdinRblStage().then(stage => odinStory.stage(stage)); }, error => { odinStoryLoad = null; console.warn('Story unavailable', error); });
 }
 let npcTalking = 0; // 正開著幾個聊天窗
@@ -1524,6 +1540,7 @@ function loadOdinExplore() {
       aim: (x, y) => odinGreetBar?.aim(x, y), person: (x, y, aimed) => odinWeather?.tap?.(x, y) || (odinGreetBar?.tap(x, y, aimed) ?? false), // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
       wipe: (x, y) => odinRblStage?.glassClaims?.(x, y) ?? false, rub: (id, x, y) => odinRblStage?.glassRub?.(id, x, y), // G8L-211 鏡頭玻璃層：起點在霧／水上＝擦、不轉鏡頭；擦的手指移到哪
+      manual: () => odinStory?.manual(), // 玩家自己動搖桿或點地板：取消去找下一位的走路
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
@@ -1550,7 +1567,8 @@ function loadOdinSights() {
   odinSightsLoad ??= Promise.all([import('./odin-sight-on.mjs'), loadOdinRblStage(), loadTravel()]).then(([{ mountShipSights }, stage, travel]) => stage?.sights && mountShipSights({ on: flightsWanted, attach: stage.sights, away: travel.away, field: () => odinHeroField, speak: npcTalk.speak, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }))
     .then(v => { odinSights = v || null; }).catch(error => { odinSightsLoad = null; console.warn('Odin sights unavailable', error); });
 }
-function showWeatherInEye() { if (flightsWanted()) loadOdinSights(); odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
+function showWeatherInEye() { if (flightsWanted()) loadOdinSights(); odinWeather.stage(); odinMinimap?.marks(minimapMarks); }
+const minimapMarks = map => [...(odinWeather?.marks(map) ?? []), ...(odinStory?.minimapMark(map) ?? [])]; // 氣象標示＋主線下一位一個點
 const weatherPage = {
   state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
   shown: () => odinExplore?.shown() === true, idle: () => odinExplore?.idle() === true, through: (warpId, name) => odinExplore?.through(warpId, name) === true, walk: (x, y) => odinExplore?.walk(x, y) === true, // 飛空艇（odin-ship-desk.mjs）
@@ -1570,7 +1588,7 @@ function loadOdinMinimap() {
     odinMinimap = createOdinMinimap({ win: $('#log')?.closest('.combat-window'), storage: globalThis.localStorage,
       image: name => ensureOriginalMinimapManager()?.load(name).then(record => record?.image ?? null) ?? null });
   }).catch(error => { odinMinimapLoad = null; console.warn('Odin minimap unavailable', error); });
-  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); if (odinWeather) showWeatherInEye(); });
+  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) { stage?.minimap?.(odinMinimap.draw); odinMinimap.marks(minimapMarks); } if (odinWeather) showWeatherInEye(); });
 }
 function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it

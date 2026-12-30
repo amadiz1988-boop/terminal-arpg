@@ -4,6 +4,7 @@ import { loadSprites } from './chat-emotes.mjs';
 import { createStoryMarks, markIcon, markPicture } from './odin-story-marks.mjs';
 import { REFUSED, openStoryTalk } from './odin-story-talk.mjs';
 import { fetchSerif, openStoryBook, serifReady } from './odin-story-book.mjs';
+import { createStoryGo } from './odin-story-go.mjs';
 import { npcFace, portraitOf } from './hero-card.mjs';
 
 const NOTE = 4200, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; // 提示留多久；沒有人像的東西
@@ -16,9 +17,10 @@ export function faceOf(F, key, own) {
 }
 export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
 // post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；shelf()：手札的入口掛在哪，還沒打開的探索層也算；voice()：手勢裡解鎖過的播放器；faces()：人像名單 { town: town-faces, look: look-faces }（手札裡的小人像，第一次有人要畫才抓）；hush(開著)：對話時打招呼的聲音讓開
-export function mountStory({ post, map, layer, shelf = layer, voice = () => null, hush = () => {}, faces = null, doc = document, win = window }) {
+export function mountStory({ post, map, layer, shelf = layer, voice = () => null, hush = () => {}, faces = null, travel = null, doc = document, win = window }) { // travel：「去找〇〇」要用的傳送／走路／眼睛／狀態（app.js），沒有就不畫那一行
   let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, fresh = false, album = null; const news = new Set(); // news：還沒翻開看過的新線索
-  const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); door(); }, off: clear });
+  let goMark = null; // 小地圖上主線下一位那一個點 { map, x, y }，伺服器跟記號一起推
+  const story = createStory({ post, map, win, marks: m => { latest = m; goMark = m?.go ? { map: m.map, x: m.go.x, y: m.go.y } : null; paint?.set(m); door(); }, off: clear });
   function drop() { clearTimeout(timer); note?.remove(); note = null; }
   function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
@@ -30,13 +32,15 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
     entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own));
-  function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
+  const goer = travel ? createStoryGo({ send: async (op, body) => (await story.call(op, body)).go, teleport: travel.teleport, walk: travel.walk, eye: travel.eye, state: travel.state,
+    confirm: text => win.confirm?.(text) === true, say: text => say(text), arrived: () => { book?.close(); } }) : null; // 到了就收起手札，不自動開始對話
+  function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, fresh: [...news], goLine: goer ? info => goer.line(doc, info) : null, send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
   async function film(f) { // 第一次看的過場：放完或跳過都記一次。載不到就算了，下次開手札伺服器會再給
     try { const [{ openStoryReplay }, serif] = await Promise.all([import('./odin-story-replay.mjs'), serifReady(doc, (f.lines ?? []).map(l => l?.text).join(''))]); await new Promise(ok => { openStoryReplay({ film: f, serif, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
   }
   function gained(list) { fresh = true; for (const c of list) news.add(c.id); door(); say(`鬼島手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
   function clear() { drop(); book?.close(); news.clear(); fresh = false; door(); }
-  win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
+  win.addEventListener('native:state', () => { story.sync(); door(); goer?.tick(); }); win.addEventListener('native:reenter', () => story.sync(true));
   return {
     on: story.on, has: story.has, find: story.find, marked: story.marked, opener: story.opener, allow(cap) { story.allow(cap); door(); },
     stage(stage) { if (!paint && stage?.story) { paint = stage.story(deps => createStoryMarks({ ...deps, picture: () => markPicture({ sprites: loadSprites }) })); paint.set(latest); } },
@@ -45,6 +49,8 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
       const blank = { color: '#6f7f9a', faces: { calm: BLANK } }, who = first.kind === 'thing' ? blank : sheet; if (!card.show({ id, name: first.name, ...(who && { who: { ...who, name: first.name } }) })) card.show({ id, name: first.name, who: { ...blank, name: first.name } });
       hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, film, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
     },
-    read, diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), fresh, marks: paint?.diagnostics() ?? null }),
+    read, manual: () => goer?.cancel(), // 玩家自己動搖桿或點地板：取消去找下一位的走路
+    minimapMark: name => (goMark && goMark.map === name ? [{ x: goMark.x, y: goMark.y, color: '#ffc93d', state: 'live' }] : []), // 主線下一位一個點，支線不標
+    diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), fresh, marks: paint?.diagnostics() ?? null, go: goer?.diagnostics() ?? null }),
   };
 }

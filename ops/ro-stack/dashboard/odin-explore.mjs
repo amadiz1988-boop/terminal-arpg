@@ -118,7 +118,7 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // 只在全螢幕；關著時下面每一條都照原本的。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), aim = () => undefined, person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), aim = () => undefined, person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null, manual = () => {} }) { // manual：玩家自己動搖桿／點地板（去找下一位的走路要取消）
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -215,6 +215,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     if (left > 0) arm(left, walkName); else arm(0);
   }
   function steer(dir) {
+    if (dir !== null) manual();
     if (dir !== null && armed) disarmEnter(); // pushing the stick on the way to a warp cancels the enter (DESIGN §7)
     if (dir === want) return;
     want = dir;
@@ -237,7 +238,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     if (person(x, y, aimed)) return true; // 點到居民：跟他說話，不走過去，也不算鏡頭的一下（連點他兩下不會把鏡頭轉正）
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
-    tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
+    manual(); tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
   }
   // Native's walk cell (explore field to) to the stage's marker, only when it changed.
   function marker(cell) {

@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { bookExtras, filmFor, filmStep, mayLoad, withCovers } from './story-films.mjs';
-import { emptyProgress, guide, marksOn, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
+import { besideCell, emptyProgress, guide, marksOn, nextPerson, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32, OFFERS = 4;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
@@ -16,8 +16,9 @@ const SHAPE = {
   seen: b => word(b.film), film: b => word(b.film),
   restart: b => whole(b.run, 1),
   book: b => (b.chapter === undefined || whole(b.chapter, 0)) && (b.page === undefined || whole(b.page, 1)),
+  go: b => b.kind === undefined || b.kind === 'main' || b.kind === 'side', // 去找下一位：只說主線還是支線，座標和人物編號一律不收
 };
-const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'] };
+const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'], go: ['kind'] };
 
 // 站著的：同一張地圖、任何一個點擊位置 6 格內；會走動的、沒寫位置的、拿不到座標的：只看同一張地圖
 function isNear(text, npc, place) {
@@ -35,7 +36,7 @@ function within(ms, promise) {
 
 // text：帳號 => 他看得到的文本（story-text 的 current，或只開幾章的 openPart），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
 // face(點他用的編號) → 人像（同 npc-chat 的 op stand），沒有就 undefined。ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
-export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn }) {
+export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn, passable = () => true }) {
   const canChoose = ops.includes('choose');
   const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → { run: 第幾輪問的, asked: 整數 }；從頭再走一次之後，上一輪的不算
   const asked = createCoalescedKeyWriter({ write: async keys => {
@@ -75,10 +76,14 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   // 記號和開場錄音：這張地圖第一次＝整份（all），之後只送有變的
   function marks(account, s, story, map, open) {
     if (!open?.has(map)) { s.shown = null; return {}; }
-    const on = marksOn(story, map, { ...emptyProgress(), ...s.progress, asked: s.asked }, { choose: canChoose }), first = voices(account, s, story, map), old = s.shown?.map === map ? s.shown : null; s.shown = { map, on, first };
-    const any = x => Object.keys(x).length > 0; if (!old) return { marks: { map, all: true, on, ...(any(first) && { first }) } };
+    const on = marksOn(story, map, { ...emptyProgress(), ...s.progress, asked: s.asked }, { choose: canChoose }), first = voices(account, s, story, map), old = s.shown?.map === map ? s.shown : null;
+    const next = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, 'main', { here: map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
+    const go = next && next.map === map ? { x: next.x, y: next.y } : null; // 小地圖只標主線下一位一個點；支線不標，別張圖的不標
+    s.shown = { map, on, first, go };
+    const any = x => Object.keys(x).length > 0; if (!old) return { marks: { map, all: true, on, ...(any(first) && { first }), ...(go && { go }) } };
     const changed = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]).map(k => [k, b[k] ?? null])), lit = changed(old.on, on), said = changed(old.first, first);
-    return any(lit) || any(said) ? { marks: { map, on: lit, ...(any(said) && { first: said }) } } : {};
+    const moved = JSON.stringify(old.go ?? null) !== JSON.stringify(go);
+    return any(lit) || any(said) || moved ? { marks: { map, on: lit, ...(any(said) && { first: said }), go } } : {};
   }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {
@@ -98,18 +103,27 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject(body.op === 'choose' ? 'story_locked' : 'story_off'); // 選擇：不說出有這個編號
       place = await where(account); near = isNear(story, npc, place); if (!near && body.op !== 'choose') return reject('story_far');
     }
-    if (body.op === 'look' || body.op === 'guide' || body.op === 'restart') {
+    if (body.op === 'look' || body.op === 'guide' || body.op === 'restart' || body.op === 'book' || body.op === 'go') {
       place = await where(account); if (body.op === 'look' && !open?.has(place?.map)) { s.shown = null; return reject(place?.map ? 'story_off' : 'story_busy'); }
     }
     let result; const films = Boolean(latest.films);
     try {
       if (!s.progress) await loaded(id, s, story);
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
-      const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
-      if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
+      const opts = { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose };
+      const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, opts);
+      const goOf = kind => { const n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, opts); return n ? { name: n.name, kind, here: n.map === place?.map } : null; }; // 手札那一行：只給名字和在不在這張圖
+      if (body.op === 'guide') { const g = point(body); return { status: 'CONFIRMED', guide: g.say === 'person' ? { ...g, go: goOf(body.kind ?? 'main') } : g }; }
+      if (body.op === 'go') { // 按下「去找〇〇」：伺服器算下一位在哪、落點哪一格；網頁只說主線還是支線
+        const kind = body.kind ?? 'main', n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, opts);
+        if (!n) return reject('story_go_none');
+        const cell = besideCell(n, passable); if (!cell) return reject('story_go_nowhere');
+        return { status: 'CONFIRMED', go: { name: n.name, kind, here: n.map === place?.map, map: n.map, x: cell.x, y: cell.y } };
+      }
       result = body.op === 'seen' || body.op === 'film' ? filmStep(latest, whole(), body, s.offers)
         : step(story, whole(), body.op === 'open' ? { op: 'open', npc } : body, now(), 0, { choose: canChoose, extras: films && body.op === 'book' ? bookExtras(story, whole(), (who, line) => voice(account, who, line), face) : null });
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」
+      if (body.op === 'book' && !result.error) { const g = goOf(result.push.book.chapter === 0 ? 'side' : 'main'); if (g) result.push.book.go = g; }
     } catch (e) { warn('npc story: 讀不到進度', e?.name); return reject('story_busy'); } // 什麼都沒改，等一下再試
     if (result.error) return reject(result.error, result.push);
     if (!near) return reject('story_far'); // 選擇要先確定做得了才說太遠，不然等於說出有這個選擇
@@ -173,7 +187,20 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       try { send(s.account, { status: 'PUSHED', off: true }); } catch (e) { warn('npc story push failed', e?.name); }
     }
   }
-  return { handle, forget, recheck, mayMedia, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
+  // 彩虹橋那一頭問的：下一位在哪、落點哪一格。網頁只說主線還是支線，座標和人物編號不經網頁的手。
+  // 沒有下一位、章節或城沒開、落點找不到都回 null；here＝人就在這張圖（那就走過去，不用傳送）
+  async function goTarget(account, kind = 'main') {
+    const id = account?.characterId, story = id && text(account), open = maps?.(account);
+    if (!story || !allowed(account) || (kind !== 'main' && kind !== 'side')) return null;
+    const s = session(id);
+    try { if (!s.progress) await loaded(id, s, story); } catch (e) { warn('npc story: 讀不到進度', e?.name); return null; }
+    const place = await where(account);
+    const n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
+    if (!n) return null;
+    const cell = besideCell(n, passable); if (!cell) return null;
+    return { name: n.name, kind, map: n.map, x: cell.x, y: cell.y, here: n.map === place?.map };
+  }
+  return { handle, forget, recheck, mayMedia, goTarget, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
 }
 
 // 測試用的記憶體存取。next({ fail: true }) 讓下一次寫入失敗；next({ slow: 承諾 }) 讓下一次寫入等到那個承諾

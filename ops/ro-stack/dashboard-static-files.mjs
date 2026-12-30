@@ -553,6 +553,7 @@ const browserFiles = [
   "odin-stick-follow.mjs",
   "odin-story-book.mjs",
   "odin-story-choice.mjs",
+  "odin-story-go.mjs",
   "odin-story-marks.mjs",
   "odin-story-pages.mjs",
   "odin-story-replay.mjs",

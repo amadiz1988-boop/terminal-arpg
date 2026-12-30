@@ -127,8 +127,8 @@ void test('推送：look 給整份名單和記號；問到線索時，同一則�
   const w = await rig({ edit: wide }), look = await w.do({ op: 'look' });
   assert.deepEqual({ ...look, commandId: 0 }, { commandId: 0, op: 'look', status: 'CONFIRMED', people: ['9001', 'testmap:53:10,10', 'testmap:111:12,10', 'testmap:111:20,10'], names: ['阿湯', '阿匙', '告示牌', '告示牌'], marks: { map: 'testmap', all: true, on: { 9001: 'main', 'testmap:111:12,10': 'main', 'testmap:111:20,10': 'main' } } });
   assert.equal((await w.do({ op: 'open', cast: 9001 })).marks, undefined); assert.equal((await w.ask('TST-001', 'q1')).marks, undefined, '問過第一題，還有新線索，記號沒變');
-  const body = { op: 'ask', npc: 'TST-001', ask: 'q2', commandId: randomUUID() }, first = await w.do(body); assert.deepEqual(first.marks, { map: 'testmap', on: { 9001: null } }); assert.equal(first.gained[0].id, 'C001'); const again = await w.do(body); assert.equal(again.marks, undefined); assert.deepEqual(again.gained, first.gained);
-  assert.deepEqual((await w.ask('TST-003', 'q1')).marks, { map: 'testmap', on: { 'testmap:111:12,10': null, 'testmap:111:20,10': null } });
+  const body = { op: 'ask', npc: 'TST-001', ask: 'q2', commandId: randomUUID() }, first = await w.do(body); assert.deepEqual(first.marks, { map: 'testmap', on: { 9001: null }, go: { x: 12, y: 10 } }, '記號變化帶著小地圖主線下一位那一個點'); assert.equal(first.gained[0].id, 'C001'); const again = await w.do(body); assert.equal(again.marks, undefined); assert.deepEqual(again.gained, first.gained);
+  assert.deepEqual((await w.ask('TST-003', 'q1')).marks, { map: 'testmap', on: { 'testmap:111:12,10': null, 'testmap:111:20,10': null }, go: null }, '下一位換人了，小地圖那個點收掉');
   w.at = { map: 'nextmap' }; assert.deepEqual([(await w.do({ op: 'look' })).error, (await w.do({ op: 'book' })).marks], ['story_off', undefined]); w.at = null; assert.equal((await w.do({ op: 'look' })).error, 'story_busy');
   w.at = { map: 'testmap', x: 10, y: 10 }; const back = await w.do({ op: 'open', npc: 'TST-002' }); assert.deepEqual(back.marks, { map: 'testmap', all: true, on: {} }, '沒先 look 也補一整份');
 });

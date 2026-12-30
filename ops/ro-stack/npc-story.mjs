@@ -12,7 +12,7 @@ import { loadFilms, mediaName } from './story-films.mjs';
 import { createStory } from './story-service.mjs';
 import { createStoryText } from './story-text.mjs';
 
-const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart', 'seen', 'film']; // seen、film 只有載到過場時才收
+const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart', 'seen', 'film', 'go']; // seen、film 只有載到過場時才收
 const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false, chapters: null, side: true });
 
 // 同時最多幾句，其他的排著：伺服器重開後大家一起回來，不能把整個網站的連線佔滿
@@ -58,12 +58,12 @@ export function createStoryStore(query, most = 4) {
 }
 
 // where(帳號) → { map, x, y }（記憶體，0 SQL）；send(帳號, 內容)；voice(帳號, npc_id, 台詞) → { audioUrl, captionStarts }
-export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs }) {
+export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable }) {
   let config = OFF, text = null, part = null, // part：全部的人看得到的那一份（只開幾章）
     everyone = NONE, testers = NONE; const store = createStoryStore(sql), current = () => text?.current() ?? null;
   const maps = account => (config.testers.has(Number(account?.accountId)) ? testers : everyone);
   const story = createStory({ text: account => (current() && (config.testers.has(Number(account?.accountId)) ? current() : part)), store, where, send, warn, maps, ops: OPS, allowed: account => maps(account).size > 0,
-    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }) });
+    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }) });
 
   async function readConfig() {
     let c;
@@ -92,6 +92,8 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
     media: async (account, name) => (mediaName(name) && account && await story.mayMedia({ accountId: Number(account.accountId), characterId: Number(account.characterId) }, name) ? join(dir, 'media', name) : null),
     reload, forget: story.forget, stats: story.stats,
     handle: (account, body) => story.handle(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, body),
+    // 「去找〇〇」傳送落點：彩虹橋受理時問的，伺服器自己算（towns／chapters／side 都照設定）
+    goTarget: (account, kind) => story.goTarget(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, kind),
     capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true, choose: true, ...(current().films && { films: true }) } } : {}; }, // 沒開的帳號完全沒有這一欄
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {

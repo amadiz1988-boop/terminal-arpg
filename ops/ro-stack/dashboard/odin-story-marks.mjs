@@ -15,7 +15,7 @@ export function pickMarks(people, me, had = new Set(), rule = MARK) {
 }
 // 伺服器送來的一份 marks 併進手上的（all：整份換掉；null：熄掉）。first：每個人開場那句的錄音，一樣併
 export function mergeMarks(now, marks) {
-  const fresh = marks.all || now?.map !== marks.map, next = fresh ? {} : { ...now.on }, first = Object.fromEntries(Object.entries({ ...(fresh ? {} : now.first), ...marks.first }).filter(([, url]) => url)); for (const [id, kind] of Object.entries(marks.on ?? {})) { if (Object.hasOwn(KINDS, kind ?? '')) next[id] = kind; else delete next[id]; } return { map: marks.map, on: next, ...(Object.keys(first).length && { first }) };
+  const fresh = marks.all || now?.map !== marks.map, next = fresh ? {} : { ...now.on }, first = Object.fromEntries(Object.entries({ ...(fresh ? {} : now.first), ...marks.first }).filter(([, url]) => url)); for (const [id, kind] of Object.entries(marks.on ?? {})) { if (Object.hasOwn(KINDS, kind ?? '')) next[id] = kind; else delete next[id]; } const go = Object.hasOwn(marks, 'go') ? marks.go : fresh ? null : now?.go ?? null; return { map: marks.map, on: next, ...(Object.keys(first).length && { first }), ...(go && { go }) }; // go：小地圖主線下一位那一個點
 }
 // 站著的人：「地圖:外觀:x,y」（外觀是 ? 時只比座標）→ 座標對人。回「x,y」→ [外觀, 編號, 種類]
 export function standingMarks({ map, on }) {
