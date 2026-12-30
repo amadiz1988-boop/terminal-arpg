@@ -21,3 +21,5 @@ function load() {
 }
 // The slots a costume fills; [] = not a costume.
 export const costumeSlots = itemId => (table ?? load()).get(Number(itemId)) ?? [];
+// Every costume, by number.
+export const costumeIds = () => [...(table ?? load()).keys()].sort((a, b) => a - b);

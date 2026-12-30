@@ -24,3 +24,5 @@ export const wardrobeField = (charId, cw) => wardrobeOf(charId)?.field(cw);
 export const wardrobeReason = answer => (answer.ok || answer.replaced ? '' : answer.text ?? (answer.reason ? ReasonText.text(answer.reason, 'wardrobe') : ''));
 
 globalThis.addEventListener?.('native:service', ({detail}) => { if (detail?.serviceKind === WARDROBE_KIND) wardrobeOf(detail.cid)?.page(detail); });
+// 背包的「登錄圖鑑」鈕：圖鑑開放（這個檔案被載入）才有。
+if (typeof document !== 'undefined') void import('./wardrobe-bag.mjs').catch(() => {});

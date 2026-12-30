@@ -109,7 +109,7 @@ test('同一格連點 10 下：畫面每一下都跟，只送第一次和最後�
 
 test('不同格各送各的；存方案前按的換裝一定先送', async () => {
   const {model, sent, confirm} = rig(); model.page(page({owned: OWN}));
-  model.wear(1, 5915); model.wear(2, 5912); model.save(3); model.wear(1, 5977); await flush();
+  void model.wear(1, 5915); void model.wear(2, 5912); void model.save(3); void model.wear(1, 5977); await flush();
   assert.deepEqual(model.view().worn, worn([1, 5977], [2, 5912])); assert.deepEqual(model.view().cabinets.get(3), worn([1, 5915], [2, 5912])); assert.equal(model.view().dirty, true);
   const order = []; while (order.length < 4) { const send = sent.at(-1); order.push(`${send.action}:${JSON.stringify(send.body)}`); confirm(send, send.action === 'wardrobe_save' ? {cabinet: 3, w: worn([1, 5915], [2, 5912]), src: 3, dirty: false} : {w: [[send.body.slot, send.body.itemId]], src: 0, dirty: true}); await flush(); }
   assert.deepEqual(order, ['wardrobe_wear:{"slot":1,"itemId":5915}', 'wardrobe_wear:{"slot":2,"itemId":5912}', 'wardrobe_save:{"cabinet":3}', 'wardrobe_wear:{"slot":1,"itemId":5977}']);
@@ -165,7 +165,7 @@ test('登錄：馬上看到，件數加一；附魔的要玩家點頭才帶 drop
   confirm(sent[0], {itemId: 5912, page: 93, bits: '0120000000000000', slot: {inventoryIndex: 4, amount: 0}}); await flush(); reject(sent[1], 'COSTUME_ENCHANTED');
   assert.deepEqual([(await first).ok, (await second).reason], [true, 'COSTUME_ENCHANTED']); assert.deepEqual([model.view().items(), model.view().count], [[5912, 5915], 2]);
   model.field({n: 2, u: [[93, '0120000000000000']]}); assert.equal(model.view().missed, false);
-  model.register({itemId: 5977, inventoryIndex: 5}, {dropEnchant: true}); await flush(); assert.deepEqual(sent.at(-1).body, {itemId: 5977, inventoryIndex: 5, dropEnchant: true});
+  void model.register({itemId: 5977, inventoryIndex: 5}, {dropEnchant: true}); await flush(); assert.deepEqual(sent.at(-1).body, {itemId: 5977, inventoryIndex: 5, dropEnchant: true});
 });
 
 test('換方案：只換 1～4 格時別的格不動；離開頁面後不再畫、不再送', async () => {
