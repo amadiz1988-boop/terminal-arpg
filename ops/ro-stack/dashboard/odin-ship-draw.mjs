@@ -3,7 +3,7 @@
 // 座標：x 東、y 北、z 往上（同 odin-ship-motion.mjs）；Legacy 的世界是 (x, -z, y)，轉換只在 worldView。
 import { NL, kit } from './odin-gfx-weather-kit.mjs';
 
-export const ROOT = '/ro/client/ship/', PACK = `${ROOT}pack.41d3402500633126.json`; // 檔名由 g211-ship-events/tools/gamepack.py 印出來（測試核對私有素材清單）
+export const ROOT = '/ro/client/ship/', PACK = `${ROOT}pack.86f0a3aa4d04efbb.json`; // 檔名由 g211-ship-events/tools/gamepack.py 印出來（測試核對私有素材清單）
 const RAD = Math.PI / 180, SHADOW = 1024, UNIT = Object.freeze({ tex: 12, nr: 13, decal: 14, env: 15, noise: 11, shadow: 10, stack: 6 }), FLAT = Object.keys(UNIT).filter(k => k !== 'stack'); // stack 是疊圖：不能用海面長住的 7～9、12（odin-sea.mjs UNIT、CAUSTIC），畫完會被清掉
 // ── 矩陣 ──
 export const rot = (h, p, r) => { const [a, q, s] = [h * RAD, p * RAD, r * RAD], c = Math.cos, n = Math.sin, m = (A, B) => A.map(x => [0, 1, 2].map(j => x[0] * B[0][j] + x[1] * B[1][j] + x[2] * B[2][j])); return m(m([[c(a), -n(a), 0], [n(a), c(a), 0], [0, 0, 1]], [[c(q), 0, -n(q)], [0, 1, 0], [n(q), 0, c(q)]]), [[1, 0, 0], [0, c(s), -n(s)], [0, n(s), c(s)]]); }; // 船頭逆時針 h 度、抬 p 度、右傾 r 度；三列

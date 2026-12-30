@@ -3,8 +3,8 @@
  "source": "鬼島航空船模型塗裝（使用者自有）與 RO 地圖烤成的遠景；私有，不進公開 Git。由 E:/codex-task-data/g211-ship-events/tools/gamepack.py 產生",
  "publicRoot": "public",
  "relativeRoot": "ro/client/ship",
- "pack": "pack.41d3402500633126.json",
- "totalBytes": 21721377,
+ "pack": "pack.86f0a3aa4d04efbb.json",
+ "totalBytes": 39287084,
  "files": [
   {
    "path": "air-plates.3d044d48efa42161.bin.gz",
@@ -187,9 +187,94 @@
    "sha256": "df9c65dc0edfc1675130395d95a3ff994d2ccb8bf92b57ebf35645a993eca43a"
   },
   {
-   "path": "pack.41d3402500633126.json",
-   "bytes": 3828,
-   "sha256": "41d34025006331269e3f07f384a78abbeabd342d76377fb7743796f98c8014f5"
+   "path": "pack.86f0a3aa4d04efbb.json",
+   "bytes": 5064,
+   "sha256": "86f0a3aa4d04efbbb86a9b43b58cc2e9ba28c3db975f882d6efaf2b98768f8a4"
+  },
+  {
+   "path": "port-alb.2472b8437083ab06.webp",
+   "bytes": 176640,
+   "sha256": "2472b8437083ab06a50c75a2cfb9e634719ded8e678f4d17765fd327dbff2536"
+  },
+  {
+   "path": "port-alb.5fa9100b443487d9.webp",
+   "bytes": 1064476,
+   "sha256": "5fa9100b443487d9d452b32fe94917e9729a01a1174012a8ce025c827b7fcd21"
+  },
+  {
+   "path": "port-alb.7c9b664e9c846811.astc.gz",
+   "bytes": 2355982,
+   "sha256": "7c9b664e9c8468112b763ce6e0793f4a68f4e6b01e21f5a2e04a597d4c68e75b"
+  },
+  {
+   "path": "port-alb.aad6ff2ef61717d9.bin.gz",
+   "bytes": 442704,
+   "sha256": "aad6ff2ef61717d93769b9a2f110e880661081b532cb49faa06d3c062e8c6cd4"
+  },
+  {
+   "path": "port-alb.b4c80d614d11db87.webp",
+   "bytes": 1061716,
+   "sha256": "b4c80d614d11db87183ce1696aa0072dd1ddfd224dfc0d674d1ecb9c51faab94"
+  },
+  {
+   "path": "port-izl.371e63854316cb53.webp",
+   "bytes": 854808,
+   "sha256": "371e63854316cb53fc6f6ec495b76322dea78d303a36430aa024b414ea27e28e"
+  },
+  {
+   "path": "port-izl.886173e917ad0431.bin.gz",
+   "bytes": 510947,
+   "sha256": "886173e917ad0431fe00a014ffdd52c00531807feac1a828057b13cd5847ad90"
+  },
+  {
+   "path": "port-izl.9b674a42b2d11c69.astc.gz",
+   "bytes": 3072491,
+   "sha256": "9b674a42b2d11c69c3d9e52041eb57527dd14d4390c03d63abea769d1e661750"
+  },
+  {
+   "path": "port-izl.cb00864a9817854c.webp",
+   "bytes": 1081214,
+   "sha256": "cb00864a9817854c8260380032ad1b51334739d5173b25dd0aa4769a6bed57df"
+  },
+  {
+   "path": "port-izl.d073b80d8a7f22df.webp",
+   "bytes": 1240784,
+   "sha256": "d073b80d8a7f22df7ba97f0be46c48fa9a95a70b6d9430715a7f83e12ad0163b"
+  },
+  {
+   "path": "sea-c.72fb072ee0fa7152.webp",
+   "bytes": 587024,
+   "sha256": "72fb072ee0fa715289b86985052d0d7083fa36d5d682527081fc0035f5535d23"
+  },
+  {
+   "path": "sea-c.73b171444c45d6c4.astc.gz",
+   "bytes": 1829876,
+   "sha256": "73b171444c45d6c4aa61e77699813d6530176eade7272123c967f2977c9df01d"
+  },
+  {
+   "path": "sea-d.29d08a14581877ac.webp",
+   "bytes": 130522,
+   "sha256": "29d08a14581877acbb442bfc77b6fd8457d5d2e98df48e5b2abc33d146347b7c"
+  },
+  {
+   "path": "sea-d.48cc37461e00c703.astc.gz",
+   "bytes": 229050,
+   "sha256": "48cc37461e00c703b514addf57904ec21beddb83ffcb9fb160318e91a4d9d047"
+  },
+  {
+   "path": "sea-n.5a21ba9162bd46d5.webp",
+   "bytes": 853504,
+   "sha256": "5a21ba9162bd46d569c748596f66ba66e8a6036dd948a80b99068bea359323e0"
+  },
+  {
+   "path": "sea-n.f7424a7d6478d0a5.astc.gz",
+   "bytes": 1799357,
+   "sha256": "f7424a7d6478d0a5eb5f15706f0f30457e0e890cf16c78e5e21f789e04461f75"
+  },
+  {
+   "path": "sea.707a1f9335e4c4c9.bin.gz",
+   "bytes": 273376,
+   "sha256": "707a1f9335e4c4c999b20da42637fe9fbb46dfda0c7c4a722b993af8ed33299c"
   },
   {
    "path": "sky-env.6d4511f6b80a3a7d.webp",
