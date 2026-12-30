@@ -94,7 +94,7 @@ test('天上只有一顆月亮：血月時不用有月亮的夜景照片；平�
   const src = read('odin-weather-stage.mjs'); assert.match(src, /e\.kind === 'bloodmoon' && P\.photoSun\(\)\.moon > 0\.02\) return;/, '照片那顆還沒退掉，紅月先等');
 });
 test('主幹：沒有事件、別種事件都不會叫到天象互動；事件結束一起收掉', () => {
-  const src = read('odin-weather-stage.mjs'); assert.match(src, /if \(args\[5\]\) \{ const e = on \? now\(\) : null; if \(e && WONDERS\.includes\(e\.kind\)/); assert.match(src, /const drop = \(\) => \{[^\n]*skies\.free\(\)/); assert.match(src, /skies\.lost\(\)/); assert.match(src, /falls\.over\.n && level\(\) < 4[^\n]*overhead\(/, '俯視看不到天空，流星畫在人和地面上空'); assert.match(src, /arrived\.seen !== e\.id[^\n]*facing = e\.id/, '到了現場抬頭，一場只抬一次'); assert.match(src, /P\.turn\(a\.yaw, a\.pitch\); arrived\.seen = e\.id/); assert.match(read('odin-gfx.mjs'), /if \(coat\.lamp\) \{ lightsNow = /);
+  const src = read('odin-weather-stage.mjs'); assert.match(src, /if \(args\[5\]\) \{ const e = on \? now\(\) : null; if \(e && WONDERS\.includes\(e\.kind\)/); assert.match(src, /const drop = \(\) => \{[^\n]*skies\.free\(\)/); assert.match(src, /skies\.lost\(\)/); assert.match(src, /falls\.over\.n && gfx\.shadowLight\.env\) last\.wonder = overhead\(/, '俯視看不到天空，流星畫在人和地面上空'); assert.match(src, /arrived\.seen !== e\.id[^\n]*facing = e\.id/, '到了現場抬頭，一場只抬一次'); assert.match(src, /P\.turn\(a\.yaw, a\.pitch\); arrived\.seen = e\.id/); assert.match(read('odin-gfx.mjs'), /if \(coat\.lamp\) \{ lightsNow = /);
 });
 test('沒給新的欄位＝天空奇觀和以前一樣', async () => {
   const { wonderPlan } = await import('../ops/ro-stack/dashboard/odin-sky-wonders.mjs'), cam = cameraOf(0, 20), p = wonderPlan({ kind: 'aurora', strength: 1, night: 1, time: 1 }, cam.view, cam.proj); assert.deepEqual([p.dim, p.double, p.wipe, p.over], [1, 1, 0, false]);

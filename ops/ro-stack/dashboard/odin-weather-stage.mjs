@@ -139,7 +139,7 @@ export function installWeatherArt(P) {
   let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, bolt = null, storm = null, startled = null, drift = null, heaps = null, veil = null, ring = null, act = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const falls = createShower(), arrived = { at: -Infinity, seen: null }; // 流星；到現場：換圖的時刻、已經替他抬過頭的那一場
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
-  const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
+  const level = () => Math.min(3, Math.max(gfx.level(), Math.floor(balance.level) || 1)); // 和雨雪同一個平衡器：吃力就用省的畫法，最省到第 3 檔。各模組的第 4 檔是「不畫」，天氣進行中不准消失（使用者 12/30：手機降到第 4 級，日蝕演到一半不見），所以不給 4
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
   function turnTo(e) {
     const env = gfx.shadowLight.env; if (!env) return; facing = null; // 天色還沒算好就不知道太陽在哪，下一格再轉
@@ -212,7 +212,7 @@ export function installWeatherArt(P) {
     const kit = kitOf(Renderer.gl), groundAt = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, me = heroAt(); bolt ??= installBolt(kit); storm ??= installStorm({ ...kit, heightAt: groundAt }); bolt.prepare(); storm.prepare(); if (!me) return;
     const strikes = storm.strikes(e), { flash, omen } = momentOf(strikes, ms), crowd = omen || (flash?.kind === 'near' && startled !== flash.id) ? near(me) : [];
     if (flash?.kind === 'near' && startled !== flash.id) { startled = flash.id; for (const q of crowd) if (q.npc && Math.hypot(q.x - flash.x, q.z - flash.y) <= STORM.flinch) P.local?.({ e: 'emo', id: q.id, emo: SKY_TOUCH.emote.look }); }
-    gfx.coat.lamp = level() < 4 ? strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint) : null;
+    gfx.coat.lamp = strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint);
     last.draws = storm.frame({ ms, strikes, people: omen ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level() }) + bolt.frame({ strike: flash, strength: e.strength, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
   }
   // 櫻吹雪、落葉：空中的、會跑的、葉堆、身上積的，一次畫完；最強的那一瞬身邊的居民抬頭看
@@ -246,8 +246,8 @@ export function installWeatherArt(P) {
   Sky.render = function (gl, modelView, projection, ...rest) {
     const r = skyRender.call(this, gl, modelView, projection, ...rest); last.wonder = false;
     const e = on ? now() : null;
-    if (e?.kind === 'meteors' && gfx.shadowLight.env) guard(() => { const o = wonderNow(e); falls.step(e, gfx.clock(), modelView, projection, { toward: o.toward, far: reach(modelView), open: P.sky(), k: level() < 4 ? wonderGate('meteors', o) : 0 }); });
-    if (e && WONDERS.includes(e.kind) && P.sky() && level() < 4) guard(() => {
+    if (e?.kind === 'meteors' && gfx.shadowLight.env) guard(() => { const o = wonderNow(e); falls.step(e, gfx.clock(), modelView, projection, { toward: o.toward, far: reach(modelView), open: P.sky(), k: wonderGate('meteors', o) }); });
+    if (e && WONDERS.includes(e.kind) && P.sky()) guard(() => {
       const o = wonderNow(e); if (e.kind === 'meteors') { last.wonder = (wonders ??= createWonders()).draw(gl, modelView, projection, { ...o, stars: falls.sky, dim: skies.dim() }); return; }
       if (e.kind === 'bloodmoon' && P.photoSun().moon > 0.02) return; // 夜景照片裡那顆月亮還沒退掉：紅月等它，天上永遠只有一顆
       if (o) last.wonder = (wonders ??= createWonders()).draw(gl, modelView, projection, o);
@@ -270,9 +270,9 @@ export function installWeatherArt(P) {
   const effects = EffectManager.render;
   EffectManager.render = function (...args) {
     const r = effects.apply(this, args);
-    if (args[5]) { const e = on ? now() : null; if (e && WONDERS.includes(e.kind) && gfx.shadowLight.env) guard(() => { const [, view, proj] = args; if (skies.step(e, gfx.clock(), heroAt(), { view, proj, level: level(), w: wonderNow(e), tint: gfx.shadowLight.env.tod.tint, far: reach(view), open: P.sky() })) skies.ground(view, proj); if (e.kind === 'meteors' && level() < 4) { const me = heroAt(); if (me) gfx.coat.lamp ??= falls.lamp(view, proj, high(...me), gfx.shadowLight.env.tod.tint, wonderGate('meteors', wonderNow(e)), P.sky()); } if (turned.size) turnBack(false); }); return r; } // 地面之後、角色之前那一次
+    if (args[5]) { const e = on ? now() : null; if (e && WONDERS.includes(e.kind) && gfx.shadowLight.env) guard(() => { const [, view, proj] = args; if (skies.step(e, gfx.clock(), heroAt(), { view, proj, level: level(), w: wonderNow(e), tint: gfx.shadowLight.env.tod.tint, far: reach(view), open: P.sky() })) skies.ground(view, proj); if (e.kind === 'meteors') { const me = heroAt(); if (me) gfx.coat.lamp ??= falls.lamp(view, proj, high(...me), gfx.shadowLight.env.tod.tint, wonderGate('meteors', wonderNow(e)), P.sky()); } if (turned.size) turnBack(false); }); return r; } // 地面之後、角色之前那一次
     if (show.playing && clean(P.map()) === CARRY_TO.map) show.landed(); // 角色之後那一次；醒來的地圖畫出來了
-    last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && WONDERS.includes(e.kind)) guard(() => { last.draws = skies.above(args[1], args[2], Renderer.gl.drawingBufferWidth / Renderer.gl.drawingBufferHeight); if (falls.over.n && level() < 4 && gfx.shadowLight.env) last.wonder = overhead(args[0], args[1], args[2], { ...wonderNow(e), stars: falls.over, dim: skies.dim() }); });
+    last.draws = 0; const e = on ? now() : null; if (on && (e || coat.size)) guard(() => dress(e)); if (e && WONDERS.includes(e.kind)) guard(() => { last.draws = skies.above(args[1], args[2], Renderer.gl.drawingBufferWidth / Renderer.gl.drawingBufferHeight); if (falls.over.n && gfx.shadowLight.env) last.wonder = overhead(args[0], args[1], args[2], { ...wonderNow(e), stars: falls.over, dim: skies.dim() }); });
     if (e && WONDERS.includes(e.kind) && arrived.seen !== e.id && gfx.clock() - arrived.at < ARRIVE.ms) { const me = heroAt(), t = gfx.clock(); if (me && (e.kind === 'meteors' ? falls.sky.n + falls.over.n > 0 : t >= e.phases.warn && t < e.phases.clear) && Math.hypot(me[0] - e.view.x, me[1] - e.view.y) < ARRIVE.near) facing = e.id; } // 到了現場（不管怎麼來的）抬頭看天空；一場只抬一次，玩家自己拉回俯視就照他的
     if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e?.kind === 'typhoon' && e.eye && gfx.shadowLight.env) guard(() => { // 警戒期就編好；眼外不畫
