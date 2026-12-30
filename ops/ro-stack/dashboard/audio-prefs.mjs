@@ -21,6 +21,12 @@ export function onAudioPrefs(callback, target = window) {
 }
 // Global master volume: one slider for the whole game; scales music and sound effects alike.
 export const masterGain = (p = audioPrefs()) => Math.max(0, Math.min(1, (p.masterVolume ?? 100) / 100));
+// 聲音關著（總靜音、音效關、音量 0）：有錄音的話都不會出聲。openSound 要在玩家按下去的那一刻叫（順手叫醒 iPhone 的 AudioContext）
+export const soundOff = (p = audioPrefs()) => Boolean(p.muted) || !p.soundEnabled || !(p.soundVolume > 0) || !(masterGain(p) > 0);
+export function openSound() {
+  const p = audioPrefs(), resumed = globalThis.window?.pageAudioContext?.()?.resume?.(); void resumed?.catch?.(() => {});
+  setAudioPrefs({muted: false, soundEnabled: true, ...(!(p.soundVolume > 0) && {soundVolume: DEFAULTS.soundVolume}), ...(!(masterGain(p) > 0) && {masterVolume: DEFAULTS.masterVolume})});
+}
 // Game sound effects keep the existing 35% reference and scale with the slider.
 export function applySoundVolume(element, base) {
   const p = audioPrefs();

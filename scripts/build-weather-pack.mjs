@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import sharp from 'sharp';
 
 const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' }, rel: { type: 'string', default: 'ro/client/weather' }, record: { type: 'string', default: 'weather-live-v1' }, only: { type: 'string', default: '' }, shared: { type: 'string' } } }); // --rel、--record、--only：同一套格式的另一包（飛空艇：ro/client/ship-voice、ship-voice-v1、代號開頭）
 if (!o.voice?.length || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
@@ -18,10 +19,12 @@ function put(name, ext, bytes) { const h = sha(bytes); if (theirs.has(h)) return
 const talkDir = o.talk ?? join(o.anchors, 'talk'), talk = json(join(talkDir, 'talk.json')).anchors, quiet = json(o.quiet ?? join(o.anchors, 'talk/quiet.json')), dirs = o.voice.map(from => { const found = from.endsWith('.json') ? [basename(from)] : readdirSync(from).filter(f => f.endsWith('-voice-index.json')), dir = from.endsWith('.json') ? dirname(from) : from; if (found.length !== 1) throw new Error(`${from} 有 ${found.length} 份語音索引，請直接指定索引檔`); return { dir, index: json(join(dir, found[0])) }; }), index = dirs[0].index; // 第一夾是氣象，主播順序照它；其他夾（觀賞事件）的主播要是同一批
 // 主播順序＝語音索引裡 voice_id 第一次出現的先後（odin-weather-news.mjs variantOf 同一條規則）
 const order = [...new Set(index.lines.flatMap(l => l.variants.map(v => v.voice_id)))], people = json(join(o.anchors, 'anchors.json')).anchors;
-const hosts = order.map(id => {
+// mini：圖集還沒到先放的小頭像（圖集左上那格臉，96 寬），直接寫在索引裡
+const hosts = await Promise.all(order.map(async id => {
   const p = people.find(x => x.voice_id === id), t = talk[p.key];
-  return { voice_id: id, name: p.name, color: p.color, img: put(`face-${p.key}`, 'webp', readFileSync(join(talkDir, 'out/talk', t.img))), size: t.size, face: t.face, patch: t.patch };
-});
+  const file = join(talkDir, 'out/talk', t.img), mini = await sharp(file).extract({ left: 0, top: 0, width: t.face[0], height: t.face[1] }).resize(96).webp({ quality: 60 }).toBuffer();
+  return { voice_id: id, name: p.name, color: p.color, img: put(`face-${p.key}`, 'webp', readFileSync(file)), mini: `data:image/webp;base64,${mini.toString('base64')}`, size: t.size, face: t.face, patch: t.patch };
+}));
 const lines = dirs.flatMap(({ dir, index: { lines } }) => lines.filter(l => new RegExp(o.only).test(l.id)).map(l => ({ id: l.id, text: l.text, variants: l.variants.filter(v => v.ready).map(v => {
   if (!order.includes(v.voice_id)) throw new Error(`沒有這位主播：${l.id} ${v.voice_id}`); const timing = json(join(dir, v.timing)); if (timing.text !== l.text || timing.starts.length !== [...l.text].length) throw new Error(`時間表對不上：${l.id} ${v.voice_id}`);
   return { voice_id: v.voice_id, audio: put(`${l.id}-${order.indexOf(v.voice_id) + 1}`, 'ogg', readFileSync(join(dir, v.audio))), starts: timing.starts, quiet: quiet[v.audio] ?? [], ready: true };

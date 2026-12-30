@@ -1,10 +1,10 @@
 // G8L-211 劇情對話的小窗（使用者 12/30：主線、支線先做選項，不自由聊天）：他說一句、下面幾個問題，按了才問下一句。站在人像橫幅（hero-card.mjs 聊天版）裡，沒有打字框、沒有錄音。
 // 要問什麼、回什麼都由伺服器決定（接口：open／ask／bye），這裡只照畫。字和固定語音一起出來；不能播就逐字出來。不送任何遊戲指令：掛機中的角色照掛機。
-import { applyVoiceVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
+import { applyVoiceVolume, onAudioPrefs, soundOff } from './audio-prefs.mjs';
 import { validCaptionStarts } from './npc-caption-timing.mjs';
 import { npcClips } from './npc-clips.mjs';
 import { openStoryChoice, openStoryEnding } from './odin-story-choice.mjs';
-import { lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
+import { askSound, lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
 
 export const TALK = Object.freeze({ step: 32, late: 900, gap: 6000, idle: 180000, keep: 6 }); // 逐字一個字幾毫秒、聲音晚多久字先出、晚多久就不等了、多久沒動作自己收、同一窗最多記幾句（收成小條用最後一句）
 export const REFUSED = Object.freeze({ story_far: '走近一點再說', story_locked: '現在還問不了這個', story_busy: '等他說完', story_off: '這位現在不方便說話', story_npc_unknown: '這位現在不方便說話', story_chosen: '這件事你已經決定了' });
@@ -19,10 +19,14 @@ export function askRows(asks, had) {
 // 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }
 export function speak({ line, into, win, step, player }) {
   const doc = into.ownerDocument, chars = [...line.text], spans = chars.map((c, i) => { const s = doc.createElement('span'); s.textContent = c; s.style.animationDelay = `${i * step}ms`; return s; });
-  const p = audioPrefs(), loud = !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0, events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
+  const events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
   const show = () => { if (!into.childNodes.length) into.append(...spans); }, all = () => { win.cancelAnimationFrame(frame); show(); for (const s of spans) { s.style.animation = 'none'; s.style.opacity = '1'; } };
   const stop = () => { if (signal.aborted) return; events.abort(); off(); win.cancelAnimationFrame(frame); audio?.pause(); audio?.removeAttribute('src'); };
-  if (!loud || !/^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); return { all, stop }; }
+  if (line.audioUrl && soundOff()) { // 字照出；下面一顆鈕，打開聲音就從頭說這句
+    noteVoice('silent'); show(); let next = null; const end = askSound(key => into.after(key), () => { into.replaceChildren(); next = speak({ line, into, win, step, player }); }, win);
+    return { all: () => (next ? next.all() : all()), stop: () => { end(); if (next) next.stop(); else stop(); } };
+  }
+  if (!/^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { show(); return { all, stop }; }
   audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
   const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
   const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };

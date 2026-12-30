@@ -165,7 +165,7 @@ const talk = ({ files, slow, live, block, sound = 50, breakDecode } = {}) => ope
   // 沒有手勢解鎖過的播放器：200 毫秒計時器才到、手勢已過期的那種
   const chat = openNpcChat({ npc: { id: 5, name: '某人' }, home: document.getElementById('home'), fixedVoice: true, liveVoice: Boolean(options.live), post: async b => { id ??= b.commandId; }, act() {}, stay() {}, done: r => done.push(r.why) });
   await new Promise(r => setTimeout(r, 20)); const at = performance.now(), push = more => window.dispatchEvent(new CustomEvent('native:social', { detail: { npcChat: { commandId: id, ...more } } })), row = () => [...document.querySelectorAll('.odin-chat-log p.npc')].filter(p => !p.className.includes('dots')).at(-1)?.textContent;
-  if (options.live) { push({ text: '今天風很大喔。帽子要抓緊！', left: 5, live: true }); const bytes = new Uint8Array(await (await fetch('/long.wav')).arrayBuffer()).slice(0, 44 + 48000 * 3 * 2), view = new DataView(bytes.buffer); view.setUint32(40, bytes.length - 44, true); view.setUint32(4, bytes.length - 8, true); let b = ''; for (const x of bytes) b += String.fromCharCode(x); await new Promise(r => setTimeout(r, options.live)); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); setTimeout(() => push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }), 2600); }
+  if (options.live) { push({ text: '今天風很大喔。帽子要抓緊！', left: 5, live: true }); const bytes = new Uint8Array(await (await fetch('/long.wav')).arrayBuffer()).slice(0, 44 + 48000 * 2 * 3), view = new DataView(bytes.buffer); view.setUint32(40, bytes.length - 44, true); view.setUint32(4, bytes.length - 8, true); let b = ''; for (const x of bytes) b += String.fromCharCode(x); await new Promise(r => setTimeout(r, options.live)); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); setTimeout(() => push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }), 2600); }
   else push({ text: '今天風很大喔。', left: 5, audioUrl: clip });
   const text = []; const watch = setInterval(() => { if (row() && !text.length) text.push(Math.round(performance.now() - at)); }, 20); await new Promise(r => setTimeout(r, options.slow ? options.slow + 400 : options.live ? 300 : 500));
   const out = { level: await window.heard(), text, row: row(), sources: window.sources, plays: window.nativePlays.length, session: navigator.audioSession?.type };
@@ -200,6 +200,63 @@ test('解不開 Opus 的手機：退回解鎖過的同一個元素播', async ()
   near(got.level, 0.7, '元素（沒拉齊的補 3 dB）'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
 });
 
+// ---- 聲音的時鐘停住（使用者 2026-12-30 iPhone：克里姆希爾特主動來聊，整段沒聲音，字只出第一個；一直點畫面才全部出來）----
+// kind：still＝state 還是 running、時鐘不走，suspend 再 resume 才醒；dead＝怎麼叫都不醒；deaf＝interrupted，resume 不回應；when：'before' 開口前就停、'middle' 念到一半停
+// spare：聊天的元素有沒有在手勢裡播過（有的話叫不醒還能退回元素）
+const TEXTS = { fixed: '今天風很大喔。', live: '今天風很大喔。帽子要抓緊！' };
+const stuck = ({ files, kind = 'still', when = 'before', live = false, spare = false, tap = 0, ms = 9000 } = {}) => open(page => page.evaluate(async ([clip, texts, o]) => {
+  const c = window.pageAudioContext(), wait = ms => new Promise(r => setTimeout(r, ms)); await window.inGesture(() => c.resume()); await window.settle(0.05); window.openContext = true;
+  const real = { suspend: c.suspend.bind(c), resume: c.resume.bind(c), state: () => Reflect.get(BaseAudioContext.prototype, 'state', c) }; let held = false;
+  Object.defineProperty(c, 'state', { configurable: true, get: () => (!held ? real.state() : o.kind === 'deaf' ? 'interrupted' : 'running') });
+  c.suspend = async () => { if (o.kind === 'still') held = false; await real.suspend(); }; c.resume = () => (held && o.kind === 'deaf' && !window.gesture ? new Promise(() => {}) : held && !(o.kind === 'deaf') ? Promise.resolve() : (held = false, real.resume()));
+  const freeze = async () => { held = true; await real.suspend(); };
+  window.roAudio = { get: () => ({ musicEnabled: true, soundEnabled: true, muted: false, soundVolume: 50, masterVolume: 100 }) }; let counts = {}; globalThis[Symbol.for('odin.hunt.diary')] = { carried: new WeakMap(), current: { note: (k, e) => { if (k === 'voice') counts = { ...e }; } } };
+  const [{ openNpcChat }, { voiceElement }] = await Promise.all([import('/odin-npc-chat.mjs'), import('/npc-voice-player.mjs')]); let id, voiceAudio = null, hushed = 0;
+  if (o.spare) { voiceAudio = voiceElement(); voiceAudio.src = '/long.wav'; await window.inGesture(() => voiceAudio.play()); voiceAudio.pause(); }
+  if (o.when === 'before') await freeze();
+  openNpcChat({ npc: { id: 5, name: '某人' }, home: document.getElementById('home'), fixedVoice: true, liveVoice: o.live, voiceAudio, post: async b => { id ??= b.commandId; hushed += b.op === 'hush'; }, act() {}, stay() {}, done() {} });
+  await wait(20); const push = more => window.dispatchEvent(new CustomEvent('native:social', { detail: { npcChat: { commandId: id, ...more } } }));
+  const seen = () => { const p = [...document.querySelectorAll('.odin-chat-log p.npc')].filter(p => !p.className.includes('dots')).at(-1); return [...(p?.children ?? [])].filter(x => x.style.opacity !== '0').length; };
+  const at = performance.now(), rows = []; const watch = setInterval(() => { const n = seen(); if (n !== rows.at(-1)?.[1]) rows.push([Math.round(performance.now() - at), n]); }, 20);
+  if (o.live) { push({ text: texts.live, left: 5, live: true }); const bytes = new Uint8Array(await (await fetch(clip)).arrayBuffer()); let b = ''; for (const x of bytes) b += String.fromCharCode(x); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }); }
+  else push({ text: texts.fixed, left: 5, audioUrl: clip });
+  if (o.when === 'middle') { await wait(700); await freeze(); }
+  if (o.tap) { await wait(o.tap); window.gesture = true; document.dispatchEvent(new Event('touchend')); window.gesture = false; }
+  const total = [...(o.live ? texts.live : texts.fixed)].length; if (o.when !== 'middle') await wait(900); const loud = o.kind === 'still' ? await Promise.race([wait(1500).then(() => 0), window.heard()]) : null;
+  while (performance.now() - at < o.ms && !(counts.stalled || counts.mute || counts.spare || rows.at(-1)?.[1] === total)) await wait(50); while (performance.now() - at < o.ms && rows.at(-1)?.[1] !== total) await wait(50); await wait(300); clearInterval(watch);
+  const full = rows.find(r => r[1] === total)?.[0] ?? null; return { rows, full, first: rows.find(r => r[1] > 0)?.[0], back: rows.some((r, i) => i && r[1] < rows[i - 1][1]), counts, loud, plays: window.nativePlays.length, sources: window.sources, hushed, dead: window.roMediaVolume.dead };
+}, [CLIP, TEXTS, { kind, when, live, spare, tap, ms }]), { files });
+const told = (got, by, what) => { assert.ok(got.full !== null && got.full <= by, `${what}：字要在 ${by} 毫秒內出完 ${JSON.stringify(got)}`); assert.equal(got.back, false, `${what}：字不倒退 ${JSON.stringify(got.rows)}`); };
+test('★時鐘停住（狀態還寫 running）：開口前就停的叫得醒，聲音照出、字和聲音對拍；錄好的和現場的都是', async () => {
+  const fixed = await stuck({ ms: 4500 }); told(fixed, 3500, '錄好的'); assert.deepEqual([fixed.counts.frozen, fixed.counts.woke, fixed.counts.played + fixed.counts.late, fixed.counts.mute], [1, 1, 1, 0], JSON.stringify(fixed.counts)); near(fixed.loud, voice(50), '叫醒之後真的有聲音');
+  const live = await stuck({ live: true, ms: 7000 }); told(live, 6000, '現場的'); assert.ok(live.full > 3000, `第二段等第一段念完：${live.full}`); assert.deepEqual([live.counts.frozen, live.counts.woke, live.counts.mute, live.hushed], [1, 1, 0, 0], JSON.stringify(live.counts));
+});
+test('★怎麼叫都不醒：退回元素播；元素也不行就只出字，每一句都出完', async () => {
+  for (const kind of ['dead', 'deaf']) {
+    const spare = await stuck({ kind, spare: true, live: true, ms: 9000 }); told(spare, 8000, `${kind} 元素`); assert.ok(spare.counts.spare === 2 && spare.plays === 3 && spare.sources === 0 && spare.dead, JSON.stringify(spare));
+    for (const live of [false, true]) { const got = await stuck({ kind, live, ms: 7000 }); told(got, 3500, `${kind} 只出字`); assert.equal(got.counts.played + got.counts.late, 0, `沒出聲不能記成有播：${JSON.stringify(got.counts)}`); }
+  }
+});
+test('★念到一半停住：0.4 秒後字自己往下走，後面那段照接；叫得醒就接著有聲音', async () => {
+  for (const kind of ['dead', 'deaf']) for (const live of [false, true]) { const got = await stuck({ kind, live, when: 'middle', ms: 8000 }); told(got, live ? 6500 : 3200, `${kind} ${live}`); assert.equal(got.counts.stalled, 1, JSON.stringify(got.counts)); }
+  const woke = await stuck({ when: 'middle', live: true, ms: 8000 }); told(woke, 6500, '叫醒'); assert.deepEqual([woke.counts.frozen, woke.counts.woke, woke.counts.stalled], [1, 1, 0], JSON.stringify(woke.counts));
+});
+const tapped = files => open(page => page.evaluate(async () => {
+    const c = window.pageAudioContext(), a = document.getElementById('bgm'), proto = BaseAudioContext.prototype, wait = ms => new Promise(r => setTimeout(r, ms)); let held = false, kicks = 0; await window.inGesture(() => c.resume()); window.openContext = true;
+    const suspend = c.suspend.bind(c), resume = c.resume.bind(c); Object.defineProperty(c, 'state', { get: () => (held ? 'running' : Reflect.get(proto, 'state', c)) }); c.suspend = () => { kicks += 1; held = false; return suspend(); }; c.resume = () => (held ? Promise.resolve() : resume());
+    a.volume = 0.5; await window.inGesture(() => a.play()); const out = { before: await window.heard() };
+    document.dispatchEvent(new Event('touchend')); await wait(600); out.calm = kicks;
+    for (const type of ['touchend', 'click', 'visibilitychange']) { held = true; await suspend(); document.dispatchEvent(new Event(type)); await wait(1500); out[type] = held ? 0 : await window.heard(); } out.kicks = kicks; return out;
+}), { files });
+test('★點一下畫面、切回前景：停住的時鐘重新走，音樂跟著回來；好好的不去動它', async () => {
+  const got = await tapped();
+  assert.equal(got.calm, 0, '正常時不去動'); assert.equal(got.kicks, 3); for (const k of ['before', 'touchend', 'click', 'visibilitychange']) near(got[k], 0.5, k);
+});
+test('正常時：字和聲音照舊對拍，一開口就記一次，沒有誤判停住', async () => {
+  const got = await stuck({ when: 'never', live: true, ms: 5000 }); told(got, 4600, '正常'); assert.ok(got.first < 400, `開口 ${got.first} 毫秒`); assert.ok(got.full > 3200, `第二段的字跟著聲音：${got.full}`);
+  assert.deepEqual([got.counts.played, got.counts.frozen, got.counts.stalled, got.counts.spare, got.counts.mute], [1, 0, 0, 0, 0]);
+});
+
 // ---- 播報（天氣、航班、機長）：使用者 2026-12-30 iPhone 看到流星雨有字沒聲音 ----
 // from：一上線那件事就在發生；locked：還沒碰過畫面，tap：第幾毫秒碰；slow：聲音檔多慢；logo：開場 logo 幾毫秒後收掉；say：飛空艇那條路
 const LINE = '斐揚上空流星活動頻繁。', LOUD = voice(50), PACK = JSON.stringify({ hosts: [], lines: [{ text: LINE, variants: [{ voice_id: 'a', audio: CLIP, ready: true, starts: [...LINE].map((_, i) => i * 0.15) }] }] });
@@ -227,9 +284,9 @@ test('★還沒碰過畫面：等第一次碰才播；8 秒沒碰先出字，碰
   const soon = await cast({ locked: true, tap: 1500 }); assert.equal(soon.untouched, null); near(soon.level, LOUD, '碰了就播');
   const late = await cast({ locked: true, tap: 9000 }); assert.equal(late.untouched, LINE, '先出字'); near(late.level, LOUD, '補播'); assert.deepEqual([late.counts.news, late.counts.newsBlocked], [1, 1]);
 });
-test('★要出聲卻沒等到的不算播過：碰了畫面補播一次有聲音的；玩家自己關音效的算播過、不補', async () => {
+test('★要出聲卻沒等到的不算播過：碰了畫面補播一次有聲音的；玩家自己關音效的算播過，拉起來才從頭出聲', async () => {
   const lost = await cast({ slow: 9000, tap: 9600 }); assert.deepEqual([lost.untouched, lost.kept], [LINE, 0]); near(lost.level, LOUD, '補播'); assert.deepEqual([lost.counts.news, lost.counts.newsLost], [1, 1]);
-  const off = await cast({ off: true, tap: 1500 }); assert.deepEqual([off.untouched, off.kept, off.counts], [LINE, 1, null]); assert.ok(off.mouth > 9, '沒有從頭再來');
+  const off = await cast({ off: true, tap: 1500 }); assert.deepEqual([off.untouched, off.kept, off.counts.news, off.counts.newsZero], [LINE, 1, 1, 1]); near(off.level, 0, '碰畫面不會自己出聲'); near(off.low, LOUD / 5, '玩家把音量拉起來：正在播的這則從頭出聲');
 });
 test('開場 logo 還在：不播，只把聲音抓好（排在居民第一句之後）；logo 收掉馬上有聲音', async () => {
   const got = await cast({ logo: 1200 }); assert.deepEqual(got.behind, [null, 1]); assert.equal(got.askedFirst, 0, '居民的先'); assert.ok(got.at < 2200, `${got.at} 毫秒`); near(got.level, LOUD, '收掉');
@@ -245,10 +302,16 @@ for (const [name, files, run] of [
   ['900 毫秒就整句不播', swap('odin-npc-chat.mjs', 'w.timer = setTimeout(() => { w.late = true; render(); }, 900);', 'w.timer = setTimeout(() => { stopVoice(); render(); }, 900);'), async f => near((await talk({ files: f, slow: 1500 })).level, voice(50), '晚到')],
   ['語音改回元素播放', swap('npc-voice-player.mjs', '((win.roMediaVolume || win.pageAudioContext) && ', '(false && '), async f => near((await talk({ files: f })).level, voice(50), '沒手勢')],
   ['語音不跟拉桿', swap('npc-voice-player.mjs', 'this.#muted ? 0 : this.#volume; this.#media.volume', '1; this.#media.volume'), async f => near((await talk({ files: f })).level, voice(50), '拉桿')],
-  ['每一句不拉齊', swap('npc-voice-player.mjs', 'level(buffer.getChannelData(c), buffer.sampleRate);', ';'), async f => near((await talk({ files: f })).level, voice(50), '小聲的檔案')],
+  ['每一句不拉齊', swap('npc-voice-player.mjs', 'level(got.getChannelData(c), got.sampleRate);', ';'), async f => near((await talk({ files: f })).level, voice(50), '小聲的檔案')],
   ['播報用自己的音量', swap('odin-weather-news.mjs', 'applyVoiceVolume(audio)', 'audio.volume = 0.857'), async f => near((await cast({ files: f })).level, voice(50), '播報')],
   ['播報改回自己做 Audio', swap('odin-weather-news.mjs', 'makeAudio = () => voiceElement()', 'makeAudio = () => new Audio()'), async f => near((await cast({ files: f })).level, LOUD, '天氣')],
   ['機長廣播改回自己做 Audio', swap('odin-weather-news.mjs', 'makeAudio = () => voiceElement()', 'makeAudio = () => new Audio()'), async f => near((await cast({ files: f, say: true })).level, LOUD, '機長')],
   ['播報只等 4 秒', swap('odin-weather-news.mjs', 'LATE_MS = 8000', 'LATE_MS = 4000'), async f => near((await cast({ files: f, slow: 5000 })).level, LOUD, '慢')],
   ['擋下之後不補播', swap('odin-weather-news.mjs', 'noteVoice(why); owe(notice);', 'noteVoice(why);'), async f => near((await cast({ files: f, locked: true, tap: 9000 })).level, LOUD, '補播')],
+  ['時鐘停住也當成有在播', swap('npc-voice-player.mjs', 'const goes = await moves(win, () => context.currentTime, STILL) || await wakeAudio(win); mine();', 'const goes = true;'), async f => assert.equal((await stuck({ files: f, kind: 'dead', ms: 4000 })).counts.played ?? 0, 0)],
+  ['停住了字不自己走', swap('npc-voice-player.mjs', 'const t = run.slip ?', 'const t = false ?'), async f => told(await stuck({ files: f, kind: 'dead', when: 'middle', ms: 4500 }), 3200, '字')],
+  ['停住了後面那段不接', swap('npc-voice-player.mjs', "noteVoice('stalled'); this.#halt(run); this.dispatchEvent(new Event('ended'));", ''), async f => told(await stuck({ files: f, kind: 'dead', live: true, when: 'middle', ms: 7000 }), 6500, '後面')],
+  ['只 resume、不先 suspend', swap('npc-voice-player.mjs', 'await within(win, WAKE, context.suspend()); ', ''), async f => near((await stuck({ files: f, ms: 3000 })).loud, voice(50), '叫醒')],
+  ['點畫面不量時鐘', swap('media-volume.js', ".then(player => player.wakeAudio())", ''), async f => near((await tapped(f)).touchend, 0.5, '點一下')],
+  ['時鐘死了還把元素接進去', swap('media-volume.js', ' || window.roMediaVolume.dead) {', ') {'), async f => assert.equal((await stuck({ files: f, kind: 'dead', spare: true, ms: 4000 })).sources, 0)],
 ]) test(`改壞要紅：${String(name)}`, async () => { await assert.rejects(run(files), assert.AssertionError); });

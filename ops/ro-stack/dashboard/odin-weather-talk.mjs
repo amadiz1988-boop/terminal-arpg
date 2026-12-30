@@ -18,12 +18,19 @@ export function mouthKeys(text,starts,end=Infinity,quiet=[]){
   if(K.length&&K.at(-1)[1]!=='c')K.push([+Math.min(end,(w.at(-1).t+TAIL)).toFixed(3),'c']);
   for(const [a,b] of quiet){const i=K.findLastIndex(k=>k[0]<b);if(i<0)continue;const s=K[i][1],j=K.findIndex(k=>k[0]>=a),add=[[a,'c']];if(s!=='c'&&K[i+1]&&K[i+1][0]-b>.03)add.push([b,s]);K.splice(j<0?K.length:j,j<0?0:Math.max(0,i-j+1),...add)}
   return K.filter((k,i)=>!i||k[1]!==K[i-1][1])}
-const FADE=45,css=`:where(.anc){position:relative}.anc{overflow:hidden;}.anc *{position:absolute;background-repeat:no-repeat}.anc>i{inset:0;transform-origin:50% 100%}.anc>i>b{opacity:0;transition:opacity ${FADE}ms linear}.anc>i>b.on{opacity:1}
-.anc>i{animation:ancnod 2.9s ease-in-out infinite;animation-play-state:paused}.anc.talk>i{animation-play-state:running}@keyframes ancnod{0%,100%{transform:none}22%{transform:translateY(1px)}48%{transform:translateY(-.4px) rotate(.35deg)}74%{transform:translateY(.9px) rotate(-.25deg)}}`;
+// 圖集先抓好；同一張只抓一次，抓不到下次再試
+const shots=new Map();
+export function picture(src){let p=shots.get(src);if(!p){const img=new Image();p={img,ready:false};p.done=new Promise(end=>{img.onload=()=>end(p.ready=true);img.onerror=()=>{shots.delete(src);end(false)}});shots.set(src,p);img.src=src}return p}
+/** 主播的臉：圖集還沒到就先放小頭像（索引裡的 mini；沒有就代表色加名字第一個字），到了換成會動的，嘴接著現在這句。 */
+export function portrait(box,h){const p=picture(h.img);let a=null,small=null,now=null,gone=false;
+  const big=()=>{small?.remove();a=new Anchor(box,h,'')};
+  if(p.ready)big();else{box.style.aspectRatio=h.face.join('/');small=document.createElement('span');small.className='wn-mini';if(h.mini)small.style.backgroundImage=`url(${h.mini})`;else{small.textContent=[...h.name??''][0]??'';small.style.background=h.color}
+    box.append(small);void p.done.then(ok=>{if(!ok||gone)return;big();if(now){const {o,at}=now,late=o.audio?0:(performance.now()-at)/1e3;a.play({...o,starts:o.starts.map(t=>t-late)})}})}
+  return{play(o){now={o,at:performance.now()};a?.play(o)},stop(){now=null;a?.stop()},free(){gone=true;now=null;small?.remove();a?.free()}}}
+// 樣式在 odin-weather-news.css（.anc）：正式機的安全標頭不准程式塞 <style>
 /** a＝talk.json 裡那一位。box 要有寬度；show 才載圖，free 釋放。 */
 export class Anchor{
-  constructor(box,a,dir){if(!document.getElementById('anc-css'))document.head.append(Object.assign(document.createElement('style'),{id:'anc-css',textContent:css}));
-    this.box=box;this.a=a;box.classList.add('anc');box.style.aspectRatio=a.face.join('/');const f=this.f=document.createElement('i'),[W,H]=a.size,[fw,fh]=a.face,at=(e,[x,y,w,h],[sx,sy])=>{e.style.cssText=`left:${x/fw*100}%;top:${y/fh*100}%;width:${w/fw*100}%;height:${h/fh*100}%;background-image:url(${dir+a.img});background-size:${W/w*100}% ${H/h*100}%;background-position:${W>w?sx/(W-w)*100:0}% ${sy/(H-h)*100}%`;f.append(e);return e};
+  constructor(box,a,dir){this.box=box;this.a=a;box.classList.add('anc');box.style.aspectRatio=a.face.join('/');const f=this.f=document.createElement('i'),[W,H]=a.size,[fw,fh]=a.face,at=(e,[x,y,w,h],[sx,sy])=>{e.style.cssText=`left:${x/fw*100}%;top:${y/fh*100}%;width:${w/fw*100}%;height:${h/fh*100}%;background-image:url(${dir+a.img});background-size:${W/w*100}% ${H/h*100}%;background-position:${W>w?sx/(W-w)*100:0}% ${sy/(H-h)*100}%`;f.append(e);return e};
     at(document.createElement('b'),[0,0,fw,fh],[0,0]).className='on';this.p={};for(const [k,[r,s]] of Object.entries(a.patch))this.p[k]=at(document.createElement('b'),r,s);box.append(f)}
   set(g,k){for(const n in this.p)if(n[0]===g)this.p[n].classList.toggle('on',n===k)}
   mouth(s){if(s==='c'&&this.sr)s='flat';if(s!==this.m){this.m=s;this.set('m','m-'+s)}}   // 嚴肅時閉嘴＝嘴角放平
