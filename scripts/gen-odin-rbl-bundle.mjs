@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, mkdirSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { STACK_FS, STACK_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
+import { STACK_FS, STACK_VS, WHOLE_FS, WHOLE_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { CUT_FS, STACK_CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
@@ -119,15 +119,17 @@ const FLOOR_FS = `vec3 axis = normalize(uOccluderFadeFocus - uOccluderFadeEye), 
 	float above = dot(rel, up) / max(length(up), 0.01);
 	float level = smoothstep(0.5, 0.7, abs(normalize(cross(dFdx(worldPos), dFdy(worldPos))).y));
 	float under = max(level * max((1.0 - smoothstep(-0.6, -0.3, above)) * smoothstep(-6.0, -5.0, rel.y), smoothstep(-0.4, -0.2, rel.y)), smoothstep(-0.2, 0.0, rel.y));
-	return radial * along * (1.0 - under) * uOccluderFadeStrength;`.replaceAll('\n', '\\n').replaceAll('\t', '\\t');
+	return (g8lOwn < -0.5 ? radial * along * (1.0 - under) : g8lOwn) * uOccluderFadeStrength;`.replaceAll('\n', '\\n').replaceAll('\t', '\\t');
 // FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
 export const MODEL_GLSL_SWAPS = Object.freeze({
-  'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
-  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${STACK_CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
+  'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable; ' + WHOLE_VS], [/vAlpha          = aAlpha;/, STACK_VS]],
+  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${STACK_CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))'], [/if \(!occluderFade\(/, 'g8lSmall(vG8lTex.y);\\n\\tif (!occluderFade(']],
   'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
   // 遮蔽淡化不淡腳下的面（使用者 12/26 回報：站在艾爾貝塔的船上，甲板透出海）：原廠問「有沒有擋到」時避開地板（模式 4），真的淡化時沒有，繩索一擋，半徑 5 格內的甲板跟著淡。
   // 畫面上落在焦點（平常是腳底）以下的東西不可能遮到人：朝上的面（甲板、橋、樓梯、二樓地板）和焦點差不多高、或在「眼睛到焦點」那條線以下 0.5 格（鞋子畫在腳底點下面一點）就不淡（高出 5～6 格以上是樹冠、屋頂，照原廠淡；艾爾貝塔的船緣高 4 格），比焦點低的不論朝哪都不淡。牆、樹、線以上的屋頂照原廠淡。
-  'Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js': [[/return radial \* along \* uOccluderFadeStrength;/, FLOOR_FS]],
+  'Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js': [[/return radial \* along \* uOccluderFadeStrength;/, FLOOR_FS],
+    // 小東西整個一起淡（odin-map-stacks.mjs WHOLE_VS）：答案在頂點那一端算好；別的東西 g8lOwn 是 -1，一點都沒變。原廠問「有沒有擋到」時，蓋不到主角的腰的小東西也不算
+    [/const float OCCLUDER_FADE_END = 0\.5;/, `const float OCCLUDER_FADE_END = 0.5; ${WHOLE_FS}`], [/return c\.x < uOccluderFadeRadius && c\.y < -0\.5;/, 'return c.x < uOccluderFadeRadius && c.y < -0.5 && (g8lOwn < -0.5 || g8lOwn > 0.01);']],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
 export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
@@ -285,7 +287,7 @@ const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   if (file.endsWith('/vendor/rbl/Loaders/Model.js')) return modelPartsFill(code);
   if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
   // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；g211-fps-main：特效圖先解好（effectPictures）；FPS-8：地面與模型切塊（cutPosted）；同款居民各染各的（splitLooks）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { splitLooks } from '../../../odin-town-dye.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\nimport { reliefs } from '../../../odin-relief-bake.mjs';\nimport { packedTextures, packedWater } from '../../../odin-map-textures.mjs';\noneLoadAtATime(G8lMapLoader);\npackedWater(self, G8lMapLoader);\npackedTextures(self, G8lMapLoader);\nindexedLooks(G8lFileManager);\nsplitLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}\nreliefs(self); // 角色受光的方向圖\n`;
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { FLIGHTS_ON } from '../../../odin-ship-on.mjs';\nimport { bareShips } from '../../../odin-ship-bare.mjs';\nimport { splitLooks } from '../../../odin-town-dye.mjs';\nimport { cutPosted, smallThings } from '../../../odin-map-chunks.mjs';\nimport G8lModel from '../Loaders/Model.js';\nimport { reliefs } from '../../../odin-relief-bake.mjs';\nimport { packedTextures, packedWater } from '../../../odin-map-textures.mjs';\noneLoadAtATime(G8lMapLoader);\nsmallThings(G8lModel, G8lMapLoader);\npackedWater(self, G8lMapLoader);\npackedTextures(self, G8lMapLoader);\nindexedLooks(G8lFileManager);\nsplitLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\nbareShips(G8lMapLoader, FLIGHTS_ON);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}\nreliefs(self); // 角色受光的方向圖\n`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用

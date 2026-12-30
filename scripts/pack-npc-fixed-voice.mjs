@@ -6,8 +6,8 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 
 // Run into a separate release staging directory. The live dashboard never runs this script.
-const [indexDir, voiceFile, output, ffmpeg = process.env.NPC_CAPTION_FFMPEG] = process.argv.slice(2);
-if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pack-npc-fixed-voice.mjs <index-dir> <npc-voices.json> <staging-dir> [ffmpeg]');
+const [indexDir, voiceFile, output, ffmpeg = process.env.NPC_CAPTION_FFMPEG, townTap] = process.argv.slice(2);
+if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pack-npc-fixed-voice.mjs <index-dir> <npc-voices.json> <staging-dir> [ffmpeg] [town-tap.json]');
 const source = resolve(indexDir);
 const stage = resolve(output);
 const audio = join(stage, 'public', 'ro', 'audio', 'npc-fixed');
@@ -61,13 +61,16 @@ for (const { npc_id, text, reference_id, file, when } of jobs) {
   }
 }
 await Promise.all(timingJobs);
+let tap = null; // 走動居民被搭話時的台詞（私有）：檔名帶雜湊、寫進同一份索引，文字和錄音一起換
+if (townTap) { const bytes = await readFile(townTap), sha256 = createHash('sha256').update(bytes).digest('hex'), dir = join(stage, 'public', 'ro', 'data'); await mkdir(dir, { recursive: true }); await writeFile(join(dir, `town-tap.${sha256}.json`), bytes); tap = { bytes: bytes.length, sha256 }; }
 const temp = join(manifest, 'fixed-voice.json.tmp');
-const index = JSON.stringify({ voices, clips }) + '\n';
+const index = JSON.stringify({ voices, clips, ...(tap && { tap: tap.sha256 }) }) + '\n';
 await writeFile(temp, index);
 await rename(temp, join(manifest, 'fixed-voice.json'));
 await writeFile(join(stage, 'missing-clips.json'), JSON.stringify(missing) + '\n');
 // deploy-211/npc-voice-release.mjs 的核對清單
 const inventory = JSON.stringify({ audio_files: written.size, caption_lines: clips.length, audio_bytes: [...written.values()].reduce((a, b) => a + b, 0),
+  ...(tap && { town_tap: tap }),
   private_caption_index: { bytes: Buffer.byteLength(index), sha256: createHash('sha256').update(index).digest('hex') },
   audio_manifest: Object.fromEntries([...written].toSorted().map(([sha256, bytes]) => [`public/ro/audio/npc-fixed/${sha256}.ogg`, { bytes, sha256 }])) }, null, 1) + '\n';
 await writeFile(join(stage, 'inventory.json'), inventory);

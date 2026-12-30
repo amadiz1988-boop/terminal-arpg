@@ -14,7 +14,7 @@
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
 import { freshMesh } from './odin-fresh-mesh.mjs';
 import { SUNK_STRIDE, sunkBoxes, sunken } from './odin-fresh-sunk.mjs';
-import { codeTexture } from './odin-map-stacks.mjs';
+import { codeSmall, codeTexture } from './odin-map-stacks.mjs';
 
 export const CHUNK = Object.freeze({
   model: 32, ground: 16, // 一塊幾格見方
@@ -111,6 +111,26 @@ const rockBoxes = ({ infos, chunks: { box, ends } }, is) => infos.forEach((o, b)
 // 沒洞的房子先畫（MAP.first）時照原本先後的貼圖：和另一張疊在同一平面上（差不到 0.002 格）。深度一樣時後畫的贏，先後一換，贏的那張就不同。
 // 名單是離線把全部地圖組出來找的（scripts/odin-map-ties.mjs，2026-12-24 掃 1,076 張：197 張圖有，共 117 張貼圖），換了客戶端檔要重掃。別的圖用到同一張貼圖也跟著照舊：不會畫錯，只是少省一點。
 export const TIED = new Set('a_railing_02.bmp|abyss_j_05.bmp|alde-inirn01.bmp|alde_we_01.bmp|box2-side.bmp|busi_soja.bmp|c-gibon(side).bmp|ch_b01.bmp|ch_bd01.bmp|cmd_w03.bmp|com_tra3 copy.bmp|cursed_gate04.bmp|des_min210.bmp|dic_a02.bmp|dic_a03.bmp|dic_dgri01.bmp|dic_o02.bmp|gevent_z_07.bmp|glst-cstle7_1.bmp|heroage_y_17.bmp|hyper_s_18.bmp|ia_j_01.bmp|ildesk-side1.bmp|ilus_j_110.bmp|ilus_j_48.bmp|ilus_j_70.bmp|ilus_s_102.bmp|ilus_s_117.bmp|ilus_s_121.bmp|ilus_s_14.bmp|ilus_s_34.bmp|ilus_s_56.bmp|ilus_s_61.bmp|ilus_s_66.bmp|ilus_y_15.bmp|ilus_y_21.bmp|ilus_y_23.bmp|ilus_y_24.bmp|ind_house07.bmp|invasion_s_03.bmp|j_bo2.bmp|j_yatai02.bmp|job4for_j_05.bmp|jt_campob3.bmp|kung_ca_01.bmp|lion ring.bmp|lt_o004.bmp|ma_house016.bmp|ma_house08.bmp|mal_07.bmp|mal_08.bmp|mdesk3.bmp|mo-castle-st1.bmp|mo-fie02.bmp|mo-sang.bmp|mo-tree-block.bmp|ni_mar06.bmp|odin_j_04.bmp|odin_j_05.bmp|one-side1.bmp|pe_kingch_05.bmp|prihouse12.bmp|pron-ctwr4.bmp|pron_kan2_01 copy.bmp|prt_h_13.bmp|prt_h_14.bmp|prt_j_17.bmp|prt_k_11.bmp|prt_k_12.bmp|prt_k_24.bmp|prt_s_16.bmp|prt_s_21.bmp|rachel_arch.bmp|rc_st003.bmp|ridge_j_15.bmp|ridge_s_05.bmp|ridge_s_06.bmp|ridge_s_15.bmp|ridge_s_26.bmp|sage_ta003.bmp|sage_ta005.bmp|st_fieldso02_a.bmp|st_infactory04.bmp|st_ino016.bmp|st_ydoor1 copy.bmp|stone-down.bmp|table-up.bmp|tanaweapon_4nd_02.bmp|te_boway.bmp|te_juwall.bmp|te_juwall02.bmp|tera_s_03.bmp|tera_s_16.bmp|tera_s_19.bmp|tn_ino007.bmp|tor_ob002.bmp|tor_ob003.bmp|tr-side1.bmp|tr3-side1.bmp|uno_centr04.bmp|uno_cup.bmp|uno_table.bmp|ver_h_06.bmp|ver_h_13.bmp|ver_h_14.bmp|ver_h_27.bmp|ver_h_36.bmp|ver_j_03.bmp|ver_j_08.bmp|ver_j_19.bmp|ver_k_38.bmp|ver_k_41.bmp|whi_dunf4 copy.bmp|winebarrel.bmp|xmas_box02.bmp|xmas_bread.bmp|xmas_bread0.bmp'.split('|'));
+// 小東西（佔地 3 格以內、不超過 7.5 格高：繫船柱、木箱、燈柱）擋到主角時整個一起淡（中控 12/29：繫船柱的柱身變透明、蓋子還是實的，浮在空中）。原廠與「腳下的面不淡」都是一點一點判斷，朝上的蓋子和直的柱身答案不同，
+// 所以每個點多帶「自己這個東西的頂端中心在哪」，頂點著色器替整個東西算一個答案（odin-map-stacks.mjs WHOLE_VS）。
+export const SMALL = Object.freeze({ wide: 3, tall: 7.5 });
+let small = []; // 這張圖的小東西：[從第幾個角, 到第幾個角, 頂端中心 x, y（往下為正）, z]
+export function smallThings(Model, MapLoader) { // 接在 Worker 入口
+  const { compile } = Model.prototype, { mergeMeshes } = MapLoader.prototype;
+  Model.prototype.compile = function compileSmall() { // 一次出全部實例：第 k 份網格屬於第 k % 實例數 個
+    const out = compile.call(this), n = this.instances.length;
+    for (let j = 0; j < n; j++) {
+      const own = [], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let k = j; k < out.meshes.length; k += n) own.push(...Object.values(out.meshes[k]));
+      for (const m of own) for (let v = 0; v < m.length; v += 9) for (let i = 0; i < 3; i++) { if (m[v + i] < lo[i]) lo[i] = m[v + i]; if (m[v + i] > hi[i]) hi[i] = m[v + i]; }
+      if (hi[0] - lo[0] <= SMALL.wide && hi[2] - lo[2] <= SMALL.wide && hi[1] - lo[1] <= SMALL.tall) for (const m of own) m.g8lTop = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2, Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2];
+    }
+    return out;
+  };
+  MapLoader.prototype.mergeMeshes = function mergeSmall(objects, size) { // 原廠在裡面照貼圖排好先後、接成一份；貼圖載完才送出去
+    const got = mergeMeshes.call(this, objects, size); let v = 0; small = [];
+    for (const { mesh } of objects) { const end = v + mesh.length / 9; if (mesh.g8lTop) small.push([v, end, ...mesh.g8lTop]); v = end; } return got;
+  };
+}
 // Worker 送出地圖資料的那一刻切（odin-rbl-worker-loads.mjs transferOwned）；切好就不用再送整份編號。送的順序：高度表 → 世界（水的浪高）→ 地面 → 模型（Loaders/MapLoader.js）
 let low = null, wave = 0, legs = null; // legs：正在載的這張圖有河湖池 → 模型到了要從裡面找泡在水裡的
 export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ level, depthK, surf, boat 船的貼圖名 }；河湖池多一個 fresh，見 odin-fresh.mjs freshMaps），沒有＝null
@@ -122,7 +142,7 @@ export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ 
     const still = sea?.fresh && d.waterVertCount ? freshMesh(d, sea.fresh) : null, hide = still?.hide; legs = still && sunken(still.pool, d.mesh); if (still) delete still.hide; if (still) delete still.pool; // 河湖池：水面與水底的頂點
     if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); if (sea) d.chunks.sea = sortSea(d, d.chunks, sea.fresh ? { ...sea, level: still?.level ?? -1e4, hide } : sea); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; box[o + 4] += still?.deepest ?? 0; } if (still) Object.assign(d.waterChunks, still); } // 浪：Water.vs 上下最多一個浪高；河湖池的水底用同一份切塊
-  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); if (sea?.boat) rockBoxes(d, sea.boat); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
+  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); if (sea?.boat) rockBoxes(d, sea.boat); codeTexture(d.vertices, d.infos); if (d.infos.length < 1024) codeSmall(d.vertices, d.index, small); small = []; for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
 }
 
 // ---- 會動的模型（風車、旗子、會搖的樹）：Map/AnimatedModels.js 一張貼圖一筆，那種模型的每一個實例每格全送。這裡一節（node）一個實例算一段，
