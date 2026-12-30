@@ -24,6 +24,14 @@ G8L-291 沿用既有 NPC 聊天推送。固定台詞以 NPC ID、原文與現行
 
 `odin-npc-voice.mjs`：固定語音開著、玩家碰過畫面才載入。頭上的話出現時用 `op: 'voice'` 問伺服器有沒有錄音，有才下載那一句。聊天中、別人正在說、別的影音在播、靜音、背景、距離超過 10 格、2 秒內沒回來，都只出字（12/30 由 900 ms 放寬：手機網路常超過）。這個查詢不算聊天次數。
 
+## 音量（所有人聲同一套）
+
+- 錄音檔整句都約 -18 LUFS，但手機喇叭放不出低頻，低沉的聲音聽起來就小聲。所以播放前由 `voice-loudness.mjs` 量「手機聽得到的部分」（300 Hz 以上），每一句拉齊到目標 -12 LUFS（使用者 12/30：再大一倍）並限幅在 0.95 以下；尖峰多的句子收完約 -13～-14.5。即時語音、氣象播報、機長廣播、手札同樣處理，音檔不用重編。
+- 只能用元素播的人聲（海姆達爾影片、商人、玩家的語音訊息）用 `voice-loudness.mjs` 的 `liftVoice()` 接放大和限幅，倍數在 `LIFT`；iPhone 由 `media-volume.js` 接。拉桿一律 0 沒聲音、50 小 3 dB、100 原樣。
+- 新的人聲一律用 `VoicePlayer` 播，音量用 `audio-prefs.mjs` 的 `applyVoiceVolume()`，不准自己另訂底數。
+- 有人在說話時，音樂和戰鬥音效讓到三成（`window.roVoiceDuck`、事件 `ro-voice-duck`），說完約 1 秒放回來。
+- 測試：`node --test scripts/test-g291-voice-loudness.mjs`、`node scripts/test-g211-ios-volume-browser.mjs`。
+
 ## 測試
 
 - `node --test scripts/test-g291-npc-greet-voice.mjs`

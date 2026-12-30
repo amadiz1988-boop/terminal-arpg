@@ -1,8 +1,9 @@
-// G8L-211 NPC 語音在 iPhone 的播放器（使用者 2026-12-30：有字沒聲音、有些漏掉）。長得和 Audio 元素一樣，聊天窗和打招呼照舊用；能設音量的裝置直接給原本的 Audio，什麼都不變。
-// iPhone（media-volume.js 有裝）：用頁面已經解鎖的 AudioContext 解碼播放——不需要手勢，音效拉桿也有效（WebKit bug 276813：Opus 走元素接增益，音量調不動）。
+// G8L-211 每一種人聲的播放器（使用者 2026-12-30：有字沒聲音、有些漏掉；有些人大聲、有些人小聲）。長得和 Audio 元素一樣，聊天窗、打招呼、劇情、播報都用它。
+// 用頁面已經解鎖的 AudioContext 解碼播放——不需要手勢，拉桿也有效（WebKit bug 276813：Opus 走元素接增益，音量調不動）；解開之後先把這一句拉到一樣大（voice-loudness.mjs）。
 // 解不開、或 AudioContext 叫不醒，才退回同一個元素播。在手勢裡播無聲的那一下沒有 clip，固定走元素，把它解鎖。
 // 用法：player.clip = Blob; player.src = 網址; await player.play()。CSP 不准 fetch blob:，所以要另外給 Blob。
 import { onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
+import { LIFT, level, liftVoice } from './voice-loudness.mjs';
 // 聲音的時鐘會停（使用者 12/30 iPhone：整段沒聲音，字只出第一個就不動）：來電、麥克風、切走再回來之後，state 還寫著 running，currentTime 卻不再走。
 // 所以只信「時鐘有沒有往前走」：走了才算開始播（playing 事件、play() 的結果）；停住就叫醒，叫不醒退回元素；播到一半停住，字照一般時間接著出，到長度就當這句說完。
 const EVENTS = ['playing', 'pause', 'ended', 'error', 'timeupdate', 'durationchange', 'seeked', 'waiting'], WAKE = 400, STILL = 300, STALL = 400, SLOW = 2000; // 毫秒：叫 AudioContext 做事最多等多久；多久沒走算停住；播放中停多久字就自己走；解碼、元素開播最多等多久
@@ -23,17 +24,28 @@ export function wakeAudio(win = window) {
     win.roMediaVolume?.clock(ok); return ok;
   })().catch(() => false).finally(() => { waking = null; });
 }
+// 有人在說話時，背景音樂和戰鬥音效先小聲：剩幾成；幾毫秒壓下去；說完等多久、幾毫秒放回來（一句一句中間不會忽大忽小）。數字在 window.roVoiceDuck，音樂和舞台自己乘（app.js）
+export const DUCK = Object.freeze({ to: 0.3, down: 150, wait: 600, up: 700 });
+let talking = 0, moved = 0, began = 1, running = false;
+function duck(win, change) {
+  const was = talking; talking = Math.max(0, talking + change); if ((was > 0) === (talking > 0)) return;
+  began = win.roVoiceDuck ?? 1; moved = win.performance.now(); if (running) return; running = true;
+  const step = () => { const t = win.performance.now() - moved, k = talking ? t / DUCK.down : (t - DUCK.wait) / DUCK.up, u = Math.max(0, Math.min(1, k)), to = talking ? DUCK.to : 1; win.roVoiceDuck = began + (to - began) * u; win.dispatchEvent(new Event('ro-voice-duck')); running = u < 1; if (running) win.requestAnimationFrame(step); };
+  step();
+}
+const SPARE = 1.4; // 時鐘叫不醒、退回元素播：沒有拉齊也接不了放大，檔案本身 -18 LUFS，元素最大只能原樣，能補多少補多少
 class VoicePlayer extends EventTarget {
   // #run：這一次播放 { buffer, node, gain, from, media, over, began 真的在響, raw／seen 時鐘上次走到第幾秒／那是什麼時候, slip 停住之後字自己走 { from, at }, top 念到第幾秒（不倒退）, timer }
-  #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; clip = null;
+  #lift = false; #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; #said = false; clip = null; // #said：正在說話
   constructor(win, media) {
     super(); this.#win = win; this.#media = media ?? new win.Audio();
-    for (const type of EVENTS) this.#media.addEventListener(type, () => { const run = this.#run; if (run?.media && !run.over && (type !== 'playing' || run.began)) this.dispatchEvent(new Event(type)); });
+    for (const type of EVENTS) this.#media.addEventListener(type, () => { const run = this.#run; if (run?.media && !run.over && (type !== 'playing' || run.began)) { this.#talk(run.began && this.clip !== null && !this.#media.paused && !this.#media.ended); this.dispatchEvent(new Event(type)); } });
   }
-  #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = this.#volume; this.#media.muted = this.#muted; }
+  #talk(on) { if (on !== this.#said) { this.#said = on; duck(this.#win, on ? 1 : -1); } }
+  #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = Math.min(1, this.#volume * (this.clip && !this.#lift ? SPARE : 1)); this.#media.muted = this.#muted; }
   #drop() { const run = this.#run; this.#run = null; if (run) this.#halt(run); }
   #halt(run) { const quiet = run.over; this.#free(run); if (run.media) this.#media.pause(); if (run.node && !quiet) { run.node.onended = null; try { run.node.stop(); } catch { /* 已經停了 */ } } }
-  #free(run) { this.#win.cancelAnimationFrame(run.timer); if (run.over) return; run.over = true; if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume.voice(-1); } }
+  #free(run) { this.#win.cancelAnimationFrame(run.timer); if (run.over) return; run.over = true; if (this.#run === run || !this.#run) this.#talk(false); if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume?.voice(-1); } }
   canPlayType(type) { return this.#media.canPlayType(type); }
   get src() { return this.#src; }
   set src(value) { this.#drop(); this.#src = value; }
@@ -59,32 +71,33 @@ class VoicePlayer extends EventTarget {
   pause() { if (!this.paused) { this.#drop(); this.dispatchEvent(new Event('pause')); } else this.#drop(); }
   async #decode() {
     const win = this.#win, context = win.pageAudioContext?.(); if (!context) return null;
-    if ((context.state !== 'running' || win.roMediaVolume.dead) && !await wakeAudio(win)) return null;
-    let buffer = null; await within(win, SLOW, this.clip.arrayBuffer().then(bytes => context.decodeAudioData(bytes)).then(got => { buffer = got; })); return buffer && { context, buffer };
+    if ((context.state !== 'running' || win.roMediaVolume?.dead) && !await wakeAudio(win)) return null;
+    let buffer = null; await within(win, SLOW, this.clip.arrayBuffer().then(bytes => context.decodeAudioData(bytes)).then(got => { for (let c = 0; c < got.numberOfChannels; c++) level(got.getChannelData(c), got.sampleRate); buffer = got; })); return buffer && { context, buffer };
   }
   async play() {
     this.#drop(); const win = this.#win, media = this.#media, run = this.#run = { raw: 0, seen: performance.now(), slip: null, top: 0 }, mine = () => { if (this.#run !== run) throw new DOMException('stopped', 'AbortError'); };
     if (!this.clip) { Object.assign(run, { media: true, began: true }); media.src = this.#src; this.#level(); await media.play(); return; } // 手勢裡播無聲的那一下：把元素解鎖
     const look = () => { if (run.over) return; run.timer = win.requestAnimationFrame(look); this.#watch(run); }; look(); // 只在說話那幾秒，跟著畫面更新看；說完、收掉就停
-    const made = await this.#decode(); mine(); let still = Boolean(win.roMediaVolume.dead);
+    const made = await this.#decode(); mine(); let still = Boolean(win.roMediaVolume?.dead);
     if (made) {
       const { context, buffer } = made, node = context.createBufferSource(), gain = context.createGain();
       Object.assign(run, { context, buffer, node, gain, from: context.currentTime }); node.buffer = buffer; node.connect(gain); gain.connect(context.destination); this.#level();
       node.onended = () => { this.#free(run); if (this.#run === run && run.began) this.dispatchEvent(new Event('ended')); };
-      win.roMediaVolume.voice(1); node.start();
+      win.roMediaVolume?.voice(1); node.start();
       const goes = await moves(win, () => context.currentTime, STILL) || await wakeAudio(win); mine();
-      if (goes) { run.began = true; this.dispatchEvent(new Event('playing')); if (run.over && this.#run === run) this.dispatchEvent(new Event('ended')); return; }
-      node.onended = null; try { node.stop(); } catch { /* 沒開始 */ } gain.disconnect(); win.roMediaVolume.voice(-1); Object.assign(run, { node: null, gain: null }); still = true;
+      if (goes) { run.began = true; this.#talk(!run.over); this.dispatchEvent(new Event('playing')); if (run.over && this.#run === run) this.dispatchEvent(new Event('ended')); return; }
+      node.onended = null; try { node.stop(); } catch { /* 沒開始 */ } gain.disconnect(); win.roMediaVolume?.voice(-1); Object.assign(run, { node: null, gain: null }); still = true;
     }
+    this.#lift = !still && win.pageAudioContext?.()?.state === 'running'; if (this.#lift) liftVoice(media, LIFT.spare, win); // 只是解不開、時鐘還在走：接放大
     run.media = true; media.src = this.#src; this.#level(); let refused = null; // 解不開，或叫不醒：同一個元素播（iPhone 要在手勢裡播過）
     const started = await within(win, SLOW, media.play().catch(error => { refused = error; throw error; })); mine();
     const goes = started && (await moves(win, () => media.currentTime, STALL) || media.ended); mine();
     if (!goes) { this.#drop(); throw refused ?? new DOMException('clock is still', 'FrozenError'); }
-    run.began = true; if (still) noteVoice('spare'); this.dispatchEvent(new Event('playing'));
+    run.began = true; this.#talk(true); if (still) noteVoice('spare'); this.dispatchEvent(new Event('playing'));
   }
 }
 // media：已經在手勢裡播過的元素（沒有就自己做一個，第一次 play 要在手勢裡）
-export const voiceElement = (win = window, media = null) => (win.roMediaVolume && !(media instanceof VoicePlayer) ? new VoicePlayer(win, media) : media ?? new win.Audio());
+export const voiceElement = (win = window, media = null) => ((win.roMediaVolume || win.pageAudioContext) && !(media instanceof VoicePlayer) ? new VoicePlayer(win, media) : media ?? new win.Audio());
 // 有錄音的話遇到聲音關著（居民、劇情、手札重聽、播報同一句同一個做法）：給一顆鈕，按了把聲音打開、從頭說；在別的地方打開也一樣。回傳收掉它的函式
 export const SOUND_OFF = '聲音已關，點這裡打開';
 export function askSound(place, again, win = window, doc = win.document) {

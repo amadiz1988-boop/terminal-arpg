@@ -332,6 +332,18 @@
       "definedIn": "ops/ro-stack/dashboard/player-tables.js"
     },
     {
+      "name": "levelBgm",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-audio.js"
+    },
+    {
+      "name": "odinStrike",
+      "files": ["ops/ro-stack/dashboard/player-audio.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
       "name": "gfxStepped",
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "writable",

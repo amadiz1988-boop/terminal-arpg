@@ -1,6 +1,6 @@
 // G8L-211 劇情對話的小窗（使用者 12/30：主線、支線先做選項，不自由聊天）：他說一句、下面幾個問題，按了才問下一句。站在人像橫幅（hero-card.mjs 聊天版）裡，沒有打字框、沒有錄音。
 // 要問什麼、回什麼都由伺服器決定（接口：open／ask／bye），這裡只照畫。字和固定語音一起出來；不能播就逐字出來。不送任何遊戲指令：掛機中的角色照掛機。
-import { applySoundVolume, onAudioPrefs, soundOff } from './audio-prefs.mjs';
+import { applyVoiceVolume, onAudioPrefs, soundOff } from './audio-prefs.mjs';
 import { validCaptionStarts } from './npc-caption-timing.mjs';
 import { npcClips } from './npc-clips.mjs';
 import { openStoryChoice, openStoryEnding } from './odin-story-choice.mjs';
@@ -36,7 +36,7 @@ export function speak({ line, into, win, step, player, over = () => {} }) {
   const tick = () => { const t = audio.currentTime, long = audio.duration, n = starts ? starts.filter(at => at <= t).length : Number.isFinite(long) && long > 0 ? Math.ceil(t / long * spans.length) : spans.length; for (const [i, s] of spans.entries()) s.style.opacity = i < n ? '1' : '0'; if (!audio.paused && !audio.ended) frame = win.requestAnimationFrame(tick); };
   audio.addEventListener('playing', () => { clearTimeout(late); clearTimeout(never); noteVoice(shown ? 'late' : 'played'); if (shown) return; shown = true; for (const s of spans) s.style.animation = 'none'; show(); tick(); }, { once: true, signal }); // 字已經先出了就不倒回去
   audio.addEventListener('ended', () => { all(); over(); }, { once: true, signal }); audio.addEventListener('error', () => lost({ name: 'NotSupportedError' }), { once: true, signal });
-  applySoundVolume(audio, 0.35); off = onAudioPrefs(() => applySoundVolume(audio, 0.35), win); clips.begin?.();
+  applyVoiceVolume(audio); off = onAudioPrefs(() => applyVoiceVolume(audio), win); clips.begin?.();
   void clips.load(line.audioUrl).then(src => { if (signal.aborted) return; audio.clip = clips.blob(src); audio.src = src; return audio.play(); }).catch(lost);
   return { all, stop };
 }

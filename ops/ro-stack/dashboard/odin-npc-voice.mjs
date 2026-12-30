@@ -1,7 +1,7 @@
 // G8L-291 居民跑來打招呼時出聲：頭上的話出現的那一刻，放同一位錄好的那一句。固定語音開著才載入（app.js）；聊天窗自己的聲音在 odin-npc-chat.mjs。
 // 一次只有一個聲音：正在聊天、別的影音在播、別人正在說，就只出字；靜音、畫面在背景、還沒碰過畫面也是。
 // near：整座城每個人等一下會說的第一句先載好（使用者 12/30：「只要有語音，點下去就一定要馬上發出聲音」）。logo 階段由 odin-first-words.mjs 挑人，進遊戲後是 odin-town-greet.mjs；怎麼排隊、載多少在 npc-clips.mjs。
-import { applySoundVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
+import { applyVoiceVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
 import { npcClips } from './npc-clips.mjs';
 import { lostBy, noteTap, noteVoice, voiceElement } from './npc-voice-player.mjs';
 
@@ -15,7 +15,7 @@ export function createNpcVoice({ ask, askAll = null, on, silence, win = window, 
   let audio = null, ready = false, opening = null, held = false, now = null, timer = 0, wanted = '', town = null, extra = [], last = [[], []], aimed = '', crowd = [], hurry = 0, bytes, asking = false, sorry = -Infinity; const known = new Map(), urls = new Map(); // known：編號＋話 → 正在問；urls：問到的 → { url, t }；crowd：現在要先載的每一句，前 hurry 句是畫面上的；extra：剛點的這位接下來會說的
   const stop = () => { win.clearTimeout(timer); if (now) { if (now.loading) npcClips(win).cancel(); now = null; audio.pause(); audio.removeAttribute('src'); } };
   const other = () => [...doc.querySelectorAll('audio:not(#bgm),video')].some(m => !m.paused && !m.ended && !m.muted);
-  const may = () => { if (!ready || held || doc.hidden || !on() || other()) return false; applySoundVolume(audio, 0.35); return !audio.muted; };
+  const may = () => { if (!ready || held || doc.hidden || !on() || other()) return false; applyVoiceVolume(audio); return !audio.muted; };
   const keyOf = (id, text) => `${id} ${text}`, told = key => { const v = urls.get(key); if (v && !v.url && performance.now() - v.t > KEEP) urls.delete(key); return urls.get(key); }; // 有沒有錄音：問到過的
   const note = (key, asked) => { const url = asked.then(u => { const v = OURS.test(u ?? '') ? u : null; urls.set(key, { url: v, t: performance.now() }); return v; }).finally(() => { known.delete(key); }); known.set(key, url); url.catch(() => {}); return url; };
   const find = (id, text) => { const key = keyOf(id, text), v = told(key); return v ? Promise.resolve(v.url) : known.get(key) ?? note(key, new Promise(done => { done(ask(id, text)); }).then(clip => clip?.audioUrl)); }; // 同一句只問一次

@@ -68,11 +68,11 @@ export function createOwners(self) {
   };
 }
 
-// win：眼睛的視窗（odin-eye.js mount）；selfId()：主角在視野裡的編號；stage：Legacy 舞台；busy()：補給中；exploring()：城鎮搖桿；bgm()：大廳音樂元件；quality()：'std'｜'eco'；notify(code)：把伺服器的拒絕原因換成白話給玩家看
-export function createStrikeLink({ doc = globalThis.document, win, stage, charId, selfId, viewerToken, commands, notify = () => {}, busy = () => false, exploring = () => false, quality = () => 'std', audioContext, bgm = () => null, post = defaultPost }) {
+// win：眼睛的視窗（odin-eye.js mount）；selfId()：主角在視野裡的編號；stage：Legacy 舞台；busy()：補給中；exploring()：城鎮搖桿；bgm()：大廳音樂照 hush() 重設音量；quality()：'std'｜'eco'；notify(code)：把伺服器的拒絕原因換成白話給玩家看
+export function createStrikeLink({ doc = globalThis.document, win, stage, charId, selfId, viewerToken, commands, notify = () => {}, busy = () => false, exploring = () => false, quality = () => 'std', audioContext, bgm = () => {}, post = defaultPost }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   let power = null, inner = null, cast = null, awake = false; // cast：這一刀的 commandId；awake：上次看的時候畫面是開著的
-  let quiet = 1, music = null, played = '', taps = []; // 音樂剩幾成；大廳音樂原本的音量；這一刀演哪一版、上一刀之後按了哪幾下（日記用）
+  let quiet = 1, played = '', taps = []; // 音樂剩幾成；這一刀演哪一版、上一刀之後按了哪幾下（日記用）
   let blow = null, skip = null, landed = false; const felled = new Set(); // blow：收得下「提前落下」的這一刀（收據 land:1；舊伺服器沒有這一格＝不送）；skip：按了跳過（''＝還沒送，之後是那個指令的編號）；landed：伺服器說落下了；felled：跟著總傷害先倒、死亡通知還沒到的
   const owners = createOwners(selfId), hold = createDeathHold({ holding: id => strike.holding(id), feed: event => inner?.feed(event) }), late = createRebaseHold({ busy: () => strike.busy() || strike.gesture.engaged(), pass });
 
@@ -91,9 +91,8 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
     onCast: send, fallen: () => hold.size(), onSkip: soon, onEarly: soon, /* onEarly：指滅提早收掉（倒地、影片壞、定格不了） */ onPlay(fell = []) { const rest = late.size() ? fell : landed ? fell.filter(id => !hold.has(id)) : []; hold.sweep(); for (const id of rest) { if (!late.size()) felled.add(id); inner?.feed({ e: 'out', id, why: DEAD }); } }, /* fallen：死亡通知到了幾隻；fell：按了跳過，這幾隻和總傷害一起倒。超過 30 隻伺服器分兩批、差 1 秒（視野一秒送不完）：不等第二批 */ onNumber(q) { if (q.last && q.dead) { hold.release(q.id); if (late.size()) inner?.feed({ e: 'out', id: q.id, why: DEAD }); } /* 牠的死亡在收著的那一批裡：照樣在第 10 段倒 */ }, onEnd() { hold.letGo(); cast = null; forget(); if (late.size()) queueMicrotask(late.flush); /* 這時還在畫這一格：畫完再換場景 */ }, onTap({ grade, dt, gesture, kind, pace, set, look }) { taps.push(`${grade}${Number.isFinite(dt) ? Math.round(dt) : ''}`); taps.style = [gesture, kind, pace, set, look].filter(Boolean).join('-'); if (taps.length > 16) taps.shift(); },
     onHeard(snd) { noteDiary('strike', { snd: `${played} ${snd}`.slice(0, 400), tap: `${taps.style ?? ''}:${taps.join(' ')}` }); taps = []; }, // 真機日記一筆：演哪一版、有沒有演名稱（play:std-word｜std-bare），每一聲有沒有響、沒響的原因。400：那一欄的上限
-    duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
-      quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
-      if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
+    duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂也是（app.js levelBgm）。留千分之一：歸零會被當成關掉音樂、之後從頭播
+      quiet = Math.max(0.001, 1 - k); bgm();
     },
   }));
   // 可以斬的時候手指是出招：不捲頁面（全螢幕本來就不捲）；滑鼠不選字——選到戰況的字之後，下一次按下去瀏覽器會當成「拖走那段字」，這一刀就被取消

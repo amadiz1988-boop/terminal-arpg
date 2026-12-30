@@ -76,7 +76,7 @@ function syncAudioControls() {
   requestAnimationFrame(layoutDamageFloatPreview);
   const bgm = $('#bgm');
   // RBL BGM.js:142,180 sets audio.volume to the preference as it is (Preferences/Audio.js:21: 0.5); only our master slider scales it.
-  bgm.volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain()));
+  levelBgm();
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   if (musicAudible() !== (currentMusic !== null)) setMusicContext(musicContext); // bgm-loop: unmuting loads the map's track, muting lets it go
   for (const session of travelCueSessions.values()) session.updateVolume?.();
@@ -103,6 +103,12 @@ function syncAudioControls() {
     authAudio.title = audible ? '背景音樂開啟' : '背景音樂已關閉';
   }
 }
+
+// 大廳音樂現在多大：設定 × 大招壓低（odinStrike.hush）× 有人在說話（npc-voice-player.mjs roVoiceDuck）
+function levelBgm() {
+  $('#bgm').volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain() * (odinStrike?.hush() ?? 1) * (window.roVoiceDuck ?? 1)));
+}
+window.addEventListener('ro-voice-duck', levelBgm);
 
 function layoutDamageFloatPreview() {
   const preview = $('#damageFloatPreview');

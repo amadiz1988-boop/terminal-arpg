@@ -5,7 +5,7 @@
 // 手機還沒讓玩家碰過＝擋聲音：等玩家第一次碰畫面；已經只出了字的，碰了之後事情還在發生就補播一次；沒等到、解不開的也一樣。logo 還在就先不播，只把聲音抓好。
 // 玩家把聲音關著（總靜音、音效關、音量 0）：展開後那顆鈕寫「聲音已關，點這裡打開」；不管在哪裡打開，正在播的那一則都從頭再來一次。
 // 字照 audio.currentTime 走；沒有語音（沒錄到、讀不到、不准播、靜音、關語音、卡住）就照每秒 PACE 字自己走。
-import { applySoundVolume, audioPrefs, onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
+import { applyVoiceVolume, audioPrefs, onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
 import { serverNow } from './odin-gfx-sky.mjs';
 import { nextNotice, noticesNow, stateText } from './odin-weather-events.mjs';
 import { shownText } from './odin-weather-spots.mjs';
@@ -14,7 +14,7 @@ import { SOUND_OFF, lostBy, noteVoice, voiceElement } from './npc-voice-player.m
 
 export const PACE = 4.5, HOLD_MS = 5000;
 const TICK_MS = 100, WAIT_MS = 4000, LATE_MS = 8000, KEEP = 6, // LATE：條出來之前最多等聲音多久；KEEP：記憶體留幾段（一段約 30 KB）
-  STALL_MS = 3000, SLEEP_MS = 10 * 60e3, RETRY_MS = 10 * 60e3, LOUD = 0.6, AHEAD_MS = [20e3, 240e3]; // AHEAD：播之前這段時間裡隨機一刻先把那一句抓好，全服不會同一秒來要同一個檔
+  STALL_MS = 3000, SLEEP_MS = 10 * 60e3, RETRY_MS = 10 * 60e3, AHEAD_MS = [20e3, 240e3]; // AHEAD：播之前這段時間裡隨機一刻先把那一句抓好，全服不會同一秒來要同一個檔
 const VOICE_KEY = 'g8l-weather-voice', HEARD_KEY = 'g8l-weather-heard', CSS = '/odin-weather-news.css';
 
 // 伺服器推下來的設定。index 只收自己網站的路徑
@@ -127,7 +127,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
   const canSpeak = () => setting.voice && voicePref && !soundOff();
   const mutedBy = () => { const p = audioPrefs(); return !setting.voice || !voicePref ? 'newsOff' : p.muted || !p.soundEnabled ? 'newsMuted' : 'newsZero'; }; // 沒去要音檔的原因
   const quiet = () => { bar?.hush(); if (audio) { audio.pause(); audio.removeAttribute('src'); } };
-  const volume = () => { if (audio) applySoundVolume(audio, LOUD); };
+  const volume = () => { if (audio) applyVoiceVolume(audio); };
   let could = false; // 上次看的時候能不能出聲
   function hear() { // 玩家動了聲音設定：從不能出聲變成能，正在播的那則從頭再來
     volume(); bar?.paintVoice(); const can = canSpeak(), opened = can && !could; could = can;

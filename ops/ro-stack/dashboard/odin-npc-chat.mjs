@@ -2,7 +2,7 @@
 // 只送「他是誰、玩家說了什麼」到 /api/social/npc，結果由既有的 social 推送帶回（同一個 commandId）；不問第二次、不輪詢。角色照常掛機，不送任何遊戲指令。
 // 只在按下按鈕時載入（odin-greet-bar.mjs）。伺服器做的事：npc-chat.mjs。
 import { acquireMicrophone, bindRecording, stopTracks } from './voice-recording.mjs';
-import { applySoundVolume, audioPrefs, onAudioPrefs, soundOff } from './audio-prefs.mjs';
+import { applyVoiceVolume, audioPrefs, onAudioPrefs, soundOff } from './audio-prefs.mjs';
 import { validCaptionStarts } from './npc-caption-timing.mjs';
 import { npcClips } from './npc-clips.mjs';
 import { askSound, lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
@@ -72,7 +72,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     playback?.removeAttribute('src');
     playback = undefined;
   };
-  const updateVoiceVolume = () => { if (!audible()) clips.cancel(); if (playback) applySoundVolume(playback, 0.35); if (live && !audible()) hush(); };
+  const updateVoiceVolume = () => { if (!audible()) clips.cancel(); if (playback) applyVoiceVolume(playback); if (live && !audible()) hush(); };
   const audible = () => { const p = audioPrefs(); return !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0; };
   const unsubscribeVoice = fixedVoice ? onAudioPrefs(updateVoiceVolume, win) : () => {};
   function playVoice({ text, audioUrl }, onReady, onLost) {
@@ -81,7 +81,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     try {
       const audio = playback = speaker();
       if (!audio.canPlayType('audio/ogg; codecs=opus')) { stopVoice(); return false; }
-      applySoundVolume(audio, 0.35);
+      applyVoiceVolume(audio);
       voiceEvents = new AbortController();
       const signal = voiceEvents.signal;
       if (audio.muted) { stopVoice(); return false; }
@@ -105,7 +105,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     function next() {
       const p = parts[at + 1]; if (!p) { if (last) me.finish(); else wait(); return; }
       clearTimeout(gap); at++; if (parts[at - 1]) win.URL.revokeObjectURL(parts[at - 1].url);
-      const audio = playback = speaker(); applySoundVolume(audio, 0.35);
+      const audio = playback = speaker(); applyVoiceVolume(audio);
       if (at === 0) { audio.addEventListener('playing', () => noteVoice(late ? 'late' : 'played'), { once: true, signal }); audio.addEventListener('ended', () => { reveal(parts[at].from + parts[at].n); next(); }, { signal }); audio.addEventListener('error', () => { noteVoice('decode'); me.finish(); }, { signal }); audio.addEventListener('playing', () => { ready(); win.cancelAnimationFrame(frame); tick(); }, { signal }); }
       audio.clip = new win.Blob([Uint8Array.from(win.atob(p.audio), c => c.charCodeAt(0))], { type: 'audio/ogg' }); p.url = win.URL.createObjectURL(audio.clip); p.audio = null; audio.src = p.url; void audio.play().catch(error => { if (!me.over && parts[at] === p) { noteVoice(lostBy(error)); if (error.name !== 'FrozenError') { hush(); return; } reveal(p.from + p.n); ready(); next(); } }); // 聲音的時鐘停住、叫不醒：這一段只出字，下一段再試
     }

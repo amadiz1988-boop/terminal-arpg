@@ -2,7 +2,7 @@
 // 重看只看：不送進度、不出現抉擇；放完、按返回、按 Esc 都回到手札原來那一頁（Esc 由手札轉過來）。
 import { speak } from './odin-story-talk.mjs';
 import { voiceElement } from './npc-voice-player.mjs';
-import { applySoundVolume, audioPrefs } from './audio-prefs.mjs';
+import { applyVoiceVolume, audioPrefs } from './audio-prefs.mjs';
 
 export const REPLAY = Object.freeze({ step: 45, least: 4, each: 0.16, stuck: 6000 }); // 沒有旁白時逐字一個字幾毫秒；沒寫總長時最少放幾秒、最後一句每個字多留幾秒；影片多久沒動就改放圖
 const own = src => (typeof src === 'string' && /^\/(?![/\\])/.test(src) ? src : ''); // 只收自己網站的檔
@@ -38,7 +38,7 @@ export function openStoryReplay({ film, serif = false, home = document.body, doc
   v.back.addEventListener('click', v.close);
   v.page.addEventListener('click', event => { if (event.target === v.back || !v.on()) return; if (at >= 0 && full > win.performance.now()) { full = 0; voice?.all(); return; } const next = lines[at + 1]; if (next) jump(next.at); else v.close(); }); // 點一下：字先出齊，再點換下一句
   if (own(film.video)) {
-    movie = v.el('video', 'story-show-img'); movie.playsInline = true; movie.preload = 'auto'; movie.poster = own(film.poster); movie.muted = audioPrefs().muted || !audioPrefs().soundEnabled; applySoundVolume(movie, 0.35); v.img.hidden = true; v.img.after(movie);
+    movie = v.el('video', 'story-show-img'); movie.playsInline = true; movie.preload = 'auto'; movie.poster = own(film.poster); movie.muted = audioPrefs().muted || !audioPrefs().soundEnabled; applyVoiceVolume(movie); v.img.hidden = true; v.img.after(movie);
     timer = win.setTimeout(picture, rules.stuck); movie.addEventListener('playing', () => win.clearTimeout(timer)); movie.addEventListener('timeupdate', tick); movie.addEventListener('ended', v.close); movie.addEventListener('error', picture); movie.src = film.video;
     const mine = movie; mine.play().catch(() => { if (movie !== mine) return; mine.muted = true; mine.play().catch(picture); }); // 手機不讓有聲音的自動播：先靜音放，字幕照樣有
   } else tick();
