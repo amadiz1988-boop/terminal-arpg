@@ -5271,7 +5271,7 @@ async function serveFile(pathname, response, request) {
     // Audio and unverified films share the byte-range delivery path.
     const cachePathname = underWebRoot ? underWebRoot.replaceAll('\\', '/') : pathname;
     // Only films whose bytes matched their manifest hash at startup leave the plain Range path.
-    if (/^\/ro\/audio\/npc-fixed\/[0-9a-f]{64}\.ogg$/.test(cachePathname) || extname(target).toLowerCase() === '.mp3' || (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname))) return await serveMediaRange(target, response, request);
+    if (extname(target).toLowerCase() === '.ogg' || extname(target).toLowerCase() === '.mp3' || (extname(target).toLowerCase() === '.mp4' && !isVerifiedServiceMedia(cachePathname))) return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
@@ -5292,7 +5292,7 @@ async function serveMediaRange(target, response, request) {
   const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;
   // tw-bgm R2: a client mp3 named by its content (name.<16 hex of sha256>.mp3) is immutable (staticCacheControl) and its name is its ETag, as nginx and
   // Caddy validate any file by its time: Chromium keeps and resumes a cached media range only under a validator (12/08: no ETag reached play.g8land.com).
-  const named = audio && staticCacheControl(pathname).endsWith('immutable') ? /\.([0-9a-f]{16})\.mp3$/.exec(pathname) : null;
+  const named = audio && staticCacheControl(pathname).endsWith('immutable') ? /\.([0-9a-f]{16})\.(?:mp3|ogg)$/.exec(pathname) : null;
   const fixedVoice = /^\/ro\/audio\/npc-fixed\/([0-9a-f]{64})\.ogg$/.exec(pathname);
   const hash = story?.[1] ?? fixedVoice?.[1] ?? named?.[1];
   const etag = immutable?.etag ?? (hash ? `"${hash}"` : undefined);
