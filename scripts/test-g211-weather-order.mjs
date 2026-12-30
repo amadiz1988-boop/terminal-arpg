@@ -2,6 +2,7 @@
 // 沒有點播單時自動天氣必須和原來一模一樣；撞到自動天氣沒加 --硬排 要拒絕、加了要蓋過去；測試專用的一般玩家收不到；每種打錯都要中文講清楚。
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { afterEach } from 'node:test';
@@ -10,7 +11,8 @@ import * as O from '../ops/ro-stack/dashboard/odin-weather-orders.mjs';
 import { StateSseRollout } from '../ops/ro-stack/state-sse-rollout.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createWeatherForce } from '../ops/ro-stack/weather-force.mjs';
-import { run } from './weather-order.mjs';
+import { environment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { reloadServer, run } from './weather-order.mjs';
 
 const MIN = 60e3, T0 = Date.UTC(2027, 0, 15, 2, 0); // 台灣時間 2027-01-15 10:00（用未來日期，重新讀設定那邊用真實時鐘也不會把單當過期）
 afterEach(() => E.setWeatherOrders([]));
@@ -87,24 +89,24 @@ void test('指令：排、清單、取消；存進設定檔、請伺服器重新
   try {
     const { mkdirSync } = await import('node:fs'); mkdirSync(join(dir, 'dashboard'), { recursive: true });
     writeFileSync(path, JSON.stringify({ weatherArt: true, weatherForce: true, safetyNetMs: 7000 }));
-    assert.equal(await run(['流星雨', '斐揚', '10:50', '--強度', '0.8', '--多久', '12'], opts), 0);
-    assert.match(lines.join('\n'), /已排好編號 1：斐揚的流星雨，台灣時間 2027-01-15 10:50 最強/);
+    assert.equal(await run(['流星雨', '斐揚', '10:20', '--強度', '0.8', '--多久', '12'], opts), 0);
+    assert.match(lines.join('\n'), /已排好編號 1：斐揚的流星雨，台灣時間 2027-01-15 10:20 最強/);
     assert.equal(reloads, 1, '排完有請伺服器重新讀設定');
     const saved = JSON.parse(readFileSync(path, 'utf8'));
     assert.deepEqual([saved.weatherArt, saved.weatherForce, saved.safetyNetMs], [true, true, 7000], '原本的設定原封不動');
-    assert.deepEqual(saved.weatherOrders, [{ id: 1, kind: 'meteors', place: '斐揚', peakAt: '2027-01-15T10:50:00+08:00', durationMin: 12, strength: 0.8 }]);
-    lines.length = 0; assert.equal(await run(['清單'], opts), 0); assert.match(lines[0], /編號 1：斐揚的流星雨.*還沒開始/);
+    assert.deepEqual(saved.weatherOrders, [{ id: 1, kind: 'meteors', place: '斐揚', peakAt: '2027-01-15T10:20:00+08:00', durationMin: 12, strength: 0.8 }]);
+    lines.length = 0; assert.equal(await run(['清單'], opts), 0); assert.match(lines[0], /編號 1：斐揚的流星雨.*預報中/);
     // 伺服器重開：重新讀設定檔，還沒到的單還在
     const rollout = new StateSseRollout({ configPath: path }), settings = await rollout.settings();
     assert.deepEqual(settings.weatherOrders.map(o => o.id), [1], '重開後單還在');
     E.setWeatherOrders(O.ordersForViewer(settings.weatherOrders, false));
-    assert.ok(E.eventsAt(T0 + 50 * MIN, 0).current.some(e => e.id === 'o1'), '重開後照樣演');
+    assert.ok(E.eventsAt(T0 + 20 * MIN, 0).current.some(e => e.id === 'o1'), '重開後照樣演');
     // 取消：立刻消失
     lines.length = 0; assert.equal(await run(['取消', '1'], opts), 0); assert.match(lines[0], /已取消編號 1/);
     const after = await new StateSseRollout({ configPath: path }).settings();
     assert.equal(after.weatherOrders, undefined, '取消後設定裡沒有了');
     E.setWeatherOrders(O.ordersForViewer(after.weatherOrders ?? [], false));
-    assert.ok(!E.eventsAt(T0 + 50 * MIN, 0).current.some(e => e.id === 'o1'), '取消後立刻消失');
+    assert.ok(!E.eventsAt(T0 + 20 * MIN, 0).current.some(e => e.id === 'o1'), '取消後立刻消失');
     // 編號不重用
     await run(['極光', '普隆德拉', '馬上', '--硬排'], opts); // 那個時刻普隆德拉剛好有自動的血月，硬排才排得下去
     assert.equal(JSON.parse(readFileSync(path, 'utf8')).weatherOrders[0].id, 2);
@@ -114,6 +116,52 @@ void test('指令：排、清單、取消；存進設定檔、請伺服器重新
     lines.length = 0; await run(['清單'], opts); assert.match(lines[0], /目前沒有點播單/);
     assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).weatherOrders, [], '清單順手把過期的從檔案清掉');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+void test('只有天黑看得到的（流星雨、極光、血月）：排在遊戲白天不收、列出最近三段天黑；--下一個天黑 直接排進去', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'weather-order-')), path = join(dir, 'dashboard', 'state-sse-rollout.json'), noon = T0 + 60 * MIN; // 11:00 遊戲裡是白天
+  const opts = { env: { RO_RUNTIME_ROOT: dir }, now: noon, log: () => {}, reload: async () => ({ ok: true }) };
+  const orders = () => JSON.parse(readFileSync(path, 'utf8')).weatherOrders;
+  try {
+    for (const name of ['流星雨', '極光', '血月']) await assert.rejects(run([name, '普隆德拉', '馬上', '--硬排'], opts), error => {
+      assert.match(error.message, /只有遊戲裡天黑才看得到.*沒有排下去/); assert.equal(error.message.match(/\d\d:\d\d～\d\d:\d\d/g).length, 3); assert.match(error.message, /--下一個天黑/); return true;
+    }, name);
+    assert.throws(() => readFileSync(path), /ENOENT/, '沒收的什麼都不寫');
+    assert.equal(await run(['流星雨', '斐揚', '--下一個天黑', '--硬排'], opts), 0);
+    const peak = Date.parse(orders()[0].peakAt), night = ms => environment('payon', ms).tod.night;
+    assert.ok(peak > noon && peak - noon <= 120 * MIN, '排在下一段，不是更後面'); assert.ok(night(noon) < 0.75 && night(peak) > 0.75, '那個時刻天空真的是黑的');
+    assert.equal(await run(['日蝕', '普隆德拉', '馬上', '--硬排'], opts), 0, '白天的天氣照收');
+    await assert.rejects(run(['日蝕', '普隆德拉', '--下一個天黑'], opts), /改用 --下一個白天/);
+    await assert.rejects(run(['流星雨', '斐揚', '11:40', '--下一個天黑'], opts), /不用再填時間/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+void test('只有白天看得到的（日蝕、彩虹）：排在遊戲晚上不收、列出最近三段白天；--下一個白天 直接排進去', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'weather-order-')), path = join(dir, 'dashboard', 'state-sse-rollout.json'); // T0 10:00 遊戲裡是晚上
+  const opts = { env: { RO_RUNTIME_ROOT: dir }, now: T0, log: () => {}, reload: async () => ({ ok: true }) };
+  try {
+    for (const name of ['日蝕', '彩虹']) await assert.rejects(run([name, '普隆德拉', '馬上', '--硬排'], opts), error => {
+      assert.match(error.message, /只有遊戲裡白天才看得到.*是天黑，沒有排下去/); assert.equal(error.message.match(/\d\d:\d\d～\d\d:\d\d/g).length, 3); assert.match(error.message, /--下一個白天/); return true;
+    }, name);
+    assert.throws(() => readFileSync(path), /ENOENT/, '沒收的什麼都不寫');
+    assert.equal(await run(['日蝕', '普隆德拉', '--下一個白天', '--硬排'], opts), 0);
+    const peak = Date.parse(JSON.parse(readFileSync(path, 'utf8')).weatherOrders[0].peakAt), night = ms => environment('prontera', ms).tod.night;
+    assert.ok(peak > T0 && peak - T0 <= 120 * MIN, '排在下一段，不是更後面'); assert.ok(night(T0) > 0.75 && night(peak) < 0.25, '那個時刻真的是白天');
+    await assert.rejects(run(['流星雨', '斐揚', '--下一個白天'], opts), /改用 --下一個天黑/);
+    await assert.rejects(run(['落葉', '普隆德拉', '--下一個白天'], opts), /不用等白天|不能出現在/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+void test('等伺服器重讀設定：回得慢也算成功、回了就不再等；真的沒回才講等了多久，不說成連不到', async () => {
+  let delay = 300; const server = createServer((_, response) => { setTimeout(() => response.end('{"ok":true}'), delay); });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const env = { RO_DASHBOARD_PORT: String(server.address().port) };
+  try {
+    const t = performance.now(); assert.deepEqual(await reloadServer(env), { ok: true }); assert.ok(performance.now() - t < 5000, '回了就結束，不等滿 15 秒');
+    delay = 2000; const late = await reloadServer(env, 100); assert.equal(late.ok, false); assert.equal(late.down, false); assert.match(late.message, /等了 0.1 秒還沒回/);
+  } finally { server.closeAllConnections(); await new Promise(done => { server.close(done); }); }
+  const gone = createServer(); await new Promise(done => { gone.listen(0, '127.0.0.1', done); }); const { port } = gone.address(); await new Promise(done => { gone.close(done); });
+  assert.equal((await reloadServer({ RO_DASHBOARD_PORT: String(port) })).down, true, '沒開才算連不到');
 });
 
 void test('撞到自動天氣：沒加 --硬排 拒絕並說明，加了蓋過去；撞到已排的也一樣', async () => {
