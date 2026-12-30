@@ -257,7 +257,8 @@ export function guide(text, p, how, opts) { const { npc: _, ...rest } = guideCor
 export function nextPerson(text, p, kind, opts) {
   const r = guideCore(text, p, { step: 2, kind }, opts); if (r.say !== 'person' || !r.name) return null;
   const row = text.bind.rows[r.npc], spot = (row?.['點擊位置'] ?? '').split(';').map(v => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(v.trim())).find(m => m && m[1] === row['地圖']);
-  return spot ? { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], x: Number(spot[2]), y: Number(spot[3]), kind } : null;
+  if (spot) return { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], x: Number(spot[2]), y: Number(spot[3]), kind };
+  const at = row?.['室內外'] === '街上' ? opts.roam?.(row.npc_id, row['地圖']) : null; return at ? { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], ...at, kind, roams: true } : null; // 會走動的人：伺服器照城鎮劇本算他現在在哪
 }
 // 落點：居民旁邊 2 格、再 3 格，走得到的格子。passable(map, x, y) 由伺服器那邊的地圖資料回答；找不到回 null
 export function besideCell(person, passable) {

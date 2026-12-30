@@ -22,7 +22,7 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
   const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); door(); }, off: clear });
   const trail = createTrail({ doc, win, voice, hush }); let dot = []; // trail：飛走之後畫面下方那一條字；dot：「就在這張地圖上」時小地圖亮的那一點
   const wing = travel && { blocked: () => blockedText(travel.state()), hunting: () => travel.state()?.hunting === true, warm: (page, url) => warmWing(page, url, win), near: spot => { dot = spot ? [{ ...spot, color: '#ffc93d', state: 'live' }] : []; },
-    async fly(kind, hasty) { try { await travel.fly(kind); } catch (error) { say(error?.message || '現在去不了，等一下再試'); return; } trail.show(hasty); } };
+    async fly(kind, hasty, spot) { try { await travel.fly(kind); } catch (error) { say(error?.message || '現在去不了，等一下再試'); return; } if (spot) wing.near(spot); /* 會走動的人：到了小地圖亮他的點 */ trail.show(hasty); } };
   function drop() { clearTimeout(timer); note?.remove(); note = null; }
   function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }

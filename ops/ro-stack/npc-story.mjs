@@ -59,12 +59,12 @@ export function createStoryStore(query, most = 4) {
 }
 
 // where(帳號) → { map, x, y }（記憶體，0 SQL）；send(帳號, 內容)；voice(帳號, npc_id, 台詞) → { audioUrl, captionStarts }
-export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable }) {
+export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable, roam }) {
   let config = OFF, text = null, part = null, // part：全部的人看得到的那一份（只開幾章）
     everyone = NONE, testers = NONE; const store = createStoryStore(sql), current = () => text?.current() ?? null;
   const maps = account => (config.testers.has(Number(account?.accountId)) ? testers : everyone);
   const story = createStory({ text: account => (current() && (config.testers.has(Number(account?.accountId)) ? current() : part)), store, where, send, warn, maps, ops: OPS, allowed: account => maps(account).size > 0,
-    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }), sameMap: () => config.sameMap });
+    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }), ...(roam && { roam }), sameMap: () => config.sameMap });
 
   async function readConfig() {
     let c;

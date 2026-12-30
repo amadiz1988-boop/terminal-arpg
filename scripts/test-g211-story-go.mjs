@@ -13,6 +13,7 @@ import { blockedText } from '../ops/ro-stack/dashboard/odin-story-go.mjs';
 import { emptyProgress, lineAt, openPart } from '../ops/ro-stack/story-engine.mjs';
 import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
 import { loadStory } from '../ops/ro-stack/story-text.mjs';
+import { createTown, whereIs } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { openJournal } from './lib/story-journal-page.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/npc-story/', import.meta.url)), clip = c => `${c.repeat(64)}.ogg`, MEDIA = '/api/story/media/';
@@ -23,9 +24,9 @@ async function load(more) { // 假故事加上這幾欄再讀
 const { text: plain } = await load({}), { text, errors } = await load({ wing: WINGS, wingHasty: HASTY }); assert.deepEqual(errors, []);
 const CLUE = { ...emptyProgress(), clues: [['C001', 1, 1]] }; // 下一位：告示牌（testmap 12,10）
 
-function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable = () => true, sameMap = () => false, open = ['testmap'] } = {}) {
+function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable = () => true, sameMap = () => false, roam, open = ['testmap'] } = {}) {
   const store = createMemoryStore(), sent = [], w = { at, open: new Set(open), me: { accountId: 7, characterId: 70 } }; store.progress.set(70, { run: 1, clues: CLUE.clues, choices: {}, endings: [], rev: 0 });
-  w.story = createStory({ text: () => t, store, where: () => w.at, send: (_a, r) => sent.push(r), maps: () => w.open, passable, sameMap, warn() {} });
+  w.story = createStory({ text: () => t, store, where: () => w.at, send: (_a, r) => sent.push(r), maps: () => w.open, passable, sameMap, roam, warn() {} });
   w.post = body => w.story.handle(w.me, { commandId: randomUUID(), ...body });
   w.guide = async (step, more) => { assert.equal(w.post({ op: 'guide', step, ...more }).status, 202); await turn(); await turn(); return sent.at(-1).guide; };
   w.go = kind => w.story.goTarget(w.me, kind); return w;
@@ -51,6 +52,21 @@ test('人去不了就不給翅膀；同一張地圖說在這裡，遊戲伺服�
   const far = rig({ passable: () => false }); await far.guide(1); assert.deepEqual(await far.guide(2), { say: 'person', town: '測試村', name: '告示牌' }); assert.notEqual((await far.guide(3)).say, 'wing');
   const at = { map: 'testmap', x: 30, y: 30 }, here = rig({ at }); await here.guide(1); await here.guide(2); assert.deepEqual(await here.guide(3), { say: 'here', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10 } }); assert.equal(await here.go('main'), null);
   const same = rig({ at, sameMap: () => true }); for (const n of [1, 2]) await same.guide(n); assert.equal((await same.guide(3)).say, 'wing'); assert.equal((await same.go('main')).here, true);
+});
+
+test('會走動、人在街上的也給翅膀：落在他現在那一格旁邊；室內的、不在城裡的只留提示', async () => {
+  const sign = Object.keys(text.bind.rows).find(k => text.bind.rows[k]['點擊位置'].includes('12,10')), walks = inside => ({ ...text, bind: { ...text.bind, rows: { ...text.bind.rows, [sign]: { ...text.bind.rows[sign], 點擊位置: '', 室內外: inside ? '室內' : '街上' } } } });
+  let at = { x: 40, y: 50 }; const asked = [], roam = (id, map) => { asked.push([id, map]); return at; }, all = async w => { for (const n of [1, 2]) await w.guide(n); return w.guide(3); };
+  const w = rig({ story: walks(), roam }), g = await all(w); assert.equal(g.say, 'wing'); assert.deepEqual(g.spot, { map: 'testmap', x: 40, y: 50 }); assert.deepEqual(asked[0], [text.bind.rows[sign].npc_id, 'testmap']);
+  at = { x: 60, y: 50 }; assert.deepEqual(await w.go('main'), { map: 'testmap', x: 58, y: 48, here: false }, '走開了就照新的位置'); at = null; assert.equal(await w.go('main'), null, '出城了');
+  assert.notEqual((await all(rig({ story: walks(), roam }))).say, 'wing'); at = { x: 40, y: 50 }; assert.notEqual((await all(rig({ story: walks(true), roam }))).say, 'wing', '室內');
+});
+
+test('普隆德拉真的那份劇本：每一位會走的人，一天裡隨時都找得到走得到的一格', () => {
+  const town = createTown(JSON.parse(readFileSync(new URL('../public/ro/data/town-life/prontera.json', import.meta.url), 'utf8'))), T0 = Date.UTC(2026, 11, 30); let seen = 0, inside = 0;
+  for (const { id } of town.data.cast) for (let k = 0; k < 24; k++) { const ms = T0 + k * 1_000_003, a = town.agents.find(v => town.data.cast[v.p].id === id), now = town.now(a, ms), out = now && town.where(now, town.time(ms), {}), at = whereIs(town, id, ms);
+    assert.ok(Number.isInteger(at?.x) && Number.isInteger(at.y) && at.x > 0 && at.y > 0, `${id}`); if (out?.on) { seen++; assert.ok(Math.abs(at.x - out.x) <= 0.5 && Math.abs(at.y - out.y) <= 0.5); } else { inside++; assert.equal(whereIs(town, id, ms, false), null); } }
+  assert.ok(seen > 100 && inside > 10, `${seen}／${inside}`); assert.equal(whereIs(town, 1, T0), null);
 });
 
 test('旁白：全部念完一圈才重複，圈和圈之間也不連著；沒寫 wing 就不念', async () => {
@@ -86,8 +102,8 @@ async function book({ hunting = false, line = LONG, hasty = { text: '假的碎�
   const j = await openJournal(browser, { view: { width: 393, height: 805 }, start: false });
   await j.page.evaluate(async ([hunting, line, hasty, fail]) => {
     const { openStoryBook } = await import('/odin-story-book.mjs'), { createTrail } = await import('/odin-story-go.mjs'), trail = createTrail({ doc: document, win: window }), w = Object.assign(window.w, { flown: [], trail, guides: [] });
-    const travel = { blocked: () => null, hunting: () => hunting, warm() {}, near: spot => { w.spot = spot; }, fly: async (kind, late) => { w.flown.push([kind, late?.text ?? null, Boolean(document.querySelector('.story-book'))]); if (!fail) trail.show(late); } };
-    w.book = openStoryBook({ home: document.body, me: { id: 5, name: '測試' }, chapter: 1, travel, send: async (op, body) => { if (op === 'book') return w.books[`${body.chapter ?? 1}`]; w.guides.push(body); return [{ say: 'town', town: '測試村' }, { say: 'person', town: '測試村', name: '告示牌', again: 1 }, { say: 'wing', name: '告示牌', ...(line && { line }), ...(hasty && { hasty }) }][body.step - 1]; } });
+    const travel = { blocked: () => null, hunting: () => hunting, warm() {}, near: spot => { w.spot = spot; }, fly: async (kind, late, spot) => { w.spot = spot; w.flown.push([kind, late?.text ?? null, Boolean(document.querySelector('.story-book'))]); if (!fail) trail.show(late); } };
+    w.book = openStoryBook({ home: document.body, me: { id: 5, name: '測試' }, chapter: 1, travel, send: async (op, body) => { if (op === 'book') return w.books[`${body.chapter ?? 1}`]; w.guides.push(body); return [{ say: 'town', town: '測試村' }, { say: 'person', town: '測試村', name: '告示牌', again: 1 }, { say: 'wing', name: '告示牌', spot: { map: 'testmap', x: 40, y: 50 }, ...(line && { line }), ...(hasty && { hasty }) }][body.step - 1]; } });
   }, [hunting, line, hasty, fail]);
   const p = j.page; await p.waitForFunction(() => document.querySelector('.story-book-body')?.style.transform && document.querySelector('.story-clue')); await p.evaluate(() => { while (document.querySelector('.story-book').dataset.front) document.querySelector('.story-corner-next').click(); });
   const way = async (label, reply) => { await p.waitForFunction(t => { const b = document.querySelector('.story-book-way'); return !b.disabled && b.textContent === t; }, label); await p.evaluate(() => document.querySelector('.story-book-way').click()); if (reply) await p.waitForFunction(t => document.querySelector('.story-book-said').textContent.includes(t), reply); };
@@ -97,7 +113,7 @@ async function book({ hunting = false, line = LONG, hasty = { text: '假的碎�
 test('畫面：第三次才有翅膀，0.8 秒浮現、1.3 秒內能點；沒圖也能點；沒聽完就飛＝收手札、補一句；跟人說話馬上收', async () => {
   const j = await book(), p = j.page; assert.equal(await p.locator('.story-wing').count(), 0, '平常沒有傳送鈕'); await j.ask(); const t = Date.now(); assert.equal(await p.locator('.story-wing').isVisible(), false);
   await p.waitForSelector('.story-wing', { state: 'visible', timeout: 1300 }); assert.ok(Date.now() - t < 1300); assert.equal(await p.locator('.story-wing-art[data-has]').count(), 0, '假頁面沒有圖'); assert.match(await p.locator('.story-wing').textContent(), /受祝福的蝴蝶翅膀去找告示牌/); assert.ok((await p.locator('.story-wing').boundingBox()).height >= 48);
-  await p.click('.story-wing'); await p.waitForSelector('.story-trail p'); assert.deepEqual(await p.evaluate(() => w.flown), [['main', '假的碎念。', false]]); assert.match(await p.locator('.story-trail').textContent(), /使用了受祝福的蝴蝶翅膀假的碎念。/);
+  await p.click('.story-wing'); await p.waitForSelector('.story-trail p'); assert.deepEqual(await p.evaluate(() => w.flown), [['main', '假的碎念。', false]]); assert.deepEqual(await p.evaluate(() => w.spot), { map: 'testmap', x: 40, y: 50 }, '到了要亮的那一點'); assert.match(await p.locator('.story-trail').textContent(), /使用了受祝福的蝴蝶翅膀假的碎念。/);
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.story-trail')).pointerEvents), 'none'); await p.evaluate(() => w.trail.stop()); assert.equal(await p.locator('.story-trail').count(), 0); assert.deepEqual(j.errors, []); await j.close();
 });
 
@@ -111,4 +127,9 @@ test('畫面：狩獵中先問，答應才飛；翻頁走掉就收起、從第�
   await p.keyboard.press('Escape'); assert.equal(await p.locator('.story-stop').count(), 0); assert.equal(await p.locator('.story-book').count(), 1, 'Esc 只收掉這一問'); assert.deepEqual(await p.evaluate(() => w.flown), []);
   await p.evaluate(() => document.querySelector('.story-corner-next').click()); await p.waitForFunction(() => !document.querySelector('.story-wing')); assert.equal(await p.locator('.story-book-way').textContent(), '給我一點方向');
   await j.ask(); assert.equal(await p.evaluate(() => w.guides.at(-1).turn), 1); await p.waitForSelector('.story-wing', { state: 'visible' }); await p.click('.story-wing'); await p.click('.story-stop-key'); await p.waitForFunction(() => w.flown.length === 1); assert.equal(await p.locator('.story-book').count(), 0); assert.deepEqual(j.errors, []); await j.close();
+});
+
+test('封面：瘦長的手機先載長版，載不到換現在這張；其他比例只載現在這張', async () => {
+  for (const [width, height, want] of [[393, 805, ['cover-tall', 'cover']], [600, 900, ['cover']]]) { const j = await openJournal(browser, { view: { width, height } }); await j.page.waitForTimeout(600); // 假頁面沒有這些檔，兩張都 404
+    assert.deepEqual([...new Set(j.gets.map(g => /story-book\/(cover(?:-tall)?)\./.exec(g)?.[1]).filter(Boolean))], want, `${width}x${height}`); await j.close(); }
 });
