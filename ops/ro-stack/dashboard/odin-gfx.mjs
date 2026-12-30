@@ -8,7 +8,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { coatWanted, injectCoat } from './odin-gfx-bodysnow.mjs';
-import { injectCling } from './odin-gfx-snowfield.mjs';
+import { injectCling } from './odin-gfx-snowfield.mjs'; import { skyModels } from './odin-sky-models.mjs';
 import { AIR, airFog, airOn, deep, cloudsChoice, edged, farEdge, farInto, farShore, setSkyAir, setSkyLook, setSkyRide, skyline } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
 import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texOn, injectAnimated, injectAnimatedVs, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
@@ -469,7 +469,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   // 模型頂點資料表（風、窗、燈）：Legacy 給模型頂點時（Models.init）留著，等這張圖的場景清單也到了就建表、上傳到單元 8，然後放掉頂點。
   let modelsData = null, vtx = null;
   const dropVtx = () => { if (vtx?.tex) gl.deleteTexture(vtx.tex); if (vtx?.win) gl.deleteTexture(vtx.win); vtx = null; };
-  const freeVtx = () => { dropVtx(); modelsData = null; };
+  const freeVtx = () => { dropVtx(); modelsData = coat.held = null; };
   function buildVtx() {
     if (sceneSet && !scene) modelsData = null; // M24：這張圖確定沒有場景清單（清單外的圖）＝頂點表不建，頂點不留到換圖；還沒到的照留
     if (vtx || !modelsData || !scene || !Altitude.width || water?.now?.boat?.wait) return; // wait：船在哪還沒下載好（odin-sea.mjs），下一格再問
@@ -479,7 +479,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
-    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); if (coat.leaves) coat.leaves(mapName, modelsData, scene, ground); else if (coatOn) coat.held = [mapName, modelsData, scene, ground]; /* 氣象畫面比第一張圖晚裝好：先留著，裝好那一刻拿走 */ } catch { modelsData = null; return; }
+    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); if (coat.leaves) coat.leaves(mapName, modelsData, scene, ground); else if (coat.wanted()) coat.held = skyModels(mapName, modelsData, scene, ground); /* 氣象畫面比第一張圖晚裝好：先算好樹和燈柱（幾 KB），裝好那一刻拿走；頂點照舊馬上放掉 */ } catch { modelsData = null; return; }
     modelsData = null; lit.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
@@ -592,7 +592,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     gl.useProgram(prev);
   }
   let meshCache = new WeakMap(); // 實體 → 上次的影子網格（換圖清掉：地面高度不同）
-  const coatOn = coatWanted(), coat = { paint: null, lamp: null, leaves: null, held: null, floor: null, blow: 0, cling: null, lift: null, deep: 0, dusted: false, size: 1, step: 1, wind: [0, 0] }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）；lamp：天上多一盞很遠的燈（火流星），地面、角色、人影一起認它；leaves：頂點還在手上的那一刻交出去找樹（日食的光斑）：全服氣象事件載入時才接上
+  const coat = { paint: null, lamp: null, leaves: null, held: null, wanted: coatWanted, floor: null, blow: 0, cling: null, lift: null, deep: 0, dusted: false, size: 1, step: 1, wind: [0, 0] }; // 身上積雪、濕、落塵（odin-gfx-bodysnow.mjs）；lamp：天上多一盞很遠的燈（火流星），地面、角色、人影一起認它；leaves：頂點還在手上的那一刻交出去找樹（日食的光斑）：全服氣象事件載入時才接上
   let shadowTaken = false; // F-1：人形影子（odin-actor-shadow.mjs）接手時，這裡的拉長影子不畫；總開關關著就永遠是 false
   function drawShadows(modelView, projection, L) {
     if (!state.newShadow || shadowTaken) return;
