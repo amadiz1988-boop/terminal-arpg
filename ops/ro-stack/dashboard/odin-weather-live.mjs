@@ -2,7 +2,7 @@
 // 天氣（events：伺服器總開關，網址 ?weatherart=0 可以自己關）或航班（flights：伺服器 ships）有一個開著，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
 import { serverNow } from './odin-gfx-sky.mjs';
-import { eventsAt, noticesNow } from './odin-weather-events.mjs';
+import { eventsAt, noticesNow, setOrders } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
 import { withFlights } from './odin-weather-flights.mjs';
@@ -22,8 +22,9 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 
 // 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
-export function createWeatherLive({ page, events = true, flights = false, doc = document, store = globalThis.localStorage, now = clock }) {
+export function createWeatherLive({ page, events = true, flights = false, orders = [], doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
+  setOrders(orders); let listed = JSON.stringify(orders);
   const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
   const happening = ms => (events ? eventsAt(ms, 0).current : []); let voyage = null; if (flights) import('./odin-ship-desk.mjs').then(m => { voyage = m.createShipDesk({ page, news, ship: () => ship, doc, now, store }); voyage.set(on); }).catch(error => console.warn('Ship desk unavailable', error)); // 飛空艇：航班條、登艇、機長與空服員
@@ -102,6 +103,7 @@ export function createWeatherLive({ page, events = true, flights = false, doc = 
   }
   const api = {
     set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); voyage?.set(true); paintBack(); } else { news.set(null); voyage?.set(false); art?.stop(); ship?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    orders(list = []) { const next = JSON.stringify(list); if (next === listed) return; listed = next; setOrders(list); markedAt = -Infinity; news.recheck(); }, // 加排的場次（伺服器推來的整份清單，沒變就不動）；畫面一秒查一次，自己會跟上
     stage, marks, bridge, tap: (x, y) => voyage?.tap(x, y) ?? false, state() { paintBack(); voyage?.look(); if (flights && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
   };
   return api;

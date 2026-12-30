@@ -37,6 +37,13 @@ function fits(kind, map, peak, fade) {
 // 颱風眼經過的那 60～90 秒：排在瘋狗浪（最晚在高峰的六成）之後，過完高峰至少還剩一分鐘，看得到風雨吹回來。這是唯一定時間的地方：風雨、浪讀這一格（odin-sea-event.mjs eyeAt），雲和天色讀算好的 weather.eye
 const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0.68 + 0.04 * unit('eye', id)) / 1000) * 1000; return Object.freeze({ from, until: from + Math.round(60 + 30 * unit('eye-long', id)) * 1000 }); };
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
+// 一件事的完整資料：固定排的（plan）和加排的（orderEvent）都從這裡出來。where＝PLACES 的一個點
+function eventOf({ id, number, kind, place, where, strength, phases, ...more }) {
+  const { name, size, grade, radius } = KINDS[kind], { peak, fade } = phases, length = fade - peak;
+  return Object.freeze({ id, number, kind, name, size, grade, place, placeName: placeName(place), map: where.map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
+    focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, ...where.pier && { pier: where.pier }, ...where.lane && { lane: where.lane }, radius, strength, phases,
+    rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null, ...more }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
+}
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
   const { rare } = KINDS[kind], lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), usual = placesOf(kind), turn = Math.floor(unit('place', id) * usual.length), places = usual.map((_, i) => usual[(turn + i) % usual.length]);
@@ -49,11 +56,8 @@ function plan(cycle, slot, kind, others) {
       all.push(peak); if (KINDS[kind].likes?.(weatherAt(map, peak))) liked.push(peak);
     }
     if (!all.length) continue;
-    const peak = pickOf(liked.length ? liked : all, 'at', id), fade = peak + length, { name, size, grade, radius } = KINDS[kind];
-    return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
-      focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, ...where.pier && { pier: where.pier }, ...where.lane && { lane: where.lane }, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
-      phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
-      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
+    const peak = pickOf(liked.length ? liked : all, 'at', id), fade = peak + length;
+    return eventOf({ id, number: cycle * 3 + slot, kind, place, where, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100, phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }) });
   }
   return null;
 }
@@ -82,6 +86,32 @@ export function cycleEvents(cycle) {
 }
 const cyclesBetween = (from, to) => { const out = []; for (let c = cycleAt(from); c <= cycleAt(to); c++) out.push(...cycleEvents(c)); return out; };
 
+// ── 加排（scripts/weather-order.mjs 下單 → 伺服器設定 → 推給頁面）── 一筆 { id, kind, place, spot 第幾個觀賞點, at 下單時刻, peak, minutes 最強幾分鐘, strength }。
+// 同一張圖或同一個地名、時間重疊的固定場次讓給它；固定場次本身的排法、主播都不變。時間太近（不到 BRIEF）就不預告，只播正在發生
+export const LEAST = 2 * MIN, BRIEF = 5 * MIN;
+let orders = Object.freeze([]);
+export function orderEvent(o) { // 看不懂的（別的版本才有的天氣或地點）＝沒有這一筆
+  const where = PLACES[o?.place]?.[o.spot]; if (!KINDS[o?.kind] || !where || where.todo || ![o.at, o.peak, o.minutes, o.strength].every(Number.isFinite)) return null;
+  const announce = Math.max(o.at, o.peak - TIMES.lead[1] * MIN), warn = Math.max(announce + MIN, o.peak - TIMES.warn * MIN), peak = Math.max(o.peak, warn + MIN), fade = peak + o.minutes * MIN;
+  return eventOf({ id: String(o.id), number: -1, kind: o.kind, place: o.place, where, strength: o.strength, phases: Object.freeze({ announce, warn, peak, fade, clear: fade + TIMES.fade * MIN }), ordered: true, brief: peak - announce < BRIEF });
+}
+export function setOrders(list) { orders = Object.freeze((Array.isArray(list) ? list : []).map(orderEvent).filter(Boolean)); }
+const yields = e => orders.some(o => (o.map === e.map || o.place === e.place) && overlap(o.phases, e.phases) && (!e.show || ALERT.includes(o.grade)));
+export const eventsBetween = (from, to) => [...cyclesBetween(from, to).filter(e => !yields(e)), ...orders];
+// 這個時間、這個地方適不適合；適合＝null，不然說原因（下單時提醒；硬排的當地天色照 hourShift、雲照事件自己的天氣換過去）
+export function unfit(kind, map, peak, fade) {
+  const K = KINDS[kind], w = weatherAt(map, peak), clear = { rain: 0, snow: 0, fog: 0, petal: 0 };
+  if (K.hours && !(inHours(peak, K.hours) && inHours(fade, K.hours))) return `${K.name}要在${K.hours[1] > 24 ? '晚上' : '白天'}才看得到，那時候遊戲裡是 ${Math.floor(gameHour(peak))} 點`;
+  if (K.after === 'rain') return fits(kind, map, peak, fade) ? null : `${K.name}要雨剛停才有，那時候當地沒有剛下過雨`;
+  return K.likes?.(clear) && !K.likes(w) ? `那時候當地${w.snow > 0 ? '在下雪' : w.rain > 0 ? '在下雨' : w.fog >= 0.5 ? '有霧' : '飄著花瓣'}，不容易看清楚` : null;
+}
+// 加排的事件時段不合（白天排流星雨）：當地的太陽要往前或往後撥多少（毫秒），撥到那種天氣看得見的時段邊上；時段合、固定場次＝0
+export function hourShift(event, ms) {
+  const { hours } = KINDS[event.kind] ?? {}; if (!event.ordered || !hours || inHours(ms, hours)) return 0;
+  const gap = t => [mod(hours[0] - gameHour(t), 24), mod(gameHour(t) - hours[1], 24)], end = event.phases.clear, [on, back] = gap(end); // 往哪邊撥看結束那一刻：中途不會換邊
+  return (inHours(end, hours) || on <= back ? gap(ms)[0] : -gap(ms)[1]) * GAME_DAY / 24;
+}
+
 export function phaseAt(event, ms) {
   const p = event.phases; return ms < p.announce ? null : ms < p.warn ? 'forecast' : ms < p.peak ? 'warn' : ms < p.fade ? 'peak' : ms < p.clear ? 'fade' : 'clear';
 }
@@ -103,7 +133,7 @@ export function intensityAt(event, ms) {
   else if (phase === 'peak') v = 1; else if (phase === 'fade') v = 1 - ease((ms - p.fade) / (p.clear - p.fade));
   return v * event.strength;
 }
-const during = (ms, ahead) => cyclesBetween(ms, ms + ahead).filter(e => e.phases.clear > ms && e.phases.announce <= ms + ahead).sort((a, b) => a.phases.announce - b.phases.announce || a.number - b.number);
+const during = (ms, ahead) => eventsBetween(ms, ms + ahead).filter(e => e.phases.clear > ms && e.phases.announce <= ms + ahead).sort((a, b) => a.phases.announce - b.phases.announce || a.number - b.number);
 // 主函式：current 已發布、還沒解除；upcoming 未來兩小時內會發布的
 export function eventsAt(ms, ahead = AHEAD) {
   const list = during(ms, ahead).filter(e => !e.held);
@@ -127,7 +157,9 @@ const minutes = ms => Math.max(1, Math.round(ms / MIN));
 const TAKE_CARE = Object.freeze({ red: '請勿靠近', orange: '請提高警覺', yellow: '請留意安全', blue: '經過請留意', wonder: '觀賞請注意安全' });
 // 「正在發生」什麼時候播：有危險的（黃、橘、紅）高峰前 10 分鐘，警戒期就叫人避開；來看的（天象奇觀、藍）高峰開始那一刻，人飛過去正好最好看；觀賞事件＝到場
 export const nowFrom = event => (event.show ? event.phases.warn : event.grade === 'wonder' || event.grade === 'blue' ? event.phases.peak : event.phases.peak - SOON);
-export const momentAt = (event, ms) => (ms < event.phases.announce || ms >= event.phases.clear ? null : event.held ? 'held' : ms < nowFrom(event) ? 'ahead' : 'now');
+export const momentAt = (event, ms) => (ms < event.phases.announce || ms >= event.phases.clear || (event.brief && ms < nowFrom(event)) ? null : event.held ? 'held' : ms < nowFrom(event) ? 'ahead' : 'now');
+// 這一則的第一句有沒有錄音（沒有＝先出字）
+export const hasLine = (event, moment, ms) => spoken(event, moment, ms) !== null;
 const spoken = (event, moment, ms) => {
   const named = l => l.place === event.place || (l.kind === 'opener' && event.place.startsWith(l.place)), fit = kind => LINES.filter(l => l.kind === kind && l.say === moment && named(l) && lineFits(l, event, ms));
   const own = fit(event.kind), list = own.length ? own : moment === 'ahead' ? fit('opener') : [];
@@ -150,7 +182,7 @@ export function wordsOf(event, moment, ms) {
   const tail = moment === 'ahead' ? (line && line.kind !== 'opener' ? `${state}。` : `${where}${peak}出現${name}高峰，${TAKE_CARE[event.grade]}。`) : line ? `目前${state}。` : `${where}的${name}${state}，${TAKE_CARE[event.grade]}。`;
   return line ? [said(line.text), closer, more(tail)] : [more(tail), closer];
 }
-const momentsOf = event => (event.held ? [['held', event.phases.announce]] : [['ahead', event.phases.announce], ['now', nowFrom(event)]]);
+const momentsOf = event => (event.brief ? [['now', Math.max(event.phases.announce, nowFrom(event))]] : event.held ? [['held', event.phases.announce]] : [['ahead', event.phases.announce], ['now', nowFrom(event)]]);
 // 主播：照事件編號決定（那一輪所有播報依時間排好，每則往下跳固定幾位）。7 位都是質數跳法，相鄰兩則一定不同人；奇數輪再避開左右兩輪頭尾
 export const HOSTS = 7;
 const step = cycle => 1 + Math.floor(unit('step', cycle) * (HOSTS - 1));
@@ -165,12 +197,18 @@ export function cycleNotices(cycle) {
   const from = firstHost(cycle), by = step(cycle);
   return bare(cycle).map((n, i) => ({ ...n, host: mod(from + i * by, HOSTS), grade: n.event.grade, words: wordsOf(n.event, n.moment, n.at) }));
 }
-// (from, to] 之間該播的；下一則（最多往後看兩輪）
+// 加排的主播照編號抽，預告和正在發生相鄰兩位
+const orderHost = (event, moment) => (Math.floor(unit('host', event.id) * HOSTS) + (moment === 'now' ? 1 : 0)) % HOSTS;
+// (from, to] 之間該播的（只有固定場次）；下一則（最多往後看兩輪）
 export function noticesBetween(from, to) { const out = []; for (let c = cycleAt(from); c <= cycleAt(to); c++) out.push(...cycleNotices(c).filter(n => n.at > from && n.at <= to)); return out; }
-export function nextNotice(ms) { for (let c = cycleAt(ms); c <= cycleAt(ms) + 2; c++) { const n = cycleNotices(c).find(x => x.at > ms); if (n) return n; } return null; }
+export function nextNotice(ms) {
+  let next = null; for (let c = cycleAt(ms); c <= cycleAt(ms) + 2 && !next; c++) next = cycleNotices(c).find(x => x.at > ms && !yields(x.event)) ?? null;
+  for (const event of orders) for (const [moment, at] of momentsOf(event)) if (at > ms && !(next?.at <= at)) next = { id: `${event.id}:${moment}`, event, moment, at, host: orderHost(event, moment), grade: event.grade, words: wordsOf(event, moment, at) };
+  return next;
+}
 // 這一刻該播的（還沒結束的每件事各一則，字照現在算）：正在發生的先、天氣先於觀賞事件、大型先、誰的高峰近誰先。頁面開著、剛打開、回到前景都只問這一個，播過沒有由頁面自己記
 export function noticesNow(ms) {
   const rank = n => (n.moment === 'now' ? 0 : 10) + (n.event.show ? 5 : 0) + (n.event.size === 'big' ? 0 : 1);
-  return during(ms, 0).map(event => { const moment = momentAt(event, ms), id = `${event.id}:${moment}`, { host, grade } = cycleNotices(cycleAt(event.phases.announce)).find(n => n.id === id); return { id, event, moment, at: ms, host, grade, words: wordsOf(event, moment, ms) }; })
+  return during(ms, 0).filter(event => !event.brief || momentAt(event, ms)).map(event => { const moment = momentAt(event, ms), id = `${event.id}:${moment}`, { host, grade } = event.ordered ? { host: orderHost(event, moment), grade: event.grade } : cycleNotices(cycleAt(event.phases.announce)).find(n => n.id === id); return { id, event, moment, at: ms, host, grade, words: wordsOf(event, moment, ms) }; })
     .sort((a, b) => rank(a) - rank(b) || a.event.phases.peak - b.event.phases.peak || a.event.number - b.event.number);
 }

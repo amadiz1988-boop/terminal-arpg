@@ -70,6 +70,7 @@ import { createNpcChat } from './npc-chat.mjs';
 import { createNpcStory } from './npc-story.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { createWeatherOrders } from './weather-orders.mjs';
 import { flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
 import { shipMessage } from './ship-lines.mjs';
@@ -467,6 +468,7 @@ const stateSseBroker = new StateSseBroker({
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
+const weatherOrders = createWeatherOrders({ path: join(runtime, 'dashboard', 'weather-orders.json') }); await weatherOrders.reload();
 const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(Boolean(stateSseBroker.settings.ships))); // 船班（{"ships": true}）
 stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
@@ -977,7 +979,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? weatherOrders.view(id, mapId) : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -4506,7 +4508,7 @@ const connectionChatCache = createConnectionChatCache({
 });
 // G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）。on 是排程版號：排程在頁面自己算，改了天氣名單或時間就加 1（app.js weatherWanted 一起改），
 // 換版前就開著的舊頁面認不得新版號，會自己收掉天氣，重新整理才有新的；不然它會照舊排程演
-const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 3 } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
+const weatherCapability = account => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 3, ...weatherOrders.capability(account) } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
@@ -4515,7 +4517,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(account),
   };
 }
 async function readPublicChatCapability(account) {
@@ -5796,12 +5798,13 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
-      stateSseBroker.applySettings(stateSse); weatherForce.refresh(); tellShips();
+      const orders = await weatherOrders.reload();
+      stateSseBroker.applySettings(stateSse); weatherForce.refresh(); tellShips(); if (orders.changed) stateSseBroker.publishChatReadinessToAll(pushedChatCapabilities);
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
       const policy = await rolloutGate.reload(), chat = await npcChat.reload(), story = await npcStory.reload(); void npcLore.refresh();
-      return json(response, 200, { ok: true, npcChat: chat, npcStory: story, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
+      return json(response, 200, { ok: true, npcChat: chat, npcStory: story, weatherOrders: orders, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
       return await dashboardReadRoutes.serveInternalHealth(request, response);

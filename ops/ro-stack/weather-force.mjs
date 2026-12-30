@@ -15,11 +15,13 @@ export function forceOf(event) {
 
 export function createWeatherForce({ on, send, now = Date.now, events = eventsAt, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let timer = null; const sent = new Map(); // id → 送出去的那一份（結束的在下一次排鐘時清掉）
+  const drop = ids => { for (const id of ids) if (send({ type: 'cancel', id })) sent.delete(id); };
   function wake() {
     clearTimer(timer); timer = null;
     const ms = now(); for (const [id, m] of sent) if (ms >= m.until) sent.delete(id);
-    if (!on()) { for (const id of sent.keys()) if (send({ type: 'cancel', id })) sent.delete(id); return; } // 開關關掉：正在推人的立刻收掉；連線不在就等連上再收
+    if (!on()) { drop([...sent.keys()]); return; } // 開關關掉：正在推人的立刻收掉；連線不在就等連上再收
     const { current, upcoming } = events(ms, HORIZON), all = [...current, ...upcoming].map(e => [e.phases.warn, forceOf(e)]).filter(([, m]) => m);
+    drop([...sent.keys()].filter(id => !all.some(([, m]) => m.id === id))); // 加排的取消了、或固定場次讓給加排的
     for (const [at, m] of all) if (at <= ms && !sent.has(m.id) && send({ type: 'start', ...m })) sent.set(m.id, m);
     timer = setTimer(wake, Math.max(20, Math.min(ms + HORIZON, ...all.map(([at]) => at).filter(at => at > ms)) - ms)); timer?.unref?.();
   }

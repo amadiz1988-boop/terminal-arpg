@@ -182,7 +182,7 @@ const MUTANTS = [
   ['words', EV, "if (line.when === 'eight')", 'if (false)', '不是八點也說八點'],
   ['words', EV, "return evening(ms) === evening(peak) && inHours(peak, KINDS.noctiluca.hours);", 'return true;', '不同晚也說今晚'],
   ['words', EV, "if (K.after !== 'rain') return true;", 'return true;', '沒下雨也有彩虹'],
-  ['words', EV, 'K.hours && !(', 'false && !(', '白天有流星雨'],
+  ['words', EV, 'K.hours && !(inHours(soon', 'false && !(inHours(soon', '白天有流星雨'],
   ['now', EV, 'e.phases.clear > ms && e.phases.announce <= ms + ahead)', 'e.phases.clear + 5 * MIN > ms && e.phases.announce <= ms + ahead)', '結束了還在播'],
   ['now', EV, "ms < nowFrom(event) ? 'ahead' : 'now'", "'ahead'", '正在發生還說預告'],
   ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'false ? ', '高峰前就把「正在發生」播掉'], ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'true ? ', '警報等到高峰才播'],

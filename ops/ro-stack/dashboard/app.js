@@ -1538,8 +1538,8 @@ const weatherWanted = () => { const events = chatCapabilities?.weather?.on === 3
 const flightsWanted = () => weatherWanted()?.flights === true;
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
-  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, ...weatherWanted() }); });
-  odinWeatherLoad.then(() => { odinWeather.set(weatherWanted() !== null); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
+  odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, orders: chatCapabilities?.weather?.orders, ...weatherWanted() }); });
+  odinWeatherLoad.then(() => { odinWeather.orders(chatCapabilities?.weather?.orders); odinWeather.set(weatherWanted() !== null); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
 }
 let odinSightsLoad = null, odinSights = null; // 去看風景、搭飛空艇的居民（odin-sight-on.mjs）：船看得到的時候才有
 function loadOdinSights() {

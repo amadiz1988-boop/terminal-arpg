@@ -1039,6 +1039,7 @@
     "scripts/test-g211-weather-drift.mjs",
     "scripts/test-g211-weather-flights.mjs",
     "scripts/test-g211-weather-force.mjs",
+    "scripts/test-g211-weather-order.mjs",
     "scripts/test-g211-weather-news.mjs",
     "scripts/test-g211-weather-snow.mjs",
     "scripts/test-g211-weather-storm.mjs",

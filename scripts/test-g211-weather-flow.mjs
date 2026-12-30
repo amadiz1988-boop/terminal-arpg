@@ -79,6 +79,14 @@ void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進
     await page.evaluate(m => { odinExploreField = { viewSpot: true }; push(m, 'IDLE'); }, SEEN.map); await page.waitForSelector('.weather-back'); await shot('fly-6-野外到了.png');
   }, { at: SEEN_AT });
 });
+void test('加排一場：開著的頁面不用重新整理就播、大地圖有標記；取消就收掉', async () => {
+  const at = AT + 12 * MIN, o = { id: 'otest1', kind: 'meteors', place: '斐揚', spot: 0, at, peak: at, minutes: 15, strength: 1 }, push = (page, orders) => page.evaluate(x => { chatCapabilities = { weather: { on: 3, ...x && { orders: x } } }; applyWeather(); }, orders);
+  await game(async ({ page, shot }) => {
+    await ready(page); await page.evaluate(ms => { globalThis.roServerTime = { serverMs: ms, localMs: performance.now() }; }, at + 2.5 * MIN); await push(page, [o]); await page.waitForSelector('.weather-news[data-notice="otest1:now"]:not([hidden])', { timeout: 20000 }); assert.match(await page.textContent('.weather-news'), /斐揚上空流星活動頻繁/); await shot('order-1-播報.png');
+    await page.evaluate(() => openWorldMap()); await page.waitForSelector('.weather-pin[aria-label="斐揚・流星雨"]'); await page.evaluate(() => document.querySelector('#worldMapOverlay').classList.add('hidden'));
+    await push(page, null); await page.waitForFunction(() => !document.querySelector('.weather-news[data-notice^="otest1"]:not([hidden])'), null, { timeout: 5000 }); assert.equal(await page.evaluate(() => roWeather.marks('payon').length), 0, '小地圖也收掉');
+  });
+});
 void test('去看風景、搭船的居民跟著航班開關：試搭只有帶 ?ships=1 的頁面有；只開天氣沒有', async () => {
   for (const [ships, query, weather, want] of [['try', '?ships=1', false, true], [true, '', false, true], ['try', '', true, false], [undefined, '?ships=1', true, false]]) await game(async ({ page, all }) => {
     await page.evaluate(() => { odinSightWanted = true; applyWeather(); }); if (want) for (let i = 0; i < 200 && !all.some(p => p.includes('odin-sight-on')); i++) await page.waitForTimeout(100); else await page.waitForTimeout(1500); // 不看 performance 的清單：滿 250 筆就不再記

@@ -288,6 +288,9 @@ export class StateSseBroker {
     }
   }
 
+  // A setting changed (config-reload): every open page gets its own capabilities once.
+  publishChatReadinessToAll(capabilities) { for (const id of [...this.byCharacter.keys()]) this.publishChatReadiness(id, capabilities); }
+
   // G8L-211 NPC chat (npc-chat.mjs): one reply, only to this account's own viewer of its character.
   publishNpcChat(characterId, accountId, npcChat) { this.publishOwn(characterId, accountId, { npcChat }); }
   // The same for the NPC story (npc-story.mjs).

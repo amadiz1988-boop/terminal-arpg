@@ -1,7 +1,7 @@
 // G8L-211 全服氣象事件的畫面：把排程（odin-weather-events.mjs）接到舞台上。伺服器開著，app.js 才會載這一支；沒載＝舞台一個字都沒變。
 // 三件事：當地的天氣與光照換成事件的樣子（tuneEnvironment，一秒一次）、天空奇觀（天空畫完之後）、漏斗與沙塵牆（角色畫完之後）。
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
-import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
+import { WEATHER, gameSun, gust, skyCaveOf, timeOfDay } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
 import { FUNNELS, LIGHT, funnelAt, funnelShape, installFunnel, smooth, stormWeather } from './odin-gfx-funnel.mjs';
 import { carryAt, funnelTrips } from './odin-gfx-funnel-path.mjs';
@@ -24,7 +24,7 @@ import { JOB, installAct } from './odin-gfx-weather-act.mjs';
 import { devilJobs, dustRate } from './odin-weather-dustdevil.mjs';
 import { installSand } from './odin-weather-sandstorm.mjs';
 import { installWhiteout, sightAt, thickAt } from './odin-gfx-whiteout.mjs';
-import { cycleAt, cycleEvents, eventsAt } from './odin-weather-events.mjs';
+import { eventsAt, eventsBetween, hourShift } from './odin-weather-events.mjs';
 import { SKY_TOUCH, bodyLit, createSkyTouches, skyClock } from './odin-sky-events.mjs';
 import { heading } from './odin-town-path.mjs';
 
@@ -40,11 +40,12 @@ const WHITE = Object.freeze([184 / 255, 191 / 255, 201 / 255]); // 實錄量到�
 const BLANCH = Object.freeze([1.95, 1.62, 1.32]); // 雪地圖的天光本來偏藍：補成灰白
 const RUSH = 75e3; // 沙牆最後 75 秒從 150 格外每秒 2 格推過來，高峰那一刻撞到觀賞點（和 odin-nature-force.mjs WALL 同一個時刻、同一個速度）
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
-export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + QUIET) / QUIET), ease((e.phases.clear - ms) / BACK));
+const quietOf = p => Math.min(QUIET, p.warn - p.announce); // 馬上演的那種沒有三分鐘，就從下單那一刻開始換
+export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + quietOf(e.phases)) / quietOf(e.phases)), ease((e.phases.clear - ms) / BACK));
 const SEA = Object.freeze({ typhoon: 186, noctiluca: 200 }); // 海上的事件：天氣與浪由 odin-sea-event.mjs 自己疊（這裡不再疊一次），到現場只管鏡頭看哪裡（俯仰幾度）
 export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && (LOCAL[e.kind] || SEA[e.kind])) ?? null;
 // 交給海面的清單：給排好的那一份原物件（一場的每一道浪記在物件上，只算一次）；長浪比發布早到、比解除晚走，前後多看一刻鐘
-export function seaEvents(map, ms) { const out = []; for (let c = cycleAt(ms - 15 * MIN); c <= cycleAt(ms + 15 * MIN); c++) for (const e of cycleEvents(c)) if (e.map === map && SEA[e.kind] && !e.held) out.push(e); return out; }
+export function seaEvents(map, ms) { return eventsBetween(ms - 15 * MIN, ms + 15 * MIN).filter(e => e.map === map && SEA[e.kind] && !e.held); }
 const lerpAt = (ms, points) => { for (let i = 1; i < points.length; i++) if (ms < points[i][0]) { const [a, u] = points[i - 1], [b, v] = points[i]; return mix(u, v, clamp01((ms - a) / (b - a))); } return 1; };
 // 漏斗與沙牆自己只認得「從 0 走到 1」：把四個階段對上去。漏斗 u＜.2 形成、＜.62 成熟、＜.85 減弱；沙牆 u＝.46 那一刻正好推到現場；海霧 u＜.36 灌入、＜.62 最濃、之後由上往下散
 const GOLD = Object.freeze([1.35, 1.05, 0.62]), GREEN = Object.freeze([0.65 * 0.8, 0.8, 0.8]); // 龍捲風逼近時天空轉青綠、再暗兩成（同一張表第 1 項）
@@ -85,6 +86,11 @@ export function aimOf(e, ms, sky) {
   if (e.kind === 'rainbow' && w) return { yaw: face(w.sun).yaw + 180, pitch: 168 };
   const at = placeOf(e), pos = e.kind === 'fog' ? [at.pos[0] - at.wind[0], at.pos[1] - at.wind[1]] : funnelAt(FUNNEL_OF[e.kind] ? shaped(e, ms, 0) : null, ms)?.pos ?? at.pos, yaw = Math.atan2(-(pos[0] - e.view.x - 0.5), pos[1] - e.view.y - 0.5) / RAD;
   return { yaw, pitch: SEA[e.kind] ?? (w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' || e.kind === 'fog' ? 186 : e.kind === 'thunder' ? 174 : 205) }; // 雷暴：看得到整片天
+}
+// 白天硬排流星雨這一類：當地的太陽撥到看得見的時段，跟著天氣一起慢慢換過去、換回來
+export function atHour(env, e, ms) {
+  const shift = env.indoor ? 0 : hourShift(e, ms) * sway(e, ms); if (!shift) return env;
+  const sun = gameSun(ms + shift); return { ...env, sun, tod: timeOfDay(sun.elev, sun.az < 180) };
 }
 // 環境 → 事件當地的環境（新的一份，不改原來的）。沒有事件回原來那一份
 export function tuned(env, e, ms, at = null) {
@@ -228,7 +234,7 @@ export function installWeatherArt(P) {
   gfx.seaEvents?.((map, ms) => (on ? seaEvents(map, ms) : []));
   P.tuneEnvironment((env, map, ms) => {
     if (!on || clean(map) === '') return env;
-    const e = eventOn(clean(map), ms); if (!e) return env; if (e.kind === 'typhoon') return env.weather.eye > 0 ? { ...env, weather: clearing(env.weather, env.weather.eye) } : env; // 風雨和浪由 odin-sea-event.mjs 疊好了，這裡只開天
+    const e = eventOn(clean(map), ms); if (!e) return env; env = atHour(env, e, ms); if (e.kind === 'typhoon') return env.weather.eye > 0 ? { ...env, weather: clearing(env.weather, env.weather.eye) } : env; // 風雨和浪由 odin-sea-event.mjs 疊好了，這裡只開天
     return tuned(env, e, ms, heroAt());
   });
   const guard = fn => { try { return fn(); } catch (error) { if (++faults === 1) console.warn('Odin weather art unavailable', error); on = false; try { skies.free(); } catch { gfx.coat.lamp = null; } return 0; } }; // 出錯＝整個退場，畫面照舊

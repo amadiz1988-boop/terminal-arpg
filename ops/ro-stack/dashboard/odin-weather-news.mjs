@@ -229,6 +229,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
       return new Promise(done => { const line = { done, notice: { say: true, urgent, kind, id: `say-${++said}`, grade, who, face, index, where, host: 0, words: [{ text, voice, clip }], trip: button && { why: null, ...button }, event: { show: { tag }, phases: { clear: until } } } }; if (urgent) { lines.unshift(line); current?.abort(); } else lines.push(line); void drain(); });
     },
     look: wake, // 換了地圖：看看這裡有沒有該播的
+    recheck() { const now0 = current?.notice; if (now0 && !now0.say && !now0.flight && !source.now(now()).some(n => n.event.id === now0.event.id)) current.abort(); wake(); }, // 加排的清單換了：正在播的那件取消了就收掉，鬧鐘重排
     state: () => ({ running, voice: voicePref, playing: current?.notice.id ?? null }),
   };
   return api;
