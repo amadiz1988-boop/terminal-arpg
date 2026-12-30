@@ -209,10 +209,11 @@ async function animRules(m) {
 }
 
 // ---- 7. 貼圖疊
+const decodeOf = m => new Function('aAlpha', `let vG8lTex, vAlpha, own; ${m.STACK_VS.replaceAll('float ', 'let ').replaceAll('floor(', 'Math.floor(').replace('vec2(0.0)', 'null').replace(/vG8lTex = texelFetch\(uG8lTable, ivec2\(int\((\w+)\) - 1, 0\), 0\)\.rg \* 255\.0/, 'vG8lTex = $1 - 1').replace('fract(g8lA)', '(g8lA - Math.floor(g8lA))').replace(/vec4 g8lTop = vec4\((.*?)\); vG8lTex\.y \+= [^;]*;/, 'own = [$1];')} return own ? [vG8lTex, vAlpha, own] : [vG8lTex, vAlpha];`); // oxlint-disable-line typescript/no-implied-eval, no-new-func -- 著色器自己的式子
 async function stackRules(m) {
   // 透明度與第幾張放在同一個數字：每一種都要能原樣拿回來（著色器的式子從原文抄）
   const infos = Array.from({ length: 300 }, (_, b) => ({ keptFrom: b * 256, kept: 256 })), v = new Float32Array(300 * 256 * 9); for (let i = 0; i < 300 * 256; i++) v[i * 9 + 8] = (i % 256) / 255; m.codeTexture(v, infos);
-  const glsl = m.STACK_VS.replaceAll('float ', 'let ').replaceAll('floor(', 'Math.floor(').replace('vec2(0.0)', 'null').replace(/vG8lTex = texelFetch\(uG8lTable, ivec2\(int\((\w+)\) - 1, 0\), 0\)\.rg \* 255\.0/, 'vG8lTex = $1 - 1'), decode = new Function('aAlpha', `let vG8lTex, vAlpha; ${glsl} return [vG8lTex, vAlpha];`); // oxlint-disable-line typescript/no-implied-eval, no-new-func -- 著色器自己的式子
+  const decode = decodeOf(m);
   for (let i = 0; i < 300 * 256; i++) { const [b, a] = decode(v[i * 9 + 8]); assert.ok(b === Math.floor(i / 256) && Math.fround(a) === Math.fround((i % 256) / 255), `第 ${i} 個：第幾張、透明度`); } assert.deepEqual(decode(1), [null, 1], '沒換過的數字照原樣'); assert.deepEqual(decode(0.5), [null, 0.5]);
   // 片段著色器：每一疊都讀得到自己那一個
   const pickFs = new Function('s', `${/if \(s < .*(?= \}$)/.exec(m.STACK_FS)[0].replaceAll('texture(uDiffuse, uv)', '0').replace(/texture\(uG8lStack\[(\d+)\], p\)/g, '$1 + 1')}`); for (let s = 0; s <= m.STACK.most; s++) assert.equal(pickFs(s), s, '第幾疊讀哪一張'); // oxlint-disable-line typescript/no-implied-eval, no-new-func -- 同上
@@ -232,6 +233,21 @@ async function stackRules(m) {
   const t = townOf(m), k = t.kinds[1], C = m.createChunks(k.cut), g2 = fakeGl(), s = C.pick(g2, CAMS[1].view, CAMS[1].proj), seen = s.batches.map(x => x[0]); assert.ok(seen.length >= 7, `樣本看得到 ${seen.length} 批`);
   for (const loose of [[], [seen[2]], [seen[0], seen.at(-1)], [seen[3], seen[4]], seen]) { g2.draws.length = g2.binds.length = 0; const stacks = { map: 'map', has: b => !loose.includes(b) }; C.draw(g2, s, b => own[b], stacks); let runs = 0, open = false; for (const b of seen) { if (loose.includes(b)) { runs++; open = false; } else if (!open) { runs++; open = true; } } assert.equal(g2.draws.length, runs, `自己畫 ${loose.length} 張時 ${runs} 筆`); assert.deepEqual(g2.binds, ['map', ...loose.filter(b => seen.includes(b)).sort((a, b) => a - b).map(b => own[b])]); const one = fakeGl(); C.draw(Object.assign(one, { el: null }), s, b => own[b]); assert.deepEqual(g2.draws.flatMap(d => [...d]), one.draws.flatMap(d => [...d]), '編號和不疊的時候一樣'); }
   S.free(); assert.deepEqual([...gl.live].filter(o => !was.includes(o) || S.has(was.indexOf(o))), [], '離圖：疊、表、畫框都還'); assert.equal(m.createStacks(gl, { uniform: {} }, 5), null, '著色器沒換過就不疊'); assert.equal(m.createStacks(gl, program, 0), null);
+}
+
+// ---- 7b. 小東西整個一起淡：每個角都知道自己那個東西的頂端中心（照打包換過的式子解回來），大東西、半透明的照原廠
+function smallRules(m) {
+  const mesh = (x, y, z, w, h, a = 1) => { const q = new Float32Array(12 * 9); for (let v = 0; v < 12; v++) q.set([x + (v & 1 ? w : -w) / 2, y - (v & 2 ? h : 0), z + (v & 4 ? w : -w) / 2, 0, 0, 0, 0, 0, a], v * 9); return q; }; // y 往下為正：y 是底、y − h 是頂
+  function Model(list) { this.instances = list; } Model.prototype.compile = function () { return { meshes: [0, 1].flatMap(node => this.instances.map(([x, y, z, w, h, a]) => ({ [node]: mesh(x, y - node * h / 2, z, w, h / 2, a) }))) }; }; // 兩節：下半、上半
+  function MapLoader() {} MapLoader.prototype.mergeMeshes = function (list) { list.sort((a, b) => (a.texture > b.texture ? 1 : -1)); }; m.smallThings(Model, MapLoader);
+  const things = [[10, -4, 20, 2, 2], [30.3, -4, 20.7, 1.2, 2.2], [50, 0, 50, 8, 3], [60, 0, 60, 1, 9], [70, 0, 70, 2, 2, 0.5], [80.4, 5, 80.1, 3, 7.5]], small = [2, 1, 0, 0, 0, 3], tops = {}; // small：0 不是、1～3 窄中寬
+  const list = new Model(things).compile().meshes.flatMap((n, k) => Object.entries(n).map(([t, q]) => ({ texture: `t${1 - t}`, mesh: q, who: k % things.length }))); new MapLoader().mergeMeshes(list, 0);
+  const M = { buffer: Float32Array.from(list.flatMap(o => [...o.mesh])), infos: ['t0', 't1'].map((t, i) => ({ filename: t, vertOffset: i * 72, vertCount: 72 })) }; Object.assign(M, sharedVertices(M)); const index = M.index.slice(), decode = decodeOf(m); m.cutPosted({ type: 'MAP_MODELS', data: M });
+  list.forEach((o, k) => { const [x, y, z, , h, a = 1] = things[o.who]; for (let c = k * 12; c < k * 12 + 12; c++) {
+    const at = index[c] * 9, [batch, alpha, own] = decode(M.vertices[at + 8]), name = `第 ${o.who} 個的第 ${c} 角`; assert.equal(batch, k < 6 ? 0 : 1, `${name}：第幾張貼圖`); assert.ok(Math.abs(alpha - a) < 0.003, `${name}：透明度 ${alpha}`); assert.equal(Boolean(own), Boolean(small[o.who]), `${name}：是不是小東西`);
+    if (own) { const top = [0, 1, 2].map(i => (Math.floor(M.vertices[at + i] * 4 + 0.5) + own[i]) / 4); [x, y - h, z].forEach((v, i) => assert.ok(Math.abs(top[i] - v) < 0.126, `${name}：頂端中心 ${i} ${top[i]}，應該是 ${v}`)); assert.deepEqual([...top, own[3] + 1], tops[o.who] ??= [...top, small[o.who]], `${name}：同一個東西每個角解回來是同一個點、一樣寬`); } } });
+  const last = new Float32Array(9); last.set([0, 0, 0], 0); last[8] = 1023 * 256 + 255; for (const [x, y, z, half, want] of [[1.5, -7.5, 1.5, 1.5, [6, -30, 6, 2]], [-1.5, 0, -1.5, 0.2, [-6, 0, -6, 0]], [0, -7.5, 1.5, 1.5, [0, -30, 6, 2]], [9, -99, -9, 1, [6, -30, -6, 1]]]) { last[8] = 1023 * 256 + 255; m.codeSmall(last, [0], [[0, 1, x, y, z, half]]); const [b, a, own] = decode(last[8]); assert.deepEqual([b, a, own.map(d => d + 0)], [1022, 1, want], '第 1023 張也沒有誤差；超出範圍就靠邊'); }
+  const next = models(); Object.assign(next, sharedVertices(next)); m.cutPosted({ type: 'MAP_MODELS', data: next }); for (let v = 8; v < next.vertices.length; v += 9) assert.equal(next.vertices[v] % 1, 0, '上一張圖的名單不留到下一張');
 }
 
 // ---- 8. FPS-9：完全沒洞的排前面（先畫房子、再畫地面與天空、最後才是有洞的樹葉）
@@ -301,7 +317,7 @@ function tieRules(m) {
   assert.deepEqual(M.infos.map(i => i.thin === true), [true, false, false, false, true, false, false, true, true], '名單裡的兩張、本來就半透明的兩張');
 }
 
-const RULES = { 同平面照原本先後: tieRules, 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+const RULES = { 同平面照原本先後: tieRules, 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules, 小東西整個一起淡: smallRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -395,6 +411,8 @@ const MUTANTS = [
   ['不透明的除出來差一點', 'stacks', 'g8lA > 254.5 ? 1.0 : g8lA / 255.0', 'g8lA / 256.0', '貼圖疊'],
   ['沒換過的也拆', 'stacks', 'if (aAlpha >= 256.0)', 'if (aAlpha >= 0.0)', '貼圖疊'],
   ['讀錯疊', 'stacks', 'uG8lStack[${a - 1}]', 'uG8lStack[${a === 5 ? 3 : a - 1}]', '貼圖疊'],
+  ['只看自己那一節', 'chunks', 'for (let k = j; k < out.meshes.length; k += n) own.push', 'for (let k = j; k < n; k += n) own.push', '小東西整個一起淡'], ['大東西也算', 'chunks', 'hi[0] - lo[0] <= SMALL.wide && hi[2] - lo[2] <= SMALL.wide && ', '', '小東西整個一起淡'], ['太高的也算', 'chunks', ' && hi[1] - lo[1] <= SMALL.tall)', ')', '小東西整個一起淡'], ['排好先後之前就數', 'chunks', 'const got = mergeMeshes.call(this, objects, size); let v = 0; small = [];', 'let v = 0; small = [];', '小東西整個一起淡', 'v = end; } return got;', 'v = end; } return mergeMeshes.call(this, objects, size);'],
+  ['半透明的也換', 'stacks', 'if (vertices[o + 8] % 256 === 255) {', 'if (vertices[o + 8] % 1 === 0) {', '小東西整個一起淡'], ['左右前後對調', 'stacks', 'q(g(x) - g(vertices[o])) + 13 * (q(g(z) - g(vertices[o + 2]))', 'q(g(z) - g(vertices[o + 2])) + 13 * (q(g(x) - g(vertices[o]))', '小東西整個一起淡'], ['沒靠到同一組格線', 'stacks', 'q(g(x) - g(vertices[o]))', 'q(g(x - vertices[o]))', '小東西整個一起淡'], ['都當成一樣寬', 'stacks', 'const wide = half <= 0.65 ? 0 : half <= 1.15 ? 1 : 2;', 'const wide = 1;', '小東西整個一起淡'], ['寬度沒送', 'chunks', ', Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2];', '];', '小東西整個一起淡'], ['小東西變半透明', 'stacks', 'g8lF > 0.0 || g8lA > 254.5', 'g8lA > 254.5', '小東西整個一起淡'], ['名單沒清', 'chunks', 'codeSmall(d.vertices, d.index, small); small = [];', 'codeSmall(d.vertices, d.index, small);', '小東西整個一起淡'],
   ['大小不同也放一起', 'stacks', 'const k = s.join();', "const k = '';", '貼圖疊'],
   ['太大的不切開', 'stacks', 'most = Math.min(255, Math.max(1, Math.floor(STACK.bytes / (w * h * 4))))', 'most = 255', '貼圖疊'],
   ['超過幾疊', 'stacks', '.slice(0, STACK.most)', '', '貼圖疊'],

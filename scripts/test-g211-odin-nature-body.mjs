@@ -8,7 +8,7 @@ function stage({ blow = true, water = () => 0, yaw = 0 } = {}) { // 假的原廠
   const EntityManager = { get: id => people.find(e => e.GID === id) ?? null, forEach: f => people.forEach(f), render(...a) { for (const e of people) e.renderEntity(...a); } }, Camera = { modelView: [Math.cos(yaw), 0, Math.sin(yaw), 0, 0, 1, 0, 0, -Math.sin(yaw), 0, Math.cos(yaw), 0, 0, 0, 0, 1] }, Altitude = { getCellHeight: (x, y) => 0.1 * x + 0.01 * y };
   const bodies = installBodies({ EntityManager, SpriteRenderer, Camera, Altitude, tick: () => T, blowing: () => (typeof blow === 'function' ? blow() : blow), deep: water, fx: (kind, e, dir, k) => fx.push({ t: T, kind, id: e.GID, dir: [...dir], k }) });
   const frame = (ms = 16, ...args) => { T += ms; drawn.length = 0; EntityManager.render('gl', 'mv', 'pr', 'fog', ...args); return drawn.slice(); };
-  return { bodies, who, frame, fx, drawn, people, SpriteRenderer, EntityManager, get T() { return T; } };
+  return { bodies, Camera, who, frame, fx, drawn, people, SpriteRenderer, EntityManager, get T() { return T; } };
 }
 const gust = (id, x, y, fall) => ({ e: 'force', id, act: 'gust', fall, ms: fall ? 1500 : 0, x, y, ev: 'w', at: 1 }), slide = (id, x, y) => ({ e: 'slide', id, x, y, at: 1 }), stop = (id, x, y) => ({ e: 'stop', id, x, y, at: 1 });
 
@@ -23,7 +23,7 @@ test('沖倒：0.1 秒後腳才滑開、半秒後躺平（用角色自己的倒�
   for (const [water, up] of [[() => 0, 1500], [() => 0.5, 1500 + BODY.wait]]) {
     const s = stage({ water }), e = s.who(1, 100, 50), T0 = s.T, seen = []; s.bodies.take(slide(1, 95, 50)); s.bodies.take(gust(1, 95, 50, true)); assert.deepEqual(s.fx.filter(f => f.kind === 'fall').length, 1); for (let t = 16; t < 5200; t += 16) { const [d] = s.frame(); seen.push([t, d.action, d.angle, e.seen]); assert.equal(e.action, ACTION.IDLE); }
     const first = a => seen.find(v => v[1] === a)?.[0] ?? Infinity, last = a => seen.findLast(v => v[1] === a)?.[0]; assert.equal(first(ACTION.HURT), 16); near(first(ACTION.DIE), BODY.down, 20); near(last(ACTION.DIE), up, 20); near(last(ACTION.SIT), up + BODY.sit, 20); near(s.bodies.diagnostics().length, 1, 0, '還濕著'); for (const [t, , angle] of seen) if (t < BODY.slip) near(angle, 0, 0.01, '還站著'); near(Math.max(...seen.map(v => v[2])), 68, 6, '頭往海那一側倒');
-    const lying = seen.filter(v => v[1] === ACTION.DIE).map(v => v[3]); assert.ok(lying.every(a => a.play && !a.repeat && T0 - a.tick > 5e4 && a.frame === 0), '一分鐘前就倒了：原廠自己停在最後一格'); assert.equal(e.position[0], 95);
+    const lying = seen.filter(v => v[1] === ACTION.DIE).map(v => v[3]); assert.ok(lying.every(a => a.play && !a.repeat && T0 - a.tick > 5e4 && a.frame === 0), '一分鐘前就倒了：原廠自己停在最後一格'); assert.equal(e.position[0], 95); const lie = s.fx.filter(f => f.kind === 'lie').map(f => f.t - T0); near(lie[0], BODY.down, 20); near(lie.at(-1), up, 34); assert.ok(lie.length > (up - BODY.down) / 20, '躺著的每一格都說一聲');
   }
 });
 test('兩筆誰先到都一樣；已經站在新位置就不滑；一次跳太遠（傳送）直接過去', () => {
@@ -34,6 +34,11 @@ test('沒寫位置（已經自己走開了）：一樣演站不穩、弄濕，�
   const s = stage(), e = s.who(1, 100, 50), { x: _x, y: _y, ...told } = gust(1, 0, 0, false); assert.equal(s.bodies.take(told), true); assert.deepEqual(s.bodies.diagnostics().map(b => [b.glide, b.pose]), [[false, 'skid']]);
   let hurt = 0; for (let i = 0; i < 40; i++) { const [d] = s.frame(); hurt += d.action === ACTION.HURT; } assert.ok(hurt > 10); assert.deepEqual(e.position.slice(0, 2), [100, 50]);
 });
+test('自己的「停在這一格」不等 0.2 秒、比「滑」先到：不會瞬間跳過去，等「滑」來了才走，和別人看到的一樣；「滑」沒來也會到那一格；差不到一格半的停照原廠', () => {
+  const run = (order, wait) => { const s = stage(), e = s.who(1, 100, 50), out = []; for (const v of order) { assert.equal(s.bodies.take(v), true); if (v.e === 'stop') for (let t = 0; t < wait; t += 16) { s.frame(); assert.equal(e.position[0], 100, '還沒動'); } } for (let i = 0; i < 120; i++) { s.frame(); out.push(e.position[0].toFixed(3)); } assert.equal(e.position[0], 97); return { out, fx: s.fx.filter(f => f.kind === 'skid').length }; }, S = slide(1, 97, 50), P = stop(1, 97, 50), F = gust(1, 97, 50, false);
+  assert.deepEqual(run([P, S, F], 190), run([S, P, F], 0)); const alone = run([P], 190).out; assert.ok(alone.every((v, i) => !i || (alone[i - 1] - v <= 0.13 && alone[i - 1] - v >= 0)), '自己滑過去，不跳');
+  const s = stage(); s.who(1, 100, 50); assert.equal(s.bodies.take(stop(1, 101, 51)), false); assert.equal(s.bodies.size, 0);
+});
 test('不關它的事一律還給原廠：沒有天氣在作用的圖上打怪的擊退、捲走（龍捲風那一份）、別的現場動作、不認得的人', () => {
   const s = stage({ blow: false }), e = s.who(1, 100, 50); assert.equal(s.bodies.take(slide(1, 97, 50)), false); assert.equal(s.bodies.take(stop(1, 97, 50)), false); assert.equal(s.bodies.take({ ...gust(1, 97, 50, false), act: 'carry' }), false); assert.equal(s.bodies.take({ e: 'act', id: 1 }), false); assert.equal(s.bodies.take({ e: 'mv', id: 1 }), false); assert.equal(s.bodies.size, 0); assert.deepEqual(e.position.slice(0, 2), [100, 50]); assert.equal(s.bodies.take(gust(9, 1, 1, true)), true, '人還沒進畫面：收走就好'); assert.equal(stage().bodies.take(slide(9, 1, 1)), false);
   const own = s.EntityManager.render, [d] = s.frame(); assert.deepEqual([d.angle, d.offset, d.size, d.color], [0, [0, -40], [60, 80], [1, 1, 1, 1]], '沒事的人：一個數字都沒動'); assert.equal(own, s.EntityManager.render);
@@ -43,7 +48,7 @@ test('被推時自己走動：從走路那一筆說的位置接著走；倒地�
   const g = stage({ water: () => 1 }), f = g.who(2, 100, 50); g.bodies.take(gust(2, 97, 50, true)); for (let i = 0; i < 100; i++) g.frame(); assert.equal(g.drawn[0].action, ACTION.DIE); g.bodies.take({ e: 'mv', id: 2 }); f.action = ACTION.WALK; g.frame(); g.frame(); assert.equal(g.drawn[0].action, ACTION.WALK);
 });
 test('濕了：身上暗一點、滴水，慢慢乾，乾了整筆收掉（不留東西）；只被潑到的人不推、不換姿勢；特效疊的那一次、影子那一次都不多做', () => {
-  const s = stage(), e = s.who(1, 100, 50); s.bodies.wet(e, 0.5); let dark = 1, tone = null; for (let t = 0; t < BODY.wet; t += 50) { const [d] = s.frame(50); assert.equal(d.action, ACTION.IDLE); assert.equal(d.angle, 0); if (d.color[0] < dark) { dark = d.color[0]; tone = d.color; } } assert.ok(dark < 0.9 && dark > 0.85 && tone[2] > tone[0], `${tone}`); const drips = s.fx.filter(f => f.kind === 'drip'); assert.ok(drips.length >= 7 && drips.length <= 9 && drips.at(-1).k < 0.1 && drips[0].k > 0.4, `${drips.length}`); s.frame(200); s.frame(); assert.equal(s.bodies.size, 0); assert.deepEqual(s.drawn[0].color, [1, 1, 1, 1]);
+  const s = stage(), e = s.who(1, 100, 50); s.bodies.wet(e, 0.5); let dark = 1, tone = null; for (let t = 0; t < BODY.wet; t += 50) { const [d] = s.frame(50); assert.equal(d.action, ACTION.IDLE); assert.equal(d.angle, 0); if (d.color[0] < dark) { dark = d.color[0]; tone = d.color; } } assert.ok(dark < 0.85 && dark > 0.8 && tone[2] > tone[0], `${tone}`); const drips = s.fx.filter(f => f.kind === 'drip'); assert.ok(drips.length >= 10 && drips.length <= 13 && drips.at(-1).k < 0.1 && drips[0].k > 0.4 && drips[1].t - drips[0].t < 400 && drips.at(-1).t - drips.at(-2).t > 700, `先密後疏 ${drips.map(f => f.t)}`); s.frame(200); s.frame(); assert.equal(s.bodies.size, 0); assert.deepEqual(s.drawn[0].color, [1, 1, 1, 1]);
   s.bodies.wet(e, 0.8); s.bodies.wet(e, 0.3); assert.equal(s.bodies.diagnostics().length, 1); const g = stage(), old = g.who(1, 100, 50); g.bodies.wet(old, 1); g.bodies.take(gust(1, 95, 50, true)); g.frame(); g.people.length = 0; g.who(1, 30, 30); const before = g.fx.length; for (let i = 0; i < 200; i++) g.frame(); assert.deepEqual([g.bodies.size, g.fx.length, g.drawn[0].angle], [0, before, 0], '換圖、離場：舊的那筆馬上收掉，不會在新地圖上滴水'); const n = s.fx.length; s.EntityManager.render('gl', 0, 0, 0, true); assert.equal(s.fx.length, n, '特效那一次'); s.SpriteRenderer.shadowQueue = []; s.bodies.take(gust(1, 97, 50, true)); s.frame(400); assert.equal(s.drawn[0].angle, 0, '腳下的影子不跟著倒'); s.bodies.clear(); assert.equal(s.bodies.size, 0);
 });
 test('畫到一半出錯也還原：下一個人、下一格不會被弄歪；滑的時候腳邊一路濺水、停了就沒有', () => {
@@ -51,4 +56,19 @@ test('畫到一半出錯也還原：下一個人、下一格不會被弄歪；�
 });
 test('姿勢從頭到尾接得起來：每毫秒斜的角度、高度都不跳（換成倒地圖、坐著、站起來那幾刻除外）', () => {
   for (const p of [{ fall: false, ms: 870 }, { fall: true, ms: 1450, up: 1900 }]) { let was = poseAt(p, 0); for (let t = 1; t < 3200; t++) { const v = poseAt(p, t); if (v.act === was.act) assert.ok(Math.abs(v.lean - was.lean) < 0.6 && Math.abs(v.tall - was.tall) < 0.003, `${t}: ${was.lean} → ${v.lean}`); was = v; } assert.ok(was.done); }
+});
+test('被龍捲風捲起來：從站的地方開始繞著中心、越來越高越轉越快、繞身體中間轉；在天上時地上的位置不理；被送走就收掉，沒被送走就放回原地', async () => {
+  const { carryAt } = await import('../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs'), CARRY = { e: 'force', id: 1, act: 'carry', fall: false, ms: 2400, x: 100, y: 50, ev: 'w', at: 1 };
+  const s = stage(), e = s.who(1, 100, 50); s.bodies.swirl = (t, from) => carryAt(t, from, [103.5, 50.5]); assert.equal(s.bodies.take(CARRY), true); let [px, py, pz] = e.position, turn = 0; const z0 = e.position[2];
+  for (let t = 16; t <= 2400; t += 16) { const [d] = s.frame(), [x, y, z] = e.position; assert.ok(Math.hypot(x - px, y - py) < 0.35, `一格跳了 ${Math.hypot(x - px, y - py)}`); assert.ok(z - z0 > -0.5 && z - pz > -0.1); assert.ok(d.angle >= turn); near(Math.hypot(d.offset[0], d.offset[1] + 40), 0, 4, '繞身體中間（屈膝矮一點）'); assert.equal(d.action, ACTION.HURT); assert.equal(e.action, ACTION.IDLE); [px, py, pz] = [x, y, z]; turn = d.angle; }
+  assert.ok(pz - z0 > 8 && turn > 400, `${pz - z0} ${turn}`); assert.equal(s.bodies.take(slide(1, 101, 50)), true); assert.equal(s.bodies.take(stop(1, 101, 50)), true); s.frame(); assert.ok(e.position[2] - z0 > 8, '還在天上');
+  const g = stage(), f = g.who(1, 100, 50); g.bodies.swirl = (t, from) => carryAt(t, from, [103.5, 50.5]); g.bodies.take(CARRY); for (let i = 0; i < 500; i++) g.frame(); assert.deepEqual(f.position.slice(0, 2), [100, 50]); near(f.position[2], 10.5, 1e-9); assert.deepEqual([g.bodies.size, g.drawn[0].angle], [0, 0]);
+  g.bodies.take(CARRY); g.frame(); g.people.length = 0; g.frame(); assert.equal(g.bodies.size, 0, '被送走：收掉');
+  g.who(1, 100, 50); g.bodies.swirl = () => null; assert.equal(g.bodies.take(CARRY), false, '畫面上沒有漩渦：不演'); assert.equal(g.bodies.size, 0);
+});
+test('自己被捲起來：鏡頭看著柱子、退到至少 13 格、慢慢跟著往上，人畫在真的位置，畫完位置還給鏡頭；別人被捲時不動鏡頭', async () => {
+  const { carryAt } = await import('../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs'), CARRY = { e: 'force', id: 1, act: 'carry', fall: false, ms: 2400, x: 100, y: 50, ev: 'w', at: 1 };
+  for (const mine of [true, false]) { const s = stage(), e = s.who(1, 100, 50), C = [103.5, 50.5]; s.Camera.modelView.splice(12, 3, -100.5, 0, -56.5); if (mine) s.Camera.target = e; let p = null, drawn = null; s.bodies.swirl = (t, from) => (p = carryAt(t, from, C)); const own = e.renderEntity; e.renderEntity = function (...a) { drawn = [...this.position]; return own.apply(this, a); }; s.bodies.take(CARRY); let last = [...e.position];
+    for (let t = 16; t <= 2300; t += 16) { s.frame(); near(drawn[0], p.x - 0.5, 1e-9, '畫在真的位置'); near(drawn[1], p.z - 0.5, 1e-9); if (mine) assert.ok(Math.hypot(e.position[0] - last[0], e.position[1] - last[1]) < 0.35, '鏡頭不跳'); last = [...e.position]; }
+    if (mine) { near(e.position[0], C[0] - 0.5, 1e-6); near(e.position[1], C[1] - 0.5 + 7, 1e-6, '鏡頭原本離人 6 格，退到 13'); assert.ok(e.position[2] < drawn[2] - 2, '人越來越高過鏡頭看的地方'); } else assert.deepEqual(e.position, drawn); }
 });
