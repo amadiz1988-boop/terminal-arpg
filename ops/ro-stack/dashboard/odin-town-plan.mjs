@@ -130,3 +130,11 @@ export function createTown(data) {
   }
   return { data, T, now, agents, rainy, seats, nodes, where, distance, chat, rains: ms => rains(data.map, segmentAt(ms)), time: ms => scriptTime(T, ms), line, gate, slot: (n, ms) => Math.floor((ms + n * 977) / PLAN.slot), slotAt: (n, slot) => slot * PLAN.slot - n * 977 };
 }
+// 編號 id 的居民現在在哪一格（手札的蝴蝶翅膀，伺服器用）。看得到就是那一格；在屋裡就給他平常會停的地方裡最靠中間的一處；home：這一刻住在這座城，不在＝null
+export function whereIs(town, id, ms, home = true) {
+  const p = town.data.cast.findIndex(c => c.id === id), a = p < 0 ? null : town.agents.find(v => v.p === p); if (!a) return null;
+  const now = town.now(a, ms), out = now && town.where(now, town.time(ms), {}); if (out?.on) return { x: Math.round(out.x), y: Math.round(out.y) }; if (!home) return null;
+  if (!a.trips) town.where(a, town.time(ms), {});
+  const L = [a.home, ...a.trips.map(g => g.to)].filter(s => !town.gate(s)).map(s => town.seats[s]); if (!L.length) return null;
+  const mid = k => L.reduce((n, s) => n + s[k], 0) / L.length, x = mid(0), y = mid(1), [best] = L.toSorted((s, t) => far(s[0], s[1], x, y) - far(t[0], t[1], x, y)); return { x: Math.round(best[0]), y: Math.round(best[1]) };
+}

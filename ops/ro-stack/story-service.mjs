@@ -35,7 +35,7 @@ function within(ms, promise) {
 
 // text：帳號 => 他看得到的文本（story-text 的 current，或只開幾章的 openPart），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
 // face(點他用的編號) → 人像（同 npc-chat 的 op stand），沒有就 undefined。ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
-export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn, passable = () => true, sameMap = () => false }) { // passable、sameMap：蝴蝶翅膀的落點（下面 nextStop）
+export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn, passable = () => true, roam = () => null, sameMap = () => false }) { // passable、roam、sameMap：蝴蝶翅膀的落點（下面 nextStop）
   const canChoose = ops.includes('choose');
   const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → { run: 第幾輪問的, asked: 整數 }；從頭再走一次之後，上一輪的不算
   const asked = createCoalescedKeyWriter({ write: async keys => {
@@ -81,9 +81,9 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     return any(lit) || any(said) ? { marks: { map, on: lit, ...(any(said) && { first: said }) } } : {};
   }
   // 手札的蝴蝶翅膀：城名 → 人名 → 再問一次才給。s.hint 記著問到哪一步、說的是誰；跳步、換了下一位就從第一步來
-  function nextStop(account, s, story, kind, place) { // 下一位和落點；沒開放、沒有固定位置、去不了＝null
-    const open = maps?.(account), n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
-    const cell = n && besideCell(n, passable); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map } : null;
+  function nextStop(account, s, story, kind, place) { // 下一位和落點；沒開放、不知道人在哪、去不了＝null
+    const open = maps?.(account), n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose, roam });
+    const cell = n && besideCell(n, passable); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map, ...(n.roams && { roams: true }) } : null;
   }
   function hint(account, s, story, { step: want, kind = 'main', turn = 0, hasty = 0 }, place, g) {
     const old = s.hint; s.hint = null; if (g.say !== 'town' && g.say !== 'person') return g;
@@ -94,7 +94,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, spot: { map: n.map, ...n.at } };
     const said = (list, at) => list?.[lineAt(list.length, at, account.characterId)], line = said(story.wing, turn), late = line && said(story.wingHasty, hasty), clips = [line, late].map(l => l?.audioUrl?.slice(l.audioUrl.lastIndexOf('/') + 1)).filter(Boolean);
     if (clips.length) { s.offers.delete('wing'); s.offers.set('wing', clips); } // 拿得到這兩句的錄音
-    return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }) };
+    return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }), ...(n.roams && { spot: { map: n.map, ...n.at } }) };
   }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {

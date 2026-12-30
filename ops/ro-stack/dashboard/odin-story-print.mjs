@@ -56,7 +56,7 @@ export function createPrinter({ page, win = window }) {
     /** 把現在畫面上的這一頁畫出來；bare：只要紙。回同一張畫布，下次會蓋掉 */
     print(scale, { bare = false } = {}) { const w = page.clientWidth + page.clientLeft * 2, h = page.clientHeight; canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); sheet(w, h); if (!bare) for (const e of page.children) walk(e, [0, 0, w, h]); return canvas; },
     /** 封面：只有皮面，沒有字 */
-    cover(scale) { const w = page.clientWidth, h = page.clientHeight; canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = '#3a2114'; g.fillRect(0, 0, w, h); const img = art.cover; if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, 0, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); } return canvas; },
+    cover(scale) { const w = page.clientWidth, h = page.clientHeight; canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = '#3a2114'; g.fillRect(0, 0, w, h); const img = art.cover; if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, (w - img.naturalWidth * k) / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); } return canvas; },
     close() { canvas.width = canvas.height = 1; for (const k of Object.keys(art)) delete art[k]; },
   };
 }
