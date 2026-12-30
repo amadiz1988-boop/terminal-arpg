@@ -1,5 +1,5 @@
 // 手札的測試頁：真的 odin-story-book.mjs 和樣式，伺服器是假的；故事只用 scripts/fixtures/npc-story，圖是這裡畫的占位圖。
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../..'), DASH = join(ROOT, 'ops/ro-stack/dashboard'), TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
@@ -29,15 +29,18 @@ export const BOOKS = Object.freeze({
   0: { chapter: 0, page: 1, more: false, chapters, puzzles: [], clues: [{ id: 'C801', name: '今天的湯', page: A.open, hint: A.asks[0].text, from: A.name, ...byA }, { id: 'C802', name: '村口的牌子', page: TOWN.npcs[2].open, from: B.name }] },
 });
 export const FILM = Object.freeze({ seconds: 9, lines: [{ at: 0.1, text: T.clues[0].page }, { at: 3, text: '湯匙躺在桌上，誰也沒碰它。昨晚廚房只有月光。' }, { at: 6, text: T.puzzles[0].text }] });
+// 字型網站的替身：真的一個字型檔（套件裡現成的），不連外網
+const VIEWER = join(ROOT, 'node_modules/playwright-core/lib/vite/traceViewer'), GLYPHS = () => readFileSync(join(VIEWER, readdirSync(VIEWER).find(f => f.endsWith('.ttf'))));
 const CSS = ['liquid-glass', 'game-glass', 'hero-card', 'odin-story'], PAGE = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${CSS.map(n => `<link rel="stylesheet" href="/${n}.css">`).join('')}</head><body style="margin:0;background:#345"><button id="was">原來的按鈕</button></body></html>`;
 
 // art：--journal-* 要接哪張圖（{ page: '/art/page.svg' }）；film：重看時伺服器回的（null＝不給看）；overrides：改壞用的檔；books：換掉整份假手札；still：當成不會動畫的舊瀏覽器（直接換頁、沒有封面）。回 { page, gets 載過的網址, errors, close }
-export async function openJournal(browser, { view = UP, books = BOOKS, film = FILM, art = {}, overrides = {}, still = false, scale = 1, args = {}, start = true } = {}) {
+export async function openJournal(browser, { view = UP, books = BOOKS, film = FILM, art = {}, overrides = {}, still = false, scale = 1, args = {}, start = true, serif = null } = {}) { // serif：字型網站幾毫秒才回（null＝連不上）
   const ctx = await browser.newContext({ viewport: view, hasTouch: true, deviceScaleFactor: scale }), page = await ctx.newPage(), gets = [], errors = []; if (still) await page.addInitScript(() => { Element.prototype.animate = undefined; }); page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route => {
     const path = new URL(route.request().url()).pathname; gets.push(path); if (path === '/') return route.fulfill({ contentType: 'text/html', body: PAGE.replace('</head>', `<style>.story-book{${Object.entries(art).map(([k, v]) => `--journal-${k}:url("${v}");`).join('')}}</style></head>`) }); const drawn = PICTURES[path] ?? DRAWN[path]; if (drawn) return route.fulfill({ contentType: 'image/svg+xml', body: drawn });
     const name = path.slice(1); try { return route.fulfill({ contentType: TYPES[extname(name)] ?? 'application/octet-stream', body: overrides[name] ?? readFileSync(join(DASH, name)) }); } catch { return route.fulfill({ status: 404, body: '' }); }
   });
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, async route => { const url = route.request().url(); gets.push(url); if (serif === null) return route.abort(); if (url.includes('googleapis')) return route.fulfill({ contentType: 'text/css', body: [400, 700].map(w => `@font-face{font-family:"Noto Serif TC";font-weight:${w};font-display:swap;src:url(https://fonts.gstatic.com/s/a.ttf)}`).join('') }); await new Promise(ok => { setTimeout(ok, serif); }); return route.fulfill({ contentType: 'font/ttf', headers: { 'access-control-allow-origin': '*' }, body: GLYPHS() }).catch(() => {}); });
   await page.goto('http://localhost/');
   await page.evaluate(async ([books, film, args, faces, films]) => {
     const { openStoryBook } = await import('/odin-story-book.mjs');
