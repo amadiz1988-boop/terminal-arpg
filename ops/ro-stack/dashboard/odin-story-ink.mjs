@@ -1,7 +1,9 @@
 // G8L-211 手札裡的圖：載到時算一次，變成一張透明的畫布，翻頁、靜止都直接用它。沒有計時器、沒有每格回呼，也不靠 CSS 的混色、濾鏡、遮罩（iPhone 的 Safari 一樣）。
 // 畫布上寫 data-as：drawn 畫在紙上（亮處透明，透出紙；四邊是每張不同的水彩邊）、photo 貼照片（舊相紙加膠帶）、face 人物（只收原圖被切斷的地方）。data-seed：同一張圖每次長一樣，不同的圖邊不重複；data-box：圖裡真的畫到的範圍。
-// 圖留在 <img data-src>（看不見，放大和重算用），畫布緊接在它後面。loadArt(img) 載、dropArt(img) 放掉，兩個都可以重複叫；版面大小變了再叫一次 loadArt 就重算。
-const PAPER = [236, 214, 174], SHARP = 2; // 紙的顏色；一點最多幾個像素
+// 圖留在 <img data-src>（看不見，放大和重算用），畫布緊接在它後面。loadArt(img) 載來畫（第二個給 false＝先抓好、先不畫）、drawArt(img) 現在畫、dropArt(img) 放掉，都可以重複叫；版面大小變了再叫一次就重算。
+// 畫好的留著（drawn，舊的在前）：同一張、同樣大小、同樣裁法不重畫，內容重新載入時直接從舊的那張搬過來；tidyArt(還要用的) 超過 LIMIT 就從最久沒用的放掉，freeArt() 全部放掉。
+const PAPER = [236, 214, 174], SHARP = 2, LIMIT = 24 * 1048576; // 紙的顏色；一點最多幾個像素；畫好的圖最多留幾個位元組
+const drawn = new Set(), wipe = c => { drawn.delete(c); c.width = c.height = 0; delete c.dataset.done; }, bytes = () => [...drawn].reduce((n, c) => n + c.width * c.height * 4, 0);
 const grain = new Float32Array(4096); for (let i = 0, s = 7; i < 4096; i++) { s = (s * 16807) % 2147483647; grain[i] = s / 2147483647; }
 const noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v), at = (i, j) => grain[((Y + j & 63) << 6) + (X + i & 63)]; return (at(0, 0) * (1 - f) + at(1, 0) * f) * (1 - g) + (at(0, 1) * (1 - f) + at(1, 1) * f) * g; };
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -60,18 +62,28 @@ function trace(img, rows = 60) {
   for (let i = 0; i < rows; i++) { let a = w, b = 0; for (const y of [i * 2, i * 2 + 1]) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 110) { a = Math.min(a, x); b = Math.max(b, x + 1); } l.push(a / w); r.push(b / w); } outlines.set(src, { l, r, ratio: nw / nh, small: nh < 200 ? nh : 0 });
 }
 const canvasOf = img => img.nextElementSibling?.tagName === 'CANVAS' ? img.nextElementSibling : null;
+function sizeOf(img, canvas) { const { box = '', bleed = '', low = '' } = canvas.dataset, k = Math.min(SHARP, img.ownerDocument.defaultView.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k); return { k, w, h, key: w && h ? `${img.dataset.src} ${w} ${h} ${box} ${bleed} ${low}` : '' }; }
+/** 畫好了、大小也對（或根本沒地方畫）：不用再畫 */
+export function drawnArt(img) { const c = canvasOf(img), key = c && sizeOf(img, c).key; return !key || c.dataset.done === key; }
+function reuse(img, canvas) { // 已經畫過一模一樣的：直接用，不用等圖
+  const { w, h, key } = sizeOf(img, canvas); if (!key) return false; if (canvas.dataset.done !== key) { const { as, seed } = canvas.dataset, old = [...drawn].find(c => c !== canvas && c.dataset.done === key && c.dataset.as === as && c.dataset.seed === seed); if (!old) return false; canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(old, 0, 0); if (!old.isConnected) wipe(old); canvas.dataset.done = key; } drawn.delete(canvas); drawn.add(canvas); return true;
+}
 async function ink(img) {
-  const canvas = canvasOf(img), doc = img.ownerDocument, nw = img.naturalWidth, nh = img.naturalHeight, { as, seed: name, box: cut, bleed = '', low = '' } = canvas?.dataset ?? {}; if (!canvas || !nw) return; const seed = seedOf(name), face = as === 'face', small = face && nh < 200; // small：走路小圖
+  const canvas = canvasOf(img), doc = img.ownerDocument, nw = img.naturalWidth, nh = img.naturalHeight, { as, seed: name, box: cut, bleed = '', low = '' } = canvas?.dataset ?? {}; if (!canvas || !nw || reuse(img, canvas)) return; const seed = seedOf(name), face = as === 'face', small = face && nh < 200; // small：走路小圖
   if (face) canvas.parentNode.style.aspectRatio = `${nw} / ${nh}`; // 人像：外框照原圖的比例，之後疊嘴型、眼睛的小圖塊用百分比放
-  const k = Math.min(SHARP, doc.defaultView.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k), key = `${img.getAttribute('src')} ${w} ${h} ${cut} ${bleed} ${low}`; if (!w || !h || canvas.dataset.done === key) return;
+  const { k, w, h, key } = sizeOf(img, canvas); if (!key) return;
   const [frame, tape] = as === 'photo' ? await Promise.all([paperOf(canvas, 'frame'), paperOf(canvas, 'tape')]) : []; if (!img.getAttribute('src') || canvas.dataset.done === key) return; canvas.width = w; canvas.height = h; const g = canvas.getContext('2d'); let box = cut?.split(',').map(Number); if (!(box?.length === 4 && box[0] + box[2] <= nw && box[1] + box[3] <= nh)) box = [0, 0, nw, nh];
   if (small) { g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 1] *= 0.965; d.data[i + 2] *= 0.9; } g.putImageData(d, 0, 0); } // 走路小圖一格一格放大，不糊
   else if (face) g.drawImage(picture(img, box, w, h, (px, W, H) => trim(px, W, H, k, seed), doc), 0, 0);
   else { if (bleed && as !== 'photo') { const s = Math.max(w / box[2], h / box[3]); box = [box[0] + (box[2] - w / s) / 2, box[1], w / s, h / s]; } /* 伸到紙邊的填滿，多的從下面裁 */ const s = as === 'photo' ? 1 : Math.min(w / box[2], h / box[3]), pw = box[2] * s, ph = box[3] * s; if (as === 'photo') photo(g, img, box, w, h, k, seed, frame, tape, doc); else g.drawImage(picture(img, box, pw, ph, (px, W, H) => wash(px, W, H, k, seed, { bleed, low: low ? low.split(',').map((v, i) => (i ? Number(v) : v)) : null }), doc), Math.round((w - pw) / 2), Math.round((h - ph) / 2)); }
-  canvas.dataset.done = key;
+  canvas.dataset.done = key; drawn.delete(canvas); drawn.add(canvas);
 }
-export function loadArt(img) { if (!img.dataset.src) return; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => { if (canvasOf(img)?.dataset.as === 'face') { trace(img); img.traced?.(); } void ink(img); }); /* traced：輪廓知道了，字照著它重新繞，再畫 */ } if (!img.getAttribute('src')) img.src = img.dataset.src; else if (img.complete) void ink(img); }
-export function dropArt(img) { img.removeAttribute('src'); const canvas = canvasOf(img); if (canvas) { canvas.width = canvas.height = 0; delete canvas.dataset.done; } }
+/** 照現在的大小畫；人像先看輪廓（traced：字照著它重新繞）再畫。soft：等到現在才好，淡淡浮出來，不硬跳 */
+export async function drawArt(img, soft = false) { if (!img.naturalWidth) return; const canvas = canvasOf(img), had = canvas?.dataset.done; if (canvas?.dataset.as === 'face') { trace(img); img.traced?.(); } await ink(img); if (soft && !had && canvas?.dataset.done) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
+export function loadArt(img, now = true) { if (!img.dataset.src) return; img.dueNow = now; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => { if (img.dueNow) void drawArt(img, true); }); } const canvas = canvasOf(img); if (canvas) reuse(img, canvas); if (!img.getAttribute('src')) img.src = img.dataset.src; else if (now && img.complete) void drawArt(img); }
+export function dropArt(img) { img.removeAttribute('src'); const canvas = canvasOf(img); if (canvas) wipe(canvas); }
+export function tidyArt(using) { let over = bytes() - LIMIT; for (const c of drawn) { if (over <= 0) return; if (using.has(c)) continue; over -= c.width * c.height * 4; if (c.isConnected) dropArt(c.previousElementSibling); else wipe(c); } }
+export const freeArt = () => { for (const c of drawn) wipe(c); }, artBytes = bytes;
 
 // 墨水記號：play 重看（一圈加三角）、say 再講一次（三角加兩道聲音）、stop 停。一筆一筆點上去，粗細不一
 const arc = (x, y, r, a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180; return [x + r * Math.cos(t) * (1 + 0.03 * Math.sin(t * 3)), y + r * Math.sin(t)]; });
