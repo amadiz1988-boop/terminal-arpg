@@ -62,8 +62,8 @@ export function fireLamp(light, [x, z], ground, tint) {
   return Object.assign([x + light.dir[0] * L.far, -ground + light.dir[1] * L.far, z + light.dir[2] * L.far, L.reach, ...light.color.map((c, i) => c * light.k * L.gain / near / Math.max(0.05, tint[i]))], { lead: L.lead }); // lead：人影挑光的時候多看重它幾倍，不然只有最亮的 0.4 秒贏過月亮，影子來不及轉
 }
 
-// kit：{ gl, glState, WebGL }；height(x, z) 往上為正；near(at)＝身邊的人（weather-stage 那一份）；emote(id, 表情)；calm()：玩家要不要減少動態
-export function createSkyTouches({ gfx, kit, height, near, emote, watch = () => {}, calm }) {
+// kit：{ gl, glState, WebGL }；height(x, z) 往上為正；near(at)＝身邊的人（weather-stage 那一份）；emote(id, 表情)
+export function createSkyTouches({ gfx, kit, height, near, emote, watch = () => {} }) {
   const mapsOf = k => new Set(placesOf(k).flatMap(p => PLACES[p].map(s => s.map))), ECLIPSE_MAPS = mapsOf('eclipse'), METEOR_MAPS = mapsOf('meteors'); let trees = { map: null, list: [] }, posts = { map: null, list: [] };
   let touch = null, kind = null, o = null, scanAt = -Infinity, poolAt = -Infinity, people = [], npcs = new Set(), lamps = [], pools = [], wet = 0;
   const leaves = gfx.coat.leaves = (map, models, scene, ground) => { // 載圖時一次，只在日蝕、流星雨會來的圖；出錯就沒有光斑、沒有燈柱影子，不影響載圖
@@ -84,7 +84,7 @@ export function createSkyTouches({ gfx, kit, height, near, emote, watch = () => 
       if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }
       if (!touch) { touch = INSTALL[e.kind]({ ...kit(), height, pool }); kind = e.kind; scanAt = poolAt = -Infinity; }
       scan(ms, me);
-      o = touch.step({ ms, event: { ...e, toward: w.toward }, hero: { x: me[0], z: me[1] }, people, view, proj, level, reduced: calm(), sun: w.sun, moon: w.moon, trees: trees.map === e.map ? trees.list : [], lamps, lamp: lampAt(lamps, ...me), pools, posts: posts.map === e.map ? posts.list : [] });
+      o = touch.step({ ms, event: { ...e, toward: w.toward }, hero: { x: me[0], z: me[1] }, people, view, proj, level, sun: w.sun, moon: w.moon, trees: trees.map === e.map ? trees.list : [], lamps, lamp: lampAt(lamps, ...me), pools, posts: posts.map === e.map ? posts.list : [] });
       gfx.coat.lamp = o?.light ? fireLamp(o.light, me, height(...me), tint) : null;
       for (const r of o?.reacts ?? []) if (npcs.has(r.id)) { emote(r.id, SKY_TOUCH.emote[r.kind]); if (o.look) watch(r.id, o.look, SKY_TOUCH.watchMs); } // 只有居民；玩家的角色不替他表情
       return o;

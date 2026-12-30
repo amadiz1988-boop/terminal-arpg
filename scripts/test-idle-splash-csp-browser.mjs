@@ -11,7 +11,7 @@ import {createFixture} from './world-tree-browser-fixture.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(import.meta.dirname, '..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
-const PROD_CSP = /"(default-src 'self'; script-src 'self'; style-src 'self';[^"]*)"/.exec(read('ops/ro-stack/dashboard.mjs'))?.[1];
+const PROD_CSP = /"(default-src 'self'; script-src 'self'; style-src 'self'[^"]*)"/.exec(read('ops/ro-stack/dashboard.mjs'))?.[1];
 assert.ok(PROD_CSP && !/unsafe-inline/.test(PROD_CSP), 'production CSP not found in dashboard.mjs');
 
 async function load(browser, {splash, blockCss = false}) {
