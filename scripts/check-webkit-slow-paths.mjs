@@ -32,6 +32,7 @@ export const ONCE = Object.freeze({
   'odin-finger-film.mjs': { '拿畫布上傳貼圖': [1, '大招「指滅」演的 20 秒裡，影片有新的一格才傳（一秒 30 次）；手機成本由 phone-lab ?ab=finger 量，沒過就不用這條路'] },
   'odin-gfx-light.mjs': { '問顯示晶片 isEnabled': [8, KEPT] },
   'odin-gfx-look.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
+  'odin-story-paper.mjs': { '拿畫布上傳貼圖': [1, '手札翻一張紙，掀起來那一下各印一張舊頁、新頁；之後每一格都不再傳'] },
   'odin-gfx-prints.mjs': { '問顯示晶片 isEnabled': [4, KEPT], '拿畫布上傳貼圖': [1, '第一次踩出坑時載入一次（解好的圖片）'] },
   'odin-gfx-rain.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-thunder.mjs': { '問顯示晶片 isEnabled': [2, KEPT], '拿畫布上傳貼圖': [1, '第一次打雷時畫一張，之後沿用'] },

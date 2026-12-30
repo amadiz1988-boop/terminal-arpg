@@ -812,6 +812,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-paper.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-print.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-turn.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-index.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-replay.mjs",
     "kind": "前端需要"
   },
