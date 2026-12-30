@@ -10,6 +10,7 @@ import { frontPages, inkIn, layPieces, listPages, numbers } from './odin-story-i
 import { askStop, createGift, inside, whom, wingTurns } from './odin-story-go.mjs';
 import { SPOKEN, speak } from './odin-story-talk.mjs';
 import { voiceElement } from './npc-voice-player.mjs';
+import { WAIT, loadFilm, waiting, within } from './odin-story-wait.mjs';
 
 const SOON = '後續準備中';
 export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${whom(r)}。${inside(r)}`, wing: r => `去找${whom(r)}。${inside(r)}`, here: r => `${whom(r)}就在這張地圖上，看看小地圖。${inside(r)}`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
@@ -74,21 +75,41 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   function again(w) { // 把那句話再講一次：按了才載；再按一次停。同時只有一個聲音
     const b = key('story-say', ''); b.setAttribute('aria-label', `再聽${w.name}說一次`); b.setAttribute('aria-pressed', 'false'); b.append(sign('say', 'story-mark')); const show = (kind, on) => { b.setAttribute('aria-pressed', String(on)); void ink.then(m => m.drawMark(b.firstChild, kind), () => {}); };
     b.addEventListener('click', event => {
-      event.stopPropagation(); const mine = b.getAttribute('aria-pressed') === 'true'; quiet(); if (mine || over) return; let used = false, stopped = false; const run = speak({ line: w.said, into: el('p', ''), win: doc.defaultView, step: 0, player: () => { used = true; return (player = voiceElement(doc.defaultView, player ?? voice())); }, over: () => { if (stopped) return; stopped = true; hush(false); quiet = () => {}; if (open) show('say', false); } });
-      if (!used) { run.stop(); /* 不然之後打開聲音會自己唸起來 */ tell('聲音關著，打開才聽得到。'); return; } if (stopped) return; hush(true); show('stop', true); quiet = () => run.stop();
+      event.stopPropagation(); const mine = b.getAttribute('aria-pressed') === 'true'; quiet(); if (mine || over) return; let used = false, stopped = false, cut = false, heard = false; const ring = waiting(b, { win: doc.defaultView, after: 150 }), run = speak({ line: w.said, into: el('p', ''), win: doc.defaultView, step: 0, player: () => { used = true; return (player = voiceElement(doc.defaultView, player ?? voice())); }, over: () => { if (stopped) return; stopped = true; ring.end(); if (used && !cut && !heard && open) tell(WAIT.lost); hush(false); quiet = () => {}; if (open) show('say', false); } });
+      if (!used) { ring.end(); run.stop(); /* 不然之後打開聲音會自己唸起來 */ tell('聲音關著，打開才聽得到。'); return; } if (stopped) return; hush(true); show('stop', true); player.addEventListener('playing', () => { heard = true; ring.end(); }, { once: true }); quiet = () => { cut = true; run.stop(); };
     }); return b;
   }
   function photo(s) { // 看過的過場圖：畫在紙上，或貼一張舊照片（不連著貼兩張）；點了放大，旁邊的記號從頭再放一次
     const img = placed.has(s.id) ? null : image(s.poster); if (!img) return null; placed.add(s.id); const box = el('figure', 'story-scene'), look = key('story-photo', ''), cut = s.art?.box; pasted = s.art?.as === 'photo' && !pasted; box.dataset.as = pasted ? 'photo' : 'drawn'; box.style.setProperty('--r', cut ? (cut[2] / cut[3]).toFixed(3) : '0.667'); look.setAttribute('aria-label', '放大看'); look.append(img, art(box.dataset.as, s.id, cut)); look.addEventListener('click', () => void show(look, s)); box.append(look); img.addEventListener('error', () => lost(box));
-    const play = key('story-play', ''); play.setAttribute('aria-label', '從頭再看一次'); play.append(sign('play', 'story-mark')); play.addEventListener('click', () => void show(play, s, true)); box.append(play); return box;
+    const play = key('story-play', ''); play.setAttribute('aria-label', '從頭再看一次'); play.append(sign('play', 'story-mark')); play.addEventListener('click', () => void replay(play, s)); box.append(play); box.film = s; return box;
   }
   const watched = new Set(); async function first(film) { // 還沒看過的過場：放一次，放完或跳過才告訴伺服器；同一支這次只放一次
     if (!film?.id || over || !open || watched.has(film.id)) return false; watched.add(film.id); quiet();
     try { const [{ openStoryReplay }, serif] = await Promise.all([import('./odin-story-replay.mjs'), serifReady(doc, wordsOf(film.lines ?? []))]); if (!open || over) return false; await new Promise(ok => { page.inert = true; over = openStoryReplay({ film, serif, home: page.parentNode, doc, leave: '跳過', done: () => { over = null; page.inert = false; ok(); } }).close; }); await send('seen', { film: film.id }); return open; } catch { return false; } // 沒記到：下次開手札伺服器會再給
   }
-  async function show(from, s, replay = false) { // 重看：按了才問伺服器（op film）；只看，不送 seen
+  // 重看過場：停在有過場的那一頁一秒就先抓（linger），按下去多半馬上能放；還沒抓完就在鍵上畫進度，抓完接著放。翻走就不抓了
+  let job = null, dwell = 0; // job：正在抓、或抓好了的那一支 { id, ready, part, busy 有人按了在等, seen 進度往哪送, stop }
+  function fetchFilm(s) {
+    if (job?.id === s.id) return job; job?.stop(); const win = doc.defaultView, mine = { id: s.id, part: null, busy: false, gone: false, seen: () => {}, off: () => {}, stop() { if (mine.gone) return; mine.gone = true; load?.free(); mine.off(); if (job === mine) job = null; } }; let load = null;
+    mine.ready = (async () => {
+      const [{ openStoryReplay }, r] = await within(win, WAIT.still, Promise.all([import('./odin-story-replay.mjs'), send('film', { film: s.id })])); if (!r?.film) throw Object.assign(new Error('no film'), { code: 'no film' }); if (mine.gone) throw new Error('stopped');
+      const film = { ...s, ...r.film }; load = loadFilm(film, { win, seen: part => { mine.part = part; mine.seen(part); } }); const [serif] = await Promise.all([serifReady(doc, wordsOf(film.lines ?? [])), load.done]); return { start: openStoryReplay, film, serif, src: load.src, clips: load.clips };
+    })(); mine.ready.catch(() => mine.stop()); return job = mine;
+  }
+  function linger() {
+    const win = doc.defaultView; if (!win || over) return; win.clearTimeout(dwell); const facing = () => { if (!open || page.querySelector('.story-lid')) return null; const b = sheet.getBoundingClientRect(); return [...body.querySelectorAll('.story-scene')].find(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2; return x > b.left && x < b.right; })?.film ?? null; }, s = facing();
+    if (job && job.id !== s?.id) job.stop(); if (!s || job || win.navigator.connection?.saveData) return; dwell = win.setTimeout(() => { if (!over && !thinking && doc.visibilityState !== 'hidden' && facing() === s) fetchFilm(s); }, WAIT.dwell);
+  }
+  async function replay(from, s) { // 只看，不送 seen
+    if (from.dataset.busy) { job?.stop(); return; } if (over || thinking) return; tell(''); quiet(); const win = doc.defaultView;
+    const given = doc.createElement('video'); given.playsInline = true; given.load(); player = voiceElement(win, player ?? voice()); // iPhone 只認「點下去的那一刻」碰過的元素：等抓完才做一個新的，會被改成靜音或不放
+    const ring = waiting(from, { win }), mine = fetchFilm(s); mine.busy = true; mine.off = ring.end; mine.seen = ring.set; ring.set(mine.part);
+    try { const { start, ...ready } = await mine.ready; if (!open || mine.gone || over || thinking) return; page.inert = true; ring.end(); over = start({ ...ready, given, voiceAudio: player, home: page.parentNode, doc, done: () => { over = null; page.inert = false; } }).close; }
+    catch (error) { if (!open || error?.message === 'stopped' || error?.name === 'AbortError') return; if (typeof error?.code === 'string') tell('現在放不出來，等一下再試試。'); else ring.lost(); } finally { mine.busy = false; ring.end(); }
+  }
+  async function show(from, s) { // 放大那張圖
     if (over || thinking || from.dataset.busy) return; from.dataset.busy = '1'; tell(''); quiet(); const mine = turn;
-    try { const [{ openStoryPhoto, openStoryReplay }, r] = await Promise.all([import('./odin-story-replay.mjs'), replay ? send('film', { film: s.id }) : null]), serif = replay && await serifReady(doc, wordsOf(r?.film?.lines ?? [])); if (!open || mine !== turn || over || thinking) return; if (replay && !r?.film) throw new Error('no film'); page.inert = true; from.dataset.busy = ''; over = (replay ? openStoryReplay : openStoryPhoto)({ film: replay ? { ...s, ...r.film } : s, serif, home: page.parentNode, doc, done: () => { over = null; page.inert = false; } }).close; }
+    try { const { openStoryPhoto } = await import('./odin-story-replay.mjs'); if (!open || mine !== turn || over || thinking) return; page.inert = true; from.dataset.busy = ''; over = openStoryPhoto({ film: s, home: page.parentNode, doc, done: () => { over = null; page.inert = false; } }).close; }
     catch { if (open && mine === turn) tell('現在放不出來，等一下再試試。'); } finally { from.dataset.busy = ''; }
   }
   function mark() { // 挑選時：每一頁變成可以按的，挑了的標第幾個
@@ -174,7 +195,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
     if (way.disabled) return; way.disabled = true; const k = kind, since = performance.now(); try { const r = await send('guide', { step, kind: k, ...(step > 1 && travel && turns.now()) }); if (r.say !== 'wing') await lettered(r); /* 翅膀不等字型 */ if (!open || k !== kind || thinking) return; if (r.say === 'wing' && travel) { give(r, since); return; } said.textContent = (GUIDE[r.say] ?? GUIDE.none)(r); ask(r.say === 'town' ? 2 : r.again && travel ? 3 : 1); if (r.again && travel) travel.warm(page, r.voice); if (r.say === 'here') travel?.near(r.spot); } catch { if (open && k === kind && !thinking) said.textContent = '現在想不出來，等一下再看看。'; } finally { if (!thinking && k === kind) said.hidden = false; way.disabled = false; }
   });
   const esc = event => { if (event.key !== 'Escape') return; if (over) over(); else close(); }, was = doc.activeElement;
-  function close() { if (!open) return; open = false; gift?.close(); quiet(); over?.(); pages?.close(); doc.removeEventListener('keydown', esc); page.remove(); was?.focus?.({ preventScroll: true }); done(); }
+  function close() { if (!open) return; open = false; doc.defaultView?.clearTimeout(dwell); job?.stop(); gift?.close(); quiet(); over?.(); pages?.close(); doc.removeEventListener('keydown', esc); page.remove(); was?.focus?.({ preventScroll: true }); done(); }
   const heading = (n, at) => { const text = n > 0 ? chapterName : ''; if (named.textContent !== text) named.textContent = text; const front = n >= 0 ? '' : at === 0 && body.querySelector('.story-fly') ? 'fly' : '1'; if ((page.dataset.front ?? '') !== front) { if (front) page.dataset.front = front; else delete page.dataset.front; } }; // 頁首：這一頁所屬的章名。扉頁、序、目錄不寫，標籤和按鈕也收起來；章名那一頁正文已經有大標，也不寫。支線伺服器沒有給名字，空著
   sheet.addEventListener('click', () => soak?.());
   function toIndex() { // 點頁碼、右上角那條書籤帶：翻到目錄那一頁；在別章、支線就先翻回書的前面
@@ -183,6 +204,6 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   for (const b of [number, ribbon]) b.addEventListener('click', toIndex);
   back.addEventListener('click', close); doc.addEventListener('keydown', esc); for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'click']) page.addEventListener(type, event => event.stopPropagation(), { passive: true });
   (typeof home === 'function' ? home() : home).append(page); back.focus({ preventScroll: true }); void load(kind === 'side' ? 0 : chapter ?? recall()?.c ?? null);
-  if (doc.defaultView) Promise.all([import('./odin-story-pages.mjs'), import('./odin-story-layout.mjs')]).then(([{ createPages, dressBook }, { createLayout }]) => { if (!open) return; layout = createLayout({ page, body, redo: () => pages?.fit() }); pages = createPages({ sheet, body, prev, next, number, arrange, laid, kept: remember, onto: heading, turned: () => { quiet(); soak?.(); fold(); }, ready: () => !over && !page.querySelector('.story-found'), leave: close, closed: kind === 'main' && !fresh.length && recall()?.id === 'cover', win: doc.defaultView }); pages.refresh(aim); pages.dressed(dressBook({ page, bent: pages.bent, win: doc.defaultView })); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; void ink.then(m => m.loadArt(img), () => { img.src = img.dataset.src; }); } }); // 載不到翻頁：一長頁往下捲
+  if (doc.defaultView) Promise.all([import('./odin-story-pages.mjs'), import('./odin-story-layout.mjs')]).then(([{ createPages, dressBook }, { createLayout }]) => { if (!open) return; layout = createLayout({ page, body, redo: () => pages?.fit() }); pages = createPages({ sheet, body, prev, next, number, arrange, laid, kept: (n, e) => { remember(n, e); linger(); }, onto: heading, turned: () => { if (job?.busy) job.stop(); quiet(); soak?.(); fold(); }, ready: () => !over && !page.querySelector('.story-found'), leave: close, closed: kind === 'main' && !fresh.length && recall()?.id === 'cover', win: doc.defaultView }); pages.refresh(aim); pages.dressed(dressBook({ page, bent: pages.bent, win: doc.defaultView })); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; void ink.then(m => m.loadArt(img), () => { img.src = img.dataset.src; }); } }); // 載不到翻頁：一長頁往下捲
   return { close, page, reload: () => load(kind === 'side' ? 0 : last), state: () => ({ open, kind, thinking, picks: [...picks] }), pages: () => pages?.state() ?? { paper: null } };
 }
