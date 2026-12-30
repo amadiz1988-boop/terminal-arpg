@@ -53,7 +53,7 @@ export const SERVER_CASES = [
     assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_eye'));
   }],
   // 諸神黃昏斷界 (Native process_odin_strike)
-  ...['std', 'slow', 'short'].map(tempo => [`strike ${tempo}`, accepted({action: 'odin_strike', tempo, viewerToken: 'page.a'}, {viewerToken: 'page.a', tempo})]),
+  ...['std', 'slow', 'short', 'finger'].map(tempo => [`strike ${tempo}`, accepted({action: 'odin_strike', tempo, viewerToken: 'page.a'}, {viewerToken: 'page.a', tempo})]),
   ['strike: unknown fields never reach Native', accepted({action: 'odin_strike', tempo: 'std', viewerToken: 'page.a', on: true, damage: 9, expectedRevision: 5}, {viewerToken: 'page.a', tempo: 'std'})],
   ['strike: no such version', invalid({action: 'odin_strike', tempo: 'fast', viewerToken: 'page.a'})],
   ['strike: version missing', invalid({action: 'odin_strike', on: true, viewerToken: 'page.a'})],

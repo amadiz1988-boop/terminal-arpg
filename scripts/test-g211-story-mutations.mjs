@@ -53,6 +53,7 @@ const SUITES = [
     ['q32 變負數', '- 1))) >>> 0;', '- 1)));'],
     ['會走動的人不替原本那一格開口', 'text.bind.body(command.cast)', '[text.bind.cast(command.cast)]'],
     ['同身體的另一位沒掛在他身上', '...(text.bind.walks[id] ? [text.bind.walks[id]] : [])', ''],
+    ['有記號的不先開', "if (best) here = here.filter((_, i) => marks[i] === best);", ''],
   ] },
   { file: '../ops/ro-stack/story-service.mjs', suite: './test-g211-story-engine.mjs', skip: '1,000 個角色', mutants: [
     ['還沒寫好就推', 'await within(timeoutMs, result.again ? store.restart(id, progress) : store.saveProgress(id, progress));', 'void store.saveProgress(id, progress).catch(() => {});'],
@@ -63,6 +64,8 @@ const SUITES = [
     ['不查距離', "if (!near && body.op !== 'choose') return reject('story_far');", ''],
     ['同身體的另一位還看原本那一格的距離', 'text.bind.walks[npc] || ', ''],
     ['點會走動的人不輪流', 's.turns.get(String(body.spot ?? body.cast))', 's.turns.get(body.spot)'],
+    ['進度沒讀就猜是誰', 'if (shared && !s.progress) try', 'if (false) try'],
+    ['先載的不是會開口的那位', "?? 0, p, { choose: canChoose }), url", '?? 0), url'],
     ['7 格也行', 'NEAR = 6', 'NEAR = 7'],
     ['選擇太遠也成立', "if (!near) return reject('story_far');", ''],
     ['猜謎不限次數', 'if (s.tries.length >= TRIES)', 'if (false)'],

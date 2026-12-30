@@ -68,7 +68,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   function voices(account, s, story, map) {
     const p = { ...emptyProgress(), ...s.progress, asked: s.asked }, out = {};
     for (const key of new Set(peopleOn(story, map).flatMap(n => n.keys))) {
-      const npc = whoIs(story, { op: 'open', [key.includes(':') ? 'spot' : 'cast']: key }, s.turns.get(key) ?? 0), url = npc && voice(account, npc, opening(story.npcs[npc], p).text)?.audioUrl; if (url) out[key] = url;
+      const npc = whoIs(story, { op: 'open', [key.includes(':') ? 'spot' : 'cast']: key }, s.turns.get(key) ?? 0, p, { choose: canChoose }), url = npc && voice(account, npc, opening(story.npcs[npc], p).text)?.audioUrl; if (url) out[key] = url;
     }
     return out;
   }
@@ -86,12 +86,14 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (body.op === 'bye') { s.talk = null; return { status: 'CONFIRMED' }; }
     const talking = s.talk && (body.op === 'choose' ? whoIs(s.talk.text, body) : body.npc) === s.talk.npc;
     const story = body.op !== 'open' && talking ? s.talk.text : latest; // 說到一半換版，這一段照舊的說完
-    let npc = null, turn = 0, near = true, place = null; const spoken = body.op === 'open' || body.op === 'ask' || body.op === 'choose';
+    const whole = () => ({ ...emptyProgress(), ...s.progress, asked: s.asked }); let npc = null, turn = 0, near = true, place = null; const spoken = body.op === 'open' || body.op === 'ask' || body.op === 'choose';
     if (body.op === 'solve') {
       s.tries = s.tries.filter(t => now() - t < 60_000); if (s.tries.length >= TRIES) return reject('story_busy'); s.tries.push(now());
     }
     if (spoken) {
-      turn = s.turns.get(String(body.spot ?? body.cast)) ?? 0; npc = whoIs(story, body, turn);
+      turn = s.turns.get(String(body.spot ?? body.cast)) ?? 0; const shared = body.op === 'open' && whoIs(story, body, 0) !== whoIs(story, body, 1);
+      if (shared && !s.progress) try { await loaded(id, s, story); } catch (e) { warn('npc story: 讀不到進度', e?.name); return reject('story_busy'); } // 好幾位共用時，要看進度才知道誰有新線索
+      npc = whoIs(story, body, turn, shared ? whole() : null, { choose: canChoose });
       if (!npc) return reject(body.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
       const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject(body.op === 'choose' ? 'story_locked' : 'story_off'); // 選擇：不說出有這個編號
       place = await where(account); near = isNear(story, npc, place); if (!near && body.op !== 'choose') return reject('story_far');
@@ -99,14 +101,14 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     if (body.op === 'look' || body.op === 'guide' || body.op === 'restart') {
       place = await where(account); if (body.op === 'look' && !open?.has(place?.map)) { s.shown = null; return reject(place?.map ? 'story_off' : 'story_busy'); }
     }
-    let result; const films = Boolean(latest.films), whole = () => ({ ...emptyProgress(), ...s.progress, asked: s.asked });
+    let result; const films = Boolean(latest.films);
     try {
       if (!s.progress) await loaded(id, s, story);
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
       const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
       if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
       result = body.op === 'seen' || body.op === 'film' ? filmStep(latest, whole(), body, s.offers)
-        : step(story, whole(), body, now(), turn, { choose: canChoose, extras: films && body.op === 'book' ? bookExtras(story, whole(), (who, line) => voice(account, who, line), face) : null });
+        : step(story, whole(), body.op === 'open' ? { op: 'open', npc } : body, now(), 0, { choose: canChoose, extras: films && body.op === 'book' ? bookExtras(story, whole(), (who, line) => voice(account, who, line), face) : null });
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」
     } catch (e) { warn('npc story: 讀不到進度', e?.name); return reject('story_busy'); } // 什麼都沒改，等一下再試
     if (result.error) return reject(result.error, result.push);

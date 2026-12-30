@@ -2769,7 +2769,7 @@ async function queueOwnershipCommand(
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
     // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO). strikeId: the commandId of the strike whose picture the player skips.
-    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    if ((strike ? !['std', 'slow', 'short', 'finger'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
     payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
@@ -4506,7 +4506,7 @@ const connectionChatCache = createConnectionChatCache({
 });
 // G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）。on 是排程版號：排程在頁面自己算，改了天氣名單或時間就加 1（app.js weatherWanted 一起改），
 // 換版前就開著的舊頁面認不得新版號，會自己收掉天氣，重新整理才有新的；不然它會照舊排程演
-const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 2 } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
+const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 3 } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
