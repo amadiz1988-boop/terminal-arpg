@@ -3,16 +3,37 @@
 // 解不開、或 AudioContext 叫不醒，才退回同一個元素播。在手勢裡播無聲的那一下沒有 clip，固定走元素，把它解鎖。
 // 用法：player.clip = Blob; player.src = 網址; await player.play()。CSP 不准 fetch blob:，所以要另外給 Blob。
 import { onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
-const EVENTS = ['playing', 'pause', 'ended', 'error', 'timeupdate', 'durationchange', 'seeked', 'waiting'], WAKE = 400; // 叫醒 AudioContext 最多等幾毫秒
+// 聲音的時鐘會停（使用者 12/30 iPhone：整段沒聲音，字只出第一個就不動）：來電、麥克風、切走再回來之後，state 還寫著 running，currentTime 卻不再走。
+// 所以只信「時鐘有沒有往前走」：走了才算開始播（playing 事件、play() 的結果）；停住就叫醒，叫不醒退回元素；播到一半停住，字照一般時間接著出，到長度就當這句說完。
+const EVENTS = ['playing', 'pause', 'ended', 'error', 'timeupdate', 'durationchange', 'seeked', 'waiting'], WAKE = 400, STILL = 300, STALL = 400, SLOW = 2000; // 毫秒：叫 AudioContext 做事最多等多久；多久沒走算停住；播放中停多久字就自己走；解碼、元素開播最多等多久
+const nap = (win, ms) => new Promise(done => { win.setTimeout(done, ms); });
+const within = (win, ms, job) => Promise.race([Promise.resolve(job).then(() => true, () => false), nap(win, ms).then(() => false)]);
+async function moves(win, read, ms) { const from = read(), end = performance.now() + ms; while (read() === from) { if (performance.now() >= end) return false; await nap(win, 15); } return true; }
+let waking = null;
+// 全頁共用的那個 AudioContext（app.js pageAudioContext）現在真的在走嗎？停住就叫醒；回傳走不走。音樂、音效、語音都接在上面，一起恢復。
+// media-volume.js 每次點畫面、切回前景叫一次；語音開不了口時自己叫；錄影也可以用。同時只跑一個。state 是 running 時 resume() 什麼都不做，要先 suspend()
+export function wakeAudio(win = window) {
+  return waking ??= (async () => {
+    const context = win.pageAudioContext?.(); if (!context) return false;
+    const goes = () => (context.state === 'running' ? moves(win, () => context.currentTime, STILL) : false); let bad = context.state === 'interrupted';
+    if (context.state !== 'running') await within(win, WAKE, context.resume());
+    let ok = await goes();
+    if (!ok && context.state === 'running') { bad = true; await within(win, WAKE, context.suspend()); await within(win, WAKE, context.resume()); ok = await goes(); }
+    if (bad) { noteVoice('frozen'); if (ok) noteVoice('woke'); }
+    win.roMediaVolume?.clock(ok); return ok;
+  })().catch(() => false).finally(() => { waking = null; });
+}
 class VoicePlayer extends EventTarget {
-  #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; clip = null; // #run：這一次播放 { buffer, node, gain, from, media, over }
+  // #run：這一次播放 { buffer, node, gain, from, media, over, began 真的在響, raw／seen 時鐘上次走到第幾秒／那是什麼時候, slip 停住之後字自己走 { from, at }, top 念到第幾秒（不倒退）, timer }
+  #win; #media; #run = null; #src = ''; #volume = 1; #muted = false; clip = null;
   constructor(win, media) {
     super(); this.#win = win; this.#media = media ?? new win.Audio();
-    for (const type of EVENTS) this.#media.addEventListener(type, () => { if (this.#run?.media) this.dispatchEvent(new Event(type)); });
+    for (const type of EVENTS) this.#media.addEventListener(type, () => { const run = this.#run; if (run?.media && !run.over && (type !== 'playing' || run.began)) this.dispatchEvent(new Event(type)); });
   }
   #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = this.#volume; this.#media.muted = this.#muted; }
-  #drop() { const run = this.#run; this.#run = null; if (!run) return; if (run.media) this.#media.pause(); if (run.node) { run.node.onended = null; try { run.node.stop(); } catch { /* 已經停了 */ } this.#free(run); } }
-  #free(run) { if (run.over) return; run.over = true; run.gain.disconnect(); this.#win.roMediaVolume.voice(-1); }
+  #drop() { const run = this.#run; this.#run = null; if (run) this.#halt(run); }
+  #halt(run) { const quiet = run.over; this.#free(run); if (run.media) this.#media.pause(); if (run.node && !quiet) { run.node.onended = null; try { run.node.stop(); } catch { /* 已經停了 */ } } }
+  #free(run) { this.#win.clearInterval(run.timer); if (run.over) return; run.over = true; if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume.voice(-1); } }
   canPlayType(type) { return this.#media.canPlayType(type); }
   get src() { return this.#src; }
   set src(value) { this.#drop(); this.#src = value; }
@@ -21,26 +42,45 @@ class VoicePlayer extends EventTarget {
   set volume(value) { this.#volume = value; this.#level(); }
   get muted() { return this.#muted; }
   set muted(value) { this.#muted = Boolean(value); this.#level(); }
-  get paused() { return !this.#run || (this.#run.media ? this.#media.paused : this.#run.over === true); }
-  get ended() { return this.#run?.media ? this.#media.ended : this.#run?.over === true; }
+  get paused() { const run = this.#run; return !run || run.over === true || (run.media && run.began ? this.#media.paused : false); }
+  get ended() { const run = this.#run; return run?.over === true || (run?.media ? this.#media.ended : false); }
   get error() { return this.#run?.media ? this.#media.error : null; }
   get duration() { return this.#run?.buffer?.duration ?? (this.#run?.media ? this.#media.duration : NaN); }
-  get currentTime() { const run = this.#run; return run?.node ? Math.min(run.buffer.duration, Math.max(0, run.context.currentTime - run.from)) : run?.media ? this.#media.currentTime : 0; }
+  #raw(run) { return run.node ? Math.min(run.buffer.duration, Math.max(0, run.context.currentTime - run.from)) : run.media ? this.#media.currentTime : 0; }
+  get currentTime() {
+    const run = this.#run; if (!run) return 0; if (!run.timer) return this.#raw(run);
+    const t = run.slip ? run.slip.from + (performance.now() - run.slip.at) / 1000 : this.#raw(run), long = this.duration; return run.top = Math.max(run.top, t > long ? long : t);
+  }
+  #watch(run) { // 每 0.1 秒看時鐘有沒有走。停住：字照一般時間走，同時去叫醒；到長度還沒回來就當這句說完，後面的照接。時鐘回來：字等聲音追上
+    const raw = this.#raw(run), now = performance.now(); if (raw !== run.raw) { Object.assign(run, { raw, seen: now, slip: null }); return; }
+    if (!run.slip) { if (now - run.seen < STALL) return; run.slip = { from: run.top, at: run.seen + STALL }; if (run.began) void wakeAudio(this.#win); }
+    if (run.began && !(this.currentTime < this.duration)) { noteVoice('stalled'); this.#halt(run); this.dispatchEvent(new Event('ended')); }
+  }
   pause() { if (!this.paused) { this.#drop(); this.dispatchEvent(new Event('pause')); } else this.#drop(); }
   async #decode() {
-    const context = this.clip ? this.#win.pageAudioContext?.() : null; if (!context) return null;
-    if (context.state !== 'running') { await Promise.race([context.resume(), new Promise(done => { this.#win.setTimeout(done, WAKE); })]); if (context.state !== 'running') return null; }
-    return { context, buffer: await context.decodeAudioData(await this.clip.arrayBuffer()) };
+    const win = this.#win, context = win.pageAudioContext?.(); if (!context) return null;
+    if ((context.state !== 'running' || win.roMediaVolume.dead) && !await wakeAudio(win)) return null;
+    let buffer = null; await within(win, SLOW, this.clip.arrayBuffer().then(bytes => context.decodeAudioData(bytes)).then(got => { buffer = got; })); return buffer && { context, buffer };
   }
   async play() {
-    this.#drop(); const run = this.#run = {}; let made = null;
-    try { made = await this.#decode(); } catch { /* 解不開：下面用元素播 */ }
-    if (this.#run !== run) throw new DOMException('stopped', 'AbortError');
-    if (!made) { run.media = true; this.#media.src = this.#src; this.#level(); await this.#media.play(); return; }
-    const { context, buffer } = made, node = context.createBufferSource(), gain = context.createGain();
-    Object.assign(run, { context, buffer, node, gain, from: context.currentTime }); node.buffer = buffer; node.connect(gain); gain.connect(context.destination); this.#level();
-    node.onended = () => { this.#free(run); if (this.#run === run) this.dispatchEvent(new Event('ended')); };
-    this.#win.roMediaVolume.voice(1); node.start(); this.dispatchEvent(new Event('playing'));
+    this.#drop(); const win = this.#win, media = this.#media, run = this.#run = { raw: 0, seen: performance.now(), slip: null, top: 0 }, mine = () => { if (this.#run !== run) throw new DOMException('stopped', 'AbortError'); };
+    if (!this.clip) { Object.assign(run, { media: true, began: true }); media.src = this.#src; this.#level(); await media.play(); return; } // 手勢裡播無聲的那一下：把元素解鎖
+    run.timer = win.setInterval(() => this.#watch(run), 100);
+    const made = await this.#decode(); mine(); let still = Boolean(win.roMediaVolume.dead);
+    if (made) {
+      const { context, buffer } = made, node = context.createBufferSource(), gain = context.createGain();
+      Object.assign(run, { context, buffer, node, gain, from: context.currentTime }); node.buffer = buffer; node.connect(gain); gain.connect(context.destination); this.#level();
+      node.onended = () => { this.#free(run); if (this.#run === run && run.began) this.dispatchEvent(new Event('ended')); };
+      win.roMediaVolume.voice(1); node.start();
+      const goes = await moves(win, () => context.currentTime, STILL) || await wakeAudio(win); mine();
+      if (goes) { run.began = true; this.dispatchEvent(new Event('playing')); if (run.over && this.#run === run) this.dispatchEvent(new Event('ended')); return; }
+      node.onended = null; try { node.stop(); } catch { /* 沒開始 */ } gain.disconnect(); win.roMediaVolume.voice(-1); Object.assign(run, { node: null, gain: null }); still = true;
+    }
+    run.media = true; media.src = this.#src; this.#level(); let refused = null; // 解不開，或叫不醒：同一個元素播（iPhone 要在手勢裡播過）
+    const started = await within(win, SLOW, media.play().catch(error => { refused = error; throw error; })); mine();
+    const goes = started && (await moves(win, () => media.currentTime, STALL) || media.ended); mine();
+    if (!goes) { this.#drop(); throw refused ?? new DOMException('clock is still', 'FrozenError'); }
+    run.began = true; if (still) noteVoice('spare'); this.dispatchEvent(new Event('playing'));
   }
 }
 // media：已經在手勢裡播過的元素（沒有就自己做一個，第一次 play 要在手勢裡）
@@ -52,10 +92,11 @@ export function askSound(place, again, win = window, doc = win.document) {
   key.type = 'button'; key.className = 'lg-key sound-off'; key.textContent = SOUND_OFF; key.addEventListener('click', event => { event.stopPropagation(); openSound(); }); place(key);
   return end;
 }
-// 真機紀錄（odin-hunt-diary.mjs 的 voice 那一筆）：這一頁 NPC 語音播了幾句（played）、字先出完聲音才到（late）、沒等到（lost）、手機擋下（blocked）、解不開（decode）、當時關著音效（silent）、用過幾次麥克風（mic）。只有次數，不記內容
+// 真機紀錄（odin-hunt-diary.mjs 的 voice 那一筆）：這一頁 NPC 語音真的出聲幾句（played：時鐘有走才算）、字先出完聲音才到（late）、沒等到（lost）、手機擋下（blocked）、解不開（decode）、當時關著音效（silent）、用過幾次麥克風（mic）。只有次數，不記內容
 // 點居民的第一句：taps 有錄音的點了幾次、heard 出了聲幾次、fast 其中 0.3 秒內幾次、tapMs 出聲合計毫秒、tapMax 最慢幾毫秒（taps 減 heard＝有錄音卻沒出聲）
 // 播報（天氣、航班、機長，odin-weather-news.mjs）一段一段算：news 有出聲、newsBlocked 手機擋下、newsDecode 解不開、newsLost 沒等到；沒去要音檔的：newsMuted 靜音或音效關、newsZero 音量 0、newsOff 語音鈕關、newsNone 這句沒有錄音
-const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0, taps: 0, heard: 0, fast: 0, tapMs: 0, tapMax: 0, news: 0, newsBlocked: 0, newsDecode: 0, newsLost: 0, newsMuted: 0, newsZero: 0, newsOff: 0, newsNone: 0 }, write = () => void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {});
+// 聲音的時鐘：frozen 停住幾次、woke 其中叫醒幾次、spare 改用元素救回來幾句、stalled 播到一半停住沒救回來（字照走完）幾句、mute 整句只出字幾句
+const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0, taps: 0, heard: 0, fast: 0, tapMs: 0, tapMax: 0, news: 0, newsBlocked: 0, newsDecode: 0, newsLost: 0, newsMuted: 0, newsZero: 0, newsOff: 0, newsNone: 0, frozen: 0, woke: 0, spare: 0, stalled: 0, mute: 0 }, write = () => void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {});
 export const noteVoice = way => { counts[way]++; write(); };
 export const noteTap = ms => { if (ms === null) counts.taps++; else { const n = Math.round(ms); counts.heard++; counts.fast += n <= 300; counts.tapMs += n; counts.tapMax = Math.max(counts.tapMax, n); } write(); };
-export const lostBy = error => ({ NotAllowedError: 'blocked', NotSupportedError: 'decode', EncodingError: 'decode' })[error?.name] ?? 'lost';
+export const lostBy = error => ({ NotAllowedError: 'blocked', NotSupportedError: 'decode', EncodingError: 'decode', FrozenError: 'mute' })[error?.name] ?? 'lost';
