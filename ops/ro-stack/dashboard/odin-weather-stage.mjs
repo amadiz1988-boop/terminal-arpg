@@ -179,7 +179,7 @@ export function installWeatherArt(P) {
     if (P.watch?.(id, way, ms)) return; const m = EntityManager.get(id); if (!m || m.walk?.total) return;
     const was = turned.get(id)?.was ?? m.direction, dir = heading(way[0], way[1]); m.direction = dir; turned.set(id, { was, dir, until: gfx.clock() + ms });
   }, turnBack = all => { for (const [id, t] of turned) if (all || gfx.clock() >= t.until || gfx.clock() < t.until - 20e3) { turned.delete(id); const m = EntityManager.get(id); if (m?.direction === t.dir) m.direction = t.was; } }; // 這段時間被別的事轉走的不動他
-  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), skies = createSkyTouches({ gfx, kit: () => kitOf(Renderer.gl), height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, near, emote: (id, emo) => P.local?.({ e: 'emo', id, emo }), watch: lookUp, calm: () => still?.matches === true }); // 四個天象的互動
+  const skies = createSkyTouches({ gfx, kit: () => kitOf(Renderer.gl), height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, near, emote: (id, emo) => P.local?.({ e: 'emo', id, emo }), watch: lookUp }); // 四個天象的互動
   const wonderNow = e => { const env = gfx.shadowLight.env; return wonderOf(e, gfx.clock(), { ...env.sun, night: env.skyNight ?? env.tod.night, cover: P.skyLook().cover ?? 0, photo: P.photoSun() }); };
   function sheetOf(gl, e) { // 怪物圖：龍捲風那張圖才載，一場一次；載不到就只捲東西
     if (e.kind !== 'tornado') return null;
@@ -205,21 +205,21 @@ export function installWeatherArt(P) {
   };
   // 雷暴：警戒期就編好，第一道才不會頓。先火花、焦痕、煙，再閃電與閃光；打在附近的那一下多一盞真的燈，居民嚇一跳
   function strike(e, ms, view, proj) {
-    const kit = kitOf(Renderer.gl), groundAt = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, me = heroAt(), calm = still?.matches === true; bolt ??= installBolt(kit); storm ??= installStorm({ ...kit, heightAt: groundAt }); bolt.prepare(); storm.prepare(); if (!me) return;
+    const kit = kitOf(Renderer.gl), groundAt = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, me = heroAt(); bolt ??= installBolt(kit); storm ??= installStorm({ ...kit, heightAt: groundAt }); bolt.prepare(); storm.prepare(); if (!me) return;
     const strikes = storm.strikes(e), { flash, omen } = momentOf(strikes, ms), crowd = omen || (flash?.kind === 'near' && startled !== flash.id) ? near(me) : [];
     if (flash?.kind === 'near' && startled !== flash.id) { startled = flash.id; for (const q of crowd) if (q.npc && Math.hypot(q.x - flash.x, q.z - flash.y) <= STORM.flinch) P.local?.({ e: 'emo', id: q.id, emo: SKY_TOUCH.emote.look }); }
-    gfx.coat.lamp = level() < 4 ? strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint, calm) : null;
-    last.draws = storm.frame({ ms, strikes, people: omen ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level(), calm }) + bolt.frame({ strike: flash, strength: e.strength, calm, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
+    gfx.coat.lamp = level() < 4 ? strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint) : null;
+    last.draws = storm.frame({ ms, strikes, people: omen ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level() }) + bolt.frame({ strike: flash, strength: e.strength, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
   }
   // 櫻吹雪、落葉：空中的、會跑的、葉堆、身上積的，一次畫完；最強的那一瞬身邊的居民抬頭看
   function blow(e, ms, view, proj) {
-    const env = gfx.shadowLight.env, me = heroAt(), calm = still?.matches === true, up = (x, z) => Math.max(Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, gfx.waterUp()); if (!me || env.indoor || !(sway(e, ms) > 0)) return;
+    const env = gfx.shadowLight.env, me = heroAt(), up = (x, z) => Math.max(Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, gfx.waterUp()); if (!me || env.indoor || !(sway(e, ms) > 0)) return;
     drift ??= installDrift({ ...kitOf(Renderer.gl), foliage: gfx.foliage, light: gfx.shadowLight, heightAt: up });
     heaps ??= { gusts: gustsOf(e), state: createDrift({ kind: e.kind, piles: e.kind === 'leaves' ? pilesOf(e, { open: (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0 }) : [] }), at: ms, seen: null };
     const men = near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, y: up(q.x + 0.5, q.z + 0.5), bare: q.mob, npc: q.npc })), gust = heaps.gusts.find(t => ms >= t && ms < t + 1000);
     heaps.state.step(Math.min(0.1, Math.max(0, ms - heaps.at) / 1000), men); heaps.at = ms;
     if (gust && heaps.seen !== gust) { heaps.seen = gust; for (const q of men) if (q.npc) P.local?.({ e: 'emo', id: q.id, emo: SKY_TOUCH.emote.look }); }
-    last.draws = drift.frame({ ms, event: e, gusts: heaps.gusts, state: heaps.state, people: men, view, proj, center: me, tint: env.tod.tint, strength: sway(e, ms), level: level(), calm });
+    last.draws = drift.frame({ ms, event: e, gusts: heaps.gusts, state: heaps.state, people: men, view, proj, center: me, tint: env.tod.tint, strength: sway(e, ms), level: level() });
   }
   let borne = null; if (gfx.bodies) gfx.bodies.swirl = (t, from) => { const ms = gfx.clock(), e = on && live && FUNNEL_OF[live.kind] ? live : null, G = e && funnelShape(shaped(e, ms, 0), ms); if (!G) return null; borne = { ...carryAt(t, from, G.at.pos, G), ms }; return borne; }; // 有人被捲走：繞著現在這根柱子轉
   // 主角自己被捲走：接著演漩渦裡面（自己一張畫布，換圖也不斷）
