@@ -14,7 +14,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 // hero 主角算幾格高。主角在畫面上越大（沉浸的近鏡頭），few 佔幾成開始減團數、幾成減到剩 KEEP 第一個數（濃度約剩一半，臉前面再淡一點）；less 再近一點減到第二個數（畫素量不比正常距離多）；near 幾成開始收、幾成完全不畫，只留腳下
 export const AURA = Object.freeze({ at: Object.freeze([0.2, 0.4, 0.6, 0.8]), foot: Object.freeze([0.75, 1.25, 1.7, 2.07]), solid: Object.freeze([0.5, 0.85, 0.95, 1]), swirl: Object.freeze([0, 0, 0.5, 1]), tall: Object.freeze([0.6, 0.6, 0.62, 1]),
   creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, orbitMs: 7000, beat: 0.5, pull: Object.freeze([0.35, 2, 2.2]), steep: 1.2, retryMs: 30000, hero: 2.9, few: Object.freeze([0.3, 0.42]), less: Object.freeze([0.45, 0.62]), near: Object.freeze([0.75, 0.9]), cell: Object.freeze([128, 64]), brewMs: Object.freeze([48, 100]) }); // cell 一團雲的小圖最多幾點見方、brewMs 多久重畫一次（平常、撐不住時）
-const PUFFS = 36, KEEP = [13, 8], STARS = 24, SEG = 8, GRID = 6, GRAIN = 128, UNIT = 18, RANGE = 2.2; // 幾團雲、近鏡頭剩幾團（近、很近）、幾顆星、一團切成幾段（雲絲要彎）；小圖一排幾格、亂數小圖邊長、它綁在第幾個貼圖單元（0～17 都有人用：odin-actor-shadow.mjs UNIT）、小圖存到多亮
+const PUFFS = 36, KEEP = [13, 8], STARS = 24, SEG = 8, GRID = 6, GRAIN = 128, UNIT = 18, RANGE = 2.2; // 幾團雲、近鏡頭剩幾團（近、很近）、幾顆星、一團切成幾段（雲絲要彎）；小圖一排幾格、亂數小圖邊長、它綁在第幾個貼圖單元（0～31 都有人用；18 和城鎮地面的凹凸輪流用，畫之前要綁回自己的：odin-gfx-look.mjs stone）、小圖存到多亮
 const KEYS = ['foot', 'solid', 'swirl', 'tall'];
 // 神力 → 現在該長成什麼樣子，寫進 out。過一關（和那一聲鼓同時）明顯長大一截，兩關之間慢慢長
 export function auraAt(level, out = {}) {
@@ -86,14 +86,14 @@ export function createAura({ gl, program, bitmap, texture, turn, level, art, gro
     } catch (error) { retry = now() + AURA.retryMs; console.warn('[odin-strike] aura', error); } finally { if (owner === mine) busy = false; }
   }
   let owner = null; const was = [NaN, NaN, 0, 0]; // owner：還沒載完就被收掉，晚到的圖不要；was：上次量地面時的位置、半徑、高度。pot：雲團的小圖 { tex, fb, cell, at 何時畫的, few }；near：主畫面上主角多大；laid：這個鏡頭的參數腳下那一趟已經送過
-  function scatter() { // 亂數小圖：每個格點的亂數先算好（以前著色器裡每點現算的同一條式子，所以紋路一模一樣）。綁在自己的單元，不用每格重綁
+  function scatter() { // 亂數小圖：每個格點的亂數先算好（以前著色器裡每點現算的同一條式子，所以紋路一模一樣）。綁在 UNIT，每次畫之前 ready 綁回來
     const d = new Uint8Array(GRAIN * GRAIN); for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) { let n = (Math.imul(x < GRAIN / 2 ? x : x - GRAIN, 1664525) + Math.imul(y < GRAIN / 2 ? y : y - GRAIN, 22695477)) >>> 0; n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n ^= n >>> 13; d[y * GRAIN + x] = Math.round((n & 0xffffff) / 16777215 * 255); }
     grain = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + UNIT); gl.bindTexture(gl.TEXTURE_2D, grain); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, GRAIN, GRAIN, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.activeTexture(gl.TEXTURE0);
   }
   function drop() { if (!pot) return; gl.deleteTexture(pot.tex); gl.deleteFramebuffer(pot.fb); pot = null; }
   function ready() { // 程式編好了：位置只查一次，不會變的參數只送一次
     const next = program(); if (!next) return false; if (next !== P) { P = next; for (const k of ['uMV', 'uPR', 'uAt', 'uSize', 'uKind', 'uA', 'uLight', 'uTurn', 'uOrbit', 'uTime', 'uFew', 'uTone', 'uNeb', 'uGrain', 'uH']) loc[k] = gl.getUniformLocation(P.p, k); gl.useProgram(P.p); gl.uniform1i(loc.uNeb, 0); gl.uniform1i(loc.uGrain, UNIT); }
-    vao ??= gl.createVertexArray(); if (!grain) scatter(); return true;
+    vao ??= gl.createVertexArray(); if (!grain) scatter(); else { gl.activeTexture(gl.TEXTURE0 + UNIT); gl.bindTexture(gl.TEXTURE_2D, grain); gl.activeTexture(gl.TEXTURE0); } return true;
   }
   function cloud(side, alpha, pull) { if (!pot) return; gl.bindTexture(gl.TEXTURE_2D, pot.tex); gl.uniform1f(loc.uA, alpha); gl.uniform4f(loc.uSize, show.tall, side, 0, pull); gl.uniform1f(loc.uKind, 1); gl.drawArraysInstanced(gl.TRIANGLES, 0, SEG * 6, PUFFS); gl.uniform1f(loc.uKind, 2); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, STARS); }
   function drape([x, y, z], r) { // 腳下那片貼著地面：主角走動或長大時才重量

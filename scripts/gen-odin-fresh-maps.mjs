@@ -13,7 +13,6 @@ const REPO = resolve(import.meta.dirname, '..'), DASH = join(REPO, 'ops/ro-stack
 // 海：看過俯瞰圖與地名定的（之後換海面版，odin-sea.mjs SEAS），這裡只負責不要把它們分成河、湖。同一批裡沒列到、四面都是水的島，照形狀也認得出來
 const SEA = new Set('alberta izlude izlude_a izlude_b izlude_c izlude_d comodo cmd_fild02 cmd_fild04 cmd_fild07 cmd_fild09 malangdo ayothaya amatsu lasagna harboro1 malaya dewata brasilis moscovia mosk_fild02 tur_dun01 hugel hu_fild06 odin_tem01 odin_tem02 odin_tem03 nameless_n moc_fild16 moc_fild17 moc_fild18 pay_fild06 pay_fild09 pay_fild10 lou_fild01 gef_fild01 gef_fild09 prt_fild06'.split(' '));
 const MOAT = new Set(['prontera', 'prt_fild01']); // 普隆德拉的護城河（跨兩張圖）岸是土坡，照形狀像河，其實不流
-const OWN = new Set(['iz_dun00', 'iz_dun01']); // 海底洞窟的水是另一套（odin-undersea.mjs）
 const SPECIAL = { 4: 'lava', 6: 'lava', 5: 'swamp', 8: 'swamp', 9: 'swamp', 7: 'magic', 10: 'magic', 11: 'magic' }; // 原廠水的種類（Loaders/World.js water.type）：這幾種不是清水，照舊
 
 // { W, H（片數，一片 2 格）, up（有地面的頂面）, wet（在水面下）, type }
@@ -50,7 +49,7 @@ export function pieces({ W, H, wet, up }) {
 }
 export function kindOf(p, { W, H, type }, map, indoor) {
   if (SPECIAL[type]) return SPECIAL[type]; const bend = p.long / Math.max(1, p.wide), size = p.n / (W * H);
-  if (p.open && SEA.has(map) && size > 0.02) return 'sea'; if (p.open && p.sides === 4 && size > 0.5) return indoor ? 'cave' : 'sea'; // 四邊都是水、佔一半以上＝島；室內的（火山島）另列
+  if (p.open && SEA.has(map) && size > 0.02) return 'sea'; if (p.open && p.sides === 4 && size > 0.5) return indoor ? 'lake' : 'sea'; // 四邊都是水、佔一半以上＝島；室內的（海盜地洞、火山島）是洞裡的靜水
   if (p.run >= 7 && (indoor || (p.wide < 30 && !(p.sides >= 2 && p.run < 14))) || (indoor && !p.sides && p.open > p.shore)) return 'canal'; // 直直的岸，或四周沒有地面的水槽
   if ((p.sides >= 2 && bend >= 1.8) || (bend >= 3 && p.long >= 24 && (p.sides || p.R < 7)) || (p.span > 0.35 && p.n < 0.12 * W * H)) return 'river'; // 穿過圖的、又長又窄的（沒有通到圖外的，寬的地方不能太寬：那是狹長的湖，水不流）、沿著圖邊一段一段露出來的
   return p.R >= 7 ? 'lake' : 'pond';
@@ -62,8 +61,8 @@ export function sortMap(map, water, base = map) { // base：別名指到的那�
 }
 export const textOf = rows => [ // 檔案內容：每一種一串地圖名，照字母排
   '// 由 scripts/gen-odin-fresh-maps.mjs 照地形產生，不要手改（--check 會重算比對）。river 河、lake 湖、canal 護城河與人工水道、pond 池塘；室內（下水道、城堡、洞窟）由 odin-gfx-sky.mjs climateOf 判斷，用同一種水、不映天空。',
-  '// 不在這裡的有水地圖照舊用原廠水：海（之後換 odin-sea.mjs）、沼澤與岩漿、海底洞窟（odin-undersea.mjs）。',
-  'export const FRESH_MAPS = Object.freeze({', ...KINDS.map(kind => `  ${kind}: '${rows.filter(r => r.kind === kind && !OWN.has(r.map)).map(r => r.map).toSorted().join(' ')}',`), '});',
+  '// 不在這裡的有水地圖：海（odin-water-pack.mjs SEAS；還沒做到的照舊用原廠水）、泥沼與岩漿（不是水，照原廠）。',
+  'export const FRESH_MAPS = Object.freeze({', ...KINDS.map(kind => `  ${kind}: '${rows.filter(r => r.kind === kind).map(r => r.map).toSorted().join(' ')}',`), '});',
   '// 地名是野外、地形卻四面高牆的圖：遊戲當成沒有天空的地方（odin-hunt-director.mjs enclosed），水也用室內版。',
   `export const FRESH_SHUT = '${rows.filter(r => r.shut && KINDS.includes(r.kind)).map(r => r.map).toSorted().join(' ')}';`, ''].join('\n');
 
