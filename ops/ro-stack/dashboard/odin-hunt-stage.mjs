@@ -345,7 +345,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 擋在它和主角之間的樹、屋頂就透過去。半徑比主畫面小（玩家的設定是給六十格外的俯視用的，小視窗離主角才十格半）。主畫面、遮擋查詢都不動。
   const eyeOf = glMatrix.mat4.create(), HOLE = [[OccluderFade, 'opaqueMode', () => OccluderFade.MODE.DITHER], [OccluderFade, 'needsBlendPass', () => false], [OccluderFade, 'setUniforms', (g, u, mode) => {
     glMatrix.mat4.invert(eyeOf, Camera.modelView); g.uniform1i(u.uOccluderFadeMode, mode); g.uniform3f(u.uOccluderFadeEye, eyeOf[12], eyeOf[13], eyeOf[14]); g.uniform3fv(u.uOccluderFadeFocus, Camera.focus);
-    g.uniform1f(u.uOccluderFadeRadius, 3.5); g.uniform1f(u.uOccluderFadeOpacity, 0.1); g.uniform1f(u.uOccluderFadeStrength, 1); }]];
+    g.uniform1f(u.uOccluderFadeRadius, 3.5); g.uniform1f(u.uOccluderFadeOpacity, 0.1); g.uniform1f(u.uOccluderFadeStrength, 1); const h = Session.Entity?.position; if (h && u.uG8lHero) g.uniform3f(u.uG8lHero, h[0] + 0.5, -h[2], h[1] + 0.5); }]];
   // 遮蔽淡化與遮擋查詢看的是主角（原廠的本意，OccluderFade.js:3-13「鏡頭和玩家之間」）：Legacy 的 focus＝鏡頭的目標，導演把目標設成注視點（常是主角和怪的正中間），柱子擋在那一點就會當成看不到主角、一直換鏡。
   // 不是離場時換回他的胸口，洞也開在他身上（同 odin-look-stage.mjs）；子畫面那一遍的注視點本來就是他。
   const beginFade = OccluderFade.beginFrame; let gaze = false; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)

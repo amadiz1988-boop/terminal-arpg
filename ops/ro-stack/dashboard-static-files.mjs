@@ -585,6 +585,7 @@ const browserFiles = [
   "odin-unseen.mjs",
   "odin-view-camera.mjs",
   "odin-view-volcano.mjs",
+  "odin-wade.mjs",
   "odin-water-pack.mjs",
   "odin-water.mjs",
   "odin-weather-act.mjs",
