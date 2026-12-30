@@ -48,7 +48,7 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     const w = a.clientWidth, side = u.side, right = side === 'right', mirror = x => (right ? x : w - x), top = u.head.length ? u.headTall : 0, heading = shown[0]?.[0].querySelector?.('h4')?.textContent.length * 19 || 0; let lead = 0, W_ = null; used = top;
     const { l: pl, r: pr } = room, edge = right ? pr : pl; // 紙邊
     if (!scene(u)) {
-      let h = Math.min(H * 0.58, 360) * S, f = null; for (let i = 0; i < 8; i++) { f = bust(u, h, side, right ? edge - 3 : edge + 3, edge); const e = f.x + f.w * (right ? f.hair.l : f.hair.r), free = right ? e - GAP : w - e - GAP; if (free >= 7 * EM ) break; h *= 0.94; }
+      let h = Math.min(H * 0.58, 360) * S, f = null; for (let i = 0; i < 8; i++) { f = bust(u, h, side, right ? edge - 3 : edge + 3, edge); const e = f.x + f.w * (right ? f.hair.l : f.hair.r), free = right ? e - GAP : w - e - GAP; if (free >= 7 * EM) break; h *= 0.94; }
       let y = top ? top + 2 : room.up ? -Math.min(22, room.up) : 10; const beside = f.edge(12 - y), free = beside === null ? w : right ? beside - GAP : w - beside - GAP; if (heading > free && !top) { y += LINE; } setBust(u, f, y, side); W_ = wrap(w, y - top + h, v => f.edge(v + top - y), side, 6 * EM);
     } else if (photo(u)) {
       const r = ratio(u); let pw = Math.min(0.72 * w, H * 0.56 * r) * S; if (!shown.length && !end.length) pw = Math.min(w, H * 0.86 * r); const ph = pw / r, x = right ? pr + 4 - pw : pl - 4, y = top + (heading > (right ? x + 5 - GAP : w - x - pw + 5 - GAP) ? LINE + 4 : 0), bare = !shown.length && !end.length; setScene(u, bare ? (w - pw) / 2 : x, bare ? (H - ph) * 0.36 : y, pw, ph, { side });
