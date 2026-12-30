@@ -30,6 +30,10 @@ test('兩筆誰先到都一樣；已經站在新位置就不滑；一次跳太�
   const run = order => { const s = stage(), e = s.who(1, 100, 50), out = []; for (const v of order) assert.equal(s.bodies.take(v), true); for (let i = 0; i < 160; i++) { const [d] = s.frame(); out.push([e.position[0].toFixed(3), d.action, d.angle.toFixed(2)].join()); } return out; }; const F = gust(1, 96, 50, true), S = slide(1, 96, 50); assert.deepEqual(run([S, F]), run([F, S]));
   const s = stage(), e = s.who(1, 100, 50); s.bodies.take(gust(1, 100, 50, false)); s.frame(); assert.deepEqual(e.position.slice(0, 2), [100, 50]); s.bodies.take(slide(1, 130, 50)); assert.deepEqual(e.position.slice(0, 2), [130, 50]);
 });
+test('沒寫位置（已經自己走開了）：一樣演站不穩、弄濕，但不移動他', () => {
+  const s = stage(), e = s.who(1, 100, 50), { x: _x, y: _y, ...told } = gust(1, 0, 0, false); assert.equal(s.bodies.take(told), true); assert.deepEqual(s.bodies.diagnostics().map(b => [b.glide, b.pose]), [[false, 'skid']]);
+  let hurt = 0; for (let i = 0; i < 40; i++) { const [d] = s.frame(); hurt += d.action === ACTION.HURT; } assert.ok(hurt > 10); assert.deepEqual(e.position.slice(0, 2), [100, 50]);
+});
 test('自己的「停在這一格」不等 0.2 秒、比「滑」先到：不會瞬間跳過去，等「滑」來了才走，和別人看到的一樣；「滑」沒來也會到那一格；差不到一格半的停照原廠', () => {
   const run = (order, wait) => { const s = stage(), e = s.who(1, 100, 50), out = []; for (const v of order) { assert.equal(s.bodies.take(v), true); if (v.e === 'stop') for (let t = 0; t < wait; t += 16) { s.frame(); assert.equal(e.position[0], 100, '還沒動'); } } for (let i = 0; i < 120; i++) { s.frame(); out.push(e.position[0].toFixed(3)); } assert.equal(e.position[0], 97); return { out, fx: s.fx.filter(f => f.kind === 'skid').length }; }, S = slide(1, 97, 50), P = stop(1, 97, 50), F = gust(1, 97, 50, false);
   assert.deepEqual(run([P, S, F], 190), run([S, P, F], 0)); const alone = run([P], 190).out; assert.ok(alone.every((v, i) => !i || (alone[i - 1] - v <= 0.13 && alone[i - 1] - v >= 0)), '自己滑過去，不跳');

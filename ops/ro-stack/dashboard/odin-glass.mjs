@@ -111,12 +111,13 @@ export function lightOnGlass(F, dir, proj) {
 // slant 會滑的水滴斜流（使用者 12/10 想改點 4：畫面上的風往右多少 × 風力，雷雨更斜；只有下雨時）。
 // env：odin-gfx-sky environment()；vendor：伺服器送了原廠 EF_RAIN（地圖旗標）；strength：關／淡／標準；cam：Camera.modelView。
 // 晴天（calm，使用者 12/24「擋風玻璃上有一層像雲的霧氣，沒看到光暈」）：雲影、樹影不蓋在玻璃上（key.pane 0），光暈是一圈完整的、中心對準天空照片裡的太陽（seen：odin-sky photoSun），太陽在背後就沒有光暈和髒污。其他天氣、夜裡照舊。
+// 日蝕（env.sunShown：太陽剩幾成，odin-sky-wonders wonderLight）：光暈、刮痕、指紋、浮塵都是陽光照出來的，太陽被遮多少就少多少。
 export function glassParams(env, wet, { vendor = false, strength = STRENGTH[DEFAULT_STRENGTH], cam = null, proj = null, seen = null } = {}) {
   if (!env || env.indoor || !(strength > 0)) return { rain: 0, wet: 0, k: 0, on: false, ...NONE };
   const rain = Math.max(clamp01(env.weather?.rain ?? 0), vendor ? 1 : 0), w = Math.max(clamp01(wet), rain > 0 ? clamp01(rain) : 0);
   const W = env.weather, tod = env.tod, { elev, az } = env.sun, night = tod.night; // environment() 一定有這些欄位（室內在上面就回了）
   const { right, up } = cameraAxes(cam), F = cameraFrame(cam), a = az * Math.PI / 180, sh = [Math.sin(a), Math.cos(a)];
-  const sunUp = smooth(-3, 2, elev), noon = smooth(15, 40, elev), clearSky = smooth(0.6, 1, W.sunDim), pm = az >= 180;
+  const sunUp = smooth(-3, 2, elev) * (env.sunShown ?? 1), noon = smooth(15, 40, elev), clearSky = smooth(0.6, 1, W.sunDim), pm = az >= 180;
   const facing = up[0] * sh[0] + up[1] * sh[1], sunAt = lightOnGlass(F, sunVector(elev, az), proj), front = mix(GLASS.behind, 1, sunAt.front);
   const flare = sunUp * mix(1, 0.55, noon) * clearSky * front, dawn = pm ? 0 : (1 - noon) * smooth(-8, -2, elev);
   const calm = elev > -4 ? clearSky * (1 - W.sand) : 0, up2 = mix(elev, seen?.up ?? elev, calm), spot = calm > 0 ? lightOnGlass(F, sunVector(up2, az + calm * (seen?.turn ?? 0)), proj) : sunAt;
