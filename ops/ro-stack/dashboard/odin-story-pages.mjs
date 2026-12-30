@@ -12,13 +12,13 @@ export function pageSound(win = window) {
   return { ready, play() { ready(); if (!all || !on()) return; const a = all[n % all.length]; a.playbackRate = PACE[n++ % PACE.length]; a.preservesPitch = false; applySoundVolume(a, 0.35); a.currentTime = 0; a.play().then(() => win.roMediaVolume?.record(a), () => {}); }, close() { for (const a of all ?? []) { a.pause(); a.removeAttribute('src'); } all = null; } }; // record：iPhone 的音量要接在那一段後面才調得動
 }
 
-export function createPages({ sheet, body, prev, next, number, arrange = () => {}, turned = () => {}, ready = () => true, win = window, sound = pageSound(win) }) { // arrange(攤開兩頁？)：量之前先把右頁的空白排滿
+export function createPages({ sheet, body, prev, next, number, arrange = () => {}, turned = () => {}, laid = () => {}, kept = () => {}, onto = () => {}, ready = () => true, win = window, sound = pageSound(win) }) { // arrange(攤開兩頁？)：量之前先把右頁的空白排滿；laid(頁碼)：排好了，告訴目錄每樣東西在第幾頁；kept(第幾頁, 那一段, 在不在這一頁)：現在停在哪，給下次打開用；onto(第幾頁, 從最前面數第幾張)：畫面換到哪一頁，0 是章名那一頁、負的是最前面那幾張，頁首跟著換
   const doc = sheet.ownerDocument, page = sheet.closest('.story-book'), events = new AbortController(), { signal } = events;
-  let now = 0, count = 1, wide = 1, tall = 0, turning = [], swiped = false, from = null, top = null, turner = null, gone = false, soon = 0; const rustle = () => sound.play(); // turner：會彎的紙；top：這一頁最前面的那一段，轉向之後翻回它
+  let now = 0, lead = 0, count = 1, wide = 1, tall = 0, turning = [], swiped = false, from = null, top = null, turner = null, gone = false, soon = 0; const rustle = () => sound.play(); // lead：前面不編號的有幾頁（扉頁、序、目錄）；turner：會彎的紙；top：這一頁最前面的那一段，轉向之後翻回它
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
   const level = () => { if (sheet.scrollLeft) sheet.scrollLeft = 0; if (sheet.scrollTop) sheet.scrollTop = 0; }; // 不支援 overflow: clip 的瀏覽器會為了焦點自己捲
   const spread = () => win.getComputedStyle(sheet).getPropertyValue('--two').trim() === '1';
-  const note = () => { top = [...body.querySelectorAll('.story-title, .story-scene, .story-clue')].find(e => where(e) === now) ?? null; };
+  const note = () => { top = [...body.querySelectorAll('.story-front, .story-title, .story-scene, .story-clue')].find(e => where(e) === now) ?? null; kept(now - lead, top, e => where(e) === now); };
   const pictures = () => [...body.querySelectorAll('img[data-src]')].map(img => [img, where(img.parentNode)]), inked = img => !!img.nextElementSibling?.dataset.done;
   function images(wait = NEAR) { // 翻到才載；停好之後前後一頁也先載，掀起來才看得到圖；離開兩頁以上就放掉。紙在動的時候一張都不載不算
     if (turner?.busy()) return; for (const [img, at] of pictures()) { if (at === now) loadImage(img); else if (Math.abs(at - now) > 1) dropImage(img); } win.clearTimeout(soon); soon = win.setTimeout(ahead, wait);
@@ -31,10 +31,11 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
     const all = () => body.childElementCount > 0 && pictures().every(([img, at]) => at !== now || inked(img)); if (all()) { ok(); return; } const see = new win.MutationObserver(() => { if (all()) end(); }), late = win.setTimeout(end, 900); function end() { see.disconnect(); win.clearTimeout(late); ok(); } see.observe(body, { subtree: true, childList: true, attributeFilter: ['data-done'] }); });
   function settle(soft = false) { turner?.finish(soft); for (const { layer, run } of turning) { run?.cancel(); layer.remove(); } turning = []; }
   function place(n) {
-    now = n; body.style.transform = `translateX(${-n * wide}px)`; prev.hidden = n === 0; next.hidden = n >= count - 1; page?.style.setProperty('--turned', count > 1 ? (n / (count - 1)).toFixed(3) : '0.5'); number.hidden = count < 2; number.textContent = count > 1 ? String(n + 1) : ''; number.setAttribute('aria-label', count > 1 ? `第 ${n + 1} 頁` : '');
+    now = n; body.style.transform = `translateX(${-n * wide}px)`; prev.hidden = n === 0; next.hidden = n >= count - 1; page?.style.setProperty('--turned', count > 1 ? (n / (count - 1)).toFixed(3) : '0.5'); onto(n - lead, n); const no = count > 1 && n >= lead ? n - lead + 1 : 0; number.hidden = !no; number.textContent = no ? String(no) : ''; number.setAttribute('aria-label', no ? `第 ${no} 頁，回目錄` : '');
   }
-  function measure(keep = null) {
-    settle(true); wide = sheet.clientWidth || 1; tall = sheet.clientHeight; arrange(spread()); count = Math.max(1, Math.ceil((body.scrollWidth - 2) / wide)); place(Math.min(now, count - 1)); if (keep) place(where(keep)); images(); if (!keep) note();
+  function fronts() { const r = [...body.querySelectorAll('.story-front')].at(-1)?.getClientRects(), end = r?.[r.length - 1]; return end ? Math.floor(((end.left + end.right) / 2 - sheet.getBoundingClientRect().left) / wide + now) + 1 : 0; }
+  function measure(keep = null) { // keep：排好之後停在哪（一個東西，或這一章的第幾頁，0 是章名那一頁）；沒給就留在原地
+    settle(true); wide = sheet.clientWidth || 1; tall = sheet.clientHeight; arrange(spread()); count = Math.max(1, Math.ceil((body.scrollWidth - 2) / wide)); place(Math.min(now, count - 1)); const was = lead; lead = fronts(); const n = keep === null ? (now >= was ? now - was + lead : now) : typeof keep === 'number' ? keep + lead : where(keep); place(Math.min(count - 1, Math.max(0, n))); images(); laid(e => where(e) - lead + 1); note(); if (keep instanceof win.Element) top = keep;
   }
   // 翻頁：把舊的（或新的）那一頁照樣印一張紙，繞著書脊轉過去；底下已經是新的一頁
   function paper(n, half) { const layer = doc.createElement('div'), copy = body.cloneNode(true), drawn = body.querySelectorAll('canvas'); for (const [i, c] of copy.querySelectorAll('canvas').entries()) if (drawn[i].width && drawn[i].height) c.getContext('2d').drawImage(drawn[i], 0, 0); /* 複製的畫布是空的 */ layer.className = 'story-leaf'; if (half) layer.dataset.half = half; layer.inert = true; layer.setAttribute('aria-hidden', 'true'); copy.style.transform = `translateX(${-n * wide - (half === 'right' ? wide / 2 : 0)}px)`; copy.style.width = `${wide}px`; layer.append(copy); return layer; }
@@ -63,10 +64,9 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
     const made = createTurner({ page, stage, spread, where, now: () => now, last: () => count - 1, show: place, settled: () => { note(); images(350); }, ready, turned: () => { hold(); turned(); }, rustle, look, follow, paper, printer, canvas, win }); await made.warm(); if (gone) { made.close(); return null; } turner = made; sound.ready(); await painted(); return made;
   }
   const bent = new Promise(ok => { win.setTimeout(() => ok(gone ? null : bend().catch(error => { console.warn('Story paper unavailable', error); return null; })), 60); }); // 先讓第一頁畫出來，再備紙
-  const heads = () => { const at = Array.from({ length: count }, (_, n) => ({ n, name: '' })); for (const e of body.querySelectorAll('.story-title h3, .story-clue h4, .story-ends h4')) at[where(e)].name ||= e.textContent; return at; }; // 目錄用：每一頁最前面的標題
   let first = true; const watch = new win.ResizeObserver(() => { if (first) { first = false; return; } if (sheet.clientWidth === wide && sheet.clientHeight === tall) return; fit(); void turner?.warm(); }); watch.observe(sheet); // 轉橫、轉直：留在同一段。換內容時已經量過的大小不再排一次（會把正在翻的紙砍掉）
   return {
-    refresh(at = null, reset = true) { if (reset) now = 0; measure(at); if (at) top = at; }, fit, go, heads, bent, swap: (fore, change) => { if (turner) turner.swap(fore, change); else change(); }, state: () => ({ now: turner ? turner.goal() : now, count, turning: turning.length, paper: turner?.state() ?? null }),
+    refresh(at = null, reset = true) { if (reset) now = 0; measure(at); }, fit, go, show: e => go(where(e)), bent, swap: (fore, change) => { if (turner) turner.swap(fore, change); else change(); }, state: () => ({ now: turner ? turner.goal() : now, count, turning: turning.length, paper: turner?.state() ?? null }),
     close() { gone = true; win.clearTimeout(soon); sound.close(); turner?.close(); turner = null; events.abort(); watch.disconnect(); settle(); for (const img of body.querySelectorAll('img')) dropImage(img); },
   };
 }
@@ -79,5 +79,5 @@ export function dressBook({ page, bent = Promise.resolve(null), win = window }) 
   const load = name => { const [, , url] = /^url\((["']?)(.+)\1\)$/.exec(style.getPropertyValue(`--journal-${name}`).trim()) ?? []; if (!url) return Promise.reject(new Error('none')); const img = new win.Image(); img.src = url; return img.decode(); };
   for (const name of ['frame', 'tape', 'tab', 'seal']) load(name).then(() => { page.dataset.art = `${page.dataset.art ?? ''} ${name}`.trim(); }, () => {});
   if (covered || !page.animate || !up) return; covered = true;
-  load('cover').then(() => { if (!page.isConnected || page.querySelector('.story-found, .story-cover') || win.performance.now() - since > 700) return; const cover = doc.createElement('div'); cover.className = 'story-cover'; cover.textContent = '鬼島手札'; cover.setAttribute('aria-hidden', 'true'); cover.addEventListener('animationend', () => cover.remove()); page.append(cover); const plainly = () => { cover.dataset.open = '1'; }, late = win.setTimeout(plainly, 1600); /* 紙還沒備好：用簡單的掀法，不讓人等 */ void bent.then(t => { win.clearTimeout(late); if (!cover.isConnected || cover.dataset.open) return; if (t) void t.cover(cover).then(ok => { if (!ok) plainly(); }, plainly); else plainly(); }); }, () => {}); // 載太慢就不出來了，不擋已經在看的人
+  load('cover').then(() => { if (!page.isConnected || page.querySelector('.story-found, .story-cover') || win.performance.now() - since > 700) return; const cover = doc.createElement('div'); cover.className = 'story-cover'; cover.setAttribute('aria-hidden', 'true'); cover.addEventListener('animationend', () => cover.remove()); page.append(cover); const plainly = () => { cover.dataset.open = '1'; }, late = win.setTimeout(plainly, 1600); /* 紙還沒備好：用簡單的掀法，不讓人等 */ void bent.then(t => { win.clearTimeout(late); if (!cover.isConnected || cover.dataset.open) return; if (t) void t.cover(cover).then(ok => { if (!ok) plainly(); }, plainly); else plainly(); }); }, () => {}); // 載太慢就不出來了，不擋已經在看的人
 }

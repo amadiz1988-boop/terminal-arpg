@@ -98,6 +98,8 @@ const RULES = [
   ['謎題問題太長', s => { s.c.puzzles[0].question = '問'.repeat(31); }, 'P01', /超過 30 字/, '全'],
   ['謎題旁白太長', s => { s.c.puzzles[0].text = '旁'.repeat(161); }, 'P01', /超過 160 字/, '全'],
   ['章重複', s => { s.h.chapters[1].chapter = 1; }, '第 1 章', /重複/, '錯'],
+  ['序太長', s => { s.h.preface = ['字'.repeat(100), '字'.repeat(61)]; }, 'chapters.json', /序全部超過 160 字/, '全'],
+  ['序的落款太長', s => { s.h.prefaceBy = '字'.repeat(17); }, 'chapters.json', /序的落款/, '全'],
   ['沒有章名', s => { delete s.h.chapters[0].name; }, '第 1 章', /沒有章名/, '全'],
   ['大謎題不存在', s => { s.h.chapters[0].puzzle = 'P09'; }, '第 1 章', /P09 不存在/, '全'],
   ['大謎題不在那一章', s => { s.h.chapters[0].puzzle = 'P02'; }, '第 1 章', /P02 不在這一章/, '全'],

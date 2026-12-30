@@ -1,13 +1,14 @@
 // G8L-211 鬼島手札（一本旅人手札）：真的 Chromium、真的 odin-story-book.mjs 和樣式；伺服器是假的，故事只用 fixtures，圖是占位圖。
 // 期望值來自需求：直式一頁、橫式兩頁、滑／書角／方向鍵翻頁、圖翻到才載關掉就放、重看不送進度、沒給的東西完全不出現、字至少 15px、按鈕至少 44 點。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { ART, BOOKS, SIDE, UP, openJournal } from './lib/story-journal-page.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8').replaceAll('\r\n', '\n'), TIME = { timeout: 90000 };
+const ME = { id: 1, name: '月下旅人' };
 let browser; before(async () => { browser = await chromium.launch(); }); after(async () => { await browser?.close(); });
 async function run(options, script) { const j = await openJournal(browser, options); try { await script(j.page, j); assert.deepEqual(j.errors, []); } finally { await j.close(); } }
 const at = page => page.evaluate(() => Number(document.querySelector('.story-book-number').textContent) || 1), quiet = page => page.waitForFunction(() => !document.querySelector('.story-leaf')), art = gets => gets.filter(p => p.startsWith('/art/'));
@@ -136,8 +137,8 @@ const thinks = async overrides => {
 };
 test('放在一起想：跨頁挑、滑動不誤選；想通了翻到新的那一頁', TIME, () => thinks());
 test('沒有章名寫第幾章；支線、更早的幾頁、翻不開再試；鍵盤走到別頁會跟著翻', TIME, async () => {
-  await run({}, async page => {
-    await page.click('.story-chapter >> text=第 2 章'); await page.waitForFunction(() => document.querySelector('.story-title h3')?.textContent === '第 2 章'); await page.click('.story-book-tab[data-kind="side"]'); await page.waitForSelector('text=今天的湯'); assert.equal(await page.isVisible('.story-book-chapters'), false); assert.deepEqual((await seen(page)).cut, []);
+  await run({ me: ME }, async page => {
+    await page.click('.story-book-ribbon'); await quiet(page); await page.click('.story-toc-row >> text=第二章'); await page.waitForFunction(() => document.querySelector('.story-title h3')?.textContent === '第 2 章'); await page.click('.story-book-tab[data-kind="side"]'); await page.waitForSelector('text=今天的湯'); assert.equal(await page.locator('.story-front').count(), 0, '支線沒有扉頁和目錄'); assert.deepEqual((await seen(page)).cut, []);
     await page.evaluate(() => { w.fail = true; }); await page.click('.story-book-tab[data-kind="main"]'); await page.waitForSelector('text=再打開一次'); await page.evaluate(() => { w.fail = false; }); await page.click('text=再打開一次'); await page.waitForFunction(() => document.querySelector('.story-title h3')?.textContent === '第 2 章');
   });
   await run({}, async page => { await page.focus('.story-play'); for (let i = 0; i < 8 && !await page.evaluate(() => document.activeElement.classList.contains('story-more')); i++) await page.keyboard.press('Tab'); assert.ok((await seen(page)).names.includes('更早的幾頁'), '跟著焦點翻過去'); assert.equal(await page.evaluate(() => document.querySelector('.story-book-sheet').scrollLeft), 0); await page.keyboard.press('Enter'); await page.waitForSelector('text=一對老朋友'); assert.ok(await at(page) > 1, '接在後面，不跳回第一頁'); });
@@ -195,18 +196,60 @@ const voices = async overrides => {
   });
 };
 test('再聽他說一次：按了才載、同時只有一個聲音；翻頁、換人、關掉都停；沒有錄音就沒有記號', TIME, () => voices());
+// 最前面三張：順序、不編號、頁首不寫字、標籤和按鈕收起來；沒有序就沒有那一頁；下次打開回到上次看的地方
+const INTRO = (() => { const b = structuredClone(BOOKS); b[1].preface = ['從前有一支湯匙，它不想再彎了。昨晚廚房只有月光，誰也沒碰它。', '後來的事，你翻下去就知道。']; b[1].prefaceBy = '假主筆'; b[1].since = Date.UTC(2026, 11, 30, 17); return b; })();
+const here = page => page.evaluate(() => { const b = document.querySelector('.story-book-sheet').getBoundingClientRect(), on = e => [...e.getClientRects()].some(r => r.left < b.right - 4 && r.right > b.left + 4); return { parts: [...document.querySelectorAll('.story-front, .story-title')].filter(on).map(e => e.dataset.part ?? 'title'), number: document.querySelector('.story-book-number').textContent, head: document.querySelector('.story-book-name').textContent, tabs: getComputedStyle(document.querySelector('.story-book-tabs')).visibility }; });
+const intro = async overrides => {
+  await run({ overrides, me: ME, seen: false, books: INTRO, args: { fresh: ['C002'] } }, async page => {
+    const got = []; for (let i = 0; i < 5; i++) { got.push(await here(page)); if (i < 4) { await page.click('.story-corner-next'); await quiet(page); } }
+    assert.deepEqual(got.map(g => [g.parts.join(), g.number, g.tabs]), [['fly', '', 'hidden'], ['preface', '', 'hidden'], ['toc', '', 'hidden'], ['title', '1', 'visible'], ['', '2', 'visible']], '扉頁、序、目錄、第一章；從第一章開始編號'); assert.deepEqual(got.map(g => g.head), ['', '', '', '', '湯匙彎掉的早上'], '章名那一頁有大標，頁首不重複');
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('.story-plate').textContent, [...document.querySelectorAll('.story-preface p')].map(p => p.textContent).length]), ['這本手札屬於月下旅人二〇二六年十二月三十一日', 3], '台灣時間的日期');
+    await page.click('.story-book-back'); await page.click('#was'); await page.waitForSelector('.story-clue'); await page.waitForFunction(() => document.querySelector('.story-book-number').textContent === '2');
+  });
+  await run({ overrides, me: ME, seen: false }, async page => { assert.equal(await page.locator('.story-preface').count(), 0, '主筆還沒交：沒有序那一頁'); await page.click('.story-corner-next'); await quiet(page); assert.deepEqual((await here(page)).parts, ['toc']); });
+  await run({ overrides, me: ME, seen: false, view: SIDE, books: INTRO }, async page => { assert.deepEqual((await here(page)).parts, ['fly']); assert.equal(await page.isVisible('.story-corner-prev'), false, '扉頁前面沒有空白頁'); for (const part of ['preface', 'toc']) { await page.click('.story-corner-next'); await quiet(page); assert.deepEqual((await here(page)).parts, [part]); } assert.deepEqual(await page.evaluate(() => { const mid = innerWidth / 2; return [document.querySelector('.story-toc h3').getBoundingClientRect().right < mid, document.querySelector('.story-toc-row').getBoundingClientRect().left > mid]; }), [true, true], '左頁標題、右頁內容，不跨過中縫'); await page.click('.story-corner-next'); await quiet(page); const h = await here(page); assert.deepEqual([h.parts, h.number], [['title'], '1']); });
+  const bare = structuredClone(INTRO); bare[1].films = []; for (const c of bare[1].clues) delete c.who; await run({ overrides, me: ME, seen: false, view: SIDE, books: bare }, async page => { const got = []; for (let i = 0; i < 3; i++) { got.push(await here(page)); if (i < 2) { await page.click('.story-corner-next'); await quiet(page); } } assert.deepEqual(got.map(g => [g.parts, g.number]), [[['fly'], ''], [['preface', 'toc'], ''], [['title'], '1']], '沒有圖也沒有人：一張兩頁，章名從左頁開始'); });
+};
+test('一開頭：扉頁、序、目錄、第一章；不編號、頁首不寫字；下次打開回到上次那一頁', TIME, () => intro());
+// 沒看過的新頁：那一行和章名旁邊有小紅點，翻到那一頁就沒有。第一次翻開停在扉頁，所以還沒看過
+const dots = overrides => run({ overrides, me: ME, seen: false, books: INTRO, args: { fresh: ['C003'] } }, async page => {
+  const red = () => page.evaluate(() => [...document.querySelectorAll('.story-toc [data-unread]')].map(e => e.dataset.of ?? '章')); assert.deepEqual(await red(), ['章', 'C003']); await page.click('.story-book-ribbon'); await quiet(page); await page.click('.story-toc-open'); await page.click('.story-toc-page[data-of="C003"]'); await quiet(page); assert.ok((await seen(page)).names.includes('磁鐵路過廚房')); assert.deepEqual(await red(), [], '看過就消失');
+});
+test('目錄的小紅點：沒看過的新頁才有，看過就消失', TIME, () => dots());
+// 序：第一次翻到才一行一行滲出來，3 秒內；點一下全部出現；只有一次
+const soaks = overrides => run({ overrides, me: ME, seen: false, books: INTRO }, async page => {
+  const dim = () => page.evaluate(() => [...document.querySelectorAll('.story-preface p > span')].filter(s => Number(getComputedStyle(s).opacity) < 0.95).length), whole = INTRO[1].preface.join('') + '假主筆', text = () => page.evaluate(() => [...document.querySelectorAll('.story-preface p')].map(p => p.textContent).join('')); await page.click('.story-corner-next'); await page.waitForSelector('.story-preface p > span', { state: 'attached' }); assert.ok(await dim() >= 1, '一行一行出來');
+  assert.ok(await page.evaluate(() => Math.max(...document.getAnimations().filter(a => a.effect.target?.parentNode?.closest?.('.story-preface')).map(a => a.effect.getComputedTiming().endTime))) <= 3000, '三秒內'); await quiet(page); await page.click('.story-preface h3'); assert.deepEqual([await dim(), await page.locator('.story-preface span').count(), await text()], [0, 0, whole], '點一下就全部出現，一個字不少');
+  await page.click('.story-corner-next'); await quiet(page); await page.click('.story-corner-prev'); await quiet(page); await page.waitForTimeout(80); assert.equal(await page.locator('.story-preface span').count(), 0, '只有一次');
+  await page.click('.story-book-back'); await page.click('#was'); await page.waitForSelector('.story-clue'); await page.waitForTimeout(150); assert.deepEqual([await page.locator('.story-preface span').count(), await page.locator('.story-preface[data-dry]').count()], [0, 0], '下次打開就是完整的字');
+});
+test('序：第一次翻到像墨水滲出來，點一下全部出現，只播一次', TIME, () => soaks());
+// 頁緣淨空：左右兩邊除了書籤帶和書角，按到的都是頁面本身；書籤帶不碰頁面、不蓋「放在一起想想」
+const edges = overrides => Promise.all([UP, SIDE].map(view => run({ view, overrides, me: ME }, async page => {
+  assert.deepEqual(await page.evaluate(() => { const p = document.querySelector('.story-book-paper').getBoundingClientRect(), out = new Set(); for (let y = p.top + 4; y < p.bottom - 76; y += 8) for (const x of [2, 10, 20, innerWidth - 20, innerWidth - 10, innerWidth - 2]) { const b = document.elementFromPoint(x, y)?.closest('button'); if (b) out.add(b.className); } return [...out]; }), [], '頁緣沒有東西擋住翻頁');
+  assert.deepEqual(await page.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), r = box('.story-book-ribbon'), t = box('.story-book-think'), hit = document.elementFromPoint(t.right - 2, t.top + t.height / 2); return [r.width >= 44 && r.height >= 44, r.bottom <= box('.story-book-paper').top + 1, hit?.className]; }), [true, true, 'story-book-think'], '書籤帶夠大、不碰頁面、不蓋別的按鈕');
+})));
+test('頁緣淨空：側邊沒有標籤；書籤帶夠手指點，不擋翻頁和按鈕', TIME, () => edges());
+test('扉頁插畫：想通一章多一塊；沒想通、沒有圖的都不顯示', TIME, () => run({ me: ME, seen: false, art: { 'frontis-1': '/art/piece1.svg', 'frontis-2': '/art/piece1.svg' } }, async page => { await page.waitForSelector('.story-frontis img[data-done]'); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.story-frontis img')].map(i => i.dataset.chapter)), ['1'], '第 2 章還沒想通'); await page.click('.story-corner-next'); await quiet(page); assert.equal(await page.isVisible('.story-frontis'), false, '只在扉頁'); }));
+// 「鬼島手札」是開發用的名字，玩家看得到、聽得到的地方都只叫「手札」
+const bare = s => s.replace(/\/\*.*?\*\//gs, '').replace(/<!--.*?-->/gs, '').replace(/(^|\s)\/\/.*$/gm, '');
+test('玩家看得到的字裡沒有「鬼島手札」；封面上沒有字', TIME, async () => {
+  assert.deepEqual(readdirSync(DASH).filter(f => /\.(m?js|css|html|json)$/.test(f) && read(f).includes('鬼島手札') && bare(read(f)).includes('鬼島手札')), []);
+  await run({ me: ME, art: ART, start: false }, async page => { await page.evaluate(() => { window.covers = []; new MutationObserver(all => { for (const m of all) for (const n of m.addedNodes) if (n.className === 'story-cover') window.covers.push(n.textContent); }).observe(document.body, { childList: true, subtree: true }); }); await page.click('#was'); await page.waitForSelector('.story-clue'); await page.waitForFunction(() => window.covers.length); assert.deepEqual(await page.evaluate(() => window.covers), ['']); assert.equal(await page.evaluate(() => document.querySelector('.story-book').outerHTML.includes('鬼島')), false); });
+});
 test('★故意改壞要紅', TIME, async () => {
   const swap = (file, from, to) => { const s = read(file); assert.equal(s.split(from).length, 2, `變異的錨點不是剛好一處：${from}`); return { [file]: s.replace(from, () => to) }; }, P = 'odin-story-pages.mjs', B = 'odin-story-book.mjs', R = 'odin-story-replay.mjs', I = 'odin-story-ink.mjs', C = 'odin-story.css';
   const bad = /** @type {[string, Record<string, string>, (o: any) => Promise<void>][]} */ ([
     ['沒在這頁的圖也先載', swap(P, 'if (at === now) loadImage(img); else if (Math.abs(at - now) > 1) dropImage(img);', 'loadImage(img);'), pictures], ['關掉不放圖', swap(P, "for (const img of body.querySelectorAll('img')) dropImage(img);", ''), pictures], ['封面每次都出來', swap(P, 'covered = true;', ''), dresses], ['橫式的圖跑到右頁', swap(C, 'grid-area: 1 / 1 / -1 / 2;', 'grid-area: 1 / 2 / -1 / 3;'), spreads],
     ['滑過去也算點', swap(P, 'swiped = true; by(', 'by('), thinks], ['紙往反方向翻', swap(C, 'transform-origin: 0 50%; backface-visibility', 'transform-origin: 100% 50%; backface-visibility'), flips], ['方向反了', swap(P, 'by(dx < 0 ? 1 : -1)', 'by(dx < 0 ? -1 : 1)'), turns], ['紙片會被切成兩半', swap(C, 'padding: 13px 0 15px; color: var(--ink); break-inside: avoid;', 'padding: 13px 0 15px; margin-right: -60px;'), turns],
     ['Esc 連手札一起關', swap(B, 'if (over) over(); else close();', 'close();'), replays], ['重看送進度', swap(R, "v.back.addEventListener('click', v.close);", "w.sent.push(['seen']); v.back.addEventListener('click', v.close);"), replays], ['不照秒數換句', swap(R, 'l.at <= t', 'l.at <= t + 1'), times], ['影片壞了就卡住', swap(R, "movie.addEventListener('error', picture);", '').constructor === Object ? { [R]: read(R).replace("movie.addEventListener('error', picture);", '').replace('.catch(picture)', '.catch(() => {})').replace('stuck: 6000', 'stuck: 60000') } : {}, movies], ['關掉重看，焦點沒回到播放鈕', swap(R, 'was?.focus?.({ preventScroll: true });', ''), replays],
-    ['別人網站的圖也收', swap(B, "if (typeof src !== 'string' || !/^(?:\\/(?![/\\\\])|data:image\\/png;base64,)/.test(src)) return null;", ''), spoils], ['字太小', swap(C, '.story-clue-from { display: block; margin-top: 2px; color: var(--ink-soft); font-size: 15px; }', '.story-clue-from { font-size: 13px; }'), reads], ['按鈕太小', swap(C, 'flex: none; width: 44px; height: 74px;', 'flex: none; width: 30px; height: 74px;'), reads],
+    ['別人網站的圖也收', swap(B, "if (typeof src !== 'string' || !/^(?:\\/(?![/\\\\])|data:image\\/png;base64,)/.test(src)) return null;", ''), spoils], ['字太小', swap(C, '.story-clue-from { display: block; margin-top: 2px; color: var(--ink-soft); font-size: 15px; }', '.story-clue-from { font-size: 13px; }'), reads], ['按鈕太小', swap(C, 'z-index: 2; bottom: 20px; width: 56px; height: 56px;', 'z-index: 2; bottom: 20px; width: 30px; height: 30px;'), reads],
     ['過場一放就算看過', swap(B, 'watched.add(film.id);', "watched.add(film.id); void send('seen', { film: film.id });"), firsts], ['重走一按就送', swap(B, 'let sure = false;', 'let sure = true;'), firsts],
     ['邊切成直的', swap(I, 'if (d < reach + 9) {', 'if (false) {'), melts], ['人像淡掉太多', swap(I, 'band = ch * 0.07', 'band = ch * 0.25'), melts], ['人像加底', swap(C, '.story-face-art { position: relative;', '.story-face-art { background: #fff; position: relative;'), melts], ['連著貼兩張照片', swap(B, " && !pasted;", ';'), melts],
     ['翻頁不停', swap(P, 'if (n === now) return; turned();', 'if (n === now) return;'), voices], ['換人不停', swap(B, 'quiet(); if (mine || over) return;', 'if (mine) quiet(); if (mine || over) return;'), voices], ['打開聲音就自己唸', swap(B, 'if (!used) { run.stop();', 'if (!used) {'), voices], ['沒錄音也有記號', swap(B, "if (SPOKEN.test(w.said.audioUrl ?? ''))", 'if (true)'), voices], ['圖不縮，擠掉線索', swap(B, 'const AREAS = [26000, 17000]', 'const AREAS = [90000, 90000]'), fits],
     ['字沒到就先寫', swap(B, "page.dataset.serif = 'wait';", ''), letters], ['內容不等字', swap(B, 'if (mine === turn && open) await lettered(r);', ''), letters], ['晚到的字又換上', swap(B, "if (!ok) body.dataset.serif = 'own'; });", "if (!ok) setTimeout(() => { page.dataset.serif = 'web'; }, 500); });"), letters], ['引號沒收', swap('odin-story.css', 'text-indent: -0.5em', 'text-indent: 0'), letters], ['按鈕還是黑體', swap('odin-story.css', '.story-book button { font: inherit;', '.story-book button { font: 16px sans-serif;'), letters],
-    ['想通了不翻過去', swap(B, 'for (const c of r.gained ?? []) news.add(c.id);', ''), thinks],
+    ['第一次就跳到新的那一頁', swap(B, "(virgin && (was ? find(was.id) : body.querySelector('.story-front'))) || ", ''), intro], ['扉頁也編號', swap(P, 'n >= lead ? n - lead + 1 : 0', 'true ? n + 1 : 0'), intro], ['不記得看到哪', swap(B, 'localStorage.setItem(place, JSON', 'localStorage.setItem(`${place}x`, JSON'), intro], ['紅點不消失', swap(B, 'unread.delete(a.dataset.id);', ';'), dots], ['每次都滲墨', swap(B, "localStorage.setItem(`${place}.ink`, '1')", 'null'), soaks], ['點了不馬上出現', swap(B, "sheet.addEventListener('click', () => soak?.());", ''), soaks], ['書籤帶蓋住按鈕', swap(C, 'clip-path: polygon(20px 0,', 'z-index: 9; clip-path: none; --x: polygon(20px 0,'), edges],
+    ['想通了不翻過去', swap(B, 'for (const c of r.gained ?? []) { news.add(c.id); unread.add(c.id); }', ''), thinks],
   ]);
   for (let i = 0; i < bad.length; i += 5) await Promise.all(bad.slice(i, i + 5).map(([why, files, check]) => assert.rejects(() => check(files), e => { assert.ok(e.name === 'AssertionError' || e.name === 'TimeoutError', `${why}：${e.message}`); return true; }, `沒抓到：${why}`)));
 });

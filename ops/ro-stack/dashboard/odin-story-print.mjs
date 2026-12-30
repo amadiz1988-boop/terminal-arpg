@@ -34,7 +34,7 @@ export function createPrinter({ page, win = window }) {
 
 
   function walk(e, clip) {
-    const cs = css(e), alpha = parseFloat(cs.opacity); if (cs.display === 'none' || cs.visibility === 'hidden' || alpha === 0 || has(e, 'story-sr') || has(e, 'story-cover') || has(e, 'story-index') || has(e, 'story-book-chapters') || has(e, 'story-leaf') || (e.tagName === 'CANVAS' && has(e, 'story-turn'))) return;
+    const cs = css(e), alpha = parseFloat(cs.opacity); if (cs.display === 'none' || cs.visibility === 'hidden' || alpha === 0 || has(e, 'story-sr') || has(e, 'story-cover') || has(e, 'story-leaf') || (e.tagName === 'CANVAS' && has(e, 'story-turn'))) return;
     const rects = [...e.getClientRects()].filter(r => r.right > clip[0] && r.left < clip[2] && r.bottom > clip[1] && r.top < clip[3]), r = rects[0]; if (!r && !has(e, 'story-book-body') && cs.display !== 'contents') return; /* 內頁整塊往左移，後面幾頁的字在它的框外面 */ const box = r && [r.left, r.top, r.width, r.height]; g.save(); g.globalAlpha *= alpha;
     if (has(e, 'story-book-sheet')) { clip = [r.left, r.top, r.right, r.bottom]; g.beginPath(); g.rect(...box); g.clip(); }
     if (has(e, 'story-book-tab')) tag(e, box); else if (has(e, 'story-corner')) { corner(e, box); g.restore(); return; } else if (has(e, 'story-book-way') || has(e, 'story-book-go')) leather(box); else if (e.tagName === 'IMG' || e.tagName === 'CANVAS') { if (cs.transform.startsWith('matrix(-1')) { g.translate(2 * box[0] + box[2], 0); g.scale(-1, 1); } /* 牽線：人在右邊時左右相反 */ picture(e, box, cs); g.restore(); return; } else if (box) decorate(e, cs, rects, box);
@@ -42,19 +42,24 @@ export function createPrinter({ page, win = window }) {
   }
   function decorate(e, cs, rects, [x, y, w, h]) {
     if (has(e, 'story-book-back')) { g.save(); g.translate(x + 12, y + h / 2); g.rotate(Math.PI / 4); g.lineWidth = 2; g.strokeStyle = cs.color; g.beginPath(); g.moveTo(-4.5, -5.5); g.lineTo(-4.5, 4.5); g.lineTo(5.5, 4.5); g.stroke(); g.restore(); return; }
+    if (has(e, 'story-toc-mark')) { const img = art.marks, k = img?.naturalHeight; if (img) g.drawImage(img, Number(cs.getPropertyValue('--n')) * k, 0, k, k, x, y, w, h); return; }
+    if (has(e, 'story-plate')) { g.save(); g.strokeStyle = cs.getPropertyValue('--hair'); g.lineWidth = 0.75; g.strokeRect(x + 0.375, y + 0.375, w - 0.75, h - 0.75); g.strokeRect(x + 5.375, y + 5.375, w - 10.75, h - 10.75); g.restore(); return; }
+    if (has(e, 'story-toc-open')) { const up = e.getAttribute('aria-expanded') === 'true' ? -1 : 1; g.save(); g.strokeStyle = cs.color; g.lineWidth = 1; g.translate(x + w / 2, y + h / 2); g.beginPath(); g.moveTo(-4, -2 * up); g.lineTo(0, 2 * up); g.lineTo(4, -2 * up); g.stroke(); g.restore(); return; }
+    if (e.dataset.unread) { const [dx, dy] = css(e, '::after').getPropertyValue('--at').split(',').map(parseFloat); g.fillStyle = cs.getPropertyValue('--wax'); g.beginPath(); g.arc(x + dx, y + dy + (has(e, 'story-toc-page') ? h / 2 : 0), 2.5, 0, 7); g.fill(); }
     if (has(e, 'story-more')) { g.strokeStyle = cs.borderTopColor; g.lineWidth = 1; round(x + 0.5, y + 0.5, w - 1, h - 1, 3); g.stroke(); return; }
     if (e.tagName === 'LI') { const ink = cs.getPropertyValue('--story-ink'); g.save(); g.translate(x + 7, y + 19); g.rotate(Math.PI / 4); g.lineWidth = 1.5; g.strokeStyle = g.fillStyle = ink; g.strokeRect(-4.25, -4.25, 8.5, 8.5); if ('solved' in e.dataset) g.fillRect(-5, -5, 10, 10); g.restore(); if ('solved' in e.dataset) { if (art.seal && page.dataset.art?.includes('seal')) { g.save(); g.translate(x + w - 26, y + 26); g.rotate(-Math.PI / 22.5); g.drawImage(art.seal, -26, -26, 52, 52); g.restore(); } else { g.fillStyle = cs.getPropertyValue('--wax'); g.beginPath(); g.arc(x + w - 22, y + 22, 22, 0, 7); g.fill(); } } return; }
     if (e.tagName === 'H4' && !NONE.test(cs.backgroundImage)) { g.fillStyle = 'rgb(197 158 84 / 46%)'; for (const r of rects) g.fillRect(r.left, r.top + r.height * 0.62 * 0.82, r.width, r.height * 0.38); return; }
     if (!CLEAR.test(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; g.fillRect(x, y, w, h); } if (has(e, 'story-clue') && !NONE.test(cs.backgroundImage)) { g.fillStyle = cs.getPropertyValue('--rule'); g.fillRect(x + w / 2 + 30, y, w / 2 - 30, 1); }
+    const foot = parseFloat(cs.borderBottomWidth); if (foot && cs.borderBottomStyle === 'solid' && !CLEAR.test(cs.borderBottomColor) && e.getClientRects().length === 1) { g.fillStyle = cs.borderBottomColor; g.fillRect(x, y + h - foot, w, foot); }
     const top = parseFloat(cs.borderTopWidth), left = parseFloat(cs.borderLeftWidth); if (top && cs.borderTopStyle === 'solid' && !CLEAR.test(cs.borderTopColor)) { g.fillStyle = cs.borderTopColor; g.fillRect(x, y, w, top); } if (left && cs.borderLeftStyle === 'solid' && !CLEAR.test(cs.borderLeftColor)) { g.fillStyle = cs.borderLeftColor; g.fillRect(x, y, left, h); }
     if (has(e, 'story-clue')) { if ('fresh' in e.dataset) { g.save(); g.font = `600 15px ${cs.getPropertyValue('--serif')}`; g.fillStyle = cs.getPropertyValue('--story-ink'); g.textAlign = 'right'; g.fillText('新記下', x + w, y + 32); g.restore(); } if (page.dataset.think === '1' && e.dataset.id) { const n = e.dataset.pick; g.save(); g.beginPath(); g.arc(x + w - 19, y + 28, 14.25, 0, 7); if (n) { g.fillStyle = cs.getPropertyValue('--story-ink'); g.fill(); g.fillStyle = '#fff'; g.font = `700 16px ${cs.getPropertyValue('--serif')}`; g.textAlign = 'center'; g.fillText(n, x + w - 19, y + 34); } else { g.lineWidth = 1.5; g.strokeStyle = '#8d7a59'; g.stroke(); } g.restore(); } }
   }
   return {
-    ready: () => Promise.all([wide() ? 'spread' : 'page', 'tab', 'seal'].map(load)), art, load,
+    ready: () => Promise.all([wide() ? 'spread' : 'page', 'tab', 'seal', 'marks'].map(load)), art, load,
     /** 把現在畫面上的這一頁畫出來；bare：只要紙。回同一張畫布，下次會蓋掉 */
     print(scale, { bare = false } = {}) { const w = page.clientWidth + page.clientLeft * 2, h = page.clientHeight; canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); sheet(w, h); if (!bare) for (const e of page.children) walk(e, [0, 0, w, h]); return canvas; },
-    /** 封面：皮面加上面的字 */
-    cover(e, scale) { const w = page.clientWidth, h = page.clientHeight, cs = css(e); canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = '#3a2114'; g.fillRect(0, 0, w, h); const img = art.cover; if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, 0, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); } for (const n of e.childNodes) if (n.nodeType === 3) words(n, cs, [0, 0, w, h]); return canvas; },
+    /** 封面：只有皮面，沒有字 */
+    cover(scale) { const w = page.clientWidth, h = page.clientHeight; canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = '#3a2114'; g.fillRect(0, 0, w, h); const img = art.cover; if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, 0, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); } return canvas; },
     close() { canvas.width = canvas.height = 1; for (const k of Object.keys(art)) delete art[k]; },
   };
 }
