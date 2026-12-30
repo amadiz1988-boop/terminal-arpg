@@ -133,6 +133,7 @@ void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗�
   assert.deepEqual(pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 0, night: 0 }), [], 'noon: none');
   assert.deepEqual(pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 1, night: 1, t: 3, share: 1 }), l, 'share 1 changes nothing');
   assert.equal(torchAmount({ indoor: true }), 1);
+  const gloom = (night, torch) => torchAmount({ tod: { night }, weather: { sunDim: 0.4, torch } }); assert.ok(gloom(0) > 0.4 && gloom(0, 0.08) < 0.04 && gloom(1, 0.08) === 1, '龍捲風的烏雲下火把幾乎看不見，夜裡照常');
   assert.ok(lightAt([[0, 0, 0, 5, 1, 1, 1]], 0, 0, 0) > 0.99 && lightAt([[0, 0, 0, 5, 1, 1, 1]], 6, 0, 0) === 0);
 });
 

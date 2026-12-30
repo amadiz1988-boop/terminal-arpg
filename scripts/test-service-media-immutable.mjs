@@ -211,6 +211,7 @@ test('NPC Ogg content-addressed clips use the dashboard Range handler', async t 
   const dir = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? resolve(root, '..'), 'npc-voice-range-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const pathname = '/ro/audio/npc-fixed/' + sha(film) + '.ogg';
+  assert.equal(staticCacheControl(`/ro/data/town-tap.${sha(film)}.json`), IMMUTABLE); assert.notEqual(staticCacheControl('/ro/data/town-tap.json'), IMMUTABLE); // 隨語音包換的台詞檔
   const target = join(dir, pathname);
   mkdirSync(dirname(target), {recursive: true});
   writeFileSync(target, film);

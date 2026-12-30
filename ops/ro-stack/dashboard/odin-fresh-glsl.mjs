@@ -3,7 +3,7 @@
 //   平的水面有個好性質：從眼睛看出去，同一個方向上的倒影都在同一個直立的平面裡，所以「往哪個方向、多陡」就決定映到什麼，不必把場景再畫一遍，也不必讀回畫面。
 import { CORNERS, MINE } from './odin-fresh-mesh.mjs';
 import { STACK, STACK_FS } from './odin-map-stacks.mjs';
-import { DROP, HEAD, NL } from './odin-sea-glsl.mjs';
+import { DROP, HEAD, NL, TRAIL, WAKE } from './odin-sea-glsl.mjs';
 import { FAR_GLSL, GUST } from './odin-sky.mjs';
 export const BANK = Object.freeze({ w: 128, h: 40, steps: 32, high: 48, bend: 0.18, steep: 0.74 }); // 倒影表多大、一條視線最多走幾步、岸上最高記到幾格、表的上下怎麼分（矮的角度分得細）、看得多斜以上就不查（從上面看，倒影只剩百分之幾）
 // 淡水自己的參數：0 (甲層第幾張, 乙層第幾張, 雨圈多明顯, 順流拉長的那一軸坡度打幾折)、1 甲乙兩層漂到哪 (甲 s, n, 乙 s, n)、2 甲乙兩層 1／幾格 (甲 s, n, 乙 s, n)、3 (平滑處多斜, 細碎處多斜, 交替多明顯, 岸邊幾格內變平)、
@@ -65,6 +65,7 @@ const FRAGMENT = [
   // 雨圈只一層，圈大小不一（雨滴強的大、弱的小）：原本兩層疊起來，光這兩層就佔 0.17～0.43 G，比原廠整片水還貴
   '#if RAIN', ...DROP,
   'vec2 ringOf(vec2 g, float P) { vec4 d = dropAt(floor(g), P); vec2 v = g - d.xy; float r = length(v) + 1e-4; return v * ((textureLod(uDrop, vec2(min(r * (4.6 - 1.4 * d.w / uRain.y), 1.0) * 0.984 + 0.008, (64.5 + 31.0 * d.z / P) / 96.0), 0.0).r - 0.502) * 2.0 / r * step(d.w, uRain.y) * (0.6 + 0.6 * d.w / uRain.y)); }', '#endif',
+  WAKE,
   'void main() {',
   ...SLOPE, '  vec3 V = vV;', // V 不必每點重算：一片只有 2 格寬
   '#if RAIN',
@@ -81,6 +82,10 @@ const FRAGMENT = [
   ' vec3 lin = mix(vC.rgb * ((1.0 - Tm) * net * (0.5 + 1.1 * clamp(0.4545 + 0.9091 * (FLOW > 0 ? SWELL * tip : dot(s, vF.zw)), 0.0, 1.0))), refl, F); float al = 1.0 - (1.0 - F) * Tm;',
   '#if RAIN', '  lin += vAmb * (0.6 * max(crest - 0.03, 0.0));',
   '#else', '  { vec2 g = vS.xy + s; float e = exp(-dot(g, g) * vS.w) * vS.z * edge; e /= 1.0 + e; lin += uSunC.rgb * (e * uF[13].z); al = clamp(al + e, 0.0, 1.0); }', '#endif',
+  // 主角走過的水（同海面那一條）：腿兩側各一道小浪往外散，看得到的是浪面的明暗；腳跟後面一小團碎泡，淡水的泡沫散得快，半秒就沒（幾秒：推測，海水的一半以下）
+  `  if (dot(vP.xy - uGlow.xy, vP.xy - uGlow.xy) < uGlow.z) { vec2 n; vec4 trod = wake(vP.xy, V.xz, n); float age = trod.y; if (age < ${TRAIL.life.toFixed(2)}) { float r = sqrt(trod.x), left = 1.0 - age * ${(1 / TRAIL.life).toFixed(4)}, start = min(0.3 + age * 9.0 + trod.z, 1.0) * trod.w; vec3 g1 = textureLod(uGust, vP.xy * 0.21, 1.0).rgb - 0.5, g2 = textureLod(uGust, vP.xy * 0.83 + 0.3, 1.5).rgb - 0.5; float rag = g1.r * 1.3 + g2.r * 0.9;`,
+  `    float y = (r - 0.14 - ${TRAIL.arm.toFixed(2)} * age + rag * (0.06 + 0.55 * age)) * (6.5 - 2.0 * age), arm = exp(-y * y) * left * left * start * edge * (0.75 + 1.1 * g2.b), face = y * arm * dot(n, V.xz) / max(r, 0.001), foam = smoothstep(0.1, 0.9 + age, 1.0 - r / (0.16 + 0.40 * age) + rag * (0.9 + 1.4 * age)) * start * (1.0 - smoothstep(0.0, 0.5, age)) * smoothstep(-0.25, 0.45, g2.g + g1.g) * edge * 0.75;`,
+  '    lin *= max(1.0 + 1.5 * face, 0.4); lin += vAmb * (0.34 * max(face, 0.0)); lin = mix(lin, vec3(0.80, 0.84, 0.85) * (vAmb * 1.25 + uSunC.rgb * max(uSunD.y, 0.0) * 0.75), foam); al = mix(al, 1.0, foam); } }',
   `  vec3 over = uAir.rgb * (uFx.y - vW.x); if (uRim.z > 0.0) { float lap = 1.0 + vW.y * tip; vec2 gx = dFdx(vN.xy), gy = dFdy(vN.xy); if (vN.z > 0.0) { vec3 w = textureGrad(uGust, vN.xy, gx, gy).rgb; lap += vN.z * ${GUST.lap}; } over = vR * lap; }`, // 蓋在水上面的那一層。沒有接到圖外（一般俯視）就和以前一樣，一條都不多算
   '  color = vec4(sqrt(min(lin, al) * al) * vW.x + over, al * vW.x + uFx.y - vW.x);',
   '}', '#endif'];
