@@ -1032,6 +1032,7 @@ function pageAudioContext() {
 function pageAudioCopy() {
   const context = pageAudioContext();
   if (!context?.createMediaStreamDestination) return null;
+  const was = context.state; // 手機紀錄用：叫醒之前
   if (context.state !== 'running') void context.resume().catch(() => {});
   for (const element of [odinMusicAudio, $('#bgm')]) {
     if (window.roMediaVolume) { window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
@@ -1039,7 +1040,7 @@ function pageAudioCopy() {
   }
   const copy = context.createMediaStreamDestination();
   context.destination.connect(copy);
-  return { stream: copy.stream, close: () => context.destination.disconnect(copy) };
+  return { stream: copy.stream, close: () => context.destination.disconnect(copy), clock: () => context.currentTime, was };
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
@@ -1645,6 +1646,9 @@ function odinSightIntent(on) {
     console.warn('Odin sight link unavailable', error);
   });
 }
+// G8L-289 時裝圖鑑: the cw field, in the order it was pushed; its module comes with the first one (none is sent while the feature is off).
+let wardrobeLoad = null;
+globalThis.roWardrobeState = (cid, cw) => { if (cw) (wardrobeLoad ??= import('./wardrobe-session.mjs')).then(({ wardrobeField }) => wardrobeField(cid, cw)).catch(error => { wardrobeLoad = null; console.warn('Wardrobe unavailable', error); }); };
 globalThis.roOdinSight = Object.freeze({
   view: t => odinSightLink?.view(t), // Undefined until the first open intent: rift-core's CLOSED_VIEW is not even loaded before that.
   isOpen: () => odinSightLink?.isOpen() === true,
@@ -2026,6 +2030,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (result === 'full' || result === 'applied') serverClock(data.ts); // 開頁第一包是轉接站存的，沒有 ts：下一包就補上
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
+        if (result === 'full' || result === 'applied') globalThis.roWardrobeState?.(data.cid, data.f?.cw);
         if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))

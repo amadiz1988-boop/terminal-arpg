@@ -181,6 +181,7 @@
     resident: 'command bus only (gone/RELEASED handling)',
     closedThrough: 'command_seq closure watermark for the command bus; no drawn cell',
     arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
+    cw: '時裝圖鑑 (G8L-289): read by the stream listener (wardrobe-session.mjs); no drawn cell of the state table',
     eye: 'Odin eye lane switch: read by the stream listener (odin-sight-link.mjs); no drawn cell',
     explore: 'town explore stick and enter card: read by the stream listener (odin-explore.mjs); no drawn cell',
     chatroom: 'chat room the body sits in: read by the stream listener (chat-room.mjs); no drawn cell',

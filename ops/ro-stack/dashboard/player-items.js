@@ -212,6 +212,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   actionButton.title = actionLabel;
   actionButton.disabled = false;
   globalThis.paintItemLockKey?.(detail.item); // item-lock.mjs
+  globalThis.paintWardrobeKey?.(detail.item); // wardrobe-bag.mjs
   preview.classList.toggle('mobile', forceMobile);
   preview.classList.toggle('anchored', !forceMobile);
   preview.classList.toggle('actionable', Boolean(action));

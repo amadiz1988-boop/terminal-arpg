@@ -288,6 +288,19 @@ test('production C++ read_model and draw_receipt output passes the Web adapter u
   for (const r of f.receipts) {assert.ok(parseGachaReceipt(r));assert.ok(gachaDrawReadback(r,before(),finalSnapshot(r)));}
 });
 
+test('G8L-289: a registered costume is in the wardrobe, not in the bag; the receipt says so once and never with tokens', () => {
+  // Native: the first of ten equal E costumes is registered, nine are tokens (test-gacha-reconciliation WARDROBE_FIRST_ONE_IS_REGISTERED_AFTER_THE_COMMIT).
+  const make = () => { const r = receipt(10); r.request.machineId = 'head_top_a'; r.weeklyCountAfter = r.weeklyCountBefore; r.prices = Array(10).fill(5); r.currencySpent = 50;
+    r.rewards = r.rewards.map((_, i) => ({ itemId: 19500, amount: 1, tier: 'E', ...(i ? { currency: 1 } : { registered: true }) })); r.currencyConverted = 9; r.currencyDelta = -41; r.currencyAfter = 959; return r; };
+  const r = make(), snapshot = { consistent: true, accountId: r.accountId, charId: r.charId, revision: r.resultingRevision, inventoryGeneration: 10,
+    inventory: [item(60000, 959, 0, 10), item(6635, 2, 1, 10)] };
+  assert.ok(validGachaDrawReceipt(r)); assert.ok(parseGachaReceipt(r)); assert.ok(gachaDrawReadback(r, before(), snapshot));
+  assert.equal(gachaDrawReadback(r, before(), { ...snapshot, inventory: [...snapshot.inventory, item(19500, 1, 2, 10, '77')] }), false, 'no item as well');
+  for (const [name, change] of Object.entries({ tier: r => { r.rewards[0].tier = 'A'; }, both: r => { r.rewards[1].registered = true; }, no: r => { r.rewards[0].registered = false; }, two: r => { r.rewards[0].amount = 2; },
+    twice: r => { delete r.rewards[1].currency; r.rewards[1].registered = true; r.currencyConverted = 8; r.currencyDelta = -42; r.currencyAfter = 958; } })) {
+    const bad = make(); change(bad); assert.equal(validGachaDrawReceipt(bad), false, name); assert.equal(parseGachaReceipt(bad), null, name);
+  }
+});
 test('G8L-289: a duplicate costume comes as tokens; the receipt adds up and the bag shows no second item', () => {
   // Native's receipt of ten equal E costumes: the first is an item, nine are tokens (test-gacha-reconciliation SAME_TEN_DRAW_KEEPS_THE_FIRST_ONLY).
   const make = () => { const r = receipt(10); r.request.machineId = 'head_top_a'; r.weeklyCountAfter = r.weeklyCountBefore; r.prices = Array(10).fill(5); r.currencySpent = 50;
