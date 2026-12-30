@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { bookExtras, filmFor, filmStep, mayLoad, withCovers } from './story-films.mjs';
-import { besideCell, emptyProgress, guide, lineAt, marksOn, nextPerson, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
+import { besideCell, emptyProgress, guide, lineAt, markOf, marksOn, nextPerson, opening, peopleOn, step, strangers, twinsOf, whoIs } from './story-engine.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32, OFFERS = 4;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
@@ -48,7 +48,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   }
 
   function session(id) {
-    const s = sessions.get(id) ?? { progress: null, asked: {}, shown: null, results: new Map(), tries: [], turns: new Map(), talk: null, offers: new Map(), loading: null, tail: Promise.resolve(), waiting: 0 }; // offers：這次上線送過的過場 → 它的媒體檔
+    const s = sessions.get(id) ?? { progress: null, asked: {}, shown: null, results: new Map(), tries: [], turns: new Map(), talk: null, told: new Set(), offers: new Map(), loading: null, tail: Promise.resolve(), waiting: 0 }; // offers：這次上線送過的過場 → 它的媒體檔
     sessions.delete(id); sessions.set(id, s); s.at = now(); s.gone = false; // 最近用的排最後
     for (const [other, o] of sessions) { // 有人用時順便清，不另外計時
       if (now() - o.at < IDLE_MS && sessions.size <= SESSIONS) break;
@@ -83,23 +83,26 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   // 手札的蝴蝶翅膀：城名 → 人名 → 再問一次才給。s.hint 記著問到哪一步、說的是誰；跳步、換了下一位就從第一步來
   function nextStop(account, s, story, kind, place) { // 下一位和落點；沒開放、不知道人在哪、去不了＝null
     const open = maps?.(account), n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose, roam });
-    const cell = n && besideCell(n, passable); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map, ...(n.roams && { roams: true }) } : null;
+    const cell = n && besideCell(n, passable, story); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map, ...(twinsOf(story, n.npc).length && { twin: 1 }) } : null; // twin：同一張地圖還有同名的人，要說「頭上有驚嘆號的」
   }
   function hint(account, s, story, { step: want, kind = 'main', turn = 0, hasty = 0 }, place, g) {
     const old = s.hint; s.hint = null; if (g.say !== 'town' && g.say !== 'person') return g;
     const n = nextStop(account, s, story, kind, place); if (!n) return g; const same = old?.npc === n.npc && old.kind === kind;
     if (want === 1) { s.hint = { kind, npc: n.npc, step: 1 }; return g; }
     if (!same || old.step < want - 1) { if (want === 2) return g; s.hint = { kind, npc: n.npc, step: 1 }; return { say: 'town', town: g.town }; } // 跳步、換了一位：從第一步來
-    s.hint = { kind, npc: n.npc, step: want };
-    if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, spot: { map: n.map, ...n.at } };
+    s.hint = { kind, npc: n.npc, step: want }; if (n.twin) g = { ...g, twin: 1 };
+    if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, ...(n.twin && { twin: 1 }), spot: { map: n.map, ...n.at } };
     const said = (list, at) => list?.[lineAt(list.length, at, account.characterId)], line = said(story.wing, turn), late = line && said(story.wingHasty, hasty), clips = [line, late].map(l => l?.audioUrl?.slice(l.audioUrl.lastIndexOf('/') + 1)).filter(Boolean);
     if (clips.length) { s.offers.delete('wing'); s.offers.set('wing', clips); } // 拿得到這兩句的錄音
-    return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }), ...(n.roams && { spot: { map: n.map, ...n.at } }) };
+    return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }), spot: { map: n.map, ...n.at } };
   }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {
     const id = account.characterId, latest = text(account), open = maps?.(account); if (!latest) return reject('story_off');
-    if (body.op === 'bye') { s.talk = null; return { status: 'CONFIRMED' }; }
+    if (body.op === 'bye') { // 跟同名、沒有新線索的那位聊完：說一聲要找的是另一位，同一位只說一次
+      const who = s.talk?.npc, p = { ...emptyProgress(), ...s.progress, asked: s.asked }, mark = n => markOf(latest, n, p, { choose: canChoose }); s.talk = null;
+      const wrong = who && s.progress && latest.npcs[who] && !s.told.has(who) && !mark(who) && twinsOf(latest, who).some(n => mark(n.id) === 'main'); if (wrong) s.told.add(who); return { status: 'CONFIRMED', ...(wrong && { twin: 1 }) };
+    }
     const talking = s.talk && (body.op === 'choose' ? whoIs(s.talk.text, body) : body.npc) === s.talk.npc;
     const story = body.op !== 'open' && talking ? s.talk.text : latest; // 說到一半換版，這一段照舊的說完
     const whole = () => ({ ...emptyProgress(), ...s.progress, asked: s.asked }); let npc = null, turn = 0, near = true, place = null; const spoken = body.op === 'open' || body.op === 'ask' || body.op === 'choose';
