@@ -8,14 +8,14 @@ const maker = doc => function make(tag, cls, text = '') { const e = doc.createEl
 const pageNo = (el, target) => { const n = el('span', 'story-toc-no'); if (target) spots.set(n, target); return n; };
 
 /** go(章)：翻到那一章的第一頁；resize()：展開、收起之後重新排頁 */
-export function frontPages({ owner = '', since = 0, preface = [], signed = '', chapters, chapter, more, go, resize = () => {}, doc = document }) {
+export function frontPages({ owner = '', since = 0, preface = [], signed = '', chapters, chapter, more, go, shut = null, resize = () => {}, doc = document }) {
   const el = maker(doc), key = (cls, act) => { const b = el('button', cls); b.type = 'button'; b.addEventListener('click', act); return b; }, sheet = (part, tag = 'section') => { const e = el(tag, `story-front story-${part}`); e.dataset.part = part; return e; }, out = [], gap = el('div', 'story-front-gap'); gap.hidden = true; out.push(gap);
   if (owner) {
     const fly = sheet('fly'), plate = el('div', 'story-plate'), name = el('p', 'story-owner', owner); name.style.fontSize = `${nameSize(owner)}px`; plate.append(el('p', 'story-fine', '這本手札屬於'), name, el('i', 'story-rule')); if (since) plate.append(el('p', 'story-fine', dayOf(since))); fly.append(plate);
     out.push(fly);
   }
   if (preface?.length) { const p = sheet('preface'); p.append(el('h3', '', '序'), el('i', 'story-rule'), ...preface.map(t => el('p', '', t))); if (signed) p.append(el('p', 'story-fine story-signed', signed)); out.push(p); } // 主筆還沒交就沒有這一頁
-  const toc = sheet('toc', 'nav'), list = el('div', 'story-toc-list'); toc.setAttribute('aria-label', '目錄'); toc.style.setProperty('--rows', String(chapters.length)); toc.append(el('h3', '', '目錄'), list);
+  const toc = sheet('toc', 'nav'), list = el('div', 'story-toc-list'); toc.setAttribute('aria-label', '目錄'); toc.style.setProperty('--rows', String(chapters.length + (shut ? 1 : 0))); toc.append(el('h3', '', '目錄'), list); if (shut) { const line = el('div', 'story-toc-lid'), b = key('', event => { event.stopPropagation(); shut(); }); b.append(el('b', '', '封面')); line.append(b); line.addEventListener('click', shut); list.append(line); }
   for (const c of chapters) {
     const here = c.chapter === chapter, line = el('div', 'story-toc-row'), main = key('story-toc-chapter', event => { event.stopPropagation(); go(c.chapter); }), mark = el('span', 'story-toc-mark'), words = el('span', 'story-toc-words'); mark.setAttribute('aria-hidden', 'true'); mark.style.setProperty('--n', String((c.chapter - 1) % MARKS)); words.append(...(c.name ? [el('small', 'story-fine', chapterNo(c.chapter)), el('b', '', c.name)] : [el('b', '', chapterNo(c.chapter))])); main.append(mark, words); line.append(main); line.addEventListener('click', () => go(c.chapter)); // 整行都能點；鍵盤走到的是那顆按鈕
     if (here) { const pages = el('div', 'story-toc-pages'), open = key('story-toc-open', event => { event.stopPropagation(); pages.hidden = !pages.hidden; open.setAttribute('aria-expanded', String(!pages.hidden)); resize(); }); pages.hidden = true; open.setAttribute('aria-expanded', 'false'); open.setAttribute('aria-label', '這一章的每一頁'); line.append(open, pageNo(el, '.story-opening')); list.append(line, pages); } else { line.append(pageNo(el, null)); list.append(line); }
