@@ -54,6 +54,9 @@ export function normalizeTestFixtureCommand(body, registry, adminContext, reques
   const argumentsText = String(body.arguments ?? '');
   if (!commandPattern.test(command) || !validArguments(argumentsText))
     return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
+  // G8L-211：測試登船只收本機指令路徑，從外面的管理頁送不進來
+  if (command === 'fixture_ship' && adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')
+    return { ok: false, status: 403, error: 'local_admin_required' };
   const id = String(body.requestId ?? requestId ?? '').toLowerCase();
   if (!commandIdPattern.test(id))
     return { ok: false, status: 422, error: 'invalid_request_id' };

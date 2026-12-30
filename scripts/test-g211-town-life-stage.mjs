@@ -176,6 +176,14 @@ void test('真人多就讓位：8 位以上少放、20 位以上不放；只在�
   const w = world({ hour: 12 }); await settle(); w.base(); w.run(3); crowd(8)(w); w.run(1); const k = w.life.diagnostics().share; for (const n of [7, 8, 7, 9, 7]) { crowd(n)(w); w.run(1); assert.equal(w.life.diagnostics().share, k); } crowd(5)(w); w.run(1); assert.equal(w.life.diagnostics().share, 1);
 });
 
+void test('頭上有劇情記號的人：真人多、手機吃力也照樣在場，不會被減掉；其他人照減；名額是 0 就不硬放', async () => {
+  const crowd = w => { w.people = Array.from({ length: 24 }, (_, i) => [200 + i % 5 * 9 - 18, 185 + Math.floor(i / 5) * 5]); };
+  const seen = async (set, on = [], seats = undefined) => { const w = world({ hour: 12, ...(seats && { seats }) }), n = new Map(); await settle(); set(w); w.base(); w.life.greet(() => ({ frame() {}, enter() {}, leave() {}, drop() {}, coming: () => false, pose: (g, o) => o, marked: id => on.includes(id) })); w.run(3); w.run(60, d => { for (const v of d.people) n.set(v.id, (n.get(v.id) ?? 0) + 1); }); assert.equal(w.gone, 0, '鏡頭內沒有人消失'); return n; };
+  const all = await seen(() => {}), few = await seen(crowd), hot = await seen(w => { w.tired = true; }), lost = [...all].filter(([id, n]) => n > 600 && !few.has(id) && !hot.has(id)).map(([id]) => id); assert.ok(lost.length > 0, '有人平常在、吃力時被減掉');
+  const id = lost[0]; for (const set of [crowd, w => { w.tired = true; }]) { const n = await seen(set, [id]); assert.ok(n.get(id) > 600, `${id}：${n.get(id) ?? 0}`); }
+  assert.deepEqual([...(await seen(crowd, [id])).keys()], [id], '沒有記號的照樣讓位'); assert.equal((await seen(crowd, [id], () => 0)).size, 0);
+});
+
 void test('名額：給幾位就畫幾位；變少先收鏡頭外的，給 0 才淡出', async () => {
   let room = Infinity; const w = world({ hour: 10, seats: () => room, side: 17.8 }); await settle(); w.base(); w.run(6); const full = w.life.diagnostics().shown; assert.ok(full >= 4 && full <= LIFE.most, String(full));
   room = 2; w.run(3); assert.equal(w.gone, 0, '鏡頭內的等他走出去'); room = 0; w.run(3); assert.equal(w.life.diagnostics().shown, 0); room = Infinity; w.run(60); assert.ok(w.life.diagnostics().shown >= full / 2, `${w.life.diagnostics().shown}/${full}`);
