@@ -1,11 +1,11 @@
 // Odin Eye's opening ripple/flash controller. The eye owns its lifecycle and existing animation clock.
 (function attachOdinEyePost(root) {
   'use strict';
-  function create({ root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR }) {
+  function create({ root, doc, win, log, makeCanvas, st, duration: DUR }) {
     const TAU = Math.PI * 2;
     // 震波：整個遊戲畫面水波扭曲（SVG 位移濾鏡只在開啟 1.6 秒內掛上）＋開頭震動＋中心閃光＋外擴光環。
     function postStart() {
-      if (reduceMotion() || !doc.body) return;
+      if (!doc.body) return;
       const host = win.closest?.('.panel') ?? win;
       const hostRect = host.getBoundingClientRect?.(), logRect = log.getBoundingClientRect?.();
       if (!hostRect || !logRect) return;

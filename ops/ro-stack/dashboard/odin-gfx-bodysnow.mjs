@@ -31,10 +31,10 @@ const COAT_FS = [
   '  return mix(c, uG211CoatC.rgb * mix(vec3(0.7, 0.77, 0.87), vec3(0.9, 0.925, 0.95), clamp(0.8 * smoothstep(-0.2, 2.2, bite) + 0.5 * g211Lump(at / 2.3 + 7.0) - 0.05, 0.0, 1.0)), 0.94 * on); // 越靠下緣越帶淡藍',
   '}',
 ].join(NL);
-// 接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
+// 名字一律 g211Coat 開頭：這支和泡水（odin-wade.mjs）會一起接在同一個角色著色器裡，撞名整支就編不過。接在 injectSpriteBatch 之後；少了哪個接點就回 null（照沒有積雪的那一份編）
 export function injectCoat({ vs, fs }) {
   const v = [['void main(void) {', `${COAT_VS}${NL}void main(void) {`], ['mat4 modelView = Project(', `vG211Coat = g211CoatAt(aPositionZIndex); vG211Snow = 99.0; if (uG211Sunk > 0.0 && vG211Coat.x > 0.0) { position.y -= uG211Sunk; vG211Snow = position.y + 0.2; } // 踩在深雪裡：整個人往下沉，雪面以下看不見（EVIDENCE-SNOW ②B）${NL}    mat4 modelView = Project(`]].reduce((s, [a, b]) => s && replaceOnce(s, a, b), vs);
-  const f = [['void main(void) {', `${COAT_FS}${NL}void main(void) {${NL}    vec2 g211Up = dFdy(vTextureCoord), g211Side = dFdx(vTextureCoord);`], ['textureSample.rgb   *= vShadow;', `textureSample.rgb = g211Coat(textureSample.rgb, vTextureCoord, g211Up, g211Side);${NL}    if (vG211Snow < 0.6) { vec2 g211P = vTextureCoord * g211FrameSize(); float g211H = vG211Snow - 0.03 + 0.2 * (g211Lump(g211P / 7.0) - 0.5) + 0.07 * (g211Lump(g211P / 2.6 + 9.0) - 0.5); textureSample.rgb = mix(textureSample.rgb, uG211CoatC.rgb * vec3(0.87, 0.905, 0.94), max(0.45 * (1.0 - smoothstep(0.0, 0.34, g211H)), 1.0 - smoothstep(0.03, 0.12, g211H))); textureSample.a *= smoothstep(-0.03, 0.05, g211H); } // 鞋底埋在鬆雪裡：雪一團高一團低、邊是糊的，不照著點陣切；再往上由四成雪色淡到沒有${NL}    textureSample.rgb   *= vShadow;`]].reduce((s, [a, b]) => s && replaceOnce(s, a, b), fs);
+  const f = [['void main(void) {', `${COAT_FS}${NL}void main(void) {${NL}    vec2 g211CoatUp = dFdy(vTextureCoord), g211CoatSide = dFdx(vTextureCoord);`], ['textureSample.rgb   *= vShadow;', `textureSample.rgb = g211Coat(textureSample.rgb, vTextureCoord, g211CoatUp, g211CoatSide);${NL}    if (vG211Snow < 0.6) { vec2 g211P = vTextureCoord * g211FrameSize(); float g211H = vG211Snow - 0.03 + 0.2 * (g211Lump(g211P / 7.0) - 0.5) + 0.07 * (g211Lump(g211P / 2.6 + 9.0) - 0.5); textureSample.rgb = mix(textureSample.rgb, uG211CoatC.rgb * vec3(0.87, 0.905, 0.94), max(0.45 * (1.0 - smoothstep(0.0, 0.34, g211H)), 1.0 - smoothstep(0.03, 0.12, g211H))); textureSample.a *= smoothstep(-0.03, 0.05, g211H); } // 鞋底埋在鬆雪裡：雪一團高一團低、邊是糊的，不照著點陣切；再往上由四成雪色淡到沒有${NL}    textureSample.rgb   *= vShadow;`]].reduce((s, [a, b]) => s && replaceOnce(s, a, b), fs);
   return v && f ? { vs: v, fs: f } : null;
 }
 
