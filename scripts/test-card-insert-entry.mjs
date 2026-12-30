@@ -11,8 +11,10 @@ async function cardRequest(fixture) {
   await fixture.doubleClick(CARD);
   const selected = await fixture.snapshot();
   assert.equal(selected.dialogHidden, false, 'card double-click opens the merge dialog');
-  assert.deepEqual(selected.candidates, ['棉襯衫可用插槽 1／1']);
+  assert.deepEqual(selected.candidates, ['棉襯衫空洞 1／1']);
   assert.equal(selected.requests.length, 0, 'selecting a card must not POST yet');
+  await fixture.select();
+  assert.equal((await fixture.snapshot()).requests.length, 0, 'choosing a piece must not POST: 插入 does');
   await fixture.choose();
   const sent = await fixture.snapshot();
   assert.deepEqual(sent.errors, [], 'real event handler must not throw');
@@ -40,11 +42,12 @@ test('card dialog → target emits exactly one card POST with source/target iden
 // Native pc_insert_card contract supplied by the task (pc.cpp:5634–5695):
 // Armor cards need matching Armor locations, a free slot, and an unequipped target.
 // The expectations are independent examples, not a second implementation of compatibleCardTargets.
-for (const {label, target} of [
-  {label: 'incompatible location', target: KNIFE},
-  {label: 'full card slot', target: {...ARMOR, cardIds: [4001, 0, 0, 0]}},
-  {label: 'zero card slots', target: {...ARMOR, slots: 0}},
-  {label: 'equipped target', target: {...ARMOR, equipped: true}},
+for (const {label, target, help, worn = []} of [
+  {label: 'incompatible location', target: KNIFE, help: '部位不對：這張卡只能插鎧甲，你沒有這種裝備。'},
+  {label: 'full card slot', target: {...ARMOR, cardIds: [4001, 0, 0, 0]}, help: '鎧甲都沒有空洞（沒有洞，或已經插滿）。'},
+  {label: 'zero card slots', target: {...ARMOR, slots: 0}, help: '鎧甲都沒有空洞（沒有洞，或已經插滿）。'},
+  {label: 'signed gear', target: {...ARMOR, slots: 4, cardIds: [255, 0, 5, 1]}, help: '鎧甲都沒有空洞（沒有洞，或已經插滿）。'},
+  {label: 'equipped target', target: {...ARMOR, equipped: true}, help: '有空洞的鎧甲都穿在身上，先卸下再插。', worn: ['棉襯衫空洞 1／1穿著中，先卸下']},
 ]) {
   test(`card dialog excludes ${label} rather than offering an invalid target`, async () => {
     const fixture = await createCardInsertFixture(browser, {inventory: [CARD, target]});
@@ -54,10 +57,75 @@ for (const {label, target} of [
       assert.deepEqual(result.errors, []);
       assert.equal(result.dialogHidden, false);
       assert.deepEqual(result.candidates, [], `${label} must not be a card candidate`);
-      assert.equal(await fixture.page.locator('.card-merge-empty').textContent(),
-        '身上目前沒有可插入此卡片且仍有空洞的裝備。');
+      assert.equal(result.help, help, 'the reason is said');
+      assert.deepEqual(result.worn, worn);
+      assert.equal(await fixture.page.locator('#cardMergeInsert').evaluate(node => node.classList.contains('hidden')), true, 'nothing to insert into: no 插入');
       assert.equal(result.requests.length, 0);
     } finally { await fixture.close(); }
+  });
+}
+
+// The picker: rows tell pieces apart, the choice is visible, only 插入 sends; what is worn stands last and cannot be chosen.
+const ROWS = [CARD,
+  {...ARMOR, itemKey: 'worn', inventoryIndex: 1, equipped: true, equipMask: 16},
+  ...[4, 5, 6].map(i => ({...ARMOR, itemKey: `same-${i}`, binId: 400 + i, inventoryIndex: i, slots: 3})),
+  {...ARMOR, itemKey: 'refined', binId: 407, inventoryIndex: 7, slots: 3, refine: 7},
+  {...ARMOR, itemKey: 'filled', binId: 408, inventoryIndex: 10, slots: 3, cardIds: [4001, 4001, 0, 4700]}];
+async function rowsCheck(fixture) {
+  await fixture.doubleClick(CARD);
+  const open = await fixture.snapshot();
+  assert.deepEqual(open.candidates, ['棉襯衫 × 3空洞 3／3', '+7 棉襯衫空洞 3／3', '棉襯衫空洞 1／3已插：波利卡片 × 2、STR+1']);
+  assert.deepEqual(open.worn, ['棉襯衫空洞 1／1穿著中，先卸下']);
+  assert.equal(await fixture.page.locator('.card-merge-candidate').last().isDisabled(), true, 'worn stands last');
+  assert.equal(open.canInsert, false, 'nothing chosen yet');
+  await fixture.select(0);
+  await fixture.select(1);
+  const pressed = () => fixture.page.locator('.card-merge-candidate').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-pressed')));
+  assert.deepEqual(await pressed(), ['false', 'true', 'false', null], 'one choice, the last one');
+  assert.equal((await fixture.snapshot()).requests.length, 0, 'choosing sends nothing');
+  assert.deepEqual([await fixture.page.locator('#cardMergeCancel').textContent(), await fixture.page.locator('#cardMergeInsert').textContent()], ['取消', '插入']);
+  await fixture.page.locator('#cardMergeInsert').click();
+  const {requests} = await fixture.snapshot();
+  assert.deepEqual(requests.map(({body}) => [body.targetInventoryIndex, body.targetRefine]), [[7, 7]], 'the chosen piece, once');
+}
+async function cancelCheck(fixture) {
+  await fixture.doubleClick(CARD);
+  await fixture.select(0);
+  await fixture.page.locator('#cardMergeCancel').click();
+  const result = await fixture.snapshot();
+  assert.deepEqual([result.dialogHidden, result.requests.length, result.selection.itemKey], [true, 0, '']);
+}
+// The item window: names with counts and the cards' own text, without what is no effect; nothing for an empty or a signed piece.
+async function detailCheck(fixture) {
+  const paint = item => fixture.page.evaluate(async entry => {
+    paintInsertedCards(entry);
+    await new Promise(resolve => setTimeout(resolve));
+    const box = document.querySelector('#itemDetailCards');
+    return box.hidden ? null : [...box.children].map(row => [row.querySelector('b').textContent, row.querySelector('p').innerHTML]);
+  }, item);
+  assert.deepEqual(await paint({...ARMOR, cardIds: [4001, 4001, 0, 4700]}), [['波利卡片 × 2', 'LUK+2。<br>完全迴避+1。'], ['STR+1', 'STR+1。']]);
+  assert.equal(await paint({...ARMOR, cardIds: [255, 0, 5, 1]}), null, 'a signature is no card');
+  assert.equal(await paint(ARMOR), null);
+  assert.equal(await paint(CARD), null);
+}
+const enchantCheck = async fixture => {
+  await fixture.doubleClick(CARD);
+  assert.deepEqual((await fixture.snapshot()).candidates, ['棉襯衫空洞 1／1已插：STR+1'], 'an enchant behind the slots takes none');
+};
+const ENCHANTED = [CARD, {...ARMOR, cardIds: [0, 0, 0, 4700]}];
+for (const [name, check, inventory, mutations] of [
+  ['rows, one visible choice, 插入 sends it once', rowsCheck, ROWS, ['send-on-choice', 'offer-worn', 'merge-refine']],
+  ['取消 sends nothing', cancelCheck, ROWS, []],
+  ['an enchant fills no slot', enchantCheck, ENCHANTED, ['count-enchant']],
+  ['the item window lists the cards in a piece', detailCheck, [CARD, ARMOR], ['signed-as-cards', 'no-card-effect']],
+]) {
+  test(`picker: ${name}`, {timeout: 60000}, async () => {
+    const fixture = await createCardInsertFixture(browser, {inventory});
+    try { await check(fixture); assert.deepEqual((await fixture.snapshot()).errors, []); } finally { await fixture.close(); }
+    for (const mutation of mutations) {
+      const mutant = await createCardInsertFixture(browser, {inventory, mutation});
+      try { await assert.rejects(() => check(mutant), {code: 'ERR_ASSERTION'}, mutation); } finally { await mutant.close(); }
+    }
   });
 }
 
