@@ -3,7 +3,7 @@ import { createStory } from './odin-story.mjs';
 import { loadSprites } from './chat-emotes.mjs';
 import { createStoryMarks, markIcon, markPicture } from './odin-story-marks.mjs';
 import { REFUSED, openStoryTalk } from './odin-story-talk.mjs';
-import { openStoryBook } from './odin-story-book.mjs';
+import { fetchSerif, openStoryBook, serifReady } from './odin-story-book.mjs';
 import { npcFace, portraitOf } from './hero-card.mjs';
 import { lookPicture } from './odin-look-picture.mjs';
 
@@ -33,13 +33,13 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
   }
   function door() { // 手札的入口：有新的一頁就亮一個小點，開過就沒有
     const want = story.on() && latest !== null, home = shelf(); if (!want || !home) { entry?.remove(); entry = null; return; }
-    if (!entry) { entry = doc.createElement('button'); entry.type = 'button'; entry.className = 'story-open'; entry.innerHTML = `<i>${BOOK}</i>`; entry.addEventListener('pointerdown', event => event.stopPropagation()); entry.addEventListener('click', () => read()); }
+    if (!entry) { entry = doc.createElement('button'); entry.type = 'button'; entry.className = 'story-open'; entry.innerHTML = `<i>${BOOK}</i>`; entry.addEventListener('pointerdown', event => event.stopPropagation()); entry.addEventListener('click', () => read()); fetchSerif(doc); }
     entry.setAttribute('aria-label', fresh ? '鬼島手札，有新的一頁' : '鬼島手札'); entry.dataset.fresh = fresh ? '1' : ''; if (entry.parentNode !== home) home.append(entry);
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own) ?? walkFace(key, doc).catch(() => null));
   function read() { if (book || !story.on()) return; drop(); let shut = false; book = openStoryBook({ home: doc.body, face, voice, hush, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), icon: kind => markIcon(kind, { sprites: loadSprites }), seen: () => { fresh = false; door(); }, done: () => { shut = true; book = null; news.clear(); } }); }
   async function film(f) { // 第一次看的過場：放完或跳過都記一次。載不到就算了，下次開手札伺服器會再給
-    try { const { openStoryReplay } = await import('./odin-story-replay.mjs'); await new Promise(ok => { openStoryReplay({ film: f, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
+    try { const [{ openStoryReplay }, serif] = await Promise.all([import('./odin-story-replay.mjs'), serifReady(doc, (f.lines ?? []).map(l => l?.text).join(''))]); await new Promise(ok => { openStoryReplay({ film: f, serif, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
   }
   function gained(list) { fresh = true; for (const c of list) news.add(c.id); door(); say(`鬼島手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
   function clear() { drop(); book?.close(); news.clear(); fresh = false; door(); }

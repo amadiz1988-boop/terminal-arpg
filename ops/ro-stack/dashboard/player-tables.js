@@ -4,6 +4,7 @@
 const mapNames = {
   g8l_hub: '伊格德拉希爾(世界樹)',
   airplane2: '飛空艇', // 甲板的場景（../view-spots.mjs DECKS）
+  guild_vs3: '鬼島號', // 海船的甲板
   prontera: '普隆德拉',
   prt_in: '普隆德拉室內商店',
   prt_cas: '普隆德拉十字軍總部',

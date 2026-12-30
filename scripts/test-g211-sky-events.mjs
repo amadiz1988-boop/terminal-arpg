@@ -24,11 +24,11 @@ function fakeGl() {
   } });
   return { gl, log, alive };
 }
-function world(S, { people = [], calm = false, depth = () => 0, held = null } = {}) { // 只有天象接線那一層
+function world(S, { people = [], depth = () => 0, held = null } = {}) { // 只有天象接線那一層
   const { gl, log, alive } = fakeGl(), told = [], seen = [], asked = { near: 0 }, coat = { lamp: null, leaves: null, held };
   const gfx = { coat, lamps: () => [[500, 0, 500, 6, 1, 1, 1]], poolAt: depth, shadowLight: { env: { weather: { puddle: 0.6 } } } };
   const WebGL = { createShaderProgram: () => gl.createProgram() }, glState = { on: {}, blend: [1, 0, 1, 0], program: null, depthMask: true, buffer: null };
-  const skies = S.createSkyTouches({ gfx, kit: () => ({ gl, glState, WebGL }), height: () => 2, near: () => { asked.near++; return people; }, emote: (id, emo) => told.push([id, emo]), watch: (...a) => seen.push(a), calm: () => calm });
+  const skies = S.createSkyTouches({ gfx, kit: () => ({ gl, glState, WebGL }), height: () => 2, near: () => { asked.near++; return people; }, emote: (id, emo) => told.push([id, emo]), watch: (...a) => seen.push(a) });
   return { skies, gfx, log, alive, told, seen, asked };
 }
 const wonder = (W, e, ms, more = {}) => W.wonderOf({ ...e, intensity: E.intensityAt(e, ms) }, ms, { elev: 15, az: 200, night: e.kind === 'eclipse' || e.kind === 'rainbow' ? 0 : 1, cover: 0, ...more });

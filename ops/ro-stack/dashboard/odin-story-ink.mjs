@@ -16,7 +16,7 @@ export function wash(px, w, h, k, seed) {
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     let r = px[i] / W[0], g = px[i + 1] / W[1], b = px[i + 2] / W[2]; const l = r * 0.3 + g * 0.59 + b * 0.11, X = x / k, Y = y / k; let edge = 1, rim = 0;
     const dx = Math.min(X, cw - X), dy = Math.min(Y, ch - Y), q = 20, d = dx < q && dy < q ? q - Math.hypot(q - dx, q - dy) : Math.min(dx, dy); // 圓角
-    if (d < reach + 9) { const t = d - reach * (0.05 + 0.8 * noise(X / 38 + seed, Y / 38) + 0.15 * noise(X / 11 + seed * 3, Y / 11)) + noise(X / 1.7, Y / 1.7 + seed) - 0.5, thin = d - reach * 0.7 * noise(X / 19 + seed * 5, Y / 19); edge = 0.6 * ease(-0.5, 3.2, t) + 0.4 * ease(-1, 9, thin); rim = ease(7, 1.5, t) * ease(-1, 1.5, t); } // 濃的一層收在裡面、邊上顏料深一點，外面再暈一層淡的
+    if (d < reach + 9) { const t = d - reach * (0.05 + 0.8 * noise(X / 38 + seed, Y / 38) + 0.15 * noise(X / 11 + seed * 3, Y / 11)) + noise(X / 1.7, Y / 1.7 + seed) - 0.5, thin = d - reach * 0.7 * noise(X / 19 + seed * 5, Y / 19); edge = 0.6 * ease(-0.5, 3.2, t) + 0.4 * ease(-1, 9, thin); rim = ease(7, 1.5, t) * ease(-1, 1.5, t) * ease(0.06, 0.4, 1 - l); } // 濃的一層收在裡面、有顏料的地方邊上深一點（天空不描邊），外面再暈一層淡的
     const deep = 0.95 * (1 - 0.1 * rim), tone = v => Math.min(1, (1 - (1 - (l + (v - l) * 0.86)) * 0.94) * deep / 0.94 + 0.012); r = tone(r); g = tone(g); b = tone(b);
     const a = 1 - Math.min(r, g, b); if (a <= 0.004 || edge <= 0) { px[i + 3] = 0; continue; }
     px[i] = PAPER[0] * (r - 1 + a) / a; px[i + 1] = PAPER[1] * (g - 1 + a) / a; px[i + 2] = PAPER[2] * (b - 1 + a) / a; px[i + 3] = 255 * a * edge;
@@ -24,13 +24,13 @@ export function wash(px, w, h, k, seed) {
 }
 // 舊照片：顏色退一點、黑的變棕、整張偏黃
 export function age(px) { for (let i = 0; i < px.length; i += 4) { const l = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; for (let c = 0; c < 3; c++) px[i + c] = (26 - c * 6 + (l + (px[i + c] - l) * 0.78) * 0.87) * [1, 0.965, 0.87][c]; } }
-// 人物：整個人都留著，臉不動。只有被原圖切斷的地方薄薄收掉：最下面一條（高的 6%），和碰到左右、上緣的那幾排（1～2 點）
+// 人物：整個人都留著，臉不動。只有被原圖切斷的地方薄薄收掉：最下面一條（高的 7%，慢慢淡掉），和碰到左右、上緣的那幾排（2～3 點）
 export function trim(px, w, h, k, seed) {
-  const cw = w / k, ch = h / k, band = ch * 0.06, solid = (x, y) => px[(y * w + x) * 4 + 3] > 120, inX = Math.min(w - 1, Math.ceil(k)), left = [], right = [], head = Array.from({ length: w }, (_, x) => solid(x, Math.min(h - 1, inX))); for (let y = 0; y < h; y++) { left.push(solid(inX, y)); right.push(solid(w - 1 - inX, y)); }
+  const cw = w / k, ch = h / k, band = ch * 0.07, solid = (x, y) => px[(y * w + x) * 4 + 3] > 120, inX = Math.min(w - 1, Math.ceil(k)), left = [], right = [], head = Array.from({ length: w }, (_, x) => solid(x, Math.min(h - 1, inX))); for (let y = 0; y < h; y++) { left.push(solid(inX, y)); right.push(solid(w - 1 - inX, y)); }
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     if (!px[i + 3]) continue; const X = x / k, Y = y / k, up = ch - Y, side = Math.min(left[y] ? X : 9, right[y] ? cw - X : 9), top = head[x] ? Y : 9; let e = 1;
-    if (up < band) e = ease(-0.6, 2.4, up - band * (0.1 + 0.5 * noise(X / 15 + seed, 3) + 0.3 * noise(X / 4 + seed, Y / 4)));
-    if (side < 4 || top < 4) e *= ease(-0.3, 1.1, Math.min(side, top) - 1.7 * noise(X / 3 + seed, Y / 5));
+    if (up < band) e = ease(0, 1, up / band + 0.34 * ease(0, 0.5, up / band) * ease(1, 0.5, up / band) * (noise(X / 24 + seed, Y / 9) + 0.4 * noise(X / 3 + seed, Y / 12) - 0.7)); // 像筆上水多了慢慢淡掉，不是撕開
+    if (side < 4 || top < 4) e *= ease(0, 3.4, Math.min(side, top) + 0.8 * noise(X / 3 + seed, Y / 7) - 0.4);
     px[i] *= 0.985; px[i + 1] *= 0.962; px[i + 2] *= 0.915; px[i + 3] *= e; // 紙的底色透一點上來
   }
 }
