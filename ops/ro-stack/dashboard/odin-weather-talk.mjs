@@ -19,7 +19,7 @@ export function mouthKeys(text,starts,end=Infinity,quiet=[]){
   for(const [a,b] of quiet){const i=K.findLastIndex(k=>k[0]<b);if(i<0)continue;const s=K[i][1],j=K.findIndex(k=>k[0]>=a),add=[[a,'c']];if(s!=='c'&&K[i+1]&&K[i+1][0]-b>.03)add.push([b,s]);K.splice(j<0?K.length:j,j<0?0:Math.max(0,i-j+1),...add)}
   return K.filter((k,i)=>!i||k[1]!==K[i-1][1])}
 const FADE=45,css=`:where(.anc){position:relative}.anc{overflow:hidden;}.anc *{position:absolute;background-repeat:no-repeat}.anc>i{inset:0;transform-origin:50% 100%}.anc>i>b{opacity:0;transition:opacity ${FADE}ms linear}.anc>i>b.on{opacity:1}
-.anc>i{animation:ancnod 2.9s ease-in-out infinite;animation-play-state:paused}.anc.talk>i{animation-play-state:running}@keyframes ancnod{0%,100%{transform:none}22%{transform:translateY(1px)}48%{transform:translateY(-.4px) rotate(.35deg)}74%{transform:translateY(.9px) rotate(-.25deg)}}@media(prefers-reduced-motion:reduce){.anc>i{animation:none}}`;
+.anc>i{animation:ancnod 2.9s ease-in-out infinite;animation-play-state:paused}.anc.talk>i{animation-play-state:running}@keyframes ancnod{0%,100%{transform:none}22%{transform:translateY(1px)}48%{transform:translateY(-.4px) rotate(.35deg)}74%{transform:translateY(.9px) rotate(-.25deg)}}`;
 /** a＝talk.json 裡那一位。box 要有寬度；show 才載圖，free 釋放。 */
 export class Anchor{
   constructor(box,a,dir){if(!document.getElementById('anc-css'))document.head.append(Object.assign(document.createElement('style'),{id:'anc-css',textContent:css}));

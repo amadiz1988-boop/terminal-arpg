@@ -15,8 +15,8 @@ export function townLines(get = url => fetch(url, { cache: 'no-cache' }).then(r 
     return t.people?.[id] ?? null;
   };
 }
-// 被玩家搭話時的台詞（使用者 12/26）：第一次點到人才抓，全部的人一檔；抓不到下次點再試
-export function tapWords(get = () => fetch('/ro/data/town-tap.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })) {
+// 被玩家搭話時的台詞（使用者 12/26）：第一次點到人才抓，全部的人一檔；抓不到下次點再試。url()：伺服器說的那一份（和錄音同一批，npc-fixed-voice.mjs words）；沒說就用正式機留著的舊檔
+export function tapWords(url = () => null, get = () => fetch(url() ?? '/ro/data/town-tap.json', url() ? {} : { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })) {
   let all = null; return id => (all ??= get().catch(() => { all = null; return {}; })).then(v => v[id] ?? null);
 }
 const STORY_NEAR = 5; // 站著的人幾格內開口（伺服器收 6 格內）
@@ -89,6 +89,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  let town = null; attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, arrived: map => { town = map; if (map) stand?.enter(map); }, early: allowed, folk: me => [...(host.folk?.(me) ?? []), ...(stand?.around(town, me) ?? [])], npcOf: id => person(id)?.npc ?? id, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, voice: chat?.voice, speak: (id, text, tapped) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text, tapped); } }); const { frame } = greeter; greeter.frame = () => { if (coming) arrive(); frame(); }; return greeter; });
+  let town = null; attach(host => { ground = host; const may = () => allowed() && host.ready() && open(); greeter = createGreeter({ ...host, words: async id => person(id)?.tap ?? words(id), tale, knows: id => Boolean(tale(id) ?? stand?.get(id)), hushed: id => { if (tale(id)) return null; const s = stand?.get(id); return s?.quiet ? s : null; }, peopled: map => story?.has?.(map) === true, arrived: map => { town = map; if (map) stand?.enter(map); }, early: allowed, folk: me => [...(host.folk?.(me) ?? []), ...(stand?.around(town, me) ?? [])], npcOf: id => person(id)?.npc ?? id, nameOf, lines: id => { const now = stand?.get(id); if (now) met.set(id, now); else met.delete(id); return now ?? (local(id) ? locals(id) : LINES[id]); }, today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: may, bar: view, voice: chat?.voice, speak: (id, text, tapped) => { if (id === null || may()) void chat?.speak?.(person(id)?.npc ?? id, text, tapped); } }); const { frame } = greeter; greeter.frame = () => { if (coming) arrive(); frame(); }; return greeter; });
   return view;
 }

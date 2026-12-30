@@ -1494,7 +1494,7 @@ function primeNpcVoices() {
   const at = lastState?.character, chat = chatCapabilities?.npcChat; if (npcVoicesPrimed || !chat?.fixedVoice || !chat.tap || !at?.map || !Number.isFinite(at.x) || !(at.map === 'g8l_hub' || odinSightWanted)) return;
   npcVoicesPrimed = true; loadNpcVoice();
   void Promise.all([import('./odin-first-words.mjs'), import('./odin-greet-bar.mjs'), loadStandTalk(), loadOdinRblStage(), odinNpcVoiceLoad]).then(async ([{ primeFirstWords }, { tapWords }, stand, stage]) =>
-    primeFirstWords({ map: at.map, at: [at.x, at.y], walkers: await stage?.npcAround?.(at.map, [at.x, at.y]), stand, words: npcWords ??= tapWords(), voice: npcTalk.voice })).catch(error => console.warn('NPC first words unavailable', error));
+    primeFirstWords({ map: at.map, at: [at.x, at.y], walkers: await stage?.npcAround?.(at.map, [at.x, at.y]), stand, words: npcWords ??= tapWords(() => chatCapabilities?.npcChat?.words), voice: npcTalk.voice })).catch(error => console.warn('NPC first words unavailable', error));
 }
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
@@ -1524,7 +1524,7 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar, tapWords }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); applyStory(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, words: npcWords ??= tapWords(), story: { on: () => odinStory?.on() === true, find: id => odinStory?.find(id) ?? null, open: options => odinStory.open(options) }, walk: (x, y) => odinExplore?.go(x, y) === true, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners(), loadStandTalk()]).then(([{ mountGreetBar, tapWords }, stage, card, polite, stand]) => { globalThis.roNpcTalkEnd = () => odinGreetBar?.end(); applyStory(); if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, stand, words: npcWords ??= tapWords(() => chatCapabilities?.npcChat?.words), story: { on: () => odinStory?.on() === true, has: name => odinStory?.has(name) === true, find: id => odinStory?.find(id) ?? null, open: options => odinStory.open(options) }, walk: (x, y) => odinExplore?.go(x, y) === true, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
       chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
@@ -1533,7 +1533,7 @@ function loadOdinExplore() {
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
 // G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有，網址 ?weatherart=0 可以自己關。航班（capabilities.ships）走同一支；兩個都沒開就什麼都不載。
 let odinWeather = null, odinWeatherLoad = null;
-const weatherWanted = () => { const events = chatCapabilities?.weather?.on === true && !/[?&]weatherart=0(&|$)/.test(location.search), ships = chatCapabilities?.ships?.on, flights = ships === true || (ships === 'try' && /[?&]ships=1(&|$)/.test(location.search)); return events || flights ? { events, flights } : null; };
+const weatherWanted = () => { const events = chatCapabilities?.weather?.on === 2 && !/[?&]weatherart=0(&|$)/.test(location.search), ships = chatCapabilities?.ships?.on, flights = ships === true || (ships === 'try' && /[?&]ships=1(&|$)/.test(location.search)); return events || flights ? { events, flights } : null; };
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
   odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, ...weatherWanted() }); });

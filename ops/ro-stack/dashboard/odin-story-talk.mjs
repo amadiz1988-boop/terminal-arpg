@@ -45,7 +45,7 @@ export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained 
   const tip = text => { note.textContent = text; note.hidden = !text; }, alive = () => { clearTimeout(timer); stay(rules.idle + 15000); timer = setTimeout(() => close('idle'), rules.idle); };
   const more = () => { list.dataset.more = list.scrollTop + list.clientHeight < list.scrollHeight - 6 ? '1' : ''; };
   function say(line) { // 一句換一句：舊的不留（要回頭看，去手札）
-    voice?.stop(); const p = el('p', 'npc'); p.dataset.line = line.id ?? ''; log.replaceChildren(p); log.scrollTop = 0; voice = speak({ line, into: p, win, player: () => (voiceAudio = voiceElement(win, voiceAudio)), step: win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : rules.step }); card.face(line.mood ?? 'calm');
+    voice?.stop(); const p = el('p', 'npc'); p.dataset.line = line.id ?? ''; log.replaceChildren(p); log.scrollTop = 0; voice = speak({ line, into: p, win, player: () => (voiceAudio = voiceElement(win, voiceAudio)), step: rules.step }); card.face(line.mood ?? 'calm');
   }
   function offer(asks) {
     const had = met.get(npc.id) ?? null, rows = askRows(asks, had); met.set(npc.id, new Set([...(had ?? []), ...asks.map(a => a.id)]));

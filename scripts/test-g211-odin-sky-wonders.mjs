@@ -52,7 +52,7 @@ void test('日蝕、血月：遮住的比例、光照只往暗處走、全食與
   assert.ok(eclipseState(0.5).sky > 0.75, '遮一半時眼睛幾乎不覺得暗'); assert.ok(eclipseState(1).sky <= 0.1 && eclipseState(1).total === 1); assert.equal(eclipseState(0.8).total, 0);
   assert.deepEqual(eclipseState(0.6, true).moon, eclipseState(0.6).moon.map(x => -x), '離開時從另一邊走');
   assert.ok(bloodState(1).total > 0.95 && bloodState(0).covered === 0 && bloodState(0.03).covered < 0.05 && bloodState(1).covered === obscured(0, 2.65));
-  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星');
+  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星'); const part = wonderLight({ kind: 'eclipse', strength: 0.6, sun: SUN, night: 0 }); assert.ok(eclipseState(0.6).covered > 0.5 && eclipseState(0.6).covered < 0.9 && part.stars === 0 && part.sunVisible === 0, '偏蝕過半：沒有星星，玻璃上的白點也不亮');
   for (const kind of ['rainbow', 'meteors']) assert.equal(wonderLight({ kind, strength: 1, ...GOOD[kind] }), NEUTRAL);
 });
 

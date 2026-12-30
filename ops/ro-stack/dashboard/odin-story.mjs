@@ -30,6 +30,7 @@ export function createStory({ post, map, marks: show = () => {}, off = () => {},
       if (dead) return; const next = Array.isArray(cap?.towns) ? cap.towns : null; if (next === null) { if (towns !== null) { stop(); dead = false; off(); } return; }
       solve = cap.solve === true; const same = towns !== null && towns.join() === next.join(); towns = next; if (!listening) { listening = true; win.addEventListener('native:social', heard); } if (!same) sync(true);
     },
+    has: name => on() && towns.includes(name), // 這張圖有開劇情（含室內）
     // 畫面上點到的人（站著的「地圖:外觀:x,y」、走動的角色編號）→ 劇情裡的編號；沒有劇情回 null
     find(id) { if (!on() || !people.size) return null; const who = String(id); if (people.has(who)) return who; const [m, cls, xy] = who.split(':'); return xy && people.has(`${m}:?:${xy}`) ? `${m}:?:${xy}` : null; },
     target: id => (String(id).includes(':') ? { spot: String(id) } : { cast: Number(id) }),

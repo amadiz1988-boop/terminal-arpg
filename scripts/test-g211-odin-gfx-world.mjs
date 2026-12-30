@@ -66,6 +66,11 @@ function samplers(source) {
   while (go.length) { const f = go.pop(); if (seen.has(f)) continue; seen.add(f); const b = body.get(f) ?? '', w = words(b); text += b; for (const n of body.keys()) if (w.has(n)) go.push(n); }
   const w = words(text); return [...size].reduce((n, [name, k]) => n + (w.has(name) ? k : 0), 0);
 }
+void test('雨天：模型朝上、淋得到雨的面和旁邊的地一樣深 26%（以前只有地變深，碼頭鐵柱頂像打了燈）；牆面、屋簷下、朝下的面、乾的時候一點都不變', () => {
+  const { vs, fs } = worldModels({ vs: injectModelsVs(mVs), fs: injectModels(mFs) }), step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, line = /  vG211Rain = (1\.0 - [^;]+);/.exec(vs)[1], rain = new Function('uG211Wet', 'n', 'sky', 'smoothstep', `return ${line};`); // eslint-disable-line no-new-func -- 著色器那一行就是答案
+  const at = (wet, up, sky) => +rain(wet, { y: -up }, sky, step).toFixed(3); assert.deepEqual([at(1, 1, 1), at(0.5, 1, 0.8), at(0, 1, 1), at(1, 0, 1), at(1, -1, 1), at(1, 1, 0.1)], [0.74, 0.87, 1, 1, 1, 1]); assert.ok(at(1, 0.6, 1) < 0.95, '斜屋頂也濕');
+  assert.ok(/L \* vG211Rain/.test(fs) && vs.includes('uniform float uG211Wet;') && Number(/uG211Wet\) \* g211Keep/.test(injectGround(gVs, gFs).fs)) === 1 && injectGround(gVs, gFs).fs.includes('1.0 - 0.26 * uG211Wet'), '和地面同一個數');
+});
 void test('貼圖張數：手機一段著色器最多讀 16 張；五支程式、開著與關著、頂點與片段分開數都不能超過', async () => {
   const [sVs, sFs] = await Promise.all(['SpriteBatch.vs.raw.js', 'SpriteBatch.fs.raw.js'].map(vendor)), mv = await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mf = await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s));
   const off = { ground: injectGround(await bundled('Map/Ground.vs.raw.js', groundVsFill), gFs), models: { vs: injectModelsVs(mv), fs: injectModels(mf) }, anim: { vs: aVs, fs: injectAnimated(aFs) }, sprite: injectSpriteBatch(sVs, sFs), shadow: { vs: SHADOW_VS, fs: SHADOW_FS } }, on = { ground: worldGround(off.ground), models: worldModels(off.models), anim: worldAnimated(off.anim), sprite: { ...off.sprite, fs: worldRead(off.sprite.fs) }, shadow: { ...off.shadow, fs: worldRead(off.shadow.fs) } };
