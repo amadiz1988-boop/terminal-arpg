@@ -43,7 +43,7 @@ const VERTEX = [
   '  float mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * (1.0 - V.y) * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)); { vec2 e = min(p, 1.0 / uRect.zw - p); clean *= 1.0 - uF[10].w * (1.0 - smoothstep(6.0, 34.0, min(e.x, e.y))); }', // 地圖邊：同一條寬度的地（odin-gfx-glsl.mjs EDGE_FADE），水和岸才會一起淡
   '#if ROOM',
   `  float g1 = 12.0 - 9.0 * V.y; vE = vec3(vec2(dot(E.xz, vec2(uF[5].y, -uF[5].x)), -dot(E.xz, uF[5].xy)) / max(E.y, 0.05), V.y); vF = vec4(fres * clean, clean, 0.0) * uFx.y; vW = vec4(aD * g1, 0.7 * g1, clear, rough);`,
-  `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb);`,
+  `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb) * (1.0 - 0.6 * smoothstep(10.0, 44.0, D));`, // 洞裡的光照不遠：大片的湖，遠處映的是黑的，不收會變成一塊灰白板
   '#else',
   '  vP = vec4(p, clear, push); vV = V; vF = vec4(N, lf - uF[9].w, SWELL * mix(V.xz, -0.8 * uSunD.xz / max(length(uSunD.xz), 0.1), down)); vA = vec3(fres.x, max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), fres.y);', // vA 第二個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
   `  float k = rim(p, D / V.y); vR = uAir.rgb * (1.0 - clean); vN = vec3(p * ${GUST.k} + uFarDrift, 0.0); if (k > 0.0) { vec3 own = uF[4].rgb * (${BEYOND} + uF[13].w * vec3(${SUNNY.map(v => v.toFixed(2)).join(', ')})), far = g8lFar(g8lOwn(own, V.y, 1.0), p, gl_Position.w), lit = g8lFar(g8lOwn(own, V.y, 1.5), p, gl_Position.w); vN.z = k * 2.0 * (lit.g / max(far.g, 0.001) - 1.0); vR = mix(vR, far, k); }`,
