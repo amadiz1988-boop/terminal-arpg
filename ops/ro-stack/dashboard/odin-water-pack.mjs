@@ -8,11 +8,13 @@ export const FRESH_PACK = Object.freeze({ file: 'water-fresh', sha: ['3b62df1d72
 // ---- 海面（odin-sea.mjs）的名單與檔案放在這裡：進場前的下載清單（opening-preload.mjs seaMedia）只要這一小份，不必把整套海面程式抓下來
 // 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
 const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
-export const SEAS = Object.freeze({
+const PACKS = {
   alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
   izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
-});
+};
+const arena = n => [1, 2, 3, 4, 5, 6, 7, 8].map(i => `pvp_y_${i}-${n}`), TWINS = { izlude: ['izlude_a', 'izlude_b', 'izlude_c', 'izlude_d', ...arena(2)], alberta: arena(4) }; // 同一份地形檔的別名（分流、競技場；docs/project-control/odin-rbl-v1-private-assets.json mapAlias）：用同一包
+export const SEAS = Object.freeze(Object.fromEntries(Object.entries(PACKS).flatMap(([name, sea]) => [name, ...(TWINS[name] ?? [])].map(map => [map, sea]))));
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['6818fc004285a0f8f39259889748ac8c08ac3ef6c8baf6acfa1c6945257816c0', 'b8e8d11672e171f25b01d09840fc2e4bcb5f3f231ba159aed36c9df6af3724fe']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
 export const seaFiles = name => [SHARED, SEAS[name], CAUSTIC]; // 一張海圖要的檔
 // 開關（登入畫面的預載也要問，所以放在這支不載別的模組的檔）：寫在網址上就記在這支裝置上；第一個是預設

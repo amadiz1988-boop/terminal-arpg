@@ -3951,5 +3951,18 @@
   {
     "path": "odin-sight-plan.mjs",
     "kind": "前端需要"
-  }
+  },
+  { "path": "odin-meteor-shower.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-models.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-bag.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-contract.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-list.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-looks.generated.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-model.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-notice.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-session.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-shell.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-slots.generated.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-ui.css", "kind": "前端需要" },
+  { "path": "wardrobe-ui.mjs", "kind": "前端需要" }
 ]
