@@ -53,7 +53,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
     fold(); page.dataset.wing = '1'; way.hidden = true; const from = kind; turns.next('wing'); if (!r.line) said.textContent = GUIDE.wing(r);
     gift = createGift({ r, into: said, home: foot, since, win: doc.defaultView, player: () => (player = voiceElement(doc.defaultView, player ?? voice())), hush, blocked: travel.blocked, take: async early => {
       if (travel.hunting()) { gift.quiet(); if (!await askStop({ page, name: whom(r), cover: end => { over = end; } })) return false; } if (!open) return false;
-      if (early && r.hasty) turns.next('hasty'); setTimeout(() => { close(); travel.fly(from, early ? r.hasty : null, r.spot && { ...r.spot, wait: r.wait }); }); return true;
+      if (early && r.hasty) turns.next('hasty'); setTimeout(() => { close(); travel.fly(from, early ? r.hasty : null, r.wait ? { ...r.spot, wait: r.wait } : r.spot); }); return true;
     } });
   }
   const para = (cls, text) => { const e = el('p', cls), n = doc.defaultView ? text.search(/\p{Script=Han}(?:\P{Script=Han}*\p{Script=Han}){2}\P{Script=Han}*$/u) : 0; if (n > 0) { e.append(text.slice(0, n), el('span', 'story-keep', text.slice(n))); if (/^[「『]/.test(text)) e.dataset.hang = '1'; } else e.textContent = text; return e; }; // 最後三個字不拆開，不會一個字自己一行
