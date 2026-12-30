@@ -15,7 +15,7 @@ import { SHORES, SURGE } from './odin-sea-event.mjs';
 import { AT, BOATS_MAX, COUNT, FIRES, HEAD, LAP_WAVES, RINGS, SEGS, SURF_GLSL, SURF_WAVES, TRAIL, TROD, bedCode, injectBoats, mirrorCode, seaCode, crownCode, crownMesh, shoreCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
 import { DRIP_POINTS, FLOOD_POINTS, KIND, createFlood, dripCode, floodCode } from './odin-sea-surge.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
-import { createWade } from './odin-wade.mjs';
+import { WADE, createWade } from './odin-wade.mjs';
 import { SKY_SHADERS, airOn, photoOf, skyline, skyLook, skyMirror } from './odin-sky.mjs';
 import { CAUSTIC, SEAS, fetchWater, putWater, seaFiles, takesAstc } from './odin-water-pack.mjs'; export { SEAS, eventChoice, seaChoice, waterChoice } from './odin-water-pack.mjs';
 const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['becdb0138dff62d2102c0e30f880a29896302f60738a2126bc53a2a574718412', '0eda97402b5f46d413593220261a589e37380773baa45290dbd21fd214ca4725']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
@@ -301,7 +301,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   // 人都在海面之後畫：人物半透明的邊會占住深度，先畫的話身邊會透出一圈沒有水的地。站在水裡的前面多畫一次、不寫深度：那一次只畫水面以下，海面蓋在上面；這裡只畫水面以上（odin-wade.mjs）
   const awash = () => Boolean(mad && M.flood?.u && M.fury.flood.on), sort = e => { if (e.culled || !e.position) return; const p = e.position, deep = Math.max(M.at.level - p[2], awash() ? M.fury.flood.deep(p[0] + 0.5, p[1] + 0.5) : 0); if (deep > 0.03) feet.push(e, deep); else dry.push(e); }, cull = (list, on) => { for (let i = 0; i < list.length; i++) list[i].culled = on; };
   const waders = createWade({ gl, glState, SpriteBatch, units: { shore: UNIT.uShore, sky: UNIT.uSkyR }, splash: (x, z, dx, dz, side, k, deep, who) => M?.kicks?.put(KIND.kick, x + dx * 0.55 - dz * 0.1 * side, 0.01, z + dz * 0.55 + dx * 0.1 * side, [dx, dz], k * (0.35 + Math.min(deep, 0.4)), 0, who) });
-  const soaked = m => ({ secs: m.now / 1000, glow: m.glow, surf: m.at.surf ? U.subarray(AT.uSurf, AT.uSurf + 4) : null, clock: U[AT.uLevel + 3], size: m.at.surf ? m.data.size : undefined, lit: m.color.map(v => v * Math.max(m.sun[1], 0)) });
+  const soaked = m => ({ secs: m.now / 1000, glow: m.glow, lift: m.at.look ? WADE.flat : WADE.lift, surf: m.at.surf ? U.subarray(AT.uSurf, AT.uSurf + 4) : null, clock: U[AT.uLevel + 3], size: m.at.surf ? m.data.size : undefined, lit: m.color.map(v => v * Math.max(m.sun[1], 0)) });
   function hook() { // 裝在 installGfx、人物影子之後
     const { init, render } = Water, { render: folk } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
     Water.init = function (g, data) { if (M) { M.box = data.g8lChunks?.box ?? null; M.balls = null; M.spare = data.images?.later ? null : true; if (M.at.look && !(M.still = pool.keep(M, data.g8lChunks))) fail(M, '背景執行緒沒給頂點'); } return init.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
