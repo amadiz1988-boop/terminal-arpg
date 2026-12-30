@@ -31,7 +31,7 @@ const blizzard = e => gustTimes(e, e.phases.peak, e.phases.fade, [12, 18]).map(a
 export const CARRY_TO = Object.freeze({ map: 'g8l_hub', x: 200, y: 170, text: '你被風捲到世界樹了' });
 
 export const FORCES = { sandstorm, blizzard, typhoon: surgeForces, tornado: tornadoForce, waterspout: spoutForce, dustdevil: e => devilForce(e, HOLD) };
-export const OFF = new Set(['waterspout']); // 寫好、先不送：要開就把那一種拿掉（水龍捲等下一支伺服器 PR 一起上）
+export const OFF = new Set(); // 寫好、先不送的種類放這裡（要關掉某一種的推吸也是加在這裡）
 const LIMIT = Object.freeze({ sandstorm: 10, blizzard: 10, dustdevil: 10 }); // 一場最多把同一個人推幾格
 
 // 送給遊戲伺服器的那一筆；不推人的回 null
