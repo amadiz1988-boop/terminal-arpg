@@ -9,6 +9,8 @@ const SEC = 1e3, RAD = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, unit =
 export const ramp = (p, ms) => (ms < p.warn ? 0.3 * smooth(p.announce, p.warn, ms) : mix(0.3, 1, smooth(p.warn, p.peak, ms))) * (1 - smooth(p.fade, p.clear, ms));
 // 長浪比風雨早到（漸強那段的兩成）、晚走（漸弱那段的四成）：真的颱風還很遠時，天沒變、岸邊的浪先大起來。看前後這段時間裡最強的那一刻
 export const lead = p => 0.2 * (p.peak - p.announce), lag = p => 0.4 * (p.clear - p.fade), swellRamp = (p, ms) => ramp(p, Math.min(ms + lead(p), Math.max(ms - lag(p), (p.peak + p.fade) / 2)));
+// 夜光海那一晚，海上至少有這麼大的浪（＝多雲的夜裡那種海況）：浪打碎了才發亮，晴天夜裡海幾乎是平的，碼頭邊亮的面積只剩六分之一左右。長浪從外海來，和當地有沒有風無關
+export const GLOW_SWELL = 0.22;
 // 颱風眼（事件表的 eye＝風停雨停的那一分多鐘）：0 眼外、1 眼裡；進去前 before 秒風雨就收小，出來 after 秒吹回來，wind 眼裡剩多少風。雲和天色讀 weather.eye（別處不要再算一次時間）；浪照打
 // 依據：Bowditch《American Practical Navigator》2017 第 39 章 3909 節——眼牆一過，風一下掉到微風、雨停、雲薄得看得到太陽或星星、能見度變好，但浪仍從四面八方亂打；對面的牆一到，風從反方向一樣突然地吹回來
 export const EYE = Object.freeze({ before: 15, after: 10, wind: 0.12 });
@@ -56,7 +58,7 @@ export function surgeForces(event) {
 export function withEvents(list, map, ms, now, was) {
   let out = now; for (const e of list) {
     const p = e.phases; if (e.map !== map || ms < p.announce - lead(p) || ms >= p.clear + lag(p)) continue; if (out === now) out = { ...now, sea: { ms, swell: 0, glow: 0, surge: null } }; const { sea } = out, strength = e.strength ?? 1, k = ramp(p, ms);
-    if (e.kind === 'noctiluca') { sea.glow = Math.max(sea.glow, k * strength); continue; } if (e.kind !== 'typhoon') continue;
+    if (e.kind === 'noctiluca') { sea.glow = Math.max(sea.glow, k * strength); sea.swell = Math.max(sea.swell, GLOW_SWELL * swellRamp(p, ms)); continue; } if (e.kind !== 'typhoon') continue;
     sea.swell = Math.max(sea.swell, swellRamp(p, ms) * mix(0.7, 1, strength)); sea.surge = surges(e).find(w => ms < w.at + SURGE.gone * SEC) ?? null; if (k <= 0) continue;
     const from = ms < (p.peak + p.fade) / 2 ? was(Math.min(ms, p.announce)) : was(Math.max(ms, p.clear)); for (const key of Object.keys(WEATHER.storm)) out[key] = mix(from[key], mix(WEATHER.rain[key], WEATHER.storm[key], strength), k);
     Object.assign(out, { kind: 'storm', prevKind: from.kind, blend: k, wet: Math.max(from.wet, wetOf(out.rain)), puddle: Math.max(from.puddle, pool(out.rain, ms - p.warn)) });
