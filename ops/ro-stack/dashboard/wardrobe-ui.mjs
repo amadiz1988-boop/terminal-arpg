@@ -4,7 +4,7 @@
 // 試穿（隨機搭配、還沒取得的）只在畫面上，不送伺服器；按「穿上這套」才照一般換裝送出。
 import {createServiceShell, serviceDialog} from './service-shell.mjs';
 import {wardrobeOf, watchWardrobe, wardrobeReason} from './wardrobe-session.mjs';
-import {CATEGORIES, SORTS, picksOf, pickRows, bookItems, listItems, visibleRange, wornLook, wearSteps, pushFront, categoryOf} from './wardrobe-list.mjs';
+import {CATEGORIES, SORTS, picksOf, pickRows, bookItems, listItems, visibleRange, wornLook, wearSteps, pushFront, categoryOf, firstCategory} from './wardrobe-list.mjs';
 import {costumeIds, costumeSlots} from './wardrobe-slots.generated.mjs';
 import {costumeSource, costumeLevel} from './wardrobe-sources.generated.mjs';
 import {wearCells} from './wardrobe-model.mjs';
@@ -70,7 +70,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   for (const id of ['wear', 'book']) if (!picksOf(id === 'book').some(one => one.id === picks[id])) picks[id] = id === 'book' ? 'all' : 'own';
   // trial：試穿中的那一身 {worn, id}；id 是還沒取得的那一件，隨機搭配時是 0。
   let trial = null, spin = null, outfits = [], query = null, scope = null, hits = null, looks = null;
-  let tab = 'wear', category = 'top', sort = 0, dir = 0, late = false, order = [], orderKey = '', worn = '', frame = 0, toastTimer = 0, lateTimer = 0, dialog = null, ended = false;
+  let tab = 'wear', category = CATEGORIES.find(({id}) => id === kept('category'))?.id ?? '' /* 上次停的；沒有就等內容到了再挑 */, sort = 0, dir = 0, late = false, order = [], orderKey = '', worn = '', frame = 0, toastTimer = 0, lateTimer = 0, dialog = null, ended = false;
   const shell = createServiceShell({title: '時裝圖鑑', tabs: [{id: 'wear', label: '更衣'}, {id: 'book', label: '圖鑑'}], onTab: id => { tab = id; stopTrial(); list.scrollTop = 0; hits = null; draw(); }, onClose,
     stage: film => { film.classList.add('wear-stage'); }});
   const {root, film, body, foot} = shell;
@@ -87,7 +87,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   const chips = make('div', 'svc-chips wear-kinds'), area = make('div', 'wear-area'), list = make('div', 'wear-list'), sheet = make('div', 'wear-sheet'), empty = make('div', 'wear-empty');
   const line = make('div', 'wear-line'), track = make('span', 'wear-track'), fill = make('i'), percent = make('b', 'wear-percent'), count = make('span', 'wear-have'), have = make('b'), goal = make('small'), lineText = make('span', 'wear-found'), main = make('div', 'wear-main'), hints = make('div', 'wear-hints'); track.append(fill); count.append('已取得 ', have, goal); line.append(track, percent, count, lineText);
   for (const {id, label} of [{id: '', label: '全部'}, ...CATEGORIES]) {
-    const b = key('', undefined, () => { if (query === null) category = id; else scope = id; list.scrollTop = 0; draw(); });
+    const b = key('', undefined, () => { if (query === null) keep('category', category = id); else scope = id; list.scrollTop = 0; draw(); });
     b.dataset.kind = id; b.append(make('span', '', label), make('small')); chips.append(b);
   }
   // 搜尋列：在板子最上面，鍵盤蓋不到結果。
@@ -336,7 +336,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   }
   function draw() {
     if (ended) return;
-    const view = model.view(), owned = new Set(view.order()), book = tab === 'book', searching = query !== null;
+    const view = model.view(), owned = new Set(view.order()), book = tab === 'book', searching = query !== null; if (view.open) category ||= firstCategory(owned);
     shell.selectTab(tab);
     root.classList.toggle('wear-book', book); chips.firstChild.hidden = !searching; hints.hidden = query !== ''; line.hidden = !view.open || query === '' || (!book && !searching);
     for (const chip of chips.children) { press(chip, chip.dataset.kind === (searching ? scope : category)); }
