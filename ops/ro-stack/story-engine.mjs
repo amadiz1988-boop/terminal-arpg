@@ -214,7 +214,7 @@ export function marksOn(text, map, p, options) {
 }
 
 // 玩家要一點方向：只說城名，step 2 才說人名；不說線索、不說要問哪一題。here＝玩家現在的地圖；isOpen(編號)＝那位現在開放了沒；solve＝能不能把線索放在一起想
-export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve, choose: canChoose = true }) {
+function guideCore(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve, choose: canChoose = true }) {
   const a = about(text), townOf = id => text.towns[text.townOf[id]]?.name ?? '', home = text.townOf[peopleOn(text, here)[0]?.id];
   const near = id => home !== undefined && text.townOf[id] === home, can = id => { const n = text.npcs[id], row = text.bind.rows[id]; return live(n) && row?.['狀態'] === '到得了'; };
   const main = Object.values(text.chapters).filter(live).sort((x, y) => x.chapter - y.chapter).map(c => text.puzzles[c.puzzle]).filter(live);
@@ -243,9 +243,33 @@ export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, s
     if (ready && canSolve) return { say: 'think' };
     if (ready) soon = true; // 線索夠了，但「放在一起想」還沒開：沒有別的事能做時要講清楚，不然像壞掉
     const open = found.filter(isOpen).sort((x, y) => near(y) - near(x) || (x < y ? -1 : x > y ? 1 : 0)); if (found.length > open.length) closed = true;
-    if (open.length) return depth === 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '' } : { say: 'town', town: townOf(open[0]) };
+    if (open.length) return depth >= 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '', npc: open[0] } : { say: 'town', town: townOf(open[0]), npc: open[0] };
   }
   const wrote = p.endings.length && Object.values(text.npcs).some(n => (n.asks ?? []).some(q => q.ends === true && wasAsked(p, n.id, q.id))); // 走過的結局不分第幾輪，所以要看這一輪問過最後那一題沒
   if (!left.length && kind !== 'side' && main.length && !(canChoose ? wrote : p.endings.length)) return { say: canChoose && !text.later ? 'end' : 'soon' }; // 開著的章都解完了，後面還有
   return { say: soon ? 'soon' : closed ? 'closed' : 'none' };
+}
+
+export function guide(text, p, how, opts) { const { npc: _, ...rest } = guideCore(text, p, how, opts); return rest; }
+
+// 手札的蝴蝶翅膀：下一位是誰、站在哪一格。跟 guide 同一條判斷（現在有新線索、開放中才算）；
+// 沒有名字、沒有固定位置（會走動的人）就回 null。編號只留在伺服器，不送去網頁。
+export function nextPerson(text, p, kind, opts) {
+  const r = guideCore(text, p, { step: 2, kind }, opts); if (r.say !== 'person' || !r.name) return null;
+  const row = text.bind.rows[r.npc], spot = (row?.['點擊位置'] ?? '').split(';').map(v => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(v.trim())).find(m => m && m[1] === row['地圖']);
+  return spot ? { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], x: Number(spot[2]), y: Number(spot[3]), kind } : null;
+}
+// 落點：居民旁邊 2 格、再 3 格，走得到的格子。passable(map, x, y) 由伺服器那邊的地圖資料回答；找不到回 null
+export function besideCell(person, passable) {
+  for (const r of [2, 3]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && passable(person.map, person.x + dx, person.y + dy)) return { x: person.x + dx, y: person.y + dy };
+  return null;
+}
+// 旁白輪著用：第 turn 次該念第幾句。每一圈把全部念完、順序打散，圈和圈之間也不會連著同一句。seed：每個角色的順序不一樣
+export function lineAt(count, turn, seed = 0) {
+  if (count < 3) return turn % Math.max(1, count);
+  const lap = Math.floor(turn / count), mix = i => { let h = Math.imul(seed ^ Math.imul(lap + 1, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(i + 1, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return (h ^ (h >>> 13)) >>> 0; };
+  const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => mix(a) - mix(b) || a - b);
+  if (turn % count === 0 && lap > 0 && order[0] === lineAt(count, turn - 1, seed)) return order[1]; // 和上一圈最後一句同一句：跟第二句對調
+  return turn % count === 1 && lap > 0 && order[0] === lineAt(count, turn - 2, seed) ? order[0] : order[turn % count];
 }

@@ -5,6 +5,7 @@ import { createStoryMarks, markPicture } from './odin-story-marks.mjs';
 import { REFUSED, openStoryTalk } from './odin-story-talk.mjs';
 import { fetchSerif, openStoryBook, serifReady } from './odin-story-book.mjs';
 import { npcFace, portraitOf } from './hero-card.mjs';
+import { blockedText, createTrail, warmWing } from './odin-story-go.mjs';
 import { storyDoor } from './odin-story-door.mjs';
 
 const NOTE = 4200, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; // 提示留多久；沒有人像的東西
@@ -16,9 +17,12 @@ export function faceOf(F, key, own) {
 }
 export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
 // post(body)、map()：同 createStory；layer()：探索層（沒有就不畫）；shelf()：手札的入口掛在哪，還沒打開的探索層也算；voice()：手勢裡解鎖過的播放器；faces()：人像名單 { town: town-faces, look: look-faces }（手札裡的人像，第一次有人要畫才抓）；me()：自己的角色 { id, name }（手札扉頁、記住看到哪）；hush(開著)：對話時打招呼的聲音讓開
-export function mountStory({ post, map, layer, shelf = layer, voice = () => null, hush = () => {}, faces = null, me = () => null, doc = document, win = window }) {
+export function mountStory({ post, map, layer, shelf = layer, voice = () => null, hush = () => {}, faces = null, me = () => null, travel = null, doc = document, win = window }) { // travel：手札的蝴蝶翅膀 { state() 現在能不能飛, fly(主線或支線) → 到了才完成的 Promise }（app.js）
   let paint = null, latest = null, note = null, timer = 0, entry = null, book = null, album = null; const news = new Set(); // news：還沒翻開看過的新線索
   const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); door(); }, off: clear });
+  const trail = createTrail({ doc, win, voice, hush }); let dot = []; // trail：飛走之後畫面下方那一條字；dot：「就在這張地圖上」時小地圖亮的那一點
+  const wing = travel && { blocked: () => blockedText(travel.state()), hunting: () => travel.state()?.hunting === true, warm: (page, url) => warmWing(page, url, win), near: spot => { dot = spot ? [{ ...spot, color: '#ffc93d', state: 'live' }] : []; },
+    async fly(kind, hasty) { try { await travel.fly(kind); } catch (error) { say(error?.message || '現在去不了，等一下再試'); return; } trail.show(hasty); } };
   function drop() { clearTimeout(timer); note?.remove(); note = null; }
   function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
@@ -30,21 +34,21 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
     if (entry.el.parentNode !== home) { home.append(entry.el); entry.dress(); } entry.enter(layer() ? map() : null);
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own));
-  function read() { if (book || !story.on()) return; drop(); entry?.opened(); let shut = false; book = openStoryBook({ home: doc.body, face, me: me(), voice, hush, fresh: [...news], send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), done: () => { shut = true; book = null; news.clear(); } }); }
+  function read() { if (book || !story.on()) return; drop(); entry?.opened(); let shut = false; book = openStoryBook({ home: doc.body, face, me: me(), voice, hush, fresh: [...news], travel: wing, send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), done: () => { shut = true; book = null; news.clear(); } }); }
   async function film(f) { // 第一次看的過場：放完或跳過都記一次。載不到就算了，下次開手札伺服器會再給
     try { const [{ openStoryReplay }, serif] = await Promise.all([import('./odin-story-replay.mjs'), serifReady(doc, (f.lines ?? []).map(l => l?.text).join(''))]); await new Promise(ok => { openStoryReplay({ film: f, serif, home: doc.body, doc, win, leave: '跳過', done: ok }); }); } catch { return; } void story.call('seen', { film: f.id }).catch(() => {});
   }
   function gained(list) { for (const c of list) news.add(c.id); entry?.got(doc.querySelector?.('.odin-story')); say(`手札新增一頁：${list.map(c => c.name).join('、')}`, list.at(-1).hint, read); }
-  function clear() { drop(); book?.close(); news.clear(); door(); }
+  function clear() { drop(); trail.stop(); dot = []; book?.close(); news.clear(); door(); }
   win.addEventListener('native:state', () => { story.sync(); door(); }); win.addEventListener('native:reenter', () => story.sync(true));
   return {
     on: story.on, has: story.has, find: story.find, marked: story.marked, opener: story.opener, allow(cap) { story.allow(cap); door(); },
     stage(stage) { if (!paint && stage?.story) { paint = stage.story(deps => createStoryMarks({ ...deps, picture: () => markPicture({ sprites: loadSprites }) })); paint.set(latest); } },
     async open({ key, id, sheet, card, stay, done }) { // 點了有劇情的人（odin-greet-bar.mjs）：問到第一句才開小窗；說不成就一行字
-      const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
+      trail.stop(); const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
       const blank = { color: '#6f7f9a', faces: { calm: BLANK } }, who = first.kind === 'thing' ? blank : sheet; if (!card.show({ id, name: first.name, ...(who && { who: { ...who, name: first.name } }) })) card.show({ id, name: first.name, who: { ...blank, name: first.name } });
       hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, film, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
     },
-    read, diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), marks: paint?.diagnostics() ?? null }),
+    read, quiet: () => trail.stop(), minimapMark: map => (dot[0]?.map === map ? dot : null), diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), marks: paint?.diagnostics() ?? null }),
   };
 }

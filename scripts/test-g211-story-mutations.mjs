@@ -102,7 +102,7 @@ const SUITES = [
     ['走到結局沒記', 'p = { ...p, endings: [...p.endings, end.id] }', '{}'],
     ['線索夠了卻不說後續準備中', 'if (ready) soon = true;', ''],
     ['不能解謎還說可以想想', 'if (ready && canSolve)', 'if (ready)'],
-    ['第一次就說人名', 'depth === 2 ?', 'depth ?'],
+    ['第一次就說人名', 'depth >= 2 ?', 'depth ?'],
     ['說出沒開放的城', 'found.filter(isOpen)', 'found.filter(() => true)'],
     ['不先挑這座城', 'near(y) - near(x) ||', ''],
     ['天數差一題', 'text.daysLeft?.[n - 1]', 'text.daysLeft?.[n]'],
@@ -193,7 +193,7 @@ const SUITES = [
     ['同時要就各讀各的', '(s.loading ??= load(id, s, story)', '(s.loading = load(id, s, story)'],
     ['剛送出的那一支拿不到', "if ([...sessions.get(id)?.offers.values() ?? []].some(files => files.includes(name))) return true;", ''],
     ['重開之後忘記看過的', '...(seen.length && { seen }), ', ''],
-    ['沒開的帳號也拿得到', "if (!id || !t?.films || !allowed(account)) return false;", 'if (!id || !t?.films) return false;'],
+    ['沒開的帳號也拿得到', "if (!t || !allowed(account)) return false;", 'if (!t) return false;'],
   ] },
   { file: '../ops/ro-stack/npc-story.mjs', suite: './test-g211-story-films.mjs', skip: '不略過', mutants: [
     ['看過的沒寫進去', "`,seen=${films}` : ''", "'' : ''"],

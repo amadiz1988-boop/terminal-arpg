@@ -555,6 +555,7 @@ const browserFiles = [
   "odin-story-choice.mjs",
   "odin-story-door.mjs",
   "odin-story-flora.mjs",
+  "odin-story-go.mjs",
   "odin-story-index.mjs",
   "odin-story-ink.mjs",
   "odin-story-layout.mjs",

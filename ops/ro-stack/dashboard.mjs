@@ -983,6 +983,8 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
   weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? orderedWeatherView(id, mapId) : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
+  // 手札的蝴蝶翅膀：去找誰、落在哪由劇情那邊自己算（要走完三步才有），網頁只說主線還是支線
+  storyTarget: (account, kind) => npcStory?.goTarget(account, kind) ?? null,
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -3153,7 +3155,16 @@ const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: [.
 const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
 npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcChatPeople, data: npcLoreData, where: npcTravel ? (id, ms) => { const at = npcTravel.at(id, ms); return at ? at.city : 'g8l_hub'; } : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
 // G8L-211 NPC 劇情：私有設定檔沒開就是關的，不讀文本、不碰資料庫
-npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip, face: npcChat.face,
+const storyCells = new Map(); // 蝴蝶翅膀的落點要是走得到的格子：照地圖快取，一張圖解一次
+const storyPassable = (map, x, y) => {
+  const town = playerWorldMapProjection.townRows.get(map); if (!town || town.townTeleportAvailable === false) return false; // 彩虹橋去不了的地方（室內、沒開的城）
+  if (!storyCells.has(map)) { const cached = worldMapMapCache.get(map); let cells = null;
+    try { cells = cached && inflateSync(cached.compressed); if (cells && cells.length !== cached.width * cached.height) cells = null; } catch { cells = null; }
+    storyCells.set(map, cells && { cells, width: cached.width, height: cached.height }); }
+  const at = storyCells.get(map);
+  return Boolean(at && x > 0 && y > 0 && x < at.width - 1 && y < at.height - 1 && [0, 3].includes(at.cells[y * at.width + x]));
+};
+npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip, face: npcChat.face, passable: storyPassable,
   where: account => stateSseBroker.live.mirror(account.characterId)?.f ?? null,
   send: (account, data) => stateSseBroker.publishStory(account.characterId, account.accountId, data) });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
