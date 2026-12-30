@@ -90,4 +90,3 @@ export async function markPicture({ sprites, doc = document }) {
   for (const [kind, k] of Object.entries(KINDS)) for (let n = 0; n < steps; n++) { const { px } = still(emotion, kind, n, doc); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, o = ((k * h + y) * w * steps + n * w + x) * 4, a = px[s + 3] / 255; for (let j = 0; j < 3; j++) all[o + j] = px[s + j] * a; all[o + 3] = px[s + 3]; } } // 先乘好透明度，縮小時邊上不發黑
   return { width: w * steps, height: h * 2, data: all, steps, delay };
 }
-export async function markIcon(kind, { sprites, doc = document }) { const { emotion } = await sprites(); return still(emotion, kind, poseSteps(emotion.act.actions[0].animations) - 1, doc).canvas; } // 手札分頁上的那一顆

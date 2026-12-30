@@ -161,7 +161,8 @@ function book(text, p, { chapter, page = 1 }, choose, extras) {
   const name = n => (has.has(n) && live(text.chapters[n]) ? { name: text.chapters[n].name ?? '' } : {}); // 還沒拿到任何一頁的章，不送章名
   const done = n => { const z = text.puzzles[text.chapters[n]?.puzzle]; return Boolean(z && solved(p, z)); };
   const tabs = [...new Set([...has, ...puzzles.map(pageOf), ...extras?.tabs ?? []])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
-  const out = { chapter: at, ...name(at), ...(choose && { run: p.run }), ...(ends.length && { endings: ends }), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), ...extras?.head(at, tabs), clues: [] };
+  const first = page === 1 && at > 0 && at === (tabs.find(n => n > 0) ?? at), days = p.clues.map(c => c[1]).filter(t => t > 0); // 書的最前面（扉頁的日期、序）只跟第一章的第一頁送；since＝記下第一條線索的時間
+  const out = { chapter: at, ...name(at), ...(choose && { run: p.run }), ...(ends.length && { endings: ends }), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), ...(first && text.preface?.length && { preface: text.preface, ...(text.prefaceBy && { prefaceBy: text.prefaceBy }) }), ...(first && days.length && { since: Math.min(...days) }), ...extras?.head(at, tabs), clues: [] };
   const room = BOOK_MAX - 256 - bytes(out); let n = 1, used = 0, rows = 0;
   for (const [id, , run] of mine) {
     const c = text.clues[id]; if (chapterOf(text, c) !== at) continue;

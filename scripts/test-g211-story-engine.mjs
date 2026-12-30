@@ -104,10 +104,14 @@ void test('猜謎：少一頁說少 1、多一頁說多 1、其他沒有數字�
   no(['C001', 'C003']); assert.equal(w.solve('C003', 'C001').gained[0].id, 'C004', 'P02 要照順序');
   assert.equal(w.solve('C008', 'C001', 'C005').gained[0].id, 'C009'); assert.doesNotMatch(JSON.stringify(fails), /C0|P0|多的|湯匙|TST/);
 });
+void test('書的最前面：序和第一條線索的日子只跟第一章第一頁送；沒寫序、還沒有線索就不送', async () => {
+  const keys = b => ['preface', 'prefaceBy', 'since'].filter(k => k in b); let w = walk(); assert.deepEqual(keys(w.book()), []); w.ask('TST-001.q1'); w.ask('TST-001.q2'); const day = w.p.clues[0][1]; assert.equal(w.book().since, day); assert.deepEqual(keys(w.book()), ['since']);
+  const text = { ...base, preface: ['從前有一支湯匙。'], prefaceBy: '假主筆' }; w = walk(text); assert.deepEqual(keys(w.book()), ['preface', 'prefaceBy']); toC003(w); const b = w.book(); assert.deepEqual([b.preface, b.prefaceBy, b.since], [['從前有一支湯匙。'], '假主筆', Math.min(...w.p.clues.map(c => c[1]))]); for (const o of [{ chapter: 0 }, { chapter: 2 }, { chapter: 1, page: 2 }]) assert.deepEqual(keys(w.book(o)), [], JSON.stringify(o));
+});
 void test('手札：只有自己的；支線自己一頁；一章兩題都列、各自打勾；章完成只看大謎題；沒拿到任何一頁的章不送章名', async () => {
   const text = await story(wide), w = walk(text); assert.deepEqual(w.book(), { chapter: 1, page: 1, more: false, chapters: [], puzzles: [], clues: [] });
   w.ask('TST-001.q1'); w.ask('TST-001.q2'); let b = w.book();
-  assert.deepEqual(b, { chapter: 1, name: '湯匙彎掉的早上', page: 1, more: false, chapters: [{ chapter: 1, name: '湯匙彎掉的早上' }, { chapter: 2 }], puzzles: [{ question: '湯匙為什麼會彎？', solved: false }], clues: [{ id: 'C001', name: '彎掉的湯匙', page: '阿湯的湯匙彎成一個圈。', hint: '湯匙自己不會彎。村口的告示牌今天多了一行字。', from: '阿湯' }] });
+  assert.deepEqual(b, { chapter: 1, name: '湯匙彎掉的早上', page: 1, more: false, chapters: [{ chapter: 1, name: '湯匙彎掉的早上' }, { chapter: 2 }], puzzles: [{ question: '湯匙為什麼會彎？', solved: false }], since: w.p.clues[0][1], clues: [{ id: 'C001', name: '彎掉的湯匙', page: '阿湯的湯匙彎成一個圈。', hint: '湯匙自己不會彎。村口的告示牌今天多了一行字。', from: '阿湯' }] });
   assert.equal(w.book({ chapter: 2 }).name, undefined); assert.deepEqual(w.book({ chapter: 9 }), { chapter: 9, page: 1, more: false, chapters: b.chapters, puzzles: [], clues: [] });
   w.ask('TST-002.q1'); b = w.book({ chapter: 0 }); assert.deepEqual([b.clues.map(c => c.id), b.puzzles], [['C006'], [{ question: '支線的問題？', solved: false }]], 'C005 主線也用到，不是支線');
   w.solve('C005', 'C006'); b = w.book({ chapter: 0 }); assert.deepEqual([b.clues.map(c => [c.id, c.from]), b.puzzles[0].solved], [[['C006', '阿匙'], ['C007', null]], true]); assert.equal(b.chapters.at(-1).chapter, 0); assert.equal(b.chapters.some(c => c.done), false);

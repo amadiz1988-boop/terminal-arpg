@@ -86,6 +86,10 @@ void test('跟著觸發的結果來，一次一支：第一條主線線索、想
   const got = await w.solve('C002', 'C001'); assert.deepEqual(got.film, F01B); assert.equal(got.gained[0].id, 'C003'); await w.seen('F01'); assert.deepEqual(w.db.seen(), ['F00', 'F01']);
   const { rev } = w.db.rows.get(70); assert.deepEqual(plain(await w.seen('F01')), { status: 'CONFIRMED', op: 'seen' }); assert.equal(w.db.rows.get(70).rev, rev, '看過的再說一次不寫'); assert.equal('film' in await w.book(), false);
 });
+void test('手札裡怎麼放那張圖：art 只跟著手札那一頁，過場不送；寫錯就整版不換', async () => {
+  const art = { as: 'photo', box: [0, 10, 700, 900] }, films = FILMS(); films[0].cuts[0].art = art; const w = await rig({ films }); assert.equal('art' in (await w.book()).film, false); await w.seen('F00'); assert.deepEqual((await w.book()).book.films, [{ id: 'F00', poster: url(M.open), art }]);
+  for (const wrong of [{ as: 'frame' }, { box: [0, 0, 0, 9] }, { box: [1, 2, 3] }, { box: '0,0,1,1' }, { size: 2 }, 'photo', null]) { const f = FILMS(); f[0].cuts[0].art = wrong; assert.match((await load({ films: f })).errors.join(), /F00\.1：art/, JSON.stringify(wrong)); }
+});
 void test('第一次開手札也會放開場，還沒有線索也算；看過就不再帶', async () => {
   const w = await rig(); assert.equal((await w.book()).film.id, 'F00'); assert.equal((await w.seen('F00')).status, 'CONFIRMED'); assert.deepEqual(w.db.seen(), ['F00'], '第一次寫進資料庫就要帶著'); const again = await w.book(); assert.equal('film' in again, false); assert.deepEqual(again.book.films, [{ id: 'F00', poster: url(M.open) }]);
   assert.equal('film' in await w.ask('TST-001', 'q1'), false); assert.equal('film' in await w.ask('TST-001', 'q2'), false);
