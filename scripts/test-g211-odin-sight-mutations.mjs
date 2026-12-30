@@ -286,8 +286,9 @@ const SERVER_MUTANTS = [
   ['srv.actionset.del', TABLE, `'stop', 'stop_farm', 'odin_eye',`, `'stop', 'stop_farm',`],
   // 諸神黃昏斷界 (odin_strike)
   ['srv.strike.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = action === 'odin_eye' || land;`],
-  ['srv.strike.tempo', DASHBOARD, `strike ? !['std', 'slow', 'short'].includes(body.tempo) :`, `strike ? false :`],
-  ['srv.strike.short', DASHBOARD, `!['std', 'slow', 'short'].includes(body.tempo)`, `!['std', 'slow'].includes(body.tempo)`],
+  ['srv.strike.tempo', DASHBOARD, `strike ? !['std', 'slow', 'short', 'finger'].includes(body.tempo) :`, `strike ? false :`],
+  ['srv.strike.short', DASHBOARD, `!['std', 'slow', 'short', 'finger'].includes(body.tempo)`, `!['std', 'slow', 'finger'].includes(body.tempo)`],
+  ['srv.strike.finger', DASHBOARD, `!['std', 'slow', 'short', 'finger'].includes(body.tempo)`, `!['std', 'slow', 'short'].includes(body.tempo)`],
   ['srv.strike.payload.extra', DASHBOARD, `strike ? { viewerToken: body.viewerToken, tempo: body.tempo } :`, `strike ? { ...body } :`],
   ['srv.strike.actionset.del', TABLE, `'odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move',`, `'odin_eye', 'odin_strike_land', 'explore_move',`],
   ['srv.land.viewSwitch', DASHBOARD, `const viewSwitch = action === 'odin_eye' || strike || land;`, `const viewSwitch = action === 'odin_eye' || strike;`],

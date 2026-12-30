@@ -346,11 +346,11 @@ function refreshReadback(scope = captureLiveScope()) {
   return read.promise;
 }
 function pushedReadback() { refreshReadback().then(ready => { if (ready && pools) renderPages(); }, () => {}); }
-// After CONFIRMED: until the pushed entry of that revision is here, or the server says none is coming, or the time is up (then one read).
+// After CONFIRMED: until the pushed entry of that revision and inventoryGeneration (a draw keeps the revision) is here, or the server says none is coming, or the time is up (then one read).
 let contentLosses = 0;
 async function pushedEntry(command, scope, written = null) { // `written`: an exchange's rows are awaited instead
   const losses = contentLosses;
-  if (written || !entryRead) await pushWait.until(written ?? (() => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses), command, scope.signal);
+  if (written || !entryRead) await pushWait.until(written ?? (() => liveEntry?.native?.revision >= command.resultingRevision && liveEntry.native.inventoryGeneration >= (command.receipt?.inventoryGenerationAfter ?? 0) || contentLosses !== losses), command, scope.signal);
 }
 async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
   if (!currentLiveScope(scope)) return '';
