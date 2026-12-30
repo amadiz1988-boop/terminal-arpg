@@ -73,6 +73,8 @@ export const COMMAND_EXAMPLES = Object.freeze({
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({itemId: 5915, star: true}), f: Object.freeze({cw: {sn: 1, st: [[5915, 1]]}})})})}),
   'wardrobe.display': Object.freeze({...example({ action: 'costume_display', show: false }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({show: false}), f: Object.freeze({cw: {show: false}})})})}),
+  'wardrobe.offSeen': Object.freeze({...example({ action: 'wardrobe_off_seen' }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({off: []}), f: Object.freeze({cw: {off: []}})})})}),
   'portable.open': example({ action: 'portable_open', serviceKind: 'KAFRA' }),
   'portable.transact': example({ action: 'portable_transact', operation: 'BUY', itemId: 501, quantity: 2 }),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),

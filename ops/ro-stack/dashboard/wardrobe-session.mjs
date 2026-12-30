@@ -26,3 +26,6 @@ export const wardrobeReason = answer => (answer.ok || answer.replaced ? '' : ans
 globalThis.addEventListener?.('native:service', ({detail}) => { if (detail?.serviceKind === WARDROBE_KIND) wardrobeOf(detail.cid)?.page(detail); });
 // 背包的「登錄圖鑑」鈕：圖鑑開放（這個檔案被載入）才有。
 if (typeof document !== 'undefined') void import('./wardrobe-bag.mjs').catch(() => {});
+// 開放時從身上脫下的那幾件，登入後提醒一次。沒有的人（幾乎所有人、每一次）不載入這個檔案。
+let noticed = null;
+watchWardrobe(one => { const {off} = one.view(); if (off.length && noticed !== one.charId && typeof document !== 'undefined') { noticed = one.charId; void import('./wardrobe-notice.mjs').then(({openNotice}) => openNotice(one, off), () => { noticed = null; }); } });

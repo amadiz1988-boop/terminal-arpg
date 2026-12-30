@@ -1,7 +1,7 @@
 // G8L-289 時裝圖鑑：網頁和伺服器共用的格式。純函式，不碰畫面、網路、計時器。
-// Native 契約：docs/contracts/g8l289-wardrobe-commands.md（六個指令、f.cw、WARDROBE 開頁快照）。
+// Native 契約：docs/contracts/g8l289-wardrobe-commands.md（七個指令、f.cw、WARDROBE 開頁快照）。
 export const WARDROBE_KIND = 'WARDROBE';
-export const WARDROBE_ACTIONS = Object.freeze(['costume_register', 'wardrobe_wear', 'wardrobe_save', 'wardrobe_apply', 'wardrobe_star', 'costume_display']);
+export const WARDROBE_ACTIONS = Object.freeze(['costume_register', 'wardrobe_wear', 'wardrobe_save', 'wardrobe_apply', 'wardrobe_star', 'costume_display', 'wardrobe_off_seen']);
 export const WARDROBE_SLOTS = 16;   // 一個方案存 16 格；1～4 開放，5～16 留給變身和美容
 export const WARDROBE_WORN = 4;
 export const WARDROBE_CABINETS = 7;
@@ -31,6 +31,7 @@ export function wardrobePayload(action, body) {
       return whole(cabinet, 1, WARDROBE_CABINETS) && typeof costumeOnly === 'boolean' && typeof discard === 'boolean' ? {cabinet, costumeOnly, discard} : null;
     case 'wardrobe_star': return itemOf(itemId) && typeof star === 'boolean' ? {itemId, star} : null;
     case 'costume_display': return typeof show === 'boolean' ? {show} : null;
+    case 'wardrobe_off_seen': return {};
     default: return null;
   }
 }

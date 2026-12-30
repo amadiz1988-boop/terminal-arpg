@@ -31,8 +31,8 @@ const PAGE = 63, hex = bits => bits.toString(16).padStart(16, '0');
 const pagesOf = ids => { const pages = new Map(); for (const id of ids) pages.set(Math.floor(id / PAGE), (pages.get(Math.floor(id / PAGE)) ?? 0n) | 1n << BigInt(id % PAGE)); return pages; };
 
 // 假 Native：規則照契約（docs/contracts/g8l289-wardrobe-commands.md）自己寫一份，不用網頁的程式。
-export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], src = 0, forbid = []} = {}) {
-  const w = {owned: new Set(owned), cabinets: new Map(cabinets), stars: new Set(stars), worn: [...worn, ...Array(16 - worn.length).fill(0)], src, show: true, forbid: new Set(forbid)};
+export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], src = 0, forbid = [], off = []} = {}) {
+  const w = {owned: new Set(owned), cabinets: new Map(cabinets), stars: new Set(stars), worn: [...worn, ...Array(16 - worn.length).fill(0)], src, show: true, forbid: new Set(forbid), off: [...off]};
   const bag = [];
   const dirty = () => (w.src ? JSON.stringify(w.worn) !== JSON.stringify(w.cabinets.get(w.src)) : w.worn.some(Boolean));
   const put = (slot, id) => { const cells = id ? costumeSlots(id) : [slot]; for (const cell of cells) { const old = w.worn[cell - 1]; if (old) w.worn = w.worn.map(one => (one === old ? 0 : one)); } if (id) for (const cell of cells) w.worn[cell - 1] = id; };
@@ -41,7 +41,7 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
   const look = () => { const out = {...LOOK}; if (w.show) ['headTop', 'headMid', 'headBottom', 'robe'].forEach((field, at) => { const id = w.worn[at]; if (id) out[field] = w.worn.indexOf(id) < at ? 0 : costumeLook(id); }); return out; };
   return {w, bag, look,
     body: () => ({owned: [...pagesOf(w.owned)].map(([page, bits]) => [page, hex(bits)]), worn: [...w.worn], blocked: [], cabinets: [...w.cabinets].map(([n, set]) => [n, [...set]]), src: w.src, dirty: dirty(), stars: [...w.stars], starMax: 99, show: w.show}),
-    all: () => ({all: true, w: w.worn.flatMap((id, at) => (id ? [[at + 1, id]] : [])), blocked: [], src: w.src, dirty: dirty(), show: w.show, n: w.owned.size, sn: w.stars.size}),
+    all: () => ({all: true, w: w.worn.flatMap((id, at) => (id ? [[at + 1, id]] : [])), blocked: [], src: w.src, dirty: dirty(), show: w.show, n: w.owned.size, sn: w.stars.size, ...(w.off.length ? {off: [...w.off]} : {})}),
     run(body) {
       const before = [...w.worn], was = {src: w.src, dirty: dirty()}, flags = () => ({...(was.src === w.src ? {} : {src: w.src}), ...(was.dirty === dirty() ? {} : {dirty: dirty()})}), cells = () => changes(before);
       if (body.action === 'wardrobe_wear') {
@@ -55,12 +55,13 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
         return {receipt: {w: cells(), src: w.src, dirty: dirty(), skipped}, cw: {...(cells().length ? {w: cells()} : {}), ...flags()}};
       }
       if (body.action === 'wardrobe_star') { if (body.star && w.stars.size >= 99) return refuse('WARDROBE_STAR_FULL'); w.stars[body.star ? 'add' : 'delete'](body.itemId); return {receipt: {itemId: body.itemId, star: body.star}, cw: {st: [[body.itemId, Number(body.star)]], sn: w.stars.size}}; }
+      if (body.action === 'wardrobe_off_seen') { const some = w.off.length > 0; w.off = []; return {receipt: {off: []}, cw: some ? {off: []} : undefined}; }
       if (body.action === 'costume_display') { w.show = body.show; return {receipt: {show: w.show}, cw: {show: w.show}}; }
       if (body.action === 'costume_register') {
         const row = bag.find(one => one.inventoryIndex === body.inventoryIndex && one.itemId === body.itemId); if (!row) return refuse('item_not_found');
         if (row.fv) return refuse('COSTUME_ITEM_LOCKED'); if (w.owned.has(body.itemId)) return refuse('ALREADY_REGISTERED'); if (row.cardIds?.some(Boolean) && !body.dropEnchant) return refuse('COSTUME_ENCHANTED');
-        w.owned.add(body.itemId); bag.splice(bag.indexOf(row), 1); const page = Math.floor(body.itemId / PAGE), bits = hex(pagesOf(w.owned).get(page));
-        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]]}};
+        w.owned.add(body.itemId); bag.splice(bag.indexOf(row), 1); const page = Math.floor(body.itemId / PAGE), bits = hex(pagesOf(w.owned).get(page)), listed = w.off.includes(body.itemId); w.off = w.off.filter(id => id !== body.itemId);
+        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]], ...(listed ? {off: [...w.off]} : {})}};
       }
       return refuse('invalid_payload');
     }};

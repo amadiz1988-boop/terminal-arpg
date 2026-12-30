@@ -93,8 +93,8 @@ const webOwn = (id, path, match, action, flow, cell, reasons) => Object.freeze({
   replaces: Object.freeze([]), routeSet: true, flow, owner: 'J2', status: 'wired', film: null, filmFollow: null,
 });
 
-// G8L-289 時裝圖鑑: the same six as dashboard/wardrobe-contract.mjs (this file imports nothing; test-g289-wardrobe-web.mjs holds them equal).
-export const WARDROBE_ACTIONS = Object.freeze(['costume_register', 'wardrobe_wear', 'wardrobe_save', 'wardrobe_apply', 'wardrobe_star', 'costume_display']);
+// G8L-289 時裝圖鑑: the same seven as dashboard/wardrobe-contract.mjs (this file imports nothing; test-g289-wardrobe-web.mjs holds them equal).
+export const WARDROBE_ACTIONS = Object.freeze(['costume_register', 'wardrobe_wear', 'wardrobe_save', 'wardrobe_apply', 'wardrobe_star', 'costume_display', 'wardrobe_off_seen']);
 export const COMMAND_TABLE = Object.freeze([
   webOwn('mail.read', '/api/auction/mail/meta', {action: 'read'}, 'web_mail_read', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
   webOwn('mail.star', '/api/auction/mail/meta', {action: 'star'}, 'web_mail_star', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
@@ -155,7 +155,7 @@ export const COMMAND_TABLE = Object.freeze([
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // G8L-289 時裝圖鑑 (Native persistent_agent_wardrobe.cpp): admitted like the portable ones; Native checks the one bag slot or costume named, the receipt holds
   // what the command changed and the rest comes as the cw field. No revision, no stop of the hunt.
-  ...WARDROBE_ACTIONS.map(action => Object.freeze({id: `wardrobe.${action.replace(/^(wardrobe|costume)_/, '')}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
+  ...WARDROBE_ACTIONS.map(action => Object.freeze({id: `wardrobe.${action.replace(/^(wardrobe|costume)_/, '').replace('_s', 'S')}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
     entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F189', registryFlow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),

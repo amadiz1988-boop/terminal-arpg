@@ -42,19 +42,20 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     const wardrobe = data.lost === true ? null : parseWardrobe(data.window?.wardrobe);
     if (!wardrobe) { missed = true; changed(); return false; }
     shelf = {pages: new Map(wardrobe.owned), cabinets: new Map(wardrobe.cabinets), stars: new Set(wardrobe.stars), starMax: wardrobe.starMax};
-    base = {worn: wardrobe.worn, blocked: wardrobe.blocked, src: wardrobe.src, dirty: wardrobe.dirty, show: wardrobe.show, count: owned(shelf.pages), starCount: shelf.stars.size};
+    base = {off: base?.off ?? [], worn: wardrobe.worn, blocked: wardrobe.blocked, src: wardrobe.src, dirty: wardrobe.dirty, show: wardrobe.show, count: owned(shelf.pages), starCount: shelf.stars.size};
     missed = false; changed(); return true;
   }
   // f.cw：只有變的小項，一格一格寫進底。看不懂的那一項不寫，當成漏了。
   function field(cw) {
     if (!cw || typeof cw !== 'object') return;
-    if (cw.all === true) base = {worn: [...EMPTY], blocked: [], src: 0, dirty: false, show: true, count: base?.count ?? 0, starCount: base?.starCount ?? 0};
+    if (cw.all === true) base = {off: [], worn: [...EMPTY], blocked: [], src: 0, dirty: false, show: true, count: base?.count ?? 0, starCount: base?.starCount ?? 0};
     else if (!base) return; // 還沒有底：接著來的 all 會帶全部
     let broken = false;
     const take = (name, parse, write) => { if (cw[name] === undefined) return; const value = parse(cw[name]); if (value === null) broken = true; else write(value); };
     const number = value => (whole(value) ? value : null), flag = value => (typeof value === 'boolean' ? value : null);
     take('w', parseCells, cells => { base.worn = patch(base.worn, cells); });
     take('blocked', value => (Array.isArray(value) && value.every(whole) ? value : null), value => { base.blocked = [...value]; });
+    take('off', value => (Array.isArray(value) && value.every(whole) ? value : null), value => { base.off = [...value]; }); // 轉換時脫下、玩家還沒看過提醒的
     take('src', number, value => { base.src = value; });
     take('dirty', flag, value => { base.dirty = value; });
     take('show', flag, value => { base.show = value; });
@@ -84,11 +85,12 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     } else if (action === 'wardrobe_star') state.stars[body.star ? 'add' : 'delete'](body.itemId);
     else if (action === 'costume_display') state.show = body.show;
     else if (action === 'costume_register') state.added.add(body.itemId);
+    else if (action === 'wardrobe_off_seen') state.off = [];
   }
   let drawn = null;
   function view() {
     if (drawn?.version === version) return drawn;
-    const state = {version, ready: base !== null, open: shelf !== null, missed, worn: [...(base?.worn ?? EMPTY)], blocked: base?.blocked ?? [], src: base?.src ?? 0, dirty: base?.dirty ?? false, show: base?.show ?? true,
+    const state = {version, ready: base !== null, open: shelf !== null, missed, off: [...(base?.off ?? [])], worn: [...(base?.worn ?? EMPTY)], blocked: base?.blocked ?? [], src: base?.src ?? 0, dirty: base?.dirty ?? false, show: base?.show ?? true,
       cabinets: new Map(shelf?.cabinets), stars: new Set(shelf?.stars), starMax: shelf?.starMax ?? 0, added: new Set(), checking: intents.some(intent => intent.late)};
     for (const intent of intents) lay(state, intent);
     const pages = shelf?.pages;
@@ -101,7 +103,7 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
 
   // ---- 指令 ----
   // 一條線一次送一個，前一個有結果才送下一個。連點同一格：還沒送出去的舊的不送了，只送最後一次。
-  const LANES = {wardrobe_wear: () => 'worn', wardrobe_save: () => 'worn', wardrobe_apply: () => 'worn', wardrobe_star: body => `star:${body.itemId}`, costume_display: () => 'show', costume_register: () => 'register'};
+  const LANES = {wardrobe_wear: () => 'worn', wardrobe_save: () => 'worn', wardrobe_apply: () => 'worn', wardrobe_star: body => `star:${body.itemId}`, costume_display: () => 'show', costume_register: () => 'register', wardrobe_off_seen: () => 'off'};
   const reach = ({body}) => { const own = body.itemId ? slotsOf(body.itemId) : []; return own.includes(body.slot) ? own : [body.slot]; };
   const replaces = (next, old) => (next.action !== old.action ? false
     : next.action === 'wardrobe_wear' ? reach(old).every(slot => reach(next).includes(slot)) : next.action === 'wardrobe_star' || next.action === 'costume_display');
@@ -158,6 +160,7 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     if (whole(receipt.src) && receipt.src <= WARDROBE_CABINETS) base.src = receipt.src;
     if (typeof receipt.dirty === 'boolean') base.dirty = receipt.dirty;
     if (typeof receipt.show === 'boolean') base.show = receipt.show;
+    if (action === 'wardrobe_off_seen') base.off = [];
     if (!shelf) return;
     if (action === 'wardrobe_save' && parseSet(receipt.w)) shelf.cabinets.set(receipt.cabinet, [...receipt.w]);
     if (action === 'wardrobe_star') { shelf.stars[receipt.star ? 'add' : 'delete'](receipt.itemId); base.starCount = shelf.stars.size; }
@@ -172,6 +175,7 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     star: (itemId, star) => ask('wardrobe_star', {itemId, star}),
     display: show => ask('costume_display', {show}),
     register: ({itemId, inventoryIndex}, {dropEnchant = false} = {}) => ask('costume_register', {itemId, inventoryIndex, ...(dropEnchant ? {dropEnchant: true} : {})}),
+    offSeen: () => ask('wardrobe_off_seen', {}),
     pending: () => intents.length,
     // 換角色、離開：不再等，也不再畫。已經送出去的伺服器照樣做完。
     close() { life.abort(); for (const intent of intents.splice(0)) intent.done({ok: false, reason: null}); },

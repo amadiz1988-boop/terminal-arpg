@@ -9,13 +9,13 @@ const quiet = new Set(); // 這次開頁不再問的角色
 export const hasEnchant = item => [...(item?.cardIds ?? []), ...(Array.isArray(item?.o) ? item.o.flat() : [])].some(value => Number(value) > 0);
 export const canRegister = item => Number.isInteger(item?.inventoryIndex) && !item.equipped && costumeSlots(item.itemId).length > 0;
 
-function confirmRegister(name, {enchanted, onOk, charId}) {
+export function confirmRegister(name, {enchanted, onOk, charId, okText = '登錄'}) {
   const scene = document.createElement('div'); scene.className = 'svc svc-quiet wear-bag';
   document.querySelector('#game').append(scene);
   // 道具說明會因為「點到外面」或 Esc 自己關掉；在這個確認框裡按的不算。
   scene.addEventListener('click', event => event.stopPropagation()); scene.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
   const end = () => scene.remove();
-  const dialog = serviceDialog(scene, {title: '登錄到圖鑑', okText: enchanted ? '附魔不要了，登錄' : '登錄', cancelText: '取消', onCancel: end, onSubmit: () => { if (again?.checked) quiet.add(charId); end(); onOk(); }});
+  const dialog = serviceDialog(scene, {title: '登錄到圖鑑', okText: enchanted ? `附魔不要了，${okText}` : okText, cancelText: '取消', onCancel: end, onSubmit: () => { if (again?.checked) quiet.add(charId); end(); onOk(); }});
   const line = document.createElement('p'); line.textContent = `登錄「${name}」後，道具會消失，不能換回來。之後在時裝圖鑑隨時能穿。`; dialog.body.append(line);
   let again = null;
   if (enchanted) { const warn = document.createElement('p'); warn.className = 'wear-warn'; warn.textContent = '這件有附魔。登錄後附魔也會消失。'; dialog.body.append(warn); } else {

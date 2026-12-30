@@ -38,9 +38,9 @@ const call = (model, {send, body}) => ({
 const page = (wardrobe = {}) => ({serviceKind: 'WARDROBE', cid: CID, window: {wardrobe: {owned: [], worn: worn(), blocked: [], cabinets: [], src: 0, dirty: false, stars: [], starMax: 99, show: true, ...wardrobe}}});
 const OWN = [[93, '0120000000000000'], [94, '0080000000000000'], [309, '0000001000000000']]; // 5912、5915、5977、19503
 
-test('六個指令的內容剛好是 Native 收的；多的欄位拿掉，不合格的不送', () => {
-  assert.equal(WARDROBE_ACTIONS.length, 6);
-  const good = {costume_register: {itemId: 5915, inventoryIndex: 0}, wardrobe_wear: {slot: 1, itemId: 0}, wardrobe_save: {cabinet: 7}, wardrobe_apply: {cabinet: 1, costumeOnly: false, discard: true}, wardrobe_star: {itemId: 5915, star: false}, costume_display: {show: true}};
+test('七個指令的內容剛好是 Native 收的；多的欄位拿掉，不合格的不送', () => {
+  assert.equal(WARDROBE_ACTIONS.length, 7);
+  const good = {costume_register: {itemId: 5915, inventoryIndex: 0}, wardrobe_wear: {slot: 1, itemId: 0}, wardrobe_save: {cabinet: 7}, wardrobe_apply: {cabinet: 1, costumeOnly: false, discard: true}, wardrobe_star: {itemId: 5915, star: false}, costume_display: {show: true}, wardrobe_off_seen: {}};
   for (const action of WARDROBE_ACTIONS) {
     assert.deepEqual(wardrobePayload(action, {...good[action], commandId: 'x', charId: 3}), good[action]);
     for (const key of Object.keys(good[action])) { const {[key]: _gone, ...less} = good[action]; assert.equal(wardrobePayload(action, less), null, `${action} 少了 ${key}`); assert.equal(wardrobePayload(action, {...good[action], [key]: '1'}), null); }
@@ -86,6 +86,15 @@ test('照真 Native 的順序走一遍：每一步按下去就變，最後和重
   const got = Object.fromEntries(await Promise.all(answers));
   const expected = Object.fromEntries(pushes.main.filter(entry => entry.command && map.get(entry.command.commandId)).map(({command}) => [command.commandId, command.status === 'CONFIRMED' ? 'ok' : command.reasonCode]));
   assert.deepEqual(got, {...expected, c36: null});
+});
+
+test('開放時脫下的名單：跟著第一筆推送來，登錄一件少一件；關掉馬上不見，被拒絕才回來', async () => {
+  const {model, sent, confirm, reject} = rig(), all = {all: true, w: [], blocked: [], src: 0, dirty: false, show: true, n: 0, sn: 0};
+  assert.deepEqual(model.view().off, []); model.field({...all, off: [5915, 5912]}); assert.deepEqual(model.view().off, [5915, 5912]); model.page(page()); assert.deepEqual(model.view().off, [5915, 5912], '開圖鑑不會弄丟');
+  model.field({off: [5912]}); assert.deepEqual(model.view().off, [5912]);
+  const no = model.offSeen(); assert.deepEqual(model.view().off, []); await flush(); assert.equal(sent.at(-1).action, 'wardrobe_off_seen'); reject(sent.at(-1), 'storage_error'); assert.equal((await no).ok, false); assert.deepEqual(model.view().off, [5912]);
+  const yes = model.offSeen(); await flush(); confirm(sent.at(-1), {off: []}); assert.equal((await yes).ok, true); assert.deepEqual(model.view().off, []);
+  model.field({...all, off: [5915]}); model.field(all); assert.deepEqual(model.view().off, [], '重新訂閱沒有帶就是沒有'); model.close();
 });
 
 test('換裝規則和 Native 一樣：跨幾格的時裝整件脫掉', () => {

@@ -16,7 +16,7 @@ const names = () => window.roAssetResolver;
 const plainName = name => (!name || name.startsWith('道具 #') ? '時裝' : name.replace(/^[([（［【]\s*(服飾|時裝|時裝裝備)\s*[)\]）］】]\s*/u, '') || '時裝');
 export const costumeName = id => plainName(names()?.resolveItemName?.({itemId: id}));
 const iconOf = id => names()?.resolveItemIcon?.(id) ?? null, hasIcon = id => iconOf(id) !== null;
-function icon(id) {
+export function icon(id) {
   const src = iconOf(id); if (!src) return make('span', 'wear-icon', '？'); // 還沒有圖的
   const image = make('img', 'wear-icon'); image.alt = ''; image.decoding = 'async'; image.draggable = false; image.src = src;
   return image;

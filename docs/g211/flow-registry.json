@@ -242,7 +242,7 @@
   {"id":"F186","domain":"聊天/社交","name":"和世界樹的 NPC 聊天（文字、錄音）","mechanism":"POST /api/social/npc 受理回 202，伺服器問外部 AI，結果用既有 social 推送帶回（同一個 commandId）；不是遊戲指令、不進 Native、0 SQL","owner":"npc-chat.mjs；例外：不進指令表，因為它不改任何遊戲狀態"},
   {"id":"F187","domain":"世界","name":"天氣推人（自然力）","mechanism":"排程推送：氣象開始時網頁伺服器送遊戲伺服器一次，結束由訊息裡的時刻決定；0 輪詢","owner":"G8L-211 自然力；總開關預設關"},
   {"id":"F188","domain":"聊天/社交","name":"NPC 劇情（選項對話、線索、手札、頭上記號）","mechanism":"POST /api/story 受理回 202，由記憶體裡的進度和文本算出結果，用既有 social 推送的 story 欄位帶回（同一個 commandId）；記號只在 look（進地圖、換地圖、重連各一次）給整份，之後只推有變的。不是遊戲指令、不進 Native、0 輪詢、0 計時重讀","owner":"npc-story.mjs；總開關預設關。N=1000 估算（200 人逛城、每 6 秒點一次＝33 指令/秒）：SQL 每人上線後第一次用到讀 1 次，之後只有新線索當下寫 1 次、第一次問到的題寫 1 次（資料庫忙時自動併成一句）、每個抉擇和新走到的結局各寫 1 次、從頭再走一次寫 1 句，最多約每秒 20 次小寫入；流量約 17～33 KB/秒（一般回覆 0.5～1 KB，普隆德拉整份名單約 5 KB）；劇情最多同時佔 4 條資料庫連線；登入、重連不多查；重連後 look 走記憶體 0 SQL"},
-  {"id":"F189","domain":"角色","name":"時裝圖鑑（登錄、換裝、方案、星號）","mechanism":"指令 202，終態推送帶直接改的那幾格；身上、圖鑑、星號、方案的變動走狀態推送的 cw 欄位；整份內容只在進圖鑑時推一次；0 輪詢","owner":"G8L-289；契約在 Native docs/contracts/g8l289-wardrobe-commands.md，伺服器設定 costume_wardrobe 預設關"}
+  {"id":"F189","domain":"角色","name":"時裝圖鑑（登錄、換裝、方案、星號、脫下提醒）","mechanism":"指令 202，終態推送帶直接改的那幾格；身上、圖鑑、星號、方案的變動走狀態推送的 cw 欄位；整份內容只在進圖鑑時推一次；0 輪詢","owner":"G8L-289；契約在 Native docs/contracts/g8l289-wardrobe-commands.md，伺服器設定 costume_wardrobe 預設關"}
  ],
  "entries": [
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"GET /api/story/media/","flow":"F188","note":"G8L-211 劇情過場的影片、圖、錄音：玩家看到那一支才要；看過或正輪到的才給，其他一律 404；判斷在記憶體，0 SQL（這次上線第一次用到劇情時讀 1 句，多個同時要也只讀一次）；0 寫入、0 指令、0 輪詢"},

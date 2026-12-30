@@ -102,6 +102,35 @@ run('從背包登錄：有附魔先說清楚，登錄後圖鑑有「新」，道
   });
 });
 
+run('開放時脫下的：登入後列出是哪幾件，可以登錄並穿上；關掉就不再出現', async () => {
+  const [plain, enchanted, left] = [tops[2], backs[2], kind('3')[2]], native = fakeWardrobe({off: [plain, left, enchanted]});
+  native.bag.push({inventoryIndex: 30, itemId: plain, amount: 1, equipMask: 0, category: 'equipment'}, {inventoryIndex: 31, itemId: enchanted, amount: 1, equipMask: 0, category: 'equipment', cardIds: [0, 0, 0, 4700]}, {inventoryIndex: 32, itemId: left, amount: 1, equipMask: 0, category: 'equipment'});
+  await use({native}, async ({page, control, subscribe}) => {
+    const row = id => page.locator(`.wear-back[data-item="${id}"]`), sent = () => control.posts.map(({action, itemId, slot, dropEnchant}) => [action, itemId ?? 0, slot ?? 0, dropEnchant ?? null]);
+    await page.locator('.wear-notice').waitFor(); assert.equal(await page.locator('.wear-back').count(), 3); assert.match(await row(plain).innerText(), /登錄並穿上[\s\S]*登錄後不能賣、不能拿回/); assert.equal(control.posts.length, 0, '看到提醒不送任何指令');
+    await row(plain).locator('button').click(); await page.waitForFunction(id => /已穿上/.test(document.querySelector(`.wear-back[data-item="${id}"]`).textContent), plain);
+    assert.deepEqual(sent(), [['costume_register', plain, 0, null], ['wardrobe_wear', plain, 1, null]]); assert.equal(native.w.worn[0], plain); assert.equal(await row(plain).locator('button').isDisabled(), true);
+    // 有附魔的要先說清楚；取消就什麼都不送。
+    await row(enchanted).locator('button').click(); assert.match(await page.textContent('.wear-warn'), /附魔也會消失/); await page.locator('.wear-bag').last().locator('.svc-plain').click(); assert.equal(control.posts.length, 2);
+    await row(enchanted).locator('button').click(); await page.locator('.wear-bag').last().locator('.svc-key').click(); await page.waitForFunction(id => /已穿上/.test(document.querySelector(`.wear-back[data-item="${id}"]`).textContent), enchanted);
+    assert.deepEqual(sent().slice(2), [['costume_register', enchanted, 0, true], ['wardrobe_wear', enchanted, 4, null]]);
+    // 重新訂閱會再推一次，但已經開著的不會多一個；留下的那一件還在背包。
+    subscribe(); await page.waitForTimeout(200); assert.equal(await page.locator('.wear-notice').count(), 1);
+    await page.locator('.wear-notice [type=submit]').click(); assert.equal(await page.locator('.wear-notice').count(), 0); await page.waitForTimeout(300); assert.deepEqual(sent().at(-1), ['wardrobe_off_seen', 0, 0, null]);
+    assert.deepEqual([native.w.off, native.bag.map(one => one.itemId)], [[], [left]]); subscribe(); await page.waitForTimeout(300); assert.equal(await page.locator('.wear-notice').count(), 0);
+  });
+  await use({native: fakeWardrobe({owned: tops.slice(0, 2)})}, async ({page}) => { await page.waitForTimeout(500); assert.equal(await page.locator('.wear-notice').count(), 0, '沒有脫下的人看不到'); assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').some(one => one.name.includes('wardrobe-notice')))), '也不載入'); });
+});
+
+run('登錄好了但現在不能穿：說原因，可以再按「穿上」', async () => {
+  const id = tops[3], native = fakeWardrobe({off: [id], forbid: [id]}); native.bag.push({inventoryIndex: 30, itemId: id, amount: 1, equipMask: 0, category: 'equipment'});
+  await use({native, viewport: {width: 320, height: 568}}, async ({page, control}) => {
+    const row = page.locator('.wear-back'); await row.locator('button').click(); await page.waitForFunction(() => /已登錄。/.test(document.querySelector('.wear-back').textContent)); assert.equal(await row.locator('button').innerText(), '穿上');
+    assert.equal(await page.evaluate(() => document.querySelector('.wear-notice').scrollWidth <= document.querySelector('.wear-notice').clientWidth + 1), true, '窄畫面不超出');
+    native.w.forbid.clear(); await row.locator('button').click(); await page.waitForFunction(() => /已穿上/.test(document.querySelector('.wear-back').textContent)); assert.equal(control.posts.filter(one => one.action === 'costume_register').length, 1, '不會登錄兩次');
+  });
+});
+
 run('內容沒到：說清楚並可以重開，重開就好', async () => {
   await use({native: fakeWardrobe({owned: tops.slice(0, 3)}), snapshot: false}, async ({page, control, open}) => {
     await open(); assert.match(await page.textContent('.wear-empty'), /讀取中/); await page.locator('.wear-empty button').waitFor({timeout: 11_000}); control.snapshot = true; await page.waitForTimeout(900); await page.locator('.wear-empty button').click();

@@ -1,4 +1,4 @@
-// G8L-289 時裝圖鑑在網頁伺服器這一段：六個指令怎麼進來、結果帶不帶收據、進圖鑑那一份內容怎麼到頁面。
+// G8L-289 時裝圖鑑在網頁伺服器這一段：七個指令怎麼進來、結果帶不帶收據、進圖鑑那一份內容怎麼到頁面。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -16,7 +16,7 @@ const server = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta
 const snapshot = pushes.page.find(entry => entry.snapshot).snapshot, CID = snapshot.charId;
 const event = (extra = {}) => ({type: 'svcsnap', cid: CID, epoch: 'e1', serviceKind: 'WARDROBE', sid: 1, rev: snapshot.revision, gen: 1, ts: 1, body: snapshot, ...extra});
 
-test('六個指令：指令表、可用清單、收據清單、開關都是同一份', () => {
+test('七個指令：指令表、可用清單、收據清單、開關都是同一份', () => {
   assert.deepEqual([...TABLE_ACTIONS], [...WARDROBE_ACTIONS]);
   const open = ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'v'});
   for (const action of WARDROBE_ACTIONS) {

@@ -1119,6 +1119,7 @@ const browserFiles = [
   "wardrobe-list.mjs",
   "wardrobe-looks.generated.mjs",
   "wardrobe-model.mjs",
+  "wardrobe-notice.mjs",
   "wardrobe-session.mjs",
   "wardrobe-shell.mjs",
   "wardrobe-slots.generated.mjs",
