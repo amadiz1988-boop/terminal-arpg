@@ -1361,7 +1361,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=5ad17e0afa10')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=3c8d873c50b1')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true, viewing: () => odinExploreField?.viewSpot === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1499,9 +1499,9 @@ function primeNpcVoices() {
 }
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
-const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
+let odinTravelLoad = null; const loadTravel = () => odinTravelLoad ??= Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); odinTravelLoad = null; return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
 function loadOdinHeroField() {
-  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles(), loadTravel(), loadManners()]).then(([{ mountHeroField }, stage, files, travel, polite]) => { odinHeroField = mountHeroField({ stage, ...files, polite, away: travel.away, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
+  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles(), loadTravel(), loadManners()]).then(([{ mountHeroField }, stage, files, travel, polite]) => { odinHeroField = mountHeroField({ stage, ...files, polite, away: (id, ms) => travel.away(id, ms) && !odinSights?.aboard(id, ms), chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
     .catch(error => { odinHeroFieldLoad = null; console.warn('Odin hero field unavailable', error); });
 }
 function loadOdinExplore() {
@@ -1535,12 +1535,18 @@ function loadOdinExplore() {
 // G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有，網址 ?weatherart=0 可以自己關。航班（capabilities.ships）走同一支；兩個都沒開就什麼都不載。
 let odinWeather = null, odinWeatherLoad = null;
 const weatherWanted = () => { const events = chatCapabilities?.weather?.on === 2 && !/[?&]weatherart=0(&|$)/.test(location.search), ships = chatCapabilities?.ships?.on, flights = ships === true || (ships === 'try' && /[?&]ships=1(&|$)/.test(location.search)); return events || flights ? { events, flights } : null; };
+const flightsWanted = () => weatherWanted()?.flights === true;
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
   odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage, ...weatherWanted() }); });
   odinWeatherLoad.then(() => { odinWeather.set(weatherWanted() !== null); if (odinSightWanted) showWeatherInEye(); }, error => { odinWeatherLoad = null; console.warn('Weather events unavailable', error); });
 }
-function showWeatherInEye() { odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
+let odinSightsLoad = null, odinSights = null; // 去看風景、搭飛空艇的居民（odin-sight-on.mjs）：船看得到的時候才有
+function loadOdinSights() {
+  odinSightsLoad ??= Promise.all([import('./odin-sight-on.mjs'), loadOdinRblStage(), loadTravel()]).then(([{ mountShipSights }, stage, travel]) => stage?.sights && mountShipSights({ on: flightsWanted, attach: stage.sights, away: travel.away, field: () => odinHeroField, speak: npcTalk.speak, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }))
+    .then(v => { odinSights = v || null; }).catch(error => { odinSightsLoad = null; console.warn('Odin sights unavailable', error); });
+}
+function showWeatherInEye() { if (flightsWanted()) loadOdinSights(); odinWeather.stage(); odinMinimap?.marks(odinWeather.marks); }
 const weatherPage = {
   state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
   shown: () => odinExplore?.shown() === true, idle: () => odinExplore?.idle() === true, through: (warpId, name) => odinExplore?.through(warpId, name) === true, walk: (x, y) => odinExplore?.walk(x, y) === true, // 飛空艇（odin-ship-desk.mjs）

@@ -20,7 +20,7 @@ function sheet(name) {
 const colours = (spr, palette = spr.palette) => spr.frames.map(f => Int32Array.from(f.data, v => (v ? palette[v * 4] << 16 | palette[v * 4 + 1] << 8 | palette[v * 4 + 2] : -1)));
 const differ = (a, b) => { let n = Math.abs(a.length - b.length); for (let k = 0; k < Math.min(a.length, b.length); k++) for (let i = 0; i < a[k].length; i++) n += a[k][i] !== b[k][i]; return n; };
 const peopleOf = () => Object.entries(PEOPLE).map(([key, text]) => ({ key, map: key.split(':')[0], cls: Number(key.split(':')[1]), at: key.split(':')[2], wear: outfit(text) }));
-const casts = readdirSync(join(root, 'public/ro/data/town-life')).filter(f => f !== 'travel.json').flatMap(f => read(`public/ro/data/town-life/${f}`).cast.map(c => ({ ...c, map: f.slice(0, -5) })));
+const casts = readdirSync(join(root, 'public/ro/data/town-life')).filter(f => !['travel.json', 'sight.json'].includes(f)).flatMap(f => read(`public/ro/data/town-life/${f}`).cast.map(c => ({ ...c, map: f.slice(0, -5) })));
 const lookOf = new Map(casts.filter(c => c.local).map(c => [c.id, c.look]));
 
 void test('分組：沒染的人每個點的顏色都不變（商店、服務 NPC 用同一張圖）；每個部位都有自己的色號', () => {

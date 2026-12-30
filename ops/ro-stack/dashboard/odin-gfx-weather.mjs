@@ -12,14 +12,14 @@
 //     炸開高度 8 格（在主角頭上）改成 11～18 格（空拍機抬頭看得到），上升速度 2.5→9 格/秒（不然要升 5 秒）。
 // 為什麼不能直接用原廠：原廠每片／每顆一次 draw call，手機 CPU 4× 雪約 +5 ms、煙火上千顆更多（g211-vendor-weather run-A.json 桌機 雪 +1.3 ms）；
 //   而且雪、櫻花、落葉、雲霧素材正式站 404（同報告 4-1）。伺服器／Legacy 地圖表真的開了原廠天氣時照原廠畫、我們不疊（odin-gfx.mjs weatherPlan 看 vendorFx）。
-import { gustBurst, gustTravel } from './odin-gfx-rain.mjs';
+import { FOLIAGE_FS, FOLIAGE_GLSL, LIT_FS, LIT_VS, createFoliage, sunWay } from './odin-gfx-foliage.mjs';
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
 
 // 四種落下物：speed 落速（格/秒）、top 生成高度（格）、box 主角周圍盒子半邊長（格）、size 大小（格）、rest 落地後留幾秒、sway 搖擺幅度（格）、swayHz、drift 受風比例。
 export const FLAKES = Object.freeze({
   snow: Object.freeze({ speed: Object.freeze([3.2, 4.8]), top: Object.freeze([14, 22]), box: 16, size: Object.freeze([0.12, 0.2]), rest: 1.4, sway: 0.35, swayHz: 0.5, drift: 0.8 }),
-  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.11, 0.155]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }), // R4（使用者 12/10）：r3 的 0.44～0.62 先縮 1/4；原廠花瓣約 22～36 像素寬（sakura01 45px × size 0.5～0.8）
-  leaf: Object.freeze({ speed: Object.freeze([1.6, 3.0]), top: Object.freeze([12, 20]), box: 15, size: Object.freeze([0.28, 0.4]), rest: 6, sway: 0.6, swayHz: 0.3, drift: 0.9 }),
+  petal: Object.freeze({ speed: Object.freeze([2.6, 4.0]), top: Object.freeze([14, 24]), box: 15, size: Object.freeze([0.077, 0.109]), rest: 5, sway: 0.9, swayHz: 0.45, drift: 1 }), // 真的花瓣照片滿版，半寬 0.077～0.109＝和 12/10 使用者定的看起來一樣大（那時是 0.11～0.155 再壓扁）；原廠花瓣約 22～36 像素寬（sakura01 45px × size 0.5～0.8）
+  leaf: Object.freeze({ speed: Object.freeze([1.6, 3.0]), top: Object.freeze([12, 20]), box: 15, size: Object.freeze([0.06, 0.207]), rest: 6, sway: 0.6, swayHz: 0.3, drift: 0.9 }),
   mist: Object.freeze({ speed: Object.freeze([0, 0]), top: Object.freeze([0.4, 1.8]), box: 20, size: Object.freeze([5, 9]), rest: 0, sway: 0, swayHz: 0, drift: 0.5 }),
 });
 export const KINDS = Object.freeze(['snow', 'petal', 'leaf', 'mist']);
@@ -27,10 +27,10 @@ export const KINDS = Object.freeze(['snow', 'petal', 'leaf', 'mist']);
 export const SNOW_LAYERS = Object.freeze([Object.freeze([0.55, 0.05, 0.09, 0, 0.95, 1]), Object.freeze([0.88, 0.12, 0.2, 0.3, 0.85, 1]), Object.freeze([1, 0.34, 0.56, 1, 0.6, 1.35])]);
 // 降級 L0～L3（odin-gfx.mjs LEVEL 1～3＋效能模式）：各種最多幾顆；sparks＝煙火每發幾顆。
 export const WEATHER_TIERS = Object.freeze([
-  Object.freeze({ snow: 900, petal: 320, leaf: 240, mist: 36, sparks: 150 }),
-  Object.freeze({ snow: 640, petal: 220, leaf: 170, mist: 26, sparks: 110 }),
-  Object.freeze({ snow: 400, petal: 140, leaf: 110, mist: 16, sparks: 70 }),
-  Object.freeze({ snow: 220, petal: 70, leaf: 50, mist: 0, sparks: 40 }),
+  Object.freeze({ snow: 900, petal: 320, leaf: 420, mist: 36, sparks: 150 }),
+  Object.freeze({ snow: 640, petal: 220, leaf: 300, mist: 26, sparks: 110 }),
+  Object.freeze({ snow: 400, petal: 140, leaf: 190, mist: 16, sparks: 70 }),
+  Object.freeze({ snow: 220, petal: 70, leaf: 90, mist: 0, sparks: 40 }),
 ]);
 // level：odin-gfx.mjs LEVEL（1 全開～4 全部原廠）。第 4 級不畫（回原廠）；效能模式直接 L3。（同 #841 rainTier 的分級）
 export function weatherTier(level, performanceMode) {
@@ -66,8 +66,8 @@ export function fixCloudEffectId(Cloud) {
 }
 
 // 全服氣象事件（plan.art 0～1，odin-weather-stage.mjs；平常是 0，每一顆都走原路）：照真實影片（g211-weather-evidence/tables）
-//   暴風雪：雪橫著飛、短短一劃、看不到一片片大雪花；櫻吹雪：陣風來時花瓣橫著飄；plan.lie：花瓣／落葉鋪地（水面鋪成花筏），落葉還會被一陣一陣的風推著跑。
-export const ART = Object.freeze({ gale: Object.freeze([11, 16]), galeFall: 2, petalRest: 12, lie: Object.freeze([520, 380, 240, 120]), loose: 0.3 });
+//   暴風雪：雪橫著飛、短短一劃、看不到一片片大雪花；plan.lie：櫻花／落葉鋪滿一地（水面鋪成花筏）。會飛、會跑、會被踢散的那些在 odin-gfx-drift.mjs
+export const ART = Object.freeze({ gale: Object.freeze([11, 16]), galeFall: 2, lie: Object.freeze([520, 380, 240, 120]) });
 const F = FLAKES, K = KINDS.map(k => F[k]), f = x => Number(x).toFixed(4), arr = pick => `float[4](${K.map(k => f(pick(k))).join(', ')})`;
 export const FLAKE_VS = [
   '#version 300 es',
@@ -75,10 +75,11 @@ export const FLAKE_VS = [
   'uniform mat4 uMV; uniform mat4 uP;',
   'uniform vec4 uT; // (秒, 風 x 格/秒, 風 z 格/秒, 全服氣象事件的量 0～1)',
   'uniform vec4 uC; // (主角 x, 主角 z, 主角腳下高度（往上為正）, 水面高度)',
-  'uniform vec4 uL; uniform float uGo; // 鋪地：(幾片, 種類 1 花瓣 2 落葉, 陣風總共推了幾格, 鋪了幾成)、這一刻的陣風',
+  'uniform vec3 uL; // 鋪地：(幾塊, 種類 1 花瓣 2 落葉, 鋪了幾成)',
+  FOLIAGE_GLSL, LIT_VS,
   'uniform ivec4 uN; // 累計終點：雪、櫻花、落葉、霧團',
   'uniform sampler2D uH; uniform vec2 uHO; // 主角周圍 64×64 格地面高度（往上為正）、左下角格號',
-  'out vec2 vQ; out float vA; flat out int vKind; out vec3 vCol; out vec2 vUV; out float vSoft;',
+  'out vec2 vQ; out float vA; flat out int vKind; out vec3 vCol; out vec2 vUV; out float vSoft; flat out vec4 vCell;',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hf(uint x) { return float(hu(x) >> 8) / 16777216.0; }',
   `const float SP0[4] = ${arr(k => k.speed[0])}, SP1[4] = ${arr(k => k.speed[1])}, TP0[4] = ${arr(k => k.top[0])}, TP1[4] = ${arr(k => k.top[1])};`,
@@ -86,19 +87,15 @@ export const FLAKE_VS = [
   `const float SW[4] = ${arr(k => k.sway)}, SWF[4] = ${arr(k => k.swayHz)}, DR[4] = ${arr(k => k.drift)};`,
   `const vec4 SL0 = vec4(${SNOW_LAYERS.map(l => f(l[0])).join(', ')}, 1.0), SLA = vec4(${SNOW_LAYERS.map(l => f(l[1])).join(', ')}, 0.0), SLB = vec4(${SNOW_LAYERS.map(l => f(l[2])).join(', ')}, 0.0);`,
   `const vec4 SLS = vec4(${SNOW_LAYERS.map(l => f(l[3])).join(', ')}, 0.0), SLO = vec4(${SNOW_LAYERS.map(l => f(l[4])).join(', ')}, 0.0), SLV = vec4(${SNOW_LAYERS.map(l => f(l[5])).join(', ')}, 1.0);`,
-  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); vSoft = 0.0; }',
+  'void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(0.0); vKind = 0; vCol = vec3(0.0); vUV = vec2(0.0); vSoft = 0.0; vCell = vec4(0.0); vG211Pos = vec3(0.0); }',
   'float groundAt(vec2 xz) { ivec2 c = ivec2(floor(xz - uHO)); return all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, ivec2(64))) ? texelFetch(uH, c, 0).r : uC.z; }',
   'float slopeAt(vec2 xz) { vec2 a = xz - 0.5, i = floor(a) + 0.5, f = a - floor(a); return mix(mix(groundAt(i), groundAt(i + vec2(1.0, 0.0)), f.x), mix(groundAt(i + vec2(0.0, 1.0)), groundAt(i + 1.0), f.x), f.y); }',
-  'void lie(int i, vec2 q) { // 鋪在地上的：一塊裡有二十幾片（片段著色器排），落葉另有三成是單片、會跑',
-  `  uint u = uint(i) * 16u + 0x2f1u; float r0 = hf(u + 2u), r1 = hf(u + 3u), r2 = hf(u + 4u), B = 15.0; bool leaf = uL.y > 1.5, loose = leaf && float(i) < uL.x * ${f(ART.loose)};`,
-  '  vec2 push = loose ? normalize(uT.yz + vec2(1e-4, 0.0)) * uL.z * (0.6 + 0.55 * r2) : vec2(0.0), o = uC.xy - B, at = o + mod(vec2(hf(u), hf(u + 1u)) * 2.0 * B + push - o, 2.0 * B);',
-  '  vec2 far = abs(at - uC.xy) / B; float edge = 1.0 - smoothstep(0.75, 1.0, max(far.x, far.y)), rot = r1 * 6.2832 + (loose ? uL.z * (1.0 + 2.0 * r0) : 0.0), size = loose ? mix(0.2, 0.32, r0) : 1.1;',
-  '  vec2 xz = at + mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * q * size; float g = slopeAt(xz); bool wet = slopeAt(at) < uC.w - 0.1;',
+  'void lie(int i, vec2 q) { // 鋪在地上的：一塊裡有很多片（片段著色器排），每一片各挑圖集的一格',
+  '  uint u = uint(i) * 16u + 0x2f1u; float r0 = hf(u + 2u), r1 = hf(u + 3u), B = 15.0; bool leaf = uL.y > 1.5; vec2 o = uC.xy - B, at = o + mod(vec2(hf(u), hf(u + 1u)) * 2.0 * B - o, 2.0 * B), far = abs(at - uC.xy) / B;',
+  '  float edge = 1.0 - smoothstep(0.75, 1.0, max(far.x, far.y)), rot = r1 * 6.2832; vec2 xz = at + mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * q * 1.1; bool wet = slopeAt(at) < uC.w - 0.1;',
   '  if (edge <= 0.0 || (wet && leaf)) { hide(); return; }',
-  '  float y = (wet ? uC.w + 0.05 : g + 0.03) + (loose ? abs(sin(uL.z * 2.4 + r0 * 6.2832)) * 0.45 * uGo : 0.0);',
-  '  gl_Position = uP * uMV * vec4(xz.x, -y, xz.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;',
-  '  vQ = q; vSoft = r2; vUV = vec2(0.0); vKind = loose ? 7 : leaf ? 6 : 5; vCol = r1 < 0.4 ? vec3(0.84, 0.3, 0.12) : r1 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22);',
-  '  vA = loose ? edge * uL.w : edge * uL.w * (wet ? 0.95 : 0.12 + 0.5 * r0 * r0);',
+  '  gl_Position = uP * uMV * vec4(xz.x, -(wet ? uC.w + 0.05 : slopeAt(xz) + 0.03), xz.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;',
+  '  { float g = slopeAt(xz); litAt(vec3(xz.x, g, xz.y), g); } vQ = q; vSoft = hf(u + 4u); vUV = vec2(0.0); vCell = vec4(0.0); vKind = leaf ? 6 : 5; vCol = vec3(1.0); vA = edge * uL.z * (wet ? 0.95 : 0.12 + 0.5 * r0 * r0);',
   '}',
   'void main() {',
   '  int id = gl_VertexID, p = id / 6, c = id % 6;',
@@ -110,8 +107,9 @@ export const FLAKE_VS = [
   '  float r0 = hf(ui), r1 = hf(ui + 1u), r2 = hf(ui + 2u), r3 = hf(ui + 3u), r4 = hf(ui + 4u), r5 = hf(ui + 5u);',
   '  float top = mix(TP0[k], TP1[k], r2), size = mix(SZ0[k], SZ1[k], r5), soft = 0.0, op = 1.0, vm = 1.0;',
   '  if (k == 0) { int L = r5 < SL0.x ? 0 : r5 < SL0.y ? 1 : 2; float lo = L == 0 ? 0.0 : SL0[L - 1], u = (r5 - lo) / (SL0[L] - lo); size = mix(SLA[L], SLB[L], u); soft = SLS[L]; op = SLO[L]; vm = SLV[L]; } // 雪：遠小清、近大糊',
+  '  vec4 cell = vec4(0.0); if (k == 1 || k == 2) { int i = leafPick(r5, k == 2, false); cell = uCell[i]; size = leafHalf(i, r3); }',
   `  if (gale) { bool blob = r5 > 0.975; size = blob ? 0.05 : r5 < 0.7 ? 0.009 : 0.015; soft = blob ? 1.0 : 0.5; op = blob ? 0.35 : 0.4; vm = 1.0; top = r3 < 0.45 ? 0.15 + r2 : top * 0.5; } // 四成多貼著地面一股一股流過去`,
-  `  float rest = art && k == 1 ? ${f(ART.petalRest)} : gale ? 0.2 : REST[k], v = gale ? ${f(ART.galeFall)} : vm * mix(SP0[k], SP1[k], r1), fall = k == 3 ? 0.0 : top / v, P = k == 3 ? 14.0 + 10.0 * r3 : (fall + rest) * (1.05 + 0.25 * r3);`,
+  `  float rest = gale ? 0.2 : REST[k], v = gale ? ${f(ART.galeFall)} : vm * mix(SP0[k], SP1[k], r1), fall = k == 3 ? 0.0 : top / v, P = k == 3 ? 14.0 + 10.0 * r3 : (fall + rest) * (1.05 + 0.25 * r3);`,
   '  float ph = uT.x / P + r4, cyc = floor(ph), age = fract(ph) * P;',
   '  uint s = hu(ui + 7u + uint(max(cyc + 1.0, 0.0)) * 0x9e3779b9U);',
   '  float B = BX[k]; vec2 o = uC.xy - B, land = o + mod(vec2(hf(s), hf(s + 1u)) * 2.0 * B - o, 2.0 * B); // 跟世界格子對齊的盒子：主角走動時不跟著平移（同 #841 雨）',
@@ -125,47 +123,37 @@ export const FLAKE_VS = [
   '    w = vec3(xz.x, groundAt(xz) + top, xz.y); a = sin(3.1416 * age / P);',
   '  } else {',
   '    vec2 xz = land - wind * tau + sway; // 逆風生成（同原廠雨 RainWeather.js:711-716）：落點固定、空中位置＝落點 − 風 × 離落地還有幾秒',
-  '    if (art && k == 1) xz += normalize(uT.yz + vec2(1e-4, 0.0)) * uL.z * (0.8 + 0.4 * r3); // 陣風來時整批橫著飄，每秒四五格；停了就慢慢落（一陣 7 格，見 gustTravel）',
-  '    if (gale || (art && k == 1)) { xz = o + mod(xz - o, 2.0 * B); g = groundAt(xz); } // 橫著飛很遠：在主角周圍的盒子裡繞回來',
+  '    if (gale) { xz = o + mod(xz - o, 2.0 * B); g = groundAt(xz); } // 橫著飛很遠：在主角周圍的盒子裡繞回來',
   '    w = vec3(xz.x, g + v * tau + 0.03, xz.y);',
   '    a = smoothstep(0.0, 0.8, age) * (onGround > 0.5 ? 1.0 - (age - fall) / rest : 1.0); // 淡入（原廠 FADEIN）、落地後慢慢淡掉',
   '  }',
-  '  if (gale || (art && k == 1)) { vec2 e = abs(w.xz - uC.xy) / B; a = min(a, 1.0) * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y))); }',
-  '  if (a <= 0.0) { hide(); return; }',
+  '  if (gale) { vec2 e = abs(w.xz - uC.xy) / B; a = min(a, 1.0) * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y))); }',
+  '  if (a <= 0.0) { hide(); return; } litAt(w, g);',
   '  float spin = age * (1.6 + 2.6 * r3) + r0 * 6.2832, rot = r1 * 6.2832 + age * (0.5 + r2) * (k == 0 ? 0.3 : 1.0) * (1.0 - onGround);',
   '  float flat_ = k == 1 || k == 2 ? mix(0.25 + 0.75 * abs(cos(spin)), 1.0, onGround) : 1.0; // 花瓣／葉子翻轉（側面變窄）；落地平躺',
-  '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, k == 2 ? 1.0 : k == 1 ? 0.62 : 1.0)) * size;',
+  '  vec2 qr = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * (q * vec2(flat_, 1.0)) * size;',
   '  if (gale) { vec2 d = (uMV * vec4(wind.x, v, wind.y, 0.0)).xy; float n = length(d); d = n > 0.001 ? d / n : vec2(1.0, 0.0); qr = r5 > 0.975 ? q * size : d * q.x * (size + 0.014 * n) + vec2(-d.y, d.x) * q.y * size; a *= r5 > 0.975 ? 1.0 : smoothstep(3.0, 8.0, -(uMV * vec4(w.x, -w.y, w.z, 1.0)).z); } // 又短又細又淡的一劃，順著飛的方向；貼到鏡頭前的只留幾顆失焦的糊點',
   '  if (onGround > 0.5) { gl_Position = uP * uMV * vec4(w.x + qr.x, -(w.y + 0.02), w.z + qr.y, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; } // 平躺在地面（往鏡頭推一點深度，同 SHADOW_VS）',
-  '  else { vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(qr, 0.0, 0.0)); if (art && (k == 1 || k == 2)) a *= smoothstep(2.0, 5.0, -vc.z); } // 事件的花葉：貼到鏡頭前的淡掉，不擋臉',
+  '  else { float up = k == 1 || k == 2 ? smoothstep(0.0, 0.25, tau) : 1.0; if (k == 1 || k == 2) w.y += size * up; vec4 vc = uMV * vec4(w.x, -w.y, w.z, 1.0); gl_Position = uP * (vc + vec4(mix((uMV * vec4(qr.x, 0.0, qr.y, 0.0)).xyz, vec3(qr, 0.0), up), 0.0)); } // 花葉快落地時順勢躺平，下緣不會被地面切成直線',
   '  float shade = k == 1 || k == 2 ? (cos(spin) > 0.0 || onGround > 0.5 ? 1.0 : 0.78) : 1.0; // 翻到背面暗一點',
-  '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 1 ? mix(vec3(1.0, 0.7, 0.8), vec3(0.94, 0.44, 0.6), r4) * shade',
-  '    : k == 2 ? (r4 < 0.4 ? vec3(0.84, 0.3, 0.12) : r4 < 0.75 ? vec3(0.93, 0.52, 0.14) : vec3(0.9, 0.74, 0.22)) * shade : vec3(1.0);',
-  '  vQ = q; vKind = art && k == 2 ? 7 : k; vA = a * op; vSoft = art && k == 2 ? r3 : soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5);',
+  '  vCol = k == 0 ? vec3(0.95, 0.97, 1.0) : k == 3 ? vec3(1.0) : leafTone(r4) * shade;',
+  '  vQ = q; vKind = k; vA = a * op; vSoft = soft; vUV = land * 0.031 + q * 0.18 + vec2(r2, r5); vCell = cell;',
   '}',
 ].join(NL);
 export const FLAKE_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; out vec4 o;',
+  'precision highp float; in vec2 vQ; in float vA; flat in int vKind; in vec3 vCol; in vec2 vUV; in float vSoft; flat in vec4 vCell; out vec4 o;', FOLIAGE_GLSL, FOLIAGE_FS, LIT_FS,
   'uniform vec3 uTint; uniform vec4 uMist; uniform sampler2D uNoise; // uTint 時段色；uMist＝霧團顏色＋濃度',
-  '// 事件的落葉：一半是尖角楓葉、一半是兩頭尖的橢圓葉，都有葉脈和葉柄。回（形狀, 葉脈）',
-  'vec2 leafAt(vec2 z, float pick) { float stem = (1.0 - smoothstep(0.02, 0.06, abs(z.x))) * step(-1.0, z.y) * step(z.y, -0.3), vein = exp(-abs(z.x) * 22.0);',
-  '  if (pick > 0.5) { float w = 0.4 * (1.0 - z.y * z.y); return vec2(max(1.0 - smoothstep(w - 0.06, w, abs(z.x)), stem) * step(abs(z.y), 1.0), vein); }',
-  '  float r = length(z), t = abs(fract(atan(z.x, z.y) * 0.7957747 + 0.5) - 0.5) * 2.0, lobe = 0.4 + 0.58 * pow(1.0 - t, 1.6) + 0.05 * sin(atan(z.x, z.y) * 15.0); return vec2(max(1.0 - smoothstep(lobe - 0.08, lobe, r), stem), exp(-t * r * 16.0)); }',
   'void main() {',
-  '  float a; vec3 col = vCol;',
+  '  float a, px = max(length(dFdx(vQ)), length(dFdy(vQ))); vec3 col = vCol, k = vCol;',
   '  if (vKind == 0) { float d = length(vQ); a = vA * mix(1.0 - smoothstep(0.62, 0.92, d), exp(-3.2 * d * d) * (1.0 - smoothstep(0.75, 1.0, d)), vSoft); } // 遠的清楚實心、近的高斯糊',
-  '  else if (vKind == 1) { float w = 0.36 * (0.55 + 0.45 * (vQ.y * 0.5 + 0.5)), e = vQ.x * vQ.x / w + vQ.y * vQ.y, n = length(vQ - vec2(0.0, 1.0)); a = vA * (1.0 - smoothstep(0.86, 1.0, e)) * smoothstep(0.24, 0.36, n);',
-  '    col = mix(vec3(1.0, 0.93, 0.95), col, 0.35 + 0.65 * (vQ.y * 0.5 + 0.5)) * (1.0 - 0.22 * smoothstep(0.55, 0.95, e)) * (1.0 - 0.16 * exp(-abs(vQ.x) * 30.0) * step(vQ.y, 0.55)); } // 花瓣：根部窄、尖端缺口、根部偏白、邊緣深一點、中線',
-  '  else if (vKind == 2) { float r = length(vQ), th = atan(vQ.y, vQ.x), lobe = 0.38 + 0.6 * pow(abs(cos(2.5 * (th - 1.5708))), 2.5) + 0.06 * abs(sin(10.0 * th)); a = vA * (1.0 - smoothstep(lobe - 0.07, lobe, r)); col *= 1.0 - 0.3 * exp(-abs(vQ.x) * 28.0) * step(0.0, -vQ.y + 0.6); } // 楓葉：五裂＋葉脈',
-  '  else if (vKind == 7) { vec2 l = leafAt(vQ, fract(vCol.g * 7.0 + vSoft * 5.3 + vCol.r * 3.0)); a = vA * l.x; col *= 1.0 - 0.3 * l.y; }',
-  '  else if (vKind >= 5) { // 一塊鋪地：5×5 格，每格最多一片，鋪幾成就留幾成',
-  '    vec2 g = vQ * 2.5 + 2.5, c = floor(g), z = fract(g) * 2.0 - 1.0; float s = fract(sin(dot(c, vec2(12.9898, 78.233)) + vSoft * 91.7) * 43758.5453), s2 = fract(s * 57.31), s3 = fract(s * 911.7);',
-  '    if (s > vA || length(c - 2.0) > 2.6) discard; z = mat2(cos(s2 * 6.2832), sin(s2 * 6.2832), -sin(s2 * 6.2832), cos(s2 * 6.2832)) * (z - vec2(s2 - 0.5, s3 - 0.5) * 0.4);',
-  '    if (vKind == 5) { z /= 0.74; float e = z.x * z.x / (0.38 * (0.55 + 0.45 * (z.y * 0.5 + 0.5))) + z.y * z.y; a = 0.95 * (1.0 - smoothstep(0.8, 1.0, e)) * smoothstep(0.24, 0.36, length(z - vec2(0.0, 1.0))); col = mix(vec3(1.0, 0.9, 0.93), vec3(0.97, 0.6, 0.73), s3); }',
-  '    else { vec2 l = leafAt(z / 0.9, fract(s3 * 37.0)); a = 0.95 * l.x; col = mix(vec3(0.62, 0.26, 0.1), vec3(0.86, 0.6, 0.2), s3) * (1.0 - 0.3 * l.y); } }',
+  '  else if (vKind == 1 || vKind == 2) { vec4 c = leafAt(vCell, vQ, px); a = vA * c.a; col = c.rgb; }',
+  '  else if (vKind >= 5) { // 一塊鋪地：葉 6×6、花瓣 10×10 格，每格最多一片，鋪幾成就留幾成；整塊轉一個角度、每一列各自錯開，看不出格子',
+  '    bool leaf = vKind == 6; float G = leaf ? 6.0 : 10.0; float ra = vSoft * 6.2832; vec2 g = (mat2(cos(ra), sin(ra), -sin(ra), cos(ra)) * vQ * 0.5 + 0.5) * G; float row = fract(sin(floor(g.y) * 78.233 + vSoft * 43.7) * 43758.5453); g.x += row; vec2 c = floor(g), z = fract(g) * 2.0 - 1.0; float s = fract(sin(dot(c, vec2(12.9898, 78.233)) + vSoft * 91.7) * 43758.5453), s2 = fract(s * 57.31), s3 = fract(s * 911.7);',
+  '    if (s > vA || length((c + 0.5 - vec2(row, 0.0)) / G - 0.5) > 0.52) discard; z = mat2(cos(s2 * 6.2832), sin(s2 * 6.2832), -sin(s2 * 6.2832), cos(s2 * 6.2832)) * (z - vec2(s2 - 0.5, s3 - 0.5) * 0.4);',
+  '    int i = leafPick(fract(s3 * 7.0), leaf, true); float fit = 1.1 / G / min(leafHalf(i, s2), 0.17); vec4 t = leafAt(uCell[i], z * fit, px * G * fit); a = 0.97 * t.a; col = t.rgb; k = leafTone(s2); }',
   '  else { float n = texture(uNoise, vUV).r; a = vA * uMist.a * (1.0 - smoothstep(0.15, 1.0, length(vQ))) * smoothstep(0.25, 0.75, n); col = uMist.rgb; }',
-  '  if (a <= 0.003) discard;',
+  '  if (a <= 0.003) discard; if (vKind != 0 && vKind != 3) col = foliageLit(col, k, vKind == 2 || vKind == 6);',
   '  o = vec4(col * uTint * a, a);',
   '}',
 ].join(NL);
@@ -265,11 +253,11 @@ export function burstAnchor(view, proj, sx, sy, groundUp, height, near = 35, far
 }
 
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）、Altitude（Legacy Map/Altitude.js）、noise（odin-gfx 的雜訊貼圖）。
-export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () => performance.now() }) {
+export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), foliage = createFoliage({ gl, glState }), light = null }) {
   const flakeP = WebGL.createShaderProgram.call(WebGL, gl, FLAKE_VS, FLAKE_FS), fwP = WebGL.createShaderProgram.call(WebGL, gl, FIREWORK_VS, FIREWORK_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
-  let amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }, last = null, height = null, hOrigin = [0, 0], counts = [0, 0, 0, 0], sparks = 0, bursts = 0, lying = 0, told = false, anchors = new Map(), showKey = null, rebuilds = 0, drawnBursts = [];
-  const hBuf = new Float32Array(64 * 64);
+  let amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }, last = null, height = null, hOrigin = [0, 0], counts = [0, 0, 0, 0], sparks = 0, bursts = 0, lying = 0, anchors = new Map(), showKey = null, leafy = false, rebuilds = 0, drawnBursts = [];
+  const hBuf = new Float32Array(64 * 64), bare = { snow: 0, petal: 0, leaf: 0, mist: 0 };
   function heights(cx, cz) { // 主角周圍 64×64 格地面高度：主角離中心超過 16 格才重建（4096 次 getCellHeight，換圖或走遠一次）
     if (height && Math.abs(cx - hOrigin[0] - 32) < 16 && Math.abs(cz - hOrigin[1] - 32) < 16) return;
     const ox = Math.floor(cx) - 32, oz = Math.floor(cz) - 32, W = Altitude.width | 0, H = Altitude.height | 0;
@@ -284,7 +272,8 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
   const saved = () => [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), [...glState.blend], glState.program, glState.depthMask];
   const restore = ([blend, depth, func, prev, mask]) => { gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.useProgram(prev); gl.depthMask(mask); if (!depth) gl.disable(gl.DEPTH_TEST); if (!blend) gl.disable(gl.BLEND); };
   function drawFlakes(plan, t) {
-    counts = flakeCounts(plan.tier, amounts); lying = plan.lie?.[1] > 0.01 ? ART.lie[plan.tier] ?? 0 : 0;
+    leafy = (amounts.petal > 0.01 || amounts.leaf > 0.01 || plan.lie?.[1] > 0.01) && foliage.want() !== null; if (!leafy) { bare.snow = amounts.snow; bare.mist = amounts.mist; } // 圖集還沒到：只畫雪和霧
+    counts = flakeCounts(plan.tier, leafy ? amounts : bare); lying = leafy && plan.lie?.[1] > 0.01 ? ART.lie[plan.tier] ?? 0 : 0;
     if (!counts[3] && !lying) return 0;
     const [cx, cz] = plan.center, g = Altitude.getCellHeight(Math.floor(cx), Math.floor(cz));
     heights(cx, cz);
@@ -292,7 +281,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     gl.useProgram(flakeP); gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(U(flakeP, 'uMV'), false, plan.view); gl.uniformMatrix4fv(U(flakeP, 'uP'), false, plan.proj);
     gl.uniform4f(U(flakeP, 'uT'), (t / 1000) % 3600, plan.wind[0], plan.wind[1], plan.art ?? 0); gl.uniform4f(U(flakeP, 'uC'), cx, cz, g, plan.water ?? -1e6);
-    if (lying || plan.art || told) { told = Boolean(lying || plan.art); /* 平常是 0，不用每格送 */ gl.uniform4f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.art ? gustTravel((t / 1000) % 3600) : 0, plan.lie?.[1] ?? 0); gl.uniform1f(U(flakeP, 'uGo'), lying ? gustBurst((t / 1000) % 3600) : 0); }
+    gl.uniform3f(U(flakeP, 'uL'), lying, plan.lie?.[0] ?? 0, plan.lie?.[1] ?? 0); if (leafy) { light?.uniforms(flakeP); gl.uniform2f(U(flakeP, 'uSunWay'), ...sunWay(light?.sun)); foliage.bind(name => U(flakeP, name)); }
     gl.uniform4i(U(flakeP, 'uN'), counts[0], counts[1], counts[2], counts[3]); gl.uniform2f(U(flakeP, 'uHO'), hOrigin[0], hOrigin[1]);
     gl.uniform3f(U(flakeP, 'uTint'), ...(plan.tint ?? [1, 1, 1])); gl.uniform4f(U(flakeP, 'uMist'), ...(plan.mist ?? [0.82, 0.84, 0.88, 0.32]));
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, height); gl.uniform1i(U(flakeP, 'uH'), 12);
@@ -329,7 +318,7 @@ export function installWeather({ gl, glState, WebGL, Altitude, noise, now = () =
     return bursts;
   }
   return {
-    onMap() { amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }; last = null; if (height) gl.deleteTexture(height); height = null; anchors = new Map(); showKey = null; }, // Ground.init：新地圖
+    foliage, onMap() { foliage.free(); amounts = { snow: 0, petal: 0, leaf: 0, mist: 0 }; last = null; if (height) gl.deleteTexture(height); height = null; anchors = new Map(); showKey = null; }, // Ground.init：新地圖
     amounts: () => ({ ...amounts }),
     // plan＝null 不畫（量照樣往 0 走）。plan：{ tier, target: { snow, petal, leaf, mist }, view, proj, center: [x, z], wind: [x, z], tint, mist: [r, g, b, a], fireworks: { show, bursts, nowMs } | null }
     frame(plan) {
@@ -366,5 +355,5 @@ export function skyLookOf(env, sun, place = null) {
   zenith = mix3(zenith, gray, cover * 0.85); horizon = mix3(horizon, gray.map(c => c * 1.12), cover * 0.85);
   if (env.weather.smog > 0) { const s = [0.47, 0.43, 0.39].map(c => c * (1 - 0.7 * night)); zenith = mix3(zenith, s, 0.85 * env.weather.smog); horizon = mix3(horizon, s, 0.9 * env.weather.smog); } // 原廠 cloud3 灰褐
   const r = x => Math.round(x * 1000) / 1000; // cloud：雲的亮度，夜裡與黃昏變暗（黃昏不再純白，天邊橘光由 uGlow 染）
-  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null, strip: env.weather.strip > 0 ? [...mix3([0.93, 0.95, 0.9], [1, 0.74, 0.52], dusk * 0.7).map(c => r(c * (1 - 0.86 * night))), r(env.weather.strip)] : null, ...env.wash && { wash: env.wash } }; // strip：旋風烏雲下地平線的亮帶（odin-gfx-funnel.mjs stormWeather）
+  return { sun: sun.map(r), zenith: zenith.map(r), horizon: horizon.map(r), cover: r(cover), night: r(night), sunVisible: elev > -3 ? env.sunShown ?? 1 : 0, cloud: r(Math.max(0.12, 1 - 0.85 * night) * (1 - 0.3 * cover) * (1 - 0.45 * dusk)), glow: [1.0, 0.5, 0.25].map(c => r(c * dusk)), nebula: place ? wildNebula(place.map, place.night) : null, strip: env.weather.strip > 0 ? [...mix3([0.93, 0.95, 0.9], [1, 0.74, 0.52], dusk * 0.7).map(c => r(c * (1 - 0.86 * night))), r(env.weather.strip)] : null, ...env.wash && { wash: env.wash }, ...env.moonless && { moonless: r(env.moonless) } }; // strip：旋風烏雲下地平線的亮帶（odin-gfx-funnel.mjs stormWeather）
 }
