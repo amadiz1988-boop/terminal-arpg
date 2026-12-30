@@ -234,6 +234,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
 
   let called = null; // 正在請誰來
   let trail = null, since = 0, followed = null, lost = 0, began = 0, noticed = 0, hx = 0, hy = 0, vx = 0, vy = 0;
+  const marked = q => greeter?.marked?.(q.p.c.id) === true; // 頭上有劇情記號：真人多、手機吃力也照放，不然主線會找不到人；只受畫得下幾位（seats）限制
   function choose(ms, u, me, p0, veiled) { // veiled：載入畫面還蓋著、剛從背景回來：直接就定位
     const fresh = [], soon = [], round = ++rounds, gap = Math.max(0.05, (p0 - since0) / 1000); let best = null, walking = 0, wake = Infinity;
     vx = Math.abs(me[0] - hx) < 8 ? (me[0] - hx) / gap : 0; vy = Math.abs(me[1] - hy) < 8 ? (me[1] - hy) / gap : 0; hx = me[0]; hy = me[1]; since0 = p0; // 主角走多快：前面先備好
@@ -251,7 +252,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       if (q.at.on && q.near > LIFE.early && !q.on && !q.guest) { q.again = p0 + Math.min(LIFE.slow, (q.near - LIFE.early) / LIFE.closing * 1000); continue; } // 這一趟會經過附近，人現在還遠
       close.push(q); if (!q.at.on && q.at.left > 0) wake = Math.min(wake, q.at.left + 50); // 正要從屋裡出來：那一刻就看，淡入到一半才放得上去
       if (q.on) { if (!q.at.on || (!sees(q.at.x, q.at.y, LIFE.ring[1]) && !(q.guest && greeter.coming(q)))) away(q); else if (q.at.go && !q.guest && sees(q.at.x, q.at.y, 0)) { walking++; if (q.near <= LIFE.follow && q.near < (best?.near ?? Infinity)) best = q; } continue; }
-      if (!q.p.own || q.a.rank >= share * 100) continue;
+      if (!q.p.own || (q.a.rank >= share * 100 && !marked(q))) continue;
       if (q.at.on && sees(q.at.x, q.at.y, LIFE.ring[0])) { fresh.push(q); continue; }
       if (!veiled && (q.a.i + round) % 4) continue; // 往後看幾秒最花時間：四次輪完一遍（一秒）
       const seen = {}; for (const [k, t] of LIFE.ahead.entries()) { whereIs(q, (u + t) % town.T, seen); if (seen.on && sees(seen.x - vx * Math.min(2, t / 1000), seen.y - vy * Math.min(2, t / 1000), LIFE.ring[0])) { soon.push([k, q.near, q]); break; } }
@@ -260,10 +261,10 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     follow(best, p0, me);
     line = actors.filter(q => q.on);
     const left = seats(), room = Math.max(0, Math.min(Math.ceil(LIFE.most * share), left)); let many = line.length; // 讓位時總數也少：橫放看得寬，光照比例少放還是很多
-    for (const q of line.toSorted((a, b) => b.near - a.near)) { q.leaving = false; if (many <= room || q.guest) continue; if (!sees(q.at.x, q.at.y, 0)) { away(q); many--; } else if (left <= 0) { q.leaving = true; many--; } } // 名額變少：先收鏡頭外的，鏡頭內的等他走出去
+    for (const q of line.toSorted((a, b) => b.near - a.near)) { q.leaving = false; if (many <= room || q.guest || (many <= left && marked(q))) continue; if (!sees(q.at.x, q.at.y, 0)) { away(q); many--; } else if (left <= 0) { q.leaving = true; many--; } } // 名額變少：先收鏡頭外的，鏡頭內的等他走出去
     if (walking) busyAt = p0;
-    for (const q of fresh.toSorted((a, b) => a.near - b.near)) {
-      if (!ready(q.p, p0) || many >= room) continue;
+    for (const q of fresh.toSorted((a, b) => marked(b) - marked(a) || a.near - b.near)) {
+      if (!ready(q.p, p0) || many >= (marked(q) ? left : room)) continue;
       const hidden = !sees(q.at.x, q.at.y, 0) || q.at.a < 1; if (!hidden && !veiled && p0 - busyAt < LIFE.bare) continue; // 圖來晚了、人已經在鏡頭內：先不放，免得憑空冒出來；鏡頭內空了好幾秒才淡入
       put(q, hidden || veiled ? 1 : 0); many++; if (q.at.go) busyAt = p0; if (!hidden && !veiled) popped++;
     }
