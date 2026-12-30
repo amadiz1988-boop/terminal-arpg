@@ -118,8 +118,8 @@ async function tap(page, selector) {
   await page.click(selector, { force: true }); // the hit check above is the actionability check: Playwright's own waits on animation frames, paused here
 }
 const press = (page, label) => tap(page, `.odin-fs-bar button[aria-label="${label}"]`);
-// M26：拍照改 toBlob（非同步編碼）——按下後等預覽出來（頁面計時器是假時鐘，從這邊輪詢）。
-const pressPhoto = async page => { await press(page, '拍照'); for (let i = 0; i < 200 && !(await page.evaluate(() => Boolean(document.querySelector('.odin-fs-sheet')))); i++) await new Promise(r => setTimeout(r, 25)); };
+// M26：拍照改 toBlob（非同步編碼）——按下後等預覽的圖載入完（頁面計時器是假時鐘，從這邊輪詢）：圖一載入會把下面的鈕往下推約 100 px，太早點會點到圖。
+const pressPhoto = async page => { await press(page, '拍照'); for (let i = 0; i < 200 && !(await page.evaluate(() => Boolean(document.querySelector('.odin-fs-sheet img')?.naturalWidth))); i++) await new Promise(r => setTimeout(r, 25)); };
 const turnPhone = async (page, wide) => {
   await page.evaluate(() => { window.turned = new Promise(resolve => matchMedia('(orientation: landscape)').addEventListener('change', resolve, { once: true })); });
   await page.setViewportSize(wide ? { width: 844, height: 390 } : { width: 390, height: 664 });
@@ -285,7 +285,7 @@ const closeFrom = state => async page => {
   await press(page, '關閉全螢幕'); await page.clock.runFor(1);
   const v = await look(page);
   const kept = state === 'recording' || state === 'portraitRecording' ? { text: '影片已錄好', media: 'VIDEO', src: 'blob:http://localhost/', buttons: ['儲存影片', '關閉'] } : null;
-  assert.deepEqual([v.mode, v.screen, v.buttons, v.hint, v.sheet, v.recording], ['window', false, WINDOW, null, kept, false], `closed from ${state}`);
+  assert.deepEqual([v.mode, v.screen, v.buttons, v.hint, v.sheet, v.recording], ['window', false, WINDOW, state === 'recordingStopFails' ? '這台裝置不能錄影' : null, kept, false], `closed from ${state}`); // 12/30：停不下來要說，不准安靜
   if (kept) { await tap(page, '.odin-fs-sheet button[data-act="close"]'); assert.equal((await look(page)).sheet, null); }
   await press(page, '全螢幕');
   assert.deepEqual((await look(page)).buttons, ['recording', 'portraitRecording', 'videoSheet'].includes(state) ? PORTRAIT_REC : PORTRAIT, `${state}: full screen again after`);
