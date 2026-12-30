@@ -5,7 +5,7 @@ const PAPER = [236, 214, 174], SHARP = 2; // 紙的顏色；一點最多幾個�
 const grain = new Float32Array(4096); for (let i = 0, s = 7; i < 4096; i++) { s = (s * 16807) % 2147483647; grain[i] = s / 2147483647; }
 const noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v), at = (i, j) => grain[((Y + j & 63) << 6) + (X + i & 63)]; return (at(0, 0) * (1 - f) + at(1, 0) * f) * (1 - g) + (at(0, 1) * (1 - f) + at(1, 1) * f) * g; };
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const seedOf = text => [...String(text ?? '')].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 17);
+const seedOf = text => Array.from(String(text ?? '')).reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 17);
 
 // 圖自己的紙有多白：每一色第 97 百分位。整張都暗的圖不硬拉亮
 function white(px) { const bins = [0, 1, 2].map(() => new Uint32Array(256)); let n = 0; for (let i = 0; i < px.length; i += 28) { n++; for (let c = 0; c < 3; c++) bins[c][px[i + c]]++; } return bins.map(b => { let v = 255, left = n * 0.03; while (v > 0 && (left -= b[v]) > 0) v--; return Math.max(200, v); }); }

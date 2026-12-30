@@ -167,6 +167,9 @@ const melts = async overrides => {
   await run({ overrides, books, art: ART }, async page => { await page.waitForFunction(() => document.querySelector('.story-photo canvas').dataset.done); assert.deepEqual(await page.evaluate(() => { const c = document.querySelector('.story-photo canvas'), g = c.getContext('2d'), a = (x, y) => g.getImageData(Math.floor(c.width * x), Math.floor(c.height * y), 1, 1).data[3]; return [[...document.querySelectorAll('.story-scene')].map(e => e.dataset.as), a(0.5, 0.5) > 240, a(0, 0.5) < 60]; }), [['photo', 'drawn'], true, true], '貼照片有相紙；不連著貼兩張'); });
 };
 test('圖融在紙上：沒有底和框，邊不直不重複，人像只收最下面一條；貼照片不連兩張', TIME, () => melts());
+test('畫圖那支載不到：圖照樣看得到，疊在紙上不出現白底', TIME, () => run({ overrides: { 'odin-story-ink.mjs': 'throw new Error("no")' }, start: false }, async page => {
+  await page.click('#was'); await page.waitForSelector('.story-book[data-plain] .story-clue'); await page.waitForFunction(() => document.querySelector('.story-photo img')?.naturalWidth > 0); assert.deepEqual(await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.story-photo img')); return [s.opacity, s.mixBlendMode, getComputedStyle(document.querySelector('.story-photo')).backgroundColor]; }), ['1', 'multiply', 'rgba(0, 0, 0, 0)']);
+}));
 // 直式一頁放得下一張圖、一條線索、一個人；放不下就換頁，一樣都不少
 const fits = async overrides => {
   const one = structuredClone(BOOKS); one[1].films = [{ id: 'F00', poster: '/art/s1.svg', art: { as: 'drawn', box: [0, 0, 900, 540] } }]; one[1].more = false; delete one[1].daysLeft; one[1].clues = [{ id: 'C1', name: '假線索', page: '字'.repeat(34), from: '阿湯', hint: '字'.repeat(19), who: { key: '9001', name: '阿湯', said: { text: '字'.repeat(58) } } }];
