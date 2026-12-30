@@ -104,7 +104,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     visit = { q: p.q }; const way = quiet(p.x, p.y, 0, 750) && quiet(Math.round(p.x), Math.round(p.y), 0, 750) ? toHero([p.x, p.y], p.slack, p.far ? rules.enter : undefined) : null; visit = null; // 起步時旁邊剛好有人經過：先不來
     if (!way || way.length < 3) return;
     if (p.far && !bring(p.q, p.x, p.y)) return;
-    list = null; visit = { q: p.q, line: lineOf(idOf(p.q)), goal: hero().slice(), chase: 0, out }; last = idOf(p.q); const news = today(last); visit.hi = (visit.fresh = news && roll() < 0.7 ? news : null)?.hi ?? pick(visit.line.hi); sound(last, visit.hi); enter('come', { way }); p.q.guest = visit;
+    list = null; visit = { q: p.q, line: lineOf(idOf(p.q)), goal: hero().slice(), chase: 0, out }; last = idOf(p.q); p.q.guest = visit; const news = today(last); visit.hi = (visit.fresh = news && (news.scene || roll() < 0.7) ? news : null)?.hi ?? pick(visit.line.hi); sound(last, visit.hi); enter('come', { way });
   }
   function home(ms = rules.walk) { if (visit.q.stand) { visit.q.guest = null; visit = null; return; } outs = null; enter('seek', { ms, after: 0, clear: 2, gate: 0 }); } // 走去他下一次站著的位子；走到了等劇本接手
   function seek() {
