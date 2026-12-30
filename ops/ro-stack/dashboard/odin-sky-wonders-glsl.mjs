@@ -111,11 +111,11 @@ const AURORA_FS = glsl(
 );
 
 // ---- 流星：每顆一條長方形，全部一次畫完 ----
-export const METEOR_MAX = 12; // 同時最多幾顆在天上
+export const METEOR_MAX = 24; // 同時最多幾顆在天上
 const METEOR_VS = glsl(
   HEAD, PLACE,
   `uniform vec4 uMeteor[${METEOR_MAX * 3}]; // 每顆三格：[起點方向, 半寬（弧度）]、[頭的方向, 頭多亮]、[尾巴從哪裡開始 0～1, 餘跡多亮, 爆閃, 弧高（長度的幾成，正負＝往哪邊鼓）]`,
-  'uniform vec2 uLens; // 畫面寬高比、投影的直向倍率',
+  'uniform vec4 uLens; // 畫面寬高比、投影的直向倍率、看得到幾成、1＝俯視（在人和地面的上空，沒有地平線）',
   'out vec2 vAt; out vec4 vFire; out vec3 vDir; flat out float vLong; flat out float vBow;',
   'void main() {',
   '  vec4 a = uMeteor[gl_InstanceID * 3], b = uMeteor[gl_InstanceID * 3 + 1], c = uMeteor[gl_InstanceID * 3 + 2];',
@@ -130,9 +130,9 @@ const METEOR_VS = glsl(
 );
 const METEOR_FS = glsl(
   FRAG,
-  'in vec2 vAt; in vec4 vFire; in vec3 vDir; flat in float vLong; flat in float vBow;',
+  'in vec2 vAt; in vec4 vFire; in vec3 vDir; flat in float vLong; flat in float vBow; uniform vec4 uLens;',
   'void main() {',
-  '  float h = -normalize(vDir).y; if (h <= 0.0) discard;',
+  '  float h = mix(-normalize(vDir).y, 1.0, uLens.w); if (h <= 0.0) discard;',
   '  float x = clamp(vAt.x / max(vLong, 1e-3), 0.0, 1.0), off = vAt.y - 4.0 * vBow * x * (1.0 - x), y = off * off, big = 1.0 + 3.0 * vFire.w; big *= big;',
   '  float t = clamp((x - vFire.y) / max(1.0 - vFire.y, 1e-3), 0.0, 1.0), on = step(vFire.y, x); // 尾巴：0 尾端、1 頭',
   '  float thin = exp(-y * big * mix(150.0, 60.0, t)); // 越往尾越細',
@@ -141,7 +141,7 @@ const METEOR_FS = glsl(
   '  c += vec3(1.0, 0.98, 0.93) * (exp(-r * 60.0) * 1.25 + exp(-r * 9.0) * 0.18) * vFire.x;',
   '  c += vec3(1.0, 0.93, 0.80) * (exp(-dot(e, e) * 40.0) + 0.30 * exp(-dot(e, e) * 7.0)) * vFire.w; // 火流星最後爆閃',
   '  c += vec3(0.34, 0.72, 0.55) * exp(-y * big * 70.0) * smoothstep(0.0, 0.25, x) * (1.0 - smoothstep(0.8, 1.0, x)) * vFire.z; // 餘跡',
-  '  c *= (1.0 - smoothstep(0.55, 1.0, max(abs(off), max(-vAt.x, vAt.x - vLong)))) * air(h);',
+  '  c *= (1.0 - smoothstep(0.55, 1.0, max(abs(off), max(-vAt.x, vAt.x - vLong)))) * air(h) * uLens.z;',
   '  color = vec4(max(c, 0.0), 1.0);',
   '}',
 );

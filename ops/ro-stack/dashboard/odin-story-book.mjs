@@ -55,7 +55,7 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
     const b = key('story-say', ''); b.setAttribute('aria-label', `再聽${w.name}說一次`); b.setAttribute('aria-pressed', 'false'); b.append(sign('say', 'story-mark')); const show = (kind, on) => { b.setAttribute('aria-pressed', String(on)); void ink.then(m => m.drawMark(b.firstChild, kind), () => {}); };
     b.addEventListener('click', event => {
       event.stopPropagation(); const mine = b.getAttribute('aria-pressed') === 'true'; quiet(); if (mine || over) return; let used = false, stopped = false; const run = speak({ line: w.said, into: el('p', ''), win: doc.defaultView, step: 0, player: () => { used = true; return (player = voiceElement(doc.defaultView, player ?? voice())); }, over: () => { if (stopped) return; stopped = true; hush(false); quiet = () => {}; if (open) show('say', false); } });
-      if (!used) { tell('聲音關著，打開才聽得到。'); return; } if (stopped) return; hush(true); show('stop', true); quiet = () => run.stop();
+      if (!used) { run.stop(); /* 不然之後打開聲音會自己唸起來 */ tell('聲音關著，打開才聽得到。'); return; } if (stopped) return; hush(true); show('stop', true); quiet = () => run.stop();
     }); return b;
   }
   function photo(s) { // 看過的過場圖：畫在紙上，或貼一張舊照片（不連著貼兩張）；點了放大，旁邊的記號從頭再放一次

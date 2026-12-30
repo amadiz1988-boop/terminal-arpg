@@ -3743,8 +3743,10 @@
   { "path": "odin-bloodmoon-touch.mjs", "kind": "前端需要" },
   { "path": "odin-eclipse-touch.mjs", "kind": "前端需要" },
   { "path": "odin-meteor-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-meteor-shower.mjs", "kind": "前端需要" },
   { "path": "odin-rainbow-touch.mjs", "kind": "前端需要" },
   { "path": "odin-sky-events.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-models.mjs", "kind": "前端需要" },
   { "path": "odin-sky-touch.mjs", "kind": "前端需要" },
   {
     "path": "service-shell.mjs",
