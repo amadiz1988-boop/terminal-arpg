@@ -1141,6 +1141,8 @@
     "wardrobe-progress.mjs",
     "wardrobe-random.mjs",
     "wardrobe-sources.generated.mjs",
+    "wardrobe-search-data.generated.mjs",
+    "wardrobe-search.mjs",
     "wardrobe-bag.mjs",
     "wardrobe-contract.mjs",
     "wardrobe-list.mjs",
