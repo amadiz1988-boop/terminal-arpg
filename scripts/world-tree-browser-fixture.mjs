@@ -65,7 +65,7 @@ export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind
 const REWARDS = [607, 608, 985]; // fixture-only, chosen by the "server" from the command id
 // G8L-108 fixture-only mirror of the Native rule table shape. Native owns the real table.
 const LEGACY_NPCS = {AUCTION: 'G8L_HubAuction', JOB_CHANGE: 'G8L_HubJobChange', CARD_SYNTHESIS: 'G8L_HubCardSynth',
-  MERCHANT: 'G8L_HubMerchant', KAFRA: '#G8L_HubStorage', REFINE: 'G8L_HubRefine'};
+  MERCHANT: 'G8L_HubMerchant', WARDROBE: 'G8L_HubWardrobe', KAFRA: '#G8L_HubStorage', REFINE: 'G8L_HubRefine'};
 const JOB_RULES = [[0, [[1, '劍士'], [2, '魔法師'], [3, '弓箭手'], [4, '服事'], [5, '商人'], [6, '盜賊']], 10],
   [1, [[7, '騎士'], [14, '十字軍']], 40], [6, [[12, '刺客'], [17, '流氓']], 40]];
 export function fixtureJobOptions({classId, baseLevel, jobLevel, skillPoint = 0}) {
@@ -114,7 +114,8 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{}, newAccount = false, userAudioSources = {},
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{}, newAccount = false, userAudioSources = {}, windows = {}, // windows: {KIND: () => svcsnap body} pushed between an entry's receipt and its revision, as Native does
+ 
   publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
   publicRoot = path.resolve(publicRoot);
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
@@ -137,11 +138,14 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     const data = {characterId: 9, command: publicCommand(c)};
     metrics.commandEvents.push(data);
     const delta = {cid: 9, epoch: 'fixture', seq: ++seq, f: liveFields()};
+    const kind = c.status === 'CONFIRMED' && c.receipt?.serviceKind, window = kind && windows[kind]?.();
     for (const viewer of viewers) {
       viewer.write(`event: command\ndata: ${JSON.stringify(data)}\n\n`);
+      if (window) viewer.write(`event: service\ndata: ${JSON.stringify({type: 'service', cid: 9, epoch: 'fixture', serviceKind: kind, sid: seq, ...window})}\n\n`);
       viewer.write(`event: delta\ndata: ${JSON.stringify(delta)}\n\n`);
     }
   };
+  const pushFields = f => { for (const viewer of viewers) viewer.write(`event: delta\ndata: ${JSON.stringify({cid: 9, epoch: 'fixture', seq: seq + 1, f: {...liveFields(), ...f}})}\n\n`); seq += 1; };
   const admit = (body, mode = state.mode) => {
     if (!commands.has(body.commandId)) {
       const c = {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode, at: Date.now()};
@@ -164,7 +168,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     character: {charId: 9, name: 'G107 Fixture', classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel,
       targetJob: state.historicalTargetJob,
       hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
-      hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
+      hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M', ...(state.look ? {look: state.look} : {}),
       str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
     derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
     ...(state.hunting ? {inventoryGeneration: state.gen, automationNative: {charId: 9, epoch: 'fixture', revision: state.rev}} : {}), // state-delta.js project(): which push the bag is of
@@ -393,7 +397,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });
   server.on('close', () => { for (const timer of timers) clearTimeout(timer); timers.clear(); });
-  return {server, state, metrics, viewers};
+  return {server, state, metrics, viewers, pushFields, publishCommand};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

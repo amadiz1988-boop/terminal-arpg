@@ -20,7 +20,7 @@ export const LOOK = Object.freeze({
   night: Object.freeze({ sun: Object.freeze([0.8, 0.95, 1.1]), sky: Object.freeze([0.64, 0.74, 0.86]) }),
   model: 0.5, // 房屋吃到幾成（牆的明暗原本就夠，全吃會太黑）
   actor: Object.freeze({ air: 0.85, most: 0.14, floor: 0.72 }), // 角色吃到的環境色（odin-gfx-actor.mjs ACTOR 原本 0.6、0.07）；floor：最暗幾成（原本 0.6；地面明暗拉開了，影子裡、夜裡的角色和怪要看得清楚）
-  stone: Object.freeze({ bump: 0.85, pit: 0.35, near: 16, far: 60, unit: 18, scale: 2 }), // 凹凸、縫的暗、多遠開始淡、多遠就不讀；放第幾格（odin-map-stacks.mjs 那一格是疊圖用的，一般貼圖那一面空著）；圖集縮幾倍
+  stone: Object.freeze({ bump: 0.85, pit: 0.35, near: 16, far: 60, unit: 18, scale: 2 }), // 凹凸、縫的暗、多遠開始淡、多遠就不讀；放第幾格（odin-map-stacks.mjs 那一格是疊圖用的，一般貼圖那一面和主角身上的星雲輪流用，兩邊畫之前都要綁回自己的：odin-strike-aura.mjs）；圖集縮幾倍
   depth: Object.freeze({ mips: 3, clear: 14, blur: 45, low: 10, near: 24, far: 330, day: Object.freeze([0.5, 0.64, 0.92]), dusk: Object.freeze([0.86, 0.5, 0.42]), night: Object.freeze([0.1, 0.15, 0.34]) }),
   skill: Object.freeze({ radius: 11, day: 0.22, night: 0.42, spill: 0.75 }),
   // 別的城的亮暗收斂（12/25：裴揚帳篷死白、樹影裡的草太黑）。普隆德拉是使用者看過的樣子，不在名單裡＝0，一點都不動。maps：影子補幾成（石頭城的影子本來就看得清楚，伊斯魯得少補，暖陽才留得住）
@@ -82,7 +82,7 @@ export function createStone({ gl, WebGL, glState, vs }) {
   return {
     get tex() { return tex; },
     ready(atlas) {
-      if (!atlas || atlas === of) return tex; of = atlas; const k = LOOK.stone.scale * atlas.cell / 258, w = Math.ceil(atlas.w / k), h = Math.ceil(atlas.h / k); p ??= WebGL.createShaderProgram.call(WebGL, gl, vs, STONE_BAKE_FS);
+      if (!atlas || atlas === of) { if (tex) { gl.activeTexture(gl.TEXTURE0 + LOOK.stone.unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); } return tex; } of = atlas; /* 每格綁回自己那張：主角身上的星雲也用第 18 格（odin-strike-aura.mjs），以前星雲一出現，地面讀到它的亂數，每塊地磚各亮各的（使用者 12/30 斐揚）。已經綁著的 trackGlState 不送 */ const k = LOOK.stone.scale * atlas.cell / 258, w = Math.ceil(atlas.w / k), h = Math.ceil(atlas.h / k); p ??= WebGL.createShaderProgram.call(WebGL, gl, vs, STONE_BAKE_FS);
       if (tex) gl.deleteTexture(tex); tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + LOOK.stone.unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       const fb = gl.createFramebuffer(), was = { fb: glState.fb, vp: [...glState.viewport], p: glState.program, b: glState.buffer, blend: gl.isEnabled(gl.BLEND), depth: gl.isEnabled(gl.DEPTH_TEST) };

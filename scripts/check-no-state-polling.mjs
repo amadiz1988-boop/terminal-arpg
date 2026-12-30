@@ -110,7 +110,6 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/idle-splash.js::var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=step(n),busy=!!pv&&!pv.done,s=pv?pv.loaded+\"/\"+pv.total+\"/\"+pv.sized:\"\";if(s!==sig||d.readyState",
   // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
   "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}",
-  "interval::ops/ro-stack/dashboard/npc-voice-player.mjs::run.timer = win.setInterval(() => this.#watch(run), 100);", // G8L-291 NPC 說話那幾秒看本機聲音時鐘有沒有走，不讀遊戲狀態、不發請求，說完就停
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "interval::ops/ro-stack/dashboard/app.js::farmWaitTimer = setInterval(tick, 1000);", // 傳送冷卻的倒數字，只算本機時鐘、不讀任何東西，最長 60 秒就停
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
