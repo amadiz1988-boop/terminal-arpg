@@ -1,14 +1,14 @@
 // G8L-211 手札內頁的排法，照老插圖書：一頁最多一張圖、圖盡可能大，字繞著圖走（shape-outside）；左右輪流。
 // 人像：偏一邊，臉和頭髮都在紙裡，只有肩膀伸出紙邊。過場圖直接畫在紙上，左右伸到紙邊，下緣讓出一道弧給字。貼上的照片：一半寬，字繞在旁邊。橫式是攤開兩頁，圖可以跨過中縫。
 // odin-story-book.mjs 給每一塊有什麼（plan），這裡決定多大、放哪、一頁放幾條；放不下先縮圖，再把後面的換到下一頁，字一個都不少。人像的輪廓要圖載到才知道（edgesOf），之前先用一般半身的樣子。
-import { edgesOf, loadArt } from './odin-story-ink.mjs';
+import { edgesOf } from './odin-story-ink.mjs';
 import { CAP, drawCap, drawSprig } from './odin-story-flora.mjs';
 const EM = 17, LINE = 28, GAP = 9, SCALE = [1, 0.93, 0.86, 0.79, 0.72], STEP = 4; // 一個字、一行、字離圖、放不下時縮幾級、輪廓幾點一格
 const BUST = { ratio: 1.02, l: [0.42, 0.36, 0.31, 0.29, 0.27, 0.25, 0.24, 0.23, 0.23, 0.23, 0.23, 0.24, 0.25, 0.22, 0.21, 0.2, 0.19, 0.16, 0.11, 0.07, 0.05, 0.03, 0.02, 0.01], r: [0.57, 0.64, 0.68, 0.71, 0.73, 0.74, 0.75, 0.76, 0.76, 0.76, 0.76, 0.76, 0.74, 0.77, 0.79, 0.8, 0.82, 0.85, 0.89, 0.92, 0.95, 0.97, 0.98, 0.99] }; // 540 張人像的中間值
 const at = (list, t) => list[Math.min(list.length - 1, Math.max(0, Math.floor(t * list.length)))];
 
 export function createLayout({ page, body, redo, win = page.ownerDocument.defaultView }) {
-  const doc = page.ownerDocument, css = e => win.getComputedStyle(e), make = (tag, cls) => { const e = doc.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; }; let plan = [], two = false, W = 0, H = 0, room = null;
+  const doc = page.ownerDocument, css = e => win.getComputedStyle(e), make = (tag, cls) => { const e = doc.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; }; page.dataset.laid = '1'; let plan = [], two = false, W = 0, H = 0, room = null;
   const px = (e, o) => { for (const [k, v] of Object.entries(o)) e.style[k] = v === '' ? '' : `${Math.round(v * 2) / 2}px`; };
 
   /** 讓字繞開：放在這一欄最前面的浮動塊。edge(y)：那一高度圖靠字那一邊在哪（欄裡的點），沒有圖回 null；side：圖在哪一邊；least：一行至少留多寬，不夠就整段讓給圖（hold：照留） */
@@ -25,9 +25,10 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     const src = u.pic.querySelector('img').dataset.src, E = edgesOf(src) ?? BUST, w = h * E.ratio, up = [...E.l.keys()].filter(i => i >= 1 && i < E.l.length * 0.58), hair = { l: Math.min(...up.map(i => E.l[i])), r: Math.max(...up.map(i => E.r[i])) }; u.guess = E === BUST ? src : null; if (E.small && h > E.small * 2) return bust(u, E.small * 2, side, near, far);
     const x = side === 'right' ? near - hair.r * w : near - hair.l * w; return { w, h, x, hair, edge: y => (y < 0 || y > h * 0.93 ? null : x + w * (side === 'right' ? at(E.l, y / h) : at(E.r, y / h))), far };
   }
-  function setBust(u, f, top, side, foot = Infinity) { const left = side === 'right' ? f.x : Math.max(f.x, f.far), right = side === 'right' ? Math.min(f.x + f.w, f.far) : f.x + f.w, tall = Math.min(f.h, foot - top); px(u.pic, { left, top, width: right - left, height: tall }); px(u.pic.firstElementChild, { left: f.x - left, top: 0, width: f.w, height: f.h }); }
+  const lift = (u, y) => { u.pic.style.transform = `translateY(${Math.round(y * 2) / 2}px)`; }; // 分欄裡 top 是負的會跑到前一頁的底下，所以用位移
+  function setBust(u, f, top, side, foot = Infinity) { const left = side === 'right' ? f.x : Math.max(f.x, f.far), right = side === 'right' ? Math.min(f.x + f.w, f.far) : f.x + f.w, tall = Math.min(f.h, foot - top); px(u.pic, { left, width: right - left, height: tall }); lift(u, top); px(u.pic.firstElementChild, { left: f.x - left, top: 0, width: f.w, height: f.h }); }
   function setScene(u, x, y, w, h, { bleed = '', low = '', side = 'right', box = null } = {}) {
-    px(u.pic, { left: x, top: y, width: w, height: h }); u.pic.dataset.at = side; const c = u.pic.querySelector('.story-ink'); c.dataset.full ??= c.dataset.box ?? ''; const set = { box: box ? box.map(Math.round).join() : c.dataset.full, bleed, low }; for (const [k, v] of Object.entries(set)) if ((c.dataset[k] ?? '') !== v) { if (v) c.dataset[k] = v; else delete c.dataset[k]; }
+    px(u.pic, { left: x, width: w, height: h }); lift(u, y); u.pic.dataset.at = side; const c = u.pic.querySelector('.story-ink'); c.dataset.full ??= c.dataset.box ?? ''; const set = { box: box ? box.map(Math.round).join() : c.dataset.full, bleed, low }; for (const [k, v] of Object.entries(set)) if ((c.dataset[k] ?? '') !== v) { if (v) c.dataset[k] = v; else delete c.dataset[k]; }
   }
   const crop = (u, T) => { const c = u.pic.querySelector('.story-ink'), b = (c.dataset.full ?? c.dataset.box ?? '').split(',').map(Number); if (b.length !== 4 || b[2] / b[3] >= T) return null; const h = b[2] / T; return [b[0], b[1] + (b[3] - h) * 0.12, b[2], h]; }; // 橫式：照原來的寬，上下裁一點
   const ratio = u => Number(u.pic.style.getPropertyValue('--r')) || 0.667, photo = u => u.pic.dataset.as === 'photo', scene = u => u.el.dataset.pic === 'scene';
@@ -38,16 +39,16 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     if (!was) { const c = make('canvas', 'story-cap'), sr = doc.createElement('span'), node = p.firstChild; sr.className = 'story-sr'; sr.textContent = letter; node.data = node.data.slice(letter.length); p.prepend(sr); p.before(c); drawCap(c, letter, css(body).fontFamily); } return true;
   }
   const split = u => { u.persons = two && u.pic && u.el.dataset.pic === 'face' ? words(u).flatMap(g => g.filter(e => e.matches('.story-clue')).flatMap(e => [...e.querySelectorAll('.story-person')])).slice(0, 1) : []; }; // 橫式：他的話放在人像旁邊，那條線索在另一頁
-  const home = u => { for (const g of u.all) for (const e of g) if (e.story?.words) { e.insertBefore(e.story.words, e.querySelector('.story-clue-hint')); delete e.dataset.said; } }; // 名字和那句話寫在線索裡，提示前面
+  const home = u => { for (const g of u.all) for (const e of g) if (e.story?.words && !e.story.away) { e.append(e.story.words, ...e.story.hint); delete e.dataset.said; } }; // 名字和那句話寫在線索裡，提示前面
 
   function put(u) { // 照現在的大小（s）、條數（n）排一次
-    home(u); const { a, b, spill } = u, S = SCALE[u.s], shown = fit(u), rest = u.pic ? u.all.slice(u.n) : [], end = u.foot; u.el.dataset.small = two && u.s > 2 ? '1' : ''; spill.hidden = !rest.length; spill.firstElementChild.replaceChildren(...flow(rest)); b.replaceChildren(); const capped = crown(u, true);
+    home(u); const { a, b, spill } = u, S = SCALE[u.s], shown = fit(u), rest = u.pic ? u.all.slice(u.n) : [], later = rest.length > 0 || u.late, end = later ? u.foot : [...u.foot, ...u.tail]; u.el.dataset.small = two && u.s > 2 ? '1' : ''; spill.hidden = !later; spill.firstElementChild.replaceChildren(...flow(rest), ...(later ? u.tail : [])); b.replaceChildren(); const capped = crown(u, true);
     if (!u.pic) { a.replaceChildren(...u.head, ...flow(shown), ...end); return; }
     if (two) { wide(u, S, shown, end); return; }
     const w = a.clientWidth, side = u.side, right = side === 'right', mirror = x => (right ? x : w - x), top = u.head.length ? u.headTall : 0, heading = shown[0]?.[0].querySelector?.('h4')?.textContent.length * 19 || 0; let lead = 0, W_ = null;
     const { l: pl, r: pr } = room, edge = right ? pr : pl; // 紙邊
     if (!scene(u)) {
-      let h = Math.min(H * (shown.length ? 0.46 : 0.5), 300) * S, f = null; for (let i = 0; i < 8; i++) { f = bust(u, h, side, right ? edge - 3 : edge + 3, edge); const e = f.x + f.w * (right ? f.hair.l : f.hair.r), free = right ? e - GAP : w - e - GAP; if (free >= 7 * EM ) break; h *= 0.94; }
+      let h = Math.min(H * 0.58, 360) * S, f = null; for (let i = 0; i < 8; i++) { f = bust(u, h, side, right ? edge - 3 : edge + 3, edge); const e = f.x + f.w * (right ? f.hair.l : f.hair.r), free = right ? e - GAP : w - e - GAP; if (free >= 7 * EM ) break; h *= 0.94; }
       let y = top ? top + 2 : -Math.min(22, room.up); const beside = f.edge(12 - y), free = beside === null ? w : right ? beside - GAP : w - beside - GAP; if (heading > free && !top) { y += LINE; } setBust(u, f, y, side); W_ = wrap(w, y - top + h, v => f.edge(v + top - y), side, 6 * EM);
     } else if (photo(u)) {
       const r = ratio(u); let pw = Math.min(0.72 * w, H * 0.56 * r) * S; if (!shown.length && !end.length) pw = Math.min(w, H * 0.86 * r); const ph = pw / r, x = right ? pr + 4 - pw : pl - 4, y = top + (heading > (right ? x + 5 - GAP : w - x - pw + 5 - GAP) ? LINE + 4 : 0), bare = !shown.length && !end.length; setScene(u, bare ? (w - pw) / 2 : x, bare ? (H - ph) * 0.36 : y, pw, ph, { side });
@@ -85,12 +86,13 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
   }
   function finish(list) { for (const u of list) bars(u); for (const c of body.querySelectorAll('.story-orn > canvas')) if (!c.dataset.done) drawSprig(c); }
 
+  const back = u => { const v = u.lent; v.all[0] = u.all.shift(); v.all[0][0].story.away = false; u.lent = null; return v; };
   function settle(work) { // 一輪一起排、一起量：放得下就試著多放一條，放不下就退回、縮圖、換到下一頁
     for (let round = 0; round < 14 && work.size; round++) {
       for (const u of work) put(u); const bad = [...work].map(u => [u, over(u)]); work = new Set();
       for (const [u, full] of bad) {
         if (!full) { if (u.pic && !u.full && u.n < u.all.length) { u.n++; u.grow = true; work.add(u); } continue; }
-        if (u.grow) { u.n--; u.grow = false; u.full = true; work.add(u); } else if (u.s < SCALE.length - 1) { u.s++; u.full = true; work.add(u); } else if (u.lent) { crown(u, false); const v = u.lent; v.all[0] = u.all.shift(); u.lent = null; u.n = u.all.length ? 1 : 0; u.s = 0; v.s = 0; v.full = false; work.add(u); work.add(v); } else if (u.n > 1) { u.n--; work.add(u); } else if (two && u.n === 1) { u.n = 0; u.s = 0; work.add(u); }
+        if (u.grow) { u.n--; u.grow = false; u.full = true; work.add(u); } else if (u.s < SCALE.length - 1) { u.s++; u.full = true; work.add(u); } else if (u.lent) { crown(u, false); const v = back(u); u.n = u.all.length ? 1 : 0; u.s = 0; v.s = 0; v.full = false; work.add(u); work.add(v); } else if (u.n > 1) { u.n--; work.add(u); } else if (u.tail.length && !u.late && u.n === u.all.length) { u.late = true; u.s = 0; work.add(u); } else if (two && u.n === 1) { u.n = 0; u.s = 0; work.add(u); }
       }
     }
   }
@@ -99,12 +101,12 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     lay(list, spread) {
       plan = list; two = spread; H = body.clientHeight - 8; if (H <= 0 || !plan.length) return; const s = css(page), [, right, , left] = s.getPropertyValue('--leaf').trim().split(/\s+/).map(parseFloat), box = css(body), inL = parseFloat(box.paddingLeft), sheet = body.parentNode, frame = sheet.getBoundingClientRect(), pad = css(sheet); W = frame.width;
       room = { l: left + 4 - frame.left - inL, r: page.clientWidth - right - 2 - frame.left - inL, up: page.dataset.side === '1' && !two ? 0 : Math.max(0, parseFloat(pad.paddingTop) - 2), down: Math.max(0, parseFloat(pad.paddingBottom) - 2) };
-      let n = 0; for (const u of plan) { crown(u, false); if (u.lent) { u.lent.all[0] = u.all.shift(); u.lent = null; } home(u); } // 先放回原位
-      const [one, next] = plan; if (one.first && one.pic && !one.all.length && one.el.dataset.pic === 'scene' && next?.el.dataset.pic === 'face' && next.all[0]?.[0].story?.words) { const said = next.all[0][0].story.words; one.all.push(next.all[0]); next.all[0] = [said]; one.lent = next; }
-      for (const u of plan) { Object.assign(u, { s: 0, n: u.least ?? 1, full: false, grow: false, side: u.pic ? (n++ % 2 ? 'left' : 'right') : '' }); u.n = Math.min(Math.max(u.n, 1), u.all.length); if (u.lent) home(u); }
+      let n = 0; for (const c of body.querySelectorAll('.story-cap')) { const p = c.nextElementSibling; c.remove(); p.firstElementChild.replaceWith(p.firstElementChild.textContent); p.normalize(); } for (const u of plan) { if (u.lent) back(u); home(u); } // 先放回原位
+      const [one, next] = plan; if (one.first && one.pic && !one.all.length && one.el.dataset.pic === 'scene' && next?.el.dataset.pic === 'face' && next.all[0]?.[0].story?.words) { const e = next.all[0][0]; e.story.away = true; one.all.push(next.all[0]); next.all[0] = [e.story.words, ...e.story.hint]; one.lent = next; } // 第一頁的字配那張大圖，說的人和提示在下一頁
+      for (const u of plan) { Object.assign(u, { s: 0, n: u.least ?? 1, full: false, grow: false, late: false, side: u.pic ? (n++ % 2 ? 'left' : 'right') : '' }); u.n = Math.min(Math.max(u.n, 1), u.all.length); if (u.lent) home(u); }
       if (one.head.length) { one.a.replaceChildren(...one.head); one.headTall = one.head.reduce((h, e) => h + e.offsetHeight, 0); } settle(new Set(plan)); finish(plan);
     },
     /** 圖載到、輪廓知道了：只重排那一塊；多出一頁才整本重排 */
-    refit(e) { const u = plan.find(u => u.pic?.contains(e)); if (!u?.guess || !edgesOf(u.guess)) return; const n = u.el.getClientRects().length; put(u); if (over(u) || u.el.getClientRects().length !== n) { redo(); return; } finish([u]); loadArt(u.pic.querySelector('img')); },
+    refit(e) { const u = plan.find(u => u.pic?.contains(e)); if (!u?.guess || !edgesOf(u.guess)) return; const n = u.el.getClientRects().length; put(u); if (over(u) || u.el.getClientRects().length !== n) { redo(); return; } finish([u]); },
   };
 }

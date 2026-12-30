@@ -49,7 +49,7 @@ export function createPrinter({ page, win = window }) {
     if (!CLEAR.test(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; g.fillRect(x, y, w, h); }
     const foot = parseFloat(cs.borderBottomWidth); if (foot && cs.borderBottomStyle === 'solid' && !CLEAR.test(cs.borderBottomColor) && e.getClientRects().length === 1) { g.fillStyle = cs.borderBottomColor; g.fillRect(x, y + h - foot, w, foot); }
     const top = parseFloat(cs.borderTopWidth), left = parseFloat(cs.borderLeftWidth); if (top && cs.borderTopStyle === 'solid' && !CLEAR.test(cs.borderTopColor)) { g.fillStyle = cs.borderTopColor; g.fillRect(x, y, w, top); } if (left && cs.borderLeftStyle === 'solid' && !CLEAR.test(cs.borderLeftColor)) { g.fillStyle = cs.borderLeftColor; g.fillRect(x, y, left, h); }
-    if (has(e, 'story-clue')) { if (page.dataset.think === '1' && e.dataset.id) { const n = e.dataset.pick; g.save(); g.beginPath(); g.arc(x + w - 19, y + 28, 14.25, 0, 7); if (n) { g.fillStyle = cs.getPropertyValue('--story-ink'); g.fill(); g.fillStyle = '#fff'; g.font = `700 16px ${cs.getPropertyValue('--serif')}`; g.textAlign = 'center'; g.fillText(n, x + w - 19, y + 34); } else { g.lineWidth = 1.5; g.strokeStyle = '#8d7a59'; g.stroke(); } g.restore(); } }
+    if (has(e, 'story-pick')) { const n = e.dataset.n, X = x + w / 2, Y = y + h / 2; g.save(); g.beginPath(); g.arc(X, Y, w / 2 - 0.75, 0, 7); if (n) { g.fillStyle = cs.getPropertyValue('--story-ink'); g.fill(); g.fillStyle = '#fff'; g.font = `700 16px ${cs.getPropertyValue('--serif')}`; g.textAlign = 'center'; g.fillText(n, X, Y + 6); } else { g.lineWidth = 1.5; g.strokeStyle = '#8d7a59'; g.stroke(); } g.restore(); }
   }
   return {
     ready: () => Promise.all([wide() ? 'spread' : 'page', 'seal', 'marks'].map(load)), art, load,

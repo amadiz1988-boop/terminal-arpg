@@ -102,7 +102,7 @@ async function readBind(source, report, air) {
 // ---- 檢查 ----
 const FORM = { npc: /^[A-Z]{3}-\d{3}$/, ask: /^q[1-9]\d*$/, open: /^o[1-9]\d*$/, variant: /^v[1-9]\d*$/, clue: /^C\d{3}$/, puzzle: /^P\d{2}$/, choice: /^[KB][1-9]\d*$/, option: /^[a-z]$/, ending: /^E[1-9]\d*$/ };
 const FIELDS = Object.fromEntries(Object.entries({
-  chapters: 'v chapters daysLeft preface prefaceBy', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
+  chapters: 'v chapters daysLeft preface prefaceBy prefaceClue firstLetter', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
   clue: 'id name chapter page hint terms retired', puzzle: 'id chapter question needs ordered gives text retired',
   choice: 'id npc when text options side mood retired', option: 'id label text gives mood retired', ending: 'id name text when retired',
   npc: 'id name kind open opens asks chat mood retired', ask: 'id ask text after when gives ends variants mood retired', open: 'id when text mood retired', variant: 'id when text mood retired',

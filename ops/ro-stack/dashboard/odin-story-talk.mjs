@@ -10,7 +10,7 @@ export const TALK = Object.freeze({ step: 32, late: 900, gap: 6000, idle: 180000
 export const REFUSED = Object.freeze({ story_far: '走近一點再說', story_locked: '現在還問不了這個', story_busy: '等他說完', story_off: '這位現在不方便說話', story_npc_unknown: '這位現在不方便說話', story_chosen: '這件事你已經決定了' });
 const LOST = '剛剛沒接上，想問的話再按一次', met = new Map(); // met：這一頁裡每個人給過哪些問題（下次多出來的就是線索帶來的）
 
-// 一份問題清單 → 畫的順序：新的在最上面，問過的沉到最下面；had：上一次給過的編號（null＝第一次見，不標新）
+// 一份問題清單 → 畫的順序：新的在最上面，問過的沉到最下面；had：上一次給過的編號（null＝第一次見，全部照原來的順序）
 export function askRows(asks, had) {
   const rows = asks.map(a => ({ ...a, fresh: had !== null && !a.asked && !had.has(a.id) })), rank = a => (a.asked ? 2 : a.fresh ? 0 : 1);
   return rows.map((a, i) => [a, i]).toSorted((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([a]) => a);
@@ -54,7 +54,7 @@ export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained 
   }
   function offer(asks) {
     const had = met.get(npc.id) ?? null, rows = askRows(asks, had); met.set(npc.id, new Set([...(had ?? []), ...asks.map(a => a.id)]));
-    list.replaceChildren(...rows.map(a => { const b = key('odin-story-ask', a.ask); b.dataset.ask = a.id; if (a.asked) { b.dataset.asked = '1'; b.setAttribute('aria-label', `${a.ask}（問過了）`); } if (a.fresh) { b.dataset.fresh = '1'; b.prepend(el('i', '', '新')); } b.addEventListener('click', () => void ask(a.id, b)); return b; })); list.scrollTop = 0; more();
+    list.replaceChildren(...rows.map(a => { const b = key('odin-story-ask', a.ask); b.dataset.ask = a.id; if (a.asked) { b.dataset.asked = '1'; b.setAttribute('aria-label', `${a.ask}（問過了）`); } b.addEventListener('click', () => void ask(a.id, b)); return b; })); list.scrollTop = 0; more();
   }
   function take(r) { say(r.line); if (r.choice || r.ending || (r.film && film)) follow(r); else offer(r.asks ?? []); if (r.gained?.length) gained(r.gained); }
   function follow(r) { // 接著是過場、關鍵選擇或結局：先讓他把這句說完，按了才往下
