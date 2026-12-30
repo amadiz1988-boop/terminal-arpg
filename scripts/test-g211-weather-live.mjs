@@ -10,6 +10,7 @@ import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as V from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { MOB_SHEET } from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
 import { dustWallAt, signedDistance } from '../ops/ro-stack/dashboard/odin-gfx-dustwall.mjs';
+import { windOf } from '../ops/ro-stack/dashboard/odin-weather-drift.mjs';
 import { gustBurst, gustTravel } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import { funnelShape } from '../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
 import { funnelTrips } from '../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs';
@@ -32,7 +33,7 @@ async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live�
     if (['typhoon', 'noctiluca'].includes(e.kind)) { const now = Sky.environment(e.map, mid(e)); assert.equal(S.tuned(now, e, mid(e)), now, '海上的兩種：天氣由海面自己疊，這裡不疊第二次'); continue; }
     const base = Sky.environment(e.map, mid(e)), was = flat(base); assert.equal(S.tuned(base, e, e.phases.clear), base, '解除就是原來那一份'); assert.equal(S.tuned(base, e, e.phases.warn - 4 * MIN), base);
     if (!base.indoor) { const out = S.tuned(base, e, mid(e)); assert.notEqual(out, base); assert.equal(flat(base), was, '不改原來那一份'); for (const [k, v] of Object.entries(out.weather)) if (typeof v === 'number') assert.ok(Number.isFinite(v), k); if (WONDERS.includes(e.kind)) assert.ok(out.weather.rain === 0 && out.weather.snow === 0, `${e.kind} 當地沒有雨雪`); }
-    if (['blizzard', 'petals', 'leaves'].includes(e.kind) && !base.indoor) { const at = t => S.tuned(base, e, t).art; assert.equal(at(mid(e)).art, 1); if (e.kind !== 'blizzard') { assert.ok(at(e.phases.warn + 1).lie[1] < 0.01 && at(e.phases.peak).lie[1] > 0.99 && at(e.phases.clear - 1).lie[1] < 0.01, '慢慢鋪滿、結束前退掉'); } }
+    if (['blizzard', 'petals', 'leaves'].includes(e.kind) && !base.indoor) { const at = t => S.tuned(base, e, t).art; assert.equal(at(mid(e)).art, e.kind === 'blizzard' ? 1 : 0); if (e.kind !== 'blizzard') { const w = S.tuned(base, e, mid(e)).weather; assert.equal(w.petal + w.leaf, 0, '會飛的只有 odin-gfx-drift.mjs 那一層'); assert.deepEqual(w.windDir, windOf(e)); assert.ok(at(e.phases.warn + 1).lie[1] < 0.01 && at(e.phases.peak).lie[1] > 0.99 && at(e.phases.clear - 1).lie[1] < 0.01, '慢慢鋪滿、結束前退掉'); } }
     if (e.kind === 'sandstorm') { const gap = t => signedDistance(dustWallAt(S.shaped(e, t, 0), t), [e.view.x + 0.5, e.view.y + 0.5]); assert.ok(Math.abs(gap(e.phases.peak)) < 0.6, '高峰那一刻撞到觀賞點'); for (const s of [10, 20, 40, 70]) assert.ok(Math.abs(gap(e.phases.peak - s * 1e3) - 2 * s) < 1.5, `最後 ${s} 秒每秒走 2 格`); }
     assert.equal(S.eventOn(e.map, mid(e))?.map, e.map); assert.equal(S.eventOn('no_such_map', mid(e)), null);
     // 漏斗／沙牆的進度只會往前，兩頭是空的；離觀賞點夠遠
@@ -93,7 +94,7 @@ void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的
 void test('變異：每一條都抓得到', async () => {
   const S = 'odin-weather-stage.mjs', L = 'odin-weather-live.mjs', list = [
     [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && (LOCAL[e.kind] || SEA[e.kind])', '(LOCAL[e.kind] || SEA[e.kind])'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
-    [S, 'ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt', 'lerpAt'], [S, 'stormWeather(weather, storm)', '{ sunDim: 0.9 }'], [S, '(storm?.dark ?? 0)', '0'], [S, 'const RUSH = 75e3', 'const RUSH = 300e3'], [S, 'mix(weather.sunDim, 1, gold)', 'weather.sunDim'], [S, 'out.art = { art: q,', 'out.art = { art: 0,'], [S, 'ms < t.end) ?? null', 'ms < t.end + 9e4) ?? null'], [S, 'ms >= t.start - t.lead', 'ms >= t.start'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
+    [S, 'ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt', 'lerpAt'], [S, 'stormWeather(weather, storm)', '{ sunDim: 0.9 }'], [S, '(storm?.dark ?? 0)', '0'], [S, 'const RUSH = 75e3', 'const RUSH = 300e3'], [S, 'mix(weather.sunDim, 1, gold)', 'weather.sunDim'], [S, 'out.art = { art: lie ? 0 : q,', 'out.art = { art: 0,'], [S, 'petal: 0 }', '}'], [S, 'ms < t.end) ?? null', 'ms < t.end + 9e4) ?? null'], [S, 'ms >= t.start - t.lead', 'ms >= t.start'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
   ];
   for (const [file, from, to] of list) { const m = await load(file, from, to), other = await import(`../ops/ro-stack/dashboard/${file === S ? L : S}`); await assert.rejects(rules(...(file === S ? [m, other] : [other, m])), undefined, `沒抓到：${from}`); }
 });
@@ -113,11 +114,13 @@ void test('落葉只在陣風裡往前跑，風停就停', () => {
   assert.ok(Math.abs(gustTravel(600) - 420) < 1e-6);
 });
 
-void test('雷暴：全服同一道、兩次閃光隔 6 秒以上、三分之一劈到地、都在 30 格外；平常那個打雷停下來', async () => {
-  const { BOLT, boltGlow, strikeAt, strikeNow } = await import('../ops/ro-stack/dashboard/odin-gfx-bolt.mjs'); const MIN = 60e3, e = { id: 'w9-1', kind: 'thunder', strength: 0.9, x: 120, y: 100, view: { x: 100, y: 100 }, phases: { announce: 0, warn: 10 * MIN, peak: 20 * MIN, fade: 40 * MIN, clear: 50 * MIN } }, all = [];
-  for (let n = 0; n * BOLT.every < 50 * MIN; n++) { const s = strikeAt(e, n); if (s) all.push(s); } assert.ok(all.length > 200); for (let i = 1; i < all.length; i++) assert.ok(all[i].at - all[i - 1].at >= 6000);
-  const peak = all.filter(s => s.at >= e.phases.peak && s.at < e.phases.fade), hit = peak.filter(s => s.ground).length / peak.length; assert.ok(hit > 0.2 && hit < 0.47, `${hit}`); assert.ok(all.every(s => s.ground === false || peak.includes(s)));
-  for (const s of all) { assert.ok(s.dist >= 30 && s.x > 100, '在現場那一邊、離人很遠'); assert.equal(strikeNow(e, s.at + 10)?.n, s.n); assert.equal(strikeNow(e, s.at - 1), null); assert.equal(strikeNow(e, s.at + BOLT.ms), null); }
+void test('雷暴：閃電照時刻表畫、中間只暗一半；雲裡的只亮一側；平常那個打雷停下來', async () => {
+  const { BOLT, boltGlow, boltVertices, installBolt } = await import('../ops/ro-stack/dashboard/odin-gfx-bolt.mjs'), { STORM } = await import('../ops/ro-stack/dashboard/odin-weather-storm.mjs'); assert.equal(BOLT.ms, STORM.flash, '時刻表和畫面同一個長度');
   let low = 1; for (let t = 50; t < 190; t += 5) low = Math.min(low, boltGlow(t)); assert.ok(low >= 0.45, '中間只暗一半'); assert.equal(boltGlow(BOLT.ms), 0);
+  const drawn = [], glow = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? k : (...a) => { if (k === 'drawArrays') drawn.push(a[2]); if (k === 'uniform4f' && a[0] === 'uS') glow.push(a[2]); return k === 'getUniformLocation' ? a[1] : k.startsWith('create') || k.startsWith('get') ? {} : undefined; }) }), heard = [];
+  const bolt = installBolt({ gl, glState: { on: {}, blend: [1, 0, 1, 0], program: null, depthMask: true, unit: 0, tex2d: new Map() }, WebGL: { createShaderProgram: () => ({}) } }), id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -60, 1];
+  const frame = (kind, more = {}) => { drawn.length = glow.length = 0; return bolt.frame({ strike: { id: kind, kind, at: 1000, x: 0, y: 30, seed: 7 }, now: 1050, view: id, proj: id, groundAt: () => 0, center: [0, 0], sound: d => heard.push(d), ...more }); };
+  assert.equal(bolt.frame({ strike: null, now: 1, view: id, proj: id, groundAt: () => 0 }), 0); assert.equal(drawn.length, 0, '沒有閃電＝一個指令都不送');
+  for (const kind of ['near', 'far']) { assert.equal(frame(kind), 2); assert.deepEqual(drawn, [6, boltVertices]); } assert.equal(frame('cloud'), 1); assert.deepEqual(drawn, [6]); frame('cloud'); assert.equal(heard.length, 3, '一道只響一次'); frame('near'); const [full] = glow; frame('near', { calm: true }); assert.equal(glow[0], full / 2, '減少動態減半');
   assert.equal(readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8').includes('&& !env.ownThunder ? plan.tier : -1'), true);
 });

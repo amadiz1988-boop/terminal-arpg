@@ -373,6 +373,7 @@ export const ACTOR_LEAN_SWAPS = Object.freeze({
     [/\t\/\/ To avoid look up\n\tconst ACTION = entity\.ACTION;\n/, '\tif (tick < 0) {\n\t\tentity.animation.tick = Date.now();\n\t\ttick = 0;\n\t}\n\n\t// To avoid look up\n\tconst ACTION = entity.ACTION;\n'],
     [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity._virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
     [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
+    [/\tSpriteRenderer\.angle = layer\.angle;\n/, "\tSpriteRenderer.angle = this.g8lLean && type !== 'shadow' ? layer.angle + this.g8lLean : layer.angle;\n"], // 亂流時身體歪一下（odin-town-life.mjs perform）；沒設就是原廠
   ],
   'Renderer/Entity/EntityAttachments.js': [[/if \(!this\.list\.some\(/, 'if (!this.list.length || !this.list.some(']],
   'Renderer/EntityManager.js': [[/\t\/\/ Use program\n/, '\tif (renderEffects && !_list.some(e => e.objecttype == e.constructor.TYPE_EFFECT)) {\n\t\treturn;\n\t}\n\n\t// Use program\n']],

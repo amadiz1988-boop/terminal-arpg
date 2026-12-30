@@ -17,12 +17,12 @@ export function askRows(asks, had) {
 }
 
 // 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }
-function speak({ line, into, win, step, player }) {
+export function speak({ line, into, win, step, player }) {
   const doc = into.ownerDocument, chars = [...line.text], spans = chars.map((c, i) => { const s = doc.createElement('span'); s.textContent = c; s.style.animationDelay = `${i * step}ms`; return s; });
   const p = audioPrefs(), loud = !p.muted && p.soundEnabled && p.soundVolume > 0 && p.masterVolume > 0, events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
   const show = () => { if (!into.childNodes.length) into.append(...spans); }, all = () => { win.cancelAnimationFrame(frame); show(); for (const s of spans) { s.style.animation = 'none'; s.style.opacity = '1'; } };
   const stop = () => { if (signal.aborted) return; events.abort(); off(); win.cancelAnimationFrame(frame); audio?.pause(); audio?.removeAttribute('src'); };
-  if (!loud || !/^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); return { all, stop }; }
+  if (!loud || !/^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/.test(line.audioUrl ?? '') || !win.Audio) { if (line.audioUrl && !loud) noteVoice('silent'); show(); return { all, stop }; }
   audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
   const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
   const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };
@@ -36,8 +36,8 @@ function speak({ line, into, win, step, player }) {
   return { all, stop };
 }
 
-// npc { id, name }；first：open 的結果；send(op, 欄位) → 結果（Promise，被回絕時丟 { code }）；card：hero-card 的 card（沒有人像的 thing 也用它，只是沒有臉）；gained(線索們)；done(原因) 收掉之後；voiceAudio：手勢裡解鎖過的播放器
-export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained = () => {}, done = () => {}, voiceAudio = null, doc = document, win = window, rules = TALK }) {
+// npc { id, name }；first：open 的結果；send(op, 欄位) → 結果（Promise，被回絕時丟 { code }）；card：hero-card 的 card（沒有人像的 thing 也用它，只是沒有臉）；gained(線索們)；film(過場) → 放完或跳過的 Promise；done(原因) 收掉之後；voiceAudio：手勢裡解鎖過的播放器
+export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained = () => {}, film = null, done = () => {}, voiceAudio = null, doc = document, win = window, rules = TALK }) {
   const el = (tag, cls, text = '') => { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; }, key = (cls, text) => Object.assign(el('button', cls, text), { type: 'button' });
   const box = el('section', 'odin-chat odin-story'), head = el('header', ''), log = el('div', 'odin-story-say'), note = el('p', 'odin-story-note'), list = el('div', 'odin-story-asks'), leave = key('odin-story-bye', '先這樣');
   const thing = first.kind === 'thing'; box.dataset.kind = first.kind ?? 'person'; box.setAttribute('aria-label', thing ? '看到的東西' : `和${npc.name}說話`); head.append(el('b', '', thing ? '' : npc.name), key('', '✕')); box.append(head, log, note, list, leave); note.hidden = true; note.setAttribute('role', 'status');
@@ -51,11 +51,12 @@ export function openStoryTalk({ npc, first, send, card, stay = () => {}, gained 
     const had = met.get(npc.id) ?? null, rows = askRows(asks, had); met.set(npc.id, new Set([...(had ?? []), ...asks.map(a => a.id)]));
     list.replaceChildren(...rows.map(a => { const b = key('odin-story-ask', a.ask); b.dataset.ask = a.id; if (a.asked) { b.dataset.asked = '1'; b.setAttribute('aria-label', `${a.ask}（問過了）`); } if (a.fresh) { b.dataset.fresh = '1'; b.prepend(el('i', '', '新')); } b.addEventListener('click', () => void ask(a.id, b)); return b; })); list.scrollTop = 0; more();
   }
-  function take(r) { say(r.line); if (r.choice || r.ending) follow(r); else offer(r.asks ?? []); if (r.gained?.length) gained(r.gained); }
-  function follow(r) { // 接著是關鍵選擇或結局：先讓他把這句說完，按了才往下
+  function take(r) { say(r.line); if (r.choice || r.ending || (r.film && film)) follow(r); else offer(r.asks ?? []); if (r.gained?.length) gained(r.gained); }
+  function follow(r) { // 接著是過場、關鍵選擇或結局：先讓他把這句說完，按了才往下
     const b = key('odin-story-ask odin-story-next', thing ? '繼續看' : '聽下去'); list.replaceChildren(b); list.scrollTop = 0; more();
-    b.addEventListener('click', () => { if (!open || busy || veil?.on()) return; alive(); voice?.stop();
-      if (r.ending) { offer(r.asks ?? []); openStoryEnding({ ending: r.ending, home: doc.body, doc, win }); return; } // 結局不跟著小窗收：按「繼續」才關
+    b.addEventListener('click', async () => { if (!open || busy || veil?.on()) return; alive(); voice?.stop();
+      if (r.film && film) { busy = true; await film(r.film); busy = false; if (open) alive(); if (!r.choice && !r.ending) { if (open) offer(r.asks ?? []); return; } if (!open && !r.ending) return; } // 過場先放；放的時候小窗被收掉，結局照樣要給
+      if (r.ending) { if (open) offer(r.asks ?? []); openStoryEnding({ ending: r.ending, home: doc.body, doc, win }); return; } // 結局不跟著小窗收：按「繼續」才關
       veil = openStoryChoice({ choice: r.choice, name: thing ? '' : npc.name, home: doc.body, doc, win, words: REFUSED, pick: option => { alive(); return send('choose', { choice: r.choice.id, option }); }, done: next => { if (!open || !next) return; if (next.refused) { offer(r.asks ?? []); tip(REFUSED[next.refused] ?? LOST); } else { tip(''); take(next); } } }); });
   }
   async function ask(id, b) {

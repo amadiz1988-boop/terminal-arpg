@@ -1,0 +1,1 @@
+export const SHOTS = [{ name: 'far', stage: '遠' }, { name: 'near', stage: '近', people: 24 }, { name: 'peak', stage: '最強' }, { name: 'stare', stage: '直視太陽', run: 3 }, { name: 'ring', stage: '鑽石環' }, { name: 'image', stage: '直視太陽', run: 3, turn: { yaw: 130, pitch: 20 }, after: 1 }];

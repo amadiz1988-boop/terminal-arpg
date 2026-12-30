@@ -6,7 +6,7 @@ import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { marksAt } from '../ops/ro-stack/dashboard/odin-weather-marks.mjs';
 import { KINDS } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 
-const ON = ['aurora', 'dustdevil', 'eclipse', 'fog', 'meteors', 'noctiluca', 'rainbow', 'tornado', 'waterspout'], MIN = 60e3, DAY = 1440 * MIN;
+const ON = ['aurora', 'bloodmoon', 'dustdevil', 'eclipse', 'fog', 'leaves', 'meteors', 'noctiluca', 'petals', 'rainbow', 'tornado', 'waterspout'], MIN = 60e3, DAY = 1440 * MIN;
 void test('九十天：名單內的每一種都排得到，名單外一件都沒有（排程、播報、標示）', () => {
   assert.deepEqual(Object.keys(KINDS).filter(k => !KINDS[k].unseen).sort(), ON);
   for (const k of Object.keys(KINDS)) if (KINDS[k].unseen !== undefined) assert.ok(KINDS[k].unseen.length > 3, `${k} 要寫為什麼關`);

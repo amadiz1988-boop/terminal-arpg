@@ -49,7 +49,7 @@ export function pickCast(at, sun, lamps, was = null) {
   if (sun) offer(null, sun.dir[0], sun.dir[2], -sun.dir[1], sun.power);
   for (const l of lamps) {
     const x = l[0] - at[0], z = l[2] - at[2], h = at[1] - l[1], a = 1 - (x * x + z * z + h * h) / (l[3] * l[3]); // 衰減同地面著色器 g211Lights
-    if (a > 0 && len(x, z) >= A.own) offer(l, x, z, h, lum(l[4], l[5], l[6]) * a * a);
+    if (a > 0 && len(x, z) >= A.own) offer(l, x, z, h, lum(l[4], l[5], l[6]) * a * a * (l.lead ?? 1)); // lead：天上的火流星優先（odin-sky-events.mjs fireLamp）
   }
   return best;
 }
@@ -117,7 +117,7 @@ export const MASK_FS = ['#version 300 es', 'precision highp float; precision hig
   'uniform sampler2DArray uIndex; uniform sampler2DArray uRGBA; uniform sampler2D uOwn; uniform float uIndexSize;',
   'float a(vec2 uv) {', // 這一點有沒有圖（來源 SpriteBatch.fs silhouette；不讀到圖集裡隔壁的圖）
   '  if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return 0.0;',
-  '  if (vSrc.x < 0.5) return textureLod(uOwn, uv, 0.0).a;',
+  '  if (vSrc.x < 0.5) { vec2 half_ = 0.5 / vec2(textureSize(uOwn, 0)); return textureLod(uOwn, clamp(mix(vUV.xy, vUV.zw, uv), vUV.xy + half_, vUV.zw - half_), 0.0).a; }', // 玩家的合成圖下面可能接著一塊方向圖（odin-actor-relief.mjs lift）：只讀上面人形那一段，讀整張人會被壓扁、離開腳
   '  if (vSrc.x < 1.5) return step(0.002, texelFetch(uIndex, ivec3(mix(vUV.xy, vUV.zw, uv) * uIndexSize, int(vSrc.y + 0.5)), 0).r);',
   '  if (vSrc.x < 2.5) return textureLod(uRGBA, vec3(mix(vUV.xy, vUV.zw, uv), vSrc.y), 0.0).a;',
   '  return step(0.002, textureLod(uOwn, uv, 0.0).r);',

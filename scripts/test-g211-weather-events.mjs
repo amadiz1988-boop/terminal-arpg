@@ -12,6 +12,7 @@ import * as events from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as marks from '../ops/ro-stack/dashboard/odin-weather-marks.mjs';
 import * as spots from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { gameDay, gameHour, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { windOf } from '../ops/ro-stack/dashboard/odin-weather-drift.mjs';
 import { readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), DASH = join(ROOT, 'ops/ro-stack/dashboard'), MIN = 60e3, DAY = 24 * 60 * MIN;
@@ -108,15 +109,15 @@ const nowCheck = E => {
   for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
 };
 void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
-void test('台詞表和台詞庫文件逐字相同、順序相同（49 句）；停用的都寫了原因', () => {
+void test('台詞表和台詞庫文件逐字相同、順序相同（51 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
-  assert.equal(doc.length, 49); assert.deepEqual(spots.LINES.map(l => l.text), doc);
+  assert.equal(doc.length, 51); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
-  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31]);
+  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31, 46]);
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;
-  const BELONG = { 艾爾貝塔: /艾爾貝塔/, 龜島: /烏龜島/, 普隆德拉: /普隆德拉/, 斐揚: /斐揚/, 夢羅克: /夢羅克|蘇克拉特沙漠/, 吉芬: /吉芬/, 艾音布羅克: /艾音布羅克/, 姜餅城: /薑餅城/, 龍之城: /龍之城/, 崑崙: /崑崙/, 汶巴拉: /汶巴拉/ };
+  const BELONG = { 艾爾貝塔: /艾爾貝塔/, 龜島: /烏龜島/, 普隆德拉: /普隆德拉/, 斐揚: /斐揚/, 夢羅克: /夢羅克|蘇克拉特沙漠/, 吉芬: /吉芬/, 艾音布羅克: /艾音布羅克/, 姜餅城: /薑餅城/, 龍之城: /龍之城/, 天津町: /天津町/, 崑崙: /崑崙/, 汶巴拉: /汶巴拉/ };
   const FIXED = { 普隆德拉南門外: 'prt_fild08', 普隆德拉西門外: 'prt_fild05', 斐揚森林: 'pay_fild01' }, kept = {};
   const grid = map => kept[map] ??= (() => {
     const p = readPack(new Uint8Array(readFileSync(join(ROOT, `public/ro/data/odin-map-cells/${map}.bin`)))), { width: w, height: h } = p, walk = new Uint8Array(w * h), group = new Int32Array(w * h).fill(-1), sizes = [];
@@ -130,6 +131,7 @@ void test('地名與地圖一致；座標站得到、和整張圖連著、從觀
     if (s.todo) { assert.ok(s.why); continue; }
     const g = grid(s.map), i = ([x, y]) => y * g.w + x; assert.ok(g.main(i(s.at)), `${place} ${s.at}`); assert.ok(g.main(i(s.view)), `${place} ${s.view}`);
     const dx = s.at[0] - s.view[0], dy = s.at[1] - s.view[1], n = Math.max(Math.abs(dx), Math.abs(dy)); assert.ok(n >= 6 && n <= 14); for (let k = 0; k <= n; k++) assert.ok(g.walk[i([Math.round(s.view[0] + dx * k / n), Math.round(s.view[1] + dy * k / n)])], `${place} ${s.view}→${s.at}`);
+    if (['天津町', '普隆德拉櫻花大道'].includes(place)) { const w = windOf({ id: 'w', kind: 'petals', x: s.at[0], y: s.at[1], view: { x: s.view[0], y: s.view[1] } }); assert.ok(Math.abs(Math.hypot(...w) - 1) < 1e-9 && -(w[0] * dx + w[1] * dy) / Math.hypot(dx, dy) > 0.999, `${place}：花要從樹那邊吹向觀看點`); }
     if (s.focus) assert.ok(!g.walk[i(s.focus)], '海上的點本來就站不到');
   }
 });

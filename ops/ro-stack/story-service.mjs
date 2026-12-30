@@ -23,7 +23,7 @@ const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'
 function isNear(text, npc, place) {
   if (!place?.map) return false;
   const row = text.bind.rows[npc], spots = (row['點擊位置'] ?? '').split(';').map(s => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(s.trim())).filter(Boolean);
-  if (row.npc_id !== npc || !spots.length) return row['地圖'] === place.map;
+  if (text.bind.walks[npc] || !spots.length) return row['地圖'] === place.map;
   return spots.some(([, map, x, y]) => map === place.map && (!Number.isFinite(place.x) || !Number.isFinite(place.y) || Math.max(Math.abs(place.x - x), Math.abs(place.y - y)) <= NEAR));
 }
 
@@ -91,7 +91,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       s.tries = s.tries.filter(t => now() - t < 60_000); if (s.tries.length >= TRIES) return reject('story_busy'); s.tries.push(now());
     }
     if (spoken) {
-      turn = s.turns.get(body.spot) ?? 0; npc = whoIs(story, body, turn);
+      turn = s.turns.get(String(body.spot ?? body.cast)) ?? 0; npc = whoIs(story, body, turn);
       if (!npc) return reject(body.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
       const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject(body.op === 'choose' ? 'story_locked' : 'story_off'); // 選擇：不說出有這個編號
       place = await where(account); near = isNear(story, npc, place); if (!near && body.op !== 'choose') return reject('story_far');
@@ -125,7 +125,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     const map = place?.map ?? s.shown?.map; if (result.again) s.talk = s.shown = null; // 記號整份重送
     if (body.op === 'open') {
       s.talk = { npc, text: story };
-      if (body.spot !== undefined) { s.turns.delete(body.spot); s.turns.set(body.spot, turn + 1); if (s.turns.size > SPOTS) s.turns.delete(s.turns.keys().next().value); }
+      const key = body.spot ?? body.cast; if (key !== undefined) { s.turns.delete(String(key)); s.turns.set(String(key), turn + 1); if (s.turns.size > SPOTS) s.turns.delete(s.turns.keys().next().value); }
     }
     const { push } = result, clip = npc && push.line && voice(account, npc, push.line.text); if (clip) Object.assign(push.line, clip);
     return { status: 'CONFIRMED', ...push, ...(film && { film: film.view }), ...((result.asked || result.save || (npc && s.shown?.map !== place?.map)) && marks(account, s, latest, map, open)) };

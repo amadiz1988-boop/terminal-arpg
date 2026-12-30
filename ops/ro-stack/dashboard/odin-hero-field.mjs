@@ -166,6 +166,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
       if (G) step(dt); else if (t >= due) visit(t);
     },
     reset() { arrived = now(); if (on) plan(); if (H) { if (H.shown) card.destroy(); H = null; metAt = now(); } if (G?.chat) seek(G); else if (G) { remove(); card.destroy(); } waiting.length = 0; }, // 換圖、重連：主角怪沒了；正在聊的人跟過來
+    count, room: () => { const t = clock(); return Boolean(t) && today(t).length < rules.daily; }, // 今天還能再有人主動來嗎；別處的居民主動開口也算同一份（odin-deck-life.mjs）
     quiet: () => !G && now() - left >= GREET.every[0], // 居民可以去找玩家說話
     busy: () => striking() || lite, state: () => ({ on, hero: H && { ...H, wait: Boolean(H.wait) }, guest: G && { who: G.who, phase: G.phase, on: G.on, x: G.x, y: G.y, chat: Boolean(G.chat), until: G.until }, due, slot, aside, lite, metAt }),
   };
