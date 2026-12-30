@@ -35,7 +35,7 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
   function door() { // 手札的入口（odin-story-door.mjs）：劇情開著就在，這張圖有沒有劇情（latest）都一樣，不然在狩獵地圖、世界樹就找不到手札
     const want = story.on(), home = shelf(); if (!want || !home) { entry?.remove(); entry = null; return; }
     if (!entry) { entry = storyDoor({ doc, win, read, me }); fetchSerif(doc); }
-    if (entry.el.parentNode !== home) { home.append(entry.el); entry.dress(); } entry.enter(layer() ? map() : null);
+    if (entry.el.parentNode !== home) { home.append(entry.el); entry.dress(); } entry.enter(map());
   }
   const face = (key, own) => (album ??= Promise.resolve(faces?.()).catch(() => { album = null; return null; })).then(F => faceOf(F, key, own));
   function read() { if (book || !story.on()) return; drop(); entry?.opened(); let shut = false; book = openStoryBook({ home: doc.body, face, me: me(), voice, hush, fresh: [...news], travel: wing, send: async (op, body) => { const r = await story.call(op, body); if (op === 'solve' && shut && r.gained?.length) gained(r.gained); /* 等的時候關了手札：一樣說多了一頁 */ return op === 'book' ? pageOf(r) : op === 'guide' ? r.guide : r; }, solve: () => story.solve(), done: () => { shut = true; book = null; news.clear(); } }); }

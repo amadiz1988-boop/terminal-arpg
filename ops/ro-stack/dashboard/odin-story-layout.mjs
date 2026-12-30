@@ -25,7 +25,9 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     const src = u.pic.querySelector('img').dataset.src, E = edgesOf(src) ?? BUST, w = h * E.ratio, up = [...E.l.keys()].filter(i => i >= 1 && i < E.l.length * 0.58), hair = { l: Math.min(...up.map(i => E.l[i])), r: Math.max(...up.map(i => E.r[i])) }; u.guess = E === BUST ? src : null; if (E.small && h > E.small * 2) return bust(u, E.small * 2, side, near, far);
     const x = side === 'right' ? near - hair.r * w : near - hair.l * w; return { w, h, x, hair, edge: y => (y < 0 || y > h * 0.93 ? null : x + w * (side === 'right' ? at(E.l, y / h) : at(E.r, y / h))), far };
   }
-  const lift = (u, y) => { u.pic.style.transform = `translateY(${Math.round(y * 2) / 2}px)`; }; // 分欄裡 top 是負的會跑到前一頁的底下，所以用位移
+  const lift = (u, y) => { u.pic.style.transform = `translateY(${Math.round(y * 2) / 2}px)`; };
+  /** 圖不在分欄裡：掛在整個內頁上，自己站到那一塊所在的那一欄。留在分欄裡的話，伸出上緣的那截 WebKit 會畫到前一頁的底下（位移也一樣） */
+  function stand(u) { const r = u.pic && u.el.getClientRects()[0]; if (!r) return; const b = body.getBoundingClientRect(); px(u.pic.parentNode, { left: r.left - b.left, top: r.top - b.top }); }
   function setBust(u, f, top, side, foot = Infinity) { const left = side === 'right' ? f.x : Math.max(f.x, f.far), right = side === 'right' ? Math.min(f.x + f.w, f.far) : f.x + f.w, tall = Math.min(f.h, foot - top); px(u.pic, { left, width: right - left, height: tall }); lift(u, top); px(u.pic.firstElementChild, { left: f.x - left, top: 0, width: f.w, height: f.h }); }
   function setScene(u, x, y, w, h, { bleed = '', low = '', side = 'right', box = null } = {}) {
     px(u.pic, { left: x, width: w, height: h }); lift(u, y); u.pic.dataset.at = side; const c = u.pic.querySelector('.story-ink'); c.dataset.full ??= c.dataset.box ?? ''; const set = { box: box ? box.map(Math.round).join() : c.dataset.full, bleed, low }; for (const [k, v] of Object.entries(set)) if ((c.dataset[k] ?? '') !== v) { if (v) c.dataset[k] = v; else delete c.dataset[k]; }
@@ -41,8 +43,9 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
   const split = u => { u.persons = two && u.pic && u.el.dataset.pic === 'face' ? words(u).flatMap(g => g.filter(e => e.matches('.story-clue')).flatMap(e => [...e.querySelectorAll('.story-person')])).slice(0, 1) : []; }; // 橫式：他的話放在人像旁邊，那條線索在另一頁
   const home = u => { for (const g of u.all) for (const e of g) if (e.story?.words && !e.story.away) { e.append(e.story.words, ...e.story.hint); delete e.dataset.said; } }; // 名字和那句話寫在線索裡，提示前面
 
+  const shift = (u, y) => { for (const e of [u.a, u.pic?.parentNode]) if (e) e.style.transform = y ? `translateY(${y}px)` : ''; }; // 整塊往下移
   function put(u) { // 照現在的大小（s）、條數（n）排一次
-    home(u); used = 0; u.el.style.transform = ''; u.el.dataset.snug = !two && u.s > 2 ? '1' : ''; /* 縮了還放不下：對話也繞在人像旁邊 */ const { a, b, spill } = u, S = SCALE[u.s], shown = fit(u), rest = u.pic ? u.all.slice(u.n) : [], later = rest.length > 0 || u.late, end = later ? u.foot : [...u.foot, ...u.tail]; u.el.dataset.small = two && u.s > 2 ? '1' : ''; spill.hidden = !later; spill.firstElementChild.replaceChildren(...flow(rest), ...(later ? u.tail : [])); b.replaceChildren(); const capped = crown(u, true);
+    home(u); used = 0; shift(u, 0); u.el.dataset.snug = !two && u.s > 2 ? '1' : ''; /* 縮了還放不下：對話也繞在人像旁邊 */ const { a, b, spill } = u, S = SCALE[u.s], shown = fit(u), rest = u.pic ? u.all.slice(u.n) : [], later = rest.length > 0 || u.late, end = later ? u.foot : [...u.foot, ...u.tail]; u.el.dataset.small = two && u.s > 2 ? '1' : ''; spill.hidden = !later; spill.firstElementChild.replaceChildren(...flow(rest), ...(later ? u.tail : [])); b.replaceChildren(); const capped = crown(u, true);
     if (!u.pic) { a.replaceChildren(...u.head, ...flow(shown), ...end); return; }
     if (two) { wide(u, S, shown, end); return; }
     const w = a.clientWidth, side = u.side, right = side === 'right', mirror = x => (right ? x : w - x), top = u.head.length ? u.headTall : 0, heading = shown[0]?.[0].querySelector?.('h4')?.textContent.length * 19 || 0; let lead = 0, W_ = null; used = top;
@@ -63,7 +66,7 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     a.replaceChildren(...u.head, ...(lead > 0 ? [gap(lead)] : []), ...(W_ ? [W_] : []), ...flow(shown), ...end); void mirror;
   }
   function wide(u, S, shown, end) { // 橫式：a 左頁、b 右頁
-    const w = u.a.clientWidth, second = u.b.offsetLeft, seam = (w + second) / 2, { r: pr, up, down } = room, tall = H + up + down, top = -up; split(u); let left = [...u.head], right = [], L = null, R = null;
+    const w = u.a.clientWidth, second = u.b.offsetLeft - u.a.offsetLeft, seam = (w + second) / 2, { r: pr, up, down } = room, tall = H + up + down, top = -up; split(u); let left = [...u.head], right = [], L = null, R = null;
     if (!scene(u)) {
       const h = Math.min(300, tall - 14) * (1 - (1 - S) * 1.3), y = H + down - h, f = bust(u, h, 'right', seam - 12, pr); setBust(u, f, y, 'right', H + down); u.pic.style.width = `${f.w}px`; const said = u.persons; for (const p of said) p.closest('.story-clue').dataset.said = '1'; left.push(...said); right.push(...flow(shown), ...end); L = wrap(w, y + h, v => { const e = f.edge(v - y); return e === null ? null : e; }, 'right', 6 * EM); const over = v => { const q = (v - y) / h; return q < 0 || q > 0.98 ? null : f.x + f.w * at((edgesOf(u.pic.querySelector('img').dataset.src) ?? BUST).r, q) - second; }; R = wrap(w, y + h, v => { const e = over(v); return e !== null && e > 0 ? e : null; }, 'left', 8 * EM);
     } else if (photo(u)) {
@@ -83,12 +86,12 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     const pts = [...rows].sort((p, q) => p[0] - q[0]).map(([y, x]) => [x - 12, y]); if (!pts.length) return; if (Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) > 4) { c.hidden = true; return; } c.hidden = false; /* 只畫直的；橫式還繞著人像的那幾行就不畫 */ const x0 = Math.min(...pts.map(p => p[0])) - 2, wide = Math.max(...pts.map(p => p[0])) + 3 - x0, tall = o.height, k = Math.min(2, win.devicePixelRatio || 1), key = `${pts.join()} ${tall}`; if (c.dataset.done === key) return; px(c, { left: x0, top: 0, width: wide, height: tall }); c.width = Math.ceil(wide * k); c.height = Math.ceil(tall * k); const g = c.getContext('2d'); g.scale(k, k); g.translate(-x0, 0); g.lineCap = 'round'; g.lineWidth = 1.6; g.strokeStyle = css(h).getPropertyValue('--story-ink') || '#8a4a16'; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(pts[0][0], 4); g.lineTo(...pts[0]);
     for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [x, y] = pts[i], m = (b + y) / 2; g.bezierCurveTo(a, m, x, m, x, y); } g.lineTo(pts.at(-1)[0], tall - 4); g.stroke(); c.dataset.done = key;
   }
-  function finish(list) { for (const u of list) { sink(u); bars(u); } for (const c of body.querySelectorAll('.story-orn > canvas')) if (!c.dataset.done) drawSprig(c); }
+  function finish(list) { for (const u of list) { stand(u); sink(u); bars(u); } for (const c of body.querySelectorAll('.story-orn > canvas')) if (!c.dataset.done) drawSprig(c); }
 
   /** 人像、相片那一頁寫不滿七成二：結尾放一朵小花，整組往下，上面留三、下面留四 */
   function sink(u) {
     if (two || !u.pic || (scene(u) && !photo(u)) || u.head.length || !u.spill.hidden) return; const top = u.a.getBoundingClientRect().top, foot = () => Math.max(u.pic.getBoundingClientRect().bottom, u.a.lastElementChild?.getBoundingClientRect().bottom ?? 0) - top; if (foot() > H * 0.72) return;
-    const flower = sprig(); flower.dataset.end = '1'; if (u.tail.length && u.tail[0].parentNode === u.a) u.tail[0].before(flower); else u.a.append(flower); const free = H - foot(); if (free > 0) u.el.style.transform = `translateY(${Math.round(free * 3 / 7)}px)`;
+    const flower = sprig(); flower.dataset.end = '1'; if (u.tail.length && u.tail[0].parentNode === u.a) u.tail[0].before(flower); else u.a.append(flower); const free = H - foot(); if (free > 0) shift(u, Math.round(free * 3 / 7));
   }
   const back = u => { const v = u.lent; v.all[0] = u.all.shift(); v.all[0][0].story.away = false; u.lent = null; return v; };
   function settle(work) { // 一輪一起排、一起量：放得下就試著多放一條，放不下就退回、縮圖、換到下一頁
