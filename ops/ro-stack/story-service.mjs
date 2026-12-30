@@ -33,7 +33,7 @@ function within(ms, promise) {
   return Promise.race([promise, new Promise((_, no) => { limit.addEventListener('abort', () => no(limit.reason), { once: true }); })]);
 }
 
-// text：() => 目前的文本（story-text 的 current），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
+// text：帳號 => 他看得到的文本（story-text 的 current，或只開幾章的 openPart），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
 // face(點他用的編號) → 人像（同 npc-chat 的 op stand），沒有就 undefined。ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
 export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn }) {
   const canChoose = ops.includes('choose');
@@ -82,7 +82,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {
-    const id = account.characterId, latest = text(), open = maps?.(account); if (!latest) return reject('story_off');
+    const id = account.characterId, latest = text(account), open = maps?.(account); if (!latest) return reject('story_off');
     if (body.op === 'bye') { s.talk = null; return { status: 'CONFIRMED' }; }
     const talking = s.talk && (body.op === 'choose' ? whoIs(s.talk.text, body) : body.npc) === s.talk.npc;
     const story = body.op !== 'open' && talking ? s.talk.text : latest; // 說到一半換版，這一段照舊的說完
@@ -136,11 +136,11 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   const fail = (status, error) => ({ status, body: { error } });
   function handle(account, body) {
     if (!account?.characterId) return fail(401, 'login_required');
-    if (!text() || !allowed(account)) return fail(503, 'story_off');
+    if (!text(account) || !allowed(account)) return fail(503, 'story_off');
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(422, 'story_op');
     if (Buffer.byteLength(JSON.stringify(body)) > BODY_MAX) return fail(413, 'story_too_large');
     const { commandId, op } = body; if (typeof commandId !== 'string' || !UUID.test(commandId)) return fail(422, 'invalid_command_id');
-    if (typeof op !== 'string' || !Object.hasOwn(SHAPE, op) || !ops.includes(op) || Object.keys(body).some(k => k !== 'commandId' && k !== 'op' && !FIELDS[op].includes(k)) || !SHAPE[op](body) || ((op === 'seen' || op === 'film') && !text().films)) return fail(422, 'story_op');
+    if (typeof op !== 'string' || !Object.hasOwn(SHAPE, op) || !ops.includes(op) || Object.keys(body).some(k => k !== 'commandId' && k !== 'op' && !FIELDS[op].includes(k)) || !SHAPE[op](body) || ((op === 'seen' || op === 'film') && !text(account).films)) return fail(422, 'story_op');
     const s = session(account.characterId), accepted = { status: 202, body: { commandId, status: 'ACCEPTED' } }, key = commandId.toLowerCase();
     const before = s.results.get(key); // 重送：做完的再推一次同樣的結果，還在做的等它推
     if (before) { if (before !== 'waiting') send(account, before); return accepted; }
@@ -157,7 +157,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   }
   // 這個角色現在能不能拿這個媒體檔：看過的、正輪到他看的、剛剛送給他的。只看不寫；進度不在記憶體才讀一次。讀不到也說不能
   async function mayMedia(account, name) {
-    const id = account?.characterId, t = text(); if (!id || !t?.films || !allowed(account)) return false;
+    const id = account?.characterId, t = id && text(account); if (!id || !t?.films || !allowed(account)) return false;
     if ([...sessions.get(id)?.offers.values() ?? []].some(files => files.includes(name))) return true;
     if (!t.films.files.has(name)) return false;
     const s = session(id); try { if (!s.progress) await loaded(id, s, t); } catch (e) { warn('npc story: 讀不到進度', e?.name); return false; }
@@ -169,7 +169,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   function recheck() {
     for (const s of sessions.values()) {
       if (!s.shown) continue; const { map } = s.shown; s.shown = null;
-      if (text() && allowed(s.account) && (!maps || maps(s.account)?.has(map))) continue;
+      if (text(s.account) && allowed(s.account) && (!maps || maps(s.account)?.has(map))) continue;
       try { send(s.account, { status: 'PUSHED', off: true }); } catch (e) { warn('npc story push failed', e?.name); }
     }
   }
