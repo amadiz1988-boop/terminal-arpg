@@ -527,6 +527,7 @@ const browserFiles = [
   "odin-ship-motion.mjs",
   "odin-ship-now.mjs",
   "odin-ship-on.mjs",
+  "odin-ship-sea.mjs",
   "odin-ship-stage.mjs",
   "odin-ship-sway.mjs",
   "odin-ship-voyage.mjs",
