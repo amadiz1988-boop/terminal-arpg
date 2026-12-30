@@ -7,17 +7,18 @@
 // me { id, name }：自己的角色；有給才有扉頁、序（book.preface，一段一句）、目錄，也才記住上次看到哪。
 // solve()＝伺服器開了「放在一起想想」：挑 2～5 頁（可以跨章、跨主線支線，點的先後就是順序），合得起來得到新的一頁；合不起來不扣東西，只說差幾頁。
 import { frontPages, inkIn, layPieces, listPages, numbers } from './odin-story-index.mjs';
+import { askStop, createGift, wingTurns } from './odin-story-go.mjs';
 import { SPOKEN, speak } from './odin-story-talk.mjs';
 import { voiceElement } from './npc-voice-player.mjs';
 
 const SOON = '後續準備中';
-export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${r.name}。`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
+export const GUIDE = Object.freeze({ town: r => `有人在等你，在${r.town}。`, person: r => `去找${r.name}。`, wing: r => `去找${r.name}。`, here: r => `${r.name}就在這張地圖上，看看小地圖。`, think: () => '手札裡有幾頁，可以放在一起想想。', closed: () => '下一步在還沒開放的地方，先到別處走走。', soon: () => SOON, none: () => '目前沒有新的方向，到處走走吧。', end: () => '目前沒有新的方向，到處走走吧。' });
 export const daysText = n => (Number.isInteger(n) && n >= 0 ? (n === 0 ? '就是今天' : n === 1 ? '明天就期滿了' : `離約期滿還有 ${n} 天`) : '');
 const EMPTY = { main: '跟人聊聊，聽到的事會記在這裡。', side: '城裡的人各有各的事，聽到了會記在這裡。' };
 
 // 手札的字：思源宋體，用 Google Fonts 官方樣式（和投票網站的乳瑪林指南同一套），檔案不進倉庫。有手札按鈕的人先抓樣式和介面用到的字；
 // 打開後等字到齊才寫上去，最多 700 毫秒；等不到，這次開著就一直用手機內建的宋體（data-serif="own"），不會先出現別的字再跳。開省流量的人不抓。
-export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：聲音才本屬於序目錄章每〇一二三四五六七八九十年月日';
+export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時受祝福蝴蝶翅膀使用狩獵停飛圖張小問秒倒身室船搭換暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：聲音才本屬於序目錄章每〇一二三四五六七八九十年月日';
 let sheet = null;
 const glyphs = async (doc, text) => { if (!await sheet) return false; const got = await Promise.all([400, 700].map(w => doc.fonts.load(`${w} 16px "Noto Serif TC"`, text))); return got.every(f => f.length > 0); };
 export function fetchSerif(doc = document) {
@@ -32,7 +33,7 @@ export const serifReady = (doc, text, ms = SERIF_WAIT) => { let t = 0; return Pr
 export const THINK = Object.freeze({ least: 2, most: 5 });
 export const noLink = e => (e?.code === 'story_no_link' ? e.less > 0 ? `還少 ${e.less} 頁` : e.more > 0 ? `有 ${e.more} 頁用不到` : '這幾頁好像湊不起來' : e?.code === 'story_busy' ? '先歇一下，等一會兒再想' : '現在想不出來，等一下再試試。');
 
-export function openStoryBook({ send, solve = () => false, home, kind = 'main', chapter = null, face = null, me = null, voice = () => null, hush = () => {}, fresh = [], done = () => {}, doc = document }) {
+export function openStoryBook({ send, solve = () => false, home, kind = 'main', chapter = null, face = null, me = null, voice = () => null, hush = () => {}, fresh = [], travel = null, done = () => {}, doc = document }) { // travel：蝴蝶翅膀要用的（odin-story-ui.mjs），沒有就只有提示
   const el = (tag, cls, text = '') => { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; if (/^[「『]/.test(text)) e.dataset.hang = '1'; return e; }, key = (cls, text) => Object.assign(el('button', cls, text), { type: 'button' });
   const page = el('section', 'story-book'), head = el('header', 'story-book-head'), back = key('story-book-back', '返回'), tabs = el('div', 'story-book-tabs'), paper = el('div', 'story-book-paper'), ribbon = key('story-book-ribbon', ''), named = el('h2', 'story-book-name'), pieces = el('div', 'story-frontis'), sheet = el('div', 'story-book-sheet'), under = el('div', 'story-book-under'), prev = key('story-corner story-corner-prev', ''), number = key('story-book-number', ''), next = key('story-corner story-corner-next', ''), body = el('div', 'story-book-body'), foot = el('footer', 'story-book-foot'), said = el('p', 'story-book-said'), way = key('story-book-way', '給我一點方向'), think = key('story-book-think', '放在一起想想'), go = key('story-book-go', '想想看'), count = el('p', 'story-sr'), picks = []; // picks：挑了哪幾頁，照點的順序
   page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', '手札'); said.setAttribute('role', 'status'); said.hidden = true; count.setAttribute('role', 'status'); /* 挑了幾頁：只給螢幕閱讀器念 */ tabs.setAttribute('role', 'tablist');
@@ -45,7 +46,16 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   let virgin = Boolean(me) && !recall(); // 第一次翻開：從扉頁看起，有新的一頁也不跳過去
   fetchSerif(doc); page.dataset.serif = 'wait'; void serifReady(doc, WORDS).then(ok => { page.dataset.serif = ok ? 'web' : 'own'; if (!ok) body.dataset.serif = 'own'; });
   const lettered = async r => { if (body.dataset.serif !== 'own' && !await serifReady(doc, wordsOf(r) + (me?.name ?? ''))) body.dataset.serif = 'own'; }; // 內容要用的字到齊才寫；等不到，內頁這次就用內建宋體
-  function side(k) { if (kind !== k) { kind = k; step = 1; way.textContent = '給我一點方向'; } } // 換邊：方向從頭問起
+  function side(k) { if (kind !== k) { kind = k; fold(); ask(1); } } // 換邊：方向從頭問起
+  const ASKS = ['給我一點方向', '再說清楚一點', '再問一次'], ask = n => { step = n; way.textContent = ASKS[n - 1]; }, turns = wingTurns(doc.defaultView, me?.id);
+  let gift = null; function fold() { if (!gift) return; gift.close(); gift = null; delete page.dataset.wing; way.hidden = thinking; said.replaceChildren(); said.hidden = true; ask(1); } // 沒點翅膀就翻頁走掉：收起來
+  function give(r, since) { // 問到第三次：旁白念一句、字幕寫在提示的位置，翅膀跟著浮出來
+    fold(); page.dataset.wing = '1'; way.hidden = true; const from = kind; turns.next('wing'); if (!r.line) said.textContent = GUIDE.wing(r);
+    gift = createGift({ r, into: said, home: foot, since, win: doc.defaultView, player: () => (player = voiceElement(doc.defaultView, player ?? voice())), hush, blocked: travel.blocked, take: async early => {
+      if (travel.hunting()) { gift.quiet(); if (!await askStop({ page, name: r.name, cover: end => { over = end; } })) return false; } if (!open) return false;
+      if (early && r.hasty) turns.next('hasty'); setTimeout(() => { close(); travel.fly(from, early ? r.hasty : null); }); return true;
+    } });
+  }
   const para = (cls, text) => { const e = el('p', cls), n = doc.defaultView ? text.search(/\p{Script=Han}(?:\P{Script=Han}*\p{Script=Han}){2}\P{Script=Han}*$/u) : 0; if (n > 0) { e.append(text.slice(0, n), el('span', 'story-keep', text.slice(n))); if (/^[「『]/.test(text)) e.dataset.hang = '1'; } else e.textContent = text; return e; }; // 最後三個字不拆開，不會一個字自己一行
   const clue = c => { const a = el('article', 'story-clue'), h = el('h4', '', c.name); h.append(el('i', 'story-pick')); a.append(h, para('story-clue-page', c.page)); if ('from' in c) a.append(el('small', 'story-clue-from', c.from === null ? '自己想出來的' : `從${c.from}那裡知道的`)); if (c.hint) a.append(para('story-clue-hint', c.hint)); if (c.old) a.dataset.old = '1'; else { a.dataset.id = c.id; a.addEventListener('click', () => pick(c.id)); a.addEventListener('keydown', event => { if (thinking && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (!event.repeat) pick(c.id); } }); } return a; }; // old：上一輪記下的，只能看
   function image(src) { // 翻到那一頁才載（data-src）；只收自己網站的圖；載不到就整塊拿掉
@@ -87,7 +97,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   }
   function tell(text) { said.textContent = text; said.hidden = !text; }
   function pick(id) { if (!thinking || trying) return; const at = picks.indexOf(id); if (at >= 0) picks.splice(at, 1); else if (picks.length >= THINK.most) { tell(`一次最多放 ${THINK.most} 頁`); return; } else picks.push(id); tell(picks.length ? '' : '挑幾頁你覺得有關的'); mark(); }
-  function ponder(on) { thinking = on; picks.length = 0; tell(on ? '挑幾頁你覺得有關的' : ''); mark(); pages?.fit(); }
+  function ponder(on) { fold(); thinking = on; picks.length = 0; tell(on ? '挑幾頁你覺得有關的' : ''); mark(); pages?.fit(); }
   async function attempt() {
     if (trying || picks.length < THINK.least) return; trying = true; const held = doc.activeElement === go; go.disabled = true; body.dataset.busy = '1'; tell('');
     try { const r = await send('solve', { clues: [...picks] }); await lettered(r); trying = false; if (!open) return; ponder(false); found(r); }
@@ -155,16 +165,16 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
     layout.lay(plan, two);
   }
   async function load(want, at = 1) {
-    const mine = ++turn; quiet(); for (const [k, b] of Object.entries(tab)) b.setAttribute('aria-selected', String(k === kind)); page.dataset.kind = kind; body.dataset.busy = '1';
+    const mine = ++turn; quiet(); fold(); for (const [k, b] of Object.entries(tab)) b.setAttribute('aria-selected', String(k === kind)); page.dataset.kind = kind; body.dataset.busy = '1';
     try { const r = await send('book', { ...(want === null ? {} : { chapter: want }), ...(at > 1 ? { page: at } : {}) }); if (mine === turn && open) await lettered(r); const all = askFaces(r); let late = true; await Promise.race([all.then(() => { late = false; }), new Promise(ok => { setTimeout(ok, SERIF_WAIT); })]); if (mine !== turn || !open) return; if (me && kind === 'main' && want !== null && r.chapters?.length && !r.chapters.some(c => c.chapter === r.chapter)) { void load(null); return; } /* 上次看的那一章現在沒開 */ if (kind === 'main') last = r.chapter; const key = kind === 'side' ? 9999 : r.chapter, draw = () => paint(r, at > 1); if (pages && shown !== null && key !== shown && !over) pages.swap(key > shown, draw); else draw(); shown = key; listed = kind === 'main' ? (r.chapters ?? []).filter(c => c.chapter > 0) : []; page.dataset.side = kind === 'side' || r.chapters?.some(c => c.chapter === 0) ? '1' : ''; /* 支線還沒開、一條支線線索都沒有：主線／支線那一排不出現，位置留白 */ if (late) void all.then(() => { if (mine === turn && open) { compose(); pages?.fit(); } }); /* 人像名單晚到：到了再排一次 */ if (r.film) void first(r.film).then(ok => { if (ok && mine === turn) void load(want); }); }
     catch { if (mine === turn && open && at === 1) { const b = key('story-more', '再打開一次'); b.addEventListener('click', () => void load(want, at)); plan = []; body.replaceChildren(el('p', 'story-empty', '手札暫時翻不開。'), b); pages?.refresh(); } }
     finally { if (mine === turn) delete body.dataset.busy; }
   }
   way.addEventListener('click', async () => { // 一次說一點：先說在哪座城，再按才說找誰
-    if (way.disabled) return; way.disabled = true; const k = kind; try { const r = await send('guide', { step, kind: k }); await lettered(r); if (!open || k !== kind || thinking) return; said.textContent = (GUIDE[r.say] ?? GUIDE.none)(r); step = r.say === 'town' ? 2 : 1; way.textContent = r.say === 'town' ? '再說清楚一點' : '給我一點方向'; } catch { if (open && k === kind && !thinking) said.textContent = '現在想不出來，等一下再看看。'; } finally { if (!thinking && k === kind) said.hidden = false; way.disabled = false; }
+    if (way.disabled) return; way.disabled = true; const k = kind, since = performance.now(); try { const r = await send('guide', { step, kind: k, ...(step > 1 && travel && turns.now()) }); if (r.say !== 'wing') await lettered(r); /* 翅膀不等字型 */ if (!open || k !== kind || thinking) return; if (r.say === 'wing' && travel) { give(r, since); return; } said.textContent = (GUIDE[r.say] ?? GUIDE.none)(r); ask(r.say === 'town' ? 2 : r.again && travel ? 3 : 1); if (r.again && travel) travel.warm(page, r.voice); if (r.say === 'here') travel?.near(r.spot); } catch { if (open && k === kind && !thinking) said.textContent = '現在想不出來，等一下再看看。'; } finally { if (!thinking && k === kind) said.hidden = false; way.disabled = false; }
   });
   const esc = event => { if (event.key !== 'Escape') return; if (over) over(); else close(); }, was = doc.activeElement;
-  function close() { if (!open) return; open = false; quiet(); over?.(); pages?.close(); doc.removeEventListener('keydown', esc); page.remove(); was?.focus?.({ preventScroll: true }); done(); }
+  function close() { if (!open) return; open = false; gift?.close(); quiet(); over?.(); pages?.close(); doc.removeEventListener('keydown', esc); page.remove(); was?.focus?.({ preventScroll: true }); done(); }
   const heading = (n, at) => { const text = n > 0 ? chapterName : ''; if (named.textContent !== text) named.textContent = text; const front = n >= 0 ? '' : at === 0 && body.querySelector('.story-fly') ? 'fly' : '1'; if ((page.dataset.front ?? '') !== front) { if (front) page.dataset.front = front; else delete page.dataset.front; } }; // 頁首：這一頁所屬的章名。扉頁、序、目錄不寫，標籤和按鈕也收起來；章名那一頁正文已經有大標，也不寫。支線伺服器沒有給名字，空著
   sheet.addEventListener('click', () => soak?.());
   function toIndex() { // 點頁碼、右上角那條書籤帶：翻到目錄那一頁；在別章、支線就先翻回書的前面
@@ -173,6 +183,6 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   for (const b of [number, ribbon]) b.addEventListener('click', toIndex);
   back.addEventListener('click', close); doc.addEventListener('keydown', esc); for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'click']) page.addEventListener(type, event => event.stopPropagation(), { passive: true });
   (typeof home === 'function' ? home() : home).append(page); back.focus({ preventScroll: true }); void load(kind === 'side' ? 0 : chapter ?? recall()?.c ?? null);
-  if (doc.defaultView) Promise.all([import('./odin-story-pages.mjs'), import('./odin-story-layout.mjs')]).then(([{ createPages, dressBook }, { createLayout }]) => { if (!open) return; layout = createLayout({ page, body, redo: () => pages?.fit() }); pages = createPages({ sheet, body, prev, next, number, arrange, laid, kept: remember, onto: heading, turned: () => { quiet(); soak?.(); }, ready: () => !over && !page.querySelector('.story-found'), win: doc.defaultView }); pages.refresh(aim); dressBook({ page, bent: pages.bent, win: doc.defaultView }); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; void ink.then(m => m.loadArt(img), () => { img.src = img.dataset.src; }); } }); // 載不到翻頁：一長頁往下捲
+  if (doc.defaultView) Promise.all([import('./odin-story-pages.mjs'), import('./odin-story-layout.mjs')]).then(([{ createPages, dressBook }, { createLayout }]) => { if (!open) return; layout = createLayout({ page, body, redo: () => pages?.fit() }); pages = createPages({ sheet, body, prev, next, number, arrange, laid, kept: remember, onto: heading, turned: () => { quiet(); soak?.(); fold(); }, ready: () => !over && !page.querySelector('.story-found'), win: doc.defaultView }); pages.refresh(aim); dressBook({ page, bent: pages.bent, win: doc.defaultView }); }, () => { page.dataset.flat = '1'; for (const img of body.querySelectorAll('img[data-src]')) { img.loading = 'lazy'; void ink.then(m => m.loadArt(img), () => { img.src = img.dataset.src; }); } }); // 載不到翻頁：一長頁往下捲
   return { close, page, reload: () => load(kind === 'side' ? 0 : last), state: () => ({ open, kind, thinking, picks: [...picks] }), pages: () => pages?.state() ?? { paper: null } };
 }

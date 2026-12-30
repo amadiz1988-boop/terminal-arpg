@@ -39,9 +39,10 @@ export function allocationPayload(action, body) {
 //   farmProfile(account) -> object   the player's farm settings without a map (player config, 0 SQL)
 //   currentRevision(account) -> integer | null   town only; copy the healthy accepted mirror's rev, never wait/read SQL
 //   weatherView(eventId, mapId) -> {x,y} | null   the standing place of a weather event that is on now (town only, memory)
+//   storyTarget(account, kind) -> {map,x,y,here} | null   手札的蝴蝶翅膀：剛剛說出名字、也拿到翅膀的那一位在哪，伺服器自己算（town only）
 //   enqueue(account, charId, {action, commandId, expectedRevision}, payload) -> command view   (the one INSERT)
 //   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
-export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse, weatherView = () => null,
+export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse, weatherView = () => null, storyTarget = async () => null,
   allocateStat, allocateSkill }) {
   const allocationRows = {
     'stat.allocate': { status: 400, message: '無效的能力值', field: 'stat', enqueue: allocateStat },
@@ -75,7 +76,12 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     if (!Number.isSafeInteger(charId) || charId <= 0) throw refuse(409, 'CHARACTER_REQUIRED', 'refused');
     // Body first: a malformed press costs nothing, not even a cache look.
     const commandId = commandIdOf(body);
-    const mapId = row.id === 'farm.start' ? null : mapOf(body);
+    const storyGo = row.id === 'travel.town' && body?.storyGo !== undefined ? body.storyGo : null;
+    if (storyGo !== null) { // 網頁只說「我要飛」（主線／支線）；座標、人物編號、地圖都不收，送了就拒絕
+      const extra = ['mapId', 'x', 'y', 'npc', 'spot', 'cast', 'weatherEvent', 'view', 'preservePendingTeleport'].filter(k => body[k] !== undefined);
+      if ((storyGo !== 'main' && storyGo !== 'side') || extra.length) throw refuse(422, 'invalid_destination', 'invalid');
+    }
+    const mapId = row.id === 'farm.start' || storyGo ? null : mapOf(body);
     const preserveTrip = row.id === 'travel.town' && body?.preservePendingTeleport === true;
     if (preserveTrip && mapId !== HUB_MAP) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'invalid');
     const capability = capabilities.read(account);
@@ -88,6 +94,10 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
       if (!mapRow('farm', mapId)) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
       payload = { targetMap: mapId, kind: 'farm', anchorX: 0, anchorY: 0, intentVersion: INTENT_VERSION,
         farmProfile: await farmProfile(account) };
+    } else if (storyGo) {
+      const target = await storyTarget(account, storyGo);
+      if (!target) throw refuse(409, 'STORY_GO_NONE', 'refused'); // 沒走完三步、換了下一位、還沒開放、人不在場
+      payload = { targetMap: target.map, kind: 'town', anchorX: target.x, anchorY: target.y, intentVersion: INTENT_VERSION, ...(target.here && { storyGo: true }) }; // storyGo：同一張圖也飛（Native 要認得才會開）
     } else {
       const town = mapRow(body?.view === true ? 'view' : 'town', mapId); // 觀賞區要明說：prt_fild05 同時是城鎮目的地
       if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');

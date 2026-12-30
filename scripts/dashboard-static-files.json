@@ -402,6 +402,7 @@
     "odin-story-marks.mjs",
     "odin-story-talk.mjs",
     "odin-story-book.mjs",
+    "odin-story-go.mjs",
     "odin-story-pages.mjs",
     "odin-story-paper.mjs",
     "odin-story-print.mjs",
