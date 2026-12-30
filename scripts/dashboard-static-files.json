@@ -387,6 +387,7 @@
     "odin-nature-body.mjs",
     "odin-sea-event.mjs",
     "odin-sea-surge.mjs",
+    "odin-wade.mjs",
     "odin-trip-lines.mjs",
     "odin-npc-chat.mjs",
     "odin-npc-voice.mjs",
