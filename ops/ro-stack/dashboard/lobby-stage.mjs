@@ -377,7 +377,7 @@ export function mountLobbyStage(panel) {
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel
     body.classList.add('lobby-live');
-    syncControls(); void showFilm();
+    syncControls(); void showFilm(); window.dispatchEvent(new Event('lobby:controls')); // 手札的入口掛在這一排（odin-story-ui.mjs）
   };
   const unmount = () => {
     releaseFilm();
@@ -385,7 +385,7 @@ export function mountLobbyStage(panel) {
     rotateDiag.clear();
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
-    body.classList.remove('lobby-live', 'lobby-eye-off');
+    body.classList.remove('lobby-live', 'lobby-eye-off'); window.dispatchEvent(new Event('lobby:controls'));
   };
 
   // The lobby is up only while its panel is the active one and the game (not the login screens) is shown.
