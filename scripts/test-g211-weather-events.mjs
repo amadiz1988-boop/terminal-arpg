@@ -152,7 +152,7 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
 });
 
 // 大船、飛空艇：預設關＝和沒有這兩筆一樣；打開只靠改資料（暫存夾裡改），排程、播報、標示、飛過去的觀賞點就都有了
-const copied = async (dir, name, edit) => { const home = mkdtempSync(join(dir, `${name}-`)); for (const f of ['odin-weather-events.mjs', 'odin-weather-spots.mjs', 'odin-weather-marks.mjs', 'odin-gfx-sky.mjs']) copyFileSync(join(DASH, f), join(home, f)); const at = join(home, 'odin-weather-spots.mjs'); writeFileSync(at, edit(allOn(readFileSync(at, 'utf8')))); const load = f => import(pathToFileURL(join(home, f)).href); return { E: await load('odin-weather-events.mjs'), S: await load('odin-weather-spots.mjs'), M: await load('odin-weather-marks.mjs') }; };
+const copied = async (dir, name, edit) => { const home = mkdtempSync(join(dir, `${name}-`)); for (const f of ['odin-weather-events.mjs', 'odin-weather-spots.mjs', 'odin-weather-marks.mjs', 'odin-gfx-sky.mjs', 'odin-weather-orders.mjs']) copyFileSync(join(DASH, f), join(home, f)); const at = join(home, 'odin-weather-spots.mjs'); writeFileSync(at, edit(allOn(readFileSync(at, 'utf8')))); const load = f => import(pathToFileURL(join(home, f)).href); return { E: await load('odin-weather-events.mjs'), S: await load('odin-weather-spots.mjs'), M: await load('odin-weather-marks.mjs') }; };
 void test('觀賞事件（大船、飛空艇）：預設關；打開就排、天氣警報優先時只播取消那一句', async () => {
   assert.deepEqual(spots.SHOWS.map(s => [s.kind, s.on]), [['ship', false], ['airship', false]]); assert.ok(month(events, STARTS[0]).every(e => !e.show));
   const csv = spots.SHOWS.flatMap(s => Object.values(s.says).flat()); assert.equal(new Set(csv).size, 12, '台詞檔 12 句（結尾另計）'); for (const s of spots.SHOWS) assert.ok(s.at - s.lead >= 0 && s.at + s.come + s.stay + s.leave <= s.every && 240 % s.every === 0, `${s.kind} 落在同一段裡`);
@@ -200,7 +200,7 @@ void test('改壞任何一條規則，檢查會變紅', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'weather-mutants-'));
   try {
     for (const [i, [check, file, from, to, why]] of MUTANTS.entries()) {
-      const home = mkdtempSync(join(dir, `${i}-`)); for (const f of [EV, SP, 'odin-gfx-sky.mjs']) copyFileSync(join(DASH, f), join(home, f));
+      const home = mkdtempSync(join(dir, `${i}-`)); for (const f of [EV, SP, 'odin-gfx-sky.mjs', 'odin-weather-orders.mjs']) copyFileSync(join(DASH, f), join(home, f));
       writeFileSync(join(home, SP), allOn(readFileSync(join(home, SP), 'utf8'))); const source = readFileSync(join(home, file), 'utf8').replaceAll('\r\n', '\n'); assert.equal(source.split(from).length, 2, `${why}：原文要剛好一處`);
       writeFileSync(join(home, file), source.replace(from, () => to));
       const load = f => import(pathToFileURL(join(home, f)).href), mutant = { E: await load(EV), S: spots }; assert.throws(() => CHECKS[check](mutant), undefined, `活著的改壞：${why}`);

@@ -4,6 +4,7 @@
 //   種類用洗牌：大型幾種就幾輪、小型兩種一輪，一袋裡一定各輪到一次；那一輪排不進去的（例如雨沒停就沒有彩虹）換別種補。
 import { GAME_DAY, GAME_EPOCH, gameDay, gameHour, hash32, weatherAt } from './odin-gfx-sky.mjs';
 import { KINDS, LINES, PLACES, SHOWS, placeName, placesOf } from './odin-weather-spots.mjs';
+import { mergeOrderedEvents, normalizeOrders, orderEvent, orderHost, orderPhases } from './odin-weather-orders.mjs'; // 點播單（伺服器設定檔排的）：沒有點播單時下面每一條都和原來一模一樣
 
 const MIN = 60e3, unit = (...p) => hash32('wx', ...p) / 4294967296, pickOf = (list, ...p) => list[Math.floor(unit(...p) * list.length)];
 export const CYCLE = 4 * 3600e3, AHEAD = 2 * 3600e3, SOON = 10 * MIN;
@@ -103,7 +104,15 @@ export function intensityAt(event, ms) {
   else if (phase === 'peak') v = 1; else if (phase === 'fade') v = 1 - ease((ms - p.fade) / (p.clear - p.fade));
   return v * event.strength;
 }
-const during = (ms, ahead) => cyclesBetween(ms, ms + ahead).filter(e => e.phases.clear > ms && e.phases.announce <= ms + ahead).sort((a, b) => a.phases.announce - b.phases.announce || a.number - b.number);
+// 點播單：伺服器推送下來的那一份（頁面）或設定檔讀到的那一份（伺服器）。換一份就整份換掉，取消的立刻消失；空的＝自動排程原封不動
+let orderedOrders = Object.freeze([]);
+export const setWeatherOrders = raw => (orderedOrders = normalizeOrders(raw));
+export const weatherOrders = () => orderedOrders;
+const during = (ms, ahead) => {
+  const relevant = orderedOrders.filter(o => { const p = orderPhases(o); return p.clear > ms && p.announce <= ms + ahead; });
+  const from = relevant.length ? Math.min(ms, ...relevant.map(o => orderPhases(o).announce)) : ms, to = relevant.length ? Math.max(ms + ahead, ...relevant.map(o => orderPhases(o).clear)) : ms + ahead;
+  return mergeOrderedEvents(cyclesBetween(from, to), relevant).filter(e => e.phases.clear > ms && e.phases.announce <= ms + ahead).sort((a, b) => a.phases.announce - b.phases.announce || a.number - b.number);
+};
 // 主函式：current 已發布、還沒解除；upcoming 未來兩小時內會發布的
 export function eventsAt(ms, ahead = AHEAD) {
   const list = during(ms, ahead).filter(e => !e.held);
@@ -165,12 +174,14 @@ export function cycleNotices(cycle) {
   const from = firstHost(cycle), by = step(cycle);
   return bare(cycle).map((n, i) => ({ ...n, host: mod(from + i * by, HOSTS), grade: n.event.grade, words: wordsOf(n.event, n.moment, n.at) }));
 }
-// (from, to] 之間該播的；下一則（最多往後看兩輪）
-export function noticesBetween(from, to) { const out = []; for (let c = cycleAt(from); c <= cycleAt(to); c++) out.push(...cycleNotices(c).filter(n => n.at > from && n.at <= to)); return out; }
-export function nextNotice(ms) { for (let c = cycleAt(ms); c <= cycleAt(ms) + 2; c++) { const n = cycleNotices(c).find(x => x.at > ms); if (n) return n; } return null; }
+// 點播的播報：和自動的一樣一件事兩則（預告、正在發生），主播照編號輪
+const orderedNotices = (from, to) => orderedOrders.flatMap(order => { const event = orderEvent(order); return momentsOf(event).filter(([, at]) => at > from && at <= to).map(([moment, at]) => ({ id: `${event.id}:${moment}`, event, moment, at, host: orderHost(order), grade: event.grade, words: wordsOf(event, moment, at) })); });
+// (from, to] 之間該播的；下一則（最多往後看兩輪，點播的也算）
+export function noticesBetween(from, to) { const out = []; for (let c = cycleAt(from); c <= cycleAt(to); c++) out.push(...cycleNotices(c).filter(n => n.at > from && n.at <= to)); return [...out, ...orderedNotices(from, to)].sort((a, b) => a.at - b.at || a.event.number - b.event.number); }
+export function nextNotice(ms) { let next = orderedNotices(ms, Infinity)[0] ?? null; for (let c = cycleAt(ms); c <= cycleAt(ms) + 2; c++) { const n = cycleNotices(c).find(x => x.at > ms); if (n) { if (!next || n.at <= next.at) next = n; break; } } return next; }
 // 這一刻該播的（還沒結束的每件事各一則，字照現在算）：正在發生的先、天氣先於觀賞事件、大型先、誰的高峰近誰先。頁面開著、剛打開、回到前景都只問這一個，播過沒有由頁面自己記
 export function noticesNow(ms) {
   const rank = n => (n.moment === 'now' ? 0 : 10) + (n.event.show ? 5 : 0) + (n.event.size === 'big' ? 0 : 1);
-  return during(ms, 0).map(event => { const moment = momentAt(event, ms), id = `${event.id}:${moment}`, { host, grade } = cycleNotices(cycleAt(event.phases.announce)).find(n => n.id === id); return { id, event, moment, at: ms, host, grade, words: wordsOf(event, moment, ms) }; })
+  return during(ms, 0).map(event => { const moment = momentAt(event, ms), id = `${event.id}:${moment}`, grade = event.grade, host = cycleNotices(cycleAt(event.phases.announce)).find(n => n.id === id)?.host ?? orderHost(event); return { id, event, moment, at: ms, host, grade, words: wordsOf(event, moment, ms) }; })
     .sort((a, b) => rank(a) - rank(b) || a.event.phases.peak - b.event.phases.peak || a.event.number - b.event.number);
 }

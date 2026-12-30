@@ -18,8 +18,10 @@ export function createWeatherForce({ on, send, now = Date.now, events = eventsAt
   function wake() {
     clearTimer(timer); timer = null;
     const ms = now(); for (const [id, m] of sent) if (ms >= m.until) sent.delete(id);
-    if (!on()) { for (const id of sent.keys()) if (send({ type: 'cancel', id })) sent.delete(id); return; } // 開關關掉：正在推人的立刻收掉；連線不在就等連上再收
-    const { current, upcoming } = events(ms, HORIZON), all = [...current, ...upcoming].map(e => [e.phases.warn, forceOf(e)]).filter(([, m]) => m);
+    const cancel = id => { if (send({ type: 'cancel', id })) sent.delete(id); };
+    if (!on()) { for (const id of [...sent.keys()]) cancel(id); return; } // 開關關掉：正在推人的立刻收掉；連線不在就等連上再收
+    const { current, upcoming } = events(ms, HORIZON), all = [...current, ...upcoming].map(e => [e.phases.warn, forceOf(e)]).filter(([, m]) => m), live = new Set(all.map(([, m]) => m.id));
+    for (const id of [...sent.keys()]) if (!live.has(id)) cancel(id); // 點播取消了、或被硬排的蓋掉了：已經送出去的收回來
     for (const [at, m] of all) if (at <= ms && !sent.has(m.id) && send({ type: 'start', ...m })) sent.set(m.id, m);
     timer = setTimer(wake, Math.max(20, Math.min(ms + HORIZON, ...all.map(([at]) => at).filter(at => at > ms)) - ms)); timer?.unref?.();
   }
