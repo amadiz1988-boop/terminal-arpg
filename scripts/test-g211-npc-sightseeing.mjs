@@ -115,14 +115,17 @@ test('岸上的自言自語：只有有話說的本地人出聲（照「城:編�
     if (here.size) { berths++; if (cues.size) spoke++; } assert.ok([...cues.values()].every(Boolean), '抽到的人都真的有話'); }
   assert.ok(berths >= 4 && spoke >= berths - 1, `${spoke}/${berths} 班有人出聲`);
 });
-test('★接上真的船班：總開關關著什麼都不載；開著時甲板上有人、岸上的人跟著船轉身；還沒畫出來的海船沒有人等', async () => {
+test('★接上真的船班：總開關關著什麼都不載；開著時甲板上有人、岸上的人跟著船轉身；海船也有人搭、有人等', async () => {
   let asked = 0; assert.equal(await real.mountShipSights({ on: () => true, open: false, mount: () => { asked++; } }), null); assert.equal(asked, 0);
   let on = true, got = null; const s = await real.mountShipSights({ on: () => on, open: true, attach: v => { got = v; }, away: travel.away, charId: () => 1, store: null, get: async url => (url.endsWith('sight.json') ? data : book) }); assert.equal(got, s);
-  const deck = Object.keys(real.decks)[0], cells = readCells(deck), town = s.town(deck, null, cells); assert.deepEqual([s.has(deck), s.has('einbroch'), s.has('yuno'), s.has('alberta')], [true, true, true, false]);
+  const deck = Object.keys(real.decks)[0], cells = readCells(deck), town = s.town(deck, null, cells); assert.deepEqual([s.has(deck), s.has('einbroch'), s.has('yuno'), s.has('alberta')], [true, true, true, true]);
   const first = Number(real.ships.flightAt('air', Date.UTC(2026, 11, 31), GAME_EPOCH).id.split('-')[1]), L = Array.from({ length: 24 }, (_, k) => real.ships.flight('air', first + k, GAME_EPOCH)); let seen = 0, moved = 0;
   for (const f of L) { const who = new Map(); play(town, f.openAt, f.arriveAt, 5000, (p, o, t, st) => { if (!o || st?.f.id !== f.id) return; assert.ok(cells(Math.round(o.x), Math.round(o.y)), '站在甲板上'); (who.get(p) ?? who.set(p, new Set()).get(p)).add(st.act); }); if (who.size) seen++; if ([...who.values()].every(v => v.size >= 3)) moved++; }
   assert.ok(seen >= 16, `${seen}/24 班有人搭`); assert.equal(moved, 24, '每個人都換過三種行動');
   const f = L.find(v => v.from === 'einbroch'), at = real.face('einbroch', f.departAt - 60000), b = real.ships.BERTH.air.einbroch; assert.ok(Math.hypot(at[0] - b.x, at[1] - b.y) < 3); assert.equal(real.face('yuno', f.departAt - 60000), null); assert.ok(real.quiet(f).length > 0 && real.quiet(f).every(([a, z]) => z > a));
+  const sea = Object.keys(real.decks)[1], planks = readCells(sea), cabin = s.town(sea, null, planks), one = Number(real.ships.flightAt('ship', Date.UTC(2026, 11, 31), GAME_EPOCH).id.split('-')[1]); let sailed = 0;
+  for (const v of Array.from({ length: 12 }, (_, k) => real.ships.flight('ship', one + k, GAME_EPOCH))) { let any = false; play(cabin, v.openAt, v.arriveAt, 5000, (p, o, t, st) => { if (!o || st?.f.id !== v.id) return; any = true; assert.ok(planks(Math.round(o.x), Math.round(o.y)), '站在海船甲板上'); }); if (any) sailed++; }
+  assert.equal(sailed, 6, `從艾爾貝塔開的 6 班都有人搭（依斯魯得碼頭沒有排等船的人）`);
   assert.ok(L.some(v => s.crew(v).length)); on = false; assert.equal(s.has(deck), false);
 });
 void test('航班沒開時沒有人搭；頁面開著時才開航，同一班馬上有人（沒開的結果不記住）', () => {

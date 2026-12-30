@@ -63,6 +63,7 @@ export function loadPinnedCaches(nativeRoot, pins = PINS, { pinned = true } = {}
     sources.push({ path: pin.path, pin: pin.pin, sha256: pin.sha256 });
     for (const map of maps) if (!merged.has(map.name)) merged.set(map.name, { ...map, source: pin.path });
   }
+  for (const { targetMap, scene, own } of Object.values(DECKS)) if (own && merged.has(targetMap)) merged.set(scene, { ...merged.get(targetMap), name: scene });
   return { merged, sources };
 }
 
