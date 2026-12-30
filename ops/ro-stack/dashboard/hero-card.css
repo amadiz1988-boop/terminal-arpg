@@ -78,7 +78,7 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
   .hc-chat > :not(.hc-face), .hc-chat .odin-chat > *, .hc-row > * { pointer-events: auto; } .hc-row > .hc-face { pointer-events: none; }
   .hc-chat .odin-chat > .odin-chat-wait { left: calc(var(--hc-x) + 18px); right: calc(var(--hc-end) + 18px); bottom: 4px; pointer-events: none; }
   .hc-chat .hc-plate, .hero-card:not(.hc-low) .hc-row .hc-plate { left: var(--hc-x); right: var(--hc-end); border-radius: 24px; }
-  .hc-chat .hc-face, .hero-card:not(.hc-low) .hc-row .hc-face { bottom: calc(-1 * var(--hc-lift)); } .hc-chat .odin-chat > header b { top: auto; bottom: calc(-1 * var(--hc-lift)); }
+  .hc-chat .hc-face, .hero-card:not(.hc-low) .hc-row .hc-face { bottom: calc(-1 * var(--hc-lift)); } .hc-chat .odin-chat > header b { top: auto; bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--kb, 0px)) - var(--hc-lift)); }
   html .hero-card.hc-low .hc-row { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(370px, 44%); bottom: 20px; } .hc-low .hc-row .hc-plate { border-radius: 0 24px 24px; }
   body:has(.hero-card:is(.hc-is-chat, .hc-is-pass:not(.hc-low))) #game :is(.odin-minimap, #chatDockToggle) { visibility: hidden !important; } /* 左上小地圖、左下聊天鈕先讓給人像；只是看不見，使用者自己收起的狀態不動 */
 }
