@@ -45,17 +45,21 @@
 #game .wear-book .wear-kinds button { display: grid; justify-items: center; align-content: center; padding: 0 12px; line-height: 16px; }
 #game .wear-book .wear-kinds small { display: block; font-size: 11px; line-height: 13px; font-weight: 600; color: var(--lg-ink-soft); font-variant-numeric: tabular-nums; }
 #game .wear-book .wear-kinds .done small { color: #ffe08a; }
-#game .wear-book .wear-kinds .wear-new { position: absolute; right: 2px; top: -3px; margin: 0; }
+#game .wear-book .wear-kinds .wear-new { position: absolute; right: 4px; top: 1px; width: 8px; height: 8px; margin: 0; padding: 0; font-size: 0; } /* 這裡沒有位置放字，只點一個紅點 */
 /* 這一類的收集進度；搜尋時換成找到幾件。 */
-#game .wear-line { display: flex; align-items: center; gap: 10px; flex: none; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#game .wear-line { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #game .wear-track { flex: 1; min-width: 40px; height: 5px; border-radius: 99px; background: rgb(255 255 255 / 18%); overflow: hidden; }
 #game .wear-track > i { display: block; height: 100%; border-radius: inherit; background: #fff; transform: scaleX(0); transform-origin: left; }
 #game .wear-line.done .wear-track > i { background: #ffd766; box-shadow: 0 0 8px #ffd766; }
-#game .wear-line.plain .wear-track { display: none; }
-#game .wear-line.plain > span { overflow: hidden; text-overflow: ellipsis; }
+/* 兩段字都留好最長的寬度：數字變長時，進度條和旁邊的字不會動。 */
+#game .wear-percent { flex: none; min-width: 3.8em; }
+#game .wear-have { flex: none; min-width: calc(4.2em + var(--digits, 4) * 2ch); text-align: right; }
+#game .wear-have small { font-size: inherit; opacity: .6; }
+#game .wear-line.plain :is(.wear-track, .wear-percent, .wear-have), #game .wear-line:not(.plain) .wear-found { display: none; }
+#game .wear-line.plain > .wear-found { overflow: hidden; text-overflow: ellipsis; }
 #game :is(.wear-main, .wear-list, .wear-hints, .wear-find, .wear-about, .wear-total, .wear-line, .wear-unsaved, .wear-tool, .wear-menu)[hidden], #game .svc.wear button[hidden] { display: none; }
 /* 搜尋 */
-#game .wear-find { display: flex; align-items: center; gap: 6px; flex: none; }
+#game .wear-find { margin-bottom: 8px; display: flex; align-items: center; gap: 6px; flex: none; }
 #game .wear-field { position: relative; flex: 1; min-width: 0; }
 #game .wear-field input { width: 100%; height: 44px; margin: 0; padding: 0 44px 0 16px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 92%); color: #2a2d3a; font: 600 16px/44px "Noto Sans TC", "Microsoft JhengHei", sans-serif; outline: none; -webkit-appearance: none; appearance: none; }
 #game .wear-field input::placeholder { color: #6b7080; font-size: 13px; }
@@ -73,6 +77,7 @@
 #game .svc.wear.wear-search { --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .2); }
 #game .svc.wear.wear-typing.wear-search { --svc-top: calc(var(--wear-top) + 46px); --svc-bottom: calc(var(--wear-kb) + 6px); }
 #game .svc.wear.wear-typing.wear-search .svc-board { padding-block: 8px; gap: 6px; }
+#game :is(.wear-search, .wear-tall) .wear-doll { bottom: 0; }
 #game .wear-search :is(.wear-tools, .wear-worn, .wear-unsaved, .wear-total, .wear-grow) { display: none; }
 #game .wear-typing.wear-search > .svc-film { visibility: hidden; }
 #game .wear-new { margin-left: 5px; padding: 0 5px; border-radius: 99px; background: #e2574c; color: #fff; font-size: 11px; line-height: 16px; font-weight: 700; }
@@ -85,6 +90,7 @@
 #game .wear-pick .wear-icon { flex: 1; min-height: 0; width: 44px; }
 #game .wear-pick b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 16px; }
 #game .wear-tile.off .wear-icon { opacity: .4; filter: grayscale(1); }
+#game .wear-search .wear-tile.off .wear-icon { opacity: .75; filter: none; } /* 照顏色找的時候要看得到顏色 */
 #game .wear-tag { position: absolute; left: 6px; top: 6px; padding: 0 6px; border-radius: 99px; background: #fff; color: #2a2d3a; font-size: 11px; line-height: 17px; font-weight: 700; pointer-events: none; }
 #game .wear-tag.new { background: #e2574c; color: #fff; }
 #game .svc .wear-star { position: absolute; right: 0; top: 0; width: 40px; height: 40px; border-radius: 0 16px; font-size: 17px; line-height: 34px; color: rgb(255 255 255 / 60%); }

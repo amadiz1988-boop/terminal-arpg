@@ -5,7 +5,7 @@
 import {createServiceShell, serviceDialog} from './service-shell.mjs';
 import {wardrobeOf, watchWardrobe, wardrobeReason} from './wardrobe-session.mjs';
 import {CATEGORIES, SORTS, picksOf, pickRows, bookItems, listItems, visibleRange, wornLook, wearSteps, pushFront, categoryOf, readSeen, writeSeen} from './wardrobe-list.mjs';
-import {costumeSlots} from './wardrobe-slots.generated.mjs';
+import {costumeIds, costumeSlots} from './wardrobe-slots.generated.mjs';
 import {costumeSource, costumeLevel} from './wardrobe-sources.generated.mjs';
 import {wearCells} from './wardrobe-model.mjs';
 import {wardrobeProgress} from './wardrobe-progress.mjs';
@@ -22,9 +22,12 @@ const make = (tag, className = '', text) => { const n = document.createElement(t
 const key = (className, text, onclick) => { const b = make('button', className, text); b.type = 'button'; b.onclick = onclick; return b; };
 const press = (node, on) => node.setAttribute('aria-pressed', String(Boolean(on)));
 const names = () => window.roAssetResolver;
-// 這一頁全是時裝，名字前面的「(服飾)」不用再說；沒有中文名的叫「時裝」，不露出編號。
-const plainName = name => (!name || name.startsWith('道具 #') ? '時裝' : name.replace(/^[([（［【]\s*(服飾|時裝|時裝裝備)\s*[)\]）］】]\s*/u, '') || '時裝');
-export const costumeName = id => plainName(names()?.resolveItemName?.({itemId: id}));
+// 這一頁全是時裝，名字前面的「(服飾)」不用再說。沒有中文名的寫編號，玩家才分得出是哪一件。
+const baseName = name => (!name || name.startsWith('道具 #') ? `未命名時裝 ${name?.slice(4) ?? ''}`.trim() : name.replace(/^[([（［【]\s*(服飾|時裝|時裝裝備)\s*[)\]）］】]\s*/u, '') || '時裝');
+// 登錄以後就不會到期、也不分歸屬，這些字留著會讓人誤會。搜尋用原本的名字，打「租賃」照樣找得到。
+const plainName = name => baseName(name).replace(/[([【](租賃|歸屬|活動專用)[)\]】]/gu, '');
+const fullName = id => names()?.resolveItemName?.({itemId: id});
+export const costumeName = id => plainName(fullName(id));
 const sourceText = id => { const source = costumeSource(id); return source ? `${MACHINE[source.machine]}轉蛋　${source.tier} 級` : '現在抽不到'; };
 const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const iconOf = id => names()?.resolveItemIcon?.(id) ?? null;
@@ -55,6 +58,7 @@ function paperdoll(stage) {
   return {show(look, dir) { latest = look ? {look, action: 'stand', dir} : null; paint(); }, dispose() { gone = true; doll?.destroy(); doll = null; }};
 }
 
+const AVAILABLE = new Set(costumeIds().filter(costumeSource)); // 抽得到的才算進收集進度
 const PICK_NAME = new Map(picksOf(true).map(one => [one.id, one.label]));
 export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, storage = globalThis.localStorage}) {
   const model = wardrobeOf(charId), life = new AbortController(), {signal} = life, seenKey = `wardrobe-seen-${charId}`;
@@ -81,7 +85,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   film.append(doll, tools, own, unsaved, total);
   const picture = paperdoll(doll);
   const chips = make('div', 'svc-chips wear-kinds'), area = make('div', 'wear-area'), list = make('div', 'wear-list'), sheet = make('div', 'wear-sheet'), empty = make('div', 'wear-empty');
-  const line = make('div', 'wear-line'), track = make('span', 'wear-track'), fill = make('i'), lineText = make('span'), main = make('div', 'wear-main'), hints = make('div', 'wear-hints'); track.append(fill); line.append(track, lineText);
+  const line = make('div', 'wear-line'), track = make('span', 'wear-track'), fill = make('i'), percent = make('b', 'wear-percent'), count = make('span', 'wear-have'), have = make('b'), goal = make('small'), lineText = make('span', 'wear-found'), main = make('div', 'wear-main'), hints = make('div', 'wear-hints'); track.append(fill); count.append('已取得 ', have, goal); line.append(track, percent, count, lineText);
   for (const {id, label} of [{id: '', label: '全部'}, ...CATEGORIES]) {
     const b = key('', undefined, () => { if (query === null) category = id; else scope = id; list.scrollTop = 0; draw(); });
     b.dataset.kind = id; b.append(make('span', '', label), make('small'), make('span', 'wear-new', '新')); chips.append(b);
@@ -95,8 +99,8 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   list.append(sheet); main.append(line, list, empty, hints); area.append(chips, main); body.append(find, area);
   const about = make('div', 'wear-about'); about.hidden = true;
   const filter = make('div', 'wear-filter'), pick = key('wear-drop', '', () => pickMenu()), order1 = key('wear-drop', '', () => menu(order1, '排序', SORTS.map((one, at) => ({...one, at})), SORTS[sort].id, one => { sort = one.at; }));
-  const lens = key('wear-lens', undefined, () => search(true)), grow = key('wear-grow', '', () => { const tall = root.classList.toggle('wear-tall'); grow.setAttribute('aria-label', tall ? '收起清單' : '展開清單'); draw(); });
-  lens.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.2"/><path d="M12.6 12.6L17 17"/></svg>'; lens.setAttribute('aria-label', '搜尋'); grow.setAttribute('aria-label', '展開清單');
+  const lens = key('wear-lens', undefined, () => search(true)), stretch = tall => { root.classList.toggle('wear-tall', tall); grow.setAttribute('aria-label', tall ? '收起清單' : '展開清單'); }, grow = key('wear-grow', '', () => { const tall = !root.classList.contains('wear-tall'); stretch(tall); keep('tall', tall); draw(); });
+  lens.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.2"/><path d="M12.6 12.6L17 17"/></svg>'; lens.setAttribute('aria-label', '搜尋'); stretch(kept('tall', false) === true);
   filter.append(pick, order1, lens, grow); foot.append(about, filter);
   const say = make('div', 'wear-toast'); say.setAttribute('role', 'status'); root.append(say);
   const toast = text => { if (!text) return; say.textContent = text; say.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => say.classList.remove('on'), 2600); };
@@ -208,7 +212,8 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
       const b = key('', undefined, () => { closeMenu(); choose(one); list.scrollTop = 0; draw(); from.focus({preventScroll: true}); }); b.dataset.pick = one.id; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(one.id === now));
       b.append(make('span', '', one.label)); if (one.count !== undefined) b.append(make('small', '', one.count)); box.append(b);
     }
-    root.addEventListener('pointerdown', event => { if (!box.contains(event.target) && !from.contains(event.target)) closeMenu?.(); }, {capture: true, signal: end.signal});
+    // 只看玩家真的按下的那一次：外框會再轉一份給人物區（service-shell），那一份不算點了外面。
+    root.addEventListener('pointerdown', event => { if (event.isTrusted && !box.contains(event.target) && !from.contains(event.target)) closeMenu?.(); }, {capture: true, signal: end.signal});
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); from.focus(); } });
     from.setAttribute('aria-expanded', 'true'); filter.append(box); box.querySelector('[aria-checked="true"]')?.focus({preventScroll: true});
     return undefined;
@@ -222,7 +227,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   const SHOWN = 40; // 鍵盤打開：看得到的高度少這麼多以上
   function search(on) {
     if (on === (query !== null)) return;
-    closeMenu?.(); if (!on) remember();
+    closeMenu?.(); if (on) { if (trial?.id) stopTrial(); } else remember();
     query = on ? '' : null; scope = ''; hits = null; input.value = ''; find.hidden = !on; root.classList.toggle('wear-search', on); list.scrollTop = 0;
     if (on) {
       input.focus({preventScroll: true});
@@ -234,7 +239,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   function remember() { const text = query?.trim(); if (!text) return; finds = pushFront(finds, [text], FINDS_MAX); keep('finds', finds); }
   function found(view, owned) {
     const now = `${query.trim()}|${tab}|${owned.size}|${namesAt}`;
-    if (hits?.now !== now) hits = {now, ...searchCostumes({query, ids: tab === 'book' ? bookItems(owned) : [...owned], nameOf: costumeName, look: looks, owned})};
+    if (hits?.now !== now) hits = {now, ...searchCostumes({query, ids: tab === 'book' ? bookItems(owned) : [...owned], nameOf: id => baseName(fullName(id)), look: looks, owned})};
     return hits.ids;
   }
   function drawHints() {
@@ -251,7 +256,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
 
   // ---- 收集進度 ----
   let sum = null, sumKey = '', shownHave = null, growing = 0;
-  const progressOf = owned => wardrobeProgress({ids: bookItems(owned), categoryOf, categories: CATEGORIES.map(one => one.id), owned});
+  const progressOf = owned => wardrobeProgress({catalog: costumeIds(), owned, available: AVAILABLE});
   function drawProgress(owned) {
     const now = String(owned.size); if (now !== sumKey) { sumKey = now; sum = progressOf(owned); }
     // 上次關掉以後多拿到的：第一次看到時從上次的數字長上來。
@@ -261,7 +266,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
       const all = Math.round(from.all + (to.all - from.all) * part), one = Math.round(from.one + (to.one - from.one) * part), row = sum[target];
       totalText.textContent = `全部收集 ${all} / ${sum.all.total}　${sum.all.label}`; totalFill.style.transform = `scaleX(${all / (sum.all.total || 1)})`;
       if (query !== null) return;
-      lineText.textContent = row.done ? `全部收齊了　${row.have} 件` : `已取得 ${one}　還差 ${row.total - one}　${row.label}`; fill.style.transform = `scaleX(${one / (row.total || 1)})`; line.classList.toggle('done', row.done);
+      percent.textContent = row.label; have.textContent = one; goal.textContent = ` / ${row.total}`; count.style.setProperty('--digits', String(row.total).length); fill.style.transform = `scaleX(${one / (row.total || 1)})`; line.classList.toggle('done', row.done);
     };
     for (const chip of chips.children) { const row = sum[chip.dataset.kind || 'all']; chip.children[1].textContent = row.done ? '✓ 100%' : row.label; chip.classList.toggle('done', row.done); }
     if (from.all === to.all && from.one === to.one) return growing || paint(1);
@@ -350,10 +355,10 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
       }
     }
     drawEmpty(view); drawTiles();
-    pick.textContent = PICK_NAME.get(picks[tab]); order1.textContent = SORTS[sort].label; order1.hidden = lens.hidden = searching;
+    pick.textContent = PICK_NAME.get(picks[tab]); order1.textContent = SORTS[sort].label; order1.hidden = lens.hidden = grow.hidden = searching;
     if (query === '') drawHints();
     if (view.open && book) drawProgress(owned);
-    if (query) { lineText.textContent = hits.near ? `找不到「${query.trim()}」，這些最接近` : `找到 ${order.length} 件`; }
+    if (query) { line.hidden = !order.length; lineText.textContent = hits.near ? `找不到「${query.trim()}」，這些最接近` : `找到 ${order.length} 件`; }
     line.classList.toggle('plain', searching);
     total.hidden = !book || !view.open || Boolean(trial);
     drawAbout();

@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
-import {withCards, HOME_CARDS} from '../world-tree-home-cards.mjs';
 import {getRoAssetPublicSnapshot} from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import {costumeSlots, costumeIds} from '../../ops/ro-stack/dashboard/wardrobe-slots.generated.mjs';
 import {costumeLook} from '../../ops/ro-stack/dashboard/wardrobe-looks.generated.mjs';
@@ -67,9 +66,8 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
     }};
 }
 
-export async function openWardrobePage({native = fakeWardrobe(), viewport = {width: 390, height: 844}, delayMs = 25, card = true, snapshot = true, transform = (_path, text) => text, scale = 1, storage = {}} = {}) {
+export async function openWardrobePage({native = fakeWardrobe(), viewport = {width: 390, height: 844}, delayMs = 25, snapshot = true, transform = (_path, text) => text, scale = 1, storage = {}} = {}) {
   let index = read('ops/ro-stack/dashboard/index.html');
-  if (card) index = withCards(index, HOME_CARDS.map(row => (row.id === 'wardrobe' ? {...row, open: true} : row)));
   index = index.replace('</head>', '<link rel="preload" as="fetch" crossorigin href="/ro/client/appearance/root.0123456789abcdef.json"></head>');
   const control = {drop: false, refuse: null, posts: [], reads: [], errors: [], hold: null, delayMs, snapshot};
   const fixture = createFixture({realPage: {index, registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: [],
