@@ -45,7 +45,7 @@ class VoicePlayer extends EventTarget {
   #level() { if (this.#run?.gain) this.#run.gain.gain.value = this.#muted ? 0 : this.#volume; this.#media.volume = Math.min(1, this.#volume * (this.clip ? SPARE : 1)); this.#media.muted = this.#muted; }
   #drop() { const run = this.#run; this.#run = null; if (run) this.#halt(run); }
   #halt(run) { const quiet = run.over; this.#free(run); if (run.media) this.#media.pause(); if (run.node && !quiet) { run.node.onended = null; try { run.node.stop(); } catch { /* 已經停了 */ } } }
-  #free(run) { this.#win.clearInterval(run.timer); if (run.over) return; run.over = true; if (this.#run === run || !this.#run) this.#talk(false); if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume?.voice(-1); } }
+  #free(run) { this.#win.cancelAnimationFrame(run.timer); if (run.over) return; run.over = true; if (this.#run === run || !this.#run) this.#talk(false); if (run.gain) { run.gain.disconnect(); this.#win.roMediaVolume?.voice(-1); } }
   canPlayType(type) { return this.#media.canPlayType(type); }
   get src() { return this.#src; }
   set src(value) { this.#drop(); this.#src = value; }
@@ -63,7 +63,7 @@ class VoicePlayer extends EventTarget {
     const run = this.#run; if (!run) return 0; if (!run.timer) return this.#raw(run);
     const t = run.slip ? run.slip.from + (performance.now() - run.slip.at) / 1000 : this.#raw(run), long = this.duration; return run.top = Math.max(run.top, t > long ? long : t);
   }
-  #watch(run) { // 每 0.1 秒看時鐘有沒有走。停住：字照一般時間走，同時去叫醒；到長度還沒回來就當這句說完，後面的照接。時鐘回來：字等聲音追上
+  #watch(run) { // 說話時每次畫面更新看時鐘有沒有走。停住：字照一般時間走，同時去叫醒；到長度還沒回來就當這句說完，後面的照接。時鐘回來：字等聲音追上
     const raw = this.#raw(run), now = performance.now(); if (raw !== run.raw) { Object.assign(run, { raw, seen: now, slip: null }); return; }
     if (!run.slip) { if (now - run.seen < STALL) return; run.slip = { from: run.top, at: run.seen + STALL }; if (run.began) void wakeAudio(this.#win); }
     if (run.began && !(this.currentTime < this.duration)) { noteVoice('stalled'); this.#halt(run); this.dispatchEvent(new Event('ended')); }
@@ -77,7 +77,7 @@ class VoicePlayer extends EventTarget {
   async play() {
     this.#drop(); const win = this.#win, media = this.#media, run = this.#run = { raw: 0, seen: performance.now(), slip: null, top: 0 }, mine = () => { if (this.#run !== run) throw new DOMException('stopped', 'AbortError'); };
     if (!this.clip) { Object.assign(run, { media: true, began: true }); media.src = this.#src; this.#level(); await media.play(); return; } // 手勢裡播無聲的那一下：把元素解鎖
-    run.timer = win.setInterval(() => this.#watch(run), 100);
+    const look = () => { if (run.over) return; run.timer = win.requestAnimationFrame(look); this.#watch(run); }; look(); // 只在說話那幾秒，跟著畫面更新看；說完、收掉就停
     const made = await this.#decode(); mine(); let still = Boolean(win.roMediaVolume?.dead);
     if (made) {
       const { context, buffer } = made, node = context.createBufferSource(), gain = context.createGain();

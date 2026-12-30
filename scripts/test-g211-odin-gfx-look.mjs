@@ -13,8 +13,9 @@ import { createActorLook } from '../ops/ro-stack/dashboard/odin-gfx-actor.mjs';
 import { covers, injectGround, injectModels, injectModelsVs, LOOK_PACK, SPILL_FS, texOn, worldOn } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { createStone, farAir, heroDepth, hourOf, LOOK, lookGround, lookLight, lookModels, lookOf, lookRead, NONE, PARTS, softSpill } from '../ops/ro-stack/dashboard/odin-gfx-look.mjs';
 import { worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
-import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { installGfx, trackGlState } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
+import { createAura } from '../ops/ro-stack/dashboard/odin-strike-aura.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), bundled = async (file, fill) => (await import(`data:text/javascript;base64,${Buffer.from(fill(readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8'))).toString('base64')}`)).default;
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
@@ -66,9 +67,22 @@ void test('時段：三份權重加起來是 1、連續；晴天才換明暗；�
 void test('地面凹凸小圖：同一張圖集只算一次、換了才重算並丟掉舊的；一格放大一倍時小圖一樣大；做完把狀態還回去', () => {
   const calls = [], made = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(k) ? k : (...a) => { calls.push([k, ...a]); if (k === 'createTexture') { made.push({ n: made.length }); return made.at(-1); } return k.startsWith('create') ? {} : k === 'isEnabled'; }) });
   const state = { fb: null, viewport: [0, 0, 8, 8], program: 'p', buffer: 'b' }, stone = createStone({ gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: { aPosition: 0 } }) }, glState: state, vs: '' }), size = () => calls.filter(c => c[0] === 'texStorage2D').at(-1).slice(4);
-  assert.equal(stone.ready(null), null); const a = { tex: 'A', w: 1032, h: 516, cell: 258 }, t = stone.ready(a); assert.deepEqual(size(), [516, 258]); const n = calls.length; assert.equal(stone.ready(a), t); assert.equal(calls.length, n);
+  assert.equal(stone.ready(null), null); const a = { tex: 'A', w: 1032, h: 516, cell: 258 }, t = stone.ready(a); assert.deepEqual(size(), [516, 258]); const n = calls.length; assert.equal(stone.ready(a), t); assert.deepEqual(calls.slice(n), [['activeTexture', `TEXTURE0${LOOK.stone.unit}`], ['bindTexture', 'TEXTURE_2D', t], ['activeTexture', 'TEXTURE0']], '沒換圖集：只綁回自己那張');
   assert.deepEqual(calls.filter(c => c[0] === 'viewport').at(-1), ['viewport', 0, 0, 8, 8]); assert.deepEqual(calls.filter(c => c[0] === 'useProgram').at(-1), ['useProgram', 'p']); assert.ok(calls.some(c => c[0] === 'enable' && c[1] === 'DEPTH_TEST'));
   stone.ready({ tex: 'B', w: 2064, h: 1032, cell: 516 }); assert.deepEqual(size(), [516, 258]); assert.ok(calls.some(c => c[0] === 'deleteTexture' && c[1] === t)); assert.equal(calls.find(c => c[0] === 'uniform1f' && c[1] === 'uCell' && c[2] === 516)?.length, 3);
+});
+
+// 使用者 12/30 斐揚：地面一塊一塊各亮各的。主角身上的星雲和地面凹凸都用第 18 格、都只綁一次，星雲一出現地面就讀到它的亂數（只有紅色），每塊地磚照自己貼圖的轉向得到不同的亮暗，錯到換圖
+void test('地面凹凸和主角身上的星雲用同一個貼圖格：輪流畫的時候，各自讀到的都是自己那張；沒有星雲時不重綁', async () => {
+  const bound = new Map(), reads = []; let unit = 0, sent = 0, n = 0; const caps = { getParameter: () => null, getUniformLocation: (_, k) => k, isEnabled: () => false, createTexture: () => ({ n: n++ }), activeTexture: u => { sent++; unit = u; }, bindTexture: (t, x) => { sent++; if (t === 'TEXTURE_2D') bound.set(unit, x); }, drawArrays: () => { reads.push(bound.get(18)); } };
+  const gl = { canvas: {} }; for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindVertexArray', 'deleteTexture', ...Object.keys(caps)]) gl[k] = caps[k] ?? (() => {});
+  const all = new Proxy(gl, { get: (o, k) => o[k] ?? (typeof k !== 'string' ? undefined : k === 'TEXTURE0' ? 0 : /^[A-Z0-9_]+$/.test(k) ? k : k === 'drawingBufferHeight' ? 2532 : () => ({})) }), glState = trackGlState(all), stone = createStone({ gl: all, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0 } }) }, glState, vs: '' });
+  let t = 0; const lens = [new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -30, 1]), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0])];
+  const aura = createAura({ gl: all, now: () => (t += 50), level: () => 1, art: () => ({ name: 'a', aura: 'a' }), program: () => ({ p: 'P' }), bitmap: async () => ({ close() {} }), texture: () => ({}), turn: async () => {} }), atlas = { tex: {}, w: 516, h: 516, cell: 258 };
+  const mine = stone.ready(atlas); sent = 0; for (let i = 0; i < 9; i++) stone.ready(atlas); assert.ok(sent <= 9 * 2, '沒有星雲：只切換貼圖格，不重綁'); assert.equal(bound.get(18), mine);
+  aura.step(); await new Promise(r => { setImmediate(r); }); for (let i = 0; i < 40; i++) aura.step(); assert.ok(aura.state().seen);
+  let grain = null; for (let i = 0; i < 3; i++) { stone.ready(atlas); assert.equal(bound.get(18), mine, `第 ${i} 格：地面讀到自己的凹凸`); reads.length = 0; aura.under(...lens, [0, 0, 0]); assert.ok(reads.length > 0 && reads[0] !== mine && reads[0]); grain ??= reads[0]; assert.equal(reads[0], grain, `第 ${i} 格：星雲讀到自己的亂數`); }
+  aura.free(); stone.ready(atlas); assert.equal(bound.get(18), mine, '神力歸零、星雲的圖丟掉了：地面照樣讀到自己的');
 });
 
 void test('技能照地：放了才有、放完淡掉；白色的雷光不比火光亮', () => {
