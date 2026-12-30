@@ -17,6 +17,7 @@ const RISE = { map: TOWN, weather: 'storm', hour: NIGHT, fly: { pitch: [233, 268
 const WILD = { map: SEA, weather: 'storm', hour: 13, pose: 'sea', wait: 120 }; // 颱風級的浪、碼頭上沒有怪（打鬥時大浪不打玩家）；wait：換過去以後先走幾格再量
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
+const TWIST = { twistland: { map: FIELD, kind: 'tornado', theme: 'meadow', way: [0, 1] }, twistsand: { map: SAND, kind: 'tornado', theme: 'desert', way: [0, 1] }, twistsea: { map: SEA, kind: 'spout', theme: 'sea', way: [1, 0], low: -2.5 } }; // way：漏斗在主角的哪一邊；low：水面多高
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
 const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.bake?.world), say: '新光影沒有載到' }, DRY = { key: 'glass', values: ['old', 'dry'], ran: () => P.parts().glass.diagnostics().over, say: '玻璃沒有換成要量的畫法' },
   LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
@@ -59,6 +60,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 也是這一項
   rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
+  // 龍捲風捲著東西（odin-gfx-funnel.mjs＋odin-gfx-funnel-debris.mjs），三種場地各一段；新的比舊的多出來的就是它的成本
+  ...Object.fromEntries(Object.entries(TWIST).map(([id, s]) => [id, { scene: { map: s.map, weather: 'cloudy', hour: 13, herd: 8, calm: true, pose: id }, use: fresh => twist(fresh, s) }])),
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, PANES = NAME === 'pane',
   // ROUND：要重新載入的，每一次開頁用哪個值（key＝網址的名字），頭尾對稱。pane（12/29 手機上直接疊反而慢）：擋風玻璃四種畫法、下雨和晴天，一次比完（PANE_TURNS）
@@ -78,7 +81,12 @@ const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id
   river: () => show => { const u = Math.abs((t / F / 30 + 1) % 2 - 1) * 3.3; return still([346 + u / 2, 281 + 0.866 * u, -5], [351 + u / 2, 289.66 + 0.866 * u, -6.6])(show); } }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
 const swell = S => P.parts().gfx.water?.now?.force?.(S), gale = (fresh, hit = false) => { P.balance.pin(fresh ? {} : { sea: 0.99 }); swell(1); if (fresh && hit && !P.parts().gfx.water.now.strike()) throw Error('大浪沒有叫起來，這次不算'); }; // sea 0.99：海一樣大，浪花收掉（odin-sea.mjs rage）
+for (const [id, s] of Object.entries(TWIST)) POSES[id] = () => show => { const [x, y] = AT[s.map], z = show.main.aim[2], [a, b] = s.way; s.at = [x + a * 14, y + b * 14, s.low ?? z]; return still([x - a * 8, y - b * 8, z + 3], [x + a * 14, y + b * 14, z + 7])(show); };
+let twister = null, drew = 0; const twist = (fresh, s) => { const { rain } = P.parts().gfx, { funnel, debris } = twister; rains ??= { now: rain.frame, none: () => 0 }; if (rain.frame !== rains.now && !drew) throw Error('龍捲風沒有畫出來，這次不算'); drew = 0;
+  rain.frame = fresh ? plan => { const n = rains.now(plan); if (!plan || !s.at) return n; const o = { event: { id: s.map, kind: s.kind, pos: s.at.slice(0, 2), ground: s.at[2], strength: 1, start: TWISTER.from, end: TWISTER.from + 200000, wind: [1, 0] }, now: TWISTER.from + 80000 + t % 20000, level: 1, view: plan.view, proj: plan.proj, height: VIEW[1] * VIEW[2], theme: s.theme }; debris.frame(o, () => { drew += funnel.frame(o); }); return n; } : rains.now; };
+const TWISTER = { from: Date.UTC(2027, 0, 5) };
 async function posed(name) {
+  if (TWIST[name] && !twister) { const [F, D] = await Promise.all([import('./odin-gfx-funnel.mjs'), import('./odin-gfx-funnel-debris.mjs')]), { kit } = P.parts().gfx.rain; twister = { funnel: F.installFunnel(kit), debris: D.installDebris(kit) }; twister.funnel.prepare(); }
   const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
   P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });

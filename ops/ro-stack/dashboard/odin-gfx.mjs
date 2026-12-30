@@ -61,7 +61,7 @@ export const modelNight = night => 1 - 0.38 * night * night;
 export const overcast = env => 0.55 * Math.min(1, Math.max(0, (env.weather.cloud - 0.42) / 0.48)) * (1 - 0.6 * env.tod.night);
 export function torchAmount(env) {
   if (env.indoor) return 1;
-  return Math.min(1, Math.max(env.tod.night, (1 - env.weather.sunDim) * 1.1 - 0.25));
+  return Math.min(1, Math.max(env.tod.night, ((1 - env.weather.sunDim) * 1.1 - 0.25) * (env.weather.torch ?? 1)));
 }
 // 閃動（每盞燈自己的相位）：1 ± 約 8%。R9：頻率放慢（舊版 1.8／3.8 Hz 疊起來像在抖）→ 0.5～2 Hz，看得出火在跳但不晃眼
 export const flicker = (t, phase) => 1 + 0.04 * Math.sin(t * 7.3 + phase) + 0.025 * Math.sin(t * 12.1 + phase * 2.1) + 0.015 * Math.sin(t * 3.1 + phase * 0.7);
