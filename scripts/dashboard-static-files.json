@@ -966,6 +966,7 @@
     "vendor/rbl/__stubs__/_stub.js",
     "vendor/rbl/__stubs__/npm/bson.js",
     "vendor/rbl/__stubs__/npm/lodash.js",
+    "voice-loudness.mjs",
     "voice-message-ui.mjs",
     "voice-recording.mjs",
     "world-map-grid-config.js",

@@ -1111,6 +1111,7 @@ const browserFiles = [
   "vendor/robrowser-legacy/Renderer/Entity/EntityWalk.js",
   "vendor/robrowser-legacy/Utils/PathFinding.js",
   "vendor/robrowser-legacy/excerpts.js",
+  "voice-loudness.mjs",
   "voice-message-ui.mjs",
   "voice-recording.mjs",
   "world-map-grid-config.js",

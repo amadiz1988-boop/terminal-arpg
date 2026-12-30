@@ -4,7 +4,7 @@
 // 出聲用 NPC 語音那套播放器（npc-voice-player.mjs：iPhone 不必在手勢裡也播得出來）；聲音整檔先抓進記憶體，字和聲音一起出來，等不到（LATE_MS）才只出字。緊急的（urgent、紅色警報）字馬上出。
 // 手機還沒讓玩家碰過＝擋聲音：等玩家第一次碰畫面；已經只出了字的，碰了之後事情還在發生就補播一次；沒等到、解不開的也一樣。logo 還在就先不播，只把聲音抓好。
 // 字照 audio.currentTime 走；沒有語音（沒錄到、讀不到、不准播、靜音、關語音、卡住）就照每秒 PACE 字自己走。
-import { applySoundVolume, audioPrefs, masterGain, onAudioPrefs } from './audio-prefs.mjs';
+import { applyVoiceVolume, audioPrefs, masterGain, onAudioPrefs } from './audio-prefs.mjs';
 import { serverNow } from './odin-gfx-sky.mjs';
 import { nextNotice, noticesNow, stateText } from './odin-weather-events.mjs';
 import { shownText } from './odin-weather-spots.mjs';
@@ -13,7 +13,7 @@ import { lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
 
 export const PACE = 4.5, HOLD_MS = 5000;
 const TICK_MS = 100, WAIT_MS = 4000, LATE_MS = 8000, KEEP = 6, // LATE：條出來之前最多等聲音多久；KEEP：記憶體留幾段（一段約 30 KB）
-  STALL_MS = 3000, SLEEP_MS = 10 * 60e3, RETRY_MS = 10 * 60e3, LOUD = 0.6, AHEAD_MS = [20e3, 240e3]; // AHEAD：播之前這段時間裡隨機一刻先把那一句抓好，全服不會同一秒來要同一個檔
+  STALL_MS = 3000, SLEEP_MS = 10 * 60e3, RETRY_MS = 10 * 60e3, AHEAD_MS = [20e3, 240e3]; // AHEAD：播之前這段時間裡隨機一刻先把那一句抓好，全服不會同一秒來要同一個檔
 const VOICE_KEY = 'g8l-weather-voice', HEARD_KEY = 'g8l-weather-heard', CSS = '/odin-weather-news.css';
 
 // 伺服器推下來的設定。index 只收自己網站的路徑
@@ -125,7 +125,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
   let voicePref = true; try { voicePref = store?.getItem(VOICE_KEY) !== 'off'; } catch { /* 無痕：照開 */ }
   const canSpeak = () => { const p = audioPrefs(); return setting.voice && voicePref && !p.muted && p.soundEnabled && p.soundVolume > 0 && masterGain(p) > 0; };
   const quiet = () => { bar?.hush(); if (audio) { audio.pause(); audio.removeAttribute('src'); } };
-  const volume = () => { if (audio) applySoundVolume(audio, LOUD); };
+  const volume = () => { if (audio) applyVoiceVolume(audio); };
 
   function style() { // 第一則要出現時才載樣式；載不到就整個不顯示，不會跑出沒排版的字
     return styled ??= new Promise(done => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = CSS; link.dataset.weatherNews = ''; link.addEventListener('load', () => done(true)); link.addEventListener('error', () => { link.remove(); styled = null; done(false); }); doc.head.append(link); });

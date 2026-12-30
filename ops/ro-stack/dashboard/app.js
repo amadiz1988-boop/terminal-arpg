@@ -1241,7 +1241,7 @@ function connectCombatCues(timeline, { createOwnSkillSound, createCombatAudio, c
     return found ? [found.x, found.y] : null;
   };
   const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
-    volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
+    volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain() * (window.roVoiceDuck ?? 1))) : 0,
     snapshot: () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null, listener: view => soundCell(view?.selfId, view),
     stateView: () => odinDamageView?.isOpen() ? null : stateSoundView(minimapLive, Number(gameEntryBootstrap?.character?.accountId)),
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
@@ -1363,11 +1363,11 @@ let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=3c8d873c50b1')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true, viewing: () => odinExploreField?.viewSpot === true, weather: () => chatCapabilities === null || weatherWanted()?.events === true, /* 氣象畫面會不會來（還不知道＝先當會）：第一張圖的樹與燈柱要不要先替它算好 */
-      audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
+      audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() * (window.roVoiceDuck ?? 1) : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
-        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() * (odinStrike?.hush() ?? 1) : 0), lobby: () => $('#bgm'),
+        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() * (odinStrike?.hush() ?? 1) * (window.roVoiceDuck ?? 1) : 0), lobby: () => $('#bgm'),
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
@@ -1600,7 +1600,7 @@ function loadOdinStrike() {
   if (odinStrikePower === null || !odinSightWanted || odinStrikeLoad !== null) return;
   odinStrikeLoad = Promise.all([import('./odin-strike-link.mjs'), loadOdinRblStage()]).then(([{ createStrikeLink }, stage]) => {
     if (!stage) { odinStrikeLoad = null; return; }
-    odinStrike = createStrikeLink({ win: $('#log')?.closest('.combat-window'), stage, commands: globalThis.StateDelta?.commands, audioContext: pageAudioContext, bgm: () => $('#bgm'),
+    odinStrike = createStrikeLink({ win: $('#log')?.closest('.combat-window'), stage, commands: globalThis.StateDelta?.commands, audioContext: pageAudioContext, bgm: levelBgm,
       charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), selfId: () => gameEntryBootstrap?.character?.accountId, viewerToken: () => globalThis.stateWriter?.token() ?? '',
       busy: () => afkStatusLabel(stateDeltaClient?.behavior(lastState?.character?.charId)) === '補給中', exploring: () => odinExploreField?.allowed === true,
       quality: () => (gfxSetting(audioPrefs.gfxEnhance) === 'std' ? 'std' : 'eco'),
@@ -1672,7 +1672,7 @@ globalThis.roOdinEye?.mount({
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   // What the stage's two volumes and lobbyOwns are made of (loadOdinRblStage): one that changed is told the stage in that frame (odin-eye.js soundChanged).
-  sceneSound: [() => audioPrefs.soundEnabled, () => audioPrefs.muted, () => audioPrefs.soundVolume, () => audioPrefs.musicEnabled, () => audioPrefs.musicVolume, () => serviceMusicActive, () => masterGain(), () => odinStrike?.hush(), () => musicImmersive],
+  sceneSound: [() => audioPrefs.soundEnabled, () => audioPrefs.muted, () => audioPrefs.soundVolume, () => audioPrefs.musicEnabled, () => audioPrefs.musicVolume, () => serviceMusicActive, () => masterGain(), () => odinStrike?.hush(), () => window.roVoiceDuck, () => musicImmersive],
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   // r9 (user 12/10): the loading page's bar is the travel hold's share (loadShare: the preload's real bytes and Legacy's own progress), 100 only once the
   // stage shows the map (ready: loaded, drawn, its reveal's hold over).

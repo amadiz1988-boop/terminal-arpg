@@ -27,5 +27,11 @@ export function applySoundVolume(element, base) {
   element.muted = p.muted || !p.soundEnabled || p.soundVolume <= 0;
   element.volume = Math.max(0, Math.min(1, base * p.soundVolume / SOUND_REFERENCE * masterGain(p)));
 }
+// 每一種人聲（居民、劇情、播報、現場產生的）都用這一個（使用者 2026-12-30：音量拉一半還是很小聲）。檔案大小在播放時已經拉齊（voice-loudness.mjs），這裡只管拉桿：50 → 小 3 dB，100 → 原樣
+export function applyVoiceVolume(element) {
+  const p = audioPrefs();
+  element.muted = p.muted || !p.soundEnabled || p.soundVolume <= 0;
+  element.volume = Math.sqrt(Math.max(0, Math.min(1, p.soundVolume / 100))) * masterGain(p);
+}
 
 export const SERVICE_MUSIC_GAIN = MUSIC_GAIN;

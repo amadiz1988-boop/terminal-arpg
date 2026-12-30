@@ -11,14 +11,16 @@ import { chromium } from 'playwright';
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), AMP = 0.5, NEAR = 0.02;
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
-function tone(seconds) { // 440 Hz，16-bit 單聲道
+function tone(seconds, amp = AMP) { // 440 Hz，16-bit 單聲道
   const rate = 48000, n = rate * seconds, wav = Buffer.alloc(44 + n * 2);
   wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i += 1) wav.writeInt16LE(Math.round(AMP * 32767 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+  for (let i = 0; i < n; i += 1) wav.writeInt16LE(Math.round(amp * 32767 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
   return wav;
 }
-const LONG = tone(30), SHORT = tone(2), CLIP = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`;
+// 人聲（使用者 12/30：有些人大聲、有些人小聲）：檔案本身多大都拉到同一個大小（voice-loudness.mjs：手機聽到的 -16.5 LUFS；440 Hz 換算成檔案振幅 0.253），再照拉桿開根號
+const VOICE = 0.505, voice = slider => VOICE * Math.sqrt(slider / 100);
+const LONG = tone(30), SHORT = tone(2, 0.12), CLIP = `/ro/audio/npc-fixed/${'a'.repeat(64)}.ogg`;
 function appSlice(app) { // app.js 真的那一段：pageAudioContext、pageAudioCopy
   const from = app.indexOf('function pageAudioContext('), end = app.indexOf('\n}\n', app.indexOf('function pageAudioCopy(')) + 3;
   assert.ok(from >= 0 && end > from);
@@ -163,7 +165,7 @@ const talk = ({ files, slow, live, block, sound = 50, breakDecode } = {}) => ope
   // 沒有手勢解鎖過的播放器：200 毫秒計時器才到、手勢已過期的那種
   const chat = openNpcChat({ npc: { id: 5, name: '某人' }, home: document.getElementById('home'), fixedVoice: true, liveVoice: Boolean(options.live), post: async b => { id ??= b.commandId; }, act() {}, stay() {}, done: r => done.push(r.why) });
   await new Promise(r => setTimeout(r, 20)); const at = performance.now(), push = more => window.dispatchEvent(new CustomEvent('native:social', { detail: { npcChat: { commandId: id, ...more } } })), row = () => [...document.querySelectorAll('.odin-chat-log p.npc')].filter(p => !p.className.includes('dots')).at(-1)?.textContent;
-  if (options.live) { push({ text: '今天風很大喔。帽子要抓緊！', left: 5, live: true }); const bytes = new Uint8Array(await (await fetch('/long.wav')).arrayBuffer()).slice(0, 44 + 48000 * 2 * 2), view = new DataView(bytes.buffer); view.setUint32(40, bytes.length - 44, true); view.setUint32(4, bytes.length - 8, true); let b = ''; for (const x of bytes) b += String.fromCharCode(x); await new Promise(r => setTimeout(r, options.live)); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); setTimeout(() => push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }), 2600); }
+  if (options.live) { push({ text: '今天風很大喔。帽子要抓緊！', left: 5, live: true }); const bytes = new Uint8Array(await (await fetch('/long.wav')).arrayBuffer()).slice(0, 44 + 48000 * 3 * 2), view = new DataView(bytes.buffer); view.setUint32(40, bytes.length - 44, true); view.setUint32(4, bytes.length - 8, true); let b = ''; for (const x of bytes) b += String.fromCharCode(x); await new Promise(r => setTimeout(r, options.live)); push({ live: { part: 0, of: 2, from: 0, n: 7, audio: btoa(b) } }); setTimeout(() => push({ live: { part: 1, of: 2, from: 7, n: 6, audio: btoa(b) } }), 2600); }
   else push({ text: '今天風很大喔。', left: 5, audioUrl: clip });
   const text = []; const watch = setInterval(() => { if (row() && !text.length) text.push(Math.round(performance.now() - at)); }, 20); await new Promise(r => setTimeout(r, options.slow ? options.slow + 400 : options.live ? 300 : 500));
   const out = { level: await window.heard(), text, row: row(), sources: window.sources, plays: window.nativePlays.length, session: navigator.audioSession?.type };
@@ -172,13 +174,19 @@ const talk = ({ files, slow, live, block, sound = 50, breakDecode } = {}) => ope
   clearInterval(watch); chat.close(); out.closed = await window.heard(); return out;
 }, [CLIP, { slow, live, block, sound, breakDecode }]), { files, slow });
 test('★NPC 語音不靠手勢也有聲音，照音效音量走；關窗就停', async () => {
-  const got = await talk(); near(got.level, 0.5, '50%'); near(got.closed, 0, '關窗'); assert.deepEqual([got.row, got.sources, got.plays, got.session], ['今天風很大喔。', 0, 0, 'playback']);
+  const got = await talk(); near(got.level, voice(50), '50%'); near(got.closed, 0, '關窗'); assert.deepEqual([got.row, got.sources, got.plays, got.session], ['今天風很大喔。', 0, 0, 'playback']);
 });
 test('★預錄的一句下載慢（1.5 秒）：字先出，聲音到了照播', async () => {
-  const got = await talk({ slow: 1500 }); assert.ok(got.text[0] >= 850 && got.text[0] < 1300, `字 ${got.text[0]} 毫秒`); near(got.level, 0.5, '晚到的聲音');
+  const got = await talk({ slow: 1500 }); assert.ok(got.text[0] >= 850 && got.text[0] < 1300, `字 ${got.text[0]} 毫秒`); near(got.level, voice(50), '晚到的聲音');
 });
 test('★現場的話：第一段很快、超過 2 秒才到，都有聲音；第二段晚一點也接著播；拉桿即時有效', async () => {
-  for (const wait of [100, 2400]) { const got = await talk({ live: wait }); near(got.level, 0.5, `第一段等 ${wait}`); near(got.second, 0.5, `第二段（第一段等 ${wait}）`); near(got.low, 0.1, '拉到 10%'); assert.equal(got.row, '今天風很大喔。帽子要抓緊！'); }
+  for (const wait of [100, 2400]) { const got = await talk({ live: wait }); near(got.level, voice(50), `第一段等 ${wait}`); near(got.second, voice(50), `第二段（第一段等 ${wait}）`); near(got.low, voice(10), '拉到 10%'); assert.equal(got.row, '今天風很大喔。帽子要抓緊！'); }
+});
+test('★有人在說話：音樂和音效讓到三成，說完慢慢回來；一段一段接著說中間不放回來', async () => {
+  const got = await open(page => page.evaluate(async clip => {
+    const c = window.pageAudioContext(); await window.inGesture(() => c.resume()); const { voiceElement } = await import('/npc-voice-player.mjs'), a = voiceElement(), nap = ms => new Promise(r => setTimeout(r, ms)), blob = await (await fetch(clip)).blob(), out = [window.roVoiceDuck ?? 1];
+    a.clip = blob; a.src = clip; a.volume = 0.7; await a.play(); await nap(500); out.push(window.roVoiceDuck); a.src = clip; await nap(200); out.push(window.roVoiceDuck); await a.play(); await nap(300); out.push(window.roVoiceDuck); a.pause(); await nap(1800); out.push(window.roVoiceDuck); return out;
+  }, CLIP)); assert.deepEqual(got.map(v => Math.round(v * 100) / 100), [1, 0.3, 0.3, 0.3, 1]);
 });
 test('手機真的擋下：字照出、不報錯，記一筆原因', async () => {
   const got = await talk({ block: true }); assert.equal(got.row, '今天風很大喔。'); assert.equal(got.plays, 0);
@@ -189,12 +197,12 @@ test('解不開 Opus 的手機：退回解鎖過的同一個元素播', async ()
     const c = window.pageAudioContext(); await window.inGesture(() => c.resume()); c.decodeAudioData = () => Promise.reject(new DOMException('no opus', 'EncodingError')); const { voiceElement } = await import('/npc-voice-player.mjs');
     const a = voiceElement(); a.src = '/long.wav'; a.volume = 0.5; await window.inGesture(() => a.play()); a.pause(); a.clip = new Blob([new Uint8Array(9)]); a.src = '/long.wav'; await a.play(); const level = await window.heard(); return { level, same: voiceElement(window, a) === a, plays: window.nativePlays.length, paused: a.paused };
   }));
-  near(got.level, 0.5, '元素'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
+  near(got.level, 0.7, '元素（沒拉齊的補 3 dB）'); assert.deepEqual([got.same, got.plays, got.paused], [true, 2, false]);
 });
 
 // ---- 播報（天氣、航班、機長）：使用者 2026-12-30 iPhone 看到流星雨有字沒聲音 ----
 // from：一上線那件事就在發生；locked：還沒碰過畫面，tap：第幾毫秒碰；slow：聲音檔多慢；logo：開場 logo 幾毫秒後收掉；say：飛空艇那條路
-const LINE = '斐揚上空流星活動頻繁。', LOUD = 0.6 * 50 / 35, PACK = JSON.stringify({ hosts: [], lines: [{ text: LINE, variants: [{ voice_id: 'a', audio: CLIP, ready: true, starts: [...LINE].map((_, i) => i * 0.15) }] }] });
+const LINE = '斐揚上空流星活動頻繁。', LOUD = voice(50), PACK = JSON.stringify({ hosts: [], lines: [{ text: LINE, variants: [{ voice_id: 'a', audio: CLIP, ready: true, starts: [...LINE].map((_, i) => i * 0.15) }] }] });
 const cast = ({ files = {}, slow = 0, ...options } = {}) => open(page => page.evaluate(async ([line, o]) => {
   const c = window.pageAudioContext(), out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now(), since = () => performance.now() - t0; if (o.locked) await c.suspend(); else await window.inGesture(() => c.resume());
   window.prefs = { musicEnabled: true, soundEnabled: true, muted: false, soundVolume: o.off ? 0 : 50, masterVolume: 100 }; window.roAudio = { get: () => window.prefs }; let counts = null; globalThis[Symbol.for('odin.hunt.diary')] = { carried: new WeakMap(), current: { note: (kind, extra) => { if (kind === 'voice') counts = { ...extra }; } } };
@@ -209,7 +217,7 @@ const cast = ({ files = {}, slow = 0, ...options } = {}) => open(page => page.ev
   window.prefs = { ...window.prefs, soundVolume: 10 }; window.dispatchEvent(new Event('ro-audio-change')); out.low = await window.heard(); out.mouth = document.querySelector('.wn-said').textContent.length; news.stop(); out.stopped = await window.heard(); return { ...out, plays: window.nativePlays.length, counts };
 }, [LINE, options]), { files: { 'pack.json': PACK, ...files }, slow });
 test('★播報：不在手勢裡也有聲音（天氣、機長廣播同一條路），照拉桿走、字跟著動、收掉就停', async () => {
-  for (const say of [false, true]) { const got = await cast({ say }); near(got.level, LOUD, '50%'); near(got.low, LOUD / 5, '10%'); near(got.stopped, 0, '收掉'); assert.deepEqual([got.text, got.plays, got.counts.news, got.counts.newsBlocked], [LINE, 0, 1, 0]); assert.ok(got.mouth > 3); }
+  for (const say of [false, true]) { const got = await cast({ say }); near(got.level, LOUD, '50%'); near(got.low, voice(10), '10%'); near(got.stopped, 0, '收掉'); assert.deepEqual([got.text, got.plays, got.counts.news, got.counts.newsBlocked], [LINE, 0, 1, 0]); assert.ok(got.mouth > 3); }
 });
 test('★剛登入就在發生：聲音要 5 秒才到，字和聲音一起出來；大型警報字馬上出、聲音晚到照播', async () => {
   const got = await cast({ slow: 5000 }); assert.ok(got.at >= 5000 && got.at < 8000, `${got.at} 毫秒`); near(got.level, LOUD, '一起出來');
@@ -234,9 +242,11 @@ for (const [name, files, run] of [
   ['增益不跟著音量', swap('media-volume.js', 'node.gain.gain.value = level(element);', 'node.gain.gain.value = 1;'), async f => { for (const rows of Object.values((await levels(f)).out)) for (const [want, , got] of rows) near(got, want, '音量'); }],
   ['醒了不接', swap('media-volume.js', "if (context.state === 'running') for (const one of playing) route(one);", "if (context.state === 'running') ;"), async f => near((await woken(f)).woke, 0.1, '醒了')],
   ['音量 100 不接，錄影錄不到', swap('media-volume.js', ' && !always.has(element)', ''), async f => { for (const [v, got] of await recording(f)) near(got, v, '錄影'); }],
-  ['900 毫秒就整句不播', swap('odin-npc-chat.mjs', 'w.timer = setTimeout(() => { w.late = true; render(); }, 900);', 'w.timer = setTimeout(() => { stopVoice(); render(); }, 900);'), async f => near((await talk({ files: f, slow: 1500 })).level, 0.5, '晚到')],
-  ['語音改回元素播放', swap('npc-voice-player.mjs', '(win.roMediaVolume && ', '(false && '), async f => near((await talk({ files: f })).level, 0.5, '沒手勢')],
-  ['語音不跟拉桿', swap('npc-voice-player.mjs', 'this.#muted ? 0 : this.#volume; this.#media.volume', '1; this.#media.volume'), async f => near((await talk({ files: f })).level, 0.5, '拉桿')],
+  ['900 毫秒就整句不播', swap('odin-npc-chat.mjs', 'w.timer = setTimeout(() => { w.late = true; render(); }, 900);', 'w.timer = setTimeout(() => { stopVoice(); render(); }, 900);'), async f => near((await talk({ files: f, slow: 1500 })).level, voice(50), '晚到')],
+  ['語音改回元素播放', swap('npc-voice-player.mjs', '((win.roMediaVolume || win.pageAudioContext) && ', '(false && '), async f => near((await talk({ files: f })).level, voice(50), '沒手勢')],
+  ['語音不跟拉桿', swap('npc-voice-player.mjs', 'this.#muted ? 0 : this.#volume; this.#media.volume', '1; this.#media.volume'), async f => near((await talk({ files: f })).level, voice(50), '拉桿')],
+  ['每一句不拉齊', swap('npc-voice-player.mjs', 'level(buffer.getChannelData(c), buffer.sampleRate);', ';'), async f => near((await talk({ files: f })).level, voice(50), '小聲的檔案')],
+  ['播報用自己的音量', swap('odin-weather-news.mjs', 'applyVoiceVolume(audio)', 'audio.volume = 0.857'), async f => near((await cast({ files: f })).level, voice(50), '播報')],
   ['播報改回自己做 Audio', swap('odin-weather-news.mjs', 'makeAudio = () => voiceElement()', 'makeAudio = () => new Audio()'), async f => near((await cast({ files: f })).level, LOUD, '天氣')],
   ['機長廣播改回自己做 Audio', swap('odin-weather-news.mjs', 'makeAudio = () => voiceElement()', 'makeAudio = () => new Audio()'), async f => near((await cast({ files: f, say: true })).level, LOUD, '機長')],
   ['播報只等 4 秒', swap('odin-weather-news.mjs', 'LATE_MS = 8000', 'LATE_MS = 4000'), async f => near((await cast({ files: f, slow: 5000 })).level, LOUD, '慢')],
