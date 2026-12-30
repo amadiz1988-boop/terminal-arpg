@@ -11,12 +11,14 @@ const seedOf = text => Array.from(String(text ?? '')).reduce((n, c) => (n * 31 +
 function white(px) { const bins = [0, 1, 2].map(() => new Uint32Array(256)); let n = 0; for (let i = 0; i < px.length; i += 28) { n++; for (let c = 0; c < 3; c++) bins[c][px[i + c]]++; } return bins.map(b => { let v = 255, left = n * 0.03; while (v > 0 && (left -= b[v]) > 0) v--; return Math.max(200, v); }); }
 
 // 畫上去：把圖當成透明的顏料。a＝顏料多濃，亮處是 0；疊在紙色上剛好等於「紙 × 圖」
-export function wash(px, w, h, k, seed) {
-  const W = white(px), cw = w / k, ch = h / k, reach = Math.min(16, Math.min(cw, ch) * 0.07);
+// bleed：哪幾邊伸到紙外（l r t b），那一邊不用收；low：下緣讓字，沿一道弧淡掉 [左或右比較低, 高的那一頭在幾成高, 弧有多深（幾成高）, 多彎]
+export function wash(px, w, h, k, seed, { bleed = '', low = null } = {}) {
+  const W = white(px), cw = w / k, ch = h / k, reach = Math.min(16, Math.min(cw, ch) * 0.07), far = 1e4, L = bleed.includes('l') ? far : 0, R = bleed.includes('r') ? far : 0, T = bleed.includes('t') ? far : 0, B = bleed.includes('b') || low ? far : 0, bow = low && Array.from({ length: w }, (_, x) => ch * (low[1] + low[2] * (low[0] === 'right' ? x / w : 1 - x / w) ** low[3]));
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     let r = px[i] / W[0], g = px[i + 1] / W[1], b = px[i + 2] / W[2]; const l = r * 0.3 + g * 0.59 + b * 0.11, X = x / k, Y = y / k; let edge = 1, rim = 0;
-    const dx = Math.min(X, cw - X), dy = Math.min(Y, ch - Y), q = 20, d = dx < q && dy < q ? q - Math.hypot(q - dx, q - dy) : Math.min(dx, dy); // 圓角
+    const dx = Math.min(X + L, cw - X + R), dy = Math.min(Y + T, ch - Y + B), q = 20, d = dx < q && dy < q ? q - Math.hypot(q - dx, q - dy) : Math.min(dx, dy); // 圓角
     if (d < reach + 9) { const t = d - reach * (0.05 + 0.8 * noise(X / 38 + seed, Y / 38) + 0.15 * noise(X / 11 + seed * 3, Y / 11)) + noise(X / 1.7, Y / 1.7 + seed) - 0.5, thin = d - reach * 0.7 * noise(X / 19 + seed * 5, Y / 19); edge = 0.6 * ease(-0.5, 3.2, t) + 0.4 * ease(-1, 9, thin); rim = ease(7, 1.5, t) * ease(-1, 1.5, t) * ease(0.06, 0.4, 1 - l); } // 濃的一層收在裡面、有顏料的地方邊上深一點（天空不描邊），外面再暈一層淡的
+    if (bow) edge *= ease(0, 1, (Math.min(bow[x], ch - 12) - Y) / 34 + 0.5 + (noise(X / 60 + seed, Y / 60) - 0.5) * 0.5 + (noise(X / 9, Y / 9 + seed) - 0.5) * 0.16); // 下緣：一道慢慢淡掉的弧
     const deep = 0.95 * (1 - 0.1 * rim), tone = v => Math.min(1, (1 - (1 - (l + (v - l) * 0.86)) * 0.94) * deep / 0.94 + 0.012); r = tone(r); g = tone(g); b = tone(b);
     const a = 1 - Math.min(r, g, b); if (a <= 0.004 || edge <= 0) { px[i + 3] = 0; continue; }
     px[i] = PAPER[0] * (r - 1 + a) / a; px[i + 1] = PAPER[1] * (g - 1 + a) / a; px[i + 2] = PAPER[2] * (b - 1 + a) / a; px[i + 3] = 255 * a * edge;
@@ -24,9 +26,9 @@ export function wash(px, w, h, k, seed) {
 }
 // 舊照片：顏色退一點、黑的變棕、整張偏黃
 export function age(px) { for (let i = 0; i < px.length; i += 4) { const l = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; for (let c = 0; c < 3; c++) px[i + c] = (26 - c * 6 + (l + (px[i + c] - l) * 0.78) * 0.87) * [1, 0.965, 0.87][c]; } }
-// 人物：整個人都留著，臉不動。只有被原圖切斷的地方薄薄收掉：最下面一條（高的 7%，慢慢淡掉），和碰到左右、上緣的那幾排（2～3 點）
+// 人物：整個人都留著，臉不動。只有被原圖切斷的地方薄薄收掉：最下面一條（高的 16%，慢慢淡掉），和碰到左右、上緣的那幾排（2～3 點）
 export function trim(px, w, h, k, seed) {
-  const cw = w / k, ch = h / k, band = ch * 0.07, solid = (x, y) => px[(y * w + x) * 4 + 3] > 120, inX = Math.min(w - 1, Math.ceil(k)), left = [], right = [], head = Array.from({ length: w }, (_, x) => solid(x, Math.min(h - 1, inX))); for (let y = 0; y < h; y++) { left.push(solid(inX, y)); right.push(solid(w - 1 - inX, y)); }
+  const cw = w / k, ch = h / k, band = ch * 0.16, solid = (x, y) => px[(y * w + x) * 4 + 3] > 120, inX = Math.min(w - 1, Math.ceil(k)), left = [], right = [], head = Array.from({ length: w }, (_, x) => solid(x, Math.min(h - 1, inX))); for (let y = 0; y < h; y++) { left.push(solid(inX, y)); right.push(solid(w - 1 - inX, y)); }
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     if (!px[i + 3]) continue; const X = x / k, Y = y / k, up = ch - Y, side = Math.min(left[y] ? X : 9, right[y] ? cw - X : 9), top = head[x] ? Y : 9; let e = 1;
     if (up < band) e = ease(0, 1, up / band + 0.34 * ease(0, 0.5, up / band) * ease(1, 0.5, up / band) * (noise(X / 24 + seed, Y / 9) + 0.4 * noise(X / 3 + seed, Y / 12) - 0.7)); // 像筆上水多了慢慢淡掉，不是撕開
@@ -50,15 +52,21 @@ function photo(g, img, box, w, h, k, seed, frame, tape, doc) {
   const light = g.createLinearGradient(side, side, side + iw * 0.7, side + ih * 0.7); light.addColorStop(0, 'rgb(250 226 178 / 26%)'); light.addColorStop(0.5, 'rgb(250 226 178 / 0%)'); g.fillStyle = light; g.fillRect(side, side, iw, ih); g.restore(); // 一角曬得淡一點
   const tw = Math.min(104 * k, w * 0.5), th = tw * 0.375; g.save(); g.translate(w * (0.46 + seed % 7 * 0.013), top + 7 * k); g.rotate(-2.4 * tilt); if (tape) { const [c, t] = pen(tw, th, doc); t.drawImage(tape, 0, 0, tw, th); stain(t, tw, th, 'rgb(246 228 190)'); g.globalAlpha = 0.9; g.drawImage(c, -tw / 2, -th / 2); } else { g.fillStyle = 'rgb(214 190 138 / 78%)'; g.fillRect(-tw / 2, -th / 3, tw, th * 0.66); } g.restore();
 }
+// 人像的輪廓：每一列最左、最右有顏料的地方（零到一），給字繞；ratio 寬高比、small 走路小圖原本多高。載到才算，一張只算一次
+const outlines = new Map(); export const edgesOf = src => outlines.get(src) ?? null;
+export function trace(img, rows = 60) {
+  const src = img.dataset.src, nw = img.naturalWidth, nh = img.naturalHeight; if (!src || !nw || outlines.has(src)) return; const w = Math.min(160, nw), h = rows * 2, [, g] = pen(w, h, img.ownerDocument), l = [], r = []; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h); let px; try { px = g.getImageData(0, 0, w, h).data; } catch { return; }
+  for (let i = 0; i < rows; i++) { let a = w, b = 0; for (const y of [i * 2, i * 2 + 1]) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 110) { a = Math.min(a, x); b = Math.max(b, x + 1); } l.push(a / w); r.push(b / w); } outlines.set(src, { l, r, ratio: nw / nh, small: nh < 200 ? nh : 0 });
+}
 const canvasOf = img => img.nextElementSibling?.tagName === 'CANVAS' ? img.nextElementSibling : null;
 async function ink(img) {
-  const canvas = canvasOf(img), doc = img.ownerDocument, nw = img.naturalWidth, nh = img.naturalHeight, { as, seed: name, box: cut } = canvas?.dataset ?? {}; if (!canvas || !nw) return; const seed = seedOf(name), face = as === 'face', small = face && nh < 200; // small：走路小圖
+  const canvas = canvasOf(img), doc = img.ownerDocument, nw = img.naturalWidth, nh = img.naturalHeight, { as, seed: name, box: cut, bleed = '', low = '' } = canvas?.dataset ?? {}; if (!canvas || !nw) return; const seed = seedOf(name), face = as === 'face', small = face && nh < 200; // small：走路小圖
   if (face) canvas.parentNode.style.aspectRatio = `${nw} / ${nh}`; // 人像：外框照原圖的比例，之後疊嘴型、眼睛的小圖塊用百分比放
-  const k = Math.min(SHARP, doc.defaultView.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k), key = `${img.getAttribute('src')} ${w} ${h}`; if (!w || !h || canvas.dataset.done === key) return;
+  const k = Math.min(SHARP, doc.defaultView.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k), key = `${img.getAttribute('src')} ${w} ${h} ${cut} ${bleed} ${low}`; if (!w || !h || canvas.dataset.done === key) return;
   const [frame, tape] = as === 'photo' ? await Promise.all([paperOf(canvas, 'frame'), paperOf(canvas, 'tape')]) : []; if (!img.getAttribute('src') || canvas.dataset.done === key) return; canvas.width = w; canvas.height = h; const g = canvas.getContext('2d'); let box = cut?.split(',').map(Number); if (!(box?.length === 4 && box[0] + box[2] <= nw && box[1] + box[3] <= nh)) box = [0, 0, nw, nh];
   if (small) { g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 1] *= 0.965; d.data[i + 2] *= 0.9; } g.putImageData(d, 0, 0); } // 走路小圖一格一格放大，不糊
   else if (face) g.drawImage(picture(img, box, w, h, (px, W, H) => trim(px, W, H, k, seed), doc), 0, 0);
-  else { const s = as === 'photo' ? 1 : Math.min(w / box[2], h / box[3]), pw = box[2] * s, ph = box[3] * s; if (as === 'photo') photo(g, img, box, w, h, k, seed, frame, tape, doc); else g.drawImage(picture(img, box, pw, ph, (px, W, H) => wash(px, W, H, k, seed), doc), Math.round((w - pw) / 2), Math.round((h - ph) / 2)); }
+  else { const s = as === 'photo' ? 1 : Math[bleed ? 'max' : 'min'](w / box[2], h / box[3]), pw = box[2] * s, ph = box[3] * s; if (as === 'photo') photo(g, img, box, w, h, k, seed, frame, tape, doc); else g.drawImage(picture(img, box, pw, ph, (px, W, H) => wash(px, W, H, k, seed, { bleed, low: low ? low.split(',').map((v, i) => (i ? Number(v) : v)) : null }), doc), Math.round((w - pw) / 2), bleed ? 0 : Math.round((h - ph) / 2)); }
   canvas.dataset.done = key;
 }
 export function loadArt(img) { if (!img.dataset.src) return; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => void ink(img)); } if (!img.getAttribute('src')) img.src = img.dataset.src; else if (img.complete) void ink(img); }
