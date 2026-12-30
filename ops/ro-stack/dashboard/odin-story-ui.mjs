@@ -22,7 +22,7 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
   const story = createStory({ post, map, win, marks: m => { latest = m; paint?.set(m); door(); }, off: clear });
   const trail = createTrail({ doc, win, voice, hush }); let dot = []; // trail：飛走之後畫面下方那一條字；dot：「就在這張地圖上」時小地圖亮的那一點
   const wing = travel && { blocked: () => blockedText(travel.state()), hunting: () => travel.state()?.hunting === true, warm: (page, url) => warmWing(page, url, win), near: spot => { dot = spot ? [{ ...spot, color: '#ffc93d', state: 'live' }] : []; },
-    async fly(kind, hasty, spot) { try { await travel.fly(kind); } catch (error) { say(error?.message || '現在去不了，等一下再試'); return; } if (spot) wing.near(spot); /* 會走動的人：到了小地圖亮他的點 */ trail.show(hasty); } };
+    async fly(kind, hasty, spot) { try { await travel.fly(kind); } catch (error) { say(error?.message || '現在去不了，等一下再試'); return; } if (spot) wing.near(spot); /* 到了小地圖亮他的點 */ trail.show(hasty); } };
   function drop() { clearTimeout(timer); note?.remove(); note = null; }
   function say(title, hint = '', act = null) { // 一行提示，過幾秒自己收
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
@@ -47,7 +47,7 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
     async open({ key, id, sheet, card, stay, done }) { // 點了有劇情的人（odin-greet-bar.mjs）：問到第一句才開小窗；說不成就一行字
       trail.stop(); const voiceAudio = voice(); let first; try { if (!card) throw Object.assign(new Error('no card'), { code: 'story_off' }); first = await story.call('open', story.target(key)); } catch (error) { say(REFUSED[error?.code] ?? '這位現在沒有回應，等一下再試'); throw error; }
       const blank = { color: '#6f7f9a', faces: { calm: BLANK } }, who = first.kind === 'thing' ? blank : sheet; if (!card.show({ id, name: first.name, ...(who && { who: { ...who, name: first.name } }) })) card.show({ id, name: first.name, who: { ...blank, name: first.name } });
-      hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: story.call, card, stay, gained, film, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
+      hush(true); return openStoryTalk({ npc: { id: first.npc, name: first.name }, first, send: (op, body) => { const r = story.call(op, body); if (op === 'bye') r.then(a => { if (a.twin) say('你要找的是另一位，頭上有驚嘆號。'); }, () => {}); return r; }, card, stay, gained, film, voiceAudio, done: why => { hush(false); done(why); }, doc, win });
     },
     read, quiet: () => trail.stop(), minimapMark: map => (dot[0]?.map === map ? dot : null), diagnostics: () => ({ ...story.diagnostics(), book: Boolean(book), marks: paint?.diagnostics() ?? null }),
   };
