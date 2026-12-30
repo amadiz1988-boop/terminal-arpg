@@ -1473,11 +1473,11 @@ function applyStory() {
   if (!odinStory && !chatCapabilities?.story) return;
   odinStoryLoad ??= Promise.all([import('./odin-story-ui.mjs'), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/odin-story.css'))]).then(([{ mountStory }]) => { odinStory = mountStory({
     post: body => api('/api/story', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), map: () => pushedPlayerView().currentMap,
-    layer: () => document.querySelector('.odin-explore:not([hidden])'), shelf: () => document.querySelector('#hunt .combat-window'), voice: npcVoiceAudio, me: () => ({ id: lastState?.character?.charId, name: lastState?.character?.name ?? '' }), faces: () => Promise.all([loadHeroCardFiles(), loadLookFaces().catch(() => ({}))]).then(([files, look]) => ({ town: files.faces, look })), hush: on => odinNpcVoice?.hold(on),
+    layer: () => document.querySelector('.odin-explore:not([hidden])'), shelf: () => document.querySelector('#hunt .combat-window'), hall: () => document.querySelector('#lobby.active .lobby-controls'), voice: npcVoiceAudio, me: () => ({ id: lastState?.character?.charId, name: lastState?.character?.name ?? '' }), faces: () => Promise.all([loadHeroCardFiles(), loadLookFaces().catch(() => ({}))]).then(([files, look]) => ({ town: files.faces, look })), hush: on => odinNpcVoice?.hold(on),
     travel: { // 手札的蝴蝶翅膀：只送「我要飛」（主線或支線），去哪伺服器決定；狀態都看既有的推送
       state: () => { const { currentMap, phase } = pushedPlayerView(), c = lastState?.character ?? {}; return { hunting: phase === 'AUTO_FARM', dead: phase === 'DEAD' || phase === 'RESPAWNING' || (Number.isFinite(c.hp) && c.hp <= 0), room: odinInRoom, mapChanging: odinMapLoading, ferry: /ship|ferry|airship/.test(currentMap ?? ''),
         cooldownLeft: globalThis.StateDelta?.teleportCooldownLeft?.(lastState?.derived) ?? 0 }; },
-      fly: async kind => {
+      fly: async kind => { if (!$('#hunt').classList.contains('active')) document.querySelector('.tabs [data-tab="hunt"]')?.click(); // 從大廳飛走：到冒險頁看落地
         const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), bus = globalThis.StateDelta.commands, controller = new AbortController(), scope = appCommandScope(charId);
         const settled = globalThis.StateDelta.followResult(commandId, { bus, charId, deadlineMs: 30_000, signal: controller.signal, until: row => bus.isTerminal(row) });
         try { deliverAppCommand(await api('/api/world-map-teleport', { ...scope, method: 'POST', command: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyGo: kind, requestId: commandId, commandId }) }), commandId, charId); }

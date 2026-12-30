@@ -37,7 +37,11 @@
 #game .combat-window:not(.odin-eye-full[data-odin-eye='open']) > .story-open { display: none; }
 html.odin-fs #game .combat-window > .story-open { right: env(safe-area-inset-right); top: calc(54px + env(safe-area-inset-top)); }
 #game .combat-window > .story-open > i { background-color: rgb(46 47 60 / 80%); } #game .combat-window > .story-open > .story-door-tip { background-color: rgb(46 47 60 / 88%); }
-body:has(.odin-explore .hc-is-chat) .story-open:not([data-show="catch"], [data-show="hop"]) { visibility: hidden; } /* 接紙片那一下露出來 */
+/* 大廳左排第三顆：眾神殿、隱藏的正下方，大小、間距、字照同排的鍵 */
+#game .story-hall { --door: 40px; position: relative; z-index: -1; /* 眾神殿的清單打開時在它上面 */ right: auto; top: auto; flex: none; } .story-hall > i { width: 40px; height: 38px; margin: 0; background: none; box-shadow: none; } .story-hall > :is(.story-door-book, .story-door-lift, .story-door-glint) { top: 3px; } .story-hall > small { top: 46px; bottom: auto; color: inherit; font: inherit; font-size: 13px; line-height: 16px; letter-spacing: 0; text-indent: 0; text-shadow: inherit; } .story-hall > .story-door-tip { left: 62px; right: auto; }
+@media (min-height: 301px) and (max-height: 480px) { #game .story-hall { position: absolute; left: calc(64px + var(--card-gap)); top: calc(64px + var(--card-gap)); } } /* 橫拿的手機：下面沒有位置，放「隱藏」的右邊 */
+body > .story-gained { position: fixed; z-index: 41; }
+body:has(.odin-explore .hc-is-chat) .story-open:not([data-show="catch"], [data-show="hop"], .story-hall) { visibility: hidden; } /* 接紙片那一下露出來 */
 /* 一本攤開的旅人手札：整個畫面就是一頁（直式）或兩頁（橫式），標題、書籤、按鈕都在紙上。不用液態玻璃（使用者指定的例外）。
    做好的圖用 --journal-* 變數接（寫在 .story-book 上，圖不進公開倉庫）；沒給、載不到就用這裡畫的佔位：
    --journal-page 直式內頁 768×1344、--journal-spread 橫式攤開兩頁 1344×768：不透明，九宮格蓋在佔位的紙上；直式只載直式、橫式只載橫式。
