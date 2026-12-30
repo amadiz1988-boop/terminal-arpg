@@ -3886,5 +3886,9 @@
   {
     "path": "odin-flight-board.mjs",
     "kind": "前端需要"
+  },
+  {
+    "path": "odin-first-words.mjs",
+    "kind": "前端需要"
   }
 ]
