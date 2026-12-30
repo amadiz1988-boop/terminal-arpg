@@ -8,8 +8,11 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
   艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
-    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11, lane: 3 }),
-    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout']) }),
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11, lane: 3, not: Object.freeze(['noctiluca']) }),
+    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout', 'noctiluca']) }),
+    // 夜光海只亮在浪拍牆腳那一圈：站到碼頭邊往下看才看得到（上面兩點看過去藍光是 0）。浪大的事件不能站這裡
+    spot('alberta', [209, 195], [215, 189], { focus: Object.freeze([199, 205]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
+    spot('alberta', [207, 196], [214, 196], { focus: Object.freeze([214, 206]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
