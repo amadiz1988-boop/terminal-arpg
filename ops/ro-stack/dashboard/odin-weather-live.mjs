@@ -9,7 +9,7 @@ import { withFlights } from './odin-weather-flights.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { portrait } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.84152f5cafc9a85d.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.6314e771e47ea263.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
@@ -100,7 +100,7 @@ export function createWeatherLive({ page, events = true, flights = false, doc = 
   // ── 奧丁之眼的舞台：眼睛要開了才載 ──
   function stage() {
     if (!on) return; if (art) { art.start(); ship?.start(); return; }
-    artLoad ??= Promise.all([page.stage(), events ? import('./odin-weather-stage.mjs') : null, flights ? import('./odin-ship-stage.mjs') : null]).then(([s, m, sail]) => { art = s?.weather?.(P => { if (!sail) return m.installWeatherArt(P); ship = sail.installShip(P); if (!m) return { start() {}, stop() {}, face() {} }; return m.installWeatherArt({ ...P, tuneEnvironment: ship.tune }); }) ?? null; if (!art) { artLoad = null; return; } if (!on) { art.stop(); ship?.stop(); } else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
+    artLoad ??= Promise.all([page.stage(), events ? import('./odin-weather-stage.mjs') : null, flights ? import('./odin-ship-stage.mjs') : null]).then(([s, m, sail]) => { art = s?.weather?.(P => { if (!sail) return m.installWeatherArt(P); ship = sail.installShip(P); const a = m ? m.installWeatherArt({ ...P, tuneEnvironment: ship.tune }) : { start() {}, stop() {}, face() {} }, renew = a.contextRestored; return Object.assign(a, { contextRestored() { renew?.(); ship.contextRestored(); } }); }) ?? null; if (!art) { artLoad = null; return; } if (!on) { art.stop(); ship?.stop(); } else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
   }
   const api = {
     set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); voyage?.set(true); paintBack(); } else { news.set(null); voyage?.set(false); art?.stop(); ship?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },

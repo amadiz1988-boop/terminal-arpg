@@ -25,11 +25,11 @@ void test('方向和遊戲同一套：skyDirection＝sunVector', () => {
   for (const [e, a] of [[10, 0], [35, 140], [62, 300]]) skyDirection(e, a).forEach((v, i) => assert.ok(Math.abs(v - sunVector(e, a)[i]) < 1e-12));
 });
 
-void test('零動作：強度 0／不是數字／條件不合／俯視看不到天空，一個 GL 呼叫都沒有、著色器不編、光照建議是同一份全 1', () => {
+void test('零動作：強度 0（流星看有沒有流星，預報期強度是 0 也有）／不是數字／條件不合／俯視看不到天空，一個 GL 呼叫都沒有、著色器不編、光照建議是同一份全 1', () => {
   const wonders = createWonders();
   for (const kind of WONDERS) {
     const { mv, proj } = VIEW[kind], base = { kind, time: 100, ...GOOD[kind] };
-    for (const strength of [0, -1, NaN, undefined, null]) { assert.equal(wonders.draw(untouchable, mv, proj, { ...base, strength }), false, `${kind} ${strength}`); assert.equal(wonderLight({ ...base, strength }), NEUTRAL); }
+    for (const strength of [0, -1, NaN, undefined, null]) { assert.equal(wonders.draw(untouchable, mv, proj, { ...base, strength, ...kind === 'meteors' && { stars: { n: 0 } } }), false, `${kind} ${strength}`); assert.equal(wonderLight({ ...base, strength }), NEUTRAL); }
     const down = camera(20, -60, 50); assert.equal(skyRows(down.mv, down.proj), null); assert.equal(wonders.draw(untouchable, down.mv, down.proj, { ...base, strength: 1 }), false, `${kind} 俯視`);
     assert.ok(wonderPlan({ ...base, strength: 1 }, mv, proj), `${kind} 對照：條件對、看得到天空就會畫`);
   }

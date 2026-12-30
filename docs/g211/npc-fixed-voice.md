@@ -40,6 +40,15 @@ G8L-291 沿用既有 NPC 聊天推送。固定台詞以 NPC ID、原文與現行
 
 瀏覽器驗收從收到聊天回覆量至首次 `playing`，另外記錄首次字幕出現與 `playing` 的差距。桌機和手機尺寸的 Edge 本機單次驗證使用真實 Opus 檔；數字不代表正式機端到端延遲、手機真機或高分位延遲。
 
+## 聲音的時鐘停住（iPhone）
+
+來電、麥克風、切走再回來之後，`AudioContext.state` 可能還是 `running`，`currentTime` 卻不走。規則：
+
+- 時鐘真的往前走才算開始播（`playing`、手機紀錄的 `played`）。0.3 秒沒走就用 `wakeAudio()` 叫醒（先 `suspend()` 再 `resume()`），叫不醒退回元素播，再不行只出字。
+- 念到一半停住超過 0.4 秒，字照一般時間接著出；到長度還沒回來就當這句說完，後面的句子照接。
+- 每次點畫面、切回前景量一次，停住就叫醒。音樂和音效接在同一個 `AudioContext`，一起恢復。要用聲音的新功能共用 `npc-voice-player.mjs` 的 `wakeAudio()`，不要只看 `state`。
+- 手機紀錄 `voice`：`frozen` 停住幾次、`woke` 叫醒幾次、`spare` 改用元素救回幾句、`stalled` 念到一半停住沒救回幾句、`mute` 整句只出字幾句。
+
 ## 即時語音（liveVoice）
 
 NPC 現場想的回話、告別句，以及沒有錄音的備用台詞，用同一位 NPC 配好的聲音現場產生（`npc-live-voice.mjs`）。有錄音的句子照舊放錄音，不花錢。

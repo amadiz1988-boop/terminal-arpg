@@ -7,6 +7,7 @@
 import { CROWN_LIFE, LOOK, MAX, PART, TOUCH_FS, TOUCH_VS } from './odin-gfx-touch-glsl.mjs';
 import { KIND, installPrints } from './odin-gfx-prints.mjs';
 import { areaOf } from './odin-skill-areas.mjs';
+import { noteFault } from './odin-hunt-diary.mjs';
 
 export const TOUCH = Object.freeze({
   // 每一項各自的開關（1 開、0 關）：crown 頭肩水花、step 腳步、hit 命中與倒地、wave 水圈塵浪、wet 衣服變濕沾沙、print 沙地雪地的腳印
@@ -214,7 +215,7 @@ const LATE_MS = 20000;
 export function buildLater(gl, WebGL, vs, fs) {
   const ext = gl.getExtension?.('KHR_parallel_shader_compile'); if (!ext) { const born = performance.now(); let prog = null; return { get prog() { return prog; }, ready: () => { if (!prog && performance.now() - born >= LATE_MS) prog = WebGL.createShaderProgram.call(WebGL, gl, vs, fs); return Boolean(prog); } }; }
   const prog = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([kind, text]) => { const x = gl.createShader(kind); gl.shaderSource(x, text); gl.compileShader(x); gl.attachShader(prog, x); return x; }); gl.linkProgram(prog); let state = 0; // 0 在編、1 好了、-1 編不過（整組不畫）
-  return { prog, ready: () => { if (!state && gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) { state = gl.getProgramParameter(prog, gl.LINK_STATUS) ? 1 : -1; if (state < 0) console.error('touch shader', gl.getProgramInfoLog(prog), ...parts.map(x => gl.getShaderInfoLog(x))); for (const x of parts) gl.deleteShader(x); } return state > 0; } };
+  return { prog, ready: () => { if (!state && gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) { state = gl.getProgramParameter(prog, gl.LINK_STATUS) ? 1 : -1; if (state < 0) { const why = [gl.getProgramInfoLog(prog), ...parts.map(x => gl.getShaderInfoLog(x))]; console.error('touch shader', ...why); noteFault('shader', why.filter(Boolean).join(' ')); } for (const x of parts) gl.deleteShader(x); } return state > 0; } };
 }
 export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, field = { deep: 0, size: 1, step: 1, wind: [0, 0] }, now = () => performance.now(), clock = () => Date.now() }) { // field：雪地多深、腳印放大幾倍（暴風雪，odin-gfx.mjs coat）
   const T = TOUCH, made = buildLater(gl, WebGL, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(3), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
