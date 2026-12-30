@@ -40,7 +40,7 @@ const HAND = async how => {
 async function open({ strike, leak = false, viewport = { width: 320, height: 568 }, motion = 'no-preference' } = {}) {
   // 畫質平衡器固定在玩家選的畫質：這裡用軟體繪圖、一格上百毫秒，不固定就會一路降級，關掉泛光後電腦版沒有後製、負片拿不到深度，測到什麼全看機器快慢
   const s = await openSightPage({ viewport, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}\nbalance.frame = () => 0; window.__balance = balance;` : p === '/odin-strike-stage.mjs' ? text.replace('const strike = installStrike({', 'const strike = installStrike(window.__env = {') : p === '/odin-strike-link.mjs' ? LINK(text) : text) });
-  const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null;
+  const { page } = s, asked = [], sent = [], lands = []; let ss = 0, seq = 0, answer = null;
   await page.emulateMedia({ reducedMotion: motion }); if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
   await page.route(u => u.pathname === '/', async route => { const r = await route.fetch(); await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': CSP } }); });
@@ -49,20 +49,21 @@ async function open({ strike, leak = false, viewport = { width: 320, height: 568
   await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname; if (p === '/ro/client/rbl/scope.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ scope: { maps: [MAP, 'prt_fild07'] }, tables: {} }) }); if (/\/(sky|damage)\//.test(p)) return route.fulfill({ contentType: 'image/bmp', body: picture(p) }); return route.fulfill({ status: 404, body: '' }); });
   await page.route('**/ro/data/map-info/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ monsters: [{ id: 1002, isBoss: false }], bossMonsters: [{ id: BOSS, isBoss: true }] }) }));
   await page.route('**/ownership/commands', route => {
-    const data = route.request().method() === 'POST' ? JSON.parse(route.request().postData() || '{}') : {}; if (data.action !== 'odin_strike') return route.fallback();
+    const data = route.request().method() === 'POST' ? JSON.parse(route.request().postData() || '{}') : {}; if (data.action === 'odin_strike_land') { lands.push(data); return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ command: { commandId: data.commandId, charId: 9, seq: ++seq, action: data.action, status: 'QUEUED' } }) }); } if (data.action !== 'odin_strike') return route.fallback();
     sent.push(data); const no = answer?.(data); return route.fulfill({ status: no?.status ?? 202, contentType: 'application/json', body: JSON.stringify(no?.body ?? { command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status: 'QUEUED' } }) });
   });
   const beat = setInterval(() => s.raw('heartbeat', JSON.stringify({ timestamp: Date.now() })), 8000);
   const diag = () => s.evaluate(() => odinStrike?.diagnostics() ?? null), poll = s.until; // eslint-disable-line no-undef
   const until = (name, fn, ms = 40000) => poll(name, fn, ms).catch(async error => { throw new Error(`${error.message}：${JSON.stringify(await s.evaluate(() => (window.__taps ?? []).slice(-8)).catch(() => null))} ${JSON.stringify(await diag().catch(() => null))}`); }); // 逾時時附上最後幾下的判定、當下的狀態
-  const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status, reasonCode: null, ...extra } }));
-  const t = Object.assign(s, { asked, sent, diag, refuse: fn => { answer = fn; }, power: f => s.delta({ strike: f }), until,
+  const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: data.action, status, reasonCode: null, ...extra } }));
+  const t = Object.assign(s, { asked, sent, lands, diag, refuse: fn => { answer = fn; }, power: f => s.delta({ strike: f }), until,
     base(map = MAP, at = [200, 200], why = 'MAP') { ss = 0; s.sight({ k: 'base', ss: 0, why, map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
     send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
     herd(n, from = 5000, { cls = 1002, x = 197, y = 196 } = {}) { const ids = Array.from({ length: n }, (_, i) => from + i); t.send(...ids.map((id, i) => ({ e: 'in', id, kd: 'mob', cls, x: x + i % 7, y: y + Math.floor(i / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
     dead: ids => t.send(...ids.map(id => ({ e: 'out', id, why: 1 }))),
     // 收據照 docs/g211/notify-wire-protocol.md：每隻十段、每段三個位元組大端、base64；這裡每段都是 7000（同 scripts/g211-tt/command-examples.mjs）
-    confirm: (data, ids, miss = []) => say(data, 'CONFIRMED', { receipt: { strike: { ms: 6920, power: 0, total: ids.length * 70000, ids, crit: ids.map(() => 1), hits: 'ABtY'.repeat(10 * ids.length), miss } } }),
+    landed: (data, landed) => say(data, 'CONFIRMED', { receipt: { strike: { landed } } }),
+    confirm: (data, ids, miss = [], land) => say(data, 'CONFIRMED', { receipt: { strike: { ms: 6920, ...(land && { land }), power: 0, total: ids.length * 70000, ids, crit: ids.map(() => 1), hits: 'ABtY'.repeat(10 * ids.length), miss } } }),
     reject: (data, reasonCode) => say(data, 'REJECTED', { reasonCode }),
     // Legacy 自己的實體：alive＝還站著；dying＝正在播死亡動作（或已經移走）
     mobs: ids => s.evaluate(ids => { const E = window.__rbl.EntityManager; return ids.map(id => { const e = E.get(id); return e && e.action !== e.ACTION.DIE && !e.remove_tick ? 'alive' : 'dying'; }); }, ids),
@@ -75,7 +76,7 @@ async function open({ strike, leak = false, viewport = { width: 320, height: 568
       for (let i = 0; i < 20 && (await s.eyeState()).level !== 'full'; i++) { await wait(1200); const e = await s.eyeState(); if (e.level === 'half' && !e.holding) await s.click(); } /* holding：還在等地圖第一格，這時再按＝關眼 */ assert.equal((await s.eyeState()).level, 'full'); await wait(1500); await s.evaluate(() => document.querySelector('.odin-fs-full').click()); await until('全螢幕', () => s.evaluate(() => document.documentElement.classList.contains('odin-fs'))); await wait(400); },
     ready: () => until('可以出招', async () => (await diag())?.armed, 90000), // 備料一格一件（四十幾件）：機器滿載時一秒只有一格左右
     arrived: (map = MAP) => until(`${map} 真的畫好了`, () => s.evaluate(m => window.__rbl.MapRenderer.currentMap.startsWith(m) && odinRblStage.ready(), map)), // 推送還沒到頁面時，讀到的「畫好了、可以出招」是上一張圖的 // eslint-disable-line no-undef
-    async cast(ids) { await t.ready(); const n = sent.length; await t.drag(); await until('送出指令', () => sent.length > n); t.confirm(sent.at(-1), ids); t.power({ n: 0, full: 80 }); await until('定格', async () => (await diag()).frozen); return sent.at(-1); },
+    async cast(ids, land) { await t.ready(); const n = sent.length; await t.drag(); await until('送出指令', () => sent.length > n); t.confirm(sent.at(-1), ids, [], land); t.power({ n: 0, full: 80 }); await until('定格', async () => (await diag()).frozen); return sent.at(-1); },
     done: () => until('演完', async () => (await diag()).mode === 'idle'),
     async bye() { clearInterval(beat); await s.close(); } });
   try { await s.enter(); } catch (error) { await t.bye(); throw error; } return t; // 進遊戲就失敗也要收計時器和瀏覽器，不然整支不會結束
@@ -301,7 +302,23 @@ test('真頁面上按跳過：死亡先到就扣到淡完才倒；還沒到就�
     const watch = ids => s.evaluate(ids => { const E = window.__rbl.EntityManager, log = window.__fall = []; const tick = () => { log.push([odinStrike.diagnostics().total.length > 1, ids.filter(id => { const e = E.get(id); return !e || e.action === e.ACTION.DIE || e.remove_tick; }).length]); if (log.length < 2000 && !log.at(-1)[1]) requestAnimationFrame(tick); }; tick(); }, ids), same = async what => { await s.until(what, () => s.evaluate(() => window.__fall.at(-1)[1] > 0)); const log = await s.evaluate(() => window.__fall); assert.deepEqual(log.at(-1), [true, 20], `${what}：倒的那一格總傷害已經在跳，而且全部一起倒`); assert.ok(log.filter(([on]) => on).length <= 2, `${what}：總傷害沒有先跳 ${log.filter(([on]) => on).length}`); }; // eslint-disable-line no-undef
     await watch(next); s.dead(next); await same('通知到齊'); await s.done(); assert.equal((await s.diag()).held, 0);
     const last = s.herd(20, 7000); s.power({ n: 80, full: 80 }); await s.cast(last); await tap(); await watch(last); s.base(MAP, [200, 200], 'REBASE'); s.dead(last); await same('整批重送'); await s.done(); await s.arrived();
-    assert.equal(s.sent.length, 3, '按跳過不送指令'); assert.equal(await s.evaluate(() => document.querySelector('.odin-skip')), null); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('skip')), []);
+    assert.equal(s.sent.length, 3); assert.equal(s.lands.length, 0, '舊伺服器（收據沒有 land）：不送它不認得的指令，上面三刀照原本的時刻收'); assert.equal(await s.evaluate(() => document.querySelector('.odin-skip')), null); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('skip')), []);
+  } finally { await s.bye(); }
+});
+test('真頁面上按跳過，伺服器收得下「提前落下」：送一次、只有那幾欄、編號是這一刀；一說落下就跳總傷害、全部一起倒，不等第二批死亡，晚到的死亡不再倒一次；沒落下、被拒就照原本；還沒收到收據先等（中控 12/30「按下就落」）', { timeout: 240000 }, async () => {
+  const s = await open({ strike: { n: 10, full: 80 } });
+  try {
+    await s.evaluate(() => localStorage.setItem('roUltimateSeen', '["rift"]')); await s.full(); const tap = async () => { await s.until('跳過鈕', () => s.evaluate(() => Boolean(document.querySelector('.odin-skip')))); await s.evaluate(() => { window.__at = performance.now(); document.querySelector('.odin-skip').click(); document.querySelector('.odin-skip')?.click(); }); }; // 連按兩下
+    const watch = ids => s.evaluate(ids => { const E = window.__rbl.EntityManager, log = window.__fall = [], mobs = window.__mobs = ids.map(id => E.get(id)); /* 記住怪本身：倒下的那一刻編號就讓出來了（EntityManager），屍體還在畫面上 */ const tick = () => { log.push([odinStrike.diagnostics().total.length > 1, mobs.filter(e => e.action === e.ACTION.DIE).length, performance.now() - window.__at]); if (log.length < 2000 && !log.at(-1)[1]) requestAnimationFrame(tick); }; tick(); }, ids), fell = async () => { await s.until('倒下', () => s.evaluate(() => window.__fall.at(-1)[1] > 0)); return s.evaluate(() => window.__fall.at(-1)); }; // eslint-disable-line no-undef
+    const all = s.herd(35), hurt = all.slice(5); s.power({ n: 80, full: 80 }); await s.cast(all, 1); await tap(); await s.until('送出', () => s.lands.length === 1); await watch(all);
+    { const { commandId, viewerToken, ...rest } = s.lands[0]; assert.deepEqual(rest, { action: 'odin_strike_land', strikeId: s.sent.at(-1).commandId }, '只有這幾欄（persistent_agent_commands.json 不收多的）'); assert.match(commandId, /^[0-9a-f-]{36}$/); assert.equal(viewerToken, s.sent.at(-1).viewerToken); }
+    s.landed(s.lands[0], true); s.dead(hurt); const [total, n, ms] = await fell(); assert.deepEqual([total, n], [true, 35], '同一格：總傷害、35 隻全倒（第二批的 5 隻死亡還沒到）'); assert.ok(ms < 4000, `按下到倒下 ${Math.round(ms)} 毫秒（扣血原本在出招後 6920，按的時候約 1000～1500）`);
+    const ticks = () => s.evaluate(() => window.__mobs.slice(0, 5).map(e => e.animation.tick)), was = await ticks(); await wait(300); s.dead(all.slice(0, 5)); await wait(500); assert.deepEqual(await ticks(), was, '晚到的死亡：不從頭再倒一次'); await s.done(); assert.equal(s.lands.length, 1, '連按只送一次');
+    const again = s.herd(5, all[0]); await s.until('同一個編號再出生', async () => (await s.mobs(again)).every(m => m === 'alive')); s.dead(again); await s.until('照樣倒', async () => (await s.mobs(again)).every(m => m === 'dying'));
+    for (const [k, answer] of [data => s.landed(data, false), data => s.reject(data, 'ODIN_EYE_STALE_VIEWER')].entries()) { // 沒趕上、被拒：等死亡通知
+      const ids = s.herd(20, 6000 + k * 100); s.power({ n: 80, full: 80 }); await s.cast(ids, 1); await tap(); await s.until('送出', () => s.lands.length === 2 + k); answer(s.lands.at(-1)); await wait(700); assert.deepEqual([(await s.diag()).total, [...new Set(await s.mobs(ids))]], ['', ['alive']], '沒有提前：不先跳、不先倒'); await watch(ids); s.dead(ids); assert.deepEqual((await fell()).slice(0, 2), [true, 20]); await s.done();
+    }
+    const last = s.herd(20, 7000); s.power({ n: 80, full: 80 }); await s.ready(); const n0 = s.sent.length; await s.drag(); await s.until('送出指令', () => s.sent.length > n0); await tap(); await wait(300); assert.equal(s.lands.length, 3, '收據還沒到：不知道伺服器收不收，先不送'); s.confirm(s.sent.at(-1), last, [], 1); await s.until('收據一到就送', () => s.lands.length === 4); assert.equal(s.lands.at(-1).strikeId, s.sent.at(-1).commandId); await watch(last); s.landed(s.lands.at(-1), true); assert.deepEqual((await fell()).slice(0, 2), [true, 20]); s.dead(last); await s.done(); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 test('連續 6 刀：每一刀演完全部還回去（貼圖、緩衝、程式、監聽器、計時器、聲音…同 test-g211-leak-guard.mjs 的判定）', { timeout: 300000 }, async () => {

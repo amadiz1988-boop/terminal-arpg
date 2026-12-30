@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sunVector, timeOfDay } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { LOOP, NEUTRAL, RADIANT, WONDERS, activeMeteors, bloodState, createWonders, discInView, eclipseState, obscured, skyDirection, skyRows, wonderGate, wonderLight, wonderPlan } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
+import { LOOP, NEUTRAL, BEND, RADIANT, WONDERS, activeMeteors, bloodState, createWonders, discInView, eclipseState, obscured, skyDirection, skyRows, wonderGate, wonderLight, wonderPlan } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 import { METEOR_MAX } from '../ops/ro-stack/dashboard/odin-sky-wonders-glsl.mjs';
 import { serve } from './sky-wonders-demo/serve.mjs';
 
@@ -52,7 +52,7 @@ void test('日蝕、血月：遮住的比例、光照只往暗處走、全食與
   assert.ok(eclipseState(0.5).sky > 0.75, '遮一半時眼睛幾乎不覺得暗'); assert.ok(eclipseState(1).sky <= 0.1 && eclipseState(1).total === 1); assert.equal(eclipseState(0.8).total, 0);
   assert.deepEqual(eclipseState(0.6, true).moon, eclipseState(0.6).moon.map(x => -x), '離開時從另一邊走');
   assert.ok(bloodState(1).total > 0.95 && bloodState(0).covered === 0 && bloodState(0.03).covered < 0.05 && bloodState(1).covered === obscured(0, 2.65));
-  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星');
+  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星'); const part = wonderLight({ kind: 'eclipse', strength: 0.6, sun: SUN, night: 0 }); assert.ok(eclipseState(0.6).covered > 0.5 && eclipseState(0.6).covered < 0.9 && part.stars === 0 && part.sunVisible === 0, '偏蝕過半：沒有星星，玻璃上的白點也不亮');
   for (const kind of ['rainbow', 'meteors']) assert.equal(wonderLight({ kind, strength: 1, ...GOOD[kind] }), NEUTRAL);
 });
 
@@ -61,13 +61,13 @@ void test('日蝕、血月過最高點（leaving 換邊）那一刻影子不跳'
   assert.ok(bloodState(0.3).shadow[0] > 1 && bloodState(0.3, true).shadow[0] < -1, '還是從一邊進、另一邊出');
 });
 
-void test('流星：同一刻每個人同一批、都離開同一個輻射點、一輪有明顯更亮的火流星、數量有上限、強度小顆數少', () => {
+void test('流星：同一刻每個人同一批、都從同一個輻射點筆直出來再微彎、一輪有明顯更亮的火流星、數量有上限、強度小顆數少', () => {
   const out = new Float32Array(METEOR_MAX * 12), again = new Float32Array(METEOR_MAX * 12), radiant = skyDirection(RADIANT.elev, RADIANT.turn); let most = 0, big = 0, full = 0, half = 0, seen = 0;
   for (let t = 0; t < LOOP; t += 0.25) {
     const n = activeMeteors(t, 1, 0, out); most = Math.max(most, n); full += n; half += activeMeteors(t, 0.4, 0, again);
     assert.equal(activeMeteors(t + LOOP * 1e6, 1, 0, again), n);
     for (let i = 0; i < n; i++) { const a = [...out.subarray(i * 12, i * 12 + 3)], b = [...out.subarray(i * 12 + 4, i * 12 + 7)]; if (out[i * 12 + 7] > 1.1) big++; if (angle(a, b) < 0.5) continue; seen++;
-      assert.ok(angle(b, radiant) > angle(a, radiant), `${t} 往輻射點跑`); assert.ok(Math.abs(angle(radiant, a) + angle(a, b) - angle(radiant, b)) < 0.05, `${t} 沒有沿著輻射點出來的大圓`); }
+      assert.ok(angle(b, radiant) > angle(a, radiant), `${t} 往輻射點跑`); const n = [radiant[1] * a[2] - radiant[2] * a[1], radiant[2] * a[0] - radiant[0] * a[2], radiant[0] * a[1] - radiant[1] * a[0]], sag = Math.asin((b[0] * n[0] + b[1] * n[1] + b[2] * n[2]) / Math.hypot(...n) * Math.sign(n[1])) / RAD, bow = Math.abs(out[i * 12 + 11]); assert.ok(sag > -0.01 && Math.abs(sag - 4 * bow * angle(a, b)) < 0.02 && bow <= BEND / 4 + 1e-6, `${t} 離開輻射點那條大圓的量要剛好是淺弧：${sag} ${bow}`); }
   }
   assert.ok(seen > 500 && most <= METEOR_MAX && big > 40 && big < full / 5 && half < full * 0.7, JSON.stringify({ seen, most, big, full, half }));
   activeMeteors(129.9, 1, 0, out); activeMeteors(129.9 + LOOP * 1e6, 1, 0, again); out.forEach((v, i) => assert.ok(Math.abs(v - again[i]) < 1e-4, '跑很久以後同一個位置'));

@@ -17,7 +17,7 @@ async function ready(o) { const r = rig(o); r.film.warm(); r.film.load(); for (l
 
 test('one shared clip and only tonight\'s nebula are downloaded, together at most 10 MB', async () => {
   const { film, fetched } = await ready(); assert.deepEqual(fetched, [OPEN.url, BLASTS.cathead.url]); assert.equal(film.ready, true);
-  for (const b of Object.values(BLASTS)) { assert.ok(OPEN.bytes + b.bytes < 9.5e6); assert.equal(b.to, 643); assert.ok(b.from <= OPEN.to && b.from > OPEN.from, '兩支有重疊，換片時不會空一格'); } assert.match(OPEN.url, /^\/ro\/client\/sky\/finger-open\.mp4\?v=[0-9a-f]{12}$/);
+  for (const b of Object.values(BLASTS)) { assert.ok(OPEN.bytes + b.bytes < 9.5e6); assert.equal(b.to, 643); assert.ok(b.from <= OPEN.to && b.from > OPEN.from, '兩支有重疊，換片時不會空一格'); } assert.match(OPEN.url, /^\/ro\/client\/sky\/finger-open\.mp4\?v=[0-9a-f]{12}$/); assert.match(BLASTS.cathead.url, /^\/ro\/client\/sky\/finger-cathead-([0-9a-f]{12})\.mp4\?v=\1$/, '換過內容的用新檔名');
 });
 test('a phone that refuses to play, or a missing file: never ready, says why, nothing thrown', async () => {
   const a = await ready({ refuse: true }); assert.equal(a.film.ready, false); assert.equal(a.film.diagnostics().why, 'NotAllowedError'); a.film.sync(3); a.film.draw();
@@ -26,6 +26,10 @@ test('a phone that refuses to play, or a missing file: never ready, says why, no
 test('the clock leads: small drift is caught up by speed, a big one by a jump', () => {
   assert.equal(chase(0.03), 1); assert.equal(chase(0.1), 1.08); assert.equal(chase(-0.1), 0.92); assert.equal(chase(0.3), 'seek');
   assert.equal(clipTime(OPEN, 22 / FPS), 0); assert.ok(Math.abs(clipTime(BLASTS.cathead, 475 / FPS) - 247 / FPS) < 1e-9, '觸地那一格'); assert.equal(clipTime(OPEN, 99), (OPEN.to - OPEN.from + 0.5) / FPS);
+});
+test('後段開播慢了：停在前段最後一格等它追上，不倒退；下一次大招不會先看到上一次的最後一格', async () => {
+  const { film, videos: [open, blast] } = await ready(); film.sync(7.5); open.frame(7.03); film.sync(7.8); await settle(); blast.frame(0.07); film.sync(7.81); assert.equal(film.current, 'open', '7.67 秒的畫面不能接在 7.76 秒後面'); blast.frame(0.2); film.sync(7.82); assert.equal(film.current, 'cathead');
+  assert.equal(film.upload(), true); film.rest(); film.sync(1); assert.equal(film.upload(), false); open.frame(0.3); assert.equal(film.upload(), true);
 });
 test('the second clip takes over only when it really has a picture', async () => {
   const { film, videos: [open, blast] } = await ready(); film.sync(7.5); open.frame(6.77); assert.equal(film.current, 'open'); assert.equal(blast.paused, true);

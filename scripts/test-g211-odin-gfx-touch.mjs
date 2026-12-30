@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CROWN_LIFE, LOOK, MAX, PART, TOUCH_FS, TOUCH_VS } from '../ops/ro-stack/dashboard/odin-gfx-touch-glsl.mjs';
-import { TOUCH, createTouch, crownChance, frameOf, installTouch, outline, soleOf, touchChoice } from '../ops/ro-stack/dashboard/odin-gfx-touch.mjs';
+import { TOUCH, createTouch, crownChance, frameOf, installTouch, outline, soleOf, touchChoice, wading } from '../ops/ro-stack/dashboard/odin-gfx-touch.mjs';
 import { KIND, PRINTS, createPrints, lampOf } from '../ops/ro-stack/dashboard/odin-gfx-prints.mjs';
 import { groundKinds, kindOf } from '../ops/ro-stack/dashboard/odin-ground-kinds.mjs';
 import { areaIds, areaOf } from '../ops/ro-stack/dashboard/odin-skill-areas.mjs';
@@ -232,6 +232,12 @@ void test('地面種類: 只認得沙和雪（照貼圖名，英文大小寫、�
   for (const [say, name] of [['prt_초원（草原）', `${field}prt_${kr([0xc3, 0xca, 0xbf, 0xf8])}01.bmp`], ['prt_흙（土）', `${field}prt_${kr([0xc8, 0xeb])}02.bmp`], ['prt_도시（城裡石板）', `${field}prt_${kr([0xb5, 0xb5, 0xbd, 0xc3])}02.bmp`], ['水底下', 'BACKSIDE.BMP'], ['世界樹的土步道（顏色像沙）', 'fild02\\jt_campf_001.bmp'], ['天津町的枯草地（顏色像沙，下同）', `${field}${kr([0xc0, 0xcf, 0xba, 0xbb, 0xb9, 0xd9, 0xb4, 0xda])}01.bmp`], ['夢羅克城內石板', `${field}moc_${kr([0xbc, 0xba, 0xb3, 0xbb])}02.bmp`], ['拉赫城內石板', `${field}${kr([0xb6, 0xf3, 0xc7, 0xef, 0xb8, 0xb6, 0xc0, 0xbb, 0xb9, 0xd9, 0xb4, 0xda])}_01.bmp`], ['起司城黃地', 'lasagna\\las_city_bot01.bmp'], ['花', 'eclage\\ecl_flower.bmp'], ['夢羅克的城牆', `${kr([0xb8, 0xf0, 0xb7, 0xce, 0xc4, 0xda])}\\mo-castle-w5.bmp`], ['維恩斯的紅色裂岩', `${field}${kr([0xbb, 0xe7, 0xb8, 0xb7, 0xb5, 0xb5, 0xbd, 0xc3])}_08.bmp`], ['夢羅克的山壁', `${field}moc_${kr([0xb8, 0xc7, 0xb6, 0xa5])}09.bmp`], ['冰', `${field}${kr([0xbe, 0xf3, 0xc0, 0xbd, 0x5f, 0xc0, 0xfd, 0xba, 0xae, 0xbf, 0xac, 0xb0, 0xe1, 0x30, 0x33])}.bmp`], ['沒聽過的', 'nobody-knows.bmp'], ['沒有名字', undefined]]) assert.equal(kindOf(name), 0, say);
   assert.deepEqual([...groundKinds({ width: 2, height: 2, textures: ['backside.bmp', sand], tiles: [{ texture: 1 }, { texture: 0 }], surfaces: [{ tile_up: 0 }, { tile_up: 1 }, { tile_up: -1 }, { tile_up: 0 }] })], [LOOK.sand, 0, 0, LOOK.sand]);
   assert.equal(groundKinds({ width: 2, height: 2, textures: [] }), null);
+});
+
+void test('海邊的淺灘：格子只寫「可以走」，地面低於水位就算踩在水裡（夜光海樣片：在水裡走，腳邊冒出乾沙的塵）；水面以上、沒有水的圖照舊', () => {
+  const Altitude = { TYPE: { WALKABLE: 2, WATER: 4 }, getCellType: x => (x === 9 ? 6 : 2), getCellHeight: x => 0.5 - x }, water = { vertCount: 6, level: 1 }, at = (x, w = water) => wading(Altitude, w, x, 3.5); // 地面往外海一格低一格，水位在 −1
+  assert.deepEqual([at(1), at(2.5), at(9.5)], [false, true, true]); assert.deepEqual([at(2.5, { vertCount: 0, level: 1 }), at(2.5, null), at(9.5, null)], [false, false, true]);
+  const surf = { ...water, waveHeight: 0.4 }; assert.deepEqual([at(1.5), at(1.5, surf), at(1, surf)], [false, true, false], '浪一直蓋過的濕沙也不揚塵，再高就是乾的');
 });
 
 // ---- 畫的那一半：假 gl 數指令

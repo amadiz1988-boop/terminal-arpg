@@ -6,7 +6,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { sortMap, textOf } from './gen-odin-fresh-maps.mjs';
 import { ledger, packOf, sheet, until } from './lib/odin-water-gl.mjs';
-import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
+import { BANK, BEYOND, FRESH_N, SUNNY, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
 import { FRESH_MAPS, FRESH_SHUT } from '../ops/ro-stack/dashboard/odin-fresh-maps.mjs';
 import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
 import { SUNK_STRIDE, sunken } from '../ops/ro-stack/dashboard/odin-fresh-sunk.mjs';
@@ -15,7 +15,7 @@ import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { SKY_SHADERS, createSky, setAir, setHorizon } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { SKY_SHADERS, createSky, farHaze, farRim, farView, setAir, setFarMap, setHorizon, setSkyAir } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -102,6 +102,18 @@ test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會�
   }
 });
 
+test('水鋪到地圖邊：沉浸時跟天空說「圖外接著畫這種水」，靠圖邊的那幾邊淡成它；俯視、退回原廠水、室內、水沒鋪到邊、沒有新的天邊（?sky=old）都不接，也不多送參數', () => {
+  const calls = [], gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(String(k)) ? (at, ...v) => { if (typeof at === 'string') calls.push([at, ...v]); } : () => null) }), pool = createFresh({ gl, glState: { on: {} }, aside() {} }), names = Object.fromEntries(['uRim', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarDrift'].map(n => [n, n])), U = new Float32Array(COUNT * 4), fog = { use: true, exist: true, near: 60, far: 200, color: [0.1, 0.2, 0.3] }, e = { p: {}, u: names };
+  const map = (o = {}) => ({ mapped: true, width: 400, height: 300, level: 0, box: [4, 70, 396, 290], sheet: () => null, ...o }), m = (look = KINDS.river) => { const o = { at: { look, level: 0 }, mix: 1, wind: 0, rain: 0, seas: {} }; o.still = pool.keep(o, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [400, 300], drift: [1, 0], turn: 0, level: 0 }); return o; };
+  const air = [0.5, 0.6, 0.7], go = (one, far, on = true, use = e) => { setFarMap(far); setAir(on); setSkyAir({ rgb: air, top: 0.12 }); calls.length = 0; pool.lit(one, null, fog, null); const rim = farRim(); pool.paint(one, use, U, true, () => {}, () => {}); return { rim, sent: calls.map(c => c[0]), last: calls.filter(c => c[0] === 'uRim').at(-1)?.slice(1) ?? null, haze: calls.find(c => c[0] === 'uFarFog')?.slice(1, 4) }; };
+  try {
+    const on = go(m(), map()); assert.deepEqual([on.rim, on.last], [[4, -1e6, 396, 290], [4, -1e6, 396, 290]], '南邊離圖邊 70 格：不是圖邊'); assert.deepEqual(on.sent.toSorted(), ['uFarAir', 'uFarDrift', 'uFarFog', 'uFarMap', 'uRim']); assert.equal(farView().land.gust, 22, '圖外的波紋讀風斑那張圖長住的那一格'); assert.deepEqual(on.haze, farHaze(air), '遠處淡成天邊的顏色，和地圖邊的地一樣'); assert.notDeepEqual(on.haze, fog.color);
+    const top = go(m(), map(), false); assert.deepEqual([top.rim, top.sent, top.last], [null, ['uRim'], [0, 0, 0, 0]], '離開沉浸：關掉一次'); assert.deepEqual(go(m(), map(), false).sent, [], '之後一個都不送');
+    const pier = Object.assign(m(), { vaos: [], buffers: [] }); pier.seas.legs = { p: {}, u: names }; pier.still.sunk = { data: new Float32Array(SUNK_STRIDE / 4), chunks: null }; assert.deepEqual(go(pier, map(), true, pier.seas.legs).last, [4, -1e6, 396, 290], '泡在水裡的柱子也一起淡掉，不會浮在接上去的水面上');
+    for (const [why, one, far] of [['原廠水接手中', { ...m(), mix: 0.6 }, map()], ['室內', m(ROOMS.lake), map()], ['水在圖中間', m(), map({ box: [80, 70, 300, 200] })], ['?sky=old', m(), { width: 1e6, height: 1e6, sheet: () => null }]]) { const r = go(one, far); assert.deepEqual([r.rim, r.sent], [null, []], why); }
+  } finally { setAir(false); setSkyAir(null); setFarMap({ width: 1e6, height: 1e6, sheet: () => null }); }
+});
+
 // ---- 著色器 ----
 test('著色器：組出來的字串沒有漏字；一支最多 16 張圖、同一支裡沒有兩張搶同一格；參數陣列夠長；從上面看時倒影剛好淡到零', () => {
   const all = [...Object.values(KINDS).flatMap(look => [0, 1].map(rain => freshCode(look, rain))), ...Object.values(ROOMS).map(look => freshCode(look, 0)), landCode(), bankCode(), bankCode(true), roomCode(), bedCode(), glowCode(), legsCode()];
@@ -146,15 +158,23 @@ test('晴天太陽照進水裡才變亮、變清；陰天、夜裡沒有這兩�
   // 兩層花紋讀到的四個數 → 坡度：和照定義乘矩陣一樣（甲層順著 [x, z] 拉長，乙層再轉 25 度、七成五斜；室內換成倒影表的橫向、朝前）
   for (const look of [KINDS.lake, ROOMS.canal]) for (const yaw of [0, 1.1]) { const p = pond(); p.m.at.look = look; p.m.still.light = null; p.m.still.cut.drift = [0.6, 0.8]; p.go(50, 50, yaw); const F = p.look(50, 50), w = [0.61, 0.32, 0.45, 0.83], [u, v, a, b] = w.map(x => x - 0.5), k = 1 / look.long, c = 0.9063, s = 0.4226, m = [u + 0.75 * (c * a - s * b), v + 0.75 * (s * a + c * b)], east = (k * 0.6 * m[0] - 0.8 * m[1]) / 0.076, north = (k * 0.8 * m[0] + 0.6 * m[1]) / 0.076, [hx, hz] = [Math.sin(yaw), Math.cos(yaw)], want = look.room ? [hz * east - hx * north, -hx * east - hz * north] : [east, north]; [0, 1].forEach(i => near(w.reduce((n, x, j) => n + x * F[44 + i * 4 + j], F[52 + i]), want[i], 1e-3, `${look.room} ${yaw} ${i}`)); }
 });
+test('圖外接著畫的水跟著太陽亮：護城河、池塘大太陽下多亮，夜裡、陰天和河、湖不變；圖裡靠邊那一帶（著色器）算出同一個顏色', () => {
+  const kinds = JSON.stringify(KINDS), [, line] = /vec3 own = uF\[4\]\.rgb \* \((.*?\))\), far/.exec(freshCode(KINDS.canal, 0)[0]), inMap = (F, i) => F[16 + i] * new Function('w', 'vec3', `return ${line.replace('uF[13].w * vec3(', 'w * vec3(')};`)(F[55], (...v) => v[i]);
+  for (const [kind, look] of Object.entries(KINDS)) for (const [why, c, up, noon] of [['大太陽', 1.8, 0.98, 1], ['斜斜的太陽', 0.875, 1, 0.5], ['陰天', 0, 0.8, 0], ['夜裡', 1.8, -0.4, 0]]) {
+    const p = pond(kind); p.go(50, 50); p.U.set([c, c, c], AT.uSunC); p.U[AT.uSunD + 1] = up; const F = p.look(50, 50), more = { canal: 1.45, pond: 1.25 }[kind] ?? 0; near(F[55], BEYOND * more * noon, 1e-5, `${kind} ${why}`);
+    look.body.forEach((v, i) => { near(p.m.still.beyond[i], v * BEYOND * (1 + more * noon * SUNNY[i]), 1e-6, `${kind} ${why} 圖外`); near(inMap(F, i), p.m.still.beyond[i], 1e-6, `${kind} ${why} 圖裡`); });
+  }
+  assert.equal(JSON.stringify(KINDS), kinds, '每格改的是自己那一份，不是共用的表'); const shut = pond(); shut.m.at.look = ROOMS.canal; shut.m.still.beyond = shut.m.still.light = null; shut.go(50, 50); assert.equal(shut.look(50, 50)[55], 0, '室內沒有圖外');
+});
 
 // ---- 進圖、每格、離圖（假 gl 記帳）----
 const PACKS = { 'water-fresh': packOf(null, [sheet('waves', 2), sheet('gust'), sheet('drop')]), 'water-caustic': packOf(null, [sheet('caustic', 2)]) };
 const ACROSS = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, -40, -3, 20, 1]), AWAY = Float32Array.from([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, -40, -40, 5000, 1]), PR = Float32Array.from([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]); // 站在岸上三格高、平視湖面；往天上看
 const sky = (kind, rain = 0, wind = 0.25) => ({ climate: 'temperate', weather: { kind, prevKind: kind, blend: 1, segment: 7, wind, rain, fog: 0 }, tod: { night: 0, tint: [1, 1, 1] } }), SLOW = /^(getParameter|isEnabled|getError|readPixels|getUniformLocation|getProgramParameter|compile|link|create|buffer|texImage|texStorage)/;
-function visit(map = 'g8l_hub', { packs = PACKS, fresh = true, later = true, amount = 1, torches } = {}) { // later：原廠那 32 張水面小圖先不給，give() 才到（odin-map-textures.mjs packedWater）
+function visit(map = 'g8l_hub', { packs = PACKS, fresh = true, later = true, amount = 1, torches, me, floor = 0 } = {}) { // later：原廠那 32 張水面小圖先不給，give() 才到（odin-map-textures.mjs packedWater）
   const L = ledger(), log = [], urls = [], asks = [], set = { mode: 'std', env: sky('clear'), view: ACROSS, level: 1 }, land = { type: 'MAP_GROUND', data: LAKE() }, house = { type: 'MAP_MODELS', data: PIER() }, cut = fresh ? freshMaps()[map] : null; cutPosted(land, cut); cutPosted(house, cut);
-  const o = { Water: { full: !later, init() {}, render: () => log.push('vendor water'), g8lFull() { return this.full; }, g8lFill() { this.full = true; } }, EntityManager: { forEach() {}, render: (...a) => { if (!a[4]) log.push('people'); } }, EffectManager: { render() {} }, PostProcess: { prepare() {} }, Altitude: { getCellHeight: () => 0 }, Ground: { g8lMesh: { vertices: {}, chunks: { dry() {}, sea: () => 0 } }, render() { return 'land'; } }, Models: { host: { init() {} }, render() {} } };
-  const sea = installSea({ gl: L.gl, ...o, fresh, torches, amount: () => amount, mode: () => set.mode, spare: (name, done) => asks.push({ name, give: () => done('pictures') }), fetch: async url => { urls.push(url); const pack = packs[/gfx-bake\/([\w-]+?)(-pc)?\.bin/.exec(url)[1]]; return pack ? new Response(gzipSync(new Uint8Array(pack))) : { ok: false, status: 404 }; } }); sea.hook(); let t = 1e6;
+  const o = { Water: { full: !later, init() {}, render: () => log.push('vendor water'), g8lFull() { return this.full; }, g8lFill() { this.full = true; } }, EntityManager: { forEach() {}, render: (...a) => { if (!a[4]) log.push('people'); } }, EffectManager: { render() {} }, PostProcess: { prepare() {} }, Altitude: { getCellHeight: () => floor }, Ground: { g8lMesh: { vertices: {}, chunks: { dry() {}, sea: () => 0 } }, render() { return 'land'; } }, Models: { host: { init() {} }, render() {} } };
+  const sea = installSea({ gl: L.gl, ...o, fresh, torches, me, amount: () => amount, mode: () => set.mode, spare: (name, done) => asks.push({ name, give: () => done('pictures') }), fetch: async url => { urls.push(url); const pack = packs[/gfx-bake\/([\w-]+?)(-pc)?\.bin/.exec(url)[1]]; return pack ? new Response(gzipSync(new Uint8Array(pack))) : { ok: false, status: 404 }; } }); sea.hook(); let t = 1e6;
   const enter = (name = map) => { if (sea.covers(name)) sea.enter(name); o.Water.init(L.gl, { images: later ? { later } : [], g8lChunks: land.data.waterChunks }); o.Models.host.init(L.gl, house.data); };
   const frame = (ms = 16) => { t += ms; log.length = L.calls.length = L.masks.length = 0; const fog = { use: Boolean(set.misty), exist: Boolean(set.misty), color: [0.6, 0.7, 0.8], near: 1, far: 2 }, light = { ambient: [0.5, 0.5, 0.5], diffuse: [0.5, 0.5, 0.5] }; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state: { sky: set.mode !== 'off', wind: true }, level: set.level, t, programs: {} }); o.Ground.render(L.gl, set.view, PR, 'normal', fog, light); L.calls.push(['-- ground']); o.EffectManager.render(L.gl, 0, 0, 0, t, true); o.EntityManager.render(L.gl, 0, 0, 0, false); L.calls.push(['-- people']); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); return sea.diagnostics(); };
   const run = (n, ms) => { let d; for (let i = 0; i < n; i++) d = frame(ms); return d; }, ready = async () => { await until(() => { frame(); return !sea.busy(); }); return run(12); }, draws = () => L.calls.filter(c => /^draw/.test(c[0])); return { ...L, sea, log, urls, asks, set, enter, frame, run, ready, draws, code: c => c.at(-1).text };
@@ -165,6 +185,11 @@ test('進圖 → 每格三筆（水底、水面、水下的柱子）→ 下雨 �
   g.set.env = sky('rain', 1, 0.6); g.run(200, 1000); assert.ok(g.draws().some(c => g.code(c).includes('#define RAIN 1'))); g.set.view = AWAY; g.run(2); assert.equal(g.draws().length, 0); assert.equal(g.calls.some(c => /^uniform/.test(c[0])), false); assert.deepEqual(g.log, ['people']);
   g.set.view = ACROSS; g.set.level = 3; d = g.run(20); assert.ok(d.live && !g.log.includes('vendor water'), '平衡器降級：淡水不比原廠貴，不退回'); assert.equal(g.asks.length, 0, '舊的水從頭到尾沒下載'); g.sea.leave(); assert.equal(g.kinds(), '');
 });
+test('自己畫的小圖：畫的時候畫面大小和那張圖一樣大（海邊的水底照片從 128 放大到 256，淡水那張沒跟著，只拍到四分之一：水底的光全部錯位，水裡一塊塊直角）', async () => {
+  const g = visit(), { gl } = g, size = new Map(), seen = new Set(); let tex = null, fb = null; g.enter();
+  for (const [name, see] of Object.entries({ bindTexture: (_, t) => { tex = t; }, texStorage2D: (_, n, k, w, h) => { size.set(tex, [w, h]); }, bindFramebuffer: (_, b) => { fb = b; }, framebufferTexture2D: (_, at, k, t) => { if (at === 'COLOR_ATTACHMENT0') size.set(fb, size.get(t)); }, viewport: (x, y, w, h) => { if (fb) { seen.add(fb); assert.deepEqual([x, y, w, h], [0, 0, ...size.get(fb)]); } } })) { const was = gl[name]; gl[name] = (...a) => { see(...a); return was.apply(gl, a); }; }
+  await g.ready(); g.run(3, 1600); assert.ok(seen.size >= 5, `天空倒影、岸上、水底照片、色光、水底的光：${seen.size}`); g.sea.leave();
+});
 test('退路：檔抓不到、著色器編不過、背景執行緒沒給頂點 → 才要原廠的水，到了就照原廠；?water=old：什麼都不抓、不建；平衡器把海面關到 0，淡水照畫', async () => {
   for (const why of ['404', 'shader', 'mesh']) { const g = visit('g8l_hub', why === '404' ? { packs: {} } : {}); if (why === 'shader') { const ask = g.gl.getProgramParameter; g.gl.getProgramParameter = (p, k) => (k === 'ACTIVE_UNIFORMS' ? ask(p, k) : !p.text.includes('uBank')); } if (why === 'mesh') { g.sea.enter('g8l_hub'); g.sea.step({ modelView: ACROSS, projection: PR, fog: {}, env: g.set.env, state: { sky: true, wind: true }, level: 1, t: 1e6, programs: {} }); g.sea.leave(); }
     if (why !== 'mesh') { g.enter(); await until(() => { g.frame(300); return g.asks.length > 0; }); assert.equal(g.asks.length, 1, why); g.asks[0].give(); g.run(200, 50); assert.ok(g.log.includes('vendor water'), why); assert.equal(g.draws().length, 0, why); g.run(50); assert.equal(g.asks.length, 1, '只要一次'); g.sea.leave(); } assert.equal(g.kinds(), '', why); }
@@ -173,6 +198,14 @@ test('退路：檔抓不到、著色器編不過、背景執行緒沒給頂點 �
 test('畫面增強關掉＝全部放掉、換回原廠；再打開、或瀏覽器收回顯示卡重來：水面與水下的柱子都回來', async () => {
   const g = visit(); g.enter(); await g.ready(); const all = g.kinds(); g.set.mode = 'off'; g.run(3); assert.equal(g.asks.length, 1); g.asks[0].give(); g.run(200, 50); assert.ok(g.log.includes('vendor water')); assert.equal(g.kinds(), ''); g.set.mode = 'std'; assert.ok((await g.ready()).live); g.run(200, 50); assert.equal(g.draws().length, 3); assert.equal(g.kinds(), all);
   g.sea.lost(); assert.ok((await g.ready()).live); g.run(20); assert.equal(g.draws().length, 3, '柱子也在'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
+test('主角走過的水：河湖池和海面同一條路；站住不到兩秒整段跳過；離開再進來不會留著上一次的；踩不到水、室內不算', async () => {
+  for (const [map, floor, wet] of [['g8l_hub', -0.5, true], ['g8l_hub', 0.5, false], ['prt_sewb1', -0.5, false]]) {
+    let x = 30.5; const g = visit(map, { me: () => [x, 40.5], floor }), ring = () => [...g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2].slice(AT.uGlow, AT.uGlow + 3)], walk = () => { for (let i = 0; i < 24; i++) { x += 0.2; g.frame(33); } }; g.enter(); await g.ready(); g.run(5, 33); assert.deepEqual(ring(), [0, 0, 0], '站著');
+    walk(); const [a, b, r2] = ring(); assert.equal(r2 > 0, wet, `${map} ${floor}`); if (wet) assert.ok(Math.hypot(x - a, 40.5 - b) < Math.sqrt(r2) && Math.hypot(30.5 - a, 40.5 - b) < Math.sqrt(r2), '圍得住整條'); g.run(60, 33); assert.deepEqual(ring(), [0, 0, 0], '站住兩秒');
+    walk(); g.sea.leave(); g.enter(); await g.ready(); g.run(2, 33); assert.deepEqual(ring(), [0, 0, 0], '離開再進來'); g.sea.leave();
+  }
+  for (const look of Object.values(KINDS)) assert.match(freshCode(look, 0)[1], /wake\(vP\.xy, V\.xz, n\)[\s\S]*lin = mix\(lin, [^;]+, foam\)[\s\S]*color = /, '先加這一段才出顏色');
 });
 test('室內：不映天空、不編下雨那支；倒影表只映 25 格內的火把，近的先', async () => {
   const at = (x, z, id = 47) => ({ id, pos: [x - 40, -4, z - 40] }), g = visit('prt_sewb1', { torches: () => [at(40, 45), at(40, 30), at(300, 30), at(41, 31, 26)] }); g.enter(); await g.ready(); g.set.env = { ...sky('rain', 1), climate: 'indoor', indoor: true }; g.frame(); const texts = [...g.live].filter(([, k]) => k === 'Program').map(([p]) => p.text); assert.ok(texts.length > 5 && !texts.some(s => s.includes('#define RAIN 1') || s.includes('uCloud')), '沒有下雨、沒有雲'); assert.ok(texts.some(s => s.includes('#define ROOM 1')));

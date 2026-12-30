@@ -1,0 +1,1713 @@
+{
+ "schema": "ship-voice-private-assets/1",
+ "source": "主播臉部圖集與播報語音（使用者自有素材）；私有，不進公開 Git。語音正本：ghost-island-assets chore/weather-broadcast-voice",
+ "generators": [
+  "scripts/build-weather-pack.mjs"
+ ],
+ "publicRoot": "public",
+ "relativeRoot": "ro/client/ship-voice",
+ "pack": "pack.a014df97fc77d47f.json",
+ "totalBytes": 7456343,
+ "files": [
+  {
+   "path": "crew-air-bump-1-blueberry-5.7078bdd0ee2e4f89.ogg",
+   "bytes": 10786,
+   "sha256": "7078bdd0ee2e4f896feae4a5d2f57fe637da60c828fcb736cf61608d00f8e009"
+  },
+  {
+   "path": "crew-air-bump-1-grape-1.15c2eff90ecccd2f.ogg",
+   "bytes": 11767,
+   "sha256": "15c2eff90ecccd2fcf8a5d958e6801181cf94645df24941191793f723317d2da"
+  },
+  {
+   "path": "crew-air-bump-1-kobayashi-3.0fa193c7cc18d68e.ogg",
+   "bytes": 8692,
+   "sha256": "0fa193c7cc18d68e28e118c59189dda3bfcfd35c7f3a1adc586e8c0cc0ed5a28"
+  },
+  {
+   "path": "crew-air-bump-1-orange-2.37a5b46ae7862c4f.ogg",
+   "bytes": 9853,
+   "sha256": "37a5b46ae7862c4f7bfc289534a80cf37551d2d8f00bc3097647c3e4a5a36bc7"
+  },
+  {
+   "path": "crew-air-bump-1-strawberry-4.31dd596b5d447f6c.ogg",
+   "bytes": 8662,
+   "sha256": "31dd596b5d447f6cc91b7c4ef48c50d54e74741272c22c807b5d5fe21f89dd97"
+  },
+  {
+   "path": "crew-air-bump-2-blueberry-5.c06acfca1e03d241.ogg",
+   "bytes": 9416,
+   "sha256": "c06acfca1e03d2414b02842e2a5e2a254e44fc627873ed0dbbf7700e73f23241"
+  },
+  {
+   "path": "crew-air-bump-2-grape-1.39fa156102223cfb.ogg",
+   "bytes": 11075,
+   "sha256": "39fa156102223cfb3858d175fb605f1d5da0f2d8a9159a8c2d285bf8ea748022"
+  },
+  {
+   "path": "crew-air-bump-2-kobayashi-3.10f98cdddc4e9889.ogg",
+   "bytes": 9865,
+   "sha256": "10f98cdddc4e98897683c3fd79228b3b0a8982e8054b5d64a25857facedd1d95"
+  },
+  {
+   "path": "crew-air-bump-2-orange-2.7283caaa41ca82d5.ogg",
+   "bytes": 11217,
+   "sha256": "7283caaa41ca82d594cb2249696613b86c16e50380a00b6831f1b48554017b0e"
+  },
+  {
+   "path": "crew-air-bump-2-strawberry-4.1b6dc3489fcc7336.ogg",
+   "bytes": 11116,
+   "sha256": "1b6dc3489fcc7336a6ae5572ef832a877bce08453aa86ed1e1c355a8e033e5a3"
+  },
+  {
+   "path": "crew-air-bump-3-blueberry-5.e697b31bbf1792d4.ogg",
+   "bytes": 11343,
+   "sha256": "e697b31bbf1792d4a3b9a1dee3da6efee11a5359e20d3ebd4a74383aca36fa73"
+  },
+  {
+   "path": "crew-air-bump-3-grape-1.d3af59d985f3db8e.ogg",
+   "bytes": 11239,
+   "sha256": "d3af59d985f3db8e48b695150e5c77ac0f7adde10079f7a891173f085bf57250"
+  },
+  {
+   "path": "crew-air-bump-3-kobayashi-3.daab85853a645be6.ogg",
+   "bytes": 10260,
+   "sha256": "daab85853a645be66f55f28ca17d111d049d1f9ff0637dd271b0b434c3d4396e"
+  },
+  {
+   "path": "crew-air-bump-3-orange-2.3173ebf0638426d6.ogg",
+   "bytes": 12183,
+   "sha256": "3173ebf0638426d61c84ef4c74f56d1692fefa61dc5acec3efac2f435be61514"
+  },
+  {
+   "path": "crew-air-bump-3-strawberry-4.be7ac1253cbdbdf5.ogg",
+   "bytes": 9526,
+   "sha256": "be7ac1253cbdbdf5b47c69677ba46170526d5aeb9bfc6e91085b9b4a38d2c791"
+  },
+  {
+   "path": "crew-air-calm-1-blueberry-5.5630f4c124a48946.ogg",
+   "bytes": 8224,
+   "sha256": "5630f4c124a48946820101f3ef68574574d4ebd490c291c5273a164a521b2e7d"
+  },
+  {
+   "path": "crew-air-calm-1-grape-1.2a3e3a49bdd6b769.ogg",
+   "bytes": 8380,
+   "sha256": "2a3e3a49bdd6b769302f908c14aeacad7c327296c9c9313f52bbe073c16c086a"
+  },
+  {
+   "path": "crew-air-calm-1-kobayashi-3.2043452f5f18b04f.ogg",
+   "bytes": 7144,
+   "sha256": "2043452f5f18b04f271e22827ea256a0e4e325e8b3c60971919d0d8f0c600a57"
+  },
+  {
+   "path": "crew-air-calm-1-orange-2.37cede02847b2914.ogg",
+   "bytes": 10360,
+   "sha256": "37cede02847b29145320505d5b792aecab3b22a800ad3b4605d082e51a0e9026"
+  },
+  {
+   "path": "crew-air-calm-1-strawberry-4.ee9fb0c6041e4da9.ogg",
+   "bytes": 10410,
+   "sha256": "ee9fb0c6041e4da965a01a0ab09cdf193127a7661fd637b3a81e98895af03565"
+  },
+  {
+   "path": "crew-air-calm-2-blueberry-5.dd21c06acad3c87c.ogg",
+   "bytes": 9723,
+   "sha256": "dd21c06acad3c87c4a149b1230c2c79cd675525fee555db764148dbfea3337c5"
+  },
+  {
+   "path": "crew-air-calm-2-grape-1.1403c236cbb7ac51.ogg",
+   "bytes": 10704,
+   "sha256": "1403c236cbb7ac51f4d22eaf17554e58e56b2684987edae22046cbd715447385"
+  },
+  {
+   "path": "crew-air-calm-2-kobayashi-3.507fdcab5c6a644d.ogg",
+   "bytes": 8694,
+   "sha256": "507fdcab5c6a644d5c90113ce91e7383d8422b8f266ae6d001ad3118924d1ebe"
+  },
+  {
+   "path": "crew-air-calm-2-orange-2.e5e863898a4c00f0.ogg",
+   "bytes": 11280,
+   "sha256": "e5e863898a4c00f05d6738aa873b76fa4bb5356c4e9b290580dcec99545c2100"
+  },
+  {
+   "path": "crew-air-calm-2-strawberry-4.57897345825b008d.ogg",
+   "bytes": 12006,
+   "sha256": "57897345825b008da40465659e9a85a8b0f37c9524d470b735bf39e85cc55d2c"
+  },
+  {
+   "path": "crew-air-calm-3-blueberry-5.ac1bdc8d9e8f2de6.ogg",
+   "bytes": 9543,
+   "sha256": "ac1bdc8d9e8f2de6a7095cc79bd0c12564bcf09558a110eb9db83c650f664e5b"
+  },
+  {
+   "path": "crew-air-calm-3-grape-1.48e184a68f508038.ogg",
+   "bytes": 14874,
+   "sha256": "48e184a68f5080385d47c4a7d657b88110813a9e38c7b14af38d8962e543ef8c"
+  },
+  {
+   "path": "crew-air-calm-3-kobayashi-3.3962e721c3e21e0b.ogg",
+   "bytes": 9707,
+   "sha256": "3962e721c3e21e0b92097bc4a10246915778aaaf5bb4a48c5545be3462ddb6a9"
+  },
+  {
+   "path": "crew-air-calm-3-orange-2.ca0fbe78e9145032.ogg",
+   "bytes": 9784,
+   "sha256": "ca0fbe78e9145032aa04f6ef6876b5fd33cadda64aaf831e9208943e23174fd7"
+  },
+  {
+   "path": "crew-air-calm-3-strawberry-4.8be30aa1c1c95114.ogg",
+   "bytes": 12626,
+   "sha256": "8be30aa1c1c9511461890f3c6cf9a08306a7cf790dd209fe013e5683b81eba1a"
+  },
+  {
+   "path": "crew-alb-izlp-b-blueberry-5.536b9cc6c04447a2.ogg",
+   "bytes": 26428,
+   "sha256": "536b9cc6c04447a226851122b90f16d34405d2c29448f324b6d93585d47903bf"
+  },
+  {
+   "path": "crew-alb-izlp-b-grape-1.ce491beea995abad.ogg",
+   "bytes": 28740,
+   "sha256": "ce491beea995abad1439956063fb45a2a844aad1e3500a35d53ef2eebdad3368"
+  },
+  {
+   "path": "crew-alb-izlp-b-kobayashi-3.c14afeb973fdd1e3.ogg",
+   "bytes": 25498,
+   "sha256": "c14afeb973fdd1e32e8f30726a68649c6828fb4230622d67e62e1b82dc5e149f"
+  },
+  {
+   "path": "crew-alb-izlp-b-orange-2.03d418c86b5f1b7a.ogg",
+   "bytes": 24649,
+   "sha256": "03d418c86b5f1b7a81d2dd0d0d875d64c54930aa96188be5f8381e8ae468d0a0"
+  },
+  {
+   "path": "crew-alb-izlp-b-strawberry-4.0ae07c9ea2e494b5.ogg",
+   "bytes": 24284,
+   "sha256": "0ae07c9ea2e494b5a733d90f3a27c5885917d8ce2804193d4e1ebadef85245cf"
+  },
+  {
+   "path": "crew-alb-izlp-l-blueberry-5.bcc05778b5f241a2.ogg",
+   "bytes": 25472,
+   "sha256": "bcc05778b5f241a2dfcd38fed80cd806b6075b1d0524b1a346c88bdf1720eef5"
+  },
+  {
+   "path": "crew-alb-izlp-l-grape-1.4b686ad815fbf183.ogg",
+   "bytes": 24096,
+   "sha256": "4b686ad815fbf183e854f0de5b489980def90dc0483592ec72932bd24f681fec"
+  },
+  {
+   "path": "crew-alb-izlp-l-kobayashi-3.dda179157fa5cf46.ogg",
+   "bytes": 24671,
+   "sha256": "dda179157fa5cf464f6612dee59b09b881110321489916d2bf0d2db8b7bf5adf"
+  },
+  {
+   "path": "crew-alb-izlp-l-orange-2.89e3f612d8c12d81.ogg",
+   "bytes": 21321,
+   "sha256": "89e3f612d8c12d81b46d18e42db2369ca6c9f1a1c4d064d5206079d18cccd4a6"
+  },
+  {
+   "path": "crew-alb-izlp-l-strawberry-4.cb49b3dc51a5a89e.ogg",
+   "bytes": 28388,
+   "sha256": "cb49b3dc51a5a89eec3390cfbd4975f8918b07d38a951e2223b3c4641342474b"
+  },
+  {
+   "path": "crew-alb-izlp-n-blueberry-5.fdf2f21b947f098b.ogg",
+   "bytes": 30972,
+   "sha256": "fdf2f21b947f098bbbb907f12ac477dbc84b33d2a86e97c684a2c345cca16800"
+  },
+  {
+   "path": "crew-alb-izlp-n-grape-1.f641e5d446d8a69f.ogg",
+   "bytes": 25693,
+   "sha256": "f641e5d446d8a69fa7ea33e3c0b5729ed630c50d8016d34e5f82fd46819a5dff"
+  },
+  {
+   "path": "crew-alb-izlp-n-kobayashi-3.13becb7f9501a1b6.ogg",
+   "bytes": 31849,
+   "sha256": "13becb7f9501a1b66d1ee414ad8dc079ebbe0700d5a2fb5c974f89e970f62c8c"
+  },
+  {
+   "path": "crew-alb-izlp-n-orange-2.351601943c9cffc7.ogg",
+   "bytes": 26546,
+   "sha256": "351601943c9cffc77a30ec3ffcc93eb89a055a81be55813fa0c34fa5a90e3d7d"
+  },
+  {
+   "path": "crew-alb-izlp-n-strawberry-4.ae7d90540db58d49.ogg",
+   "bytes": 29289,
+   "sha256": "ae7d90540db58d492ea9ae64dd88b24c3d76e7969ffcfd536ba9bc435c022687"
+  },
+  {
+   "path": "crew-alb-izlp-o-blueberry-5.2aee11f215d92387.ogg",
+   "bytes": 25654,
+   "sha256": "2aee11f215d92387d4a055ea83ef14a519bef356f6d820f1e80b8f8120ee52d7"
+  },
+  {
+   "path": "crew-alb-izlp-o-grape-1.149989a8cfd0d695.ogg",
+   "bytes": 22795,
+   "sha256": "149989a8cfd0d6952fce5d1b471aaeaa365c792612b20108d8207e571a87d719"
+  },
+  {
+   "path": "crew-alb-izlp-o-kobayashi-3.82a20f49c653f772.ogg",
+   "bytes": 25431,
+   "sha256": "82a20f49c653f772a79d9c59e475d6fd8c57573b48c2f230ab2d70599f76db25"
+  },
+  {
+   "path": "crew-alb-izlp-o-orange-2.c2190defe86abd92.ogg",
+   "bytes": 22846,
+   "sha256": "c2190defe86abd92467e205f968c241ff6cebc3fcff2885cfdea932f906d7ea8"
+  },
+  {
+   "path": "crew-alb-izlp-o-strawberry-4.0f6721e0636904d3.ogg",
+   "bytes": 25675,
+   "sha256": "0f6721e0636904d3903ab6e16d04e7289a0f5a824dba457121338a5239651204"
+  },
+  {
+   "path": "crew-alb-izlp-u-blueberry-5.6a5cf693010085c0.ogg",
+   "bytes": 29574,
+   "sha256": "6a5cf693010085c050f2b74cda21a35e08cd732c1ede595b747082dfb9d92c2a"
+  },
+  {
+   "path": "crew-alb-izlp-u-grape-1.16dbef85c78bad30.ogg",
+   "bytes": 26853,
+   "sha256": "16dbef85c78bad30ebf637f518213c7a31b0f205008567aef36780453e0498f6"
+  },
+  {
+   "path": "crew-alb-izlp-u-kobayashi-3.fdc505ac76f5ab39.ogg",
+   "bytes": 25213,
+   "sha256": "fdc505ac76f5ab39ec76ae3cb62d43bb2d34caf128d1118b1637cb5574f4978d"
+  },
+  {
+   "path": "crew-alb-izlp-u-orange-2.9edd1714a4bb8d13.ogg",
+   "bytes": 26300,
+   "sha256": "9edd1714a4bb8d1380a275a77d9821dde6b550350ecacd6551713fa0a7c2a946"
+  },
+  {
+   "path": "crew-alb-izlp-u-strawberry-4.84d190559f1c029c.ogg",
+   "bytes": 26315,
+   "sha256": "84d190559f1c029cc0fe936a44d6e3238365f19768711a9a30e83cce701ad97f"
+  },
+  {
+   "path": "crew-alb-izlp-w-blueberry-5.c2410b7bacdee655.ogg",
+   "bytes": 34752,
+   "sha256": "c2410b7bacdee6558c18d689067a311f5915444276ee0d0e0a8b6971c9760eac"
+  },
+  {
+   "path": "crew-alb-izlp-w-grape-1.e2bf7e083f835300.ogg",
+   "bytes": 29159,
+   "sha256": "e2bf7e083f8353007c261a3668375309d0b46cf4b5722a073ae1f85e162653db"
+  },
+  {
+   "path": "crew-alb-izlp-w-kobayashi-3.bf88ab00a7026de1.ogg",
+   "bytes": 33343,
+   "sha256": "bf88ab00a7026de1c0a2db0cf3f21adf835000b9190f2a3162310f252b8d02c1"
+  },
+  {
+   "path": "crew-alb-izlp-w-orange-2.29bf77200746d661.ogg",
+   "bytes": 30363,
+   "sha256": "29bf77200746d661d81ebd640a568b728c1b7dbbfa177fac16d24c5ceeb0c5d7"
+  },
+  {
+   "path": "crew-alb-izlp-w-strawberry-4.b3acff30335afdee.ogg",
+   "bytes": 30480,
+   "sha256": "b3acff30335afdee4af57613579673def8a793a0ad7cd4f52a5c4ea4a187a24d"
+  },
+  {
+   "path": "crew-ein-yuno-b-blueberry-5.48a11e450da3dad9.ogg",
+   "bytes": 26744,
+   "sha256": "48a11e450da3dad94e2983e048726519cba2bfe2b3a4f3f1db58457565486a86"
+  },
+  {
+   "path": "crew-ein-yuno-b-grape-1.d1483e7547d2c00f.ogg",
+   "bytes": 24825,
+   "sha256": "d1483e7547d2c00f0745c619aa86107076a9e2a3bffccd341fd2b28c2a41c3bb"
+  },
+  {
+   "path": "crew-ein-yuno-b-kobayashi-3.b15457ebbb104b98.ogg",
+   "bytes": 28518,
+   "sha256": "b15457ebbb104b9803e5f554f158aeb97876d031ca7c1555b6263a0c78ce957d"
+  },
+  {
+   "path": "crew-ein-yuno-b-orange-2.a4063af19b174dc0.ogg",
+   "bytes": 22921,
+   "sha256": "a4063af19b174dc02663a4f3918ffdaaeb84e3480146f6353110cd686d0b6178"
+  },
+  {
+   "path": "crew-ein-yuno-b-strawberry-4.de62319bc8503258.ogg",
+   "bytes": 24103,
+   "sha256": "de62319bc85032587949890e1516f4cb2b62e1cb13ff8d37e0d03975a59065e6"
+  },
+  {
+   "path": "crew-ein-yuno-l-blueberry-5.ba176f0289447a5c.ogg",
+   "bytes": 30711,
+   "sha256": "ba176f0289447a5c488ef13702f47b2e6be66219663c0d7294b8037324671b8f"
+  },
+  {
+   "path": "crew-ein-yuno-l-grape-1.bd75e831119c2f7e.ogg",
+   "bytes": 25914,
+   "sha256": "bd75e831119c2f7e72cf7575403f3ee640e14dedfc29111ce5e8310aaf42aa54"
+  },
+  {
+   "path": "crew-ein-yuno-l-kobayashi-3.585f74d221e2825b.ogg",
+   "bytes": 23607,
+   "sha256": "585f74d221e2825b7b492950011aa51d6eb2a8441361af5e5c316d3b895ab1c3"
+  },
+  {
+   "path": "crew-ein-yuno-l-orange-2.a3b386ff5b962291.ogg",
+   "bytes": 24446,
+   "sha256": "a3b386ff5b9622913b559fd24a524b0caec699ca1a3f20c22b54bea6885288da"
+  },
+  {
+   "path": "crew-ein-yuno-l-strawberry-4.4fc75943a22cee0b.ogg",
+   "bytes": 22951,
+   "sha256": "4fc75943a22cee0babecfb97864f8f301f33851de2cc4c3398b9d017f1fae6c6"
+  },
+  {
+   "path": "crew-ein-yuno-n-blueberry-5.61c53adaedf07f45.ogg",
+   "bytes": 34683,
+   "sha256": "61c53adaedf07f45c629a3dc1761289371d8256cf5c0baa350ba612cef71b271"
+  },
+  {
+   "path": "crew-ein-yuno-n-grape-1.d8bb347d82760f90.ogg",
+   "bytes": 30522,
+   "sha256": "d8bb347d82760f90111575b77fbcbc82037cf2ca10f07913e8afd1485c60188b"
+  },
+  {
+   "path": "crew-ein-yuno-n-kobayashi-3.7772921a7b0f0ad4.ogg",
+   "bytes": 30568,
+   "sha256": "7772921a7b0f0ad48d3ddd412d77210bee81e99c30882a53c094189fc0082a99"
+  },
+  {
+   "path": "crew-ein-yuno-n-orange-2.20a6bee8ee49c4b4.ogg",
+   "bytes": 23660,
+   "sha256": "20a6bee8ee49c4b44ba36b83bf8ef263754971f706fece4233713f7e0b8bb84a"
+  },
+  {
+   "path": "crew-ein-yuno-n-strawberry-4.e86963f341f6c445.ogg",
+   "bytes": 26667,
+   "sha256": "e86963f341f6c4451e8ddf13a4e69cf6a9b0a556065c30e59de4d2aff4a9e720"
+  },
+  {
+   "path": "crew-ein-yuno-o-blueberry-5.84aa966e538f8759.ogg",
+   "bytes": 34920,
+   "sha256": "84aa966e538f875913d7318b797b2ca3b3601a1d7bf896c7fd51fbe1a14905a6"
+  },
+  {
+   "path": "crew-ein-yuno-o-grape-1.7cc1d94513a075ae.ogg",
+   "bytes": 31060,
+   "sha256": "7cc1d94513a075ae1e3852f7a67cbf70b25fcf4ead95c6903a00cfaa4695a3d9"
+  },
+  {
+   "path": "crew-ein-yuno-o-kobayashi-3.f67b473f00aed025.ogg",
+   "bytes": 28972,
+   "sha256": "f67b473f00aed025b1799134566f9507ce08f58e20aa2fc01b538ac297b0890f"
+  },
+  {
+   "path": "crew-ein-yuno-o-orange-2.3d4a7cc3afc26793.ogg",
+   "bytes": 29976,
+   "sha256": "3d4a7cc3afc26793c3c5b70c0ae11c47481909d246bfd426d1937b7b65f0b20f"
+  },
+  {
+   "path": "crew-ein-yuno-o-strawberry-4.3d1850d7b75b72c7.ogg",
+   "bytes": 29276,
+   "sha256": "3d1850d7b75b72c77a275d97165df3794c8daaca70cf8e15bb95ea01cf41e72f"
+  },
+  {
+   "path": "crew-ein-yuno-u-blueberry-5.7c7d98c2870cb029.ogg",
+   "bytes": 32625,
+   "sha256": "7c7d98c2870cb0299e57c49da47f86a57fa8340436ff74c91cf8a7a24bc25c6e"
+  },
+  {
+   "path": "crew-ein-yuno-u-grape-1.78b42fb1cb53d549.ogg",
+   "bytes": 33881,
+   "sha256": "78b42fb1cb53d5491a2a3e97a43c614e821e07a5853679f962c54886707e2e11"
+  },
+  {
+   "path": "crew-ein-yuno-u-kobayashi-3.520e4626d5c5688d.ogg",
+   "bytes": 36369,
+   "sha256": "520e4626d5c5688d15ec7a4558d6b96e7b5556043687b921c980badf4d45dbb8"
+  },
+  {
+   "path": "crew-ein-yuno-u-orange-2.40dba2e9992acfba.ogg",
+   "bytes": 29610,
+   "sha256": "40dba2e9992acfba5032b57c481c30e20388c448c8cb42e2a8cea112db939644"
+  },
+  {
+   "path": "crew-ein-yuno-u-strawberry-4.0f4d33e64364fe9d.ogg",
+   "bytes": 33934,
+   "sha256": "0f4d33e64364fe9dd472b25a88b03e86a5829f1fecb106338851da6e8a76a37f"
+  },
+  {
+   "path": "crew-ein-yuno-w-blueberry-5.0b326b7ed1881d68.ogg",
+   "bytes": 32875,
+   "sha256": "0b326b7ed1881d6873a527baa2ba2063834ca515458a945d1d0c8cab5125db85"
+  },
+  {
+   "path": "crew-ein-yuno-w-grape-1.ff8d5f6e151ee54e.ogg",
+   "bytes": 32261,
+   "sha256": "ff8d5f6e151ee54e41f82239a4ccb20a28b05b6c91749beb57761ac21b9e6ed3"
+  },
+  {
+   "path": "crew-ein-yuno-w-kobayashi-3.948612231331fd80.ogg",
+   "bytes": 33315,
+   "sha256": "948612231331fd80de3fb70f2aaa4c88fee9643654e40777d454f2b1a946cce9"
+  },
+  {
+   "path": "crew-ein-yuno-w-orange-2.2c498db945dd3529.ogg",
+   "bytes": 30841,
+   "sha256": "2c498db945dd35294e6ccb86bad80aea54bc6a7d359badcfb9a16aa5e4b3bca6"
+  },
+  {
+   "path": "crew-ein-yuno-w-strawberry-4.82b05e9c3f5b1d54.ogg",
+   "bytes": 31737,
+   "sha256": "82b05e9c3f5b1d541ccc73643ec5289664d871126bd2ddc7c3095e2645d41f5b"
+  },
+  {
+   "path": "crew-izl-ein-b-blueberry-5.24a1e7a8bf600ad0.ogg",
+   "bytes": 31414,
+   "sha256": "24a1e7a8bf600ad06002b57e0382d5e4e6da318604b1fe209f1a29597075ca9c"
+  },
+  {
+   "path": "crew-izl-ein-b-grape-1.3cee4e37164deace.ogg",
+   "bytes": 22122,
+   "sha256": "3cee4e37164deacefb4b5104cfec32374fd510faa97b6e184718f76db8696e78"
+  },
+  {
+   "path": "crew-izl-ein-b-kobayashi-3.281e693cd29bf09f.ogg",
+   "bytes": 26706,
+   "sha256": "281e693cd29bf09f1a8aab40c9a684aea6e4744ce96ed1e333934beeec075529"
+  },
+  {
+   "path": "crew-izl-ein-b-orange-2.6cc38f8a959e632e.ogg",
+   "bytes": 26979,
+   "sha256": "6cc38f8a959e632e54a97b1c0f21e705f5b02117d55cca7e82edf3a303fbb130"
+  },
+  {
+   "path": "crew-izl-ein-b-strawberry-4.8b642282b7592182.ogg",
+   "bytes": 24867,
+   "sha256": "8b642282b759218247e44370f21404b0acaa0cf27524dbebdc036a73d6daf9b2"
+  },
+  {
+   "path": "crew-izl-ein-l-blueberry-5.91298a6a3e88ca29.ogg",
+   "bytes": 30348,
+   "sha256": "91298a6a3e88ca2969bfce66c531edc024d08f7d9358beb168cd30ab03acc594"
+  },
+  {
+   "path": "crew-izl-ein-l-grape-1.741963c54660328b.ogg",
+   "bytes": 30890,
+   "sha256": "741963c54660328b76e3296925e856a4557ad7771b71596da092d09556ae4d56"
+  },
+  {
+   "path": "crew-izl-ein-l-kobayashi-3.ac0d53ecf48c55cb.ogg",
+   "bytes": 25928,
+   "sha256": "ac0d53ecf48c55cb24263d17c9363faf1a9fe130cbeb12099d10f4ad070a8426"
+  },
+  {
+   "path": "crew-izl-ein-l-orange-2.ec1891216af31bff.ogg",
+   "bytes": 24296,
+   "sha256": "ec1891216af31bff692435f6d998d453e3c0ada0e7d8f1607d12060fa718a6a2"
+  },
+  {
+   "path": "crew-izl-ein-l-strawberry-4.2274c9047d811ca0.ogg",
+   "bytes": 25157,
+   "sha256": "2274c9047d811ca0a9c7595cab32e605408a0719791c20686a5f396401f693d2"
+  },
+  {
+   "path": "crew-izl-ein-n-blueberry-5.4ad4bfaf1bfd18bd.ogg",
+   "bytes": 34433,
+   "sha256": "4ad4bfaf1bfd18bddf07878553ae339274d506a7e2b0a51588c805aee4fe73b5"
+  },
+  {
+   "path": "crew-izl-ein-n-grape-1.8f6ab354f80371f6.ogg",
+   "bytes": 25997,
+   "sha256": "8f6ab354f80371f6de9788ad834853eaf8f309cd423b5c117947b59a82d11c4e"
+  },
+  {
+   "path": "crew-izl-ein-n-kobayashi-3.80d05c944a15dbec.ogg",
+   "bytes": 34318,
+   "sha256": "80d05c944a15dbec9acab71fb98e7c68809c4657e8855a3d323578b9c32901f5"
+  },
+  {
+   "path": "crew-izl-ein-n-orange-2.4916513a531fc094.ogg",
+   "bytes": 30461,
+   "sha256": "4916513a531fc094bc27afbd3c005645ad8a17933bce5b62426e1c79e8f09012"
+  },
+  {
+   "path": "crew-izl-ein-n-strawberry-4.96c3cfd1c7d0c115.ogg",
+   "bytes": 28177,
+   "sha256": "96c3cfd1c7d0c11594e014b000aecfb39993910c693798c49a20c9bb064156a6"
+  },
+  {
+   "path": "crew-izl-ein-o-blueberry-5.99b6ca78e5943fed.ogg",
+   "bytes": 34123,
+   "sha256": "99b6ca78e5943fed1e638795f614778648524ebae8927f44bf4486c74952f606"
+  },
+  {
+   "path": "crew-izl-ein-o-grape-1.c29f8bd40dff33fe.ogg",
+   "bytes": 33591,
+   "sha256": "c29f8bd40dff33fe6fbf798f5c2608a0dd7c5ca5ab1d61ebbcd58c55b7068222"
+  },
+  {
+   "path": "crew-izl-ein-o-kobayashi-3.8c52786dde2d10e5.ogg",
+   "bytes": 27684,
+   "sha256": "8c52786dde2d10e52465ad377701ca33273485bd7dbf15b49d36d52668ac5ca4"
+  },
+  {
+   "path": "crew-izl-ein-o-orange-2.d9358911f9101e64.ogg",
+   "bytes": 28416,
+   "sha256": "d9358911f9101e64e74f4a49ec93eda063ae20c08486dbd5a9c5584291aeac59"
+  },
+  {
+   "path": "crew-izl-ein-o-strawberry-4.90b4e01da351ee82.ogg",
+   "bytes": 28718,
+   "sha256": "90b4e01da351ee822372d9890cd9e768e36d2072cdf39b44d5c458b4484f45d3"
+  },
+  {
+   "path": "crew-izl-ein-u-blueberry-5.a0010586f8cb312a.ogg",
+   "bytes": 32451,
+   "sha256": "a0010586f8cb312a4ce94441c5c8aea8d518f76a45714035e7c599a3ba0ed0e3"
+  },
+  {
+   "path": "crew-izl-ein-u-grape-1.6902f7e07cea45b5.ogg",
+   "bytes": 26717,
+   "sha256": "6902f7e07cea45b5cc70ac30481c918b579dfad848febf42721169618509f359"
+  },
+  {
+   "path": "crew-izl-ein-u-kobayashi-3.5da8d0f6b28da2e6.ogg",
+   "bytes": 24072,
+   "sha256": "5da8d0f6b28da2e613242e21e9168a7d4f324dbc85ad1ae872ae4c42cdbfcb5e"
+  },
+  {
+   "path": "crew-izl-ein-u-orange-2.c07e568fda0b62e7.ogg",
+   "bytes": 24745,
+   "sha256": "c07e568fda0b62e7ffeb53975c02bc4a04e73f79555c797eded2e82d4db87193"
+  },
+  {
+   "path": "crew-izl-ein-u-strawberry-4.0902fe9a23872c2d.ogg",
+   "bytes": 33878,
+   "sha256": "0902fe9a23872c2d6b1cb3830e2bb5492782e0bcab7c40c96f9231444e744013"
+  },
+  {
+   "path": "crew-izl-ein-w-blueberry-5.0797c9653a459c32.ogg",
+   "bytes": 31984,
+   "sha256": "0797c9653a459c32aa74e42ef022817f0bea6a683bbbc929f756b2418d2457b5"
+  },
+  {
+   "path": "crew-izl-ein-w-grape-1.c79afbcf02e61c83.ogg",
+   "bytes": 31143,
+   "sha256": "c79afbcf02e61c831257a676843e42bcb1014f14372cd57ce099c15ee2559d64"
+  },
+  {
+   "path": "crew-izl-ein-w-kobayashi-3.5c4587d477538482.ogg",
+   "bytes": 31498,
+   "sha256": "5c4587d4775384824ec008b4055f81f7e130ed7ead71e51fc9555f36afe84cb5"
+  },
+  {
+   "path": "crew-izl-ein-w-orange-2.c99c5937b75c9f45.ogg",
+   "bytes": 27471,
+   "sha256": "c99c5937b75c9f45297b5e6f854fed4ee7363e76508bf77a86f0ba0931f2ff1c"
+  },
+  {
+   "path": "crew-izl-ein-w-strawberry-4.0d9a0682dbb90105.ogg",
+   "bytes": 27630,
+   "sha256": "0d9a0682dbb90105acea2304bec6905710d3e5e1cc81225b7deb7d7bae338fa1"
+  },
+  {
+   "path": "crew-izlp-alb-b-blueberry-5.3580f827c1def140.ogg",
+   "bytes": 32538,
+   "sha256": "3580f827c1def140245faf8081378cf6d711aab6f8acd59e5eae1be89b315f13"
+  },
+  {
+   "path": "crew-izlp-alb-b-grape-1.53bfbe3c1c0382f6.ogg",
+   "bytes": 24337,
+   "sha256": "53bfbe3c1c0382f60417f5393e049af281b21fd54a3014ff57e7ce16a64e8a58"
+  },
+  {
+   "path": "crew-izlp-alb-b-kobayashi-3.8b996b8047896a91.ogg",
+   "bytes": 22475,
+   "sha256": "8b996b8047896a91edec28ebd677d36f67c7beb033db862160b0d72bbbf79f49"
+  },
+  {
+   "path": "crew-izlp-alb-b-orange-2.06134dd45e3080d6.ogg",
+   "bytes": 24711,
+   "sha256": "06134dd45e3080d64e60cfb323e81d9266fe701cfc52f80993dcb295f86223fd"
+  },
+  {
+   "path": "crew-izlp-alb-b-strawberry-4.a58d664a82b8a5a6.ogg",
+   "bytes": 27769,
+   "sha256": "a58d664a82b8a5a6f4f1d6a027486e8cc7f35398aecafd363e5294cefd5fbd4c"
+  },
+  {
+   "path": "crew-izlp-alb-l-blueberry-5.c9d89942d71f6363.ogg",
+   "bytes": 25521,
+   "sha256": "c9d89942d71f6363072ae64ce41f2da9186888a42a52fcec168dedc69cbdfec2"
+  },
+  {
+   "path": "crew-izlp-alb-l-grape-1.917e50ea1a35936b.ogg",
+   "bytes": 27116,
+   "sha256": "917e50ea1a35936be97230e9cc43a9c9092e15c9e719b3f212d4a067e62869b3"
+  },
+  {
+   "path": "crew-izlp-alb-l-kobayashi-3.bc79254f8f398819.ogg",
+   "bytes": 22736,
+   "sha256": "bc79254f8f3988196c5fb351837fd57d340a3caa3ab4a1fca9659185e2c6c9cc"
+  },
+  {
+   "path": "crew-izlp-alb-l-orange-2.7f4c0df20d91d92b.ogg",
+   "bytes": 24157,
+   "sha256": "7f4c0df20d91d92ba380d945547ab6bcea15cf1578b7df10f4dbf920342cbf27"
+  },
+  {
+   "path": "crew-izlp-alb-l-strawberry-4.30400fca1f8893ad.ogg",
+   "bytes": 21780,
+   "sha256": "30400fca1f8893ad594d7ebef023627524508d3720919792d4489b7e9d5df3aa"
+  },
+  {
+   "path": "crew-izlp-alb-n-blueberry-5.ba562d9eda21786f.ogg",
+   "bytes": 29204,
+   "sha256": "ba562d9eda21786fdfe82f675e6f877e532cb23137bf4f72182f8f177d4cd6fd"
+  },
+  {
+   "path": "crew-izlp-alb-n-grape-1.085c8145ebef7424.ogg",
+   "bytes": 23401,
+   "sha256": "085c8145ebef742451a422492b850d35617adb5436112c91fc5d18af68905b72"
+  },
+  {
+   "path": "crew-izlp-alb-n-kobayashi-3.a575cd13f52f88fd.ogg",
+   "bytes": 29733,
+   "sha256": "a575cd13f52f88fdf2929c3ab1536c7ec76e2681eab156c92c3ea75edeee1d5f"
+  },
+  {
+   "path": "crew-izlp-alb-n-orange-2.ba4584daba747ac5.ogg",
+   "bytes": 27217,
+   "sha256": "ba4584daba747ac5f88ae342fe28d755f79dedebef845d87a983dbcb5a3aa8d2"
+  },
+  {
+   "path": "crew-izlp-alb-n-strawberry-4.4dc1846eeeff20d6.ogg",
+   "bytes": 25639,
+   "sha256": "4dc1846eeeff20d60fdb1ed3fe7b9cdd30b04f12503679d66905ad70a56ae928"
+  },
+  {
+   "path": "crew-izlp-alb-o-blueberry-5.ed63699761f755d6.ogg",
+   "bytes": 26731,
+   "sha256": "ed63699761f755d653081596a93259f116548f4c16d3399c04a3227f0ce755a2"
+  },
+  {
+   "path": "crew-izlp-alb-o-grape-1.a0e8e91ff43eb398.ogg",
+   "bytes": 28079,
+   "sha256": "a0e8e91ff43eb398ef880d021ddd9f4f5e928eb22f577fee9db6677877f90dfb"
+  },
+  {
+   "path": "crew-izlp-alb-o-kobayashi-3.7d546e5eff7cd95d.ogg",
+   "bytes": 22807,
+   "sha256": "7d546e5eff7cd95dfd6f9710a7b3f093c10b03a0c982bac9c14782a28702411d"
+  },
+  {
+   "path": "crew-izlp-alb-o-orange-2.b28aa90864f8c3b1.ogg",
+   "bytes": 24374,
+   "sha256": "b28aa90864f8c3b165f9879b8569c8c51c18844240509e3702b67e79b06d9f88"
+  },
+  {
+   "path": "crew-izlp-alb-o-strawberry-4.d0528420d66b1df4.ogg",
+   "bytes": 24476,
+   "sha256": "d0528420d66b1df4fd2a4daace67b1933b7d6134d7c2b70f525e97cc22e583e5"
+  },
+  {
+   "path": "crew-izlp-alb-u-blueberry-5.1d9a4384bcf4b0a3.ogg",
+   "bytes": 33614,
+   "sha256": "1d9a4384bcf4b0a3b3efab610d6655cc14ed2bb0b09687f982020fcb2aca3cbe"
+  },
+  {
+   "path": "crew-izlp-alb-u-grape-1.3bfce79e884679a6.ogg",
+   "bytes": 32342,
+   "sha256": "3bfce79e884679a6e22ec60298e80a734166f5d00b34ccd70d381cf1cae74596"
+  },
+  {
+   "path": "crew-izlp-alb-u-kobayashi-3.7e647eec73a30cc1.ogg",
+   "bytes": 26604,
+   "sha256": "7e647eec73a30cc1bb8ee081be45d98efbc0d2cbcface8095c69bdb24b5ab66b"
+  },
+  {
+   "path": "crew-izlp-alb-u-orange-2.2f81282f751ddd91.ogg",
+   "bytes": 28966,
+   "sha256": "2f81282f751ddd912007f84d0435a85e96888a3068c92f8e448155d03688659f"
+  },
+  {
+   "path": "crew-izlp-alb-u-strawberry-4.1f94e1db792ff2a8.ogg",
+   "bytes": 26051,
+   "sha256": "1f94e1db792ff2a887b25aed116c0674a373baaa3f6e1df0ead9e74fe6a591b3"
+  },
+  {
+   "path": "crew-izlp-alb-w-blueberry-5.b61854c46289d651.ogg",
+   "bytes": 32619,
+   "sha256": "b61854c46289d651a38c7bf64fdccd00f56c2dec4d3c6d8acfd26269b70322c5"
+  },
+  {
+   "path": "crew-izlp-alb-w-grape-1.52de9b86fb71a6a6.ogg",
+   "bytes": 31398,
+   "sha256": "52de9b86fb71a6a69b52091c218747a785d993a421700bfea6f6ffcc5d9f9f56"
+  },
+  {
+   "path": "crew-izlp-alb-w-kobayashi-3.9ca7ccac17472a1f.ogg",
+   "bytes": 33178,
+   "sha256": "9ca7ccac17472a1f3a458a935b319c4c4622427218f5591467906741b7420129"
+  },
+  {
+   "path": "crew-izlp-alb-w-orange-2.9ae7f0df0e00482d.ogg",
+   "bytes": 25740,
+   "sha256": "9ae7f0df0e00482dde1577e250dc4cdf464e23b224ae171b4e9f194e8b14e0e2"
+  },
+  {
+   "path": "crew-izlp-alb-w-strawberry-4.d2af30429e8ebcbe.ogg",
+   "bytes": 28679,
+   "sha256": "d2af30429e8ebcbedfd2b1b62603cdda5e47de7bfa9472e1ad9ed38605b4e991"
+  },
+  {
+   "path": "crew-lhz-izl-b-blueberry-5.3f7995373c330ca6.ogg",
+   "bytes": 27910,
+   "sha256": "3f7995373c330ca666e4c1cdc7fc199e1bb813bc41bc75cb7d78700eb8fd64eb"
+  },
+  {
+   "path": "crew-lhz-izl-b-grape-1.840d6363c15765d1.ogg",
+   "bytes": 22056,
+   "sha256": "840d6363c15765d1f956c5452483cdae5c661336a8a8cc20a4c758b673a17c8b"
+  },
+  {
+   "path": "crew-lhz-izl-b-kobayashi-3.f16ba5898758aa84.ogg",
+   "bytes": 29015,
+   "sha256": "f16ba5898758aa848e4d2a30ab29b16fb4b6d7d9f4f310b64a5ddcfbda84e3ab"
+  },
+  {
+   "path": "crew-lhz-izl-b-orange-2.35eaca905be67292.ogg",
+   "bytes": 23774,
+   "sha256": "35eaca905be672927169d472faa508ea9eedcb242e1e3bf522ab454debde3563"
+  },
+  {
+   "path": "crew-lhz-izl-b-strawberry-4.9cc1aad4c25206fa.ogg",
+   "bytes": 23252,
+   "sha256": "9cc1aad4c25206fa92ea2edde8c03650431dd2d4667a6f6d1703e913d861b684"
+  },
+  {
+   "path": "crew-lhz-izl-l-blueberry-5.85564cd1f083d05d.ogg",
+   "bytes": 27280,
+   "sha256": "85564cd1f083d05d8428813b9b8841e097a8648693d5d3eef8ad749b26a632d3"
+  },
+  {
+   "path": "crew-lhz-izl-l-grape-1.300e36cc5e5e9112.ogg",
+   "bytes": 30064,
+   "sha256": "300e36cc5e5e911292280cf164d9dc565361d0f6431b70bf79c4894dc6694c54"
+  },
+  {
+   "path": "crew-lhz-izl-l-kobayashi-3.bfe7484633aa2845.ogg",
+   "bytes": 30357,
+   "sha256": "bfe7484633aa2845992e2214932a02fc09371f43c993087199db14c17fa76bf7"
+  },
+  {
+   "path": "crew-lhz-izl-l-orange-2.3aae9e2b1ba963a4.ogg",
+   "bytes": 31314,
+   "sha256": "3aae9e2b1ba963a4a02e75d2d20e0f3d59146f15d9ba4b5fd1d0a3381d939566"
+  },
+  {
+   "path": "crew-lhz-izl-l-strawberry-4.acffd43c0bda1cef.ogg",
+   "bytes": 26210,
+   "sha256": "acffd43c0bda1cef6d8f84d1e536d193f94b05701b194c3e2b1abf3c1f22dc38"
+  },
+  {
+   "path": "crew-lhz-izl-n-blueberry-5.c20dffdb5368dedb.ogg",
+   "bytes": 32963,
+   "sha256": "c20dffdb5368dedba53b5b9658ae5ecebed3734f46b0af50536bf1b4189a47f0"
+  },
+  {
+   "path": "crew-lhz-izl-n-grape-1.48ca59a7326cfbb4.ogg",
+   "bytes": 25792,
+   "sha256": "48ca59a7326cfbb4b97bb6c5a189f69818bcc08da97f4a5889fe5473ebf77b61"
+  },
+  {
+   "path": "crew-lhz-izl-n-kobayashi-3.98a80d40b5710635.ogg",
+   "bytes": 26000,
+   "sha256": "98a80d40b571063510b46421833cbd857259f1e4486c93f9a578d14afc5128fd"
+  },
+  {
+   "path": "crew-lhz-izl-n-orange-2.4ae0174de4882a87.ogg",
+   "bytes": 26928,
+   "sha256": "4ae0174de4882a87d6d9e5705d9a21005a33782d9da9da9ddc9b08cb124a3372"
+  },
+  {
+   "path": "crew-lhz-izl-n-strawberry-4.90e3a6e7191ecdc5.ogg",
+   "bytes": 26616,
+   "sha256": "90e3a6e7191ecdc5b7e30301aad9f4ddb113e176db4a9f0e18c35158f1ecefe7"
+  },
+  {
+   "path": "crew-lhz-izl-o-blueberry-5.097577bc3312aac6.ogg",
+   "bytes": 32492,
+   "sha256": "097577bc3312aac61a4390d578dc31440e0ff4f54bf2a38520f0de77c984d081"
+  },
+  {
+   "path": "crew-lhz-izl-o-grape-1.90a6942748258902.ogg",
+   "bytes": 28809,
+   "sha256": "90a69427482589025c086500c4cc8c7e425ad5e0ffdf1eb09d8758e4647972d1"
+  },
+  {
+   "path": "crew-lhz-izl-o-kobayashi-3.1ab7b9e4c35c8304.ogg",
+   "bytes": 30518,
+   "sha256": "1ab7b9e4c35c830482be3b9bfc9de38e2c4d7f8190b098d08e36fc1738c1ef12"
+  },
+  {
+   "path": "crew-lhz-izl-o-orange-2.8bedf5c1236f573a.ogg",
+   "bytes": 29485,
+   "sha256": "8bedf5c1236f573acd1c2ed6204dac305344c2a1ed4166275894ed394d81edb8"
+  },
+  {
+   "path": "crew-lhz-izl-o-strawberry-4.ad93a84411226526.ogg",
+   "bytes": 28894,
+   "sha256": "ad93a84411226526113e781fbbd9ff4adeec3cb01a9f6352066b8902ec66fe36"
+  },
+  {
+   "path": "crew-lhz-izl-u-blueberry-5.c4582624af6c33ed.ogg",
+   "bytes": 26755,
+   "sha256": "c4582624af6c33edd451ec65ea023e7d292c770a6e8ce1a42d3387efcf2aaa31"
+  },
+  {
+   "path": "crew-lhz-izl-u-grape-1.ab77a3200137f889.ogg",
+   "bytes": 30088,
+   "sha256": "ab77a3200137f88904d48354c5fbf7c7838adb284ef40631f7b7301091c8c605"
+  },
+  {
+   "path": "crew-lhz-izl-u-kobayashi-3.c714ee5ad8001057.ogg",
+   "bytes": 26837,
+   "sha256": "c714ee5ad80010571a2bc992dc0327329b2e13f5529413d3b7099f2149f6d072"
+  },
+  {
+   "path": "crew-lhz-izl-u-orange-2.3543b6e0ef031a2f.ogg",
+   "bytes": 26700,
+   "sha256": "3543b6e0ef031a2f0d6498f007ba40548394738cab4a666a787ad4f98318fdbb"
+  },
+  {
+   "path": "crew-lhz-izl-u-strawberry-4.70bbd42be43d783b.ogg",
+   "bytes": 30144,
+   "sha256": "70bbd42be43d783bcd0a97295c38ceff2b6ff7a9baca30d5d561f2935be45b97"
+  },
+  {
+   "path": "crew-lhz-izl-w-blueberry-5.22d7c8ae18d099b4.ogg",
+   "bytes": 30662,
+   "sha256": "22d7c8ae18d099b47efe94fef72954daf06dcac16d74458e794f7355b6cbdeaf"
+  },
+  {
+   "path": "crew-lhz-izl-w-grape-1.f539e79ffd1a3b75.ogg",
+   "bytes": 33296,
+   "sha256": "f539e79ffd1a3b758e4c2cec7610301429ae504f9e9bd5b0a041850930d1d311"
+  },
+  {
+   "path": "crew-lhz-izl-w-kobayashi-3.d5691a45bd312bbe.ogg",
+   "bytes": 30572,
+   "sha256": "d5691a45bd312bbe5118bab246307ce6c12b4960822a74f6a90dd95ad98d1f72"
+  },
+  {
+   "path": "crew-lhz-izl-w-orange-2.522137f7fc1d6191.ogg",
+   "bytes": 29080,
+   "sha256": "522137f7fc1d6191e039e5d24204472301ff7815a2869912ef29517c0a84c8e7"
+  },
+  {
+   "path": "crew-lhz-izl-w-strawberry-4.1b7dd1975ec5042d.ogg",
+   "bytes": 26706,
+   "sha256": "1b7dd1975ec5042d38b9a2762c34512687dc32c9a46a82b3359a0deb8cb8536f"
+  },
+  {
+   "path": "crew-ship-bump-1-blueberry-5.e87d7fd48f123e21.ogg",
+   "bytes": 11588,
+   "sha256": "e87d7fd48f123e2186daad762849e0e1cff9e87ee50f093b76052448921e6b4c"
+  },
+  {
+   "path": "crew-ship-bump-1-grape-1.66a34f1c847f021d.ogg",
+   "bytes": 10446,
+   "sha256": "66a34f1c847f021d4b19b9560741ec15387689c57896bff7f7bc7e1c18d0b3db"
+  },
+  {
+   "path": "crew-ship-bump-1-kobayashi-3.d3fced6d7d745cfa.ogg",
+   "bytes": 10182,
+   "sha256": "d3fced6d7d745cfab08b7403d7f3eca098a27e8c33e83cbc4229a7e75205d6e4"
+  },
+  {
+   "path": "crew-ship-bump-1-orange-2.3eb981e2793cbcd8.ogg",
+   "bytes": 10526,
+   "sha256": "3eb981e2793cbcd8f539ed975d1401dd550322701bb2c1ee737b189200b0aa8b"
+  },
+  {
+   "path": "crew-ship-bump-1-strawberry-4.fa37efa80f30db95.ogg",
+   "bytes": 8936,
+   "sha256": "fa37efa80f30db9561b6b2ed714961715bdf01a16785416a2e5f37ddbad16839"
+  },
+  {
+   "path": "crew-ship-bump-2-blueberry-5.17c94754b47e7a67.ogg",
+   "bytes": 9610,
+   "sha256": "17c94754b47e7a6766eb4951116f97d705d8774c50554f8070ac6242b5d5ac7e"
+  },
+  {
+   "path": "crew-ship-bump-2-grape-1.a0ee6c89eb65777e.ogg",
+   "bytes": 11445,
+   "sha256": "a0ee6c89eb65777e56898e0dd4f01681100a6ba284b64799494c4444193f65af"
+  },
+  {
+   "path": "crew-ship-bump-2-kobayashi-3.35b473235cb1d260.ogg",
+   "bytes": 9228,
+   "sha256": "35b473235cb1d260d786704ac2802d03bee809873ebbcec7e5b9752c1ce57b26"
+  },
+  {
+   "path": "crew-ship-bump-2-orange-2.3373746d753bdf4f.ogg",
+   "bytes": 12630,
+   "sha256": "3373746d753bdf4f395e41f5b78c5dd77cc4079d1b98a70d0dfa1fe3776d6923"
+  },
+  {
+   "path": "crew-ship-bump-2-strawberry-4.09e88e5875c4adf1.ogg",
+   "bytes": 8401,
+   "sha256": "09e88e5875c4adf11f7a48d26d4c64a94be99c253fad13f4fab093f938681058"
+  },
+  {
+   "path": "crew-ship-bump-3-blueberry-5.1f55abfd02f72559.ogg",
+   "bytes": 10101,
+   "sha256": "1f55abfd02f725595ab6264226ab12b385f2bf70d560a126617ffb035f5ee303"
+  },
+  {
+   "path": "crew-ship-bump-3-grape-1.3c247e2d45e1bc54.ogg",
+   "bytes": 12972,
+   "sha256": "3c247e2d45e1bc546139f4fd86e7ec3a796779bb0b4fea4c02347c08ced0f112"
+  },
+  {
+   "path": "crew-ship-bump-3-kobayashi-3.4eb4f6a0e1522e77.ogg",
+   "bytes": 9803,
+   "sha256": "4eb4f6a0e1522e7755805b4f46818bdaa2a0b6323f6572767c31050c300725f9"
+  },
+  {
+   "path": "crew-ship-bump-3-orange-2.bd1eaffd1e4fe409.ogg",
+   "bytes": 9678,
+   "sha256": "bd1eaffd1e4fe4099653227aa9f360d2b8d8db449d6293815dc4bda22bbc4c2f"
+  },
+  {
+   "path": "crew-ship-bump-3-strawberry-4.ff2fbcf1e64f46bb.ogg",
+   "bytes": 8968,
+   "sha256": "ff2fbcf1e64f46bb6fcdb86e9ae3079ae1ec4247d77a661ad948c72c66a326d7"
+  },
+  {
+   "path": "crew-ship-calm-1-blueberry-5.0962fcf4a69a50f5.ogg",
+   "bytes": 8591,
+   "sha256": "0962fcf4a69a50f52a21dd8318f679a5abc3b6b43c1cc5d59784b879fe615f65"
+  },
+  {
+   "path": "crew-ship-calm-1-grape-1.e78d8243af214593.ogg",
+   "bytes": 6955,
+   "sha256": "e78d8243af2145938bdbc75fb93eba8065359fef9cf78fe29436fe26d7b97159"
+  },
+  {
+   "path": "crew-ship-calm-1-kobayashi-3.fc64ce5e52bb57a1.ogg",
+   "bytes": 9105,
+   "sha256": "fc64ce5e52bb57a1421a224664a3ed3906a3fadf85cbefba0d88fb3dd4087256"
+  },
+  {
+   "path": "crew-ship-calm-1-orange-2.791c787950457632.ogg",
+   "bytes": 12709,
+   "sha256": "791c7879504576320be7872a57a709f74b7b5cf5dbeee61956524e9277f7ae13"
+  },
+  {
+   "path": "crew-ship-calm-1-strawberry-4.526eb0ca96c5f1be.ogg",
+   "bytes": 6572,
+   "sha256": "526eb0ca96c5f1be2584d8576551465fcb6c1e20e0c352828e1d4b6ae5a983cc"
+  },
+  {
+   "path": "crew-ship-calm-2-blueberry-5.e7b523e46a6c8aa4.ogg",
+   "bytes": 15451,
+   "sha256": "e7b523e46a6c8aa4c52b75754cea01ac19a2c82f4751630d344c091c7767a1a9"
+  },
+  {
+   "path": "crew-ship-calm-2-grape-1.667f88361248cffc.ogg",
+   "bytes": 9147,
+   "sha256": "667f88361248cffcd4d83b6411c620cfeada346fbaabab73117af0bd894e205c"
+  },
+  {
+   "path": "crew-ship-calm-2-kobayashi-3.d7b9c537d369e1e6.ogg",
+   "bytes": 10997,
+   "sha256": "d7b9c537d369e1e62af02f676650458d88b6890adf4023f2713e08cfdb75c3de"
+  },
+  {
+   "path": "crew-ship-calm-2-orange-2.4482136042b6a684.ogg",
+   "bytes": 12036,
+   "sha256": "4482136042b6a684aae5ea9a601681dfbf8d4dbce741dc500f0d27d36105f872"
+  },
+  {
+   "path": "crew-ship-calm-2-strawberry-4.432df20807f48896.ogg",
+   "bytes": 11372,
+   "sha256": "432df20807f48896eece9bfafe7381ca406ac83c9a7287752defb54406cc7b26"
+  },
+  {
+   "path": "crew-ship-calm-3-blueberry-5.6a9cfe137e27140f.ogg",
+   "bytes": 14995,
+   "sha256": "6a9cfe137e27140ff096610e26e21aaac80fd3fadc381f8e6675af3de65a9bbd"
+  },
+  {
+   "path": "crew-ship-calm-3-grape-1.d5923cbcbb80f006.ogg",
+   "bytes": 12300,
+   "sha256": "d5923cbcbb80f006c9ece66c0c92ab416378bfda5629cb13b09a0ca135c64464"
+  },
+  {
+   "path": "crew-ship-calm-3-kobayashi-3.2f7d1d71fef67a35.ogg",
+   "bytes": 8153,
+   "sha256": "2f7d1d71fef67a358e93fdb8d230578a5cf912ef09c8345580f9099ccd278fec"
+  },
+  {
+   "path": "crew-ship-calm-3-orange-2.8f47d72fa991ac12.ogg",
+   "bytes": 10554,
+   "sha256": "8f47d72fa991ac12d89d3239438f3cd44ce24f370ed0ee1fc69b533b84f3baa0"
+  },
+  {
+   "path": "crew-ship-calm-3-strawberry-4.d3919d35e5f71e0b.ogg",
+   "bytes": 10897,
+   "sha256": "d3919d35e5f71e0b1111a812e206727d125b7b358b1d911036d5e85491be5536"
+  },
+  {
+   "path": "crew-talk-ask-1-blueberry-5.bf685cd8ce2181ff.ogg",
+   "bytes": 18282,
+   "sha256": "bf685cd8ce2181ffa475dc4630b1147979e55f54880eaca478292da4d0150e5b"
+  },
+  {
+   "path": "crew-talk-ask-1-grape-1.ab60714942587039.ogg",
+   "bytes": 20039,
+   "sha256": "ab60714942587039c685a2723faf833ca25586a2f87aaa82d2ec4aeeb65269e8"
+  },
+  {
+   "path": "crew-talk-ask-1-kobayashi-3.d932d263dd30bf97.ogg",
+   "bytes": 20737,
+   "sha256": "d932d263dd30bf977a6437122b1c524f4380c3abab66e9c03f328a2ea6d906da"
+  },
+  {
+   "path": "crew-talk-ask-1-orange-2.5596aba6ac6bebce.ogg",
+   "bytes": 18177,
+   "sha256": "5596aba6ac6bebcead4b5455ec89255fc36d028a0724cedc2d7a93b898960c4d"
+  },
+  {
+   "path": "crew-talk-ask-1-strawberry-4.c2849591721a1c6f.ogg",
+   "bytes": 19457,
+   "sha256": "c2849591721a1c6f2458203c0c67e85cc2d0d76320a271cd2aaf55dee6aaf0c1"
+  },
+  {
+   "path": "crew-talk-ask-2-blueberry-5.d206df56371ad37b.ogg",
+   "bytes": 18991,
+   "sha256": "d206df56371ad37b58cb9af9204a123516eff463e5e19457b7bb6b82fe0d2cb9"
+  },
+  {
+   "path": "crew-talk-ask-2-grape-1.9df2a26d1afae558.ogg",
+   "bytes": 23062,
+   "sha256": "9df2a26d1afae558730d3e1883360b79d69f79b39d8786867fff56db02e11b01"
+  },
+  {
+   "path": "crew-talk-ask-2-kobayashi-3.4c3c2ba4629f2efa.ogg",
+   "bytes": 19728,
+   "sha256": "4c3c2ba4629f2efa9b2bd46624cb69fed37b55d1d982dfde18183d4e54c17c15"
+  },
+  {
+   "path": "crew-talk-ask-2-orange-2.9b0b73a79ca83443.ogg",
+   "bytes": 16978,
+   "sha256": "9b0b73a79ca83443c46ee024cb05ae445df5bb5a28f7bb9b81cb83d4c9b9441b"
+  },
+  {
+   "path": "crew-talk-ask-2-strawberry-4.4b7399c8d8dd2be9.ogg",
+   "bytes": 18300,
+   "sha256": "4b7399c8d8dd2be997014b544370227c5b75b864a3416e4f263f499fb1378c46"
+  },
+  {
+   "path": "crew-talk-ask-3-blueberry-5.297ea85140f71797.ogg",
+   "bytes": 19094,
+   "sha256": "297ea85140f71797448ee0201b2484e8d7d648b4e38bec5ab9d468581b5b7f66"
+  },
+  {
+   "path": "crew-talk-ask-3-grape-1.011550635b8bd682.ogg",
+   "bytes": 21993,
+   "sha256": "011550635b8bd682b81cffa30f2093db06bda3e34c26f6fc49c7bff7ea08bca7"
+  },
+  {
+   "path": "crew-talk-ask-3-kobayashi-3.a1e4ea8122c7bf99.ogg",
+   "bytes": 18503,
+   "sha256": "a1e4ea8122c7bf99786de5dd6ff41dd48c20b0954a5db25fc1dc82f975af424c"
+  },
+  {
+   "path": "crew-talk-ask-3-orange-2.33abaf533a202312.ogg",
+   "bytes": 19161,
+   "sha256": "33abaf533a202312180d22918ed57e422811c85306a7842971ae5fda81fff564"
+  },
+  {
+   "path": "crew-talk-ask-3-strawberry-4.f08d2dfb19f0757b.ogg",
+   "bytes": 17168,
+   "sha256": "f08d2dfb19f0757b33cddcf93b2836b576831aad3e3d35baea48ecd1c5ddb28d"
+  },
+  {
+   "path": "crew-talk-ask-4-blueberry-5.bbb33cdf14c9e8f2.ogg",
+   "bytes": 21425,
+   "sha256": "bbb33cdf14c9e8f284ace94585d44e5853d66b2fb91df4ce5b875638a56a0ef5"
+  },
+  {
+   "path": "crew-talk-ask-4-grape-1.0f27bef5887e131a.ogg",
+   "bytes": 17129,
+   "sha256": "0f27bef5887e131a82d1a24e8c9eeb13adb0e610546817a8ad0f3625e486f549"
+  },
+  {
+   "path": "crew-talk-ask-4-kobayashi-3.ec67e8a34e864101.ogg",
+   "bytes": 17942,
+   "sha256": "ec67e8a34e864101a58e66b83acbd9d0182a48ccbe59769a3039ee814ec049f8"
+  },
+  {
+   "path": "crew-talk-ask-4-orange-2.d4abc57efb5c0261.ogg",
+   "bytes": 15340,
+   "sha256": "d4abc57efb5c0261c2343c6696da9f7c6125c4ba27821157c4ed457b29f7b4e6"
+  },
+  {
+   "path": "crew-talk-ask-4-strawberry-4.9ed2367939ff90b0.ogg",
+   "bytes": 15449,
+   "sha256": "9ed2367939ff90b0d692ceb093763dc2f5d5b5a36ac48d9c5d82672bd5d9b3b3"
+  },
+  {
+   "path": "crew-talk-busy-1-blueberry-5.329beb96c8868513.ogg",
+   "bytes": 17290,
+   "sha256": "329beb96c8868513366476a2f6fda8808be728acad47e9b7028c0ca9507079d5"
+  },
+  {
+   "path": "crew-talk-busy-1-grape-1.d91dabcaf46b0b79.ogg",
+   "bytes": 19157,
+   "sha256": "d91dabcaf46b0b799c72bdc7017b9934ec83edb481524b6a2f0e221660f86622"
+  },
+  {
+   "path": "crew-talk-busy-1-kobayashi-3.1653ba7bb7b8d665.ogg",
+   "bytes": 15397,
+   "sha256": "1653ba7bb7b8d665c3c14bae449a96e93b36e7d6292e8deb482ed1b7e1f1dbae"
+  },
+  {
+   "path": "crew-talk-busy-1-orange-2.5b1893c6e994effd.ogg",
+   "bytes": 18158,
+   "sha256": "5b1893c6e994effd1b1068d19d65a93d1d5418da261f63d9c763feeace6cabbc"
+  },
+  {
+   "path": "crew-talk-busy-1-strawberry-4.21ec0fb04a227a52.ogg",
+   "bytes": 15992,
+   "sha256": "21ec0fb04a227a522b12a6727d35e96d136ca74c02d51cc0dacbfd453841af12"
+  },
+  {
+   "path": "crew-talk-bye-1-blueberry-5.436c0595504b7e4e.ogg",
+   "bytes": 13648,
+   "sha256": "436c0595504b7e4e6970cfb1735ec966afe8e508f08ecafc82400b94de4a9b12"
+  },
+  {
+   "path": "crew-talk-bye-1-grape-1.c5d168317cb56a09.ogg",
+   "bytes": 13466,
+   "sha256": "c5d168317cb56a09e7feee2be47c3cdd313df0a097e42701b0f583bde69907a9"
+  },
+  {
+   "path": "crew-talk-bye-1-kobayashi-3.15e1cb7d5f67ae8c.ogg",
+   "bytes": 10477,
+   "sha256": "15e1cb7d5f67ae8c49b84b6cd8dfc72be12f12f51de9461d4b9f2983c04c5b20"
+  },
+  {
+   "path": "crew-talk-bye-1-orange-2.d7cbebc2e2f8587e.ogg",
+   "bytes": 13225,
+   "sha256": "d7cbebc2e2f8587e91dfbd7ec47358430f512d18e90d020474476bfe6815d72d"
+  },
+  {
+   "path": "crew-talk-bye-1-strawberry-4.14fa512bc09fb7a2.ogg",
+   "bytes": 11270,
+   "sha256": "14fa512bc09fb7a239c4b328563c1a07a0d5ca19b11ce25f7685329b15c862ee"
+  },
+  {
+   "path": "crew-talk-bye-2-blueberry-5.4c9c4237b84be91b.ogg",
+   "bytes": 14098,
+   "sha256": "4c9c4237b84be91b95581c2abacbcb47380bfc6168800f01157173497d34f119"
+  },
+  {
+   "path": "crew-talk-bye-2-grape-1.b89c3c66668651f9.ogg",
+   "bytes": 14334,
+   "sha256": "b89c3c66668651f99e66d6d84649565b12b9c69adcd22625e642ee51c8d3fe69"
+  },
+  {
+   "path": "crew-talk-bye-2-kobayashi-3.1e11178ab513ce87.ogg",
+   "bytes": 12692,
+   "sha256": "1e11178ab513ce873a929c4f81cca8595288061942605505a02c21bd6e84fd80"
+  },
+  {
+   "path": "crew-talk-bye-2-orange-2.867b59d4f30b0f10.ogg",
+   "bytes": 11492,
+   "sha256": "867b59d4f30b0f107efcab6a1ff303afb8b81e44e73999caba1bfa6bbc055517"
+  },
+  {
+   "path": "crew-talk-bye-2-strawberry-4.3e7b4819ebf76a36.ogg",
+   "bytes": 13521,
+   "sha256": "3e7b4819ebf76a3601ac353a2c89dbf5c65222094846504a9425c97097f606b2"
+  },
+  {
+   "path": "crew-talk-emo-hm-blueberry-5.908c97b94dea39d5.ogg",
+   "bytes": 12296,
+   "sha256": "908c97b94dea39d58967e8857ab1fd681667fe36316480b8c2075fe8a8ab5a12"
+  },
+  {
+   "path": "crew-talk-emo-hm-grape-1.1509b9f23690de04.ogg",
+   "bytes": 21106,
+   "sha256": "1509b9f23690de0451a776f4086ff8202c89ee00f3bb7e06757623056902e6b2"
+  },
+  {
+   "path": "crew-talk-emo-hm-kobayashi-3.b1a32d5856d76803.ogg",
+   "bytes": 14004,
+   "sha256": "b1a32d5856d76803afcc1f9c92c0bb8a71be32075b7add320cc8d903c641c3b5"
+  },
+  {
+   "path": "crew-talk-emo-hm-orange-2.f83f1021f31d8d18.ogg",
+   "bytes": 14668,
+   "sha256": "f83f1021f31d8d1814ee449fff6ec4388d7b07a99a550d91069a99f8af5ed28b"
+  },
+  {
+   "path": "crew-talk-emo-hm-strawberry-4.200b29dc49b97545.ogg",
+   "bytes": 11567,
+   "sha256": "200b29dc49b975457825b63f6796ee09c6fdae9953d65b31fdb5d2f392c6604f"
+  },
+  {
+   "path": "crew-talk-emo-joy-blueberry-5.ed5c19a7d71abcb6.ogg",
+   "bytes": 15687,
+   "sha256": "ed5c19a7d71abcb6dab79e91e5643f57d0cc0bc46b1d43087d0aa0f8eac7aa9b"
+  },
+  {
+   "path": "crew-talk-emo-joy-grape-1.406e48f387ee507f.ogg",
+   "bytes": 15847,
+   "sha256": "406e48f387ee507f55b87801c7beddd9288918150c212a5496a41d5b160bb27b"
+  },
+  {
+   "path": "crew-talk-emo-joy-kobayashi-3.f666234ab7d62425.ogg",
+   "bytes": 15536,
+   "sha256": "f666234ab7d62425da1aae2db484bf0b9f8d2d770e17c4b0215d1e117bcf68e1"
+  },
+  {
+   "path": "crew-talk-emo-joy-orange-2.195846b062a5c406.ogg",
+   "bytes": 16549,
+   "sha256": "195846b062a5c4067dfef92ba96dfe3399276201684baad5719021e20b7ccebc"
+  },
+  {
+   "path": "crew-talk-emo-joy-strawberry-4.1a1f3a14682dfa9b.ogg",
+   "bytes": 10902,
+   "sha256": "1a1f3a14682dfa9b3dc358d0d6ad372c5d7586339b39a3e7f99106090a4435f8"
+  },
+  {
+   "path": "crew-talk-emo-love-blueberry-5.4d026d3aa865e6eb.ogg",
+   "bytes": 16372,
+   "sha256": "4d026d3aa865e6ebb08150cae09f348434b85d3a1d20c58e04a0559438674c7a"
+  },
+  {
+   "path": "crew-talk-emo-love-grape-1.9f64f66bbd5c6cad.ogg",
+   "bytes": 10004,
+   "sha256": "9f64f66bbd5c6cad9f94e271e3bf81bb4dc548d418e9ad67e2bee23ed34525c8"
+  },
+  {
+   "path": "crew-talk-emo-love-kobayashi-3.1b08ab868eb04edc.ogg",
+   "bytes": 11670,
+   "sha256": "1b08ab868eb04edc5327be2d71cb53e33d1cc68b181cb922a7828a9df0756659"
+  },
+  {
+   "path": "crew-talk-emo-love-orange-2.4c43ddf3885a8e31.ogg",
+   "bytes": 16180,
+   "sha256": "4c43ddf3885a8e31fc0a646ae504b1880087122b5cd25253d61eb2a41a64bf58"
+  },
+  {
+   "path": "crew-talk-emo-love-strawberry-4.528ee3b36f109a8a.ogg",
+   "bytes": 12433,
+   "sha256": "528ee3b36f109a8a30808d046b45945e4794a8dac502db5c8c3c4a661006735b"
+  },
+  {
+   "path": "crew-talk-emo-mad-blueberry-5.97f7ca9325a635e3.ogg",
+   "bytes": 14822,
+   "sha256": "97f7ca9325a635e35cfa9227b59e5633130ed965cac23981296da9bf54a475c1"
+  },
+  {
+   "path": "crew-talk-emo-mad-grape-1.a6fc7ad98c365e83.ogg",
+   "bytes": 15779,
+   "sha256": "a6fc7ad98c365e831c7a86a45cbb61ab2ed69666da9086965cbdc36d2e026ef4"
+  },
+  {
+   "path": "crew-talk-emo-mad-kobayashi-3.2b0ce4e83730962d.ogg",
+   "bytes": 21496,
+   "sha256": "2b0ce4e83730962d22d69832479e66fc89fa252d0b50cadd0743c1feeb83c614"
+  },
+  {
+   "path": "crew-talk-emo-mad-orange-2.24c2c7e45933c694.ogg",
+   "bytes": 16310,
+   "sha256": "24c2c7e45933c694c087f97b1893e076263a0e1d10cf77029c20b5b1bd0f1798"
+  },
+  {
+   "path": "crew-talk-emo-mad-strawberry-4.5631f10fb49190d5.ogg",
+   "bytes": 21140,
+   "sha256": "5631f10fb49190d545fc91d343d88893d8658aa7c8303feba707c8d2c9a33fcb"
+  },
+  {
+   "path": "crew-talk-emo-sad-blueberry-5.cebae3fa886aacaa.ogg",
+   "bytes": 15570,
+   "sha256": "cebae3fa886aacaaf61930f9ba437ee22e49768e11d6840b613c3c83707fee2e"
+  },
+  {
+   "path": "crew-talk-emo-sad-grape-1.d33a68da3a61f752.ogg",
+   "bytes": 21043,
+   "sha256": "d33a68da3a61f75264c6e6393d1350de8b424ac19e8533c9c69f7406d03cee35"
+  },
+  {
+   "path": "crew-talk-emo-sad-kobayashi-3.90aa20406012d187.ogg",
+   "bytes": 15067,
+   "sha256": "90aa20406012d1877c46018296262960f1e3a6cac22613823e1b189a7708efc1"
+  },
+  {
+   "path": "crew-talk-emo-sad-orange-2.191a0ad2ea3bc613.ogg",
+   "bytes": 14954,
+   "sha256": "191a0ad2ea3bc6135d3d49bd18c08b82a5b436efe5537aefcdc15cb7ffdb8540"
+  },
+  {
+   "path": "crew-talk-emo-sad-strawberry-4.746d375b2f639ed6.ogg",
+   "bytes": 16495,
+   "sha256": "746d375b2f639ed618ae677fb6185978120ccdb08a0689b46092152e298e15ad"
+  },
+  {
+   "path": "crew-talk-end-1-blueberry-5.18e6f7b0077a2cbc.ogg",
+   "bytes": 16072,
+   "sha256": "18e6f7b0077a2cbc118f135c261e7e9766503f06233b06c1d8146c26dbdfa14c"
+  },
+  {
+   "path": "crew-talk-end-1-grape-1.9e212853e1cfdc8d.ogg",
+   "bytes": 15486,
+   "sha256": "9e212853e1cfdc8dd5e4576b47af99b1f372196b1b9c4285391ddf1a3c26ab41"
+  },
+  {
+   "path": "crew-talk-end-1-kobayashi-3.ff078964033b24cf.ogg",
+   "bytes": 14136,
+   "sha256": "ff078964033b24cfab2536f4dc6b64072725149e92fb747a5150ce618f8078db"
+  },
+  {
+   "path": "crew-talk-end-1-orange-2.41c7e667c748f99b.ogg",
+   "bytes": 17139,
+   "sha256": "41c7e667c748f99b771ff93da2e322beef2b5b248bceab963e23e051d7bbdab4"
+  },
+  {
+   "path": "crew-talk-end-1-strawberry-4.d3c17d5c51b123bc.ogg",
+   "bytes": 15523,
+   "sha256": "d3c17d5c51b123bc00e4afa56bd86f24d0de92d56c776c068e1c2f40349016e9"
+  },
+  {
+   "path": "crew-talk-hi-1-blueberry-5.c0156bec16c9ab08.ogg",
+   "bytes": 20701,
+   "sha256": "c0156bec16c9ab0841106758ff2af3149f417599a0c35026564426474107d6e3"
+  },
+  {
+   "path": "crew-talk-hi-1-grape-1.7a1ea6707458f8f6.ogg",
+   "bytes": 17850,
+   "sha256": "7a1ea6707458f8f65f52d25d22786a0a024c1e86c81be4b8ca9ed3e65e73fe8c"
+  },
+  {
+   "path": "crew-talk-hi-1-kobayashi-3.869b0e6525e9eac6.ogg",
+   "bytes": 18287,
+   "sha256": "869b0e6525e9eac6e7731d4f33b0ede40bea65a4ddc9b616852198a5a3259f2d"
+  },
+  {
+   "path": "crew-talk-hi-1-orange-2.1e037d415358dcec.ogg",
+   "bytes": 19571,
+   "sha256": "1e037d415358dcec26ae710e8e2cae635656ebaf2cb00f0c629a6b154e5213ed"
+  },
+  {
+   "path": "crew-talk-hi-1-strawberry-4.720ab4892c66e203.ogg",
+   "bytes": 16875,
+   "sha256": "720ab4892c66e203744d20ae7188280ab780daa65ca293a66806874d1ed42d14"
+  },
+  {
+   "path": "crew-talk-hi-2-blueberry-5.50cd97a07e6a7ab6.ogg",
+   "bytes": 19630,
+   "sha256": "50cd97a07e6a7ab66afb8dbf3145355ce0341f1668b977513ea8ff7c559a0d30"
+  },
+  {
+   "path": "crew-talk-hi-2-grape-1.e7eb4a3a7d4d7d40.ogg",
+   "bytes": 19921,
+   "sha256": "e7eb4a3a7d4d7d40389e72752038145feb0d1d366c72f0623cb7a90a90d5527d"
+  },
+  {
+   "path": "crew-talk-hi-2-kobayashi-3.0eac4a07f43f7d5b.ogg",
+   "bytes": 18677,
+   "sha256": "0eac4a07f43f7d5b9bac650d6863d3e38b66d8e67ce96354b7b25fbd03829153"
+  },
+  {
+   "path": "crew-talk-hi-2-orange-2.180d2df770ed9b77.ogg",
+   "bytes": 19257,
+   "sha256": "180d2df770ed9b7755398eac80b218b9116556bf52e87f95428fe9d89a447b62"
+  },
+  {
+   "path": "crew-talk-hi-2-strawberry-4.202bf49d7b2e3188.ogg",
+   "bytes": 17095,
+   "sha256": "202bf49d7b2e3188812bd4bccd37b0e6bb7aec17b81a0a31e2977966002066e1"
+  },
+  {
+   "path": "crew-talk-hi-3-blueberry-5.c79c2fddf37bc832.ogg",
+   "bytes": 18437,
+   "sha256": "c79c2fddf37bc832cc9450a18dffcab74d58b214e1ddbea7883412bc418067d8"
+  },
+  {
+   "path": "crew-talk-hi-3-grape-1.8758bc9883861242.ogg",
+   "bytes": 21216,
+   "sha256": "8758bc9883861242a413c9b8717764515d58033e7642c7c0a5e89a92843dcabf"
+  },
+  {
+   "path": "crew-talk-hi-3-kobayashi-3.21cb69c5838a2434.ogg",
+   "bytes": 17000,
+   "sha256": "21cb69c5838a24343f0aeac4bd840d22d18be73dfa49b2779b7d390c945f5725"
+  },
+  {
+   "path": "crew-talk-hi-3-orange-2.acc8b0f28d4f69e1.ogg",
+   "bytes": 19284,
+   "sha256": "acc8b0f28d4f69e1f7b5619ba1a1fcc74132ac6e950dc39f751e787e649782ef"
+  },
+  {
+   "path": "crew-talk-hi-3-strawberry-4.3f6675d228a6c163.ogg",
+   "bytes": 14748,
+   "sha256": "3f6675d228a6c163dbeafdd89f8991d572d21dba14c7799c7c946de926fb11b2"
+  },
+  {
+   "path": "crew-talk-tap-1-blueberry-5.6a3fcb3ed78cc696.ogg",
+   "bytes": 7718,
+   "sha256": "6a3fcb3ed78cc6960f38529ed1e2a1991f8d9df92d76f1ec19450f419c0cc7bb"
+  },
+  {
+   "path": "crew-talk-tap-1-grape-1.d9989085bd1dfff7.ogg",
+   "bytes": 13292,
+   "sha256": "d9989085bd1dfff7683282e4cf052ee2f215e04d29b4c3cfe0ff2f54dcebfc9d"
+  },
+  {
+   "path": "crew-talk-tap-1-kobayashi-3.9dae7d232714c4ad.ogg",
+   "bytes": 11049,
+   "sha256": "9dae7d232714c4ad69f85d3001da5fc0c3c59e3b7991fab392eacf4ab8d971db"
+  },
+  {
+   "path": "crew-talk-tap-1-orange-2.77017411bf992bd0.ogg",
+   "bytes": 12152,
+   "sha256": "77017411bf992bd0af615d6762675ec1550ce491006e062b1c8ef16a0e174d31"
+  },
+  {
+   "path": "crew-talk-tap-1-strawberry-4.aa7f34d89fcbd797.ogg",
+   "bytes": 8160,
+   "sha256": "aa7f34d89fcbd797ae18f54695ecc2bfcdff2a4d3ceb592f0fe02ae52635e856"
+  },
+  {
+   "path": "crew-talk-tap-2-blueberry-5.f97f67f5b8e41084.ogg",
+   "bytes": 12901,
+   "sha256": "f97f67f5b8e41084232a191154f021103f982eeee63734165b5607719f009192"
+  },
+  {
+   "path": "crew-talk-tap-2-grape-1.55e929d1cbb956ff.ogg",
+   "bytes": 13537,
+   "sha256": "55e929d1cbb956ff88505a4ee43cb69cfef64fa5ec5c827d9281dd1857c28e6d"
+  },
+  {
+   "path": "crew-talk-tap-2-kobayashi-3.e324530862e2073a.ogg",
+   "bytes": 12670,
+   "sha256": "e324530862e2073a2b13ee1a199a2a0fe0ef8cb6e13ba25fbc403baa60fc4bda"
+  },
+  {
+   "path": "crew-talk-tap-2-orange-2.7dae1d9d1e3d8337.ogg",
+   "bytes": 13445,
+   "sha256": "7dae1d9d1e3d8337d56f38a954c2c5ec3c4b213c097c25375ba8ff9f3a8a4644"
+  },
+  {
+   "path": "crew-talk-tap-2-strawberry-4.55176c4215272626.ogg",
+   "bytes": 12045,
+   "sha256": "55176c42152726262c8c1e4ed54efdbcf034c280a86a7e5666b7496d969b7201"
+  },
+  {
+   "path": "crew-talk-tap-3-blueberry-5.7edb43c609c075c7.ogg",
+   "bytes": 9639,
+   "sha256": "7edb43c609c075c744687b4057d966a0b5a357e2cbb699c745a2eb53f63cae46"
+  },
+  {
+   "path": "crew-talk-tap-3-grape-1.1f9ecde54721a816.ogg",
+   "bytes": 19046,
+   "sha256": "1f9ecde54721a8169d3b471cbc1417cf700c8c98b12083908add99e25ef1dec2"
+  },
+  {
+   "path": "crew-talk-tap-3-kobayashi-3.b881f6eb1f4f0111.ogg",
+   "bytes": 14073,
+   "sha256": "b881f6eb1f4f0111ae860c83206f04e4128143762de4c4af4706f537930b5b8d"
+  },
+  {
+   "path": "crew-talk-tap-3-orange-2.0b4212506ea49b86.ogg",
+   "bytes": 15610,
+   "sha256": "0b4212506ea49b8640a1f7c52fb60b4e72fd3d3ddddecb02e3e60754b0268e50"
+  },
+  {
+   "path": "crew-talk-tap-3-strawberry-4.913e3380f17b990c.ogg",
+   "bytes": 10650,
+   "sha256": "913e3380f17b990c96c6b1c1028f846f6a01b16b83a4536be7b440f0543646b7"
+  },
+  {
+   "path": "crew-yuno-lhz-b-blueberry-5.c72c6ccef29c4e0a.ogg",
+   "bytes": 30467,
+   "sha256": "c72c6ccef29c4e0aad3aeff0ff8a26816ac0086f5219d013f7c948029cd1da0f"
+  },
+  {
+   "path": "crew-yuno-lhz-b-grape-1.558a02446e1efee9.ogg",
+   "bytes": 27530,
+   "sha256": "558a02446e1efee9a55bebec0ef61ef7f101b6603047f2102e283d8146c26065"
+  },
+  {
+   "path": "crew-yuno-lhz-b-kobayashi-3.d55cb3054f2845c0.ogg",
+   "bytes": 23834,
+   "sha256": "d55cb3054f2845c01e3fabe84441eda66d77190abf7a934983626d7c4e38246d"
+  },
+  {
+   "path": "crew-yuno-lhz-b-orange-2.41611d6ec9eb0b32.ogg",
+   "bytes": 29827,
+   "sha256": "41611d6ec9eb0b328d85d81680a3b5a0d3e919afe5800d3b68c4547d0f9b3a6b"
+  },
+  {
+   "path": "crew-yuno-lhz-b-strawberry-4.4c6a36238ec8c7ea.ogg",
+   "bytes": 23298,
+   "sha256": "4c6a36238ec8c7eaae712edcf080d32e4b091c977075ef441b9b3d4d755645bb"
+  },
+  {
+   "path": "crew-yuno-lhz-l-blueberry-5.08b97b2b3932a738.ogg",
+   "bytes": 28961,
+   "sha256": "08b97b2b3932a73855c62ccfde20bfcd48da1c9faae3c43bbe159ffff4083cd4"
+  },
+  {
+   "path": "crew-yuno-lhz-l-grape-1.427b470536792450.ogg",
+   "bytes": 28430,
+   "sha256": "427b47053679245001bb7db866786d394ecbd3db784bff226ce52e9cdb60bd82"
+  },
+  {
+   "path": "crew-yuno-lhz-l-kobayashi-3.d9844ad415037210.ogg",
+   "bytes": 29849,
+   "sha256": "d9844ad415037210e37e7d5399efa36a49a7a12152a657380b588856720eae43"
+  },
+  {
+   "path": "crew-yuno-lhz-l-orange-2.c7c968c754c0e19e.ogg",
+   "bytes": 29647,
+   "sha256": "c7c968c754c0e19e74b05f3f3f42fda0fd3cc41cb7b16fe8e0ca25a550a61c72"
+  },
+  {
+   "path": "crew-yuno-lhz-l-strawberry-4.26ae217c3015da71.ogg",
+   "bytes": 24756,
+   "sha256": "26ae217c3015da71573865c1b5023afffa0efcba31695ed407dad970f502d49f"
+  },
+  {
+   "path": "crew-yuno-lhz-n-blueberry-5.02774697497025ff.ogg",
+   "bytes": 31811,
+   "sha256": "02774697497025ff6be94a5d4a43f38590e44b32abda51b99b1a273df39334fa"
+  },
+  {
+   "path": "crew-yuno-lhz-n-grape-1.e2aa44cefe52062a.ogg",
+   "bytes": 28626,
+   "sha256": "e2aa44cefe52062af4682b3b0564b4c1dd35ce33c4aef0166c66e9939c599927"
+  },
+  {
+   "path": "crew-yuno-lhz-n-kobayashi-3.9e60478a67e93ad0.ogg",
+   "bytes": 27155,
+   "sha256": "9e60478a67e93ad022b7c5069f7057c3043eeade0a572027ddd008c3834d0264"
+  },
+  {
+   "path": "crew-yuno-lhz-n-orange-2.d00b4c1280bf65c3.ogg",
+   "bytes": 26424,
+   "sha256": "d00b4c1280bf65c315ae08d2f4a0008442a8ac98823a6f0b7766b69bbb07d8fc"
+  },
+  {
+   "path": "crew-yuno-lhz-n-strawberry-4.3fdd369a9da32546.ogg",
+   "bytes": 27428,
+   "sha256": "3fdd369a9da32546193af18ae0133c7c9bbc53cabd9e971cfbb97b65a13b9ba2"
+  },
+  {
+   "path": "crew-yuno-lhz-o-blueberry-5.80e19265f3bc4611.ogg",
+   "bytes": 31773,
+   "sha256": "80e19265f3bc4611fc4dcba6dd56ca5e867de36b2aa0f8ec0617cc5bc96a0bf6"
+  },
+  {
+   "path": "crew-yuno-lhz-o-grape-1.0f669e110ae1ac70.ogg",
+   "bytes": 32694,
+   "sha256": "0f669e110ae1ac70bacb594d922dff1e7a0494280211e52ac7219861655e1718"
+  },
+  {
+   "path": "crew-yuno-lhz-o-kobayashi-3.8a8c8d821113fd2f.ogg",
+   "bytes": 29959,
+   "sha256": "8a8c8d821113fd2ff784be256ccf134bc4f31aa8cf44ded3d43d7d9a1f69d022"
+  },
+  {
+   "path": "crew-yuno-lhz-o-orange-2.81544c305d36e5ae.ogg",
+   "bytes": 31170,
+   "sha256": "81544c305d36e5ae92965e7e5cf963591e0ad19ab03868cbad8b2baf64960d14"
+  },
+  {
+   "path": "crew-yuno-lhz-o-strawberry-4.e558031751b27ed9.ogg",
+   "bytes": 27565,
+   "sha256": "e558031751b27ed910772964f48ba2e6fb1fad940d4cda423b701c657a1e65b7"
+  },
+  {
+   "path": "crew-yuno-lhz-u-blueberry-5.63be50a0eab81c75.ogg",
+   "bytes": 26645,
+   "sha256": "63be50a0eab81c75ab37c32202341b577e7797a046595f0b06954105f2313708"
+  },
+  {
+   "path": "crew-yuno-lhz-u-grape-1.72aad854f8656830.ogg",
+   "bytes": 26375,
+   "sha256": "72aad854f8656830fafd5a46d56ea376db3ddfa536df5402213d27b14fadbe3e"
+  },
+  {
+   "path": "crew-yuno-lhz-u-kobayashi-3.68eea13696917b9a.ogg",
+   "bytes": 25536,
+   "sha256": "68eea13696917b9a7c481941eb1e0a196363da7f49a79e440428161782896e25"
+  },
+  {
+   "path": "crew-yuno-lhz-u-orange-2.4a5edf01ef8a572b.ogg",
+   "bytes": 24980,
+   "sha256": "4a5edf01ef8a572bf49283587ffd73c775ce121609e3b10ecad7e304d0cb2ebe"
+  },
+  {
+   "path": "crew-yuno-lhz-u-strawberry-4.fbeaeaecb4ae4189.ogg",
+   "bytes": 27379,
+   "sha256": "fbeaeaecb4ae41894b72e5d4474875c3e2cc9d1cd5d89cd81c0bd605752fbe09"
+  },
+  {
+   "path": "crew-yuno-lhz-w-blueberry-5.123e18f690ee12ed.ogg",
+   "bytes": 33714,
+   "sha256": "123e18f690ee12ede9dc22e07b0dff5ef535cc5f03d091dd53d39265098e7a83"
+  },
+  {
+   "path": "crew-yuno-lhz-w-grape-1.c80cdb2a0aea9600.ogg",
+   "bytes": 30416,
+   "sha256": "c80cdb2a0aea9600040225e8a559f3bfc5bcb2fa415e0a2bb2eead00f345ba6e"
+  },
+  {
+   "path": "crew-yuno-lhz-w-kobayashi-3.8c55b7f81da00cdf.ogg",
+   "bytes": 32524,
+   "sha256": "8c55b7f81da00cdf9d787b253acc9554d44c47b259c0c9943537279b73b14d37"
+  },
+  {
+   "path": "crew-yuno-lhz-w-orange-2.c22c2fd0c5cc8edc.ogg",
+   "bytes": 27399,
+   "sha256": "c22c2fd0c5cc8edc7c3e2b1593b5c8280c5bb9905ea500a01c95c68e5394c833"
+  },
+  {
+   "path": "crew-yuno-lhz-w-strawberry-4.821af43301ed8003.ogg",
+   "bytes": 33353,
+   "sha256": "821af43301ed80038e87ff2f3fccf29b7fedc8a70e830acbfd75a3c0e92ab0bd"
+  },
+  {
+   "path": "deck-air-cap-bump-1-6.c466ebcf0f46a5cd.ogg",
+   "bytes": 13565,
+   "sha256": "c466ebcf0f46a5cde51776fc42775f99e209734cac4542279583888f45e10b35"
+  },
+  {
+   "path": "deck-air-cap-calm-1-6.b5ded21b974a3aa3.ogg",
+   "bytes": 11033,
+   "sha256": "b5ded21b974a3aa348a572715a51c52bf83ab9fd9872106dd6748509d7e8501f"
+  },
+  {
+   "path": "deck-ship-cap-bump-1-7.3badc416cfdebe26.ogg",
+   "bytes": 11902,
+   "sha256": "3badc416cfdebe2646c2a64d85c43121d136b6f2098d272fa4c55b2ca454b316"
+  },
+  {
+   "path": "deck-ship-cap-calm-1-7.e7e7e75de6a7a43d.ogg",
+   "bytes": 14192,
+   "sha256": "e7e7e75de6a7a43d93706d16fdd0a05342f977f6707f2f9f396f6806c304fba3"
+  },
+  {
+   "path": "pack.a014df97fc77d47f.json",
+   "bytes": 173842,
+   "sha256": "a014df97fc77d47f22385d0dbbddc4796a84fa41c068071ae6f5a842474b1fc9"
+  }
+ ]
+}

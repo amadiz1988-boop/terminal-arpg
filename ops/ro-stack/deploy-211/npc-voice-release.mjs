@@ -6,6 +6,7 @@ import { validCaptionStarts } from '../dashboard/npc-caption-timing.mjs';
 
 const indexPath = '.local/ro-stack/npc-chat/fixed-voice.json';
 const audioPath = /^public\/ro\/audio\/npc-fixed\/([a-f0-9]{64})\.ogg$/;
+const CALL = /^(?:[喵嗚咕嚕～\p{P}\s]+|哈[—～\p{P}\s]+)$/u; // 貓叫、哈氣
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const need = (condition, error) => { if (!condition) throw new Error(error); };
 
@@ -35,7 +36,7 @@ export function verifyNpcVoiceRelease(candidate, inventoryPath, inventorySha) {
   }
   need(audioBytes === inventory.audio_bytes, 'NPC_VOICE_AUDIO_SIZE');
 
-  const { voices, clips } = JSON.parse(readCandidate(indexPath, inventory.private_caption_index));
+  const { voices, clips, tap } = JSON.parse(readCandidate(indexPath, inventory.private_caption_index));
   need(voices && typeof voices === 'object' && Array.isArray(clips) &&
     clips.length === inventory.caption_lines, 'NPC_VOICE_CAPTION_COUNT');
   const referenced = new Set(), lines = new Set();
@@ -52,6 +53,15 @@ export function verifyNpcVoiceRelease(candidate, inventoryPath, inventorySha) {
     lines.add(key);
   }
   need(referenced.size === audio.length, 'NPC_VOICE_UNREFERENCED_AUDIO');
+
+  if (tap !== undefined) { // 走動居民被搭話時的台詞：每一種情況、每一句都要有錄音（使用者 12/30：點了就要出聲）。只有標點的不念；動物只叫、不錄
+    const path = `public/ro/data/town-tap.${tap}.json`, silent = [];
+    need(/^[a-f0-9]{64}$/.test(tap) && inventory.town_tap?.sha256 === tap, 'NPC_VOICE_TOWN_TAP');
+    for (const [id, kinds] of Object.entries(JSON.parse(readCandidate(path, inventory.town_tap)))) for (const [kind, texts] of Object.entries(kinds)) texts.forEach((text, k) => {
+      if (/[^\p{P}\s]/u.test(text) && !CALL.test(text) && !lines.has(JSON.stringify([id, text]))) silent.push(`${id} ${kind} ${k}`);
+    });
+    need(silent.length === 0, `NPC_VOICE_SILENT_LINES:${silent.length}:${silent.slice(0, 10).join('、')}`); // 只報編號，不印台詞
+  }
 
   return Object.fromEntries(files);
 }

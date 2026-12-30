@@ -20,6 +20,7 @@ function shuffled(kinds, bag) {
   return out;
 }
 function dealt(kinds, each, cycle) {
+  if (!kinds.length) return []; // 這一類全關著＝這個位子空著
   const rounds = Math.ceil(kinds.length / each), bag = Math.floor(cycle / rounds), at = i => list.slice(i * each, (i + 1) * each), list = shuffled(kinds, bag), last = shuffled(kinds, bag - 1).slice(-each);
   let first = 0; while (first < rounds - 1 && at(first).some(k => last.includes(k))) first++;
   const i = mod(cycle, rounds); return at(i === 0 ? first : i === first ? 0 : i);
@@ -38,18 +39,19 @@ const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
-  const lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), places = placesOf(kind), turn = Math.floor(unit('place', id) * places.length);
-  for (let i = 0; i < places.length; i++) {
-    const place = places[(turn + i) % places.length], where = pickOf(PLACES[place].filter(s => !s.todo), 'spot', id, place), { map } = where, all = [], liked = [];
+  const { rare } = KINDS[kind], lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), usual = placesOf(kind), turn = Math.floor(unit('place', id) * usual.length), places = usual.map((_, i) => usual[(turn + i) % usual.length]);
+  if (rare && unit('rare', id) < rare.odds) places.unshift(rare.place); // 天氣不合就往下挑平常的
+  for (const place of places) {
+    const where = pickOf(PLACES[place].filter(s => !s.todo && !s.not?.includes(kind)), 'spot', id, place), { map } = where, all = [], liked = [];
     for (let peak = start + lead; peak + length + TIMES.fade * MIN <= start + CYCLE; peak += MIN) {
       const time = { announce: peak - lead, clear: peak + length + TIMES.fade * MIN };
-      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length)) continue; // 同一張圖、同一個地名不會同時有兩件事
+      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length) || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))) continue; // 同一張圖、同一個地名不會同時有兩件事
       all.push(peak); if (KINDS[kind].likes?.(weatherAt(map, peak))) liked.push(peak);
     }
     if (!all.length) continue;
     const peak = pickOf(liked.length ? liked : all, 'at', id), fade = peak + length, { name, size, grade, radius } = KINDS[kind];
     return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
-      focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
+      focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, ...where.pier && { pier: where.pier }, ...where.lane && { lane: where.lane }, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
       phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
       rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
   }

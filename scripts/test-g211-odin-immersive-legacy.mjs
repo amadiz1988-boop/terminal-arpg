@@ -333,15 +333,15 @@ const thePip = async page => {
 // the main picture's pass (and what Legacy keeps) is untouched; the player's switch off = no hole anywhere.
 const theHole = async page => {
   await directorOn(page);
-  await page.evaluate(async () => { const { default: Fade } = await import('/vendor/rbl/Renderer/Map/OccluderFade.js'), { default: MapRenderer } = await import('/vendor/rbl/Renderer/MapRenderer.js'), { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'); window.fadeOn = true; window.holes = [];
-    Fade.isActive = () => window.fadeOn; const names = ['uOccluderFadeMode', 'uOccluderFadeEye', 'uOccluderFadeFocus', 'uOccluderFadeRadius', 'uOccluderFadeOpacity', 'uOccluderFadeStrength'], keep = [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms], draw = MapRenderer.onRender;
-    window.drawHole = () => { const got = {}, gl = new Proxy({}, { get: () => (u, ...v) => { got[u] = v.length === 1 && v[0]?.length ? [...v[0]] : v; } }), own = Fade.opaqueMode !== keep[0]; if (own) Fade.setUniforms(gl, Object.fromEntries(names.map(n => [n, n])), Fade.opaqueMode()); const m = Camera.modelView, eye = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14])); window.holes.push({ own, mode: Fade.opaqueMode(), dither: Fade.MODE.DITHER, blend: Fade.needsBlendPass(), got, eye, focus: [...Camera.focus] }); }; window.back = () => [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms].every((f, i) => f === keep[i]); void draw; });
+  await page.evaluate(async () => { const { default: Fade } = await import('/vendor/rbl/Renderer/Map/OccluderFade.js'), { default: MapRenderer } = await import('/vendor/rbl/Renderer/MapRenderer.js'), { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'), { default: Session } = await import('/vendor/rbl/Engine/SessionStorage.js'); window.fadeOn = true; window.holes = [];
+    Fade.isActive = () => window.fadeOn; const names = ['uOccluderFadeMode', 'uOccluderFadeEye', 'uOccluderFadeFocus', 'uOccluderFadeRadius', 'uOccluderFadeOpacity', 'uOccluderFadeStrength', 'uG8lHero'], keep = [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms], draw = MapRenderer.onRender;
+    window.drawHole = () => { const got = {}, gl = new Proxy({}, { get: () => (u, ...v) => { got[u] = v.length === 1 && v[0]?.length ? [...v[0]] : v; } }), own = Fade.opaqueMode !== keep[0]; if (own) Fade.setUniforms(gl, Object.fromEntries(names.map(n => [n, n])), Fade.opaqueMode()); const m = Camera.modelView, eye = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14])); window.holes.push({ own, mode: Fade.opaqueMode(), dither: Fade.MODE.DITHER, blend: Fade.needsBlendPass(), got, eye, focus: [...Camera.focus], feet: (p => [p[0] + 0.5, -p[2], p[1] + 0.5])(Session.Entity.position) }); }; window.back = () => [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms].every((f, i) => f === keep[i]); void draw; });
   await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); window.hp(1); });
   await fight(page, 20, 13000); await page.evaluate(() => { window.out(20); window.mob(22, 148, 151); }); await page.clock.runFor(1000);
   for (let i = 0; i < 1300 && !(await cam(page)).d.pip; i++) { if (i % 40 === 0) await page.evaluate(() => window.hit(10, 22)); await page.clock.runFor(16); }
   const passes = async () => { await page.evaluate(() => { window.holes = []; }); await page.clock.runFor(160); return page.evaluate(() => ({ holes: window.holes, back: window.back() })); };
   const seen = await passes(), small = seen.holes.filter(h => h.own), main = seen.holes.filter(h => !h.own); assert.ok(small.length >= 5 && main.length >= 5, `前提：小視窗 ${small.length} 遍、主畫面 ${main.length} 遍`); assert.equal(seen.back, true, 'Legacy has its own functions back after the small pass');
-  for (const h of small) { assert.deepEqual([h.mode, h.blend], [h.dither, false], 'the small picture: a dithered hole, no second blended pass'); assert.deepEqual([h.got.uOccluderFadeRadius, h.got.uOccluderFadeOpacity, h.got.uOccluderFadeStrength], [[3.5], [0.1], [1]]); h.eye.forEach((v, i) => near(h.got.uOccluderFadeEye[i], v, 'from the small picture\'s own eye', 0.01)); assert.deepEqual(h.got.uOccluderFadeFocus, h.focus); }
+  for (const h of small) { assert.deepEqual([h.mode, h.blend], [h.dither, false], 'the small picture: a dithered hole, no second blended pass'); assert.deepEqual([h.got.uOccluderFadeRadius, h.got.uOccluderFadeOpacity, h.got.uOccluderFadeStrength], [[3.5], [0.1], [1]]); h.eye.forEach((v, i) => near(h.got.uOccluderFadeEye[i], v, 'from the small picture\'s own eye', 0.01)); assert.deepEqual(h.got.uOccluderFadeFocus, h.focus); assert.deepEqual(h.got.uG8lHero, h.feet, '小東西整個淡看主角站的地方'); }
   await page.evaluate(() => { window.fadeOn = false; }); assert.equal((await passes()).holes.filter(h => h.own).length, 0, 'the player turned it off: no hole in the small picture either');
 };
 // 遮擋看主角（camera-polish 3）: what stands between the eye and THE HERO is what Legacy fades and what tells the director he is hidden (OccluderFade.js:3-13), not the middle of the picture between him and his foe; in flight it stays the picture's middle.
@@ -399,15 +399,15 @@ const MUTANTS = {
   'hunt stage: Legacy is left to ease the angle': [mutate(HUNT, 'Camera.angle[0] = Camera.angleFinal[0] = c.pitch;', 'Camera.angleFinal[0] = c.pitch;'), formalCamera],
   'hunt stage: the old overlay is built': [mutate(HUNT, 'lens, film: false, layered,', 'lens, layered,'), formalCamera],
   'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);', '   '), theFocus],
-  'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), formalCamera],
-  'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), formalCamera],
+  'stage: the director never hears a map entry': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport); view.aim();', 'view.aim();'), formalCamera],
+  'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport); view.aim();', 'immersive.map(Renderer.tick, false); view.aim();'), formalCamera],
   'stage: the director never hears an event': [mutate(STAGE, 'guard.give(event, one => immersive.event(one, Renderer.tick), false); ', ''), formalCamera],
   'hunt stage: any entity is a monster to lock': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE', 'e.action !== e.ACTION.DIE'), theLock],
   'hunt stage: a dying monster is locked': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0', 'e.objecttype === Entity.TYPE_MOB'), theLock],
   'stage: a drag does not hold the director': [{ ...mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), ...mutate(HUNT, 'if (tilt.finger() && director.on()) director.hold(tick);', '') }, theFinger], // 12/23 look-sky: the hunt stage holds it too while the finger is down (odin-hunt-stage.mjs huntRender), so both go
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
   'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false, Renderer.tick, true);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
-  'stage: off does not give Legacy\'s view back': [mutate(STAGE, '      if (!on && Camera.target) Camera.init();\n', ''), theButton],
+  'stage: off does not give Legacy\'s view back': [mutate(STAGE, '      if (!on && Camera.target) view.home();\n', ''), theButton],
   'stage: on is off': [mutate(STAGE, '      immersive.set(on, Renderer.tick);', '      immersive.set(false, Renderer.tick);'), theButton],
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
@@ -417,6 +417,7 @@ const MUTANTS = {
   '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLED : SKIPS', 'SKIPS'), theHole],
   '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLED', 'target === pip ? HOLED'), theHole],
   '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],
+  '打洞（camera-polish 5）: 小東西沒跟主角的位置': [mutate(HUNT, 'if (h && u.uG8lHero) g.uniform3f(', 'if (!h) g.uniform3f('), theHole],
   '遮擋看主角（camera-polish 3）: asks about the middle of the picture': [mutate(HUNT, 'const h = gaze && Session.Entity?.position;', 'const h = null;'), theGaze],
   '圖有多大（camera-polish 3）: never measured': [mutate(HUNT, "body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null,", ''), theBodies],
   '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'return drawAttached.call(this, tick);', ''), theBodies],

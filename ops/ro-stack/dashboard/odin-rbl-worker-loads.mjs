@@ -77,23 +77,37 @@ class Floats {
 // 地圖最外面那一圈底色全黑的地磚（204 張玩家的圖有 154 張；休格爾沿著海一整條黑框，使用者 12/29）當成沒鋪：什麼光下都是黑的，沒有內容；不鋪，後面的海和天邊就接上來。
 // 從地圖邊往內看，前面都沒鋪、輪到的又是全黑才算（原野 08 是外面兩格沒鋪、第三格黑），圖中間的黑地磚不動
 export function dropFrame({ width, height, surfaces, tiles }) {
+  const gone = new Set(); // 拿掉了哪幾片（mendWater）
   for (let d = 0; d < 4; d++) for (let y = d; y < height - d; y++) for (let x = d; x < width - d; x += y === d || y === height - 1 - d ? 1 : Math.max(1, width - 1 - 2 * d)) {
     const cell = surfaces[x + y * width], c = tiles[cell.tile_up]?.color, bare = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => { const X = x + i, Y = y + j; return X < 0 || Y < 0 || X >= width || Y >= height || (Math.min(X, Y, width - 1 - X, height - 1 - Y) < d && surfaces[X + Y * width].tile_up < 0); });
-    if (c && bare && !c[0] && !c[1] && !c[2]) { cell.tile_up = cell.tile_right = cell.tile_front = -1; if (x) surfaces[x - 1 + y * width].tile_right = -1; if (y) surfaces[x + (y - 1) * width].tile_front = -1; } // 四面連著的側牆也不鋪（從海底豎到水面上一點，一樣是黑的）
+    if (c && bare && !c[0] && !c[1] && !c[2]) { gone.add(x + y * width); cell.tile_up = cell.tile_right = cell.tile_front = -1; if (x) surfaces[x - 1 + y * width].tile_right = -1; if (y) surfaces[x + (y - 1) * width].tile_front = -1; } // 四面連著的側牆也不鋪（從海底豎到水面上一點，一樣是黑的）
   }
+  return gone;
+}
+// 原廠有地磚的地方才鋪水，黑地磚一拿掉，上面的水也跟著沒了：同一邊有的鋪到最外面、有的少幾格（斐揚南邊 120 行裡 91 行），平視圖外時中間露出一條橫的霧。
+// 每一邊從裡面的水往外補，補到和那一邊最外面的一片一樣齊；只補我們拿掉的那幾片，原廠本來就沒鋪的不動。wet：哪幾片有水；回傳補了哪幾片
+function mendWater(width, height, wet, gone) {
+  const more = [];
+  for (const [n, deep, at] of [[height, width, (i, d) => i * width + d], [height, width, (i, d) => (i + 1) * width - 1 - d], [width, height, (i, d) => d * width + i], [width, height, (i, d) => (height - 1 - d) * width + i]]) {
+    let line = Math.min(4, deep - 1); const from = line; for (let i = 0; i < n; i++) for (let d = 0; d < line; d++) if (wet[at(i, d)]) line = d;
+    for (let i = 0; i < n; i++) for (let d = from; d > line; d--) { const k = at(i, d - 1); if (wet[at(i, d)] && gone.has(k) && !wet[k]) { wet[k] = 1; more.push(k); } }
+  }
+  return more;
 }
 export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
-  dropFrame(gnd); const { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT;
+  const gone = dropFrame(gnd), { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT, wet = new Uint8Array(width * height);
   let mesh = 0, water = 0;
   for (let y = 0; y < height; ++y) {
     for (let x = 0; x < width; ++x) {
       const cell = surfaces[x + y * width], h = cell.height;
-      if (cell.tile_up > -1) { mesh += 72; if (h[0] > top || h[1] > top || h[2] > top || h[3] > top) water += 30; }
+      if (cell.tile_up > -1) { mesh += 72; if (h[0] > top || h[1] > top || h[2] > top || h[3] > top) { water += 30; wet[x + y * width] = 1; } }
       if (cell.tile_front > -1 && y + 1 < height) mesh += 72;
       if (cell.tile_right > -1 && x + 1 < width) mesh += 72;
     }
   }
-  return { mesh: new Floats(mesh), water: new Floats(water) };
+  const more = mendWater(width, height, wet, gone), sheet = new Floats(water + 30 * more.length); // 補的先放，其餘由 compile 接著推；六個點的先後、座標同 compile
+  for (const k of more) { const x = k % width, y = (k - x) / width; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]]) sheet.push((x + a) * 2, WATER_LEVEL, (y + b) * 2, ((x + a) % 5) / 5 || a, ((y + b) % 5) / 5 || b); }
+  return { mesh: new Floats(mesh), water: sheet };
 }
 
 // G8L-211（12/23 中控裁定，bake-world stage-diag）：地面一格切成兩個三角形，沿哪條對角線切。官方客戶端沿「1-2」（右前角～左後角；上游 roBrowserLegacy #1617 的說明），

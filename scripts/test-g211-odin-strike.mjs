@@ -546,5 +546,9 @@ test('還沒開始數（剛收回負片、要等滿 3 秒）就按＝MISS，不�
 });
 test('奧丁之眼的畫面不看系統有沒有關動畫：斷界、收尾、狩獵沉浸一律整套演（使用者 12/25）；真的頁面上演一遍在 test-g211-odin-strike-page.mjs，這裡擋誰又把它讀回來', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../ops/ro-stack/dashboard/', import.meta.url), files = readdirSync(dir).filter(f => /^odin-.*\.mjs$/.test(f)); assert.ok(files.length > 40);
-  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), ['odin-strike-stage.mjs'], '只准斷界讀，而且只把劈開那一下的重震減半，整套照演（中控 12/29）');
+  assert.deepEqual(files.filter(f => readFileSync(new URL(f, dir), 'utf8').includes('prefers-reduced-motion')), ['odin-ship-desk.mjs', 'odin-strike-stage.mjs'], '只准兩個檔讀，都只是減半、整套照演：斷界劈開那一下的重震（中控 12/29）；船和飛空艇的搖晃，整段航程鏡頭一直晃，怕玩家暈（中控 12/30）');
+});
+test('從沒跑過收圈就被伺服器拒絕（連點、劃線那幾種玩法）：收回負片的每一格都是正常的數字，不會算成 NaN 變成整片白', () => {
+  const heart = createHeart(); heart.fill(900); heart.drop(5000); const size = () => ({ short: 393, full: 900, goal: 80 }); let n = 0;
+  for (let t = 5000; heart.mode() !== 'off' && t < 6000; t += 16) { const c = heart.at(t, size); if (!c) break; n++; for (const k of ['r', 'k', 'glow', 'zoom', 'seed']) assert.ok(Number.isFinite(c[k]), `${k} ${c[k]}`); } assert.ok(n > 5);
 });
