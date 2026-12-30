@@ -93,9 +93,9 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   }
   // 現場的一句話。第一段夠快：字跟著聲音出來；太慢：字先全部顯示，聲音到了再播。show(p 的字)：交給它顯示
   function speech(id, ready) {
-    const parts = [], events = new AbortController(), signal = events.signal; let at = -1, last = false, frame = 0, spans = null, gap = 0, late = false; // late：字先出完了
+    const parts = [], events = new AbortController(), signal = events.signal; let at = -1, last = false, frame = 0, spans = null, gap = 0, late = false, out = 0; // late：字先出完了；out：出到第幾個字，出過的不收回去（長度晚一點才知道時，平均分的時刻會變）
     const wait = () => { clearTimeout(gap); gap = setTimeout(() => { noteVoice('lost'); me.finish(); }, rules.gap); }; // 下一段沒來（斷線）
-    const reveal = count => { if (spans) for (const [i, s] of spans.entries()) s.style.opacity = i < count ? '1' : '0'; };
+    const reveal = count => { out = Math.max(out, count); if (spans) for (const [i, s] of spans.entries()) s.style.opacity = i < out ? '1' : '0'; };
     const guess = p => { // 沒有時間軸：照字數和標點平均分在聲音長度裡；長度還不知道先當一字 0.2 秒
       const w = (spans ?? []).slice(p.from, p.from + p.n).map(s => (/\p{P}/u.test(s.textContent) ? 1.5 : 1)), all = w.reduce((a, b) => a + b, 0), long = Number.isFinite(playback.duration) && playback.duration > 0 ? playback.duration : all * 0.2; let at = 0; return w.map(v => { const t = at / all * long; at += v; return t; });
     };
@@ -105,7 +105,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
       clearTimeout(gap); at++; if (parts[at - 1]) win.URL.revokeObjectURL(parts[at - 1].url);
       const audio = playback = speaker(); applySoundVolume(audio, 0.35);
       if (at === 0) { audio.addEventListener('playing', () => noteVoice(late ? 'late' : 'played'), { once: true, signal }); audio.addEventListener('ended', () => { reveal(parts[at].from + parts[at].n); next(); }, { signal }); audio.addEventListener('error', () => { noteVoice('decode'); me.finish(); }, { signal }); audio.addEventListener('playing', () => { ready(); win.cancelAnimationFrame(frame); tick(); }, { signal }); }
-      audio.clip = new win.Blob([Uint8Array.from(win.atob(p.audio), c => c.charCodeAt(0))], { type: 'audio/ogg' }); p.url = win.URL.createObjectURL(audio.clip); p.audio = null; audio.src = p.url; void audio.play().catch(error => { if (!me.over && parts[at] === p) { noteVoice(lostBy(error)); hush(); } });
+      audio.clip = new win.Blob([Uint8Array.from(win.atob(p.audio), c => c.charCodeAt(0))], { type: 'audio/ogg' }); p.url = win.URL.createObjectURL(audio.clip); p.audio = null; audio.src = p.url; void audio.play().catch(error => { if (!me.over && parts[at] === p) { noteVoice(lostBy(error)); if (error.name !== 'FrozenError') { hush(); return; } reveal(p.from + p.n); ready(); next(); } }); // 聲音的時鐘停住、叫不醒：這一段只出字，下一段再試
     }
     const me = { id, over: false, done: null,
       add(p) { if (me.over) return; const idle = at === parts.length - 1 && (at < 0 || playback.ended); if (p.part === parts.length) { parts.push(p); last = p.part === p.of - 1; } else { last = true; noteVoice('lost'); } if (idle) next(); },
