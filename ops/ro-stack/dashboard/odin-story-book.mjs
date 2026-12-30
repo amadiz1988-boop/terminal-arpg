@@ -116,7 +116,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
   // 一頁最多一張圖：過場圖配它講的那條線索，人像配那個人說的那條；沒有圖的接著前一塊往下寫，寫不下就是下一頁的純文字。每一塊有什麼在這裡決定，多大、放哪、字怎麼繞在 odin-story-layout.mjs
   function compose() {
     const top = body.querySelector('.story-opening'), box = body.querySelector('.story-clues'), live = e => (e && !e.dataset.lost ? e : null); if (!top || !box) return; plan = [];
-    const unit = (pic, of, ...all) => { plan.push({ pic, of, all, head: [], foot: [], tail: [], first: false }); };
+    const unit = (pic, of, ...all) => { plan.push({ pic, of, all, own: null, head: [], foot: [], tail: [], first: false }); };
     for (const { items, loose } of batches) {
       const spare = loose.filter(live); if (spare.length && !plan.length) unit(spare.shift(), '');
       for (const i of items) {
@@ -128,7 +128,7 @@ export function openStoryBook({ send, solve = () => false, home, kind = 'main', 
     if (!plan.length) unit(null, ''); const [one] = plan; one.first = heads[0]?.className === 'story-title'; if (one.pic) { one.head = heads.slice(0, 1); one.foot = heads.slice(1); } else one.head = heads; plan.at(-1).tail = tail; // 章名在圖上面，題目在那一頁的最後
     for (const u of plan) {
       u.el = u === one ? top : el('section', 'story-unit'); u.a = el('div', 'story-lines'); u.b = el('div', 'story-lines'); u.spill = el('div', 'story-spill'); u.spill.append(el('div', 'story-lines')); u.spill.hidden = true; if (u.of) u.el.dataset.of = u.of; u.el.dataset.pic = !u.pic ? '' : u.pic.className === 'story-scene' ? 'scene' : 'face';
-      u.a.append(...u.head, ...u.all.flat(), ...u.foot, ...u.tail); u.el.replaceChildren(...(u.pic ? [u.pic] : []), u.a, u.b);
+      u.a.append(...u.head, ...u.all.flat(), ...u.foot, ...u.tail); if (u.pic) { const hold = el('div', 'story-pic'); hold.append(u.pic); u.el.replaceChildren(hold, u.a, u.b); } else u.el.replaceChildren(u.a, u.b); // story-pic：不佔高度，圖比一欄高也不會多撐出一頁
     }
     box.replaceChildren(...plan.flatMap(u => (u === one ? [u.spill] : [u.el, u.spill]))); body.dataset.sides = plan.some(u => u.pic) ? '1' : '';
   }

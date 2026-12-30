@@ -13,7 +13,7 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
 
   /** 讓字繞開：放在這一欄最前面的浮動塊。edge(y)：那一高度圖靠字那一邊在哪（欄裡的點），沒有圖回 null；side：圖在哪一邊；least：一行至少留多寬，不夠就整段讓給圖（hold：照留） */
   function wrap(w, tall, edge, side, least, hold = false) {
-    const n = Math.ceil(tall / STEP), rows = []; for (let i = 0; i < n; i++) { let near = null; for (let k = -GAP; k <= GAP; k += STEP / 2) { const e = edge(i * STEP + k); if (e === null) continue; const v = side === 'right' ? e - Math.sqrt(GAP * GAP - k * k) : w - e - Math.sqrt(GAP * GAP - k * k); near = near === null ? v : Math.min(near, v); } let free = near === null ? w : Math.min(w, Math.floor(near / EM + 0.02) * EM); if (free < least) free = hold ? least : 0; rows.push(free); }
+    const n = Math.floor(Math.min(tall, H) / STEP), rows = []; for (let i = 0; i < n; i++) { let near = null; for (let k = -GAP; k <= GAP; k += STEP / 2) { const e = edge(i * STEP + k); if (e === null) continue; const v = side === 'right' ? e - Math.sqrt(GAP * GAP - k * k) : w - e - Math.sqrt(GAP * GAP - k * k); near = near === null ? v : Math.min(near, v); } let free = near === null ? w : Math.min(w, Math.floor(near / EM + 0.02) * EM); if (free < least) free = hold ? least : 0; rows.push(free); }
     let last = -1; for (let i = 0; i < n; i++) if (!rows[i]) { if (last >= 0 && i - last > 1 && (i - last) * STEP < LINE * 2) rows.fill(0, last, i); last = i; } while (rows.length && rows.at(-1) === w) rows.pop(); if (!rows.length) return null; // 兩段讓開的中間不到兩行：一起讓
     const free = Math.min(...rows), wide = w - free, e = make('i', 'story-wrap'), x = v => (side === 'right' ? v - free : w - v), pts = rows.flatMap((v, i) => [[x(v), i * STEP], [x(v), (i + 1) * STEP]]).filter(([v], i, all) => v !== all[i - 1]?.[0] || v !== all[i + 1]?.[0]), far = side === 'right' ? wide : 0; e.style.float = side; px(e, { width: wide, height: rows.length * STEP }); e.style.shapeOutside = `polygon(${[[far, 0], ...pts, [far, rows.length * STEP]].map(([a, b]) => `${a}px ${b}px`).join()})`; return e;
   }
@@ -49,7 +49,7 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     const { l: pl, r: pr } = room, edge = right ? pr : pl; // 紙邊
     if (!scene(u)) {
       let h = Math.min(H * 0.58, 360) * S, f = null; for (let i = 0; i < 8; i++) { f = bust(u, h, side, right ? edge - 3 : edge + 3, edge); const e = f.x + f.w * (right ? f.hair.l : f.hair.r), free = right ? e - GAP : w - e - GAP; if (free >= 7 * EM ) break; h *= 0.94; }
-      let y = top ? top + 2 : -Math.min(22, room.up); const beside = f.edge(12 - y), free = beside === null ? w : right ? beside - GAP : w - beside - GAP; if (heading > free && !top) { y += LINE; } setBust(u, f, y, side); W_ = wrap(w, y - top + h, v => f.edge(v + top - y), side, 6 * EM);
+      let y = top ? top + 2 : room.up ? -Math.min(22, room.up) : 10; const beside = f.edge(12 - y), free = beside === null ? w : right ? beside - GAP : w - beside - GAP; if (heading > free && !top) { y += LINE; } setBust(u, f, y, side); W_ = wrap(w, y - top + h, v => f.edge(v + top - y), side, 6 * EM);
     } else if (photo(u)) {
       const r = ratio(u); let pw = Math.min(0.72 * w, H * 0.56 * r) * S; if (!shown.length && !end.length) pw = Math.min(w, H * 0.86 * r); const ph = pw / r, x = right ? pr + 4 - pw : pl - 4, y = top + (heading > (right ? x + 5 - GAP : w - x - pw + 5 - GAP) ? LINE + 4 : 0), bare = !shown.length && !end.length; setScene(u, bare ? (w - pw) / 2 : x, bare ? (H - ph) * 0.36 : y, pw, ph, { side });
       if (!bare) W_ = wrap(w, y - top + ph + GAP, v => { const q = v + top - y; return q < 8 || q > ph - 4 ? null : right ? x + 5 : x + pw - 5; }, side, 6 * EM);
@@ -70,17 +70,17 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     } else if (photo(u)) {
       const r = ratio(u), h = Math.min(tall - 24, (w - 20) / r) * (1 - (1 - S) * 0.5), pw = h * r; setScene(u, (w - pw) / 2, (H - h) / 2 - (up - down) / 2, pw, h, { side: 'right' }); (left.length ? left : right).push(...flow(shown), ...end); if (left.length) px(u.pic, { left: second + (w - pw) / 2 });
     } else {
-      const both = shown.length > 1 && !u.head.length, r = ratio(u), pw = Math.min(both ? 318 : 344, tall * Math.max(r, 0.9)), h = Math.min(tall, pw / r), x = both ? seam - pw / 2 : seam - 22, box = crop(u, pw / h); setScene(u, x, h < tall - 30 ? (H - h) / 2 : top, pw, h, { side: 'right', box, bleed: h < tall - 30 ? '' : 'b' });
+      const both = shown.length > 1 && !u.head.length, r = ratio(u), high = both ? tall : H + up + 2, pw = Math.min(both ? 318 : 344, high * Math.max(r, 0.9)), h = Math.min(high, pw / r), x = both ? seam - pw / 2 : seam - 22, box = crop(u, pw / h); setScene(u, x, h < tall - 30 ? (H - h) / 2 : top, pw, h, { side: 'right', box, bleed: both && h >= tall - 30 ? 'b' : '' });
       if (both) { left.push(...shown[0]); right.push(...flow(shown.slice(1)), ...end); } else left.push(...flow(shown), ...end); const inside = v => v > -30 && v < H + down; L = wrap(w, H + down, v => (inside(v) ? x : null), 'right', 6 * EM); R = both ? wrap(w, H + down, v => (inside(v) ? x + pw - second : null), 'left', 6 * EM) : null;
     }
     void y0; u.a.replaceChildren(...(L ? [L] : []), ...left); u.b.replaceChildren(...(R ? [R] : []), ...right);
   }
-  function over(u) { if (two) return Math.max(...[u.a, u.b].map(e => e.getBoundingClientRect().height)) > H && !!u.pic; const r = u.el.getClientRects(); return !!u.pic && (r.length > 1 || (r[0]?.height ?? 0) > H + 2); }
+  function over(u) { const r = u.el.getClientRects(); return !!u.pic && (r.length > 1 || (r[0]?.height ?? 0) > H + 2); }
 
   /** 線索提示左邊那條線：照每一行真正起頭的地方畫，跟著圖的輪廓彎 */
   function bars(u) { for (const h of u.el.querySelectorAll('.story-clue-hint')) bar(h); for (const h of u.spill.querySelectorAll('.story-clue-hint')) bar(h); }
   function bar(h) {
-    const c = h.querySelector('.story-bar') ?? h.appendChild(make('canvas', 'story-bar')), range = doc.createRange(), rows = new Map(), o = h.getClientRects()[0]; if (!o) return; range.selectNodeContents(h); for (const q of range.getClientRects()) { if (!q.width || q.height > LINE * 1.4) continue; const y = Math.round((q.top + q.height / 2 - o.top) / 8) * 8; rows.set(y, Math.min(rows.get(y) ?? 1e9, q.left - o.left)); }
+    const c = h.querySelector('.story-bar') ?? h.appendChild(make('canvas', 'story-bar')), range = doc.createRange(), rows = new Map(), o = h.getClientRects()[0]; if (!o) return; range.selectNodeContents(h); range.setEndBefore(c); for (const q of range.getClientRects()) { if (!q.width || q.height > LINE * 1.4) continue; const y = Math.round((q.top + q.height / 2 - o.top) / 8) * 8; rows.set(y, Math.min(rows.get(y) ?? 1e9, q.left - o.left)); }
     const pts = [...rows].sort((p, q) => p[0] - q[0]).map(([y, x]) => [x - 12, y]); if (!pts.length) return; const x0 = Math.min(...pts.map(p => p[0])) - 2, wide = Math.max(...pts.map(p => p[0])) + 3 - x0, tall = o.height, k = Math.min(2, win.devicePixelRatio || 1), key = `${pts.join()} ${tall}`; if (c.dataset.done === key) return; px(c, { left: x0, top: 0, width: wide, height: tall }); c.width = Math.ceil(wide * k); c.height = Math.ceil(tall * k); const g = c.getContext('2d'); g.scale(k, k); g.translate(-x0, 0); g.lineCap = 'round'; g.lineWidth = 1.6; g.strokeStyle = css(h).getPropertyValue('--story-ink') || '#8a4a16'; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(pts[0][0], 4); g.lineTo(...pts[0]);
     for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [x, y] = pts[i], m = (b + y) / 2; g.bezierCurveTo(a, m, x, m, x, y); } g.lineTo(pts.at(-1)[0], tall - 4); g.stroke(); c.dataset.done = key;
   }
@@ -101,10 +101,12 @@ export function createLayout({ page, body, redo, win = page.ownerDocument.defaul
     lay(list, spread) {
       plan = list; two = spread; H = body.clientHeight - 8; if (H <= 0 || !plan.length) return; const s = css(page), [, right, , left] = s.getPropertyValue('--leaf').trim().split(/\s+/).map(parseFloat), box = css(body), inL = parseFloat(box.paddingLeft), sheet = body.parentNode, frame = sheet.getBoundingClientRect(), pad = css(sheet); W = frame.width;
       room = { l: left + 4 - frame.left - inL, r: page.clientWidth - right - 2 - frame.left - inL, up: page.dataset.side === '1' && !two ? 0 : Math.max(0, parseFloat(pad.paddingTop) - 2), down: Math.max(0, parseFloat(pad.paddingBottom) - 2) };
-      let n = 0; for (const c of body.querySelectorAll('.story-cap')) { const p = c.nextElementSibling; c.remove(); p.firstElementChild.replaceWith(p.firstElementChild.textContent); p.normalize(); } for (const u of plan) { if (u.lent) back(u); home(u); } // 先放回原位
+      let n = 0; for (const c of body.querySelectorAll('.story-cap')) { const p = c.nextElementSibling; c.remove(); p.firstElementChild.replaceWith(p.firstElementChild.textContent); p.normalize(); } for (const u of plan) { u.own ??= u.all; u.all = [...u.own]; u.lent = null; for (const g of u.all) for (const e of g) if (e.story) e.story.away = false; home(u); } // 先放回原位
       const [one, next] = plan; if (one.first && one.pic && !one.all.length && one.el.dataset.pic === 'scene' && next?.el.dataset.pic === 'face' && next.all[0]?.[0].story?.words) { const e = next.all[0][0]; e.story.away = true; one.all.push(next.all[0]); next.all[0] = [e.story.words, ...e.story.hint]; one.lent = next; } // 第一頁的字配那張大圖，說的人和提示在下一頁
       for (const u of plan) { Object.assign(u, { s: 0, n: u.least ?? 1, full: false, grow: false, late: false, side: u.pic ? (n++ % 2 ? 'left' : 'right') : '' }); u.n = Math.min(Math.max(u.n, 1), u.all.length); if (u.lent) home(u); }
-      if (one.head.length) { one.a.replaceChildren(...one.head); one.headTall = one.head.reduce((h, e) => h + e.offsetHeight, 0); } settle(new Set(plan)); finish(plan);
+      if (one.head.length) { one.a.replaceChildren(...one.head); one.headTall = one.head.reduce((h, e) => h + e.offsetHeight, 0); } settle(new Set(plan));
+      for (const [i, u] of plan.entries()) { const next = plan[i + 1]; if (!next?.pic || !u.pic || u.all.length - u.n !== 1 || !next.all.length) continue; next.all.push(u.all.pop()); next.full = false; put(u); settle(new Set([next])); } // 只剩一條寫不下：跟著下一頁走，湊到兩條才自己一頁，不留只有幾行字的空頁
+      finish(plan);
     },
     /** 圖載到、輪廓知道了：只重排那一塊；多出一頁才整本重排 */
     refit(e) { const u = plan.find(u => u.pic?.contains(e)); if (!u?.guess || !edgesOf(u.guess)) return; const n = u.el.getClientRects().length; put(u); if (over(u) || u.el.getClientRects().length !== n) { redo(); return; } finish([u]); },
