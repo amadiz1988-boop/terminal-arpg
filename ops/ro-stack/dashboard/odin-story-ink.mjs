@@ -69,7 +69,7 @@ async function ink(img) {
   else { if (bleed && as !== 'photo') { const s = Math.max(w / box[2], h / box[3]); box = [box[0] + (box[2] - w / s) / 2, box[1], w / s, h / s]; } /* 伸到紙邊的填滿，多的從下面裁 */ const s = as === 'photo' ? 1 : Math.min(w / box[2], h / box[3]), pw = box[2] * s, ph = box[3] * s; if (as === 'photo') photo(g, img, box, w, h, k, seed, frame, tape, doc); else g.drawImage(picture(img, box, pw, ph, (px, W, H) => wash(px, W, H, k, seed, { bleed, low: low ? low.split(',').map((v, i) => (i ? Number(v) : v)) : null }), doc), Math.round((w - pw) / 2), Math.round((h - ph) / 2)); }
   canvas.dataset.done = key;
 }
-export function loadArt(img) { if (!img.dataset.src) return; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => { if (canvasOf(img)?.dataset.as === 'face') { trace(img); img.dispatchEvent(new (img.ownerDocument.defaultView.Event)('story-edges', { bubbles: true })); } void ink(img); }); /* story-edges：輪廓知道了，字照著它重新繞，再畫 */ } if (!img.getAttribute('src')) img.src = img.dataset.src; else if (img.complete) void ink(img); }
+export function loadArt(img) { if (!img.dataset.src) return; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => { if (canvasOf(img)?.dataset.as === 'face') { trace(img); img.traced?.(); } void ink(img); }); /* traced：輪廓知道了，字照著它重新繞，再畫 */ } if (!img.getAttribute('src')) img.src = img.dataset.src; else if (img.complete) void ink(img); }
 export function dropArt(img) { img.removeAttribute('src'); const canvas = canvasOf(img); if (canvas) { canvas.width = canvas.height = 0; delete canvas.dataset.done; } }
 
 // 墨水記號：play 重看（一圈加三角）、say 再講一次（三角加兩道聲音）、stop 停。一筆一筆點上去，粗細不一
