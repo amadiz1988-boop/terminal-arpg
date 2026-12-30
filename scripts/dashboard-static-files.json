@@ -389,6 +389,7 @@
     "odin-sea-surge.mjs",
     "odin-wade.mjs",
     "odin-trip-lines.mjs",
+    "odin-chat-patience.mjs",
     "odin-npc-chat.mjs",
     "odin-npc-voice.mjs",
     "odin-npc-sys-lines.mjs",
@@ -1099,6 +1100,7 @@
     "odin-ship-now.mjs",
     "odin-ship-sway.mjs",
     "odin-weather-events.mjs",
+    "odin-weather-orders.mjs",
     "odin-weather-marks.mjs",
     "odin-weather-news.css",
     "odin-weather-news.mjs",
@@ -1164,3 +1166,4 @@
     "poc/gacha-v1/preview.mjs"
   ]
 }
+
