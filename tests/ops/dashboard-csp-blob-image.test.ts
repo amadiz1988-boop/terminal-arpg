@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 // loads are blocked, so the Legacy ground never paints (only found on the live page, 11/29). Behavioural: real Chromium, the production
 // header, a blob: image must load; an image from another origin must stay blocked (proves the CSP is in force and was not just loosened).
 const source = await readFile(new URL('../../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const CSP = /"(default-src 'self'; script-src 'self'; style-src 'self';[^"]*)"/.exec(source)?.[1] ?? '';
+const CSP = /"(default-src 'self'; script-src 'self'; style-src 'self'[^"]*)"/.exec(source)?.[1] ?? '';
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 it('production CSP lets a blob: image load and still blocks a foreign-origin image', async () => {
@@ -24,5 +24,19 @@ it('production CSP lets a blob: image load and still blocks a foreign-origin ima
       return { blob: await load(URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))), data: await load('data:image/png;base64,' + png), foreign: await load('https://other.test/x.png') };
     }, PNG);
     expect(result).toEqual({ blob: 'loaded', data: 'loaded', foreign: 'blocked' });
+  } finally { await browser.close(); }
+}, 60000);
+
+// 手札的宋體（odin-story-book.mjs fetchSerif）：只多開 Google Fonts 的樣式和字型兩個網站，別的外站一樣擋。
+it('production CSP lets the journal font stylesheet and glyphs load, and only those', async () => {
+  const browser = await chromium.launch({ headless: true, timeout: 30000 });
+  try {
+    const page = await browser.newPage(); page.setDefaultTimeout(30000); const asked: string[] = [];
+    await page.route('**/*', route => { const url = route.request().url(); asked.push(url); return route.fulfill(url.startsWith('https://csp.test/') ? { contentType: 'text/html', headers: { 'content-security-policy': CSP }, body: '<!doctype html><html><head></head><body></body></html>' } : url.includes('.css') || url.includes('css2') ? { contentType: 'text/css', body: '@font-face{font-family:"T";src:url(https://fonts.gstatic.com/s/t.woff2)}@font-face{font-family:"U";src:url(https://other.test/u.woff2)}' } : { contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: '' }); });
+    await page.goto('https://csp.test/');
+    const sheet = (href: string) => page.evaluate(u => new Promise<string>(resolve => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = () => resolve('loaded'); l.onerror = () => resolve('blocked'); l.href = u; document.head.append(l); }), href);
+    expect([await sheet('https://fonts.googleapis.com/css2?family=T'), await sheet('https://other.test/a.css')]).toEqual(['loaded', 'blocked']);
+    await page.evaluate(() => Promise.allSettled([document.fonts.load('16px T'), document.fonts.load('16px U')]));
+    expect([asked.includes('https://fonts.gstatic.com/s/t.woff2'), asked.includes('https://other.test/u.woff2')]).toEqual([true, false]);
   } finally { await browser.close(); }
 }, 60000);
