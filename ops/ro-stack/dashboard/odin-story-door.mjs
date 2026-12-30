@@ -17,7 +17,7 @@ export function storyDoor({ doc, win, read, me, rules = DOOR }) { // read()：�
   }
   return {
     el, dress,
-    enter(place) { if (place === at) return; at = place; clearTimeout(wait); hush(); if (place) wait = setTimeout(greet, rules.wait); }, // 換了場景（null＝離開探索畫面）
+    enter(place) { if (place && el.getClientRects?.().length === 0) place = null; /* 奧丁之眼關著、看不到書：等看得到再提醒 */ if (place === at) return; at = place; clearTimeout(wait); hush(); if (place) wait = setTimeout(greet, rules.wait); }, // 換了場景（null＝離開探索畫面）
     opened() { clearTimeout(wait); hush(); const id = me()?.id; if (!id) return; opened.add(id); try { win.localStorage.setItem(key(id), '1'); } catch { /* 不給存 */ } },
     got(from) { // 新線索：紙片從說話的地方飛進來，書跳一下。減少動態：紙片只在書上淡入淡出
       if (!el.isConnected || !el.animate) return; hush(); clearTimeout(wait); clearTimeout(still); el.dataset.show = 'catch'; const slip = doc.createElement('b'); slip.className = 'story-door-slip'; el.append(slip);
