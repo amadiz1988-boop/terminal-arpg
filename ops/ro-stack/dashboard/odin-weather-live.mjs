@@ -24,7 +24,7 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, events = true, flights = false, doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
-  const news = newsDesk({ now, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
+  const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
   const happening = ms => (events ? eventsAt(ms, 0).current : []); let voyage = null; if (flights) import('./odin-ship-desk.mjs').then(m => { voyage = m.createShipDesk({ page, news, ship: () => ship, doc, now, store }); voyage.set(on); }).catch(error => console.warn('Ship desk unavailable', error)); // 飛空艇：航班條、登艇、機長與空服員
 

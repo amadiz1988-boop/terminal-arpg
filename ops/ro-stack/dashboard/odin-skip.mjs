@@ -18,6 +18,9 @@ export function createSkip({ id, doc, press, edge = () => ({ right: 10, bottom: 
   return { step(ms) { if (!root && ms >= SKIP.afterMs && store.has(id)) show(); }, hide, shown: () => root !== null, watched() { store.add(id); } }; // step：開演後第幾毫秒；watched：從頭到尾演完一次
 }
 
+// 按了跳過、畫面淡完之後，可不可以跳總傷害。healed 擋風玻璃補好了（斷界沒有裂痕，一直是 true）；refused 伺服器不准；due 等到沒跳過時也會放棄的那一刻；data 傷害資料到了；landed 傷害已經落下（伺服器說的、時刻到了、死亡通知到齊，任一個）
+export const settled = ({ healed, refused, due, data, landed }) => Boolean(healed && (refused || due || (data && landed)));
+
 // 按下去之後怎麼收。建立＝按下的那一刻：aim() 馬上叫（還沒挑目標的招在這裡挑、送出）。之後每格叫 step()：fade(k) k 從 1 到 0，畫面、整支聲音檔、音樂都吃這一個數字；
 // 淡完而且 rest() 說自己在收的也收完了（擋風玻璃補裂痕約 0.47 秒、伺服器的結果）才 over()（演總傷害）。step 回 true＝收完了
 export function createEnding({ now, aim, fade, rest = () => true, over }) {
