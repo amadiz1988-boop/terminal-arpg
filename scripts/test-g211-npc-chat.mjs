@@ -387,7 +387,8 @@ void test('固定語音清單接受數字與字串 NPC ID，略過壞列', async
       clips: [null, { npc_id: 19000, text: '你好', reference_id, sha256, captionStarts:[0,.25] },
         { npc_id: 'payon:1:2,3', text: '晚安', reference_id, sha256, captionStarts:[.3,.1] }],
     }));
-    const lookup = await loadNpcFixedVoice(dir);
+    const lookup = await loadNpcFixedVoice(dir), old = JSON.parse(readFileSync(join(dir, 'fixed-voice.json'), 'utf8')); assert.equal(lookup.words, null, '舊索引沒有這一欄');
+    for (const [tap, want] of [[sha256, `/ro/data/town-tap.${sha256}.json`], ['../x', null]]) { writeFileSync(join(dir, 'fixed-voice.json'), JSON.stringify({ ...old, tap })); assert.equal((await loadNpcFixedVoice(dir)).words, want); }
     assert.deepEqual(lookup(19000, '你好').captionStarts, [0,.25]);
     assert.deepEqual(lookup('19000', '你好'), lookup(19000, '你好'));
     assert.equal(lookup('payon:1:2,3', '晚安').captionStarts, undefined);
@@ -396,10 +397,10 @@ void test('固定語音清單接受數字與字串 NPC ID，略過壞列', async
 
 void test('固定語音的開關：預設關；只給試聽名單；模型停擺用備用台詞、次數用完、玩家主動搭話都帶音，接起來的句子只有字', async () => {
   const url = '/ro/audio/npc-fixed/' + 'a'.repeat(64) + '.ogg', asked = [], other = { accountId: 8, characterId: 80, username: 'x', characterName: '小華' };
-  const run = async (config, answer, act) => { const w = await rig({ config, answer, backup: BACKUP, fixedVoice: (id, text) => { asked.push(text); return text.includes('＋') ? undefined : { audioUrl: url }; } }); try { await act(w); } finally { w.end(); } };
-  await run({}, undefined, async w => { await w.open(); assert.ok(w.last().text); assert.equal(w.last().audioUrl, undefined); assert.equal('fixedVoice' in w.chat.capability({ accountId: 7 }), false); assert.equal(asked.length, 0, '關著連查都不查'); });
+  const run = async (config, answer, act) => { const w = await rig({ config, answer, backup: BACKUP, fixedVoice: Object.assign((id, text) => { asked.push(text); return text.includes('＋') ? undefined : { audioUrl: url }; }, { words: '/ro/data/town-tap.x.json' }) }); try { await act(w); } finally { w.end(); } };
+  await run({}, undefined, async w => { await w.open(); assert.ok(w.last().text); assert.equal(w.last().audioUrl, undefined); assert.equal('fixedVoice' in w.chat.capability({ accountId: 7 }), false); assert.equal('words' in w.chat.capability(), false); assert.equal(asked.length, 0, '關著連查都不查'); });
   await run({ fixedVoice: [7], tap: true, chatsPerDay: 0 }, () => ({ http: 402 }), async w => {
-    assert.equal(w.chat.capability({ accountId: 7 }).fixedVoice, true); assert.equal('fixedVoice' in w.chat.capability({ accountId: 8 }), false); assert.equal('fixedVoice' in w.chat.capability(), false);
+    assert.equal(w.chat.capability({ accountId: 7 }).fixedVoice, true); assert.equal('fixedVoice' in w.chat.capability({ accountId: 8 }), false); assert.equal('fixedVoice' in w.chat.capability(), false); assert.equal(w.chat.capability({ accountId: 8 }).words, '/ro/data/town-tap.x.json', '聽不聽得到都看同一份字');
     await w.open(); assert.ok(people[0].say.limit.includes(w.last().text)); assert.equal(w.last().audioUrl, url, '次數用完那句'); await w.open(19000, other); assert.equal(w.last().audioUrl, undefined, '不在名單');
     await w.post({ commandId: randomUUID(), op: 'open', npc: 19000, by: 'player' }); assert.equal(w.last().audioUrl, url, '玩家主動搭話'); await w.say('你覺得鐵匠鋪那邊的事情後來變成怎樣'); assert.ok(w.last().text); assert.equal(w.chat.stats().fails, 1); assert.equal(w.last().audioUrl, url, '備用台詞');
   });
@@ -425,11 +426,13 @@ void test('語音上線檢查：只認清單釘住的音檔與字幕索引，少
   const dir = mkdtempSync(join(tmpdir(), 'npc-release-')), sha = b => createHash('sha256').update(b).digest('hex'), put = (path, b) => { mkdirSync(join(dir, path, '..'), { recursive: true }); writeFileSync(join(dir, path), b); };
   try {
     const ogg = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(24), Buffer.from('OpusHead'), Buffer.alloc(100)]), path = `public/ro/audio/npc-fixed/${sha(ogg)}.ogg`, index = '.local/ro-stack/npc-chat/fixed-voice.json', reference_id = 'c'.repeat(32), clip = { npc_id: '19000', text: '你好', reference_id, sha256: sha(ogg) };
-    const seal = clips => { const body = Buffer.from(JSON.stringify({ voices: { 19000: reference_id }, clips })), inv = Buffer.from(JSON.stringify({ audio_files: 1, audio_bytes: ogg.length, caption_lines: clips.length, audio_manifest: { [path]: { bytes: ogg.length, sha256: sha(ogg) } }, private_caption_index: { bytes: body.length, sha256: sha(body) } })); put(path, ogg); put(index, body); put('inventory.json', inv); return sha(inv); };
+    const seal = (clips, words) => { const tap = words && Buffer.from(JSON.stringify(words)), body = Buffer.from(JSON.stringify({ voices: { 19000: reference_id }, clips, ...(tap && { tap: sha(tap) }) })), inv = Buffer.from(JSON.stringify({ audio_files: 1, audio_bytes: ogg.length, caption_lines: clips.length, ...(tap && { town_tap: { bytes: tap.length, sha256: sha(tap) } }), audio_manifest: { [path]: { bytes: ogg.length, sha256: sha(ogg) } }, private_caption_index: { bytes: body.length, sha256: sha(body) } })); put(path, ogg); put(index, body); if (tap) put(`public/ro/data/town-tap.${sha(tap)}.json`, tap); put('inventory.json', inv); return sha(inv); };
     const check = pin => verifyNpcVoiceRelease(dir, join(dir, 'inventory.json'), pin); let pin = seal([clip]);
     assert.deepEqual(Object.keys(check(pin)).toSorted(), [index, path].toSorted()); assert.throws(() => check('0'.repeat(64)), /INVENTORY_HASH/);
     put('.local/ro-stack/npc-chat/config.json', '{"fixedVoice":true}'); assert.equal(Object.keys(check(pin)).length, 2, '開關不在放行名單');
     const bad = Buffer.from(ogg); bad[60] ^= 1; put(path, bad); assert.throws(() => check(pin), /FILE_HASH/); rmSync(join(dir, path)); assert.throws(() => check(pin), /ENOENT/);
+    const cat = { hi: ['喵～', '哈——！', '……'] }; pin = seal([clip], { 19000: { hi: ['你好'], chat: ['……'] }, 7: cat }); assert.equal(Object.keys(check(pin)).filter(p => p.includes('town-tap.')).length, 1, '台詞檔和錄音同一包');
+    pin = seal([clip], { 19000: { hi: ['你好'], friend: ['我去找朋友。'] } }); assert.throws(() => check(pin), error => error.message === 'NPC_VOICE_SILENT_LINES:1:19000 friend 0', '哪一句沒錄音就擋，不印台詞');
     pin = seal([clip, clip]); assert.throws(() => check(pin), /INVALID_CAPTION/); pin = seal([{ ...clip, captionStarts: [0.5, 0.1] }]); assert.throws(() => check(pin), /INVALID_CAPTION/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

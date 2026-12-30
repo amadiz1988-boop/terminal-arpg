@@ -79,7 +79,7 @@ test('map-info/<map>.json: a replaced file is seen by the next read of the same 
 // listed here with its reason: a new one fails until its author has given the file's URL a version, or validates it (max-age=0, must-revalidate + ETag; cache: 'no-cache').
 test('no other place gives an unversioned file a long cache', () => {
   const known = {
-    'dashboard.mjs': 4, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), item names / descriptions by id (private, two)
+    'dashboard.mjs': 5, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), story films and pictures named by their hash (private, a day), item names / descriptions by id (private, two)
     'dashboard-read-routes.mjs': 2, // private asset lists (60 s, two), moved out of dashboard.mjs verbatim
     'gacha-media.mjs': 1, // a private picture asked by the hash of its bytes
     'dashboard/rbl-client-static.mjs': 6, // Legacy's own tree: a day + ETag, asked by version through asset-sw.js; the .png is named by its hash; pointers a day / 60 s

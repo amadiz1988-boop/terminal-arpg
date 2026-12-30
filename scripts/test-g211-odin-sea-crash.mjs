@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CARDS, CRASH, HERO, HIT, MIST, PLUME, byShip, cardCode, crashCode, crashCount, createCrash, createFury, createMist, heroAt, heroHeight, layCode, mayHit } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
-import { AT, COUNT, seaCode, stormTop } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { AT, COUNT, HEAD, bedCode, crownCode, seaCode, shoreCode, splashCode, stormTop } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { dripCode, floodCode } from '../ops/ro-stack/dashboard/odin-sea-surge.mjs';
 import { WEATHER } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { createWaves, heightAt, seaState } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { WASH, beadsOf, clearAt, dryAt, seaManners, shutAt, washAt, wearWash } from '../ops/ro-stack/dashboard/odin-sea-wash.mjs';
@@ -90,6 +91,11 @@ test('接到玻璃：和怪物噴到玻璃共用一個掛點、互不影響；�
   T = 600; frame(); assert.equal(frame(), 2); assert.equal(soaked.length, 2); assert.ok(soaked[1].drops.length > 40); assert.equal(layer.shut(), false); T = 2500; frame(); assert.equal(layer.live(), false); assert.equal(live.size, kept, '流完：小圖還掉'); assert.equal(frame(), 0); assert.equal(soaked.length, 2);
   let drawn = 0; glass.over({ live: () => true, step() {}, draw: () => drawn++, rub() {}, at: () => true, clear() {}, lost() {} }); assert.equal(layer.live(), true); assert.equal(layer.plain(), false, '怪物黏著：照舊要水滴厚度圖'); frame(); assert.equal(drawn, 1); assert.equal(layer.at(0.5, 0.5, 1), true); sea.splash({ from: [0, 1], sheet: pics }); T += 200; frame(); assert.equal(layer.shut(), false, '怪物黏著：玻璃照畫'); glass.over(null); layer.clear(false); assert.equal(layer.live(), false); assert.equal(live.size, kept); assert.equal(layer.at(0.5, 0.5, 1), false);
   sea.splash({ from: [0, 1], sheet: pics }); frame(); layer.clear(true); assert.equal(layer.live(), false, '換圖'); assert.equal(live.size, 0, '離開這張圖：程式也放掉'); assert.equal(sea.quiet().covered, false, '下一張圖再編一次'); layer.lost(); live.clear(); set.good = false; const warn = console.warn; let said = 0; console.warn = () => said++; try { assert.equal(sea.quiet().covered, true); assert.equal(sea.quiet().covered, true); } finally { console.warn = warn; } assert.equal(said, 1, '編不過：說一次，有浪、不打玻璃');
+});
+test('頂點交給片段的每一個量，兩邊的型別一樣（瀏覽器很嚴：差一個數就接不起來，整片海退回原廠水）', () => {
+  const sea = [0, 1].flatMap(surf => [0, 1].flatMap(tier => [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1]].map(([rain, gale, hero]) => seaCode({ surf, tier, rain, gale, hero })))), list = [...sea, ...sea.map(c => layCode(c, AT, COUNT)), crashCode(stormTop()), cardCode(AT, COUNT), floodCode(HEAD), dripCode(HEAD), splashCode(), crownCode(), bedCode(0), bedCode(1), shoreCode(0), shoreCode(1)]; let n = 0;
+  const kinds = (text, word) => new Map([...text.matchAll(new RegExp(`\\b(flat )?${word} (vec[234]|float|int) (\\w+(?:, \\w+)*);`, 'g'))].flatMap(([, flat = '', type, names]) => names.split(', ').map(name => [name, flat + type])));
+  for (const [vs, fs] of list) { const out = kinds([vs].flat().join('\n'), 'out'); for (const [name, type] of kinds([fs].flat().join('\n'), 'in')) { n++; assert.equal(out.get(name), type, name); } } assert.ok(n > 300, `${n}`);
 });
 test('著色器：字串沒有漏字、和海面同一份參數、一支不超過 6500 字；沒有浪牆的那幾支一個字都不多；每種畫法要幾個頂點', () => {
   const [v, f] = crashCode(stormTop()), [cv, cf] = cardCode(AT, COUNT); for (const text of [v, f, cv, cf]) { assert.ok(!/undefined|NaN/.test(text)); assert.ok(text.includes(`U[${COUNT}]`)); } assert.ok(cv.length + cf.length < 6500, `${cv.length + cf.length}`); for (const s of ['uC', 'uP', 'uHow']) assert.ok(v.includes(s), s); for (const s of ['uC', 'uHow', 'uSkyR']) assert.ok(cv.includes(s), s); for (const s of ['uPlume', 'uGrain']) assert.ok(new RegExp(`sampler2D [^;]*${s}`).test(cf), s); assert.equal(cf.match(/texture\(uPlume/g).length, 1, '形狀一點只讀一次');
