@@ -37,7 +37,7 @@ function paperdoll(stage) {
   const paint = () => { if (doll && latest) void doll.update(latest); };
   if (window.RoAppearanceEnabled) window.RoAppearanceReady?.then(() => {
     if (gone) return;
-    doll = window.RoAppearanceModule?.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi, stage, canvasSelector: '.wear-canvas', turn: true, shadow: true}) ?? null; paint();
+    doll = window.RoAppearanceModule?.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi, stage, canvasSelector: '.wear-canvas', turn: 'phone', shadow: true}) ?? null; paint();
   }, () => {});
   return {show(look, dir) { latest = look ? {look, action: 'stand', dir} : null; paint(); }, dispose() { gone = true; doll?.destroy(); doll = null; }};
 }

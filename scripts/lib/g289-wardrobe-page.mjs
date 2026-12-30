@@ -31,8 +31,9 @@ const PAGE = 63, hex = bits => bits.toString(16).padStart(16, '0');
 const pagesOf = ids => { const pages = new Map(); for (const id of ids) pages.set(Math.floor(id / PAGE), (pages.get(Math.floor(id / PAGE)) ?? 0n) | 1n << BigInt(id % PAGE)); return pages; };
 
 // 假 Native：規則照契約（docs/contracts/g8l289-wardrobe-commands.md）自己寫一份，不用網頁的程式。
-export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], src = 0, forbid = []} = {}) {
+export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], src = 0, forbid = [], off = []} = {}) {
   const w = {owned: new Set(owned), cabinets: new Map(cabinets), stars: new Set(stars), worn: [...worn, ...Array(16 - worn.length).fill(0)], src, show: true, forbid: new Set(forbid)};
+  const left = () => off.filter(([, id]) => !w.owned.has(id));
   const bag = [];
   const dirty = () => (w.src ? JSON.stringify(w.worn) !== JSON.stringify(w.cabinets.get(w.src)) : w.worn.some(Boolean));
   const put = (slot, id) => { const cells = id ? costumeSlots(id) : [slot]; for (const cell of cells) { const old = w.worn[cell - 1]; if (old) w.worn = w.worn.map(one => (one === old ? 0 : one)); } if (id) for (const cell of cells) w.worn[cell - 1] = id; };
@@ -41,7 +42,7 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
   const look = () => { const out = {...LOOK}; if (w.show) ['headTop', 'headMid', 'headBottom', 'robe'].forEach((field, at) => { const id = w.worn[at]; if (id) out[field] = w.worn.indexOf(id) < at ? 0 : costumeLook(id); }); return out; };
   return {w, bag, look,
     body: () => ({owned: [...pagesOf(w.owned)].map(([page, bits]) => [page, hex(bits)]), worn: [...w.worn], blocked: [], cabinets: [...w.cabinets].map(([n, set]) => [n, [...set]]), src: w.src, dirty: dirty(), stars: [...w.stars], starMax: 99, show: w.show}),
-    all: () => ({all: true, w: w.worn.flatMap((id, at) => (id ? [[at + 1, id]] : [])), blocked: [], src: w.src, dirty: dirty(), show: w.show, n: w.owned.size, sn: w.stars.size}),
+    all: () => ({all: true, w: w.worn.flatMap((id, at) => (id ? [[at + 1, id]] : [])), blocked: [], src: w.src, dirty: dirty(), show: w.show, n: w.owned.size, sn: w.stars.size, ...(left().length ? {off: left()} : {})}),
     run(body) {
       const before = [...w.worn], was = {src: w.src, dirty: dirty()}, flags = () => ({...(was.src === w.src ? {} : {src: w.src}), ...(was.dirty === dirty() ? {} : {dirty: dirty()})}), cells = () => changes(before);
       if (body.action === 'wardrobe_wear') {
@@ -60,7 +61,7 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
         const row = bag.find(one => one.inventoryIndex === body.inventoryIndex && one.itemId === body.itemId); if (!row) return refuse('item_not_found');
         if (row.fv) return refuse('COSTUME_ITEM_LOCKED'); if (w.owned.has(body.itemId)) return refuse('ALREADY_REGISTERED'); if (row.cardIds?.some(Boolean) && !body.dropEnchant) return refuse('COSTUME_ENCHANTED');
         w.owned.add(body.itemId); bag.splice(bag.indexOf(row), 1); const page = Math.floor(body.itemId / PAGE), bits = hex(pagesOf(w.owned).get(page));
-        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]]}};
+        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]], ...(off.some(([, id]) => id === body.itemId) ? {off: left()} : {})}};
       }
       return refuse('invalid_payload');
     }};
@@ -76,7 +77,7 @@ export async function openWardrobePage({native = fakeWardrobe(), viewport = {wid
   Object.assign(fixture.state, {map: 'g8l_hub', look: native.look(), delayMs: 40}); const base = fixture.state.inventory; 
   const sync = () => { fixture.state.look = native.look(); fixture.state.inventory = [...base, ...native.bag];
     fixture.state.push = {inv: {gen: fixture.state.gen, d: fixture.state.inventory.map(({inventoryIndex: i, itemId: id, amount: n, equipMask: eq, cardIds, category = 'etc', fv = 0}) => ({i, id, n, eq, category, fv, ...(cardIds ? {c: cardIds} : {})}))}}; };
-  sync(); await new Promise(resolve => { fixture.server.listen(0, '127.0.0.1', resolve); });
+  sync(); fixture.server.keepAliveTimeout = 60_000; /* 機器忙時開頁超過預設的 5 秒，route.fetch 會用到剛關掉的連線 */ await new Promise(resolve => { fixture.server.listen(0, '127.0.0.1', resolve); });
   const browser = await chromium.launch(), context = await browser.newContext({viewport, isMobile: viewport.width < 900, hasTouch: viewport.width < 900, deviceScaleFactor: scale}), page = await context.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror', error => control.errors.push(error.message));

@@ -8,7 +8,7 @@ export const WARDROBE_CABINETS = 7;
 export const PAGE_BITS = 63;        // 一頁 63 件：道具編號 ÷ 63 是頁，餘數是第幾個位元
 export const SLOT_NAMES = Object.freeze({1: '頭上', 2: '頭中', 3: '頭下', 4: '披風'});
 const MAX_ITEM = 4294967295, MAX_INVENTORY = 200;
-const SLOT_MASKS = Object.freeze([1024, 2048, 4096, 8192]); // EQP_COSTUME_HEAD_TOP, _MID, _LOW, EQP_COSTUME_GARMENT
+const SLOT_MASKS = Object.freeze([1024, 2048, 4096, 8192]); // 時裝的頭上、頭中、頭下、披風（Native 的裝備位元）
 
 const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 const itemOf = value => whole(value, 1, MAX_ITEM);
