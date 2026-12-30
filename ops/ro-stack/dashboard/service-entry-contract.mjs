@@ -1,7 +1,7 @@
 // SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
 import {WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 // Generated World Tree kinds are only the OPEN services with a READY handler.
-export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', 'AUCTION', ...WORLD_TREE_ENTRY_KINDS]);
+export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', 'AUCTION', 'WARDROBE', ...WORLD_TREE_ENTRY_KINDS]);
 export const SERVICE_HUB_MAP = 'g8l_hub';
 // Presentation hint only. The submitted intent never contains a destination.
 export function serviceEntryPresentation(controller, charId) {
@@ -31,6 +31,7 @@ export function parseServiceEntryReceipt(r) {
       r.originMap !== SERVICE_HUB_MAP || r.targetMap !== SERVICE_HUB_MAP)) return null;
   if (r.serviceKind === 'AUCTION' && (r.npcName !== 'G8L_HubAuction' || r.targetMap !== SERVICE_HUB_MAP)) return null;
   if (r.serviceKind === 'JOB_CHANGE' && r.npcName !== 'G8L_HubJobChange') return null;
+  if (r.serviceKind === 'WARDROBE' && (r.npcName !== 'G8L_HubWardrobe' || r.targetMap !== SERVICE_HUB_MAP)) return null;
   if (r.entryMode !== undefined &&
       (!['SAME_MAP','CROSS_MAP'].includes(r.entryMode) || r.targetMap !== SERVICE_HUB_MAP ||
        !/^[a-z0-9_]{1,31}$/.test(r.originMap) ||

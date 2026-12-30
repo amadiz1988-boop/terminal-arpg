@@ -144,7 +144,7 @@ function itemNode(it, target = false) {
   const n = el('div', 'gr-item' + (target ? ' gr-target' : '')); n.style.setProperty('--t', TIER_RGB[it.tier] || TIER_RGB.E);
   n.append(itemImage(it.id));
   if (it.tier && 'ABCD'.includes(it.tier)) n.append(el('span', 'tier', it.tier + '賞'));
-  if (it.qty > 1 || it.currency && !target) n.append(el('span', it.currency ? 'q converted' : 'q', it.currency ? '幣×' + it.currency : '×' + it.qty));
+  if (it.qty > 1 || (it.currency || it.registered) && !target) n.append(el('span', it.registered ? 'q converted registered' : it.currency ? 'q converted' : 'q', it.registered ? '進圖鑑' : it.currency ? '幣×' + it.currency : '×' + it.qty));
   return n;
 }
 class GachaReveal {
@@ -227,7 +227,7 @@ class GachaReveal {
     stage.append(el('div', 'gr-show-halo'), card);
     if ('ABCD'.includes(res.tier)) stage.append(el('span', 'gr-show-tier', res.tier + '賞'));
     box.append(stage, el('div', 'gr-show-name', res.name + (res.qty > 1 ? ' ×' + res.qty : '')));
-    if (res.currency || res.effect) box.append(el('div', res.currency ? 'gr-show-converted' : 'gr-show-effect', res.currency ? '重複，已換成代幣 ×' + res.currency : res.effect.replace(/（評分 \d+.*?）/, '')));
+    if (res.registered || res.currency || res.effect) box.append(el('div', res.registered ? 'gr-show-converted registered' : res.currency ? 'gr-show-converted' : 'gr-show-effect', res.registered ? '已進圖鑑，不佔背包' : res.currency ? '重複，已換成代幣 ×' + res.currency : res.effect.replace(/（評分 \d+.*?）/, '')));
     const foot = el('div', 'gr-show-foot', (total > 1 ? (index + 1) + ' / ' + total + '・' : '') + (last ? '點擊空白處關閉' : '點擊畫面看下一張')); box.append(foot);
     if (last) {
       if (total > 1) { const sum = el('div', 'gr-summary'); for (const r of this.results) sum.append(itemNode(r)); box.append(sum); }
@@ -379,12 +379,12 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   const results = r.rewards.map(v => {
     const metadata = key === 'refine' ? pools.machines[key]?.prizes.find(p => p.id === v.itemId)
       : [...pools.shared, ...(pools.machines[key]?.D || []), ...(pools.machines[key]?.E || [])].find(p => p.id === v.itemId);
-    return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || itemNameOf({ itemId: v.itemId }), effect: metadata?.e, currency: v.currency };
+    return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || itemNameOf({ itemId: v.itemId }), effect: metadata?.e, currency: v.currency, registered: v.registered === true };
   });
   revealOpen = true;
   new GachaReveal({title: (pools.machines[key]?.label ?? '轉蛋') + (results.length > 1 ? '　×' + results.length : ''), machine: pools.machines[key] ? key : machineKeys()[0], results,
     onClose: () => { revealOpen = false; busy = false; renderPages(); }});
-  return '抽卡完成，轉蛋貨幣 -' + r.currencySpent + (r.currencyConverted ? '，重複時裝換回 +' + r.currencyConverted : '');
+  return '抽卡完成，轉蛋貨幣 -' + r.currencySpent + (results.some(v => v.registered) ? '，' + results.filter(v => v.registered).length + ' 件進圖鑑' : '') + (r.currencyConverted ? '，重複時裝換回 +' + r.currencyConverted : '');
 }
 const WAITING_TEXT = '還在確認結果，請稍候', READ_FAILED_TEXT = '結果讀取失敗，請按「再確認一次」';
 // The next exchange is built from rows that show the one before it: Native refuses older generations. They come with the push; if it stays out, one read.
