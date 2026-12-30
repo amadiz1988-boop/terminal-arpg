@@ -68,7 +68,7 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcStory } from './npc-story.mjs';
-import { createTown, whereIs } from './dashboard/odin-town-plan.mjs';
+import { createTown } from './dashboard/odin-town-plan.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
 import { orderEvent, ordersForViewer } from './dashboard/odin-weather-orders.mjs';
@@ -3165,11 +3165,11 @@ const storyPassable = (map, x, y) => {
   const at = storyCells.get(map);
   return Boolean(at && x > 0 && y > 0 && x < at.width - 1 && y < at.height - 1 && [0, 3].includes(at.cells[y * at.width + x]));
 };
-const storyTowns = new Map(), storyRoam = (id, map) => { // 會走動的居民現在在哪：和玩家畫面同一份劇本、同一個時刻
+const storyTowns = new Map(), storyTown = map => { // 蝴蝶翅膀要知道會走動的人在哪：和玩家畫面同一份劇本，一座城讀一次
   if (!storyTowns.has(map)) { let town = null; try { if (/^\w+$/.test(map)) town = createTown(JSON.parse(readFileSync(join(root, 'public/ro/data/town-life', `${map}.json`), 'utf8'))); } catch { town = null; } storyTowns.set(map, town); }
-  const town = storyTowns.get(map), trip = npcTravel?.at(Number(id), Date.now()); return town && whereIs(town, Number(id), Date.now(), !trip || trip.city === map);
+  return storyTowns.get(map);
 };
-npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip, face: npcChat.face, passable: storyPassable, roam: storyRoam,
+npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip, face: npcChat.face, passable: storyPassable, towns: storyTown,
   where: account => stateSseBroker.live.mirror(account.characterId)?.f ?? null,
   send: (account, data) => stateSseBroker.publishStory(account.characterId, account.accountId, data) });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機

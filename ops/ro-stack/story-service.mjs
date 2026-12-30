@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { bookExtras, filmFor, filmStep, mayLoad, withCovers } from './story-films.mjs';
-import { besideCell, emptyProgress, guide, lineAt, markOf, marksOn, nextPerson, opening, peopleOn, step, strangers, twinsOf, whoIs } from './story-engine.mjs';
+import { besideCell, emptyProgress, guide, lineAt, markOf, marksOn, nextPerson, opening, peopleOn, step, strangers, twinsOf, walksIn, whoIs } from './story-engine.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32, OFFERS = 4;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
@@ -20,10 +20,10 @@ const SHAPE = {
 const FIELDS = { look: [], guide: ['step', 'kind', 'turn', 'hasty'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'] };
 
 // 站著的：同一張地圖、任何一個點擊位置 6 格內；會走動的、沒寫位置的、拿不到座標的：只看同一張地圖
-function isNear(text, npc, place) {
+function isNear(text, npc, place, walks) {
   if (!place?.map) return false;
   const row = text.bind.rows[npc], spots = (row['點擊位置'] ?? '').split(';').map(s => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(s.trim())).filter(Boolean);
-  if (text.bind.walks[npc] || !spots.length) return row['地圖'] === place.map;
+  if (text.bind.walks[npc] || !spots.length || walksIn(text, npc, walks)) return row['地圖'] === place.map;
   return spots.some(([, map, x, y]) => map === place.map && (!Number.isFinite(place.x) || !Number.isFinite(place.y) || Math.max(Math.abs(place.x - x), Math.abs(place.y - y)) <= NEAR));
 }
 
@@ -83,15 +83,15 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   // 手札的蝴蝶翅膀：城名 → 人名 → 再問一次才給。s.hint 記著問到哪一步、說的是誰；跳步、換了下一位就從第一步來
   function nextStop(account, s, story, kind, place) { // 下一位和落點；沒開放、不知道人在哪、去不了＝null
     const open = maps?.(account), n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose, roam });
-    const cell = n && besideCell(n, passable, story); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map, ...(twinsOf(story, n.npc).length && { twin: 1 }) } : null; // twin：同一張地圖還有同名的人，要說「頭上有驚嘆號的」
+    const cell = n && besideCell(n, passable, story, roam(n.map)); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: Math.round(n.x), y: Math.round(n.y), who: n.who }, ...(n.wait && { wait: Math.ceil(n.wait / 60_000) }), here: n.map === place?.map, ...(twinsOf(story, n.npc).length && { twin: 1 }) } : null; // twin：同一張地圖還有同名的人，要說「頭上有驚嘆號的」
   }
   function hint(account, s, story, { step: want, kind = 'main', turn = 0, hasty = 0 }, place, g) {
     const old = s.hint; s.hint = null; if (g.say !== 'town' && g.say !== 'person') return g;
     const n = nextStop(account, s, story, kind, place); if (!n) return g; const same = old?.npc === n.npc && old.kind === kind;
     if (want === 1) { s.hint = { kind, npc: n.npc, step: 1 }; return g; }
     if (!same || old.step < want - 1) { if (want === 2) return g; s.hint = { kind, npc: n.npc, step: 1 }; return { say: 'town', town: g.town }; } // 跳步、換了一位：從第一步來
-    s.hint = { kind, npc: n.npc, step: want }; if (n.twin) g = { ...g, twin: 1 };
-    if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, ...(n.twin && { twin: 1 }), spot: { map: n.map, ...n.at } };
+    s.hint = { kind, npc: n.npc, step: want }; if (n.twin) g = { ...g, twin: 1 }; if (n.wait) g = { ...g, wait: n.wait };
+    if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, ...(n.twin && { twin: 1 }), ...(n.wait && { wait: n.wait }), spot: { map: n.map, ...n.at } };
     const said = (list, at) => list?.[lineAt(list.length, at, account.characterId)], line = said(story.wing, turn), late = line && said(story.wingHasty, hasty), clips = [line, late].map(l => l?.audioUrl?.slice(l.audioUrl.lastIndexOf('/') + 1)).filter(Boolean);
     if (clips.length) { s.offers.delete('wing'); s.offers.set('wing', clips); } // 拿得到這兩句的錄音
     return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }), spot: { map: n.map, ...n.at } };
@@ -115,7 +115,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       npc = whoIs(story, body, turn, shared ? whole() : null, { choose: canChoose });
       if (!npc) return reject(body.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
       const row = story.bind.rows[npc]; if (open && !(open.has(row?.['地圖']) && row['狀態'] === '到得了')) return reject(body.op === 'choose' ? 'story_locked' : 'story_off'); // 選擇：不說出有這個編號
-      place = await where(account); near = isNear(story, npc, place); if (!near && body.op !== 'choose') return reject('story_far');
+      place = await where(account); near = isNear(story, npc, place, roam(place?.map)); if (!near && body.op !== 'choose') return reject('story_far');
     }
     if (body.op === 'look' || body.op === 'guide' || body.op === 'restart') {
       place = await where(account); if (body.op === 'look' && !open?.has(place?.map)) { s.shown = null; return reject(place?.map ? 'story_off' : 'story_busy'); }

@@ -158,10 +158,10 @@ test('★放在一起想：沒開就沒有這顆鈕；2～5 頁照點的順序�
 });
 test('放在一起想要伺服器開；差幾頁跟著回絕一起帶出來', async () => { const r = rig({ reply: b => (b.op === 'solve' ? { status: 'REJECTED', error: 'story_no_link', more: 1 } : LOOK) }); r.story.allow({ towns: ['testmap'] }); assert.equal(r.story.solve(), false); r.story.allow({ towns: ['testmap'], solve: true }); assert.equal(r.story.solve(), true); await assert.rejects(r.story.call('solve', { clues: ['C1', 'C2'] }), { code: 'story_no_link', more: 1 }); });
 test('還沒有章名的章寫「第幾章」，不留空白', async () => { const p = page(), b = openStoryBook({ home: p.body, doc: p.doc, send: async () => ({ chapter: 2, chapters: [{ chapter: 1, name: '一' }, { chapter: 2 }], puzzles: [{ question: '？', solved: false }], clues: [] }) }); await tick(); /* 目錄上怎麼寫：test-g211-story-turn.mjs、test-g211-story-journal.mjs */ assert.match(b.page.querySelector('.story-title').textContent, /第 2 章/); });
-test('★手札的入口：問完就在，不用等角色動；探索畫面還沒打開也先掛好；關掉就拿走', async () => {
+test('★手札的入口：劇情一開就在，不用等問完、不用等角色動；探索畫面還沒打開也先掛好；關掉就拿走', async () => {
   const p = page(), win = new EventTarget(), shelf = p.doc.createElement('div'), doors = () => shelf.querySelectorAll('.story-open').length; let home = null;
   const ui = mountStory({ map: () => 'testmap', layer: () => null, shelf: () => home, doc: p.doc, win, post: async b => { queueMicrotask(() => win.dispatchEvent(new CustomEvent('native:social', { detail: { story: { commandId: b.commandId, ...LOOK } } }))); } });
-  home = shelf; ui.allow({ towns: ['testmap'] }); assert.equal(doors(), 0); await tick(); await tick(); assert.equal(doors(), 1, '沒有任何 native:state，按鈕也要在'); ui.allow(undefined); assert.equal(doors(), 0);
+  home = shelf; ui.allow({ towns: ['testmap'] }); assert.equal(doors(), 1, '還沒問到也在'); await tick(); await tick(); assert.equal(doors(), 1, '沒有任何 native:state，按鈕也要在'); ui.allow(undefined); assert.equal(doors(), 0);
   home = null; ui.allow({ towns: ['testmap'] }); await tick(); await tick(); assert.equal(doors(), 0); home = shelf; ui.allow({ towns: ['testmap'] }); assert.equal(doors(), 1, '探索層晚一點才有：app.js 會再叫一次 allow');
 });
 test('翻開手札：輪到要放的過場在書頁外面，也要交到手札', () => { assert.deepEqual(pageOf({ op: 'book', book: { chapter: 1, films: [] }, film: { id: 'F01' } }), { chapter: 1, films: [], film: { id: 'F01' } }); assert.deepEqual(pageOf({ book: { chapter: 1 } }), { chapter: 1 }); });

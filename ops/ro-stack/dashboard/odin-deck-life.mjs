@@ -131,7 +131,7 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
       let cue = null; const hit = s.jolts.find(v => (v.at + 2.1) * 1000 + s.f.departAt > ms); if (hit) out.left = Math.min(out.left, Math.max(0, hit.at * 1000 + s.f.departAt - ms)); /* 快到頂撞、表情的那一刻：每格都要問 */ for (const c of s.cues) { if (c.t > ms) { out.left = Math.min(out.left, c.t - ms); break; } if (ms - c.t < 1200) out.left = 0; if (ms - c.t < 1200) { cue = c; if (c.hop && !out.go) { const n = (ms - c.t) / 380; if (n < c.hop) out.hop = Math.sin((n % 1) * Math.PI) * 0.45; } } } out.cue = cue; return out;
     }
     return { ...base, data: { ...base.data, cast: all }, T: FOREVER, time: ms => ms, agents, where, sights: true,
-      now(a, ms) { load(ms); if (find(a.p, ms)) return byLap.get(a); return a.extra ? null : base.now(a, ms); },
+      now(a, ms, stay) { load(ms); if (find(a.p, ms)) return byLap.get(a); return a.extra ? null : base.now(a, ms, stay); },
       distance(a, ms, x, y, near) { const s = find(a.p, ms), rest = soon(a.p, ms); if (!s) { if (a.extra || a.lap?.extra) return [Infinity, rest]; const [d, left] = base.distance(a.sight ? a.lap : a, base.time(ms), x, y, near); return [d, Math.min(left, rest)]; } const o = where(a, ms, {}); return [Math.max(Math.abs(o.x - x), Math.abs(o.y - y)), 2000]; },
       state: (a, ms) => { const s = find(a.p, ms); if (!s) return null; return { f: s.f, stage: s.stage(ms), dusk: gameHour(ms) >= 17 && gameHour(ms) < 19, act: s.acts.find(v => ms >= v.t0 && ms < v.t1)?.act ?? '走', deck: Boolean(decks[map]) }; },
     };

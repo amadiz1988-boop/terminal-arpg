@@ -69,8 +69,8 @@ export function createTown(data) {
   }
   // 出門旅行的人（data.travel，總表 scripts/town-life/travel.json）：這幾段時間住在這座城。時間到了再過 late，他剛好在路口外面（產生器排的），從那一刻起不在；回來也一樣
   const trips = new Map((data.travel?.who ?? []).map(r => [r.p, r]));
-  function now(a, ms) { // 這一刻該照哪一份走；不在這座城、正在屋裡換行程回 null
-    const r = trips.get(a.p); if (r) { const m = (ms - GAME_EPOCH - r.late) / MINUTE, C = r.cycle; if (!r.stays.some(([from, to]) => ((m - from) % C + C) % C < ((to - from) % C + C) % C)) return null; }
+  function now(a, ms, stay = false) { // 這一刻該照哪一份走；不在這座城、正在屋裡換行程回 null
+    const r = stay ? null : trips.get(a.p); if (r) { const m = (ms - GAME_EPOCH - r.late) / MINUTE, C = r.cycle; if (!r.stays.some(([from, to]) => ((m - from) % C + C) % C < ((to - from) % C + C) % C)) return null; }
     return weather(a, ms);
   }
   const local = (a, u) => (u - a.phase + T) % T;
@@ -130,11 +130,11 @@ export function createTown(data) {
   }
   return { data, T, now, agents, rainy, seats, nodes, where, distance, chat, rains: ms => rains(data.map, segmentAt(ms)), time: ms => scriptTime(T, ms), line, gate, slot: (n, ms) => Math.floor((ms + n * 977) / PLAN.slot), slotAt: (n, slot) => slot * PLAN.slot - n * 977 };
 }
-// 編號 id 的居民現在在哪一格（手札的蝴蝶翅膀，伺服器用）。看得到就是那一格；在屋裡就給他平常會停的地方裡最靠中間的一處；home：這一刻住在這座城，不在＝null
-export function whereIs(town, id, ms, home = true) {
-  const p = town.data.cast.findIndex(c => c.id === id), a = p < 0 ? null : town.agents.find(v => v.p === p); if (!a) return null;
-  const now = town.now(a, ms), out = now && town.where(now, town.time(ms), {}); if (out?.on) return { x: Math.round(out.x), y: Math.round(out.y) }; if (!home) return null;
-  if (!a.trips) town.where(a, town.time(ms), {});
-  const L = [a.home, ...a.trips.map(g => g.to)].filter(s => !town.gate(s)).map(s => town.seats[s]); if (!L.length) return null;
-  const mid = k => L.reduce((n, s) => n + s[k], 0) / L.length, x = mid(0), y = mid(1), [best] = L.toSorted((s, t) => far(s[0], s[1], x, y) - far(t[0], t[1], x, y)); return { x: Math.round(best[0]), y: Math.round(best[1]) };
+// 名單上的人在別處的寫法：角色編號，或站著時的「地圖:外觀:x,y」。who 是名單第幾位；不在名單上＝-1
+export const castAt = (town, who) => town.data.cast.findIndex(c => (!c.local && String(c.id) === String(who)) || (c.at && `${town.data.map}:${c.id}:${c.at}` === String(who)));
+// 第 p 位在 ms 那一刻的位置 { x, y }（手札的蝴蝶翅膀）。看不到（在屋裡、換行程）就往後找 wait 毫秒，回他出來的那個門口，多一個 wait＝還要多久；找不到回 null。stay：不讓他出城旅行
+export function whereIs(town, p, ms, { stay = false, wait = 0 } = {}) {
+  const a = town.agents.find(v => v.p === p); if (!a) return null; const out = {};
+  for (let t = 0; t <= wait; t += 2000) { const now = town.now(a, ms + t, stay); if (now && town.where(now, town.time(ms + t), out).on) return { x: out.x, y: out.y, ...(t && { wait: t }) }; }
+  return null;
 }

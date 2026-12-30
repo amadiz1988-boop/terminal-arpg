@@ -37,6 +37,13 @@ test('有圖是小皮書、載不到退回線條圖示；按得到 56 點、有�
     assert.ok(s.w >= 56 && s.h >= 56 && s.inside); assert.deepEqual([s.lines, s.book, s.text, s.dot, s.moving], [!art, art, '手札', ['none', 'none'], 0]); if (art) assert.equal(s.size, view.width === 320 ? 48 : 56);
   });
 });
+test('沒開劇情的地圖（沒有記號）手札也在、打得開；來回換圖都是同一顆，不閃不重複；劇情關掉才收', { timeout: 60000 }, () => open({}, async page => {
+  await page.evaluate(() => { w.el = document.querySelector('.story-open'); w.gone = 0; new MutationObserver(l => { for (const m of l) for (const n of m.removedNodes) if (n === w.el) w.gone++; }).observe(document.body, { childList: true, subtree: true }); });
+  const seen = () => page.evaluate(() => { const all = [...document.querySelectorAll('.story-open')]; return [all.length, all[0] === w.el, w.gone]; });
+  for (const map of ['hub', 'field', 'b', 'hub']) { await page.evaluate(map => w.go(map), map); await page.waitForTimeout(60); assert.deepEqual(await seen(), [1, true, 0], map); }
+  await page.tap('.story-open'); await page.waitForSelector('.story-book'); await page.tap('.story-book-back');
+  await page.evaluate(() => w.push({ off: true })); await page.waitForFunction(() => !document.querySelector('.story-open'));
+}));
 test('跟同名的另一位聊完：伺服器說 twin 才出一行提示', { timeout: 60000 }, () => open({}, async page => {
   const talk = async twin => { await page.evaluate(twin => { w.twin = twin; void w.ui.open({ key: 'a:1:1,1', id: 1, card: { show: () => true, face() {}, expand: box => document.querySelector('.odin-explore').append(box) }, done() { document.querySelector('.odin-story')?.remove(); } }); }, twin); await page.waitForSelector('.odin-story-bye'); await page.evaluate(() => document.querySelector('.odin-story-bye').click()); await page.waitForTimeout(100); return page.textContent('.story-gained'); };
   assert.doesNotMatch(await talk(false), /另一位/); assert.equal(await talk(true), '你要找的是另一位，頭上有驚嘆號。');
