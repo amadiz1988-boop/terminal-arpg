@@ -412,6 +412,7 @@
     "odin-story-flora.mjs",
     "odin-story-replay.mjs",
     "odin-story-choice.mjs",
+    "odin-story-door.mjs",
     "odin-town-dye.mjs",
     "odin-town-greet.mjs",
     "odin-town-travel.mjs",
