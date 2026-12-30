@@ -11,13 +11,14 @@ const seedOf = text => Array.from(String(text ?? '')).reduce((n, c) => (n * 31 +
 function white(px) { const bins = [0, 1, 2].map(() => new Uint32Array(256)); let n = 0; for (let i = 0; i < px.length; i += 28) { n++; for (let c = 0; c < 3; c++) bins[c][px[i + c]]++; } return bins.map(b => { let v = 255, left = n * 0.03; while (v > 0 && (left -= b[v]) > 0) v--; return Math.max(200, v); }); }
 
 // 畫上去：把圖當成透明的顏料。a＝顏料多濃，亮處是 0；疊在紙色上剛好等於「紙 × 圖」
-// bleed：哪幾邊伸到紙外（l r t b），那一邊不用收；low：下緣讓字，沿一道弧淡掉 [左或右比較低, 高的那一頭在幾成高, 弧有多深（幾成高）, 多彎]
+// bleed：伸到紙邊（l r 照樣不規則淡掉，不留一刀切的直邊；t b 不用收）；low：下緣讓字，沿一道弧淡掉 [左或右比較低, 高的那一頭在幾成高, 弧有多深（幾成高）, 多彎]
 export function wash(px, w, h, k, seed, { bleed = '', low = null } = {}) {
-  const W = white(px), cw = w / k, ch = h / k, reach = Math.min(16, Math.min(cw, ch) * 0.07), far = 1e4, L = bleed.includes('l') ? far : 0, R = bleed.includes('r') ? far : 0, T = bleed.includes('t') ? far : 0, B = bleed.includes('b') || low ? far : 0, bow = low && Array.from({ length: w }, (_, x) => ch * (low[1] + low[2] * (low[0] === 'right' ? x / w : 1 - x / w) ** low[3]));
+  const W = white(px), lr = bleed.includes('l'), cw = w / k, ch = h / k, reach = Math.min(16, Math.min(cw, ch) * 0.07), far = 1e4, T = bleed.includes('t') ? far : 0, B = bleed.includes('b') || low ? far : 0, bow = low && Array.from({ length: w }, (_, x) => ch * (low[1] + low[2] * (low[0] === 'right' ? x / w : 1 - x / w) ** low[3]));
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     let r = px[i] / W[0], g = px[i + 1] / W[1], b = px[i + 2] / W[2]; const l = r * 0.3 + g * 0.59 + b * 0.11, X = x / k, Y = y / k; let edge = 1, rim = 0;
-    const dx = Math.min(X + L, cw - X + R), dy = Math.min(Y + T, ch - Y + B), q = 20, d = dx < q && dy < q ? q - Math.hypot(q - dx, q - dy) : Math.min(dx, dy); // 圓角
+    const dx = Math.min(X, cw - X), dy = Math.min(Y + T, ch - Y + B), q = 20, d = dx < q && dy < q ? q - Math.hypot(q - dx, q - dy) : Math.min(dx, dy); // 圓角
     if (d < reach + 9) { const t = d - reach * (0.05 + 0.8 * noise(X / 38 + seed, Y / 38) + 0.15 * noise(X / 11 + seed * 3, Y / 11)) + noise(X / 1.7, Y / 1.7 + seed) - 0.5, thin = d - reach * 0.7 * noise(X / 19 + seed * 5, Y / 19); edge = 0.6 * ease(-0.5, 3.2, t) + 0.4 * ease(-1, 9, thin); rim = ease(7, 1.5, t) * ease(-1, 1.5, t) * ease(0.06, 0.4, 1 - l); } // 濃的一層收在裡面、有顏料的地方邊上深一點（天空不描邊），外面再暈一層淡的
+    if (lr && Math.min(X, cw - X) < 64) edge *= ease(0, 1, (Math.min(X, cw - X) - 40 * noise(Y / 52 + seed * 7, X < cw / 2 ? 3 : 9) ** 1.3 - 7 * noise(Y / 9 + seed, X / 9)) / 17); // 伸到紙邊的兩側：有深有淺慢慢淡掉
     if (bow) edge *= ease(0, 1, (Math.min(bow[x], ch - 12) - Y) / 34 + 0.5 + (noise(X / 60 + seed, Y / 60) - 0.5) * 0.5 + (noise(X / 9, Y / 9 + seed) - 0.5) * 0.16); // 下緣：一道慢慢淡掉的弧
     const deep = 0.95 * (1 - 0.1 * rim), tone = v => Math.min(1, (1 - (1 - (l + (v - l) * 0.86)) * 0.94) * deep / 0.94 + 0.012); r = tone(r); g = tone(g); b = tone(b);
     const a = 1 - Math.min(r, g, b); if (a <= 0.004 || edge <= 0) { px[i + 3] = 0; continue; }

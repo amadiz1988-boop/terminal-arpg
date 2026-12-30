@@ -408,6 +408,8 @@
     "odin-story-turn.mjs",
     "odin-story-index.mjs",
     "odin-story-ink.mjs",
+    "odin-story-layout.mjs",
+    "odin-story-flora.mjs",
     "odin-story-replay.mjs",
     "odin-story-choice.mjs",
     "odin-town-dye.mjs",
