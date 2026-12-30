@@ -1088,6 +1088,7 @@
     "odin-ship-voyage.mjs",
     "odin-ship-desk.mjs",
     "odin-ship-stage.mjs",
+    "odin-ship-sea.mjs",
     "odin-ship-draw.mjs",
     "odin-ship-bare.mjs",
     "odin-ship-crew.mjs",

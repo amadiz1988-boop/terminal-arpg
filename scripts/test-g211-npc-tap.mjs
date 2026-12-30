@@ -16,13 +16,13 @@ import { line } from './npc-chat-report.mjs';
 // 假台詞：真的那一份是私有資料，隨語音包上線（deploy-211/npc-voice-release.mjs 逐句核對錄音）
 const says = id => Object.fromEntries(Object.entries({ hi: 3, door: 2, gate: 1, shop: 2, friend: 2, meet: 2, chat: 2, free: 1, cold1: 1, cold2: 1, cold3: 1 }).map(([k, n]) => [k, Array.from({ length: n }, (_, i) => `${id}測試${k}第${i}句${['friend', 'chat'].includes(k) ? '{誰}' : ''}。`)]));
 const WORDS = Object.fromEntries([19009, 19005, 19000, 19007].map(id => [id, says(id)])), IDS = [19009, 19005, 19000, 19007], FRAME = 50, tick = () => new Promise(r => setImmediate(r));
-function town({ ids = IDS, spots = [[103, 100], [97, 100], [100, 108], [100, 92]], hint = null } = {}) {
+function town({ ids = IDS, spots = [[103, 100], [97, 100], [100, 108], [100, 92]], hint = null, tales = [] } = {}) {
   let t = 0, seed = 7; const w = { hero: [100, 100], allowed: true, open: null, log: [], paused: [], mind: { why: 'free' }, t: () => t, asked: 0 }, roll = () => (seed = seed * 16807 % 2147483647) / 2147483647, store = new Map();
   const actors = w.actors = ids.map((id, k) => ({ p: { c: { id } }, x: spots[k][0], y: spots[k][1], guest: null })), dist = q => Math.max(Math.abs(q.x - w.hero[0]), Math.abs(q.y - w.hero[1]));
   w.manners = createManners({ charId: () => 9, clock: () => Date.UTC(2026, 11, 26, 2) + t, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, lines: () => null, roll });
   const g = w.g = createGreeter({ lines: LINES, polite: w.manners, allowed: () => w.allowed, walkable: () => true, now: () => t, roll, words: async id => { w.asked++; return WORDS[id]; }, nameOf: () => '小明', mind: () => w.mind, pause: q => w.paused.push(q), foot: () => ({ x: 1, y: 1 }),
     at: (x, y) => { const q = actors[x]; if (!q) return null; const p = q.guest ? g.pose(q.guest, {}) : { x: q.x, y: q.y, d: 0 }; return { q, x: p.x, y: p.y, d: p.d }; },
-    bar: { open: (id, text, look, from) => { w.open = { id, text, from }; }, close: () => { w.open = null; return false; }, shoo() {}, ...(hint && { hint, wantsHint: () => true }) },
+    tale: id => (tales.includes(id) ? String(id) : null), bar: { tale: id => { w.open = { id, tale: true }; }, open: (id, text, look, from) => { w.open = { id, text, from }; }, close: () => { w.open = null; return false; }, shoo() {}, ...(hint && { hint, wantsHint: () => true }) },
     people: r => actors.map(q => ({ q, x: q.x, y: q.y, d: dist(q) })).filter(p => p.d <= r), busy: () => [], next: (q, after) => ({ x: q.x, y: q.y, d: 4, t: after + 9000 }), edge: () => [], toward: () => null, off() {}, hero: () => w.hero, emo: (q, id) => w.log.push(['emo', q.p.c.id, id]), say: (q, text) => w.log.push(['say', q.p.c.id, text]), show: () => true });
   w.run = async (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { g.frame(); await tick(); each?.(actors.map(q => (q.guest ? g.pose(q.guest, {}) : { x: q.x, y: q.y }))); } }; w.said = () => w.log.filter(v => v[0] === 'say').map(v => v[2]); w.name = () => g.diagnostics().name; g.enter(); return w;
 }
@@ -32,6 +32,10 @@ test('★點一下閒著的居民：停在原地、轉過來、說他自己的�
   assert.equal(s.g.tap(0, 0, {}), true); assert.equal(s.g.tap(0, 0, {}), true); await s.run(1200); assert.equal(s.name(), 'wait'); assert.equal(s.open.id, 19009); assert.deepEqual(s.open.from, { by: 'player' }); assert.ok(WORDS[19009].hi.includes(s.said()[0])); assert.equal(s.said().length, 1, '連點兩下只有一次');
   const p = s.g.pose(s.actors[0].guest, {}); assert.deepEqual([p.x, p.y, p.go, p.d], [103, 100, false, 2]); // 他在東邊，臉朝西
   assert.equal(s.g.hold(60000), true); await s.run(20000); assert.equal(s.name(), 'wait'); s.g.part('end', false); let was = null; await s.run(30000, L => { if (was) assert.ok(Math.hypot(L[0].x - was.x, L[0].y - was.y) < 0.6); was = L[0]; }); assert.equal(s.actors[0].guest, null); assert.equal(s.manners.calm(), true);
+});
+test('★有劇情的人：好幾位還在走回去時點他，照樣開劇情，不能沒反應', async () => {
+  const ids = [19009, 19005, 19007, 19005, 19009, 19000], s = town({ ids, spots: [[103, 100], [97, 100], [100, 103], [100, 97], [103, 103], [97, 97]], tales: [19000] });
+  for (let k = 0; k < 5; k++) { s.g.tap(k, 0, {}); await s.run(400); } assert.equal(s.g.diagnostics().going, 3); assert.equal(s.g.tap(5, 0, {}), true); await s.run(3000); assert.deepEqual(s.open, { id: 19000, tale: true });
 });
 test('離得遠的自己走過來；點他、又不聊了，不算拒絕他', async () => {
   const s = town(); s.g.tap(2, 0, {}); await s.run(1200); assert.equal(s.name(), 'come'); await s.run(5000); assert.equal(s.name(), 'wait'); const p = s.g.pose(s.actors[2].guest, {}); assert.ok(Math.max(Math.abs(p.x - 100), Math.abs(p.y - 100)) <= 3);
