@@ -92,8 +92,8 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {
       const t = current(), open = maps(account); if (!t || !open.size) return false;
-      const ids = String(id).includes(':') ? t.bind.at(String(id).split(':').slice(0, 3).join(':')) : [t.bind.cast(id)];
-      return ids.some(who => who && t.bind.rows[who]['狀態'] === '到得了' && open.has(t.bind.rows[who]['地圖']));
+      const ids = String(id).includes(':') ? t.bind.at(String(id).split(':').slice(0, 3).join(':')) : t.bind.body(id);
+      return ids.some(who => t.bind.rows[who]['狀態'] === '到得了' && open.has(t.bind.rows[who]['地圖']));
     },
   };
 }
