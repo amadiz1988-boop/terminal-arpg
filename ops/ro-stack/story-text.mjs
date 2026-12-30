@@ -83,9 +83,14 @@ async function readBind(source, report, air) {
       if (!SPOT.test(spot)) report.warn(id, '點擊位置格式不對，這一格點不到'); else if (!(spots[spot] ??= []).includes(id)) spots[spot].push(id);
     }
   }
+  // 會走動的人出門後，他原本站的那一格就沒人了：綁在那一格的另一位改由他開口，和同一格好幾位一樣輪流
+  const bodies = dict(); for (const c in casts) bodies[c] = [casts[c]];
+  for (const spot in spots) { const [, map, cls] = SPOT.exec(spot); if (casts[cls] && rows[casts[cls]]['地圖'] === map) for (const id of spots[spot]) if (!bodies[cls].includes(id)) bodies[cls].push(id); }
   return Object.freeze({
     rows: Object.freeze(rows),
     cast: npcId => casts[String(npcId)] ?? null,
+    body: npcId => bodies[String(npcId)] ?? [], // 這個會走動的角色替誰開口，本人排第一
+    walks: Object.freeze(Object.fromEntries(Object.entries(bodies).flatMap(([c, ids]) => ids.map(id => [id, c])))), // 劇情編號 → 他跟著哪個會走動的角色
     // 同一格有好幾位就全部回，照對照表的順序；輪流開由呼叫的人決定
     at: spot => {
       const m = SPOT.exec(String(spot)); if (!m) return [];

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
-import { BOOK_MAX, REPLY_MAX, emptyProgress, step } from '../ops/ro-stack/story-engine.mjs';
+import { BOOK_MAX, REPLY_MAX, emptyProgress, peopleOn, step } from '../ops/ro-stack/story-engine.mjs';
 import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
 import { hasClue, loadStory, meets, wasAsked } from '../ops/ro-stack/story-text.mjs';
 
@@ -152,6 +152,13 @@ void test('距離：站著的 6 格內；會走動的只看同一張地圖；拿
 });
 void test('同一格兩位輪流開', async () => {
   const w = rig({ text: await story(s => { s.bind = s.bind.replace('"testmap:111:12,10;', '"testmap:?:10,10; testmap:111:12,10;'); }) }), who = []; for (let i = 0; i < 3; i++) who.push((await w.do({ op: 'open', spot })).npc); assert.deepEqual(who, ['TST-002', 'TST-003', 'TST-002']);
+});
+void test('會走動的人出門後，綁在他原本那一格的另一位由他開口：輪流、不看距離、記號和名單都掛在他身上；別張地圖同編號的不算', async () => {
+  const bind = at => story(s => { s.bind = s.bind.replace('"testmap:111:12,10; testmap:111:20,10"', `"${at}"`); }), w = rig({ text: await bind('testmap:9001:12,10') }), who = []; w.at = { map: 'testmap', x: 300, y: 300 };
+  for (let i = 0; i < 3; i++) who.push((await w.do({ op: 'open', cast: i ? 9001 : '9001' })).npc); assert.deepEqual(who, ['TST-001', 'TST-003', 'TST-001']);
+  assert.equal((await w.do({ op: 'open', cast: 9001 })).npc, 'TST-003'); const got = await w.ask('TST-003', 'q1'); assert.equal(got.status, 'CONFIRMED', got.error); assert.equal(got.gained.length, 1, '他給的線索拿得到');
+  const text = await bind('testmap:9001:12,10'), keys = (t, id) => peopleOn(t, 'testmap').find(n => n.id === id).keys; assert.deepEqual(keys(text, 'TST-003'), ['9001', 'testmap:9001:12,10']); assert.deepEqual(keys(text, 'TST-001'), ['9001']);
+  const other = await bind('other:9001:12,10; testmap:111:20,10'); assert.deepEqual(other.bind.body(9001), ['TST-001']); assert.deepEqual(keys(other, 'TST-003'), ['other:9001:12,10', 'testmap:111:20,10']); assert.deepEqual(other.bind.body('沒有'), []);
 });
 void test('同一個指令送兩次：線索只有一條、結果一樣、不再寫；第 33 個以前的才忘掉', async () => {
   const w = rig(); await w.ask('TST-001', 'q1'); const commandId = randomUUID(), body = { commandId, op: 'ask', npc: 'TST-001', ask: 'q2' };

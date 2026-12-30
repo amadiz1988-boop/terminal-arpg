@@ -415,6 +415,11 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       if (deck) on = true; else if (!on || !town) return; // 劇本還沒到：到了那一刻 adopt 自己會帶上
       leave(); adopt(deck); for (const p of people) { const q = own.get(p.who); if (q) Object.assign(p, { own: q.own, bad: q.bad }); } greeter?.enter(map);
     },
+    watch(gid, way, ms) { // 抬頭看天上（odin-sky-events.mjs）：停下腳步、轉向那個方位，之後照原路晚一點點走。不是他們＝false
+      const q = gid >= GID && gid < GID + SPAN ? line.find(p => p.gid === gid && p.on) : null; if (!q) return false; if (last === null || q.guest) return true;
+      if (q.at.go && q.lag < LIFE.halt * 1.5) { q.halt = now() + ms; q.lag ||= 1; whereIs(q, town.time(last), q.at); }
+      glance(q, [q.at.x + way[0] * 50, q.at.y + way[1] * 50], now(), ms); return true;
+    },
     greet(make) { greeter = make(guests); wake(); if (on) greeter.enter(map); },
     elsewhere(id, out) { if (out) elsewhere.add(id); else elsewhere.delete(id); due = -Infinity; }, // 這支手機把他演在別處（野外）：城裡先不畫，也不會來打招呼；false＝照行程回來
     async around(name, at) { // logo 階段：進場時畫面上會有哪幾位（頁面先載他們第一句的聲音）
