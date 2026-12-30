@@ -1476,16 +1476,19 @@ function applyStory() {
     layer: () => document.querySelector('.odin-explore:not([hidden])'), shelf: () => document.querySelector('.odin-explore'), voice: npcVoiceAudio, faces: () => Promise.all([loadHeroCardFiles(), loadLookFaces().catch(() => ({}))]).then(([files, look]) => ({ town: files.faces, look })), hush: on => odinNpcVoice?.hold(on) }); });
   odinStoryLoad.then(() => { odinStory.allow(chatCapabilities?.story); if (odinExploreLoad) void loadOdinRblStage().then(stage => odinStory.stage(stage)); }, error => { odinStoryLoad = null; console.warn('Story unavailable', error); });
 }
+let npcTalking = 0; // 正開著幾個聊天窗
 const openNpcTalk = async options => {
   const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   const voiceAudio = fixedVoice || liveVoice ? npcVoiceAudio() : undefined;
-  odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
-  const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
+  odinNpcVoice?.hold(true); npcTalking++; // 聊天窗開著，打招呼的聲音讓開
+  const done = result => { npcTalking--; odinNpcVoice?.hold(false); options.done?.(result); };
   try {
-    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
-  } catch (error) { odinNpcVoice?.hold(false); throw error; }
+    const { openNpcChat } = await import('./odin-npc-chat.mjs'), g = options.greeting; // 他主動開的窗：兩句現成的話，錄音網址遇到他時就問好了；網路慢也不等太久，先開窗
+    const urls = g && fixedVoice ? await Promise.race([Promise.all([g.text, g.bye].map(text => odinNpcVoice?.clip(options.npc.id, text) ?? null)), new Promise(ok => { setTimeout(ok, 900, []); })]) : [];
+    return openNpcChat({ ...options, ...(g && { greeting: { ...g, urls } }), done, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
+  } catch (error) { npcTalking--; odinNpcVoice?.hold(false); throw error; }
 };
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text, tapped) => odinNpcVoice?.speak(id, text, tapped), voice: { can: () => odinNpcVoice?.can() === true, near: (...a) => odinNpcVoice?.near(...a), leave: () => odinNpcVoice?.leave(), opener: id => odinStory?.opener(id) ?? null, planned: new Map(), // near：整座城的第一句先載，看得到的排前面；planned：挑好的那一句
+const npcTalk = { busy: () => npcTalking > 0, about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text, tapped) => odinNpcVoice?.speak(id, text, tapped), voice: { can: () => odinNpcVoice?.can() === true, near: (...a) => odinNpcVoice?.near(...a), leave: () => odinNpcVoice?.leave(), opener: id => odinStory?.opener(id) ?? null, planned: new Map(), // near：整座城的第一句先載，看得到的排前面；planned：挑好的那一句
     after: async (npc, lines, scene) => { odinNpcVoice?.after(npc, lines); if (!scene) return; const { urls } = await npcPost({ ...scene, commandId: crypto.randomUUID(), op: 'peek', npc }).catch(() => ({})); if (urls?.length) odinNpcVoice?.after(npc, lines, urls); } }, // 剛開口的這位接下來會說的：表情的回應、「要聊聊嗎」的第一句（伺服器先算好）
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 // 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）

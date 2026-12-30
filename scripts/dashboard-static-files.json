@@ -389,6 +389,7 @@
     "odin-sea-surge.mjs",
     "odin-wade.mjs",
     "odin-trip-lines.mjs",
+    "odin-chat-patience.mjs",
     "odin-npc-chat.mjs",
     "odin-npc-voice.mjs",
     "odin-npc-sys-lines.mjs",
