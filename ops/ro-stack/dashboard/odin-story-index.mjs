@@ -2,9 +2,9 @@
 // 目錄只列伺服器給的章（沒開的不在裡面）和已經拿到的頁；還沒拿到章名的只寫「第幾章」。別章有幾頁要翻過去才知道，所以頁碼只寫正在看的這一章。
 const MARKS = 7, STEPS = [34, 28, 24, 20, 17], WIDE = 168, spots = new WeakMap(); // MARKS：章名前面的小圖有幾個，輪著用（--journal-marks，圖不在就空著）；STEPS：名字太長就小一級，WIDE 是框裡能用的寬；spots：目錄上哪個頁碼是誰的
 const NUM = '〇一二三四五六七八九', han = n => (n < 10 ? NUM[n] : `${n < 20 ? '' : NUM[Math.floor(n / 10)]}十${n % 10 ? NUM[n % 10] : ''}`), chapterNo = n => `第${n < 100 ? han(n) : n}章`;
-const dayOf = ms => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms).split('-').map(Number); return `${[...String(y)].map(c => NUM[c]).join('')}年${han(m)}月${han(d)}日`; }; // 台灣時間
-export const nameSize = name => { const w = [...name].reduce((n, c) => n + (/[\u0000-\u00ff]/.test(c) ? 0.58 : 1.04), 0); return STEPS.find(s => s * w <= WIDE) ?? Math.max(12, Math.floor(WIDE / w)); };
-const maker = doc => (tag, cls, text = '') => { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+const dayOf = ms => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms).split('-').map(Number); return `${String(y).replace(/\d/g, c => NUM[c])}年${han(m)}月${han(d)}日`; }; // 台灣時間
+export const nameSize = name => { const w = [...name].reduce((n, c) => n + (c < '\u0100' ? 0.58 : 1.04), 0); return STEPS.find(s => s * w <= WIDE) ?? Math.max(12, Math.floor(WIDE / w)); };
+const maker = doc => function make(tag, cls, text = '') { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
 const pageNo = (el, target) => { const n = el('span', 'story-toc-no'); if (target) spots.set(n, target); return n; };
 
 /** go(章)：翻到那一章的第一頁；resize()：展開、收起之後重新排頁 */
@@ -35,7 +35,7 @@ const dot = (e, on) => { if (on === (e.dataset.unread === '1')) return; if (on) 
 export const numbers = body => [...body.querySelectorAll('.story-toc-no')].map(n => { const t = spots.get(n); return [n, typeof t === 'string' ? body.querySelector(t) : t]; }).filter(([, t]) => t);
 
 /** 序第一次翻到：字像墨水一行一行滲出來，3 秒內；done() 之後就是完整的字。回傳「馬上全部出現」 */
-export function inkIn(preface, done, win = window) {
+export function inkIn(preface, done) {
   const doc = preface.ownerDocument, ps = [...preface.querySelectorAll('p')], was = ps.map(p => p.textContent), range = doc.createRange(), lines = [];
   for (const p of ps) { const node = p.firstChild, text = p.textContent, cuts = []; let i = 0, top = null; for (const ch of text) { range.setStart(node, i); range.setEnd(node, i + ch.length); const y = range.getClientRects()[0]?.top; if (y !== undefined && (top === null || Math.abs(y - top) > 8)) { cuts.push(i); top = y; } i += ch.length; } p.replaceChildren(...cuts.map((a, n) => { const s = doc.createElement('span'); s.textContent = text.slice(a, cuts[n + 1]); lines.push(s); return s; })); }
   const gap = Math.min(190, 1900 / lines.length), runs = lines.map((s, i) => s.animate([{ opacity: 0, filter: 'blur(2.5px)' }, { opacity: 0.55, filter: 'blur(1px)', offset: 0.45 }, { opacity: 1, filter: 'none' }], { duration: 900, delay: i * gap, easing: 'ease-out', fill: 'backwards' })); delete preface.dataset.dry; let over = false;
