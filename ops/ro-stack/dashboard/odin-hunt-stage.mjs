@@ -90,7 +90,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const diary = createHuntDiary({ loading, storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), ...alike.odd(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), keys: Number(keys.diagnostics().live === true), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
   let crown = null; const panes = createPanes({ track: trackGlState }), keys = createKeyGlass({ track: trackGlState }); // iphone-hang 18:00：GL 狀態讀 odin-gfx 記下的值
-  try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); keys.lost(); }); Renderer.canvas?.addEventListener('webglcontextrestored', () => diary.note('restored')); } catch { /* no canvas yet */ }
+  try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); keys.lost(); }); } catch { /* no canvas yet */ }
   // iphone-hang 17:15（一按沉浸就卡死）：進場後第一次畫子畫面／分格各記一筆（step pip1／comic1），下次卡死看得到死在哪一步。
   // iphone-hang 18:00：主畫布實際的多重取樣數（gl.SAMPLES 問的是目前綁的繪製緩衝，所以只在綁著預設緩衝時問、記下來；切全螢幕／視窗時畫布換大小，同樣在水位列裡）
   let samples = null;
@@ -498,7 +498,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     pose(fn) { directed ??= director.frame; director.frame = fn ? function (...a) { const show = directed.apply(this, a); return show && fn(show); } : directed; }, // 測試頁（phone-lab ?ab=covered）：導演的每一格換成固定的擺法；null＝照導演的。平常不叫
     crown(part) { crown = part; }, drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
     ridge: cinema.ridge, warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
-    contextRestored() { pulse?.load(); panes.lost(); unseen?.contextRestored(); keys.lost(); crown?.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
+    contextRestored() { diary.note('restored'); pulse?.load(); panes.lost(); unseen?.contextRestored(); keys.lost(); crown?.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },
     // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。

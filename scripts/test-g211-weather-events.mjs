@@ -110,11 +110,16 @@ const nowCheck = E => {
   for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
 };
 void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
-void test('台詞表和台詞庫文件逐字相同、順序相同（51 句）；停用的都寫了原因', () => {
+void test('台詞表和台詞庫文件逐字相同、順序相同（163 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
-  assert.equal(doc.length, 51); assert.deepEqual(spots.LINES.map(l => l.text), doc);
+  assert.equal(doc.length, 163); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
   assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31, 46]);
+});
+void test('天氣的每一則第一句都有錄音可念；補錄的句子不改變排程會去的地方', () => {
+  for (const from of STARTS) for (let c = events.cycleAt(from); c < events.cycleAt(from) + 360; c++) for (const n of events.cycleNotices(c)) if (!n.event.show) assert.equal(n.words[0].voice, true, `${n.event.kind} ${n.event.place} ${n.moment}`);
+  for (const l of spots.LINES.filter(x => x.more)) assert.ok(!l.off && !l.when && ['ahead', 'now'].includes(l.say), l.text);
+  assert.deepEqual(spots.placesOf('eclipse').toSorted(), ['吉芬', '普隆德拉'].toSorted());
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;

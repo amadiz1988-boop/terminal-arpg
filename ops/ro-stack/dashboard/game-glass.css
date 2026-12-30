@@ -1027,6 +1027,7 @@ button.hero-shut.hero-shut.hero-shut.hero-shut.is-alone { top: auto; right: 8px;
 .odin-chat-dots i:nth-child(2) { animation-delay: 0.16s; } .odin-chat-dots i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes odin-chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
 .odin-chat-note { margin: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 1.4; } .odin-chat-note[hidden] { display: none; }
+.odin-chat .sound-off, .sound-off { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 18px; font-size: 15px; font-weight: 700; } /* 聲音已關，點這裡打開（npc-voice-player.mjs askSound） */
 .odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排 */
 .odin-chat .odin-chat-asks .lg-key { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; white-space: normal; } .odin-chat-asks[data-off="yes"] .lg-key { opacity: 0.5; }
 .odin-chat .odin-chat-mic[hidden] { display: none; }

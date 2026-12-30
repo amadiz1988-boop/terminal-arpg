@@ -83,7 +83,7 @@ export const wrapTime = t => { const x = num(t, 0) % LOOP; return x < 0 ? x + LO
 // ---- 這一格要畫什麼（純計算，不碰 GL）：null＝什麼都不做 ----
 // o：{ kind, strength 0～1, time 秒, sun／moon 方向（Legacy 世界座標，不必正規化）, night 0～1, cover 0～1, airTop 地平線空氣高度的正弦, toward 極光與流星朝哪個方位（度，預設北）, leaving }
 export function wonderPlan(o, modelView, projection) {
-  if (!o || !WONDERS.includes(o.kind) || !(o.strength > 0)) return null;
+  if (!o || !WONDERS.includes(o.kind) || !(o.strength > 0 || o.kind === 'meteors')) return null; // 流星預報期強度是 0，但那時就有流星：畫不畫只看有沒有流星（下面 stars.n）
   const strength = clamp01(o.strength), gate = wonderGate(o.kind, o);
   if (gate <= 0.004) return null;
   const from = skyRows(modelView, projection), over = o.kind === 'meteors' && o.stars?.over === true; // over：俯視的流星，畫在人和地面的上空，不必有天空
@@ -170,16 +170,16 @@ export function createWonders() {
   }
   return {
     // 預報期先把著色器送出去編（不等）；不叫也可以，第一次畫時才編
-    prepare(gl, kind) { if (!failed) for (const name of NEED[kind] ?? []) if (!programs.has(name)) submit(gl, name); },
+    prepare(gl, kind) { for (const name of NEED[kind] ?? []) if (!programs.has(name)) submit(gl, name); },
     // 天空畫完、模型畫之前。Legacy 的狀態（深度測試 LEQUAL、寫深度、混色 SRC_ALPHA／ONE_MINUS_SRC_ALPHA）原樣還回去。回傳這一格有沒有畫
     draw(gl, modelView, projection, o) {
-      if (failed) return false;
       const plan = wonderPlan(o, modelView, projection);
       if (!plan) return false;
       try {
         this.prepare(gl, plan.kind);
         for (const name of NEED[plan.kind]) if (!ready(gl, name)) return false;
-      } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky wonders unavailable', error); return false; }
+        failed = false;
+      } catch (error) { failed = true; this.free(gl); throw error; } // 誰叫的誰決定停多久（odin-weather-stage.mjs guard）；下一次畫時重編
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) { view[col * 3 + row] = modelView[col * 4 + row]; world[col * 3 + row] = modelView[row * 4 + col]; }
       vao ??= gl.createVertexArray(); // 空的：沒有任何頂點資料，也不動 Legacy 預設那一個
       const before = counts.draws, plain = plan.kind === 'eclipse' || plan.kind === 'bloodmoon';

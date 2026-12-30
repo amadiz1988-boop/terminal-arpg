@@ -17,12 +17,13 @@ const mutants = [
   ['wrong range offsets', "'content-range': `bytes ${start}-${end}/${size}`", "'content-range': `bytes 0-${end}/${size}`"],
   ['wrong body bytes', 'createReadStream(target, { start, end })', 'createReadStream(target, { start: 0, end: end - start })'],
   ['whole-file readFile', 'await pipeline(createReadStream(target, { start, end }), response);', 'response.end((await readFile(target)).subarray(start, end + 1));'],
-  ['audio loses original cache policy', "'cache-control': audio ? staticCacheControl(pathname) : 'public, max-age=86400',", "'cache-control': 'public, max-age=86400',"],
+  ['audio loses original cache policy', "audio ? staticCacheControl(pathname) : 'public, max-age=86400',", "'public, max-age=86400',"],
   ['verified audio loses immutable metadata', 'const immutable = audio ? verifiedServiceMediaHeaders(pathname, size, securityHeaders) : null;', 'const immutable = null;'],
   ['If-None-Match ignored', "etag && etagMatches(request.headers['if-none-match'], etag)", 'false'],
   // tw-bgm R2: a content-named client mp3's ETag, every mp3's Last-Modified, and the conditional requests they answer.
   ['any immutable path is a content name', "const named = audio && staticCacheControl(pathname).endsWith('immutable') ?", 'const named = audio ?'],
-  ['content name hash length', '/\\.([0-9a-f]{16})\\.mp3$/.exec(pathname)', '/\\.([0-9a-f]{15})\\.mp3$/.exec(pathname)'],
+  ['content name hash length', '/\\.([0-9a-f]{16})\\.(?:mp3|ogg)$/.exec(pathname)', '/\\.([0-9a-f]{15})\\.(?:mp3|ogg)$/.exec(pathname)'],
+  ['OGG bypasses Range', "extname(target).toLowerCase() === '.ogg' ||", 'false ||'],
   ['content name not an ETag', "const etag = immutable?.etag ?? (hash ? `\"${hash}\"` : undefined);", 'const etag = immutable?.etag;'],
   ['ETag header not sent', '    ...(etag ? { etag } : {}),', ''],
   ['Last-Modified not sent', "    'last-modified': modified.toUTCString(),", ''],
@@ -59,8 +60,8 @@ test('BGM range regressions are killed through HTTP, not by load errors or timeo
   const baseline = run();
   assert.equal(baseline.error, undefined);
   assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
-  assert.match(baseline.stdout, /^# tests 44$/m);
-  assert.match(baseline.stdout, /^# pass 44$/m);
+  assert.match(baseline.stdout, /^# tests 45$/m);
+  assert.match(baseline.stdout, /^# pass 45$/m);
   let killed = 0;
   for (const [name, from, to, file = 'dashboard.mjs'] of mutants) {
     assert.equal(sources[file].split(from).length, 2, `${name}: unique anchor`);
