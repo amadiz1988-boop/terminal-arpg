@@ -9,7 +9,7 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { createNpcChat } from '../ops/ro-stack/npc-chat.mjs';
 import { createNpcStory, createStoryStore } from '../ops/ro-stack/npc-story.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
-import { emptyProgress, guide, markOf, marksOn, step } from '../ops/ro-stack/story-engine.mjs';
+import { emptyProgress, guide, isSideClue, markOf, marksOn, openPart, step } from '../ops/ro-stack/story-engine.mjs';
 import { createStory } from '../ops/ro-stack/story-service.mjs';
 import { loadStory } from '../ops/ro-stack/story-text.mjs';
 
@@ -306,4 +306,46 @@ void test('走完一條線索，整段網路內容裡找不到還沒拿到的線
 void test('推送管道：走既有的 social 事件，只到這個帳號自己的畫面', () => {
   const frames = [], viewer = (accountId, over = {}) => ({ accountId, delta: true, closed: false, ...over }), mine = viewer(7), fake = { byCharacter: new Map([[70, new Set([mine, viewer(8), viewer(7, { closed: true }), viewer(7, { delta: false })])]]), write: (v, frame) => frames.push([v, frame]), publishOwn: StateSseBroker.prototype.publishOwn };
   StateSseBroker.prototype.publishStory.call(fake, 70, 7, { status: 'PUSHED', off: true }); assert.equal(frames.length, 1); assert.equal(frames[0][0], mine); assert.match(frames[0][1], /^event: social\n/m); assert.deepEqual(JSON.parse(/^data: (.*)$/m.exec(frames[0][1])[1]), { v: 1, t: 'social', cid: 70, characterId: 70, story: { status: 'PUSHED', off: true } });
+});
+
+// ---- 只開幾章 ----（第 2 章的 C008：阿湯的 q5 會給；磚頭只有這一條。老鐘、阿隔只有支線。路人只有閒聊）
+const parts = s => {
+  wide(s); s.c.clues.push({ id: 'C008', name: '第二章的線索', chapter: 2, page: '第二章的內文', hint: '第二章的提示' }); const { npcs } = s.t;
+  npcs.find(n => n.id === 'TST-001').asks.push({ id: 'q5', ask: '第二章的題？', text: '第二章的回答。', gives: ['C008'] }); s.c.puzzles.find(z => z.id === 'P02').needs = ['C003', 'C008'];
+  npcs.push({ id: 'TST-005', name: '磚頭', open: '第二章的開場。', asks: [{ id: 'q1', ask: '第二章的磚？', text: '第二章的磚。', gives: ['C008'] }] }, { id: 'TST-006', name: '路人', open: '（假的）路過。', asks: [{ id: 'q1', ask: '去哪？', text: '回家。' }] });
+  s.bind = `${s.bind.trimEnd()}\nTST-005,TST-005,磚頭,測試村,testmap,街上,到得了,否,"testmap:70:11,11",\nTST-006,TST-006,路人,測試村,testmap,街上,到得了,否,"testmap:71:9,9",\n`;
+};
+const ONE = { ...ON, testers: [9], indoor: true, chapters: [1], side: false }, HIDDEN = /第二章|磁鐵的事|一對老朋友|多的|支線|慢了五分鐘/;
+void test('只開第 1 章：其他章和支線的人、題目、記號、手札分頁都不出現，直接送請求也擋；解完寫後續準備中', async () => {
+  const w = await rig({ config: ONE, edit: parts }), report = await w.api.reload(); assert.deepEqual([report.chapters, report.side], [[1], false]);
+  const look = await w.do({ op: 'look' }); assert.deepEqual([...new Set(look.names)].sort(), ['告示牌', '路人', '阿匙', '阿湯'].sort()); assert.ok(!look.people.includes('testmap:70:11,11')); assert.deepEqual(Object.values(look.marks.on).filter(m => m !== 'main'), []);
+  assert.equal((await w.do({ op: 'open', spot: 'testmap:70:11,11' })).error, 'story_npc_unknown'); assert.equal(w.api.owns(w.me, 'testmap:70:11,11'), false); assert.equal(w.api.owns(w.me, 'testroom:900:5,5'), false); assert.equal(w.api.owns(w.me, 'testmap:71:9,9'), true); // 只有沒開內容的人照平常聊天，只有閒聊的人照留
+  assert.ok(!(await w.do({ op: 'open', cast: 9001 })).asks.some(a => a.id === 'q5')); assert.equal((await w.ask('TST-001', 'q5')).error, 'story_locked');
+  await w.ask('TST-001', 'q1'); await w.ask('TST-001', 'q2'); await w.ask('TST-003', 'q1'); assert.equal((await w.do({ op: 'guide', step: 2 })).guide.say, 'think');
+  const won = await w.do({ op: 'solve', clues: ['C001', 'C002'] }); assert.deepEqual([won.solved.chapter, won.solved.done], [1, true]);
+  await w.ask('TST-002', 'q2'); await w.do({ op: 'choose', choice: 'K1', option: 'a' }); await w.ask('TST-001', 'q4'); await w.do({ op: 'choose', choice: 'K2', option: 'a' }); for (const q of ['q2', 'q3']) assert.equal((await w.ask('TST-003', q)).error, 'story_locked'); // 結局要全部的章都開
+  assert.equal((await w.do({ op: 'guide', step: 1 })).guide.say, 'soon'); assert.equal((await w.do({ op: 'guide', step: 1, kind: 'side' })).guide.say, 'none');
+  const { book } = await w.do({ op: 'book' }); assert.deepEqual([book.chapters.map(c => c.chapter), book.soon], [[1], true]);
+  for (const chapter of [0, 2]) { const { book: b } = await w.do({ op: 'book', chapter }); assert.deepEqual([b.clues, b.puzzles, b.name], [[], [], undefined]); }
+  assert.deepEqual((await w.do({ op: 'look' })).marks.on, {}); assert.doesNotMatch(JSON.stringify(w.sent), HIDDEN);
+  const tester = { accountId: 9, characterId: 90 }; assert.ok((await w.do({ op: 'look' }, tester)).names.includes('磚頭')); assert.equal((await w.ask('TST-001', 'q5', tester)).gained[0].id, 'C008'); assert.equal(w.api.owns(tester, 'testroom:900:5,5'), true); // 測試名單照樣看得到全部
+});
+void test('一章一章開：改設定重讀就生效，前面的進度接得上；關回去只是不顯示，進度不丟；支線同一套', async () => {
+  const w = await rig({ config: ONE, edit: parts }), tabs = async () => (await w.do({ op: 'book' })).book.chapters.map(c => c.chapter), set = c => { w.set({ ...ONE, ...c }); return w.api.reload(); };
+  await w.ask('TST-001', 'q1'); await w.ask('TST-001', 'q2'); await w.ask('TST-003', 'q1'); await w.do({ op: 'solve', clues: ['C001', 'C002'] });
+  assert.deepEqual((await set({ chapters: [1, 2] })).chapters, [1, 2]); assert.equal((await w.ask('TST-001', 'q5')).gained[0].id, 'C008'); assert.equal((await w.do({ op: 'solve', clues: ['C003', 'C008'] })).solved.chapter, 2); assert.deepEqual(await tabs(), [1, 2]);
+  await set({}); assert.deepEqual(await tabs(), [1]); assert.equal((await w.do({ op: 'solve', clues: ['C003', 'C008'] })).error, 'story_no_link'); assert.match(w.db.progress.get(70).clues, /C008.*C004/);
+  await set({ chapters: [1, 2] }); assert.deepEqual(await tabs(), [1, 2]);
+  await set({ side: true }); w.at = { map: 'testroom', x: 5, y: 5 }; assert.equal((await w.ask('TST-004', 'q1')).gained[0].id, 'C005'); w.at = { map: 'testmap', x: 10, y: 10 }; assert.deepEqual(await tabs(), [1, 0]);
+  await set({ chapters: '1' }); assert.deepEqual((await w.do({ op: 'look' })).marks.on, {}); assert.equal((await w.ask('TST-001', 'q2')).error, 'story_npc_unknown'); // 寫錯當沒開，不當全開
+  await set({ chapters: [2] }); assert.match(w.logs.join(), /開了但解不開.*2/);
+});
+void test('只開幾章的那一份：全部開＝原本那一份；沒開的過場不放；主線支線照完整的分；不改到原本的', async () => {
+  const text = await story(parts), film = (id, kind, more) => ({ id, kind, after: [], cuts: [], ...more }), whole = { ...text, films: { files: new Set(), list: [film('F1', 'opening'), film('F2', 'chapter', { chapter: 1, after: ['P01'] }), film('F3', 'chapter', { chapter: 2, after: ['P02'] }), film('F4', 'chapter', { after: ['P02'] }), film('F5', 'cover', { chapter: 2 }), film('F6', 'ending', { ending: 'E1' }), film('S1', 'side', { choice: 'B1' })] } };
+  const before = JSON.stringify(whole.npcs), all = Object.keys(whole.chapters).map(Number), only = openPart(whole, { chapters: [1], side: false });
+  assert.equal(openPart(whole, { chapters: all, side: true }), whole); assert.deepEqual(only.films.list.map(f => f.id), ['F1', 'F2']); assert.ok(openPart(whole, { chapters: all, side: false }).films.list.some(f => f.id === 'F6'));
+  const done = { ...emptyProgress(), clues: Object.keys(whole.clues).map(c => [c, 1, 1]) }, say = t => guide(t, done, { step: 1 }, { here: 'testmap', isOpen: () => true, solve: true }).say; assert.deepEqual([say(only), say(openPart(whole, { chapters: all, side: false })), say(whole)], ['soon', 'end', 'end']); // 只有支線沒開，主線還是走得到結局
+  for (const id of Object.keys(only.clues)) assert.equal(isSideClue(only, id), isSideClue(whole, id)); 
+  const both = await story(s => { parts(s); s.c.clues.push({ id: 'C009', name: '兩邊都用', chapter: 1, page: '兩邊都用的內文', hint: '兩邊都用的提示' }); s.t.npcs.find(n => n.id === 'TST-002').asks[0].gives = ['C009']; for (const z of s.c.puzzles) if (z.id !== 'P01') z.needs.push('C009'); }); // 第 2 章和支線共用的：第 2 章沒開也還是主線
+  assert.deepEqual([both, openPart(both, { chapters: [1], side: true })].map(t => isSideClue(t, 'C009')), [false, false]); assert.equal(JSON.stringify(whole.npcs), before);
 });

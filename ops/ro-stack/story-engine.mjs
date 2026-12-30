@@ -20,7 +20,8 @@ function about(text) {
   }
   const puzzles = Object.values(text.puzzles).filter(live);
   for (const p of puzzles) { from(p.gives, { puzzle: p.id }); for (const c of p.needs) { if (!users.has(c)) users.set(c, []); users.get(c).push(p); } }
-  for (const [c, ps] of users) if (ps.every(p => isSide(text, p))) side.add(c);
+  if (text.whole) for (const c of about(text.whole).side) side.add(c); // 只開幾章的那一份：主線支線照完整的分，不因為後面的章還沒開就變支線
+  else for (const [c, ps] of users) if (ps.every(p => isSide(text, p))) side.add(c);
   for (const p of puzzles) if (isSide(text, p)) side.add(p.gives);
   const maps = new Map(); // 地圖 → 那裡到得了的人；keys＝畫面上點得到的寫法（會走動的角色編號、站著的位置）
   for (const id in text.bind.rows) {
@@ -34,6 +35,27 @@ export const giversOf = (text, clue) => about(text).givers.get(clue) ?? [], isSi
 // 支線謎題＝第 1 章裡、不是那一章大謎題的。別的章也可以有兩題，那不是支線
 const isSide = (text, p) => p.chapter === 1 && text.chapters[1]?.puzzle !== p.id;
 const chapterOf = (text, clue) => (about(text).side.has(clue.id) ? 0 : clue.chapter);
+
+// 只開這幾章（open）、開不開支線（side）：裁出一份新的，沒開的線索、題目、抉擇、結局、過場都不在裡面，直接送請求也碰不到。
+// 只有沒開內容的人整位拿掉（照沒有劇情的居民）；全部都開就是原本那一份。後面的章要用到前面的章，所以照順序開；lacks＝開了卻還解不開的章
+export function openPart(text, { chapters, side }) {
+  const all = Object.values(text.chapters).filter(live).map(c => c.chapter); if (side && all.every(n => chapters.includes(n))) return text;
+  const a = about(text), pick = (o, ok) => Object.assign(Object.create(null), Object.fromEntries(Object.entries(o).filter(([id, v]) => ok(v, id)))), every = all.every(n => chapters.includes(n)), at = c => (a.side.has(c.id) ? side : chapters.includes(c.chapter));
+  const clues = pick(text.clues, at), known = c => Object.hasOwn(clues, c), puzzles = pick(text.puzzles, z => (isSide(text, z) ? side : chapters.includes(z.chapter)));
+  const choices = pick(text.choices, c => (c.side === true ? side : every || Boolean(c.when?.has?.length && c.when.has.every(known)))), npcs = Object.create(null), keep = new Map(), todo = [];
+  const need = (who, ask) => { for (let q = text.npcs[who]?.asks?.find(x => x.id === ask); q; q = text.npcs[who].asks.find(x => x.id === q.after)) { if (!keep.has(who)) keep.set(who, new Set()); if (keep.get(who).has(q.id)) continue; keep.get(who).add(q.id); todo.push([who, q.when]); } };
+  for (const id in text.npcs) for (const q of text.npcs[id].asks ?? []) if (q.gives?.some(known) || (q.ends === true && every)) need(id, q.id);
+  for (const c of Object.values(choices)) { if (!keep.has(c.npc)) keep.set(c.npc, new Set()); todo.push([c.npc, c.when]); }
+  while (todo.length) { const [who, when] = todo.pop(); for (const ref of when?.asked ?? []) { const [x, y] = ref.includes('.') ? ref.split('.') : [who, ref]; need(x, y); } } // 開著的題要先問過誰的哪一題
+  for (const id in text.npcs) if (!keep.has(id) && !a.choices.has(id) && !(text.npcs[id].asks ?? []).some(q => q.gives?.length || q.ends === true)) keep.set(id, new Set()); // 本來就只有閒聊的人，跟哪一章都無關，照留
+  for (const [id, ids] of keep) { // 純聊天的題照留；聊下去只會走到沒開的內容的不留
+    const npc = text.npcs[id], asks = npc.asks ?? [], closed = q => q.gives?.length || q.ends === true || asksFor(q.id) || asks.some(x => x.after === q.id && closed(x)), asksFor = q => (a.choices.get(id) ?? []).some(c => !choices[c.id] && triggers(c).includes(q));
+    npcs[id] = { ...npc, asks: asks.filter(q => ids.has(q.id) || (!closed(q) && !(q.when?.has ?? []).some(c => !known(c)))).map(q => (q.gives?.length ? { ...q, gives: q.gives.filter(known) } : q)) };
+  }
+  const films = text.films && { ...text.films, list: text.films.list.filter(f => (f.kind === 'side' ? side && choices[f.choice] : f.kind === 'ending' ? every : (f.chapter === undefined || chapters.includes(f.chapter)) && f.after.every(z => puzzles[z]))) };
+  const part = { ...text, whole: text, later: !every, npcs, clues, puzzles, choices, chapters: pick(text.chapters, c => chapters.includes(c.chapter)), endings: every ? text.endings : {}, endingList: every ? text.endingList : [], films };
+  part.lacks = Object.values(part.chapters).filter(c => live(c) && puzzles[c.puzzle]?.needs.some(n => !known(n))).map(c => c.chapter); return part;
+}
 
 // 現在能問的：已經問過的，之後條件提高也不收回
 const canAsk = (npc, a, p) => live(a) && (wasAsked(p, npc.id, a.id) || ((a.after === undefined || wasAsked(p, npc.id, a.after)) && meets(a.when, p, npc.id)));
@@ -223,6 +245,6 @@ export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, s
     if (open.length) return depth === 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '' } : { say: 'town', town: townOf(open[0]) };
   }
   const wrote = p.endings.length && Object.values(text.npcs).some(n => (n.asks ?? []).some(q => q.ends === true && wasAsked(p, n.id, q.id))); // 走過的結局不分第幾輪，所以要看這一輪問過最後那一題沒
-  if (!left.length && kind !== 'side' && main.length && !(canChoose ? wrote : p.endings.length)) return { say: canChoose ? 'end' : 'soon' };
+  if (!left.length && kind !== 'side' && main.length && !(canChoose ? wrote : p.endings.length)) return { say: canChoose && !text.later ? 'end' : 'soon' }; // 開著的章都解完了，後面還有
   return { say: soon ? 'soon' : closed ? 'closed' : 'none' };
 }
