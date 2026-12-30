@@ -34,7 +34,7 @@ async function open(view, script, { served = {}, can = true } = {}) {
       const answer = (op, body) => new Promise((ok, no) => w.wait.push({ op, body, ok, no: e => no(Object.assign(new Error(e.code), e)) }));
       w.send = async (op, body) => { if (op !== 'book') { w.sent.push([op, body]); return answer(op, body); }
         w.books.push(body); const at = body.chapter ?? 1, list = [...DATA.pages[at]]; if (w.has && at === w.has.chapter) list.push(DATA.fresh); return { chapter: at, name: DATA.chapters.find(c => c.chapter === at)?.name, page: 1, more: false, chapters: DATA.chapters, puzzles: at === 1 ? [{ question: DATA.question, solved: Boolean(w.has) }] : [], clues: list }; };
-      w.done = 0; w.start = () => { document.getElementById('door').focus(); w.book = openStoryBook({ home: document.body, send: w.send, solve: () => can, done: () => { w.done++; } }); }; w.start();
+      w.done = 0; w.start = () => { document.getElementById('door').focus(); w.book = openStoryBook({ home: document.body, send: w.send, solve: () => can, me: { id: 1, name: '月下旅人' }, done: () => { w.done++; } }); }; localStorage.setItem('ro.story.at.1', '{"c":1,"n":0,"id":""}'); w.start();
     }, [DATA, can]);
     await page.waitForSelector('.story-clue'); await page.waitForFunction(() => document.querySelector('.story-book-body').style.transform); await script(page, view); assert.deepEqual(errors, [], '沒有程式錯誤');
   } finally { await ctx.close(); }
@@ -47,7 +47,9 @@ const picks = page => page.evaluate(() => w.book.state().picks), text = (page, s
 const solves = page => page.evaluate(() => w.sent.filter(([op]) => op === 'solve').map(([, b]) => b)), settle = page => page.evaluate(() => new Promise(r => setTimeout(r, 30)));
 const reply = async (page, how, value) => { await page.evaluate(([how, value]) => { if (how === 'ok' && value.gained) w.has = value.solved; w.wait.shift()[how](value); }, [how, value]); await settle(page); };
 const turn = async (page, sel) => { const n = await page.evaluate(() => w.books.length); await page.tap(sel); await page.waitForFunction(n => w.books.length > n, n); await settle(page); };
-const chapter = n => `.story-chapter:nth-child(${n})`, tab = kind => `.story-book-tab[data-kind="${kind}"]`;
+// 換章在目錄上點；別章前面沒有目錄，先用書籤帶翻回去。等回覆時書籤帶不動，但已經在書裡的目錄照樣點得到
+const toChapter = async (page, n) => { const wait = async act => { const k = await page.evaluate(() => w.books.length); await page.evaluate(act, n); await page.waitForFunction(k => w.books.length > k, k); await settle(page); }; if (!await page.locator('.story-toc').count()) await wait(() => document.querySelector('.story-book-ribbon').click()); if (n > 1) await wait(n => document.querySelectorAll('.story-toc-row')[n - 1].click()); else await page.evaluate(() => { document.querySelector('.story-toc-row').click(); }); await settle(page); };
+const tab = kind => `.story-book-tab[data-kind="${kind}"]`;
 // 看得到、按得到、夠大（44 點）、不出界、沒被蓋住
 const pressable = (page, list) => page.evaluate(list => list.map(sel => { const e = document.querySelector(sel); if (!e) return `${sel}：沒有`; const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.width < 44 || r.height < 44 ? `${sel}：太小 ${Math.round(r.width)}x${Math.round(r.height)}` : r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight ? `${sel}：出界 ${[r.x, r.y, r.right, r.bottom].map(Math.round)}` : hit === e || e.contains(hit) ? null : `${sel}：被 ${hit?.className} 蓋住`; }).filter(Boolean), list);
 const shot = async (page, name, view) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}-${view.width}.png`) }); };
@@ -64,7 +66,7 @@ const RULES = {
     await pick(page, 'A0', 'A1', 'A2', 'A0'); assert.deepEqual(await picks(page), ['A1', 'A2']); await page.tap(THINK); await page.tap(THINK); assert.deepEqual(await picks(page), []); assert.deepEqual(await solves(page), []);
   },
   '跨章、跨主線支線：翻走再翻回來，挑的都還在': async page => {
-    await page.tap(THINK); await pick(page, 'A2'); await turn(page, chapter(2)); assert.deepEqual(await picks(page), ['A2']); await pick(page, 'B1'); await turn(page, tab('side')); assert.equal(await page.isVisible(GO), true); await pick(page, 'S0'); await turn(page, tab('main')); await turn(page, chapter(1));
+    await page.tap(THINK); await pick(page, 'A2'); await toChapter(page, 2); assert.deepEqual(await picks(page), ['A2']); await pick(page, 'B1'); await turn(page, tab('side')); assert.equal(await page.isVisible(GO), true); await pick(page, 'S0'); await turn(page, tab('main')); await toChapter(page, 1);
     assert.deepEqual(await picks(page), ['A2', 'B1', 'S0']); assert.equal(await page.getAttribute('.story-clue[data-id="A2"]', 'data-pick'), '1'); assert.equal(await page.getAttribute('.story-clue[data-id="A2"]', 'aria-pressed'), 'true'); await page.tap(GO); assert.deepEqual(await solves(page), [{ clues: ['A2', 'B1', 'S0'] }]);
   },
   '挑滿 5 頁再按：有提示，不換掉已經挑的': async page => { await page.tap(THINK); await pick(page, 'A0', 'A1', 'A2', 'A3', 'A4', 'A5'); assert.deepEqual(await picks(page), ['A0', 'A1', 'A2', 'A3', 'A4']); assert.equal(await text(page, SAID), '一次最多放 5 頁'); assert.deepEqual(await pressable(page, [GO]), []); },
@@ -77,14 +79,14 @@ const RULES = {
   },
   '連按「想想看」只送一次；等的時候換頁也不能再按': async page => {
     await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.evaluate(s => { const b = document.querySelector(s); for (let i = 0; i < 5; i++) b.click(); }, GO); assert.equal((await solves(page)).length, 1);
-    await turn(page, chapter(2)); assert.equal(await page.isDisabled(GO), true, '還在等：翻頁不會讓「想想看」又亮起來'); await pick(page, 'B0'); assert.deepEqual(await picks(page), ['A0', 'A1'], '還在等：不能改挑的'); await reply(page, 'no', { code: 'story_no_link', less: 1 }); assert.equal(await page.isDisabled(GO), false); assert.equal((await solves(page)).length, 1);
+    await toChapter(page, 2); assert.equal(await page.isDisabled(GO), true, '還在等：翻頁不會讓「想想看」又亮起來'); await pick(page, 'B0'); assert.deepEqual(await picks(page), ['A0', 'A1'], '還在等：不能改挑的'); await reply(page, 'no', { code: 'story_no_link', less: 1 }); assert.equal(await page.isDisabled(GO), false); assert.equal((await solves(page)).length, 1);
   },
   '等回覆時關手札：想通、沒想通都不出錯，畫面上什麼都不留': async page => {
     for (const how of [['ok', WON], ['no', { code: 'story_no_link', less: 1 }]]) { await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.tap(GO); await page.tap(BACK); assert.equal(await page.evaluate(() => document.activeElement?.id), 'door', '焦點還給原本的地方'); await reply(page, ...how); assert.equal(await page.locator('.story-book, .story-found').count(), 0); await page.evaluate(() => w.start()); await page.waitForSelector('.story-clue'); }
     assert.equal(await page.evaluate(() => w.done), 2);
   },
   '想通了：旁白、新的一頁、離約期滿幾天；按了翻到那一頁，看得到': async (page, view) => {
-    await turn(page, chapter(2)); await page.tap(THINK); await pick(page, 'B0'); await turn(page, tab('side')); await pick(page, 'S0'); await page.tap(GO); await reply(page, 'ok', WON);
+    await toChapter(page, 2); await page.tap(THINK); await pick(page, 'B0'); await turn(page, tab('side')); await pick(page, 'S0'); await page.tap(GO); await reply(page, 'ok', WON);
     const found = await text(page, '.story-found'); for (const part of [DATA.line, DATA.fresh.name, '這一章的事想通了', '還有 18 天']) assert.ok(found.includes(part), part); assert.deepEqual(await pressable(page, ['.story-found-key']), []); await shot(page, 'found', view); assert.equal((await page.evaluate(() => w.book.state())).thinking, false);
     await turn(page, '.story-found-key'); assert.equal(await page.locator('.story-found').count(), 0); assert.deepEqual(await page.evaluate(() => [w.book.state().kind, w.books.at(-1)]), ['main', { chapter: 1 }]);
     assert.equal(await page.evaluate(() => { const r = document.querySelector('.story-clue[data-id="NEW"] h4').getBoundingClientRect(), b = document.querySelector('.story-book-sheet').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom && r.left >= b.left && r.right <= b.right; }), true, '新的那頁就在眼前，不用自己找'); assert.equal(await page.isVisible('.story-questions li[data-solved]'), true);
@@ -124,7 +126,7 @@ const whole = async page => {
   }, [DATA]);
   await page.tap('.story-open'); await page.waitForSelector('.story-clue'); await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.tap(GO); const id = await page.evaluate(() => { const s = w.posts.filter(b => b.op === 'solve'); return s.length === 1 && s[0].clues.join() === 'A0,A1' ? s[0].commandId : null; }); assert.ok(id, '送出一筆 solve'); return id;
 };
-const shut = async page => { const id = await whole(page); await page.tap(BACK); await page.evaluate(([id, won]) => w.push({ commandId: id, status: 'CONFIRMED', ...won }), [id, WON]); await settle(page); assert.match(await text(page, '.story-gained'), new RegExp(DATA.fresh.name)); assert.equal(await page.getAttribute('.story-open', 'data-fresh'), '1', '手札入口亮小點'); };
+const shut = async page => { const id = await whole(page); await page.tap(BACK); await page.evaluate(([id, won]) => w.push({ commandId: id, status: 'CONFIRMED', ...won }), [id, WON]); await settle(page); assert.match(await text(page, '.story-gained'), new RegExp(DATA.fresh.name)); assert.deepEqual(await page.evaluate(() => { const e = document.querySelector('.story-open'); return [e.dataset.fresh, e.getAttribute('aria-label'), getComputedStyle(e, '::after').content]; }), [undefined, '手札', 'none'], '入口不加小點'); };
 test('整條接起來：關著手札時才想通，還是會說多了一頁', { timeout: 30000 }, () => open(UP, shut));
 test('整條接起來：推送的回絕帶著差幾頁；劇情被關掉時手札收起來', { timeout: 30000 }, () => open(UP, async page => { const id = await whole(page); await page.evaluate(id => w.push({ commandId: id, status: 'REJECTED', error: 'story_no_link', less: 1 }), id); await settle(page); assert.equal(await text(page, SAID), '還少 1 頁'); await page.tap(GO); await page.evaluate(() => w.push({ off: true })); await settle(page); assert.equal(await page.locator('.story-book').count(), 0); }));
 
@@ -135,6 +137,6 @@ const MUTANTS = {
   '連按送很多次': [UP, old(B, 'if (trying || picks.length < THINK.least) return; trying = true; const held = doc.activeElement === go; go.disabled = true;', 'if (picks.length < THINK.least) return; const held = false;'), rule('連按')], '等的時候翻頁，按鈕又亮': [UP, old(B, 'go.disabled = trying || ', 'go.disabled = '), rule('連按')], '上一輪的也能挑': [UP, old(B, "if (c.old) a.dataset.old = '1'; else {", "if (c.old) a.dataset.old = '1'; {"), rule('上一輪')],
   '關了還畫想通的畫面': [UP, old(B, 'trying = false; if (!open) return; ponder(false);', 'trying = false; ponder(false); doc.body.append(page);'), rule('等回覆時關手札')], '不翻到新的那頁': [UP, old(B, 'for (const c of r.gained ?? []) news.add(c.id);', ''), rule('想通了')], '支線想通翻到主線': [UP, old(B, "side(at === 0 ? 'side' : 'main');", ''), rule('支線想通')],
   '焦點掉了': [UP, old(B, 'if (held) go.focus({ preventScroll: true });', ''), rule('只用鍵盤')], '按著不放一直切': [UP, old(B, 'if (!event.repeat) pick', 'pick'), rule('只用鍵盤')], '底下還按得到': [UP, old(B, 'for (const e of under) e.inert = true;', ''), rule('只用鍵盤')], '不念挑了幾頁': [UP, old(B, '`挑了 ${picks.length} 頁`', "''"), rule('螢幕閱讀器')],
-  '方向蓋掉挑選的提示': [UP, old(B, 'k !== kind || thinking) return; said', 'k !== kind) return; said'), rule('方向和想想')], '橫式按鈕跳來跳去': [SIDE, old(CSS, '.story-book-go { grid-column: 2; }', ''), rule('挑了照點的順序')], '長旁白捲不動': [SIDE, old(CSS, ' place-items: safe center; overflow-y: auto;', ''), rule('旁白很長')], '關了手札就不說': [UP, old(U, 'shut && r.gained?.length', 'false'), shut],
+  '方向蓋掉挑選的提示': [UP, old(B, 'k !== kind || thinking) return; if (r.say', 'k !== kind) return; if (r.say'), rule('方向和想想')], '橫式按鈕跳來跳去': [SIDE, old(CSS, '.story-book-go { grid-column: 2; }', ''), rule('挑了照點的順序')], '長旁白捲不動': [SIDE, old(CSS, ' place-items: safe center; overflow-y: auto;', ''), rule('旁白很長')], '關了手札就不說': [UP, old(U, 'shut && r.gained?.length', 'false'), shut],
 };
 for (const [name, [view, served, script]] of Object.entries(MUTANTS)) test(`故意改壞要紅：${name}`, { timeout: 30000 }, () => assert.rejects(open(view, script, { served }), e => e?.code === 'ERR_ASSERTION'));

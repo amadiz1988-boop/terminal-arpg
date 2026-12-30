@@ -21,12 +21,13 @@
 .world-tree-service-badge { position: absolute; z-index: 1; top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; background: rgb(30 82 200); color: #fff; font: 700 12px/18px system-ui, sans-serif; }
 .world-tree-portal > button[disabled] { opacity: .6; }
 /* Any number of cards fills its last row. The first button in the grid is 回世界樹, so card n is button n + 1: an odd last card is two wide. */
-.world-tree-portal > button:nth-of-type(even):last-of-type { grid-column: span 2; }
+.world-tree-portal > button:nth-child(even of button:not([hidden])):last-of-type { grid-column: span 2; }
+#game .world-tree-portal > button[hidden] { display: none; }
 @media (min-width: 721px) {
   .world-tree-portal { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(120px, auto); }
   .world-tree-portal > h2 { grid-column: span 3; }
-  .world-tree-portal > button:nth-of-type(4n + 2):last-of-type { grid-column: span 4; }
-  .world-tree-portal > button:nth-of-type(4n + 3):last-of-type, .world-tree-portal > button:nth-of-type(4n + 2):nth-last-of-type(2) { grid-column: span 2; }
+  .world-tree-portal > button:nth-child(4n + 2 of button:not([hidden])):last-of-type { grid-column: span 4; }
+  .world-tree-portal > button:nth-child(4n + 3 of button:not([hidden])):last-of-type, .world-tree-portal > button:nth-child(4n + 2 of button:not([hidden])):nth-last-child(2 of button:not([hidden])) { grid-column: span 2; }
 }
 /* 整理背包 (bag-tidy.mjs): the card at the top, and its sale list over the merchant window. */
 .world-tree-tidy { position: relative; grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; }

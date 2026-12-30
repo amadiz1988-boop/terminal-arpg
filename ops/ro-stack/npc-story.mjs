@@ -2,6 +2,7 @@
 // 預設關。私有檔 <runtime>/npc-story/config.json（不進 repo）：
 //   { "enabled": true, "towns": ["prontera"], "testers": [帳號編號], "testTowns": ["geffen"], "indoor": false }
 //   再加 "chapters": [1], "side": false ＝全部的人只開這幾章、不開支線；要多開一章就加進去再重讀。沒寫 chapters＝全開。testers 一律看得到全部的章
+//   "sameMap": true ＝手札的蝴蝶翅膀在同一張地圖也飛（遊戲伺服器要先認得 storyGo；沒開就只說人在這張地圖上）
 //   towns＝全部的人都看得到的城；testTowns＝只有 testers 看得到的城；indoor＝連那座城的室內一起開。文本寫「草稿」的城，永遠只有 testers 看得到。
 // 開機和 config-reload 各讀一次，不定時重讀。關著就不讀文本、不碰資料庫、網頁也沒有這一欄。
 // 退回舊版文本：enabled 改 false → 重讀設定 → current.json 改回舊版 → enabled 改 true → 重讀設定（直接改會因為「上一版的編號不見了」被擋）。
@@ -13,7 +14,7 @@ import { createStory } from './story-service.mjs';
 import { createStoryText } from './story-text.mjs';
 
 const OPS = ['look', 'open', 'ask', 'bye', 'book', 'guide', 'solve', 'choose', 'restart', 'seen', 'film']; // seen、film 只有載到過場時才收
-const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false, chapters: null, side: true });
+const NONE = new Set(), OFF = Object.freeze({ enabled: false, towns: [], testTowns: [], testers: NONE, indoor: false, chapters: null, side: true, sameMap: false });
 
 // 同時最多幾句，其他的排著：伺服器重開後大家一起回來，不能把整個網站的連線佔滿
 function lane(most) {
@@ -58,19 +59,19 @@ export function createStoryStore(query, most = 4) {
 }
 
 // where(帳號) → { map, x, y }（記憶體，0 SQL）；send(帳號, 內容)；voice(帳號, npc_id, 台詞) → { audioUrl, captionStarts }
-export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs }) {
+export async function createNpcStory({ dir, sql, where, send, voice = () => undefined, face, now, warn = console.warn, timeoutMs, passable, roam }) {
   let config = OFF, text = null, part = null, // part：全部的人看得到的那一份（只開幾章）
     everyone = NONE, testers = NONE; const store = createStoryStore(sql), current = () => text?.current() ?? null;
   const maps = account => (config.testers.has(Number(account?.accountId)) ? testers : everyone);
   const story = createStory({ text: account => (current() && (config.testers.has(Number(account?.accountId)) ? current() : part)), store, where, send, warn, maps, ops: OPS, allowed: account => maps(account).size > 0,
-    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }) });
+    voice: (account, npc, line) => voice(account, current()?.bind.rows[npc]?.npc_id ?? npc, line), ...(face && { face }), ...(now && { now }), ...(timeoutMs && { timeoutMs }), ...(passable && { passable }), ...(roam && { roam }), sameMap: () => config.sameMap });
 
   async function readConfig() {
     let c;
     try { c = JSON.parse((await readFile(join(dir, 'config.json'), 'utf8')).replace(/^\uFEFF/, '')); } catch (e) { if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') warn('npc story: 設定讀不到，先關著', e.code ?? e.name); return OFF; }
     const names = v => (Array.isArray(v) ? v.filter(t => typeof t === 'string') : []);
     return c?.enabled === true ? { enabled: true, towns: names(c.towns), testTowns: names(c.testTowns), testers: new Set((Array.isArray(c.testers) ? c.testers : []).filter(Number.isSafeInteger)), indoor: c.indoor === true,
-      chapters: c.chapters === undefined ? null : Array.isArray(c.chapters) ? c.chapters.filter(Number.isInteger) : [], side: c.chapters === undefined ? c.side !== false : c.side === true } : OFF; // 寫錯了當沒開，不當全開
+      chapters: c.chapters === undefined ? null : Array.isArray(c.chapters) ? c.chapters.filter(Number.isInteger) : [], side: c.chapters === undefined ? c.side !== false : c.side === true, sameMap: c.sameMap === true } : OFF; // 寫錯了當沒開，不當全開
   }
   async function swap() {
     const next = await readConfig(); let report = { ok: true, enabled: false };
@@ -92,6 +93,8 @@ export async function createNpcStory({ dir, sql, where, send, voice = () => unde
     media: async (account, name) => (mediaName(name) && account && await story.mayMedia({ accountId: Number(account.accountId), characterId: Number(account.characterId) }, name) ? join(dir, 'media', name) : null),
     reload, forget: story.forget, stats: story.stats,
     handle: (account, body) => story.handle(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, body),
+    // 蝴蝶翅膀的落點：彩虹橋受理時問的，伺服器自己算（towns／chapters／side 都照設定）
+    goTarget: (account, kind) => story.goTarget(account && { accountId: Number(account.accountId), characterId: Number(account.characterId) }, kind),
     capability: account => { const open = maps(account); return open.size ? { story: { towns: [...open], solve: true, choose: true, ...(current().films && { films: true }) } } : {}; }, // 沒開的帳號完全沒有這一欄
     // 這個聊天編號（會走動的角色編號，或「地圖:外觀:x,y」後面可能再接「:代號」）是不是開放中的劇情人物：是的話先不給自由聊天（防劇透還沒做）
     owns: (account, id) => {

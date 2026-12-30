@@ -102,14 +102,14 @@ async function readBind(source, report, air) {
 // ---- 檢查 ----
 const FORM = { npc: /^[A-Z]{3}-\d{3}$/, ask: /^q[1-9]\d*$/, open: /^o[1-9]\d*$/, variant: /^v[1-9]\d*$/, clue: /^C\d{3}$/, puzzle: /^P\d{2}$/, choice: /^[KB][1-9]\d*$/, option: /^[a-z]$/, ending: /^E[1-9]\d*$/ };
 const FIELDS = Object.fromEntries(Object.entries({
-  chapters: 'v chapters daysLeft', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
+  chapters: 'v chapters daysLeft preface prefaceBy prefaceClue firstLetter wing wingHasty', wing: 'text audio starts', clues: 'v clues puzzles', choices: 'v choices endings', town: 'v town name status npcs', chapter: 'chapter name puzzle retired',
   clue: 'id name chapter page hint terms retired', puzzle: 'id chapter question needs ordered gives text retired',
   choice: 'id npc when text options side mood retired', option: 'id label text gives mood retired', ending: 'id name text when retired',
   npc: 'id name kind open opens asks chat mood retired', ask: 'id ask text after when gives ends variants mood retired', open: 'id when text mood retired', variant: 'id when text mood retired',
   chat: 'persona style start unlock locked unknown', unlock: 'id when text',
 }).map(([k, v]) => [k, new Set(v.split(' '))]));
 const MOODS = ['calm', 'happy', 'surprise', 'shy', 'angry', 'sad', 'sleepy', 'effort', 'yield'];
-const LINE = 90, ASK = 30, ASIDE = 160, MOST_ENDING_SETS = 3e6, MOST_ROUTES = 20_000;
+const LINE = 90, ASK = 30, ASIDE = 160, PREFACE = 160, MOST_ENDING_SETS = 3e6, MOST_ROUTES = 20_000;
 const blank = s => typeof s !== 'string' || !s.trim();
 
 async function checkStory({ chapters, clues, choices, bind, towns, prev, report, air }) {
@@ -241,6 +241,16 @@ async function checkStory({ chapters, clues, choices, bind, towns, prev, report,
   }
   const days = list('chapters.json', chapters, 'daysLeft', 'number'); if (days.some(n => !Number.isInteger(n) || n < 0)) error('chapters.json', 'daysLeft 要是 0 以上的整數');
   text.daysLeft = days;
+  const preface = list('chapters.json', chapters, 'preface', 'string'); for (const p of preface) words('chapters.json', p, PREFACE, star, '序'); if (preface.join('').length > PREFACE) star('chapters.json', `序全部超過 ${PREFACE} 字，手札一頁放不下`);
+  if (chapters.prefaceBy !== undefined) words('chapters.json', chapters.prefaceBy, 16, star, '序的落款');
+  text.preface = Object.freeze(preface); text.prefaceBy = typeof chapters.prefaceBy === 'string' ? chapters.prefaceBy : ''; // 手札的序：一段一句；沒寫就沒有這一頁
+  // 手札的蝴蝶翅膀：wing＝問到第三次才說的那一句，wingHasty＝沒聽完就飛走補的一句。一般台詞的樣子，audio 是劇情媒體的檔名；沒寫就不念，直接給翅膀
+  for (const key of ['wing', 'wingHasty']) text[key] = Object.freeze(list('chapters.json', chapters, key).map((l, i) => {
+    const at = `chapters.json ${key}.${i + 1}`; fields(at, 'wing', l); words(at, l.text, LINE, star);
+    if (l.audio !== undefined && !/^[0-9a-f]{64}\.ogg$/.test(l.audio)) error(at, 'audio 要是 64 碼加 .ogg');
+    if (l.starts !== undefined && !(Array.isArray(l.starts) && l.starts.every(n => Number.isFinite(n) && n >= 0))) error(at, 'starts 要是秒數的清單');
+    return Object.freeze({ text: l.text, ...(l.audio !== undefined && { audioUrl: `/api/story/media/${l.audio}` }), ...(l.starts !== undefined && { captionStarts: l.starts }) });
+  }));
   const chapterOk = n => Boolean(text.chapters[n] && live(text.chapters[n]));
   for (const c of active(text.chapters)) {
     const id = `第 ${c.chapter} 章`, puzzle = text.puzzles[c.puzzle];

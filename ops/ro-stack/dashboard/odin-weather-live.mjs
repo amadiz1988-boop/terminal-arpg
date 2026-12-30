@@ -2,7 +2,7 @@
 // 天氣（events：伺服器總開關，網址 ?weatherart=0 可以自己關）或航班（flights：伺服器 ships）有一個開著，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
 import { environment, serverNow } from './odin-gfx-sky.mjs';
-import { eventsAt, noticesNow } from './odin-weather-events.mjs';
+import { eventsAt, noticesNow, setWeatherOrders } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
 import { withFlights } from './odin-weather-flights.mjs';
@@ -24,7 +24,8 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 
 // 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
-export function createWeatherLive({ page, events = true, flights = false, doc = document, store = globalThis.localStorage, now = clock }) {
+export function createWeatherLive({ page, events = true, flights = false, orders = [], doc = document, store = globalThis.localStorage, now = clock }) {
+  if (events) setWeatherOrders(orders); // 點播單（伺服器推送的）：事件、播報、標示、舞台全部照同一份算
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
   const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
@@ -104,6 +105,8 @@ export function createWeatherLive({ page, events = true, flights = false, doc = 
   }
   const api = {
     set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); voyage?.set(true); paintBack(); } else { news.set(null); voyage?.set(false); art?.stop(); ship?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    // 點播單換了（新增／取消）：整份換掉、播報立刻重看當下（馬上開始的那張現在就播），舞台一秒內自己跟上，不用重新整理
+    orders(list) { if (!events) return; setWeatherOrders(list ?? []); markedAt = -Infinity; if (on) news.look(); },
     stage, marks, bridge, tap: (x, y) => voyage?.tap(x, y) ?? false, state() { paintBack(); voyage?.look(); if (flights && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
   };
   return api;

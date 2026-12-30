@@ -1,0 +1,206 @@
+/* G8L-289 時裝圖鑑（使用者選定的排法 A）。外殼在 liquid-glass.css「服務外殼」；這裡只有這一頁自己的排法。模糊只有板子那一層。 */
+#game .svc.wear { --wear-top: calc(var(--top-bar-group-h, 44px) + var(--top-edge) + 6px); --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .405); background: radial-gradient(60% 30% at 50% 28%, rgb(255 250 242 / 92%), transparent 72%), radial-gradient(70% 14% at 50% 47%, rgb(255 255 255 / 55%), transparent 70%), linear-gradient(#a9b6c4 0, #d9d2cd 38%, #c3b7b4 48%, #8f8a96 74%, #6e6b7b 100%); }
+#game .svc.wear .svc-cap { position: absolute; top: var(--wear-top); left: 12px; right: 12px; gap: 8px; margin: 0; pointer-events: auto; }
+#game .svc.wear :is(.svc-plate, .svc-song, .svc-sound, .svc-head) { display: none; } /* 沒有自己的音樂，音量用上方那一顆 */
+#game .svc.wear .svc-cap > .svc-seg { flex: 1; min-width: 0; height: 40px; background: var(--lg-dark); }
+#game .svc.wear .svc-cap > .svc-x { background: var(--lg-dark); }
+#game:has(> #wardrobe.active .svc.wear) > #walletBar { z-index: 16; } /* 這一頁有自己的底色，錢包條照樣在上面 */
+/* 人物站的地方 */
+#game .svc.wear > .svc-film { inset: calc(var(--wear-top) + 42px) 0 auto; height: calc(var(--svc-top) - var(--wear-top) - 46px); overflow: visible; -webkit-mask: none; mask: none; background: none; pointer-events: auto; }
+#game .wear-doll { position: absolute; inset: 0 76px 34px; /* 下面留給「還沒存到方案」 */ touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 16px; cursor: grab; outline-offset: -4px; }
+#game .wear-doll.pop { animation: wear-pop .42s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes wear-pop { from { transform: scale(.965, 1.02); } to { transform: none; } }
+#game .wear-tools { position: absolute; z-index: 3; left: 12px; bottom: 12px; display: grid; gap: 8px; }
+#game .wear-tools[inert] { opacity: .5; }
+#game .svc .wear-tool { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; width: 56px; height: 50px; border-radius: 18px; background: var(--lg-dark); font-size: 12px; font-weight: 700; line-height: 15px; }
+#game .wear-tool svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#game .svc .wear-tool[aria-pressed="true"] { background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 22%)), var(--lg-dark); }
+#game .wear-worn { position: absolute; z-index: 3; right: 14px; bottom: 12px; display: grid; gap: 8px; }
+#game .svc .wear-slot { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; background: var(--lg-dark); }
+#game .wear-slot em { position: absolute; z-index: 2; right: -5px; top: -5px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #3b3b46; font: 700 13px/20px system-ui, sans-serif; text-align: center; }
+#game .svc .wear-unsaved { position: absolute; z-index: 3; left: 50%; bottom: 0; height: 28px; padding: 0 12px; transform: translateX(-50%); background: var(--lg-dark); font-size: 12px; font-weight: 700; white-space: nowrap; }
+#game .svc .wear-unsaved::before { content: ''; position: absolute; inset: -8px 0; } /* 按得到的高度 44 */
+#game .svc .wear-unsaved.go { height: 34px; padding: 0 20px; background: var(--lg-key); font-size: 14px; }
+#game .svc .wear-unsaved.go::before { inset: -5px 0; }
+/* 圖鑑頁：全部的收集進度，底色就是進度條。 */
+#game .wear-total { position: absolute; z-index: 3; left: 50%; bottom: 0; display: grid; place-items: center; height: 28px; padding: 0 16px; transform: translateX(-50%); border-radius: 99px; background: var(--lg-dark); font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#game .wear-total > i { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; clip-path: inset(0 round 99px); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 34%)); transform-origin: left; }
+#game .wear-total > span { position: relative; }
+#game .svc .wear-tool.dim { opacity: .5; }
+/* 隨機搭配：每一格的圖往上捲，照 --stop 依序停下、彈一下。只動位置，不重新排版。 */
+#game .wear-reel { display: block; width: 36px; height: 36px; overflow: hidden; }
+#game .wear-reel > span { display: block; animation: wear-reel var(--stop) cubic-bezier(.2, .55, .4, 1) both; }
+#game .wear-reel .wear-icon { display: block; width: 36px; height: 36px; }
+#game .svc .wear-slot.spin { animation: wear-land .26s var(--stop) cubic-bezier(.34, 1.56, .64, 1) backwards; }
+@keyframes wear-reel { from { transform: none; } to { transform: translateY(calc(-100% * 5 / 6)); } }
+@keyframes wear-land { from { transform: scale(1.18); } to { transform: none; } }
+#game .wear-icon { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+#game span.wear-icon { display: grid; place-items: center; font-size: 20px; color: rgb(255 255 255 / 55%); }
+#game .wear-slot .wear-icon { width: 36px; height: 36px; }
+/* 板子 */
+#game .svc.wear .svc-body { gap: 0; }
+#game .wear-area { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+#game .wear-main { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; min-height: 0; }
+#game .wear-kinds small { display: none; }
+#game .wear-book .wear-kinds button { display: grid; justify-items: center; align-content: center; padding: 0 12px; line-height: 16px; }
+#game .wear-book .wear-kinds small { display: block; font-size: 11px; line-height: 13px; font-weight: 600; color: var(--lg-ink-soft); font-variant-numeric: tabular-nums; }
+#game .wear-book .wear-kinds .done small { color: #ffe08a; }
+/* 這一類的收集進度；搜尋時換成找到幾件。 */
+#game .wear-line { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#game .wear-track { flex: 1; min-width: 40px; height: 5px; border-radius: 99px; background: rgb(255 255 255 / 18%); overflow: hidden; }
+#game .wear-track > i { display: block; height: 100%; border-radius: inherit; background: #fff; transform: scaleX(0); transform-origin: left; }
+#game .wear-line.done .wear-track > i { background: #ffd766; box-shadow: 0 0 8px #ffd766; }
+/* 兩段字都留好最長的寬度：數字變長時，進度條和旁邊的字不會動。 */
+#game .wear-percent { flex: none; min-width: 3.8em; }
+#game .wear-have { flex: none; min-width: calc(4.2em + var(--digits, 4) * 2ch); text-align: right; }
+#game .wear-have small { font-size: inherit; opacity: .6; }
+#game .wear-line.plain :is(.wear-track, .wear-percent, .wear-have), #game .wear-line:not(.plain) .wear-found { display: none; }
+#game .wear-line.plain > .wear-found { overflow: hidden; text-overflow: ellipsis; }
+#game :is(.wear-main, .wear-list, .wear-hints, .wear-find, .wear-about, .wear-total, .wear-line, .wear-unsaved, .wear-tool, .wear-menu)[hidden], #game .svc.wear button[hidden] { display: none; }
+/* 搜尋 */
+#game .wear-find { margin-bottom: 8px; display: flex; align-items: center; gap: 6px; flex: none; }
+#game .wear-field { position: relative; flex: 1; min-width: 0; }
+#game .wear-field input { width: 100%; height: 44px; margin: 0; padding: 0 44px 0 16px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 92%); color: #2a2d3a; font: 600 16px/44px "Noto Sans TC", "Microsoft JhengHei", sans-serif; outline: none; -webkit-appearance: none; appearance: none; }
+#game .wear-field input::placeholder { color: #6b7080; font-size: 13px; }
+#game .svc .wear-wipe { position: absolute; right: 0; top: 0; width: 44px; height: 44px; font-size: 20px; line-height: 44px; color: #4d5264; }
+#game .wear-field input:placeholder-shown + .wear-wipe { display: none; }
+#game .svc .wear-leave { flex: none; height: 44px; padding: 0 12px; font-size: 15px; font-weight: 700; }
+#game .wear-hints { flex: 1; min-height: 0; padding: 12px; overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lg-field); }
+#game .wear-hints section { display: flex; flex-wrap: wrap; gap: 8px; }
+#game .wear-hints section + section { margin-top: 16px; }
+#game .wear-hints h3 { flex: 0 0 100%; margin: 0; font: 700 13px/18px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: var(--lg-ink-soft); }
+#game .svc .wear-words button { height: 40px; max-width: 100%; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game .wear-hints .wear-dots { gap: 4px; }
+#game .svc .wear-dots button { display: grid; place-items: center; width: 44px; height: 44px; }
+#game .wear-dots i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 70%); }
+#game .svc.wear.wear-search { --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .2); }
+#game .svc.wear.wear-typing.wear-search { --svc-top: calc(var(--wear-top) + 46px); --svc-bottom: calc(var(--wear-kb) + 6px); }
+#game .svc.wear.wear-typing.wear-search .svc-board { padding-block: 8px; gap: 6px; }
+#game :is(.wear-search, .wear-tall) .wear-doll { bottom: 0; }
+#game .wear-search :is(.wear-tools, .wear-worn, .wear-unsaved, .wear-total, .wear-grow) { display: none; }
+#game .wear-typing.wear-search > .svc-film { visibility: hidden; }
+#game .wear-list { --tile: 104; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; }
+#game .wear-list::-webkit-scrollbar { display: none; }
+#game .wear-sheet { position: relative; contain: layout style; }
+#game .wear-tile { position: absolute; left: 0; top: 0; border-radius: 16px; background: var(--lg-field); overflow: hidden; contain: strict; }
+#game .wear-tile.on { background: var(--svc-lit); box-shadow: inset 0 0 0 2px #fff; }
+#game .svc .wear-pick { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; height: 100%; padding: 20px 4px 7px; border-radius: 16px; }
+#game .wear-pick .wear-icon { flex: 1; min-height: 0; width: 44px; }
+#game .wear-pick b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 16px; }
+#game .wear-tile.off .wear-icon { opacity: .4; filter: grayscale(1); }
+#game .wear-search .wear-tile.off .wear-icon { opacity: .75; filter: none; } /* 照顏色找的時候要看得到顏色 */
+#game .wear-tag { position: absolute; left: 6px; top: 6px; padding: 0 6px; border-radius: 99px; background: #fff; color: #2a2d3a; font-size: 11px; line-height: 17px; font-weight: 700; pointer-events: none; }
+#game .svc .wear-star { position: absolute; right: 0; top: 0; width: 40px; height: 40px; border-radius: 0 16px; font-size: 17px; line-height: 34px; color: rgb(255 255 255 / 60%); }
+#game .svc .wear-star[aria-pressed="true"] { color: #fff; }
+#game .wear-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 12px; border-radius: 16px; background: var(--lg-field); color: var(--lg-ink-soft); text-align: center; }
+#game .wear-empty b { font-size: 15px; color: #fff; }
+/* 試穿還沒取得的：從哪裡拿 */
+#game .wear-about { display: flex; align-items: center; gap: 10px; padding: 4px 0 4px 10px; border-radius: 16px; background: var(--lg-field); }
+#game .wear-about > .wear-icon { flex: none; width: 32px; height: 32px; }
+#game .wear-about > span:not(.wear-icon) { flex: 1; min-width: 0; }
+#game .wear-about :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; }
+#game .wear-about small { font-size: 12px; color: var(--lg-ink-soft); }
+#game .svc .wear-off { flex: none; width: 44px; height: 44px; font-size: 18px; }
+#game .wear-filter { position: relative; display: flex; align-items: center; gap: 6px; }
+#game .svc .wear-filter button { height: 40px; padding: 0 13px; background: var(--lg-field); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#game .svc .wear-filter .wear-drop { display: flex; align-items: center; gap: 7px; }
+#game .svc .wear-filter .wear-drop::after { content: ''; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
+#game .svc .wear-filter .wear-drop[aria-expanded="true"] { background: var(--svc-lit); }
+#game .svc .wear-filter .wear-lens { display: grid; place-items: center; width: 44px; padding: 0; }
+#game .wear-lens svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+#game .wear-menu { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 6px); display: grid; min-width: 172px; max-height: max(196px, calc(100dvh - var(--svc-top) - var(--svc-bottom) - 76px)); padding: 6px; overflow: hidden auto; border-radius: 20px; background: rgb(62 68 94 / 97%); /* 和板子同一種藍灰；不再疊一層模糊 */ box-shadow: 0 10px 28px rgb(8 10 24 / 45%); }
+#game .svc .wear-filter .wear-menu button { display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 44px; padding: 0 14px; border-radius: 14px; background: none; font-size: 14px; }
+#game .svc .wear-filter .wear-menu button[aria-checked="true"] { background: rgb(255 255 255 / 18%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); }
+#game .wear-menu small { font-size: 12px; color: var(--lg-ink-soft); font-variant-numeric: tabular-nums; }
+#game .svc .wear-filter .wear-grow { flex: none; margin-left: auto; display: grid; place-items: center; width: 40px; padding: 0; }
+#game .wear-grow::before { content: ''; width: 9px; height: 9px; margin-top: 5px; border: solid #fff; border-width: 2px 0 0 2px; transform: rotate(45deg); }
+#game .wear-tall .wear-grow::before { margin-top: -5px; transform: rotate(225deg); }
+#game .svc.wear.wear-tall { --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .2); }
+#game .wear-tall :is(.wear-tools, .wear-worn, .wear-unsaved, .wear-total) { display: none; }
+#game .wear-toast { position: absolute; z-index: 8; left: 50%; top: calc(var(--wear-top) + 52px); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 18px; background: rgb(44 40 54 / 94%); font-weight: 600; font-size: 13px; text-align: center; opacity: 0; transform: translate(-50%, -12px); transition: opacity .2s, transform .2s; }
+#game .wear-toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* 背包：道具說明裡的「登錄圖鑑」和確認框 */
+#game #cardArtPreview .card-art-preview-keys #cardArtPreviewWardrobe { flex: 1; padding: 0 8px; white-space: nowrap; background: var(--lg-key); }
+#game #cardArtPreview .card-art-preview-keys #cardArtPreviewWardrobe:disabled { opacity: .6; }
+#game .svc.wear-bag { z-index: 1210; } /* 蓋在道具說明（1200）上面 */
+#game .svc .wear-warn { padding: 10px 12px; border-radius: 14px; background: rgb(226 87 76 / 26%); box-shadow: inset 0 0 0 1px rgb(255 150 140 / 70%); font-weight: 700; }
+#game .svc .wear-notice { max-height: calc(100dvh - 32px); }
+#game .svc .wear-notice .svc-sheet-actions { grid-template-columns: 1fr; }
+@media (max-height: 480px) { #game .svc .wear-notice { width: min(560px, 100%); gap: 6px; } }
+#game .svc .wear-back { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+#game .svc .wear-back > .wear-icon { flex: none; width: 40px; height: 40px; object-fit: contain; }
+#game .svc .wear-back > b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#game .svc .wear-back-go { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: none; width: 148px; text-align: center; }
+#game .svc .wear-back-go > button { min-height: 44px; }
+#game .svc .wear-back-go > small { font-size: 12px; line-height: 1.3; opacity: .85; }
+#game .svc .wear-again { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 600; }
+/* 視窗 */
+#game .svc .wear-ask { max-height: calc(100dvh - 24px); }
+#game .svc .wear-ask .svc-sheet-actions { grid-template-columns: 1fr; }
+#game .svc .wear-ask .svc-sheet-actions .svc-key { order: -2; }
+#game .svc .wear-ask .svc-sheet-actions .svc-plain:not(:first-child) { order: -1; }
+#game .svc .wear-plan-sheet { width: min(374px, 100%); max-height: calc(100dvh - 24px); grid-template-rows: auto minmax(0, 1fr) auto; }
+#game .wear-plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding-top: 8px; }
+#game .svc .wear-plan { position: relative; display: grid; grid-template-rows: 1fr 18px; justify-items: center; height: 108px; padding: 4px 0 6px; border-radius: 16px; background: rgb(255 255 255 / 9%); font-size: 12px; }
+#game .svc .wear-plan[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff; }
+#game .wear-plan-look { position: relative; display: flex; flex-wrap: wrap; place-content: center; align-items: center; gap: 2px; width: 100%; height: 100%; min-height: 0; color: rgb(255 255 255 / 70%); }
+#game .wear-plan-look .wear-icon { width: 30px; height: 30px; }
+#game .wear-plan em { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); padding: 0 7px; border-radius: 99px; background: #fff; color: #2a2d3a; font-size: 11px; line-height: 17px; font-style: normal; font-weight: 700; white-space: nowrap; }
+#game .svc .wear-plan-sheet .svc-sheet-actions { grid-template-columns: 1fr 1fr; }
+#game .svc .wear-plan-sheet .svc-key { order: 1; }
+#game .svc .wear-plan-sheet .svc-sheet-actions .svc-plain:first-child { grid-column: 1 / -1; order: 2; }
+@media (max-width: 359px) {
+  #game .svc .wear-kinds button { padding: 0 11px; }
+  #game .wear-doll { inset-inline: 70px; }
+  #game .svc .wear-filter button:not(.wear-grow) { padding: 0 10px; }
+}
+/* 矮的直立螢幕：人物小一點，清單至少看得到兩列。 */
+@media (max-height: 700px) and (orientation: portrait) { #game .svc .wear-tool { height: 44px; } #game .wear-tools { gap: 2px; bottom: 4px; } #game .svc .wear-slot { width: 44px; height: 44px; } #game .wear-worn { gap: 6px; bottom: 6px; } #game .wear-worn:has(:nth-child(4)) { grid-template-columns: repeat(2, 44px); } /* 四格都穿了就排兩欄，不頂到上面那一列 */
+  /* 圖鑑頁多一列進度：板子往上長，清單照樣看得到一整格；穿著的排兩欄，讓開下面的全部收集。 */
+  #game .svc.wear.wear-book:not(.wear-search, .wear-tall) { --svc-top: calc(var(--wear-top) + 20px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .405); }
+  #game .wear-book .wear-worn { bottom: 32px; } #game .wear-book .wear-worn:has(:nth-child(3)) { grid-template-columns: repeat(2, 44px); }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  #game .svc.wear { --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .365); }
+  #game .svc.wear.wear-book:not(.wear-search, .wear-tall) { --svc-top: calc(var(--wear-top) + 20px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .365); }
+  #game .svc.wear.wear-search:not(.wear-typing) { --svc-top: calc(var(--wear-top) + 46px + (100dvh - var(--wear-top) - var(--svc-bottom)) * .165); }
+  #game .svc .wear-tool { width: 44px; height: 40px; border-radius: 14px; }
+  #game .wear-tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #game .svc .wear-slot { height: 40px; }
+  #game :is(.wear-tools, .wear-worn) { gap: 2px; bottom: 1px; }
+  #game .wear-tools { grid-template-columns: repeat(2, 44px); } #game .wear-book :is(.wear-tools, .wear-worn) { bottom: 31px; }
+  #game .wear-list { --tile: 82; }
+  #game .svc .wear-pick { padding-top: 14px; gap: 2px; }
+  #game .svc .wear-plan { height: 84px; }
+  #game .svc .wear-plan-sheet { gap: 8px; padding-block: 12px; }
+  #game .wear-doll { inset: 0 104px 2px; }
+}
+/* 橫放的手機：人物在左、板子在右，分類直排。 */
+@media (orientation: landscape) and (max-height: 560px) {
+  #game .svc.wear { --svc-top: var(--wear-top); --svc-bottom: 8px; padding: 0 max(8px, env(safe-area-inset-right)) var(--svc-bottom) max(8px, env(safe-area-inset-left)); }
+  #game .svc.wear .svc-cap { left: max(8px, env(safe-area-inset-left)); right: auto; width: calc(43% - 8px); }
+  #game .svc.wear > .svc-film { inset: calc(var(--wear-top) + 42px) auto 8px max(8px, env(safe-area-inset-left)); width: calc(43% - 8px); height: auto; border-radius: 0; }
+  #game .svc.wear .svc-board { align-self: flex-end; width: calc(57% - 12px); padding: 10px; }
+  #game .wear-area { flex-direction: row; }
+  #game .svc .wear-kinds { flex-direction: column; width: 84px; margin: 0; padding: 0; overflow: hidden auto; }
+  #game .svc .wear-kinds button { height: 38px; padding: 0 8px; }
+  #game .svc.wear.wear-search { --svc-top: var(--wear-top); }
+  #game .svc.wear.wear-typing.wear-search { --svc-top: var(--wear-top); }
+  #game .wear-search :is(.wear-tools, .wear-worn) { display: grid; }
+  #game .wear-list { --tile: 92; }
+  #game .wear-doll { inset: 0 66px 34px; }
+  #game .svc .wear-tool { height: 44px; }
+  #game .svc .wear-slot { width: 44px; height: 44px; }
+  #game .wear-worn { gap: 6px; }
+  #game .wear-grow { display: none !important; }
+  #game .svc .wear-plan-sheet { width: min(620px, 100%); max-height: calc(100dvh - 24px); }
+  #game .wear-plans { grid-template-columns: repeat(7, 1fr); }
+}
+/* 電腦：和其他服務同一塊地方，板子在左，人物在右。 */
+@media (min-width: 900px) and (min-height: 561px) {
+  #game .svc.wear, #game .svc.wear:is(.wear-search, .wear-tall) { --svc-top: 156px; }
+  #game .svc.wear .svc-cap { left: auto; top: 156px; right: calc(var(--svc-left) + 14px); width: 500px; }
+  #game .svc.wear > .svc-film { inset: 204px calc(var(--svc-left) + 14px) 36px auto; width: 500px; height: auto; border-radius: 0; }
+  #game .wear-grow { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { #game :is(.wear-doll.pop, .wear-reel > span, .svc .wear-slot.spin) { animation: none; } #game .wear-toast { transition: none; } }

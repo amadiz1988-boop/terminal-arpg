@@ -17,6 +17,7 @@
  "testOnly": ["atcommand_execution_failed","economy_fixture_authoritative_mutation_failed","fixture_reload_failed","refine_fixture_audit_unavailable","refine_fixture_authoritative_mutation_failed","test_fixture_audit_unavailable","test_fixture_replay_unconfirmed"],
  "chains": {
   "portable": ["portable","base"],
+  "wardrobe": ["wardrobe","item","base"],
   "base": ["base","standby"],
   "any": ["base","item","skill","farmRoute","serviceEntry","teleport","hubReturn","jobChange","cardSynthesis","kafra","worldTree","mail","supplyWeight","standby"],
   "item": ["item","base"],
@@ -39,6 +40,19 @@
   "fieldStandby": ["fieldSupply","base","standby"]
  },
  "text": {
+  "NOT_COSTUME": "這個道具不能登錄到圖鑑",
+  "ALREADY_REGISTERED": "這件已經在圖鑑裡了，道具沒有扣掉",
+  "COSTUME_ENCHANTED": "這件有附魔，登錄後附魔會消失",
+  "COSTUME_ITEM_LOCKED": "這件上鎖了，先解鎖才能登錄",
+  "NOT_UNLOCKED": "這件還沒登錄到圖鑑",
+  "WARDROBE_SLOT_CLOSED": "這個部位還沒開放",
+  "WARDROBE_CABINET_INVALID": "沒有這個方案，請重新打開時裝圖鑑",
+  "CABINET_EMPTY": "這個方案還是空的，先搭好再存進來",
+  "WARDROBE_UNSAVED": "現在這套還沒存，換過去就不見了",
+  "WARDROBE_STAR_FULL": "星號最多 99 件，先取消一件",
+  "WARDROBE_SAVE_FULL": "這個角色的存檔快滿了，這次沒有存，東西沒有扣掉，請告訴管理員",
+  "WARDROBE_SAVE_FAILED": "沒有存成功，東西沒有扣掉，請再試一次",
+  "WARDROBE_OFF": "時裝圖鑑還沒開放",
   "WATCH_LIMIT": "每類最多關注 10 筆，請先移除其他關注",
   "WATCH_TARGET_NOT_FOUND": "找不到這筆關注標的，請重新選擇",
   "MAIL_PROTECTED_OR_MISSING": "信件尚有未領附件或已不存在",
@@ -90,6 +104,7 @@
   "WORLD_MAP_TELEPORT_COOLDOWN": "傳送冷卻中，請稍候幾秒再重試。",
   "WORLD_MAP_BUSY": "角色正在進行其他傳送或行動，請等目前動作結束後再重試。",
   "WORLD_MAP_DESTINATION_UNAVAILABLE": "這個地點目前無法前往",
+  "STORY_GO_NONE": "翅膀沒有反應，再問一次手札看看。",
   "WEATHER_EVENT_OVER": "這場氣象已經結束了，請看下一場。",
   "SERVER_AGENT_REQUIRED": "角色自主尚未接管此角色，無法傳送",
   "LEVEL_TOO_LOW": "等級不足，無法前往這個地圖",
@@ -760,6 +775,12 @@
   "WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT": "傳送前角色狀態或位置已改變，沒有傳送，也沒有扣費，請重新操作。"
  },
  "scopes": {
+  "wardrobe": {
+   "class_restricted": "目前的職業不能穿這件時裝",
+   "not_equippable": "這件不能穿在這個部位",
+   "item_not_found": "背包裡找不到這件時裝，可能已經變動",
+   "invalid_transition": "角色現在不能換時裝，請稍後再試"
+  },
   "portable": {
    "SERVICE_CHARACTER_DEAD": "角色倒下了，復活後再試",
    "STORAGE_NOT_READY": "倉庫還在存檔，請稍後再試",

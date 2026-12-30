@@ -94,17 +94,19 @@ function mendWater(width, height, wet, gone) {
   }
   return more;
 }
+const DRY = Object.freeze({ length: 0, push() {}, done: () => new Float32Array(0) }); // 整張圖沒有一個角低於水位（玩家去得到的有 4 張）：水整片埋在地底下，看不到，不鋪
 export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
   const gone = dropFrame(gnd), { width, height, surfaces } = gnd, top = WATER_LEVEL - WATER_HEIGHT, wet = new Uint8Array(width * height);
-  let mesh = 0, water = 0;
+  let mesh = 0, water = 0, deep = false;
   for (let y = 0; y < height; ++y) {
     for (let x = 0; x < width; ++x) {
       const cell = surfaces[x + y * width], h = cell.height;
-      if (cell.tile_up > -1) { mesh += 72; if (h[0] > top || h[1] > top || h[2] > top || h[3] > top) { water += 30; wet[x + y * width] = 1; } }
+      if (cell.tile_up > -1) { mesh += 72; if (h[0] > top || h[1] > top || h[2] > top || h[3] > top) { water += 30; wet[x + y * width] = 1; deep ||= Math.max(...h) > WATER_LEVEL; } }
       if (cell.tile_front > -1 && y + 1 < height) mesh += 72;
       if (cell.tile_right > -1 && x + 1 < width) mesh += 72;
     }
   }
+  if (!deep) return { mesh: new Floats(mesh), water: DRY };
   const more = mendWater(width, height, wet, gone), sheet = new Floats(water + 30 * more.length); // 補的先放，其餘由 compile 接著推；六個點的先後、座標同 compile
   for (const k of more) { const x = k % width, y = (k - x) / width; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]]) sheet.push((x + a) * 2, WATER_LEVEL, (y + b) * 2, ((x + a) % 5) / 5 || a, ((y + b) % 5) / 5 || b); }
   return { mesh: new Floats(mesh), water: sheet };

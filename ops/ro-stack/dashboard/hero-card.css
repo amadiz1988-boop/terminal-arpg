@@ -60,22 +60,25 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
 .hc-chat .odin-chat[data-voice] .odin-chat-log:has(> .help:last-child) { max-height: max(78px, min(40dvh, calc(100dvh - var(--kb, 0px) - 110px))); }
 .hc-chat .odin-chat-log .npc { background: none; padding: 0 0 0 4px; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); } .hc-chat .odin-chat-log .me { padding: 3px 12px; background: rgb(255 255 255 / 90%); color: #23232c; }
 .hc-chat .odin-chat-log[data-more='1'] { -webkit-mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 12%)); mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 12%)); } /* 下面還有字 */
+.hc-chat .odin-chat > .odin-chat-wait { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 5px); } .hc-row > .odin-chat-wait { left: 18px; right: 18px; bottom: 4px; pointer-events: none; } /* 再不理他就要走了的那條線：不佔位置 */
 .hc-chat .odin-chat-note { margin-top: 4px; } .hc-chat .odin-chat > form { margin-top: 8px; }
 .hc-chat form .lg-key, .hc-chat .lg-field { height: 48px; } .hc-chat .odin-chat-mic { width: 48px; } .hc-chat .lg-key { background: color-mix(in srgb, var(--hc-color) 72%, #23232c); }
 /* 直放、鍵盤出來：上面沒位子了，人像縮小、整張站在鍵盤上緣，話和打字列都排在他右邊 */
 @media not all and (orientation: landscape) and (max-height: 560px) {
   [data-kb='1'] .hc-chat { --hc-h: 124px; padding: 8px 10px 8px calc(var(--hc-w) + 8px); } [data-kb='1'] .hc-chat .hc-face { z-index: 0; bottom: 0; }
+  [data-kb='1'] .hc-chat .odin-chat > .odin-chat-wait { bottom: 3px; }
   [data-kb='1'] .hc-chat .odin-chat > header b { font-size: 15px; height: 30px; top: -28px; }
 }
 @media (orientation: landscape) and (max-height: 560px) { /* 橫放（使用者 12/25 選定）：人像站在畫面最左邊、踩著畫面（或鍵盤）下緣，高約 86%；框在他右邊，畫面正中的兩個人留空不擋 */
   .hc-big { width: min(48%, 420px); height: 132px; bottom: 34px; } .hc-big .hc-face { width: 196px; height: 220px; top: -50px; } .hc-name { font-size: 24px; } .hc-words .hc-say { font-size: 14px; } .hc-tag { top: var(--hc-tag-top, 148px); }
   :is(.hc-is-chat, .hc-is-pass:not(.hc-low)) { container-type: size; }
-  .hc-chat, .hero-card:not(.hc-low) .hc-row { --hc-h: min(86cqh - 0.86 * var(--kb, 0px), (50cqw - 24cqh) / var(--hc-r, 0.9)); --hc-end: max(12px, env(safe-area-inset-right)); pointer-events: none; width: 100%; bottom: calc(var(--kb, 0px) + 12px); }
+  .hc-chat, .hero-card:not(.hc-low) .hc-row { --hc-h: min(86cqh - 0.86 * var(--kb, 0px), (50cqw - 24cqh) / var(--hc-r, 0.9)); --hc-end: max(12px, env(safe-area-inset-right)); --hc-lift: max(12px, calc(env(safe-area-inset-bottom) - var(--kb, 0px) - 4px)); /* 框裡最底下那條時間線（離框底 4px）要在 iPhone 底部橫條的上面 */ pointer-events: none; width: 100%; bottom: calc(var(--kb, 0px) + var(--hc-lift)); }
   .hc-chat { --hc-x: calc(100cqw - var(--hc-end) - min(370px, 44cqw)); padding: 10px calc(var(--hc-end) + 12px) 10px calc(var(--hc-x) + 12px); } .hc-chat > .hc-min { right: calc(var(--hc-end) + 50px); } .hc-chat .odin-chat > header button { right: calc(var(--hc-end) + 6px); }
   .hero-card:not(.hc-low) .hc-row { --hc-x: calc(var(--hc-w) + 6px); --hc-end: max(100cqw - var(--hc-w) - 366px, 120px); padding: 10px calc(var(--hc-end) + 12px) 10px calc(var(--hc-x) + 16px); }
   .hc-chat > :not(.hc-face), .hc-chat .odin-chat > *, .hc-row > * { pointer-events: auto; } .hc-row > .hc-face { pointer-events: none; }
+  .hc-chat .odin-chat > .odin-chat-wait { left: calc(var(--hc-x) + 18px); right: calc(var(--hc-end) + 18px); bottom: 4px; pointer-events: none; }
   .hc-chat .hc-plate, .hero-card:not(.hc-low) .hc-row .hc-plate { left: var(--hc-x); right: var(--hc-end); border-radius: 24px; }
-  .hc-chat .hc-face, .hero-card:not(.hc-low) .hc-row .hc-face { bottom: -12px; } .hc-chat .odin-chat > header b { top: auto; bottom: -12px; }
+  .hc-chat .hc-face, .hero-card:not(.hc-low) .hc-row .hc-face { bottom: calc(-1 * var(--hc-lift)); } .hc-chat .odin-chat > header b { top: auto; bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--kb, 0px)) - var(--hc-lift)); }
   html .hero-card.hc-low .hc-row { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(370px, 44%); bottom: 20px; } .hc-low .hc-row .hc-plate { border-radius: 0 24px 24px; }
   body:has(.hero-card:is(.hc-is-chat, .hc-is-pass:not(.hc-low))) #game :is(.odin-minimap, #chatDockToggle) { visibility: hidden !important; } /* 左上小地圖、左下聊天鈕先讓給人像；只是看不見，使用者自己收起的狀態不動 */
 }
@@ -88,5 +91,5 @@ body:has(.hero-card:is(.hc-is-chat, .hc-low)) #game > #chatDockToggle { visibili
 body:has(.hero-card) .odin-explore-hint { visibility: hidden; } /* 第一次進城的操作提示會從橫幅底下透出來：先讓開，人走了再出來 */
 /* 野外與城裡那一層（odin-hero-field.mjs）：全螢幕，或城裡走動時。斷界演出時整層讓開；手機吃力時按鈕不掃光、不呼吸 */
 .odin-hero-layer { position: fixed; inset: 0; z-index: 40; --bottom-reserve: env(safe-area-inset-bottom); pointer-events: none; font-family: var(--glass-font); transition: opacity 160ms, visibility 160ms; } .odin-hero-layer.is-aside { opacity: 0; visibility: hidden; }
-html:not(.odin-fs, :has(.odin-explore:not([hidden]))) .odin-hero-layer { display: none; } /* 城裡走動時不用全螢幕也看得到 */
+html:not(.odin-fs, :has(.odin-explore:not([hidden]))) .odin-hero-layer { display: none; } /* 城裡走動時不用全螢幕也看得到。野外的小畫面不出：聊天窗會整條蓋住底部選單和錢包 */
 .odin-hero-layer.hc-lite :is(.hc-face img, .hero-talk, .hero-talk *, .hero-talk::before, .hero-talk::after) { animation: none !important; }

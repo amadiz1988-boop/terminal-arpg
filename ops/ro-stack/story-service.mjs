@@ -3,13 +3,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { bookExtras, filmFor, filmStep, mayLoad, withCovers } from './story-films.mjs';
-import { emptyProgress, guide, marksOn, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
+import { besideCell, emptyProgress, guide, lineAt, marksOn, nextPerson, opening, peopleOn, step, strangers, whoIs } from './story-engine.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, NEAR = 6, BODY_MAX = 1024, REMEMBER = 32, WAITING = 8, IDLE_MS = 30 * 60_000, SESSIONS = 5000, TRIES = 20, SPOTS = 32, OFFERS = 4;
 const outsideRequest = AsyncLocalStorage.snapshot(); // 回了 202 之後才做的事，不算在那個請求裡
 const word = v => typeof v === 'string' && v.length > 0 && v.length <= 64, whole = (v, least) => Number.isInteger(v) && v >= least && v <= 9999;
 const SHAPE = {
-  look: () => true, guide: b => (b.step === 1 || b.step === 2) && (b.kind === undefined || b.kind === 'main' || b.kind === 'side'),
+  look: () => true, guide: b => (b.step === 1 || b.step === 2 || b.step === 3) && [b.turn, b.hasty].every(n => n === undefined || whole(n, 0)) && (b.kind === undefined || b.kind === 'main' || b.kind === 'side'),
   open: b => ['npc', 'spot', 'cast'].filter(k => b[k] !== undefined).length === 1 && (b.cast !== undefined ? word(b.cast) || Number.isInteger(b.cast) : word(b.npc ?? b.spot)),
   ask: b => word(b.npc) && word(b.ask), choose: b => word(b.choice) && word(b.option), bye: b => word(b.npc),
   solve: b => Array.isArray(b.clues) && b.clues.length >= 2 && b.clues.length <= 5 && b.clues.every(word) && new Set(b.clues).size === b.clues.length,
@@ -17,7 +17,7 @@ const SHAPE = {
   restart: b => whole(b.run, 1),
   book: b => (b.chapter === undefined || whole(b.chapter, 0)) && (b.page === undefined || whole(b.page, 1)),
 };
-const FIELDS = { look: [], guide: ['step', 'kind'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'] };
+const FIELDS = { look: [], guide: ['step', 'kind', 'turn', 'hasty'], open: ['npc', 'spot', 'cast'], ask: ['npc', 'ask'], choose: ['choice', 'option'], solve: ['clues'], book: ['chapter', 'page'], bye: ['npc'], restart: ['run'], seen: ['film'], film: ['film'] };
 
 // 站著的：同一張地圖、任何一個點擊位置 6 格內；會走動的、沒寫位置的、拿不到座標的：只看同一張地圖
 function isNear(text, npc, place) {
@@ -35,7 +35,7 @@ function within(ms, promise) {
 
 // text：帳號 => 他看得到的文本（story-text 的 current，或只開幾章的 openPart），沒有就是關著。maps(帳號) → 這個帳號開了哪些地圖（Set）；沒給＝不分地圖、也不算記號
 // face(點他用的編號) → 人像（同 npc-chat 的 op stand），沒有就 undefined。ops：開了哪些指令；沒有 choose 就沒有關鍵選擇和結局。voice(帳號, 編號, 台詞) → { audioUrl, captionStarts }
-export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn }) {
+export function createStory({ text, store, where, send, now = Date.now, allowed = () => true, maps, ops = Object.keys(SHAPE), voice = () => undefined, face = () => undefined, timeoutMs = 5000, warn = console.warn, passable = () => true, roam = () => null, sameMap = () => false }) { // passable、roam、sameMap：蝴蝶翅膀的落點（下面 nextStop）
   const canChoose = ops.includes('choose');
   const sessions = new Map(), late = new Map(); // late：還沒寫進去的「問過」，"角色:編號" → { run: 第幾輪問的, asked: 整數 }；從頭再走一次之後，上一輪的不算
   const asked = createCoalescedKeyWriter({ write: async keys => {
@@ -80,6 +80,22 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
     const changed = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]).map(k => [k, b[k] ?? null])), lit = changed(old.on, on), said = changed(old.first, first);
     return any(lit) || any(said) ? { marks: { map, on: lit, ...(any(said) && { first: said }) } } : {};
   }
+  // 手札的蝴蝶翅膀：城名 → 人名 → 再問一次才給。s.hint 記著問到哪一步、說的是誰；跳步、換了下一位就從第一步來
+  function nextStop(account, s, story, kind, place) { // 下一位和落點；沒開放、不知道人在哪、去不了＝null
+    const open = maps?.(account), n = nextPerson(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, kind, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose, roam });
+    const cell = n && besideCell(n, passable); return cell ? { npc: n.npc, name: n.name, map: n.map, ...cell, at: { x: n.x, y: n.y }, here: n.map === place?.map, ...(n.roams && { roams: true }) } : null;
+  }
+  function hint(account, s, story, { step: want, kind = 'main', turn = 0, hasty = 0 }, place, g) {
+    const old = s.hint; s.hint = null; if (g.say !== 'town' && g.say !== 'person') return g;
+    const n = nextStop(account, s, story, kind, place); if (!n) return g; const same = old?.npc === n.npc && old.kind === kind;
+    if (want === 1) { s.hint = { kind, npc: n.npc, step: 1 }; return g; }
+    if (!same || old.step < want - 1) { if (want === 2) return g; s.hint = { kind, npc: n.npc, step: 1 }; return { say: 'town', town: g.town }; } // 跳步、換了一位：從第一步來
+    s.hint = { kind, npc: n.npc, step: want };
+    if (n.here && !sameMap()) return want === 2 ? { ...g, again: 1 } : { say: 'here', name: n.name, spot: { map: n.map, ...n.at } };
+    const said = (list, at) => list?.[lineAt(list.length, at, account.characterId)], line = said(story.wing, turn), late = line && said(story.wingHasty, hasty), clips = [line, late].map(l => l?.audioUrl?.slice(l.audioUrl.lastIndexOf('/') + 1)).filter(Boolean);
+    if (clips.length) { s.offers.delete('wing'); s.offers.set('wing', clips); } // 拿得到這兩句的錄音
+    return want === 2 ? { ...g, again: 1, ...(line?.audioUrl && { voice: line.audioUrl }) } : { ...g, say: 'wing', ...(line && { line }), ...(late && { hasty: late }), ...(n.roams && { spot: { map: n.map, ...n.at } }) };
+  }
   const reject = (error, more) => ({ status: 'REJECTED', error, ...more });
   async function run(account, s, body) {
     const id = account.characterId, latest = text(account), open = maps?.(account); if (!latest) return reject('story_off');
@@ -106,7 +122,7 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       if (!s.progress) await loaded(id, s, story);
       if (body.op === 'look') { s.shown = null; const people = new Map(peopleOn(story, place.map).flatMap(n => n.keys.map(k => [k, story.npcs[n.id].name ?? '']))); return { status: 'CONFIRMED', people: [...people.keys()], names: [...people.values()], ...marks(account, s, story, place.map, open) }; }
       const point = how => guide(story, { ...emptyProgress(), ...s.progress, asked: s.asked }, how, { here: place?.map, isOpen: who => !open || open.has(story.bind.rows[who]?.['地圖']), solve: ops.includes('solve'), choose: canChoose });
-      if (body.op === 'guide') return { status: 'CONFIRMED', guide: point(body) };
+      if (body.op === 'guide') return { status: 'CONFIRMED', guide: hint(account, s, story, body, place, point(body)) };
       result = body.op === 'seen' || body.op === 'film' ? filmStep(latest, whole(), body, s.offers)
         : step(story, whole(), body.op === 'open' ? { op: 'open', npc } : body, now(), 0, { choose: canChoose, extras: films && body.op === 'book' ? bookExtras(story, whole(), (who, line) => voice(account, who, line), face) : null });
       if (body.op === 'book' && !result.error && ['soon', 'closed'].includes(point({}).say)) result.push.book.soon = true; // 主線接下來要的還沒開放：手札寫「後續準備中」
@@ -157,9 +173,9 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
   }
   // 這個角色現在能不能拿這個媒體檔：看過的、正輪到他看的、剛剛送給他的。只看不寫；進度不在記憶體才讀一次。讀不到也說不能
   async function mayMedia(account, name) {
-    const id = account?.characterId, t = id && text(account); if (!id || !t?.films || !allowed(account)) return false;
+    const id = account?.characterId, t = id && text(account); if (!t || !allowed(account)) return false;
     if ([...sessions.get(id)?.offers.values() ?? []].some(files => files.includes(name))) return true;
-    if (!t.films.files.has(name)) return false;
+    if (!t.films?.files.has(name)) return false;
     const s = session(id); try { if (!s.progress) await loaded(id, s, t); } catch (e) { warn('npc story: 讀不到進度', e?.name); return false; }
     return s.progress !== null && mayLoad(t, { ...emptyProgress(), ...s.progress, asked: s.asked }, name);
   }
@@ -173,7 +189,12 @@ export function createStory({ text, store, where, send, now = Date.now, allowed 
       try { send(s.account, { status: 'PUSHED', off: true }); } catch (e) { warn('npc story push failed', e?.name); }
     }
   }
-  return { handle, forget, recheck, mayMedia, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
+  // 彩虹橋那一頭問的：玩家說「我要飛」，要飛去哪由這裡決定。三步走完、還是同一位才有；其他都是 null
+  async function goTarget(account, kind = 'main') {
+    const id = account?.characterId, story = id && text(account), s = sessions.get(id); if (!story || !allowed(account) || !s?.progress || s.hint?.step !== 3 || s.hint.kind !== kind) return null;
+    const n = nextStop(account, s, story, kind, await where(account)); return n && n.npc === s.hint.npc && (!n.here || sameMap()) ? { map: n.map, x: n.x, y: n.y, here: n.here } : null;
+  }
+  return { handle, forget, recheck, mayMedia, goTarget, stats: () => ({ sessions: sessions.size, asked: asked.stats() }) };
 }
 
 // 測試用的記憶體存取。next({ fail: true }) 讓下一次寫入失敗；next({ slow: 承諾 }) 讓下一次寫入等到那個承諾

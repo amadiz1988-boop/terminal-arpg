@@ -62,5 +62,6 @@ export function createNpcVoice({ ask, askAll = null, on, silence, win = window, 
   doc.addEventListener('play', event => { if (event.target.id !== 'bgm' && !event.target.muted) stop(); }, true); // 別的影音開始播：讓它
   onAudioPrefs(() => { if (now && !may()) stop(); }, win);
   const ended = () => { if (audio && now && audio.ended) now = null; };
-  return { unlock, stop, can, near, after, leave, element: () => (ready ? audio : null), speak: (id, text, tapped) => { ended(); return speak(id, text, tapped); }, hold(value) { held = value; if (held) stop(); } };
+  return { unlock, stop, can, near, after, leave, clip: (id, text) => find(id, text).catch(() => null), // 這一句的錄音網址，沒有就 null
+    element: () => (ready ? audio : null), speak: (id, text, tapped) => { ended(); return speak(id, text, tapped); }, hold(value) { held = value; if (held) stop(); } };
 }

@@ -34,8 +34,8 @@ void main() { o = texture(uTex, v) * a; }`;
 export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map = () => null, walker = () => null, picture, track = null, calm = () => false, now = () => performance.now(), hidden = () => false, warn = (...a) => globalThis.console?.warn?.(...a) }) {
   let marks = null, here = null, at = null, movers = [], live = [], had = new Set(), due = 0, last = 0, gpu = null, art = null, asked = false, broken = false; const pos = new Float32Array(MARK.most * 4), how = new Float32Array(MARK.most * 3);
   function people() {
-    const L = []; EntityManager.forEach(e => { const list = at.get(`${Math.round(e.position[0])},${Math.round(e.position[1])}`); if (!list || e.objecttype === e.constructor.TYPE_PC) return; for (const [cls, id, kind] of list) if (cls === '?' || Number(cls) === Number(e._job)) L.push({ id, kind, gid: e.GID, x: e.position[0], y: e.position[1] }); });
-    for (const [id, kind] of movers) { const gid = walker(id), e = gid && EntityManager.get(gid); if (e) L.push({ id, kind, gid, x: e.position[0], y: e.position[1] }); }
+    const L = [], out = new Set(); for (const [id, kind] of movers) { const gid = walker(id), e = gid && EntityManager.get(gid); if (e) { out.add(id); L.push({ id, kind, gid, x: e.position[0], y: e.position[1] }); } } // 會走動的人有些用「地圖:外觀:原位」當編號（odin-town-life.mjs 的 who）：先問他現在走到哪，不在走動才看那一格
+    EntityManager.forEach(e => { const list = at.get(`${Math.round(e.position[0])},${Math.round(e.position[1])}`); if (!list || e.objecttype === e.constructor.TYPE_PC) return; for (const [cls, id, kind] of list) if (!out.has(id) && (cls === '?' || Number(cls) === Number(e._job))) L.push({ id, kind, gid: e.GID, x: e.position[0], y: e.position[1] }); });
     return L;
   }
   function choose(t) {
@@ -59,7 +59,7 @@ export function createStoryMarks({ EntityManager, Camera, Session, Altitude, map
     m.born ??= t; pos.set([x, y, W, H], n * 4); how.set([calm() ? art.steps - 1 : Math.min(art.steps - 1, Math.floor((t - m.born) / art.delay)), KINDS[m.kind], m.a * (e.effectColor?.[3] ?? 1)], n * 3); return true;
   }
   return {
-    set(next) { marks = next && Object.keys(next.on).length ? next : null; at = marks ? standingMarks(marks) : null; movers = marks ? Object.entries(marks.on).filter(([id]) => !id.includes(':')) : []; due = 0; },
+    set(next) { marks = next && Object.keys(next.on).length ? next : null; at = marks ? standingMarks(marks) : null; movers = marks ? Object.entries(marks.on) : []; due = 0; },
     draw(g) { // 一格的最後叫一次
       if (broken || (!marks && !live.length)) return; const spot = map(); if (spot !== here) { here = spot; live = []; had = new Set(); due = 0; } // 換圖：上一張的當下全收
       const t = now(), gap = Math.min(100, t - last); last = t; if (t >= due) choose(t); if (!live.length || !art || g.isContextLost()) return;
@@ -90,4 +90,3 @@ export async function markPicture({ sprites, doc = document }) {
   for (const [kind, k] of Object.entries(KINDS)) for (let n = 0; n < steps; n++) { const { px } = still(emotion, kind, n, doc); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, o = ((k * h + y) * w * steps + n * w + x) * 4, a = px[s + 3] / 255; for (let j = 0; j < 3; j++) all[o + j] = px[s + j] * a; all[o + 3] = px[s + 3]; } } // 先乘好透明度，縮小時邊上不發黑
   return { width: w * steps, height: h * 2, data: all, steps, delay };
 }
-export async function markIcon(kind, { sprites, doc = document }) { const { emotion } = await sprites(); return still(emotion, kind, poseSteps(emotion.act.actions[0].animations) - 1, doc).canvas; } // 手札分頁上的那一顆

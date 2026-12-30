@@ -1,0 +1,135 @@
+// G8L-211 手札的蝴蝶翅膀：問到第三次才給、去哪由伺服器決定、旁白輪著念、沒聽完就飛走補一句。文本只用 fixtures 的假故事
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { setImmediate as turn } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
+import { blockedText } from '../ops/ro-stack/dashboard/odin-story-go.mjs';
+import { emptyProgress, lineAt, openPart } from '../ops/ro-stack/story-engine.mjs';
+import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
+import { loadStory } from '../ops/ro-stack/story-text.mjs';
+import { createTown, whereIs } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
+import { openJournal } from './lib/story-journal-page.mjs';
+
+const FIX = fileURLToPath(new URL('./fixtures/npc-story/', import.meta.url)), clip = c => `${c.repeat(64)}.ogg`, MEDIA = '/api/story/media/';
+const WINGS = [{ text: '假的旁白一。', audio: clip('a'), starts: [0, 0.1, 0.2, 0.3, 0.4, 0.5] }, { text: '假的旁白二。' }, { text: '假的旁白三。' }], HASTY = [{ text: '假的碎念。', audio: clip('b') }];
+async function load(more) { // 假故事加上這幾欄再讀
+  const dir = mkdtempSync(join(tmpdir(), 'story-wing-')); try { cpSync(FIX, dir, { recursive: true }); const f = join(dir, 'chapters.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), ...more })); return await loadStory(dir, { version: 'x' }); } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const { text: plain } = await load({}), { text, errors } = await load({ wing: WINGS, wingHasty: HASTY }); assert.deepEqual(errors, []);
+const CLUE = { ...emptyProgress(), clues: [['C001', 1, 1]] }; // 下一位：告示牌（testmap 12,10）
+
+function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable = () => true, sameMap = () => false, roam, open = ['testmap'] } = {}) {
+  const store = createMemoryStore(), sent = [], w = { at, open: new Set(open), me: { accountId: 7, characterId: 70 } }; store.progress.set(70, { run: 1, clues: CLUE.clues, choices: {}, endings: [], rev: 0 });
+  w.story = createStory({ text: () => t, store, where: () => w.at, send: (_a, r) => sent.push(r), maps: () => w.open, passable, sameMap, roam, warn() {} });
+  w.post = body => w.story.handle(w.me, { commandId: randomUUID(), ...body });
+  w.guide = async (step, more) => { assert.equal(w.post({ op: 'guide', step, ...more }).status, 202); await turn(); await turn(); return sent.at(-1).guide; };
+  w.go = kind => w.story.goTarget(w.me, kind); return w;
+}
+
+test('三步才給翅膀：城名 → 人名 → 再問一次；去哪由伺服器決定', async () => {
+  const w = rig(); assert.equal(await w.go('main'), null, '一步都沒走');
+  assert.deepEqual(await w.guide(1), { say: 'town', town: '測試村' }); assert.equal(await w.go('main'), null);
+  assert.deepEqual(await w.guide(2), { say: 'person', town: '測試村', name: '告示牌', again: 1, voice: (await w.guide(1), await w.guide(2)).voice }); assert.equal(await w.go('main'), null, '兩步還不行');
+  const g = await w.guide(3); assert.equal(g.say, 'wing'); assert.equal(g.name, '告示牌'); assert.ok(WINGS.some(l => l.text === g.line.text)); assert.equal(g.hasty.text, '假的碎念。');
+  assert.equal(/TST-|"map"|"x"/.test(JSON.stringify(g)), false, '編號和座標不送去網頁');
+  assert.deepEqual(await w.go('main'), { map: 'testmap', x: 10, y: 8, here: false }); assert.equal(await w.go('side'), null, '沒問過支線');
+});
+
+test('跳步被拒；換了下一位、關掉那座城就不算，要從第一步來', async () => {
+  const w = rig(); assert.deepEqual(await w.guide(3), { say: 'town', town: '測試村' }, '直接要第三步：只給第一步'); assert.equal(await w.go('main'), null);
+  const b = rig(); assert.deepEqual(await b.guide(2), { say: 'person', town: '測試村', name: '告示牌' }, '沒問第一步：照舊說名字，但不給再問'); assert.deepEqual(await b.guide(3), { say: 'town', town: '測試村' }); assert.equal(await b.go('main'), null);
+  const c = rig(); for (const n of [1, 2, 3]) await c.guide(n); c.open = new Set(['nextmap']); assert.equal(await c.go('main'), null, '拿到翅膀之後城關了');
+  for (const body of [{ op: 'guide', step: 3, npc: 'TST-001' }, { op: 'guide', step: 3, x: 1 }, { op: 'guide', step: 4 }, { op: 'guide', step: 3, turn: -1 }, { op: 'go', kind: 'main' }]) assert.equal(c.post(body).status, 422, JSON.stringify(body));
+});
+
+test('人去不了就不給翅膀；同一張地圖說在這裡，遊戲伺服器認得之後才飛', async () => {
+  const far = rig({ passable: () => false }); await far.guide(1); assert.deepEqual(await far.guide(2), { say: 'person', town: '測試村', name: '告示牌' }); assert.notEqual((await far.guide(3)).say, 'wing');
+  const at = { map: 'testmap', x: 30, y: 30 }, here = rig({ at }); await here.guide(1); await here.guide(2); assert.deepEqual(await here.guide(3), { say: 'here', name: '告示牌', spot: { map: 'testmap', x: 12, y: 10 } }); assert.equal(await here.go('main'), null);
+  const same = rig({ at, sameMap: () => true }); for (const n of [1, 2]) await same.guide(n); assert.equal((await same.guide(3)).say, 'wing'); assert.equal((await same.go('main')).here, true);
+});
+
+test('會走動、人在街上的也給翅膀：落在他現在那一格旁邊；室內的、不在城裡的只留提示', async () => {
+  const sign = Object.keys(text.bind.rows).find(k => text.bind.rows[k]['點擊位置'].includes('12,10')), walks = inside => ({ ...text, bind: { ...text.bind, rows: { ...text.bind.rows, [sign]: { ...text.bind.rows[sign], 點擊位置: '', 室內外: inside ? '室內' : '街上' } } } });
+  let at = { x: 40, y: 50 }; const asked = [], roam = (id, map) => { asked.push([id, map]); return at; }, all = async w => { for (const n of [1, 2]) await w.guide(n); return w.guide(3); };
+  const w = rig({ story: walks(), roam }), g = await all(w); assert.equal(g.say, 'wing'); assert.deepEqual(g.spot, { map: 'testmap', x: 40, y: 50 }); assert.deepEqual(asked[0], [text.bind.rows[sign].npc_id, 'testmap']);
+  at = { x: 60, y: 50 }; assert.deepEqual(await w.go('main'), { map: 'testmap', x: 58, y: 48, here: false }, '走開了就照新的位置'); at = null; assert.equal(await w.go('main'), null, '出城了');
+  assert.notEqual((await all(rig({ story: walks(), roam }))).say, 'wing'); at = { x: 40, y: 50 }; assert.notEqual((await all(rig({ story: walks(true), roam }))).say, 'wing', '室內');
+});
+
+test('普隆德拉真的那份劇本：每一位會走的人，一天裡隨時都找得到走得到的一格', () => {
+  const town = createTown(JSON.parse(readFileSync(new URL('../public/ro/data/town-life/prontera.json', import.meta.url), 'utf8'))), T0 = Date.UTC(2026, 11, 30); let seen = 0, inside = 0;
+  for (const { id } of town.data.cast) for (let k = 0; k < 24; k++) { const ms = T0 + k * 1_000_003, a = town.agents.find(v => town.data.cast[v.p].id === id), now = town.now(a, ms), out = now && town.where(now, town.time(ms), {}), at = whereIs(town, id, ms);
+    assert.ok(Number.isInteger(at?.x) && Number.isInteger(at.y) && at.x > 0 && at.y > 0, `${id}`); if (out?.on) { seen++; assert.ok(Math.abs(at.x - out.x) <= 0.5 && Math.abs(at.y - out.y) <= 0.5); } else { inside++; assert.equal(whereIs(town, id, ms, false), null); } }
+  assert.ok(seen > 100 && inside > 10, `${seen}／${inside}`); assert.equal(whereIs(town, 1, T0), null);
+});
+
+test('旁白：全部念完一圈才重複，圈和圈之間也不連著；沒寫 wing 就不念', async () => {
+  for (const n of [1, 2, 3, 8, 12, 20]) for (const seed of [1, 70, 150001]) { let last = -1; for (let lap = 0; lap < 12; lap++) { const got = Array.from({ length: n }, (_, i) => lineAt(n, lap * n + i, seed)); assert.equal(new Set(got).size, n); for (const i of got) { if (n > 1) assert.notEqual(i, last, `${n} 句第 ${lap} 圈`); last = i; } } }
+  const w = rig(), said = []; for (let i = 0; i < 3; i++) { await w.guide(1); await w.guide(2, { turn: i, hasty: 0 }); said.push((await w.guide(3, { turn: i, hasty: 0 })).line.text); } assert.equal(new Set(said).size, 3);
+  const none = rig({ story: plain }); await none.guide(1); await none.guide(2); assert.deepEqual(await none.guide(3), { say: 'wing', town: '測試村', name: '告示牌' }); assert.ok(await none.go('main'));
+});
+
+test('錄音：輪到他的那兩句才拿得到；格式錯了整版不換', async () => {
+  const w = rig(); await w.guide(1); assert.equal(await w.story.mayMedia(w.me, clip('b')), false);
+  await w.guide(2); assert.equal(await w.story.mayMedia(w.me, clip('b')), true); assert.equal(await w.story.mayMedia(w.me, clip('c')), false);
+  assert.deepEqual(text.wing[0], { text: WINGS[0].text, audioUrl: MEDIA + clip('a'), captionStarts: WINGS[0].starts }); assert.equal(openPart(text, { chapters: [1], side: false }).wing.length, 3, '只開幾章也帶著');
+  for (const bad of [{ wing: [{ text: '好', audio: 'x.ogg' }] }, { wing: ['好'] }, { wingHasty: [{ text: '好', starts: ['a'] }] }]) assert.ok((await load(bad)).errors.length, JSON.stringify(bad));
+});
+
+test('彩虹橋：只收「我要飛」，指定人、地圖、座標都拒絕', async () => {
+  const queued = [], admission = createCommandAdmission({ capabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) }, mapRow: () => null, farmProfile: async () => ({}), currentRevision: () => 7,
+    enqueue: async (_a, _c, body, payload) => { queued.push(payload); return { commandId: body.commandId }; }, refuse: (status, code, mark) => Object.assign(new Error(code), { status, code, mark }), storyTarget: async (_a, kind) => (kind === 'main' ? { map: 'testmap', x: 10, y: 8, here: false } : null) });
+  const go = body => admission.admitCommandRow({ id: 'travel.town' }, { accountId: 7, characterId: 70 }, { commandId: randomUUID(), ...body });
+  await go({ storyGo: 'main' }); assert.deepEqual(queued, [{ targetMap: 'testmap', kind: 'town', anchorX: 10, anchorY: 8, intentVersion: 2 }]);
+  for (const body of [{ storyGo: 'main', x: 1 }, { storyGo: 'main', npc: 'TST-003' }, { storyGo: 'main', mapId: 'testmap' }, { storyGo: 'anywhere' }, { storyGo: null }]) await assert.rejects(go(body), e => e.status === 422 || e.code === 'WORLD_MAP_DESTINATION_UNAVAILABLE' || e.status === 400, JSON.stringify(body));
+  await assert.rejects(go({ storyGo: 'side' }), e => e.code === 'STORY_GO_NONE'); assert.equal(queued.length, 1);
+});
+
+test('不能飛的時候說原因', () => {
+  assert.equal(blockedText({ cooldownLeft: 0 }), null); assert.match(blockedText({ cooldownLeft: 8.2 }), /9 秒/); assert.ok(blockedText(null)); for (const k of ['dead', 'room', 'mapChanging', 'ferry']) assert.ok(blockedText({ [k]: true }));
+});
+
+// ---- 畫面 ----（真的手札和樣式，伺服器是假的）
+let browser; before(async () => { browser = await chromium.launch(); }); after(() => browser?.close());
+const LONG = { text: '假的旁白，念得很久很久很久很久很久。' };
+async function book({ hunting = false, line = LONG, hasty = { text: '假的碎念。' }, fail = false } = {}) {
+  const j = await openJournal(browser, { view: { width: 393, height: 805 }, start: false });
+  await j.page.evaluate(async ([hunting, line, hasty, fail]) => {
+    const { openStoryBook } = await import('/odin-story-book.mjs'), { createTrail } = await import('/odin-story-go.mjs'), trail = createTrail({ doc: document, win: window }), w = Object.assign(window.w, { flown: [], trail, guides: [] });
+    const travel = { blocked: () => null, hunting: () => hunting, warm() {}, near: spot => { w.spot = spot; }, fly: async (kind, late, spot) => { w.spot = spot; w.flown.push([kind, late?.text ?? null, Boolean(document.querySelector('.story-book'))]); if (!fail) trail.show(late); } };
+    w.book = openStoryBook({ home: document.body, me: { id: 5, name: '測試' }, chapter: 1, travel, send: async (op, body) => { if (op === 'book') return w.books[`${body.chapter ?? 1}`]; w.guides.push(body); return [{ say: 'town', town: '測試村' }, { say: 'person', town: '測試村', name: '告示牌', again: 1 }, { say: 'wing', name: '告示牌', spot: { map: 'testmap', x: 40, y: 50 }, ...(line && { line }), ...(hasty && { hasty }) }][body.step - 1]; } });
+  }, [hunting, line, hasty, fail]);
+  const p = j.page; await p.waitForFunction(() => document.querySelector('.story-book-body')?.style.transform && document.querySelector('.story-clue')); await p.evaluate(() => { while (document.querySelector('.story-book').dataset.front) document.querySelector('.story-corner-next').click(); });
+  const way = async (label, reply) => { await p.waitForFunction(t => { const b = document.querySelector('.story-book-way'); return !b.disabled && b.textContent === t; }, label); await p.evaluate(() => document.querySelector('.story-book-way').click()); if (reply) await p.waitForFunction(t => document.querySelector('.story-book-said').textContent.includes(t), reply); };
+  return { ...j, way, ask: async () => { await way('給我一點方向', '測試村'); await way('再說清楚一點', '告示牌'); await way('再問一次'); await p.waitForSelector('.story-wing', { state: 'attached' }); } };
+}
+
+test('畫面：第三次才有翅膀，0.8 秒浮現、1.3 秒內能點；沒圖也能點；沒聽完就飛＝收手札、補一句；跟人說話馬上收', async () => {
+  const j = await book(), p = j.page; assert.equal(await p.locator('.story-wing').count(), 0, '平常沒有傳送鈕'); await j.ask(); const t = Date.now(); assert.equal(await p.locator('.story-wing').isVisible(), false);
+  await p.waitForSelector('.story-wing', { state: 'visible', timeout: 1300 }); assert.ok(Date.now() - t < 1300); assert.equal(await p.locator('.story-wing-art[data-has]').count(), 0, '假頁面沒有圖'); assert.match(await p.locator('.story-wing').textContent(), /受祝福的蝴蝶翅膀去找告示牌/); assert.ok((await p.locator('.story-wing').boundingBox()).height >= 48);
+  await p.click('.story-wing'); await p.waitForSelector('.story-trail p'); assert.deepEqual(await p.evaluate(() => w.flown), [['main', '假的碎念。', false]]); assert.deepEqual(await p.evaluate(() => w.spot), { map: 'testmap', x: 40, y: 50 }, '到了要亮的那一點'); assert.match(await p.locator('.story-trail').textContent(), /使用了受祝福的蝴蝶翅膀假的碎念。/);
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.story-trail')).pointerEvents), 'none'); await p.evaluate(() => w.trail.stop()); assert.equal(await p.locator('.story-trail').count(), 0); assert.deepEqual(j.errors, []); await j.close();
+});
+
+test('畫面：聽完才飛不補那一句；沒有 wing 欄也給翅膀；傳送失敗什麼都不念', async () => {
+  const j = await book({ line: { text: '短。' } }); await j.ask(); await j.page.waitForSelector('.story-wing', { state: 'visible' }); await j.page.click('.story-wing'); await j.page.waitForSelector('.story-trail'); assert.deepEqual(await j.page.evaluate(() => w.flown), [['main', null, false]]); assert.equal(await j.page.locator('.story-trail p').count(), 0); await j.close();
+  const n = await book({ line: null, hasty: null, fail: true }); await n.ask(); assert.equal(await n.page.locator('.story-book-said').textContent(), '去找告示牌。'); await n.page.waitForSelector('.story-wing', { state: 'visible' }); await n.page.click('.story-wing'); await n.page.waitForFunction(() => w.flown.length === 1); assert.equal(await n.page.locator('.story-trail').count(), 0); await n.close();
+});
+
+test('畫面：狩獵中先問，答應才飛；翻頁走掉就收起、從第一步來；念到第幾句記得住', async () => {
+  const j = await book({ hunting: true }), p = j.page; await j.ask(); await p.waitForSelector('.story-wing', { state: 'visible' }); await p.click('.story-wing'); await p.waitForSelector('.story-stop'); assert.match(await p.locator('.story-stop').textContent(), /會先停下狩獵/);
+  await p.keyboard.press('Escape'); assert.equal(await p.locator('.story-stop').count(), 0); assert.equal(await p.locator('.story-book').count(), 1, 'Esc 只收掉這一問'); assert.deepEqual(await p.evaluate(() => w.flown), []);
+  await p.evaluate(() => document.querySelector('.story-corner-next').click()); await p.waitForFunction(() => !document.querySelector('.story-wing')); assert.equal(await p.locator('.story-book-way').textContent(), '給我一點方向');
+  await j.ask(); assert.equal(await p.evaluate(() => w.guides.at(-1).turn), 1); await p.waitForSelector('.story-wing', { state: 'visible' }); await p.click('.story-wing'); await p.click('.story-stop-key'); await p.waitForFunction(() => w.flown.length === 1); assert.equal(await p.locator('.story-book').count(), 0); assert.deepEqual(j.errors, []); await j.close();
+});
+
+test('封面：瘦長的手機先載長版，載不到換現在這張；其他比例只載現在這張', async () => {
+  for (const [width, height, want] of [[393, 805, ['cover-tall', 'cover']], [600, 900, ['cover']]]) { const j = await openJournal(browser, { view: { width, height } }); await j.page.waitForTimeout(600); // 假頁面沒有這些檔，兩張都 404
+    assert.deepEqual([...new Set(j.gets.map(g => /story-book\/(cover(?:-tall)?)\./.exec(g)?.[1]).filter(Boolean))], want, `${width}x${height}`); await j.close(); }
+});
