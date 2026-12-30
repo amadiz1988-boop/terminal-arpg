@@ -29,6 +29,10 @@ const svg = id => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><
 const PAGE = 63, hex = bits => bits.toString(16).padStart(16, '0');
 const pagesOf = ids => { const pages = new Map(); for (const id of ids) pages.set(Math.floor(id / PAGE), (pages.get(Math.floor(id / PAGE)) ?? 0n) | 1n << BigInt(id % PAGE)); return pages; };
 
+// 取得先後的寫法照契約自己寫一份：三個字一件，前面的 ~00 是不知道哪一天。
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$()*+-./:;=>?@[]^_{|}', mark = id => DIGITS[Math.floor(id / 7225)] + DIGITS[Math.floor(id / 85) % 85] + DIGITS[id % 85];
+export const orderOf = ids => (ids.length ? `~00${ids.map(mark).join('')}` : '');
+
 // 假 Native：規則照契約（docs/contracts/g8l289-wardrobe-commands.md）自己寫一份，不用網頁的程式。
 export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], src = 0, forbid = [], off = []} = {}) {
   const w = {owned: new Set(owned), cabinets: new Map(cabinets), stars: new Set(stars), worn: [...worn, ...Array(16 - worn.length).fill(0)], src, show: true, forbid: new Set(forbid), off: [...off]};
@@ -39,7 +43,7 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
   const refuse = reasonCode => ({reasonCode});
   const look = () => { const out = {...LOOK}; if (w.show) ['headTop', 'headMid', 'headBottom', 'robe'].forEach((field, at) => { const id = w.worn[at]; if (id) out[field] = w.worn.indexOf(id) < at ? 0 : costumeLook(id); }); return out; };
   return {w, bag, look,
-    body: () => ({owned: [...pagesOf(w.owned)].map(([page, bits]) => [page, hex(bits)]), worn: [...w.worn], blocked: [], cabinets: [...w.cabinets].map(([n, set]) => [n, [...set]]), src: w.src, dirty: dirty(), stars: [...w.stars], starMax: 99, show: w.show}),
+    body: () => ({owned: [...pagesOf(w.owned)].map(([page, bits]) => [page, hex(bits)]), order: orderOf([...w.owned]), worn: [...w.worn], blocked: [], cabinets: [...w.cabinets].map(([n, set]) => [n, [...set]]), src: w.src, dirty: dirty(), stars: [...w.stars], starMax: 99, show: w.show}),
     all: () => ({all: true, w: w.worn.flatMap((id, at) => (id ? [[at + 1, id]] : [])), blocked: [], src: w.src, dirty: dirty(), show: w.show, n: w.owned.size, sn: w.stars.size, ...(w.off.length ? {off: [...w.off]} : {})}),
     run(body) {
       const before = [...w.worn], was = {src: w.src, dirty: dirty()}, flags = () => ({...(was.src === w.src ? {} : {src: w.src}), ...(was.dirty === dirty() ? {} : {dirty: dirty()})}), cells = () => changes(before);
@@ -59,14 +63,14 @@ export function fakeWardrobe({owned = [], cabinets = [], stars = [], worn = [], 
       if (body.action === 'costume_register') {
         const row = bag.find(one => one.inventoryIndex === body.inventoryIndex && one.itemId === body.itemId); if (!row) return refuse('item_not_found');
         if (row.fv) return refuse('COSTUME_ITEM_LOCKED'); if (w.owned.has(body.itemId)) return refuse('ALREADY_REGISTERED'); if (row.cardIds?.some(Boolean) && !body.dropEnchant) return refuse('COSTUME_ENCHANTED');
-        w.owned.add(body.itemId); bag.splice(bag.indexOf(row), 1); const page = Math.floor(body.itemId / PAGE), bits = hex(pagesOf(w.owned).get(page)), listed = w.off.includes(body.itemId); w.off = w.off.filter(id => id !== body.itemId);
-        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]], ...(listed ? {off: [...w.off]} : {})}};
+        const had = orderOf([...w.owned]).length; w.owned.add(body.itemId); bag.splice(bag.indexOf(row), 1); const page = Math.floor(body.itemId / PAGE), bits = hex(pagesOf(w.owned).get(page)), listed = w.off.includes(body.itemId); w.off = w.off.filter(id => id !== body.itemId);
+        return {receipt: {itemId: body.itemId, page, bits, slot: {inventoryIndex: body.inventoryIndex, amount: 0}}, cw: {n: w.owned.size, u: [[page, bits]], o: [had, orderOf([...w.owned]).slice(had)], ...(listed ? {off: [...w.off]} : {})}};
       }
       return refuse('invalid_payload');
     }};
 }
 
-export async function openWardrobePage({native = fakeWardrobe(), viewport = {width: 390, height: 844}, delayMs = 25, snapshot = true, transform = (_path, text) => text, scale = 1, storage = {}} = {}) {
+export async function openWardrobePage({late = 0, native = fakeWardrobe(), viewport = {width: 390, height: 844}, delayMs = 25, snapshot = true, transform = (_path, text) => text, scale = 1, storage = {}} = {}) {
   let index = read('ops/ro-stack/dashboard/index.html');
   index = index.replace('</head>', '<link rel="preload" as="fetch" crossorigin href="/ro/client/appearance/root.0123456789abcdef.json"></head>');
   const control = {drop: false, refuse: null, posts: [], reads: [], errors: [], hold: null, delayMs, snapshot};
@@ -84,7 +88,7 @@ export async function openWardrobePage({native = fakeWardrobe(), viewport = {wid
   await context.route('**/appearance-paperdoll.mjs', route => route.fulfill({contentType: 'text/javascript', body: DOLL}));
   await context.route('**/api/ro-assets', route => route.fulfill({contentType: 'application/json', body: JSON.stringify(getRoAssetPublicSnapshot())}));
   await context.route(/\/ro\/client\/.*(item|icon).*\.(png|webp|bmp)$/i, route => route.fulfill({contentType: 'image/svg+xml', body: svg(Number(/(\d+)[^/]*$/.exec(route.request().url())?.[1] ?? 1) % 9973)}));
-  await context.route(/\/(wardrobe-[a-z.]+|app|service-entry|player-items)\.(m?js|css)$/, async route => { const response = await route.fetch(); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
+  await context.route(/\/(wardrobe-[a-z.]+|app|service-entry|player-items)\.(m?js|css)$/, async route => { const response = await route.fetch(); if (late && route.request().url().endsWith('/wardrobe-session.mjs')) await new Promise(done => { setTimeout(done, late); }); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
   await context.route('**/ownership/commands', async route => {
     const body = route.request().postDataJSON();
     if (!/^(wardrobe_|costume_)/.test(body.action)) return route.fallback();
@@ -102,6 +106,7 @@ export async function openWardrobePage({native = fakeWardrobe(), viewport = {wid
   await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
   await page.locator('#selectEnter').click(); await page.locator('#game:not(.hidden)').waitFor();
   await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
+  for (const until = Date.now() + 15_000; !fixture.viewers.size && Date.now() < until;) await page.waitForTimeout(20); // 頁面連上推送才送第一筆，不然會漏掉
   fixture.pushFields({cw: native.all()});
   const tap = selector => page.evaluate(s => { const node = document.querySelector(s); if (!node) throw Error('NO_NODE ' + s); node.click(); }, selector);
   return {page, context, fixture, native, control, tap,

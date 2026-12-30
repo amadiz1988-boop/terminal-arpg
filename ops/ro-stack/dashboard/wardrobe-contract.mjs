@@ -58,6 +58,16 @@ export function itemsOfPage(page, bits) {
   return out;
 }
 
+// 取得的先後（舊到新）：三個字一件，85 進位；`~` 開頭的是「從這裡起是哪一天拿到的」，先不顯示。寫法照 Native src/common/costume_order.hpp。
+export const ORDER_MARK = 3;
+const ORDER_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$()*+-./:;=>?@[]^_{|}', ORDER_VALUE = new Map([...ORDER_DIGITS].map((char, at) => [char, at]));
+export const parseOrder = text => (typeof text === 'string' && text.length % ORDER_MARK === 0 && [...text].every((char, at) => ORDER_VALUE.has(char) || (char === '~' && at % ORDER_MARK === 0)) ? text : null);
+export function orderItems(text) {
+  const out = [];
+  for (let at = 0; at < text.length; at += ORDER_MARK) if (text[at] !== '~') out.push([0, 1, 2].reduce((id, next) => id * 85 + ORDER_VALUE.get(text[at + next]), 0));
+  return out;
+}
+
 // 一整套：16 個道具編號，0 是空的。
 export const parseSet = set => (Array.isArray(set) && set.length === WARDROBE_SLOTS && set.every(id => whole(id, 0, MAX_ITEM)) ? [...set] : null);
 // 有變的格 [[格, 道具]]。
@@ -68,8 +78,8 @@ const parseSlots = rows => (Array.isArray(rows) && rows.every(slot => whole(slot
 // 開頁快照裡的 wardrobe；null＝不能用（呼叫的人當成漏了，請玩家重開）。
 export function parseWardrobe(value) {
   if (!isObject(value)) return null;
-  const owned = parsePages(value.owned), worn = parseSet(value.worn), blocked = parseSlots(value.blocked);
-  if (!owned || !worn || !blocked || !whole(value.src, 0, WARDROBE_CABINETS) || !whole(value.starMax, 0, 1000) ||
+  const owned = parsePages(value.owned), order = parseOrder(value.order), worn = parseSet(value.worn), blocked = parseSlots(value.blocked);
+  if (!owned || order === null || !worn || !blocked || !whole(value.src, 0, WARDROBE_CABINETS) || !whole(value.starMax, 0, 1000) ||
       typeof value.dirty !== 'boolean' || typeof value.show !== 'boolean' ||
       !Array.isArray(value.stars) || !value.stars.every(itemOf) || !Array.isArray(value.cabinets)) return null;
   const cabinets = [];
@@ -78,5 +88,5 @@ export function parseWardrobe(value) {
     if (!set) return null;
     cabinets.push([row[0], set]);
   }
-  return {owned, worn, blocked, cabinets, src: value.src, dirty: value.dirty, stars: [...value.stars], starMax: value.starMax, show: value.show};
+  return {owned, order, worn, blocked, cabinets, src: value.src, dirty: value.dirty, stars: [...value.stars], starMax: value.starMax, show: value.show};
 }

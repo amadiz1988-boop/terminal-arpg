@@ -4,7 +4,7 @@
 // 試穿（隨機搭配、還沒取得的）只在畫面上，不送伺服器；按「穿上這套」才照一般換裝送出。
 import {createServiceShell, serviceDialog} from './service-shell.mjs';
 import {wardrobeOf, watchWardrobe, wardrobeReason} from './wardrobe-session.mjs';
-import {CATEGORIES, SORTS, picksOf, pickRows, bookItems, listItems, visibleRange, wornLook, wearSteps, pushFront, categoryOf, readSeen, writeSeen} from './wardrobe-list.mjs';
+import {CATEGORIES, SORTS, picksOf, pickRows, bookItems, listItems, visibleRange, wornLook, wearSteps, pushFront, categoryOf} from './wardrobe-list.mjs';
 import {costumeIds, costumeSlots} from './wardrobe-slots.generated.mjs';
 import {costumeSource, costumeLevel} from './wardrobe-sources.generated.mjs';
 import {wearCells} from './wardrobe-model.mjs';
@@ -61,7 +61,7 @@ function paperdoll(stage) {
 const AVAILABLE = new Set(costumeIds().filter(costumeSource)); // 抽得到的才算進收集進度
 const PICK_NAME = new Map(picksOf(true).map(one => [one.id, one.label]));
 export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, storage = globalThis.localStorage}) {
-  const model = wardrobeOf(charId), life = new AbortController(), {signal} = life, seenKey = `wardrobe-seen-${charId}`;
+  const model = wardrobeOf(charId), life = new AbortController(), {signal} = life;
   // 只記在這台裝置上的：篩選、最近穿過的、最近找過的。換手機就從頭開始。
   const kept = (name, start) => { try { return JSON.parse(storage?.getItem(`wardrobe-${name}-${charId}`)) ?? start; } catch { return start; } };
   const keep = (name, value) => { try { storage?.setItem(`wardrobe-${name}-${charId}`, JSON.stringify(value)); } catch { /* 存不進去就只在這次有效 */ } };
@@ -70,7 +70,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   for (const id of ['wear', 'book']) if (!picksOf(id === 'book').some(one => one.id === picks[id])) picks[id] = id === 'book' ? 'all' : 'own';
   // trial：試穿中的那一身 {worn, id}；id 是還沒取得的那一件，隨機搭配時是 0。
   let trial = null, spin = null, outfits = [], query = null, scope = null, hits = null, looks = null;
-  let tab = 'wear', category = 'top', sort = 0, dir = 0, late = false, seen = null, order = [], orderKey = '', worn = '', frame = 0, toastTimer = 0, lateTimer = 0, dialog = null, ended = false;
+  let tab = 'wear', category = 'top', sort = 0, dir = 0, late = false, order = [], orderKey = '', worn = '', frame = 0, toastTimer = 0, lateTimer = 0, dialog = null, ended = false;
   const shell = createServiceShell({title: '時裝圖鑑', tabs: [{id: 'wear', label: '更衣'}, {id: 'book', label: '圖鑑'}], onTab: id => { tab = id; stopTrial(); list.scrollTop = 0; hits = null; draw(); }, onClose,
     stage: film => { film.classList.add('wear-stage'); }});
   const {root, film, body, foot} = shell;
@@ -88,7 +88,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   const line = make('div', 'wear-line'), track = make('span', 'wear-track'), fill = make('i'), percent = make('b', 'wear-percent'), count = make('span', 'wear-have'), have = make('b'), goal = make('small'), lineText = make('span', 'wear-found'), main = make('div', 'wear-main'), hints = make('div', 'wear-hints'); track.append(fill); count.append('已取得 ', have, goal); line.append(track, percent, count, lineText);
   for (const {id, label} of [{id: '', label: '全部'}, ...CATEGORIES]) {
     const b = key('', undefined, () => { if (query === null) category = id; else scope = id; list.scrollTop = 0; draw(); });
-    b.dataset.kind = id; b.append(make('span', '', label), make('small'), make('span', 'wear-new', '新')); chips.append(b);
+    b.dataset.kind = id; b.append(make('span', '', label), make('small')); chips.append(b);
   }
   // 搜尋列：在板子最上面，鍵盤蓋不到結果。
   const find = make('div', 'wear-find'), input = make('input'), wipe = key('wear-wipe', '×', () => { input.value = ''; typed(''); input.focus(); });
@@ -118,7 +118,6 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   function wear(id) {
     const view = model.view();
     if (!view.has(id)) return void tryOn(trial?.id === id ? 0 : id);
-    seen?.add(id); // 看過了，不再標「新」
     if (trial && !trial.id) { // 隨機搭配還沒穿上：點清單就是改這一套，一樣先不送
       stopSpin(); const on = trial.worn.indexOf(id); trial = {id: 0, worn: wearCells(trial.worn, on >= 0 ? on + 1 : costumeSlots(id)[0], on >= 0 ? 0 : id, costumeSlots)};
       return draw();
@@ -215,7 +214,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
     // 只看玩家真的按下的那一次：外框會再轉一份給人物區（service-shell），那一份不算點了外面。
     root.addEventListener('pointerdown', event => { if (event.isTrusted && !box.contains(event.target) && !from.contains(event.target)) closeMenu?.(); }, {capture: true, signal: end.signal});
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); from.focus(); } });
-    from.setAttribute('aria-expanded', 'true'); filter.append(box); box.querySelector('[aria-checked="true"]')?.focus({preventScroll: true});
+    from.setAttribute('aria-expanded', 'true'); filter.append(box); box.style.left = `${Math.max(0, Math.min(from.offsetLeft, filter.clientWidth - box.offsetWidth))}px`; box.querySelector('[aria-checked="true"]')?.focus({preventScroll: true});
     return undefined;
   }
   function pickMenu() {
@@ -259,8 +258,7 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   const progressOf = owned => wardrobeProgress({catalog: costumeIds(), owned, available: AVAILABLE});
   function drawProgress(owned) {
     const now = String(owned.size); if (now !== sumKey) { sumKey = now; sum = progressOf(owned); }
-    // 上次關掉以後多拿到的：第一次看到時從上次的數字長上來。
-    shownHave ??= progressOf(new Set([...owned].filter(id => seen.has(id))));
+    shownHave ??= sum; // 開著的時候多拿到的，從剛才的數字長上來
     const target = category, from = {all: shownHave.all.have, one: shownHave[target].have}, to = {all: sum.all.have, one: sum[target].have};
     const paint = part => {
       const all = Math.round(from.all + (to.all - from.all) * part), one = Math.round(from.one + (to.one - from.one) * part), row = sum[target];
@@ -285,7 +283,6 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
     const on = spin?.worn ?? trial?.worn; if (!on) return wornLook(look(), {...view, bare});
     return wornLook(look(), {worn: on, bare: new Set([...bare, ...[1, 2, 3, 4].filter(slot => view.worn[slot - 1] && !on[slot - 1])])});
   }
-  let fresh = new Set();
   const tiles = new Map(), spare = [];
   function tile() {
     const node = spare.pop() ?? make('div', 'wear-tile');
@@ -299,11 +296,11 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
       const name = pick.lastChild;
       if (names()?.bindItemName) names().bindItemName(name, {itemId: id}, plainName); else name.textContent = costumeName(id);
     }
-    const blocked = on && !trial && costumeSlots(id).some(slot => view.blocked.includes(slot)), mark = `${on}${has}${starred}${blocked}${waits}${fresh.has(id)}${trying}`;
+    const blocked = on && !trial && costumeSlots(id).some(slot => view.blocked.includes(slot)), mark = `${on}${has}${starred}${blocked}${waits}${trying}`;
     if (node.dataset.mark === mark) return;
     node.dataset.mark = mark;
     node.classList.toggle('on', on); node.classList.toggle('off', !has && !on); press(pick, on);
-    tag.textContent = blocked ? '現在不能穿' : trying ? '試穿中' : on ? '穿戴中' : !has ? '未取得' : waits ? '登錄中' : fresh.has(id) ? '新' : ''; tag.hidden = !tag.textContent; tag.classList.toggle('new', tag.textContent === '新');
+    tag.textContent = blocked ? '現在不能穿' : trying ? '試穿中' : on ? '穿戴中' : !has ? '未取得' : waits ? '登錄中' : ''; tag.hidden = !tag.textContent;
     star.hidden = !has; star.textContent = starred ? '★' : '☆'; star.setAttribute('aria-label', starred ? '取消星號' : '加上星號'); press(star, starred);
   }
   function grid() {
@@ -339,17 +336,16 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
   }
   function draw() {
     if (ended) return;
-    const view = model.view(), owned = new Set(view.items()), book = tab === 'book', searching = query !== null;
-    if (view.open) { seen ??= readSeen(storage?.getItem(seenKey)) ?? new Set(owned); fresh = new Set([...owned].filter(id => !seen.has(id))); }
+    const view = model.view(), owned = new Set(view.order()), book = tab === 'book', searching = query !== null;
     shell.selectTab(tab);
     root.classList.toggle('wear-book', book); chips.firstChild.hidden = !searching; hints.hidden = query !== ''; line.hidden = !view.open || query === '' || (!book && !searching);
-    for (const chip of chips.children) { press(chip, chip.dataset.kind === (searching ? scope : category)); chip.lastChild.hidden = ![...fresh].some(id => categoryOf(id) === chip.dataset.kind); }
+    for (const chip of chips.children) { press(chip, chip.dataset.kind === (searching ? scope : category)); }
     // 只在換分類、換篩選、圖鑑有變時重排：點一件不會讓格子跳位置。
-    const nextKey = [tab, category, sort, picks[tab], owned.size, picks[tab] === 'star' ? view.stars.size : 0, SORTS[sort].id === 'name' || query ? namesAt : 0, query, scope].join();
+    const nextKey = [tab, category, sort, picks[tab], owned.size, view.orderLength, picks[tab] === 'star' ? view.stars.size : 0, SORTS[sort].id === 'name' || query ? namesAt : 0, query, scope].join();
     if (nextKey !== orderKey) {
       orderKey = nextKey;
       order = !view.open || query === '' ? [] : query ? pickRows(found(view, owned), picks[tab], {owned, stars: view.stars, recent}).filter(id => !scope || categoryOf(id) === scope)
-        : listItems({owned, stars: view.stars, fresh, recent, worn: view.worn, category, book, pick: picks[tab], sort: SORTS[sort].id, nameOf: costumeName});
+        : listItems({owned, stars: view.stars, recent, category, book, pick: picks[tab], sort: SORTS[sort].id, nameOf: costumeName});
       if (!searching && SORTS[sort].id === 'name' && !named.has(`${tab}${category}`)) { // 名字是分批問的：到齊以後再排一次
         named.add(`${tab}${category}`); void Promise.resolve(names()?.ensureItemNames?.(order)).then(() => { namesAt += 1; later(); });
       }
@@ -416,7 +412,6 @@ export function openWardrobe(host, {charId, onClose, reopen, lateMs = LATE_MS, s
     arrived() { if (!lateTimer && !ended) lateTimer = setTimeout(() => { late = true; draw(); }, lateMs); draw(); },
     dispose() {
       if (ended) return;
-      const view = model.view(); if (view.open) { try { storage?.setItem(seenKey, writeSeen(view.items())); } catch { /* 只是「新」的標示 */ } }
       ended = true; if (query) remember(); closeMenu?.(); stopSpin(); cancelAnimationFrame(growing); life.abort(); stop(); resize.disconnect(); clearTimeout(toastTimer); clearTimeout(lateTimer); cancelAnimationFrame(frame);
       picture.dispose(); shell.dispose(); host.textContent = '';
     },
