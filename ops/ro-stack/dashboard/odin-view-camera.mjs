@@ -9,10 +9,15 @@ export const VIEW_CELLS = Object.freeze({
   prt_fild05: [at(336, 105, -15, 186), at(217, 338, 75, 186), at(228, 243, 149, 186)], // 塵捲風
   yuno_fild03: [at(74, 268, 17.4, 172, 165), at(100, 278, 32.5, 172, 165)], // 火山口 (42,369)：整座山不被樹和近處的坡擋住；第一個和核可影片同一個方向，往前 22 格
 });
-// 站在 (x, y) 該用哪一組：最近的那個站位；不是觀賞圖＝null
+// 船和飛空艇的甲板：一上船就看得到天空和船外（原廠俯視只看得到木地板）。和觀賞點同一套機制，不在觀賞圖清單裡（伺服器不讀這份）
+export const DECK_CELLS = Object.freeze({
+  airplane2: [at(224, 64, 0, 205, 200)],
+  guild_vs3: [at(46, 36, 0, 205, 200)],
+});
+// 站在 (x, y) 該用哪一組：最近的那個站位；不是觀賞圖、甲板＝null
 export function viewCamera(map, x, y) {
   let best = null, far = Infinity;
-  for (const c of Object.hasOwn(VIEW_CELLS, map) ? VIEW_CELLS[map] : []) { const d = Math.hypot(c.x - x, c.y - y); if (d < far) { far = d; best = c; } }
+  for (const c of [VIEW_CELLS, DECK_CELLS].flatMap(all => (Object.hasOwn(all, map) ? all[map] : []))) { const d = Math.hypot(c.x - x, c.y - y); if (d < far) { far = d; best = c; } }
   return best;
 }
 // 舞台用（odin-rbl-stage.mjs）：進場時把那一組寫進原廠鏡頭；玩家在這裡動過鏡頭或搖桿之後就照他的，不拉回來。

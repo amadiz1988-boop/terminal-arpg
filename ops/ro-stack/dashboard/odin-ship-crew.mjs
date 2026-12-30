@@ -7,7 +7,8 @@ const PACE = 330, NEAR = 2, REST = [14e3, 30e3], AGAIN = 900; // 走一格幾毫
 const cells = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 // make(名字, x, y) → 人物或 null（沒有這位的圖）；me() → 乘客 [x, y]；spots() → { cells, rails }；busy() → 有人站的格子；from() → 一開始站哪（登船口進來那邊）
-export function createCrew({ from = () => [227, 60], make, drop, alive = () => true, me, walkable, high, spots, taken = () => false, now = () => performance.now(), random = Math.random }) {
+// hides(x, y)：站那一格會和乘客在畫面上疊在一起（同一直線上，一前一後）；招呼時走到旁邊去
+export function createCrew({ from = () => [227, 60], make, drop, alive = () => true, me, walkable, high, spots, taken = () => false, hides = () => false, now = () => performance.now(), random = Math.random }) {
   let who = null, one = null, at = null, way = null, since = 0, next = 0, tried = -Infinity, visit = null, dead = null;
   const leave = () => { if (one) drop(one); one = null; way = at = null; };
   const go = (left, ms = PACE) => { const t = now(), w = findWay([at.x, at.y], left, { walkable, stop: (x, y) => !taken(x, y), ms, most: 40 }); tried = t; if (w?.length > 1) { way = w; since = t; } };
@@ -28,8 +29,9 @@ export function createCrew({ from = () => [227, 60], make, drop, alive = () => t
       let walking = false, s = 0; if (way) { const w = onWay(way, t - since, {}); Object.assign(at, { x: w.x, y: w.y, d: w.d ?? at.d }); walking = w.go; s = w.s; if (!w.go) { way = null; next = t + REST[0] + random() * (REST[1] - REST[0]); } }
       const far = cells(at.x, at.y, p[0], p[1]);
       if (visit) {
-        if (far <= NEAR + 0.5 && !way) { at.d = heading(p[0] - at.x, p[1] - at.y); const { there } = visit; visit = null; next = t + REST[1]; there?.(); }
-        else if (t > visit.until) visit = null; else if (!way && t - tried > AGAIN) go((x, y) => Math.max(0, cells(x, y, p[0], p[1]) - NEAR));
+        if (far <= NEAR + 0.5 && !way && !visit.moved && hides(at.x, at.y)) { visit.moved = true; go((x, y) => Math.max(0, cells(x, y, p[0], p[1]) - NEAR) + (hides(x, y) ? 1 : 0)); }
+        else if (far <= NEAR + 0.5 && !way) { at.d = heading(p[0] - at.x, p[1] - at.y); const { there } = visit; visit = null; next = t + REST[1]; there?.(); }
+        else if (t > visit.until) visit = null; else if (!way && t - tried > AGAIN) go((x, y) => Math.max(0, cells(x, y, p[0], p[1]) - NEAR) + (hides(x, y) ? 1 : 0));
       } else if (!way && t > next) { const r = spots().rails, q = r[Math.floor(random() * r.length)]; next = t + AGAIN; if (q && cells(q.x, q.y, at.x, at.y) <= 16) go((x, y) => cells(x, y, q.x, q.y)); }
       else if (!way && far <= 5) at.d = heading(p[0] - at.x, p[1] - at.y); // 乘客在旁邊就看著他
       pose(walking, at.d, s);

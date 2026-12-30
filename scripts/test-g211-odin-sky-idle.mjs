@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { DECK } from '../ops/ro-stack/dashboard/odin-ship-now.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
@@ -174,7 +175,7 @@ function cloudOrder(keep) {
   assert.equal(Models.g8lSolids(1, 2), true); assert.equal(Sky.init('gl', 'yuno'), 7); assert.equal(Models.g8lSolids(3), false, '有雲的圖：房子不先畫'); assert.equal(Models.g8lSolids(1, 2, 3, 4, 5, 6, true), true, '有雲的圖也要暖得完，不然每格都再暖一次'); Sky.init('gl', 'prontera'); assert.equal(Models.g8lSolids(4), true, '換到沒雲的圖就恢復');
   assert.deepEqual(log, [[1, 2], ['gl', 'yuno'], [1, 2, 3, 4, 5, 6, true], ['gl', 'prontera'], [4]], '原廠的初始化照叫');
 }
-test('FPS-9 第二步：有原廠雲的圖（朱諾、昆侖…）照原本的順序畫', () => { cloudOrder(chunksModule.cloudsKeepOrder); assert.ok(source('odin-gfx-stage.mjs').includes('cloudsKeepOrder(Sky, Models, WeatherTable.sky);'), '舞台有接上'); assert.throws(() => cloudOrder((Sky, Models) => chunksModule.cloudsKeepOrder(Sky, Models, {})), /有雲的圖/); });
+test('FPS-9 第二步：有原廠雲的圖（朱諾、昆侖…）照原本的順序畫', () => { cloudOrder(chunksModule.cloudsKeepOrder); for (const { scene } of Object.values(DECK)) assert.match(source('odin-gfx-stage.mjs'), new RegExp(`cloudsKeepOrder\\(Sky, Models, \\{ \\.\\.\\.WeatherTable\\.sky,[^}]*'${scene}\\.rsw': true`), '兩張甲板也照原本的順序：先畫的木地板會被船外的景蓋掉'); assert.ok(source('odin-gfx-stage.mjs').includes('cloudsKeepOrder(Sky, Models, { ...WeatherTable.sky,'), '舞台有接上'); assert.throws(() => cloudOrder((Sky, Models) => chunksModule.cloudsKeepOrder(Sky, Models, {})), /有雲的圖/); });
 // C8：照不到畫面的燈（夜裡主角的火把、路燈）不送進著色器；挑哪幾盞、照亮角色的還是原本那份
 function lampsSeen(install) {
   const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = gfxRig({ install, io: { EntityManager: { forEach(cb) { cb(ent); } }, hero: () => ent } }); let sent = [];

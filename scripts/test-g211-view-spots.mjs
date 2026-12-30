@@ -151,3 +151,13 @@ test('觀賞點的遠近不帶去別張圖：原廠拖完幾秒才存檔，存�
   await go(true, ['yuno_fild03', 74, 268]); save(); await go(false, ['geffen_in', 50, 50], true); assert.deepEqual([Camera.zoomFinal, prefs.zoom], [90, 125], '室內用室內的遠近');
   await go(true, ['yuno_fild03', 74, 268]); save(); await go(true, ['prontera', 150, 150]); world.view = false; aim.flag(); assert.deepEqual([Camera.zoomFinal, prefs.zoom], [125, 125], '旗標比地圖晚到');
 });
+test('甲板：一上船就放平看得到天空，玩家自己轉過就照他的，下船回原本的俯視和遠近；兩張甲板都有，站位在走得到的框裡', async () => {
+  const { createViewAim, DECK_CELLS, VIEW_CELLS } = await import('../ops/ro-stack/dashboard/odin-view-camera.mjs'), { DECK } = await import('../ops/ro-stack/dashboard/odin-ship-now.mjs');
+  assert.deepEqual(Object.keys(DECK_CELLS).sort(), Object.values(DECK).map(d => d.scene).sort());
+  for (const { scene, box: [x0, y0, x1, y1] } of Object.values(DECK)) { assert.equal(Object.hasOwn(VIEW_CELLS, scene), false, '不是觀賞圖'); for (const c of DECK_CELLS[scene]) assert.ok(c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1 && c.pitch < 226, '夠平才看得到天空'); }
+  const [deck] = DECK_CELLS.airplane2, prefs = { zoom: 125 }, late = Promise.resolve(), world = { at: ['yuno', 47, 244] }, Camera = { angle: [230, 0], angleFinal: [230, 0], zoom: 125, zoomFinal: 125, init() { this.angleFinal = [230, 0]; void late.then(() => { this.zoomFinal = prefs.zoom; }); } };
+  const aim = createViewAim({ Camera, prefs, viewing: () => Object.hasOwn(DECK_CELLS, world.at[0]), settled: () => late, place: () => world.at }), go = async (same, at) => { aim.enter(same, { x: at[1], y: at[2] }); world.at = at; Camera.init(); await late.then(aim.aim); };
+  await go(false, ['airplane2', deck.x, deck.y]); assert.deepEqual([Camera.angleFinal[0], Camera.zoomFinal], [deck.pitch, deck.zoom]);
+  aim.touch(); Camera.angleFinal = [200, 90]; await go(true, ['airplane2', deck.x, deck.y]); assert.deepEqual([...Camera.angleFinal], [200, 90], '重連照玩家轉的');
+  await go(false, ['izlude', 201, 56]); assert.deepEqual([Camera.angleFinal[0], Camera.zoomFinal, prefs.zoom], [230, 125, 125]);
+});
