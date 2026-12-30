@@ -183,20 +183,19 @@ test('M24 變異必須紅', async () => {
   assert.deepEqual(alive, [], '存活的變異');
 });
 
-// ---- e. 氣象畫面（odin-sky-events.mjs：日蝕光斑、燈柱影子）比第一張圖晚裝好：天氣開著就先留著那張圖的模型，換圖、天氣關掉就放
+// ---- e. 氣象畫面（odin-sky-events.mjs：日蝕光斑、燈柱影子）比第一張圖晚裝好：天氣開著就先算好那張圖的樹與燈柱，頂點不留；換圖就放
 async function heldFor(install, wanted) {
-  const { gl } = fakeGl(), Ground = { init() {}, render() {}, free() {}, getShadowFactor: () => 0.77 }, Models = { init() {} }, MapRenderer = { currentMap: 'pay_fild01.gat' }, say = { on: wanted };
+  const { gl } = fakeGl(), Ground = { init() {}, render() {}, free() {}, getShadowFactor: () => 0.77 }, Models = { init() {} }, MapRenderer = { currentMap: 'pay_fild01.gat' };
   const gfx = install({ gl, WebGL: { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) }, Ground, EffectManager: { add() {}, render() {} },
     EntityManager: { forEach() {} }, Entity: { prototype: { hideShadow: false } }, Altitude: { width: 4, height: 4, getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
     GraphicsSettings: { performanceMode: false }, MapRenderer, Models, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, enabled: () => true, now: () => 1000,
     fetchJson: bakeJson({ pay_fild01: { scene: { lights: [], plants: [], sway: [] } } }), fetchBlob: async () => ({ blob: async () => 'B' }) });
-  gfx.coat.wanted = () => say.on;
+  gfx.coat.wanted = () => wanted;
   const settle = async () => { await new Promise(r => setTimeout(r, 5)); while (gfx.baking()) await new Promise(r => setTimeout(r, 1)); };
   Ground.init(gl, {}); await settle(); Models.init(gl, { vertices: new Float32Array(9), infos: [] });
-  return { gfx, say, gl, Ground, first: gfx.coat.held?.[0] ?? null };
+  return { gfx, gl, Ground, first: gfx.coat.held };
 }
-test('氣象畫面晚裝好：天氣開著第一張圖的模型留得到，沒開不留；換圖放掉、天氣關掉下一格放掉', async () => {
-  assert.equal((await heldFor(installGfx, false)).first, null, '天氣沒開：一份都不留');
-  const a = await heldFor(installGfx, true); assert.equal(a.first, 'pay_fild01', '沒有網址參數也要留（正式玩家）'); a.Ground.init(a.gl, {}); assert.equal(a.gfx.coat.held, null, '換圖');
-  const b = await heldFor(installGfx, true); b.say.on = false; b.Ground.render(b.gl, new Float32Array(16), new Float32Array(16), new Float32Array(9), { exist: false, use: false, near: 1, far: 9, factor: 1, color: [1, 1, 1] }, { ambient: [1, 1, 1], diffuse: [1, 1, 1], direction: [0, 1, 0], opacity: 1 }, 0); assert.equal(b.gfx.coat.held, null, '後來才知道天氣沒開');
+test('氣象畫面晚裝好：天氣開著第一張圖的樹與燈柱先算好、頂點不留；沒開不算；換圖放掉', async () => {
+  assert.equal((await heldFor(installGfx, false)).first, null, '天氣沒開：不算');
+  const a = await heldFor(installGfx, true); assert.deepEqual(a.first, { map: 'pay_fild01', trees: [], posts: [] }, '沒有網址參數也要有（正式玩家），而且只有結果、沒有頂點'); a.Ground.init(a.gl, {}); assert.equal(a.gfx.coat.held, null, '換圖');
 });

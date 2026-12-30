@@ -8,7 +8,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { coatWanted, injectCoat } from './odin-gfx-bodysnow.mjs';
-import { injectCling } from './odin-gfx-snowfield.mjs';
+import { injectCling } from './odin-gfx-snowfield.mjs'; import { skyModels } from './odin-sky-models.mjs';
 import { AIR, airFog, airOn, deep, cloudsChoice, edged, farEdge, farInto, farShore, setSkyAir, setSkyLook, setSkyRide, skyline } from './odin-sky.mjs'; import { cloudClock, cloudRide, sunFlat } from './odin-clouds.mjs';
 import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texOn, injectAnimated, injectAnimatedVs, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
@@ -479,7 +479,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
-    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); if (coat.leaves) coat.leaves(mapName, modelsData, scene, ground); else if (coat.wanted()) coat.held = [mapName, modelsData, scene, ground]; /* 氣象畫面比第一張圖晚裝好：先留著，裝好那一刻拿走；換圖、知道天氣沒開就放掉 */ } catch { modelsData = null; return; }
+    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); if (coat.leaves) coat.leaves(mapName, modelsData, scene, ground); else if (coat.wanted()) coat.held = skyModels(mapName, modelsData, scene, ground); /* 氣象畫面比第一張圖晚裝好：先算好樹和燈柱（幾 KB），裝好那一刻拿走；頂點照舊馬上放掉 */ } catch { modelsData = null; return; }
     modelsData = null; lit.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
@@ -546,7 +546,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const dt = prevT ? Math.min(0.25, (t - prevT) / 1000) : 0; prevT = t;
     const sky = state.sky && env;
     windNow = sky ? gust(forcedWind ?? water?.now?.wind?.(env.weather.wind) ?? env.weather.wind, t / 1000) : 0;
-    if (!vtx && modelsData) buildVtx(); if (coat.held && !coat.wanted()) coat.held = null;
+    if (!vtx && modelsData) buildVtx();
     if (slow?.env !== env || slow.state !== state || slow.bake !== bake || slow.vtx !== vtx || slow.voids !== voids || slow.x !== L[0] || slow.y !== L[1] || slow.z !== L[2]) relight(L);
     const cloudWas = cloudMs; cloudMs = forcedTime ?? cloudTick(globalThis.document?.timeline?.currentTime ?? t, clockMs(), Date.now()); const r = riding() && cloudRide(mapName, cloudMs, forcedWeather); // 雲影和天上的雲同一個風向、同一個速度（odin-clouds.mjs）。表是「位置＋位移」讀的，要往風的方向走就得減
     if (r) { const v = r.pace * GFX.cloudScale * Math.min(0.25, Math.max(0, cloudMs - (cloudWas ?? cloudMs)) / 1000); cloudPos = [(cloudPos[0] - r.dir[0] * v) % 1, (cloudPos[1] - r.dir[1] * v) % 1]; cloudOffset = cloudPos; }
