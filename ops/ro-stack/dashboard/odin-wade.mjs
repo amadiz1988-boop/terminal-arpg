@@ -21,8 +21,8 @@ const VS = [
   // 原廠那一筆照舊，兩筆疊起來＝每個點取近的那個深度。不能只改原廠那一筆：深度只在四個角算，中間直線帶過去，頭就跟著跑到前面，後面的人會蓋住前面的
   // v 這個點、c 這個人（原廠畫的時候抬高 0.2 格），都是鏡頭座標；h 鏡頭高出水面多少。鏡頭貼著水時最多拉近鏡頭高的兩成：拉太近，離鏡頭一格內的會被裁掉
   'void g211Lift(vec3 v, vec3 c) {',
-  `  vec3 up = -uModelViewMat[1].xyz; float h = 0.2 - dot(c, up) - g211Sea; if (g211Sea <= 0.0 || h <= 0.0) return;`,
-  `  gl_Position.z = uProjectionMat[2].z * v.z - uProjectionMat[3].z * dot(v, up) / max(h - uG211Wade[0].w, 0.8 * h) - (aPositionZIndex.w - ${f3(WADE.layer)}) * 0.01 / max(uCameraZoom, 1.0);`, '}'].join(NL);
+  `  vec3 up = -uModelViewMat[1].xyz; float h = 0.2 - dot(c, up) - g211Sea, n = aPositionZIndex.w - ${f3(WADE.layer)}; if (g211Sea <= 0.0 || h <= 0.0) return;`,
+  '  gl_Position.z = uProjectionMat[2].z * v.z - uProjectionMat[3].z * dot(v, up) / (max(h - uG211Wade[0].w, 0.8 * h) - n * 0.0005 * min(h, 1.0)) - n * 0.01 / max(uCameraZoom, 1.0);', '}'].join(NL); // n 第幾個畫的：後畫的水面高 0.0005 格（最多 0.06）。平視貼水時只差原廠那一層不夠，顯示晶片的捨入誤差就會讓前後反過來
 // uG211Wade：0 (1＝水下那一次 2＝水上那一次, 秒, 夜光多亮, 浮著的人比水面近多少)、1 海面的 uSurf（沒有沙灘＝0）、2 (拍岸浪的時鐘, 1／圖寬, 1／圖深, -)、3 太陽照在白沫上的光
 // vG211Dip：淹多深、攪多兇、1／這張圖寬幾格、俯角的正弦；vG211At：離人的中線幾格、離鞋底幾格；g211Up：高出水線幾格（水線繞著腿，是一圈的前半：俯視時中間低、兩邊高）
 const FS = [
@@ -60,8 +60,8 @@ export function createWade({ gl, glState, SpriteBatch = null, units, splash = ()
   }
   function tag(q, from, w) { // 剛寫進批次的那幾筆（一個人可能好幾張圖：身體、頭）用同一個深度
     const D = q.data; let top = 0; if (q.count < from) from = 0; for (let o = from * ROW; o < q.count * ROW; o += ROW) top = Math.max(top, Math.abs(D[o + 7]) / 2 - D[o + 5] - 0.5 + WADE.sole);
-    const sunk = Math.min(w.deep, top * WADE.show), over = low ? 0 : w.deep - sunk, code = codeOf(sunk, w.stir); for (let o = from * ROW + CAP; o < q.count * ROW; o += ROW) D[o] = tagged(D[o], code);
-    if (over > 0 && q.runs) for (let i = from, end = q.count; i < end; i++) { const o = again(q, i); q.data[o + LAYER] = WADE.layer + Math.min(++rank, 120); q.data[o + NEAR] = Math.min(over, 9) / 1000; } // 多記的那一筆都在同一個水面上：前後照畫的先後（原廠遠的先畫、一個人由裡往外畫）；水面比水線高幾格，寫在原廠畫人用不到的遠近微調那一格（÷1000，比一層還小）
+    const sunk = Math.min(w.deep, top * WADE.show), code = codeOf(sunk, w.stir), over = low || w.deep <= sunk ? 0 : w.deep - Math.floor(code) / WADE.grain; for (let o = from * ROW + CAP; o < q.count * ROW; o += ROW) D[o] = tagged(D[o], code);
+    if (over > 0 && q.runs) for (let i = from, end = q.count; i < end; i++) { const o = again(q, i); q.data[o + LAYER] = WADE.layer + Math.min(++rank, 120); q.data[o + NEAR] = Math.min(over, 9) / 1000; } // 多記的那一筆都在同一個水面上：前後照畫的先後（原廠遠的先畫、一個人由裡往外畫）；水面比水線高幾格，寫在原廠畫人用不到的遠近微調那一格（÷1000，比一層還小）；碼捨去的零頭也算在裡面，不然每個人的水面高低差一點，後面的人會蓋住前面的
   }
   function draw(w, args) { // 原廠的圓影只在水下那一次畫：它落在水底，不貼在水面。關的是原廠類別上的開關（Entity.js:785，同 odin-gfx.mjs），不是這個人自己的：自己的一關，人形影子（odin-gfx.mjs castsShadow）就當他不投影，一踩進水影子整個不見
     const { e, own } = w, q = SpriteBatch?.active ? SpriteBatch.g8lMain : null, from = q ? q.count : 0, kind = Object.getPrototypeOf(e), hide = !low && !e.hideShadow; if (hide) kind.hideShadow = true;
