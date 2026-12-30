@@ -24,7 +24,9 @@ export const KINDS = Object.freeze({
 export const ROOMS = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([kind, look]) => [kind, Object.freeze({ ...look, room: true, body: (kind === 'pond' ? KINDS.lake : look).body.map((v, i) => v * [0.9, 1.15, 1.6][i]), clear: look.clear * 1.9, net: 0.8, gale: 0, day: [0, 0], lamp: 7.5 })])));
 // 死者之國、鋼鐵城與礦坑村：原廠的水是看不透的深靛色，換成清水就和那個地方不搭了。波紋與倒影照舊，水色暗、看不深、太陽照不亮
 export const GLOOM = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([kind, look]) => [kind, Object.freeze({ ...look, body: [0.016, 0.026, 0.068], clear: 0.8, net: 0, mood: 0.4, day: [0, 0] })])));
-const MURKY = new Set(['niflheim', 'einbroch', 'einbech']), SHUT = new Set(FRESH_SHUT.split(' ')), lookOf = name => (climateOf(name) === 'indoor' || SHUT.has(name) ? ROOMS : MURKY.has(name) ? GLOOM : KINDS)[FRESH[name]];
+// 火口湖（喀拉喀托，在火山裡面）：原廠的水就是看不透的亮青綠，真的火口湖也是（水裡懸著很細的硫磺粒，把藍綠光散回來）。換成洞窟湖的深藍就不是那個地方了。只換水色與清濁，別的照洞窟的湖
+export const CRATER = Object.freeze({ ...ROOMS.lake, body: [0.053, 0.36, 0.31], clear: 1.8, net: 0.3 });
+const MURKY = new Set(['niflheim', 'einbroch', 'einbech']), SHUT = new Set(FRESH_SHUT.split(' ')), lookOf = name => (name === 'dew_dun01' ? { lake: CRATER } : climateOf(name) === 'indoor' || SHUT.has(name) ? ROOMS : MURKY.has(name) ? GLOOM : KINDS)[FRESH[name]];
 const WIND = [0.8, 0.6], DEEP = 3.3; // 沒有水流的水，花紋順著這個方向走；深到「看得多深」的幾倍就完全看不到底
 const best = look => look.clear * (1 + look.day[1]), hard = look => SEA_SEE / (DEEP * best(look)), flat = ([x, z, w, h]) => new Float32Array([2 / w, 0, 0, 0, 0, 0, 1e-4, 0, 0, 2 / h, 0, 0, -2 * x / w - 1, -2 * z / h - 1, 0, 1]); // best：最清的時候看得多深；flat：從正上方看這一塊（odin-gfx-world.mjs topDown 的鏡頭乘上投影）
 export const freshAt = name => { const look = lookOf(name); return look ? { kind: FRESH[name], look, level: 0, depthK: hard(look), surf: 0, boat: null } : null; }; // level 等背景執行緒的頂點到了才知道

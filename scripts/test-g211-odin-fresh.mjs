@@ -10,7 +10,7 @@ import { BANK, BEYOND, FRESH_N, SUNNY, bankCode, bedCode, freshCode, glowCode, l
 import { FRESH_MAPS, FRESH_SHUT } from '../ops/ro-stack/dashboard/odin-fresh-maps.mjs';
 import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
 import { SUNK_STRIDE, sunken } from '../ops/ro-stack/dashboard/odin-fresh-sunk.mjs';
-import { FRESH, FRESH_UNIT, GLOOM, KINDS, ROOMS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
+import { CRATER, FRESH, FRESH_UNIT, GLOOM, KINDS, ROOMS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
 import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
@@ -41,7 +41,8 @@ test('開關：預設開；?water=old 退回原廠水並記住、?water=new 再�
 });
 test('四類各有自己的一套；名單外的圖不碰；沒有一類有海浪或白沫', () => {
   const shut = new Set(FRESH_SHUT.split(' ')), murky = ['niflheim', 'einbroch', 'einbech'], blue = ({ body: [r, g, b] }) => b > 2 * g && b > 3 * r; for (const m of murky) { const { look } = freshAt(m); assert.ok(blue(look) && look.clear < 1 && look.net === 0 && look.day[0] === 0, `${m}：原廠是看不透的深靛色，不能變清水`); }
-  for (const [name, kind] of Object.entries(FRESH)) { const at = freshAt(name); assert.equal(at.kind, kind); assert.equal(at.look, (climateOf(name) === 'indoor' || shut.has(name) ? ROOMS : murky.includes(name) ? GLOOM : KINDS)[kind], name); assert.equal(at.surf, 0); assert.deepEqual(Object.keys(freshMaps()[name].fresh), ['flow', 'wind', 'shelf', 'clear']); }
+  for (const [name, kind] of Object.entries(FRESH)) { const at = freshAt(name); assert.equal(at.kind, kind); assert.equal(at.look, name === 'dew_dun01' ? CRATER : (climateOf(name) === 'indoor' || shut.has(name) ? ROOMS : murky.includes(name) ? GLOOM : KINDS)[kind], name); assert.equal(at.surf, 0); assert.deepEqual(Object.keys(freshMaps()[name].fresh), ['flow', 'wind', 'shelf', 'clear']); }
+  { const [r, g, b] = CRATER.body; assert.ok(g > 4 * r && b > 4 * r && g > 3 * ROOMS.lake.body[1], '火口湖：亮的青綠，不是洞窟湖的深藍'); assert.deepEqual(freshCode(CRATER, 0), freshCode(ROOMS.lake, 0), '只換水色，不多編一支程式'); }
   assert.equal(freshAt('alberta'), null); assert.equal(freshAt('mag_dun01'), null); assert.deepEqual(Object.values(KINDS).map(k => k.flow), [true, false, false, false], '只有河會流'); assert.ok(KINDS.river.rough[1] > KINDS.lake.rough[1] && KINDS.lake.rough[1] > KINDS.canal.rough[1] && KINDS.canal.rough[1] > KINDS.pond.rough[1], '河最碎、池塘最像鏡子'); for (const k of Object.values(KINDS)) assert.ok(k.rough[1] + k.gale < 0.12, '再大的風也不會變成海浪');
 });
 
