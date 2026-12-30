@@ -53,7 +53,11 @@ html.ship-desk-on.ship-deck:is(.odin-fs, .odin-explore-lock) .weather-news, html
 /* 沒開全螢幕：甲板的航班條在全螢幕按鈕（上緣算起 76px）下面；廣播照樣接在航班條下面（航班條跟著眼睛的上緣），登機門牌讓開底下的分頁列 */
 html.ship-desk-on.odin-explore-lock:not(.odin-fs) .weather-news, html.ship-desk-on.odin-explore-lock:not(.odin-fs) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(var(--odin-explore-top, 0px) + 200px); } html.ship-desk-on.ship-deck.odin-explore-lock:not(.odin-fs) .weather-news, html.ship-desk-on.ship-deck.odin-explore-lock:not(.odin-fs) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(var(--odin-explore-top, 0px) + 142px); }
 html.odin-explore-lock:not(.odin-fs) .ship-side { bottom: calc(var(--bottom-reserve, 0px) + 12px); }
+/* 居民來搭話（hero-card.css 的橫幅在搖桿上方）：登機門牌只留按鈕，放在橫幅下面；橫放時橫幅在最底下，按鈕改放它上面。真的在聊天時整張先收起來 */
+body:has(.hero-card.hc-is-pass) .ship-side .fb-gate > :not(.fb-key) { display: none; } body:has(.hero-card.hc-is-chat) .ship-side { visibility: hidden; }
+@media (orientation: landscape) and (max-height: 560px) { body:has(.hero-card.hc-is-pass) .ship-side.ship-side { bottom: 160px; } }
 @media (orientation: landscape) {
   html.odin-fs .ship-desk, html.odin-fs.ship-deck .ship-desk { --ship-top: calc(44px + env(safe-area-inset-top)); } html.odin-fs .ship-top { left: calc(144px + env(safe-area-inset-left)); width: 420px; right: auto; } html.odin-fs .ship-board { left: calc(144px + env(safe-area-inset-left)); max-height: calc(100dvh - 110px); overflow-y: auto; pointer-events: auto; width: 420px; right: auto; }
   html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(120px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); }
+  html.odin-fs:not(.ship-deck) .weather-news.is-flight:not(.is-open) { right: auto; width: calc(50vw - 144px - env(safe-area-inset-left) - 22px); min-width: 232px; } /* 主角站在畫面正中間：航班那一條停在他左邊，不蓋到頭 */
 }
