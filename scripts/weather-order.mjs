@@ -10,6 +10,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cycleAt, cycleEvents } from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
+import { gameHour } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { formatTaipei, normalizeOrders, orderClashes, orderEvent, orderableKinds, taipeiIso, validateOrder } from '../ops/ro-stack/dashboard/odin-weather-orders.mjs';
 import { KINDS, placeName } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 
@@ -21,10 +22,12 @@ const USAGE = `用法（在伺服器那台電腦上執行，時間一律台灣�
   node scripts/weather-order.mjs 流星雨 斐揚 10:50
   node scripts/weather-order.mjs 流星雨 斐揚 馬上
   node scripts/weather-order.mjs 流星雨 斐揚 明天 01:00
+  node scripts/weather-order.mjs 流星雨 斐揚 --下一個天黑
 可以加：
   --強度 0.8    0.1～1，不填就是 1（最強）
   --多久 12     最強持續幾分鐘，不填就是 15
   --測試帳號    只有測試帳號看得到，一般玩家不會收到
+  --下一個天黑  代替時間，排在下一次天黑的開頭（流星雨、極光、血月只有天黑看得到）
   --硬排        那個時段、那個地方已經有別的天氣時，還是排上去，蓋掉原本的
 另外兩個用法：
   node scripts/weather-order.mjs 清單
@@ -44,13 +47,22 @@ async function writeSettings(path, settings) { // 先寫旁邊的暫存檔再換
   await writeFile(tmp, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
   await rename(tmp, path);
 }
-// 既有的重新讀設定流程（只准本機打，dashboard.mjs 那邊也只認本機）：改完立刻推給開著的頁面
-async function reloadServer(env) {
+// 遊戲裡的天黑時段（遊戲一天＝現實 2 小時）：流星雨、極光、血月白天不會畫，排了也看不到。時刻範圍用 KINDS 的 hours，和自動排程同一份
+const nightOnly = kind => KINDS[kind]?.hours?.[1] > 24;
+const isDark = (ms, [from, to]) => { const h = gameHour(ms); return h >= from || h + 24 <= to; };
+export function darkTimes(kind, now, count = 3) { // 從現在起最近幾段 [開始, 結束]；現在正天黑就從現在這段算起
+  const out = [], { hours } = KINDS[kind], start = Math.ceil(now / 60e3) * 60e3;
+  for (let ms = start, from = null; out.length < count; ms += 60e3) { if (isDark(ms, hours)) from ??= ms; else if (from !== null) { out.push([from, ms - 60e3]); from = null; } }
+  return out;
+}
+// 既有的重新讀設定流程（只准本機打，dashboard.mjs 那邊也只認本機）：改完立刻推給開著的頁面。
+// 正式機讀一輪要 6～7 秒，所以最多等 15 秒；伺服器讀完就會回，回了就不再等
+export async function reloadServer(env, waitMs = 15000) {
   const port = Number(env.RO_DASHBOARD_PORT) || 8788;
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/internal/config-reload`, { method: 'POST', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`http://127.0.0.1:${port}/api/internal/config-reload`, { method: 'POST', signal: AbortSignal.timeout(waitMs) });
     return response.ok ? { ok: true } : { ok: false, status: response.status };
-  } catch (error) { return { ok: false, down: error?.cause?.code === 'ECONNREFUSED' || error?.name === 'TimeoutError', message: error.message }; }
+  } catch (error) { return { ok: false, down: error?.cause?.code === 'ECONNREFUSED', message: error?.name === 'TimeoutError' ? `等了 ${waitMs / 1000} 秒還沒回` : error.message }; }
 }
 const describe = order => `編號 ${order.id}：${placeName(order.place)}的${KINDS[order.kind].name}，台灣時間 ${formatTaipei(order.peakAt)} 最強（預報 ${formatTaipei(orderEvent(order).phases.announce)} 開始，約 ${formatTaipei(orderEvent(order).phases.clear)} 結束），強度 ${order.strength}，最強約 ${order.durationMin} 分鐘${order.testOnly ? '，只有測試帳號看得到' : ''}${order.hard ? '，硬排' : ''}`;
 const stateOf = (order, now) => { const p = orderEvent(order).phases; return now < p.announce ? '還沒開始' : now < p.warn ? '預報中' : now < p.peak ? '形成中' : now < p.fade ? '最強中' : '減弱中'; };
@@ -59,15 +71,19 @@ function parseAdd(args) {
   const positional = [], options = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i], [name, inline] = arg.startsWith('--') ? arg.split(/=(.*)/s).slice(0, 2) : [arg, undefined];
-    if (name === '--測試帳號' || name === '--硬排') { if (inline !== undefined) throw new Error(`${name} 後面不用加值。\n${USAGE}`); options[name] = true; }
+    if (name === '--測試帳號' || name === '--硬排' || name === '--下一個天黑') { if (inline !== undefined) throw new Error(`${name} 後面不用加值。\n${USAGE}`); options[name] = true; }
     else if (name === '--強度' || name === '--多久' || name === '--設定檔') { const value = inline ?? args[++i]; if (value === undefined) throw new Error(`${name} 後面要填一個值（例如 ${name} ${name === '--強度' ? '0.8' : name === '--多久' ? '12' : '路徑'}）。`); options[name] = value; }
     else if (arg.startsWith('--')) throw new Error(`不認得的選項「${arg}」。\n${USAGE}`);
     else positional.push(arg);
   }
   if (positional[2]?.startsWith('明天') && positional[2] !== '明天') positional.splice(2, 1, '明天', positional[2].slice(2)); // 明天01:00 也收
   if (positional[2] === '明天' && positional[3]) positional.splice(2, 2, `明天 ${positional[3]}`);
+  if (options['--下一個天黑']) {
+    if (positional.length !== 2) throw new Error(`用了 --下一個天黑 就不用再填時間，只填天氣和地點（例如：流星雨 斐揚 --下一個天黑）。\n${USAGE}`);
+    positional.push('馬上'); // 真正的時刻在 run() 換成下一段天黑的開頭
+  }
   if (positional.length !== 3) throw new Error(`要填三樣：天氣、地點、時間（例如：流星雨 斐揚 10:50）。你填的是：${positional.join(' ') || '（什麼都沒填）'}。\n${USAGE}`);
-  return { kindName: positional[0], placeName: positional[1], timeText: positional[2], strengthText: options['--強度'], durationText: options['--多久'], testOnly: options['--測試帳號'] === true, hard: options['--硬排'] === true, settingsPath: options['--設定檔'] };
+  return { kindName: positional[0], placeName: positional[1], timeText: positional[2], strengthText: options['--強度'], durationText: options['--多久'], testOnly: options['--測試帳號'] === true, hard: options['--硬排'] === true, nextDark: options['--下一個天黑'] === true, settingsPath: options['--設定檔'] };
 }
 
 // 那個時段、那個地方已經有什麼天氣（自動排程的＋已經排好的點播單）
@@ -106,7 +122,13 @@ export async function run(argv, { env = process.env, now = Date.now(), log = con
     log(`已取消${describe(order)}。`);
     return tell();
   }
-  const input = parseAdd(argv), candidate = validateOrder(input, now), clash = clashesOf(candidate, existing);
+  const input = parseAdd(argv), candidate = validateOrder(input, now);
+  if (nightOnly(candidate.kind)) {
+    const { name, hours } = KINDS[candidate.kind];
+    if (input.nextDark) candidate.peakAt = darkTimes(candidate.kind, now, 2).find(([from]) => from > now + 60e3)[0];
+    else if (!isDark(candidate.peakAt, hours)) throw new Error(`「${name}」只有遊戲裡天黑才看得到，${formatTaipei(candidate.peakAt)} 是白天，沒有排下去。最近三段天黑（台灣時間）：\n${darkTimes(candidate.kind, now).map(([from, to]) => `  ${formatTaipei(from)}～${formatTaipei(to).slice(11)}`).join('\n')}\n換成上面的時間，或把時間改成 --下一個天黑。`);
+  } else if (input.nextDark) throw new Error(`「${KINDS[candidate.kind].name}」不用等天黑，請直接填時間（例如：馬上）。`);
+  const clash = clashesOf(candidate, existing);
   if (clash.length && !candidate.hard) throw new Error(`那個時段、那個地方已經有天氣了，沒有排下去：\n${clash.map(c => `  ${c}`).join('\n')}\n換個時間或地點，或加上 --硬排 蓋掉原本的。`);
   const id = Math.max(Number(settings.weatherOrderNextId) || 1, ...existing.map(o => o.id + 1), 1);
   settings.weatherOrderNextId = id + 1; // 編號不重用：玩家手機記得播過哪一張，重用會讓新的一張播報被當成播過
