@@ -26,12 +26,10 @@ export function frontPages({ owner = '', since = 0, preface = [], signed = '', c
 export function layPieces(box, chapters, win = window) {
   const style = win.getComputedStyle(box), have = new Set([...box.children].map(e => e.dataset.chapter)); for (const c of chapters) { const [, , src] = (c.done && !have.has(String(c.chapter)) && /^url\((["']?)(.+)\1\)$/.exec(style.getPropertyValue(`--journal-frontis-${c.chapter}`).trim())) || []; if (!src) continue; const img = box.ownerDocument.createElement('img'); img.alt = ''; img.dataset.chapter = c.chapter; img.addEventListener('load', () => { img.dataset.done = '1'; }, { once: true }); img.addEventListener('error', () => img.remove(), { once: true }); img.src = src; box.append(img); }
 }
-/** 這一章已經拿到的每一頁，收在章名底下；fresh(編號)：還沒看過 */
+/** 這一章已經拿到的每一頁，收在章名底下 */
 export function listPages(toc, clues, show, doc = document) {
-  const el = maker(doc), box = toc.querySelector('.story-toc-pages'); if (!box) return; box.replaceChildren(...clues.map(e => { const b = el('button', 'story-toc-page'); b.type = 'button'; b.dataset.of = e.dataset.id ?? ''; b.append(el('b', '', e.querySelector('h4').textContent), pageNo(el, e)); b.addEventListener('click', () => show(e)); return b; })); const open = toc.querySelector('.story-toc-open'); if (open) open.hidden = !clues.length;
+  const el = maker(doc), box = toc.querySelector('.story-toc-pages'); if (!box) return; box.replaceChildren(...clues.map(e => { const b = el('button', 'story-toc-page'); b.type = 'button'; b.append(el('b', '', e.querySelector('h4').textContent), pageNo(el, e)); b.addEventListener('click', () => show(e)); return b; })); const open = toc.querySelector('.story-toc-open'); if (open) open.hidden = !clues.length;
 }
-export function dotPages(toc, unread) { let any = false; for (const b of toc.querySelectorAll('.story-toc-page')) { const on = unread.has(b.dataset.of); any ||= on; dot(b, on); } const row = toc.querySelector('.story-toc-row:has(.story-toc-open)'); if (row) dot(row, any); }
-const dot = (e, on) => { if (on === (e.dataset.unread === '1')) return; if (on) e.dataset.unread = '1'; else delete e.dataset.unread; };
 export const numbers = body => [...body.querySelectorAll('.story-toc-no')].map(n => { const t = spots.get(n); return [n, typeof t === 'string' ? body.querySelector(t) : t]; }).filter(([, t]) => t);
 
 /** 序第一次翻到：字像墨水一行一行滲出來，3 秒內；done() 之後就是完整的字。回傳「馬上全部出現」 */
