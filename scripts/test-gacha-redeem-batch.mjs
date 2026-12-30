@@ -181,4 +181,5 @@ test('the page: quick selection only on a server that takes batches; the manual 
   assert.match(app, /onQuick: liveEntry\?\.native\?\.redeemBatchSlots > 0 &&/);
   assert.match(app, /onConfirm: picks => confirmPreciousRedeem\(/);
   assert.match(app, /res\.currency \? '重複，已換成代幣 ×' \+ res\.currency/); assert.match(app, /effect: metadata\?\.e, currency: v\.currency/);
+  assert.match(app, /res\.registered \? '已進圖鑑，不佔背包' : res\.currency/); assert.match(app, /registered: v\.registered === true/);
 });

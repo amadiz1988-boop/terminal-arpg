@@ -111,7 +111,8 @@ export class ServiceEntrySession {
       // In particular, F090's menu must not become persisted reconnect history.
       const reopening = retryOpening && this.openingIntent?.charId === charId && this.openingIntent.serviceKind === serviceKind;
       if (!reopening) this.openingIntent = null;
-      const settled = restore && !pending ? this.storage.getItem(readyKey(charId)) ||
+      // 時裝圖鑑: its content is pushed with the entry only, so an opened one is entered again, never read back.
+      const settled = restore && !pending && serviceKind !== 'WARDROBE' ? this.storage.getItem(readyKey(charId)) ||
         (reopening ? JSON.stringify(this.openingIntent) : null) : null;
       // A settled job catalog is an opening-time menu, never reconnect history (B10).
       if (serviceKind === 'JOB_CHANGE' && restore && !pending && !reopening) {

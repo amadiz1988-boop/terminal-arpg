@@ -93,6 +93,8 @@ const webOwn = (id, path, match, action, flow, cell, reasons) => Object.freeze({
   replaces: Object.freeze([]), routeSet: true, flow, owner: 'J2', status: 'wired', film: null, filmFollow: null,
 });
 
+// G8L-289 時裝圖鑑: the same seven as dashboard/wardrobe-contract.mjs (this file imports nothing; test-g289-wardrobe-web.mjs holds them equal).
+export const WARDROBE_ACTIONS = Object.freeze(['costume_register', 'wardrobe_wear', 'wardrobe_save', 'wardrobe_apply', 'wardrobe_star', 'costume_display', 'wardrobe_off_seen']);
 export const COMMAND_TABLE = Object.freeze([
   webOwn('mail.read', '/api/auction/mail/meta', {action: 'read'}, 'web_mail_read', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
   webOwn('mail.star', '/api/auction/mail/meta', {action: 'star'}, 'web_mail_star', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
@@ -151,6 +153,12 @@ export const COMMAND_TABLE = Object.freeze([
     entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
+  // G8L-289 時裝圖鑑 (Native persistent_agent_wardrobe.cpp): admitted like the portable ones; Native checks the one bag slot or costume named, the receipt holds
+  // what the command changed and the rest comes as the cw field. No revision, no stop of the hunt.
+  ...WARDROBE_ACTIONS.map(action => Object.freeze({id: `wardrobe.${action.replace(/^(wardrobe|costume)_/, '').replace('_s', 'S')}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
+    flow: 'F189', registryFlow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
   // 諸神黃昏斷界 (Native process_odin_strike) is admitted the same way: its receipt holds every hit and when they land, the power left is the strike field.
   // odin_strike_land is its skip (process_odin_strike_land): the damage lands now; too late or not one's own = CONFIRMED with landed false.
@@ -202,7 +210,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'item_lock', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move', 'explore_enter', 'portable_open', 'portable_transact',
+    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'odin_strike_land', 'explore_move', 'explore_enter', 'portable_open', 'portable_transact', ...WARDROBE_ACTIONS,
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244

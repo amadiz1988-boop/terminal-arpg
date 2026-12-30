@@ -349,7 +349,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     const scene = buildAppearanceScene({plan,profile,...live(),tick:tick-startedAt});
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
-    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches) && (turn ? 'turn' : true));
+    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.(turn === 'phone' ? '(max-width: 720px), (max-height: 560px)' : '(max-width: 720px)').matches) && (turn ? 'turn' : true));
     // Ground shadow under the feet origin (RBL Entity draws it at the same anchor); fitLayout already reserved its box.  The select
     // portrait ('fine') shares this same painter (#700) instead of a CSS ellipse.
     if (shadow) paintShadow(ctx,layout.shadow);

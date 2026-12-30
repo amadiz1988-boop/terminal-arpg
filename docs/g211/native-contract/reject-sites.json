@@ -98,6 +98,16 @@
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#5",
+   "rule": "R0",
+   "why": "fixture_ship: the pending audit row could not be written, before the admission and the move; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#4",
+   "rule": "R0",
+   "why": "fixture_ship: the body is not on the map it was sent to, because explore_warp_into refused (hidden, dead, a barred job) or pc_setpos did; it stands where it was"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#6",
    "rule": "U",
    "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
   },
