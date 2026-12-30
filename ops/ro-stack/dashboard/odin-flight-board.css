@@ -42,7 +42,7 @@
 .ship-desk { --ship-top: calc(142px + env(safe-area-inset-top)); position: fixed; z-index: 40; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; } .ship-desk[hidden], .ship-desk > [hidden], .ship-note[hidden] { display: none; }
 .ship-desk .fb { pointer-events: auto; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(48 53 80 / 84%); } /* 底下的遊戲每格在動，不用模糊（手機發熱） */
 html.ship-deck .ship-desk { --ship-top: calc(52px + env(safe-area-inset-top)); } html.ship-deck #game .combat-window > .odin-minimap { visibility: hidden; }
-html.odin-explore-lock:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 142px); } html.odin-explore-lock.ship-deck:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 44px); }
+html.odin-explore-lock:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 142px); } html.odin-explore-lock.ship-deck:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-explore-top, 0px) + 84px); }
 .ship-top { position: absolute; top: var(--ship-top); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); max-width: 480px; }
 .ship-side { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); }
 .ship-note { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; padding: 8px 12px; border-radius: 12px; background: rgb(30 33 52 / 92%); color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
@@ -50,6 +50,9 @@ html.odin-explore-lock:not(.odin-fs) .ship-desk { --ship-top: calc(var(--odin-ex
 .ship-sway { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 14px; font-size: 15px; } .ship-sway input { width: 22px; height: 22px; }
 html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(232px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); }
 html.ship-desk-on.ship-deck:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on.ship-deck:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(142px + env(safe-area-inset-top)); }
+/* 沒開全螢幕：甲板的航班條在全螢幕按鈕（上緣算起 76px）下面；廣播照樣接在航班條下面（航班條跟著眼睛的上緣），登機門牌讓開底下的分頁列 */
+html.ship-desk-on.odin-explore-lock:not(.odin-fs) .weather-news, html.ship-desk-on.odin-explore-lock:not(.odin-fs) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(var(--odin-explore-top, 0px) + 200px); } html.ship-desk-on.ship-deck.odin-explore-lock:not(.odin-fs) .weather-news, html.ship-desk-on.ship-deck.odin-explore-lock:not(.odin-fs) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(var(--odin-explore-top, 0px) + 142px); }
+html.odin-explore-lock:not(.odin-fs) .ship-side { bottom: calc(var(--bottom-reserve, 0px) + 12px); }
 @media (orientation: landscape) {
   html.odin-fs .ship-desk, html.odin-fs.ship-deck .ship-desk { --ship-top: calc(44px + env(safe-area-inset-top)); } html.odin-fs .ship-top { left: calc(144px + env(safe-area-inset-left)); width: 420px; right: auto; } html.odin-fs .ship-board { left: calc(144px + env(safe-area-inset-left)); max-height: calc(100dvh - 110px); overflow-y: auto; pointer-events: auto; width: 420px; right: auto; }
   html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news, html.ship-desk-on:is(.odin-fs, .odin-explore-lock) .weather-news[data-kind='voyage']:not(.is-open) { top: calc(120px + env(safe-area-inset-top)); left: calc(144px + env(safe-area-inset-left)); }
