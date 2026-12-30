@@ -125,9 +125,8 @@ export function lineFits(line, event, ms) {
 }
 const minutes = ms => Math.max(1, Math.round(ms / MIN));
 const TAKE_CARE = Object.freeze({ red: '請勿靠近', orange: '請提高警覺', yellow: '請留意安全', blue: '經過請留意', wonder: '觀賞請注意安全' });
-// 「正在發生」什麼時候播：高峰前 10 分鐘（警戒期，已經看得到）；那一地念的是全食就等到全食；觀賞事件＝到場
-const totals = event => LINES.some(l => l.kind === event.kind && l.place === event.place && l.when === 'total' && !l.off);
-export const nowFrom = event => (event.show ? event.phases.warn : totals(event) ? event.phases.peak : event.phases.peak - SOON);
+// 「正在發生」什麼時候播：有危險的（黃、橘、紅）高峰前 10 分鐘，警戒期就叫人避開；來看的（天象奇觀、藍）高峰開始那一刻，人飛過去正好最好看；觀賞事件＝到場
+export const nowFrom = event => (event.show ? event.phases.warn : event.grade === 'wonder' || event.grade === 'blue' ? event.phases.peak : event.phases.peak - SOON);
 export const momentAt = (event, ms) => (ms < event.phases.announce || ms >= event.phases.clear ? null : event.held ? 'held' : ms < nowFrom(event) ? 'ahead' : 'now');
 const spoken = (event, moment, ms) => {
   const named = l => l.place === event.place || (l.kind === 'opener' && event.place.startsWith(l.place)), fit = kind => LINES.filter(l => l.kind === kind && l.say === moment && named(l) && lineFits(l, event, ms));
