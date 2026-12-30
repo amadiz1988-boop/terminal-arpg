@@ -36,7 +36,8 @@ export function installShip(P, { fetch, now = null } = {}) {
     return (own ? [own] : ['air', 'ship'].filter(k => BERTH[k][map])).map(kind => { const ms = clock(), f = flightAt(kind, ms, GAME_EPOCH), l = flightLeg(f, ms); last.over = l.map; return { kind, map, deck: own !== null, ms, f, l: own || l.map === map ? l : null }; });
   }
   const scene = () => shores()[0] ?? null;
-  const base = (VP, eye, sun, o = {}) => { const env = gfx.shadowLight.env, look = P.skyLook(), L = lightOf(env.tod), dim = env.weather.sunDim ?? 1; return { VP, eye, sun, sunC: L.sunC.map(c => c * dim), skyC: L.skyC, lowC: L.lowC, tint: L.tint, expo: L.expo, night: L.night, rim: look.horizon ?? [0.74, 0.87, 0.98], haze: 1500, T: clock() / 1000 % 3600, wind: [0.8, 0.45], ...o }; };
+  const rimOf = env => (P.skyLook().horizon ?? [0.74, 0.87, 0.98]).map((c, i) => c * (env.air?.[i] ?? 1)); // 天邊的顏色；日蝕時跟著暗（odin-weather-stage.mjs tuned 的 air）
+  const base = (VP, eye, sun, o = {}) => { const env = gfx.shadowLight.env, L = lightOf(env.tod), dim = env.weather.sunDim ?? 1; return { VP, eye, sun, sunC: L.sunC.map(c => c * dim), skyC: L.skyC, lowC: L.lowC, tint: L.tint, expo: L.expo, night: L.night, rim: rimOf(env), haze: 1500, T: clock() / 1000 % 3600, wind: [0.8, 0.45], ...o }; };
   const sunNow = () => { const S = gfx.shadowLight.sun, n = Math.hypot(...S) || 1, v = [S[0] / n, S[2] / n, Math.max(0.12, -S[1] / n)], m = Math.hypot(...v); return v.map(c => c / m); };
   const tilt = (P0, kind) => { const R = rot(P0.heading, P0.pitch, P0.roll); return kind === 'ship' ? R : mm(R, rot(90, 0, 0)); }; // 飛空艇模型的船頭朝 +y，海船朝 +x
 
@@ -71,7 +72,7 @@ export function installShip(P, { fetch, now = null } = {}) {
   function seaView(s, o, [gl, mv, proj]) { // 海船的甲板：港口 → 海 → 自己的船（水面以下不畫）
     const d = art(), sun = sunNow(), { p, R, V } = o, eye = eyeOf(V), VP = project(V, proj, 0.6, 9000), far = Float32Array.from(proj, (v, i) => (i === 10 ? (9000.6 / (0.6 - 9000)) : i === 14 ? 2 * 9000 * 0.6 / (0.6 - 9000) : v)), env = gfx.shadowLight.env, back = tr(R), here = mul(back, sun), W = worldView(mv), near = project(W, proj, ...planes(proj)), { at, scl, focus, radius, roof } = SEA_SEAT, wind = mul(back, [0.8, 0.45, 0]);
     d.begin(base(VP, eye, sun)); d.port({ VP, map: s.l.map }); last.draws += d.end();
-    sea.draw(gl, { V, proj: far, env, color: P.skyLook().horizon ?? [0.74, 0.87, 0.98], level: gfx.level(), t: s.ms }, s.f, s.l.map);
+    sea.draw(gl, { V, proj: far, env, color: rimOf(env), level: gfx.level(), t: s.ms }, s.f, s.l.map);
     d.begin(base(near, eyeOf(W), here, { haze: 4000, wind: wind.slice(0, 2) })); d.wipeDepth();
     d.ship({ kind: 'ship', plank: gangway(s.f, s.ms).gang < 0.5, VP: near, pos: [...at], R: rot(0, 0, 0), scl: [...scl], spin: 0, sun: here, sunAz: Math.atan2(sun[1], sun[0]), focus: [...focus], radius, seen: seen(eyeOf(W)), roof, cut: [...R[2], p.z - mul(R, at)[2] - BERTH.ship[s.l.map].water] }); last.draws += d.end();
   }
