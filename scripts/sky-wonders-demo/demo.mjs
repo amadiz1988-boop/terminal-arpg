@@ -4,6 +4,7 @@
 import { airFog, createSky, photoSun, setAir, setSkyLook } from '../../ops/ro-stack/dashboard/odin-sky.mjs';
 import { sunVector, timeOfDay } from '../../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { skyLookOf } from '../../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
+import { createShower } from '../../ops/ro-stack/dashboard/odin-meteor-shower.mjs';
 import { LOOP, WONDERS, createWonders, elevationOf, skyDirection, wonderLight } from '../../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 
 const NAMES = { rainbow: '彩虹', aurora: '極光', meteors: '流星雨', eclipse: '日蝕', bloodmoon: '血月' };
@@ -16,6 +17,7 @@ const SCENE = {
   bloodmoon: { sun: [-40, 320], yaw: 140, pitch: 22, fov: 42, cover: 0 },
 };
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), value = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
+const falls = createShower(), EVENT = { id: 'demo', phases: { announce: 1e12, warn: 1e12 + 15 * 60e3, peak: 1e12 + 30 * 60e3, fade: 1e12 + 60 * 60e3, clear: 1e12 + 68 * 60e3 } };
 const state = { kind: WONDERS.includes(q.get('kind')) ? q.get('kind') : 'rainbow', strength: value('strength', 1), time: value('t', 100), playing: q.get('stop') !== '1', leaving: q.get('leaving') === '1', off: q.get('off') === '1' };
 const enter = kind => { const s = SCENE[kind]; Object.assign(state, { kind, sun: [value('sun', s.sun[0]), s.sun[1]], yaw: value('yaw', s.yaw), pitch: value('pitch', s.pitch), fov: value('fov', s.fov), cover: value('cover', s.cover) }); };
 enter(state.kind);
@@ -98,6 +100,7 @@ function frame() {
   gl.bindVertexArray(landVao); gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 9); gl.bindVertexArray(null);
   fog.rgb.forEach((_, i) => { fog.rgb[i] = air[i]; }); // setSkyAir 收的是同一個陣列：天空低處同色
   sky.draw(gl, mv, proj, skyTick); skyTick = q.get('stop') === '1' ? Math.min(skyTick + 16, 1200e3) : skyTick + (sky.diagnostics().incoming ? 250 : 16); // 切換現象時，天空圖快一點換好
+  if (state.kind === 'meteors') { falls.step(state.off ? null : EVENT, EVENT.phases.peak + state.time * 1000, mv, proj); now.stars = falls.sky; } // 流星：一場的高峰
   const drew = wonders.draw(gl, mv, proj, now);
   return { drew, diag: wonders.diagnostics(), sky: sky.diagnostics(), sunUp: elevationOf(now.sun) };
 }

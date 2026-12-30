@@ -1489,12 +1489,12 @@ const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, li
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 // 站著不動的 NPC（使用者 12/29）：伺服器開了才有；走到那座城才問那座城的名字和招呼（odin-stand-talk.mjs）
 const loadLookFaces = () => fetch('/ro/data/look-faces.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))); // 外觀編號 → 人像
-let odinStandTalk = null, npcWords = null, npcVoicesPrimed = false; const loadStandTalk = () => odinStandTalk ??= Promise.all([import('./odin-stand-talk.mjs'), import('./service-rotation.mjs'), import('./valkyrie-film.mjs')]).then(([{ createStandTalk }, { taipeiWeekday }, { valkyrieDuty }]) => createStandTalk({ turns: () => { const d = taipeiWeekday(); return [valkyrieDuty.peek().id, `sin-${d}`, d % 2 ? 'dark' : 'red']; }, maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people, looks: loadLookFaces })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
+let odinStandTalk = null, npcWords = null, npcVoicesPrimed = false, npcVoicesReady = null; const loadStandTalk = () => odinStandTalk ??= Promise.all([import('./odin-stand-talk.mjs'), import('./service-rotation.mjs'), import('./valkyrie-film.mjs')]).then(([{ createStandTalk }, { taipeiWeekday }, { valkyrieDuty }]) => createStandTalk({ turns: () => { const d = taipeiWeekday(); return [valkyrieDuty.peek().id, `sin-${d}`, d % 2 ? 'dark' : 'red']; }, maps: () => chatCapabilities?.npcChat?.stand ?? [], ask: async map => (await npcPost({ commandId: crypto.randomUUID(), op: 'stand', npc: map })).people, looks: loadLookFaces })).catch(error => { console.warn('NPC stand talk unavailable', error); return null; });
 // logo 還在的時候（人物的圖也在這時候解）：進場看得到的居民，第一句的聲音先載好（使用者 12/30）。不擋進遊戲；一頁一次，之後由 odin-town-greet.mjs 接手
 function primeNpcVoices() {
   const at = lastState?.character, chat = chatCapabilities?.npcChat; if (npcVoicesPrimed || !chat?.fixedVoice || !chat.tap || !at?.map || !Number.isFinite(at.x) || !(at.map === 'g8l_hub' || odinSightWanted)) return;
   npcVoicesPrimed = true; loadNpcVoice();
-  void Promise.all([import('./odin-first-words.mjs'), import('./odin-greet-bar.mjs'), loadStandTalk(), loadOdinRblStage(), odinNpcVoiceLoad]).then(async ([{ primeFirstWords }, { tapWords }, stand, stage]) =>
+  npcVoicesReady = Promise.all([import('./odin-first-words.mjs'), import('./odin-greet-bar.mjs'), loadStandTalk(), loadOdinRblStage(), odinNpcVoiceLoad]).then(async ([{ primeFirstWords }, { tapWords }, stand, stage]) =>
     primeFirstWords({ map: at.map, at: [at.x, at.y], walkers: await stage?.npcAround?.(at.map, [at.x, at.y]), stand, words: npcWords ??= tapWords(() => chatCapabilities?.npcChat?.words), voice: npcTalk.voice })).catch(error => console.warn('NPC first words unavailable', error));
 }
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
@@ -1550,6 +1550,7 @@ function showWeatherInEye() { if (flightsWanted()) loadOdinSights(); odinWeather
 const weatherPage = {
   state: () => { const { currentMap, phase } = pushedPlayerView(), home = String(lastState?.derived?.grindMap ?? ''); return { charId: Number(lastState?.character?.charId), map: currentMap, x: lastState?.character?.x, y: lastState?.character?.y, hunting: phase === 'AUTO_FARM', home: /^[a-z0-9_]{1,31}$/.test(home) ? home : null }; },
   shown: () => odinExplore?.shown() === true, idle: () => odinExplore?.idle() === true, through: (warpId, name) => odinExplore?.through(warpId, name) === true, walk: (x, y) => odinExplore?.walk(x, y) === true, // 飛空艇（odin-ship-desk.mjs）
+  first: () => npcVoicesReady, // 居民的第一句先載，播報的聲音排在後面
   stage: () => loadOdinRblStage(), pan: (dx, dy) => worldMapZoom?.pan(dx, dy),
   town: async (to, scene) => { if (await weatherBridge()) selectTownWorldMap(to.map, scene); },
   // 一鍵：同彩虹橋的「前往」，不再問一次；剛傳送過的冷卻由遊戲伺服器自己等
