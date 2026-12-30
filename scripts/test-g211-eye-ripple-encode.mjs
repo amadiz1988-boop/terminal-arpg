@@ -42,7 +42,7 @@ async function play(source, { shots = [], always = false, fail = -1, css = '' } 
       window.encode = function (...a) { return Reflect.apply(real, this, a); }; window.calls = 0;
       HTMLCanvasElement.prototype.toDataURL = function (...a) { window.calls++; if (window.n === bad) throw new Error('encode'); return window.encode.apply(this, a); };
       const q = s => document.querySelector(s), st = { t0: 0, opened: true, dpr: 1, post: null };
-      const eye = window.roOdinEyePost.create({ root: window, doc: document, win: q('.win'), log: q('.log'), reduceMotion: () => false, st, duration: 1600,
+      const eye = window.roOdinEyePost.create({ root: window, doc: document, win: q('.win'), log: q('.log'), st, duration: 1600,
         makeCanvas: (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }) });
       eye.postStart(); const expect = (0, eval)(oracle);
       window.step = (n, force) => {

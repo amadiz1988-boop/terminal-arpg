@@ -142,6 +142,16 @@ for (const order of [['hint', 'body', 'confirm'], ['confirm', 'hint', 'body'], [
     } finally { h.stop(); }
   });
 
+// Native execute_gacha_draw: resultingRevision = the expected one, only the inventoryGeneration moves (production 2026-12-30: the page stayed at 還在確認結果).
+for (const order of [['confirm', 'hint', 'body'], ['confirm', 'body', 'hint'], ['hint', 'confirm', 'body'], ['body', 'hint', 'confirm']])
+  test(`a draw that keeps the revision, frames ${order.join(' → ')}: waits for its own rows, reveals once, reads nothing`, async () => {
+    const h = await opened();
+    try {
+      assert.equal((await h.draw(1, world({...one, rev: 20}), order)).ok, true);
+      assert.equal(h.revealed.length, 1); assert.equal(h.count('/api/gacha'), 1); assert.equal(h.relayTimers.size, 0);
+    } finally { h.stop(); }
+  });
+
 for (const order of [['body', 'hint'], ['hint', 'body']]) test(`${order.join(' then ')}: the change is drawn once; the same content again is not drawn`, async () => {
   const h = await opened();
   try {

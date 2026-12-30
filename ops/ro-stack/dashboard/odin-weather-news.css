@@ -93,6 +93,7 @@ html.odin-fs body:has(#game > .social-window[data-dock='open']) .weather-news { 
 .weather-back button { height: 46px; padding: 0 20px; border: 0; border-radius: 99px; background: linear-gradient(rgb(58 124 240 / 94%), rgb(30 82 200 / 97%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%), 0 6px 16px rgb(8 24 70 / 40%); color: #fff; font: 700 16px/1 var(--glass-font, sans-serif); white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 .weather-back button + button { padding: 0 15px; background: rgb(40 36 42 / 82%); font-size: 14px; }
 html.odin-fs-bare .weather-back, body.world-map-open .weather-back { display: none; }
+@media (max-width: 720px) { .weather-back { bottom: calc(180px + env(safe-area-inset-bottom)); } } /* 直式：讓開剛到時的「已抵達」提示（mobile-nav.css），長地名會折成兩行 */
 
 /* 彩虹橋大地圖：平常只有小頭像＋狀態圈，點了才出文字 */
 #worldMapOverlay .weather-pin { position: absolute; z-index: 3; box-sizing: border-box; width: 34px; height: 34px; margin: -40px 0 0 8px; padding: 0; border: 3px solid var(--pin); border-radius: 50%; background: rgb(40 36 42 / 88%); color: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 50%); cursor: pointer; touch-action: manipulation; }
@@ -112,4 +113,3 @@ html.odin-fs-bare .weather-back, body.world-map-open .weather-back { display: no
 #worldMapOverlay .weather-card button { height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 17%); color: #fff; font: 700 15px/1 var(--glass-font, sans-serif); }
 #worldMapOverlay .weather-card button:first-child { flex: 1; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); }
 #worldMapOverlay .weather-card button:first-child:disabled { background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 55%); }
-@media (prefers-reduced-motion: reduce) { .weather-news { animation: none; } .wn-track { transition: none; } }

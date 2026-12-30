@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { GAME_DAY, GAME_EPOCH, GAME_SUNSET, gameDay, gameHour, FIREWORKS, SEGMENT, WEATHER, WEATHER_WEIGHTS, climateOf, environment, fireworkBursts, fireworksAt, fireworksShow, leavesNow, weatherAt, caveNebula, nightOf, setSkyCave, wildNebula } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
+import { cellTable } from '../ops/ro-stack/dashboard/odin-gfx-foliage.mjs'; import { FIREWORK, FIREWORK_FS, FIREWORK_VS, FLAKES, FLAKE_FS, FLAKE_VS, KINDS, MAX_BURSTS, SNOW_LAYERS, SPARK_REACH, WEATHER_TIERS, activeBursts, burstAnchor, fixCloudEffectId, flakeCounts, installWeather, ramp, skyLookOf, weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { DEFAULT_LOOK, PHOTO, SKY_PHOTOS, createSky, photoOf, setAir, setHorizon, setSkyLook, skyAir, skyline, skyLook, skyPhotoUrl } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { injectGround, voidCells } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
@@ -227,7 +227,7 @@ function weatherRig() {
   const f = fakeGl(), WebGL = { createShaderProgram: (g, vs, fs) => ({ vs, fs }) };
   let t = 0, cells = 0;
   const Altitude = { width: 300, height: 300, getCellHeight: () => { cells++; return 0; } };
-  const w = installWeather({ gl: f.gl, glState: { blend: ['ONE', 'ZERO', 'ONE', 'ZERO'], program: 'prev', depthMask: true }, WebGL, Altitude, noise: {}, now: () => t });
+  const w = installWeather({ gl: f.gl, glState: { blend: ['ONE', 'ZERO', 'ONE', 'ZERO'], program: 'prev', depthMask: true }, WebGL, Altitude, noise: {}, now: () => t, foliage: { want: () => ({}), bind() {}, free() {} } });
   const plan = (o = {}) => ({ tier: 0, target: { snow: 1 }, view: CAMS.god.view, proj: CAMS.god.proj, center: [100, 100], wind: [0, 0], fireworks: null, ...o });
   return { ...f, w, plan, step: ms => { t += ms; }, cells: () => cells };
 }
@@ -242,7 +242,7 @@ void test('installWeather: 雪花櫻花落葉霧團一幀一次 drawArrays、煙
   r.step(16); r.w.frame(r.plan({ target: { snow: 1, petal: 1, leaf: 1, mist: 1 } }));
   assert.deepEqual(r.w.diagnostics().counts, [900, 900, 900, 900], '新加的種類從 0 慢慢長出來（16 ms 還不到 1 顆）');
   r.step(1000); r.w.frame(r.plan({ target: { snow: 1, petal: 1, leaf: 1, mist: 1 } }));
-  assert.deepEqual(r.w.diagnostics().counts, [900, 900 + 65, 900 + 65 + 49, 900 + 65 + 49 + 7]);
+  assert.deepEqual(r.w.diagnostics().counts, [900, 900 + 65, 900 + 65 + 85, 900 + 65 + 85 + 7]);
   r.draws.length = 0; r.step(1000); assert.equal(r.w.frame(null), 0); assert.equal(r.draws.length, 0, 'plan＝null 不畫');
   assert.equal(r.w.amounts().snow, 0.8, '量照樣往 0 走');
   r.draws.length = 0; r.w.frame(r.plan({ view: null })); assert.equal(r.draws.length, 0, '還沒有鏡頭不畫');
@@ -310,7 +310,7 @@ void test('odin-gfx 接線（cave-nebula）：換圖算好的洞穴（含 enclos
 });
 void test('odin-gfx 接線：每圖天氣畫我們的 GPU 雪／花／葉；原廠同一種在跑就不疊；室內不畫', () => {
   for (const [map, kind, idx] of [['xmas', 'snow', 0], ['amatsu', 'sakura', 1], ['payon', 'leaves', 2]]) {
-    const r = gfxRig(map); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
+    const r = gfxRig(map); r.gfx.foliage.want = () => ({}); r.gfx.forceTime(gt(10, '12:00')); r.gfx.forceWeather(kind); r.frame();
     const c = r.gfx.diagnostics().weather.counts;
     assert.ok(c[idx] > (idx ? c[idx - 1] : 0), `${map} ${kind} ${c.join(',')}`);
     assert.equal(r.ours().length, 1, '一幀一次');
@@ -348,20 +348,20 @@ void test('odin-gfx 接線：晴天晚上排到的那一場自動放；原廠煙
 
 // ---- 著色器：真的 WebGL2（SwiftShader） ----
 let chrome = null; // 整支測試共用一個瀏覽器、每次開新分頁（以前每次開關一個）
-async function inChrome(fn, arg) {
-  chrome ??= import('playwright').then(({ chromium }) => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }));
+async function inChrome(fn, arg) { if (arg.fs === FLAKE_FS) arg = { ...arg, leaf: [...LEAF_TEST] }; chrome ??= import('playwright').then(({ chromium }) => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }));
   const page = await (await chrome).newPage(); try { return await page.evaluate(fn, arg); } finally { await page.close(); }
 }
 after(async () => { await (await chrome)?.close(); });
+const LEAF_TEST = cellTable([...Array.from({ length: 24 }, (_, i) => [i % 8 * 128, Math.floor(i / 8) * 128, 128, 0.09]), ...Array.from({ length: 10 }, (_, i) => [i % 5 * 64, 384 + Math.floor(i / 5) * 64, 64, 0.015]), [320, 384, 128, 0.029], [448, 384, 128, 0.029], ...Array.from({ length: 14 }, (_, i) => [576 + i % 7 * 64, 384 + Math.floor(i / 7) * 64, 64, 0.015])]); // 圖集是私有的：測試用一張同樣排法的假圖（葉橘、花瓣淡粉的橢圓）
 // 畫一張 130×280（手機直式比例）讀回：亮的像素數、平均顏色（亮的那些）、亮像素重心（NDC）。
-function renderCases({ vs, fs, cases, view, proj }) {
+function renderCases({ vs, fs, cases, view, proj, leaf }) {
   const W = 130, H = 280, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const gl = cv.getContext('webgl2');
   const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-  const U = n => gl.getUniformLocation(p, n);
+  if (leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 50; i++) { const [u, v, w] = leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(leaf)); } const U = n => gl.getUniformLocation(p, n);
   const hTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 64, 64, 0, gl.RED, gl.FLOAT, new Float32Array(4096));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const nTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, nTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
@@ -391,7 +391,7 @@ void test('glsl: 雪／櫻花／落葉／霧團在真的 WebGL2 畫出來；顏�
   const [none, snow, petal, leaf, mist, again, later] = out;
   assert.equal(none.n, 0);
   assert.ok(snow.n > 150, `雪 ${snow.n}`); assert.ok(Math.abs(snow.mean[0] - snow.mean[2]) < 0.08, `雪白 ${snow.mean}`);
-  assert.ok(petal.n > 60 && petal.mean[0] > petal.mean[1] + 0.05 && petal.mean[0] > petal.mean[2], `櫻花粉紅 ${petal.n} ${petal.mean}`);
+  assert.ok(petal.n > 60 && Math.abs(petal.mean[0] / petal.mean[1] - 247 / 222) < 0.03 && Math.abs(petal.mean[0] / petal.mean[2] - 247 / 230) < 0.03, `櫻花照圖的顏色、沒有染 ${petal.n} ${petal.mean}`);
   assert.ok(leaf.n > 40 && leaf.mean[0] > leaf.mean[1] && leaf.mean[1] > leaf.mean[2] + 0.05, `楓葉橘紅 ${leaf.n} ${leaf.mean}`);
   assert.ok(mist.n > 500, `霧團大片 ${mist.n}`);
   assert.equal(again.hash, snow.hash, '同一時刻同一張圖（大家看到一樣）');
@@ -676,7 +676,7 @@ void test('R2 snow: 遠小清、近大糊（SNOW_LAYERS 表＋真的 WebGL2 畫�
   }
   assert.ok(SNOW_LAYERS.at(-1)[1] >= SNOW_LAYERS[0][2] * 3, '近的至少是遠的 3 倍大');
   assert.equal(SNOW_LAYERS[0][3], 0, '最遠一層清楚');
-  assert.deepEqual([...FLAKES.petal.size], [0.11, 0.155], '花瓣尺寸＝r3 的 1/4（使用者 12/10 R4）');
+  assert.deepEqual([...FLAKES.petal.size], [0.077, 0.109], '花瓣看起來和使用者 12/10 R4 定的一樣大');
   const cam = { view: [...lookAt([100.5, -14, 116], [100.5, -1, 100.5])], proj: [...perspective(0.9, 130 / 280, 0.5, 400)] };
   const out = await inChrome(renderHist, { vs: FLAKE_VS, fs: FLAKE_FS, ...cam, cases: [flakeCase([900, 900, 900, 900]), flakeCase([0, 320, 320, 320])] });
   const [snow, petal] = out;
@@ -692,7 +692,7 @@ function renderHist(arg) {
   const sh = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, arg.vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, arg.fs)); gl.linkProgram(p);
   gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray()); gl.viewport(0, 0, W, H);
-  const U = n => gl.getUniformLocation(p, n);
+  if (arg.leaf) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 50; i++) { const [u, v, w] = arg.leaf.slice(i * 4), r = w * 512; x.fillStyle = i < 24 ? 'rgb(214,128,48)' : 'rgb(247,222,230)'; x.beginPath(); x.ellipse(u * 1024 + r, v * 512 + r, r * 0.8, r * 0.95, 0, 0, 7); x.fill(); } gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(gl.getUniformLocation(p, 'uLeaf'), 11); gl.uniform4fv(gl.getUniformLocation(p, 'uCell'), new Float32Array(arg.leaf)); } const U = n => gl.getUniformLocation(p, n);
   const hTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 64, 64, 0, gl.RED, gl.FLOAT, new Float32Array(4096));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const nTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, nTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));

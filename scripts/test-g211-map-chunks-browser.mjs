@@ -80,7 +80,7 @@ before(async () => {
       if (cut && name === 'Renderer/Map/Ground.js') body = groundUploadFill(text()).replace("'./Ground.vs.raw.js'", "'./Ground.vs.raw.js?cut'");
       if (cut && name === 'Renderer/Map/Ground.vs.raw.js') body = groundVsFill(text());
       if (cut && name === 'Renderer/Map/Models.js') body = modelFill(text()).replace(`'../${GLSL.slice(9)}.vs.raw.js'`, `'../${GLSL.slice(9)}.vs.raw.js?cut'`).replace(`'../${GLSL.slice(9)}.fs.raw.js'`, `'../${GLSL.slice(9)}.fs.raw.js?cut'`);
-      if (cut && name.startsWith(GLSL)) body = modelGlslFill(name, text());
+      if (cut && name.startsWith(GLSL)) body = modelGlslFill(name, text()).replace('uniform sampler2D uDiffuse;', 'void g8lSmall(float y) {} uniform sampler2D uDiffuse;'); // 淡化規則這裡兩邊都用原廠那份，才比得出一個點都不差；「小東西整個一起淡」那一步空著，它自己的測試在 test-g211-odin-floor-fade.mjs
       if (cut && /^Renderer\/Map\/(AnimatedModels|Water)\.js$/.test(name)) body = chunkFill(name, text());
       if (mutate) body = mutate(path + (cut ? '?cut' : ''), body.toString()) ?? body;
       send(['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream', body);
@@ -134,7 +134,7 @@ const MUTANTS = [
   ['疊起來的濾法不一樣', swap(ST, 'plain(gl.TEXTURE_2D_ARRAY, gl.LINEAR);', 'plain(gl.TEXTURE_2D_ARRAY, gl.NEAREST);')],
   ['著色器讀錯疊', swap(SH('fs'), 'texture(uG8lStack[1], p)', 'texture(uG8lStack[0], p)')],
   ['第幾張貼圖差一', swap(SH('vs'), 'ivec2(int(g8lBatch) - 1, 0)', 'ivec2(int(g8lBatch), 0)')],
-  ['透明度沒解開', swap(SH('vs'), 'vAlpha = g8lA > 254.5 ? 1.0 : g8lA / 255.0;', 'vAlpha = 1.0;')],
+  ['透明度沒解開', swap(SH('vs'), 'vAlpha = g8lF > 0.0 || g8lA > 254.5 ? 1.0 : g8lA / 255.0;', 'vAlpha = 1.0;')],
   ['畫疊好的沒換掉第 0 格的圖', swap(CH, 'if (stacks?.has(b)) {', 'if (stacks && b > 1) {')],
   ['會動的模型少畫', swap(MAP('AnimatedModels'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen && g8lSeen.batches.length < 2) {')],
   ['水面少畫', swap(MAP('Water'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen) {')],

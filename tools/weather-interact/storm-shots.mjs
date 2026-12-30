@@ -8,5 +8,5 @@ export const SHOTS = {
   'storm-5-hush': { url: at('sky'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 700 }); } },
   'storm-6-pillar': { url: at('sky'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 300 }); lab.run(lab.marks.hit + 380, 10); } },
   'storm-7-fourth': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.fourth + 50 }); } },
-  'storm-8-after': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit - 300 }); lab.run(lab.marks.hit + 4200, 10); } },
+  'storm-8-after': { url: at('near'), act: () => { const { lab } = window; lab.go({ ms: lab.marks.hit + 100 }); lab.paint(true); lab.run(lab.marks.hit + 4200, 10); } },
 };

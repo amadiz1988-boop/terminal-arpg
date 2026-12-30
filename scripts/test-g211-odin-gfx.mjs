@@ -326,7 +326,7 @@ void test('光影清單拆成一張地圖一個檔：索引的檔名就是內容
 });
 
 // 玩家到得了的地圖（odin-map-cells 的 selection.maps：可掛機＋城鎮＋走得到的室內）全部要走新版；漏一張就紅。真的做不了的列在這裡，寫原因
-const NO_PACK = {}, NO_LIGHT = { ma_zif01: '吉普車裡，沒有地面，烘不出光影', ...Object.fromEntries(['airplane2', 'man_fild01', 'man_fild02', 'man_fild03', 'spl_fild01', 'spl_fild02', 'spl_fild03'].map(m => [m, '12/30 新開，光影還在排隊烘；烘好就從這裡拿掉'])) }; // 室內與地下城不套（12/26）：新光影沒有原廠地面的燈色、牆也太亮，氣氛會跑掉；照遊戲自己的分類，不列名單
+const SEA_DECK = { guild_vs3: '海船甲板：原廠的地面和模型都不載，整艘換成我們的船（odin-ship-bare.mjs），貼圖和光影跟著船走' }, NO_PACK = SEA_DECK, NO_LIGHT = { ...SEA_DECK, ma_zif01: '吉普車裡，沒有地面，烘不出光影', ...Object.fromEntries(['airplane2', 'man_fild01', 'man_fild02', 'man_fild03', 'spl_fild01', 'spl_fild02', 'spl_fild03'].map(m => [m, '12/30 新開，光影還在排隊烘；烘好就從這裡拿掉'])) }; // 室內與地下城不套（12/26）：新光影沒有原廠地面的燈色、牆也太亮，氣氛會跑掉；照遊戲自己的分類，不列名單
 const LIT = { pay_dun00: '骷髏洞 1 樓早就上線了新光影；改回去地上會出現一塊塊的紫黃色塊，比較醜（12/26 看圖後決定留著）' };
 void test('玩家到得了的每張地圖都有清晰貼圖包，戶外和城鎮都有場景光影、室內和地下城都沒有；例外要列名單', async () => {
   const read = p => JSON.parse(readFileSync(new URL(`../public/ro/${p}`, import.meta.url), 'utf8')), { scenesOf } = await import('./gen-gfx-bake-index.mjs'), { payloadOf, RECORD_PATH } = await import('./lib/odin-rbl-assets.mjs'), { texOf } = await import('../ops/ro-stack/dashboard/odin-map-textures.mjs'), { worldOf } = await import('../ops/ro-stack/dashboard/odin-gfx-glsl.mjs'), { climateOf } = await import('../ops/ro-stack/dashboard/odin-gfx-sky.mjs');
@@ -485,10 +485,10 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
 });
 
 void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
-  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 76], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }), vendorWeather: () => vendor } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }), vendorWeather: () => vendor } }); r.gfx.foliage.want = () => ({}); // 當作圖集已經到了
     const screen = [];
     r.gl.uniform4f = (loc, _, k) => { if (loc?.n === 'uG211P') screen.push(k); };
     r.Ground.init(r.gl, {});
@@ -519,7 +519,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     assert.equal(draw(), 0, '原廠雨雪啟動即停，不等下個排程段');
     vendor = false;
     assert.equal(draw('sakura', 5), 320, '排程櫻花仍可到最大密度，沒有另疊場景落葉');
-    assert.equal(draw('leaves', 5), 240, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
+    assert.equal(draw('leaves', 5), 420, '排程落葉仍可到最大密度，沒有另疊場景花瓣');
     if (map === 'prontera') {
       r.gfx.forceWeather(null);
       for (const [time, kind, count] of [ // 12/16 天氣同步：種子改成氣候，時刻改用新種子下同樣的前後段（段開始後 <1 ms／+29 s／+299 s，同舊值）
@@ -533,7 +533,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    const fading = { payon: ['2026-12-09T14:38:59.178Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
+    const fading = { payon: ['2026-12-09T14:38:59.178Z', 210], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
     if (fading) {
       r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
       assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
@@ -567,7 +567,7 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
 void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「少一點、慢一點、不能閃」；R41 遷移到世界座標場景花葉）：數量不跟陣風增減', async () => {
   for (const [map, kind] of [['prontera', 'petal'], ['payon', 'leaf']]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }) } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }) } }); r.gfx.foliage.want = () => ({});
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
@@ -703,6 +703,7 @@ void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰�
   const grays = last('uG211Gray');
   assert.equal(grays.filter(v => v === overcast(env)).length, 2, `ground and models grey ${grays}`);
   assert.equal(grays.filter(v => v === overcast(env) / 2).length, 1, `sprites half ${grays}`);
+  for (let i = 0; i < 200; i++) r.frame(); assert.equal(last('uG211Wet').length, r.u4f.filter(([n]) => n === 'uG211Pud').length + 1, '地面每輪都送；模型的頂面只送過一次，濕度沒變就不再送（每格工作量上限）');
   r.gfx.forceTime(Date.parse('2026-12-09T22:00:00+08:00')); r.frame(); r.frame();
   assert.equal(last('uG211Wet').at(-1), 1, 'rainy night is just as wet');
   r.settings.enabled = false; r.frame(); r.frame();

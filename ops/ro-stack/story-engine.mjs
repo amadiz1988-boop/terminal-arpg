@@ -25,11 +25,12 @@ function about(text) {
   const maps = new Map(); // 地圖 → 那裡到得了的人；keys＝畫面上點得到的寫法（會走動的角色編號、站著的位置）
   for (const id in text.bind.rows) {
     const row = text.bind.rows[id]; if (row['狀態'] !== '到得了' || !live(text.npcs[id])) continue;
-    const keys = [...(row.npc_id && row.npc_id !== id ? [row.npc_id] : []), ...(row['點擊位置'] ?? '').split(';').map(s => s.trim()).filter(s => s && text.bind.at(s).includes(id))];
+    const keys = [...(text.bind.walks[id] ? [text.bind.walks[id]] : []), ...(row['點擊位置'] ?? '').split(';').map(s => s.trim()).filter(s => s && text.bind.at(s).includes(id))];
     if (!maps.has(row['地圖'])) maps.set(row['地圖'], []); maps.get(row['地圖']).push({ id, keys });
   }
   known.set(text, a = { givers, choices, side, maps }); return a;
 }
+export const giversOf = (text, clue) => about(text).givers.get(clue) ?? [], isSideClue = (text, clue) => about(text).side.has(clue);
 // 支線謎題＝第 1 章裡、不是那一章大謎題的。別的章也可以有兩題，那不是支線
 const isSide = (text, p) => p.chapter === 1 && text.chapters[1]?.puzzle !== p.id;
 const chapterOf = (text, clue) => (about(text).side.has(clue.id) ? 0 : clue.chapter);
@@ -65,25 +66,33 @@ const talk = (npc, rest) => {
 };
 const no = (error, more) => ({ error, ...(more && { push: more }) });
 
-// 這個指令說的是哪一位；同一格有好幾位時照 turn 輪流
-export function whoIs(text, command, turn = 0) {
+// 現在點這一位，他開場會說哪一句
+export function opening(npc, p) {
+  const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, p, npc.id)); return o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood);
+}
+// 這個指令說的是哪一位；同一格、同一個身體有好幾位時照 turn 輪流。給了進度 p：頭上有記號時只在有新線索的那幾位裡輪流（主線先），玩家是看著記號來點的
+export function whoIs(text, command, turn = 0, p = null, options = {}) {
   if (command.op === 'choose') return text.choices[command.choice]?.npc ?? null;
-  const ids = command.spot !== undefined ? text.bind.at(command.spot) : [command.cast !== undefined ? text.bind.cast(command.cast) : command.npc];
-  const here = ids.filter(id => live(text.npcs[id])); return here.length ? here[turn % here.length] : null;
+  const ids = command.spot !== undefined ? text.bind.at(command.spot) : command.cast !== undefined ? text.bind.body(command.cast) : [command.npc];
+  let here = ids.filter(id => live(text.npcs[id])); if (p && here.length > 1) { const marks = here.map(id => markOf(text, id, p, options)), best = ['main', 'side'].find(m => marks.includes(m)); if (best) here = here.filter((_, i) => marks[i] === best); } return here.length ? here[turn % here.length] : null;
 }
 // 進度裡這一版不認得的編號：留著，不顯示
 export const strangers = (text, p) => [...p.clues.map(c => c[0]).filter(id => !text.clues[id]), ...Object.keys(p.choices).filter(id => !text.choices[id]), ...p.endings.filter(id => !text.endings[id]), ...Object.keys(p.asked).filter(id => !text.npcs[id])];
 
-// 回 { progress, push, save, asked } 或 { error, push? }。save＝線索、選擇、結局有變，要寫好才能推；asked＝哪一位的「問過」變了，可以晚點寫
-export function step(text, progress, command, now, turn = 0) {
-  if (command.op === 'book') return { progress, push: { book: book(text, progress, command) }, save: false, asked: null };
+// choose：手札要不要帶第幾輪和走過的結局。extras＝手札要多帶的東西（story-films 的 bookExtras），沒有過場就沒有。again＝從頭再走一次，抉擇和「問過」要在同一個交易裡清掉。
+// 回 { progress, push, save, asked, again? } 或 { error, push? }。save＝線索、選擇、結局有變，要寫好才能推；asked＝哪一位的「問過」變了，可以晚點寫
+export function step(text, progress, command, now, turn = 0, { choose = false, extras = null } = {}) {
+  if (command.op === 'book') return { progress, push: { book: book(text, progress, command, choose, extras) }, save: false, asked: null };
+  if (command.op === 'restart') {
+    if (!progress.endings.length) return no('story_locked'); if (command.run !== progress.run) return no('story_run'); // 重送、別台裝置已經重來過
+    return { progress: { ...progress, run: progress.run + 1, choices: {}, asked: {} }, push: { run: progress.run + 1 }, save: true, asked: null, again: true };
+  }
   if (command.op === 'solve') return solve(text, progress, command.clues, now);
   if (command.op === 'choose' && own(progress.choices, command.choice) !== undefined) return no('story_chosen', { chosen: { id: command.choice, option: progress.choices[command.choice] } });
   const id = whoIs(text, command, turn), npc = id && text.npcs[id];
   if (!live(npc)) return no(command.op === 'choose' ? 'story_locked' : 'story_npc_unknown');
   if (command.op === 'open') {
-    const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, progress, id));
-    return { progress, push: talk(npc, { line: o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood), asks: menu(npc, progress), gained: [], ...offer(text, npc, progress) }), save: false, asked: null };
+    return { progress, push: talk(npc, { line: opening(npc, progress), asks: menu(npc, progress), gained: [], ...offer(text, npc, progress) }), save: false, asked: null };
   }
   if (command.op === 'ask') {
     const a = (npc.asks ?? []).find(x => x.id === command.ask); if (!a || !canAsk(npc, a, progress)) return no('story_locked'); // 不存在和還不能問，回得一模一樣
@@ -110,7 +119,8 @@ function solve(text, p, clues, now) {
     const less = z.needs.filter(c => !clues.includes(c)).length, more = clues.filter(c => !z.needs.includes(c)).length;
     if (less && more) continue;
     if (!less && !more && (z.ordered !== true || z.needs.every((c, i) => c === clues[i]))) {
-      const { p: next, gained } = gain(text, p, [z.gives], now); return { progress: next, push: { line: { text: z.text ?? '', mood: 'calm' }, gained }, save: true, asked: null };
+      const { p: next, gained } = gain(text, p, [z.gives], now); return { progress: next, push: { line: { text: z.text ?? '', mood: 'calm' }, gained,
+        solved: { chapter: isSide(text, z) ? 0 : z.chapter, ...(text.chapters[z.chapter]?.puzzle === z.id && { done: true }), ...daysLeft(text, next) } }, save: true, asked: null };
     }
     if (!best || less + more < best.off) best = { off: less + more, less, more }; // 頁數對、順序不對是 0，最接近，所以不附數字
   }
@@ -123,16 +133,17 @@ function daysLeft(text, p) {
   return days === undefined ? {} : { daysLeft: days };
 }
 
-function book(text, p, { chapter, page = 1 }) {
+function book(text, p, { chapter, page = 1 }, choose, extras) {
+  const ends = choose ? p.endings.filter(id => text.endings[id]).map(id => ({ id, name: text.endings[id].name ?? '' })) : []; // 只列走過的，也不說還有幾個
   const mine = p.clues.filter(c => text.clues[c[0]]), puzzles = visible(text, p), pageOf = z => (isSide(text, z) ? 0 : z.chapter), has = new Set(mine.map(c => chapterOf(text, text.clues[c[0]])));
   const name = n => (has.has(n) && live(text.chapters[n]) ? { name: text.chapters[n].name ?? '' } : {}); // 還沒拿到任何一頁的章，不送章名
   const done = n => { const z = text.puzzles[text.chapters[n]?.puzzle]; return Boolean(z && solved(p, z)); };
-  const tabs = [...new Set([...has, ...puzzles.map(pageOf)])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
-  const out = { chapter: at, ...name(at), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), clues: [] };
+  const tabs = [...new Set([...has, ...puzzles.map(pageOf), ...extras?.tabs ?? []])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
+  const out = { chapter: at, ...name(at), ...(choose && { run: p.run }), ...(ends.length && { endings: ends }), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), ...extras?.head(at, tabs), clues: [] };
   const room = BOOK_MAX - 256 - bytes(out); let n = 1, used = 0, rows = 0;
   for (const [id, , run] of mine) {
     const c = text.clues[id]; if (chapterOf(text, c) !== at) continue;
-    const row = { id, name: c.name ?? '', page: c.page ?? '', hint: c.hint ?? '', ...from(text, p, id), ...(run !== p.run && { old: true }) };
+    const row = { id, name: c.name ?? '', page: c.page ?? '', hint: c.hint ?? '', ...from(text, p, id), ...(run !== p.run && { old: true }), ...extras?.row(id) };
     while (bytes(row) > room && row.page) row.page = row.page.slice(0, row.page.length >> 1); // 一條就超過整頁：只留得下的部分
     const size = bytes(row) + 1;
     if (rows && (rows === BOOK_ROWS || used + size > room)) { n++; used = 0; rows = 0; }
@@ -180,7 +191,7 @@ export function marksOn(text, map, p, options) {
 }
 
 // 玩家要一點方向：只說城名，step 2 才說人名；不說線索、不說要問哪一題。here＝玩家現在的地圖；isOpen(編號)＝那位現在開放了沒；solve＝能不能把線索放在一起想
-export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve }) {
+export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, solve: canSolve, choose: canChoose = true }) {
   const a = about(text), townOf = id => text.towns[text.townOf[id]]?.name ?? '', home = text.townOf[peopleOn(text, here)[0]?.id];
   const near = id => home !== undefined && text.townOf[id] === home, can = id => { const n = text.npcs[id], row = text.bind.rows[id]; return live(n) && row?.['狀態'] === '到得了'; };
   const main = Object.values(text.chapters).filter(live).sort((x, y) => x.chapter - y.chapter).map(c => text.puzzles[c.puzzle]).filter(live);
@@ -211,6 +222,7 @@ export function guide(text, p, { step: depth, kind = 'main' }, { here, isOpen, s
     const open = found.filter(isOpen).sort((x, y) => near(y) - near(x) || (x < y ? -1 : x > y ? 1 : 0)); if (found.length > open.length) closed = true;
     if (open.length) return depth === 2 ? { say: 'person', town: townOf(open[0]), name: text.npcs[open[0]].name ?? '' } : { say: 'town', town: townOf(open[0]) };
   }
-  if (!left.length && kind !== 'side' && main.length && !p.endings.length) return { say: 'end' };
+  const wrote = p.endings.length && Object.values(text.npcs).some(n => (n.asks ?? []).some(q => q.ends === true && wasAsked(p, n.id, q.id))); // 走過的結局不分第幾輪，所以要看這一輪問過最後那一題沒
+  if (!left.length && kind !== 'side' && main.length && !(canChoose ? wrote : p.endings.length)) return { say: canChoose ? 'end' : 'soon' };
   return { say: soon ? 'soon' : closed ? 'closed' : 'none' };
 }

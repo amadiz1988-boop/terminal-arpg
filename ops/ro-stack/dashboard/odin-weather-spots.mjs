@@ -1,6 +1,6 @@
 // 全服氣象事件的地點與台詞表（純資料，docs/cloud/weather-1-news.md 第 1 點）。
 // 地點：at 事件中心、view 最佳觀看點，兩個都站得到（scripts/test-g211-weather-events.mjs 拿 public/ro/data/odin-map-cells 逐格驗：可走、和那張圖最大的那塊地連著、
-//   從觀看點直直走得到中心）；focus 是海上的位置（浪、水龍捲本身），本來就站不到。todo: true 的不會被排到。
+//   從觀看點直直走得到中心）；focus 是海上的位置（浪、水龍捲本身），本來就站不到；pier 觀看點往海那邊走幾格是碼頭最後一格（水龍捲從那裡算起離多遠）；lane 兩邊停著船，水龍捲左右各只能用幾格；not 這個點不排哪幾種（245,95 正對面 y 35～114 整排是一艘大船，水龍捲會走在船上）。todo: true 的不會被排到。
 const spot = (map, at, view, more = {}) => Object.freeze({ map, at: Object.freeze(at), view: Object.freeze(view), ...more });
 const three = (map, ...pairs) => pairs.map(([at, view]) => spot(map, at, view));
 const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.mjs SEAS 沒有這張圖的海，climateOf 也判成室內（_dun），現在去了看不到海' });
@@ -8,8 +8,8 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
   艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
-    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]) }),
-    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]) }),
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11, lane: 3 }),
+    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout']) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
@@ -18,7 +18,7 @@ export const PLACES = Object.freeze({
   斐揚: Object.freeze(three('payon', [[151, 210], [160, 209]], [[234, 240], [246, 239]], [[118, 59], [126, 57]])),
   斐揚郊外: Object.freeze(three('pay_fild08', [[147, 100], [147, 111]], [[200, 218], [206, 208]])),
   斐揚森林: Object.freeze(three('pay_fild01', [[104, 107], [104, 119]], [[167, 259], [157, 253]], [[248, 252], [237, 248]])),
-  夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]])]),
+  夢羅克: Object.freeze([...three('moc_ruins', [[152, 68], [161, 67]], [[53, 57], [63, 56]]), ...three('morocc', [[63, 62], [66, 73]], [[157, 92], [158, 101]]).map(s => Object.freeze({ ...s, not: Object.freeze(['tornado']) }))]), // 大龍捲風只在城外的遺跡，不進城
   夢羅克沙漠: Object.freeze([...three('moc_fild11', [[208, 190], [220, 189]], [[304, 276], [315, 271]]), ...three('moc_fild12', [[175, 159], [179, 166]], [[74, 358], [86, 361]])]),
   夢羅克郊外: Object.freeze(three('moc_fild07', [[309, 100], [316, 90]], [[140, 109], [147, 105]], [[240, 125], [242, 133]])),
   吉芬: Object.freeze(three('geffen', [[88, 52], [85, 60]], [[151, 57], [148, 49]], [[189, 135], [189, 123]])),
@@ -26,6 +26,9 @@ export const PLACES = Object.freeze({
   艾音布羅克: Object.freeze([...three('einbroch', [[157, 297], [163, 292]], [[229, 187], [230, 195]]), ...three('ein_fild08', [[236, 318], [229, 315]])]),
   姜餅城: Object.freeze([...three('xmas_fild01', [[126, 175], [118, 167]], [[192, 195], [184, 203]], [[98, 83], [109, 83]]),
     spot('xmas', [0, 0], [0, 0], { todo: true, why: 'public/ro/data/odin-map-cells 沒有這張圖，雲端驗不了' })]),
+  // 櫻吹雪：at 在櫻花樹旁、view 在下風處，風從 at 吹向 view（odin-weather-drift.mjs windOf）。只排客戶端真的有櫻花樹的圖（掃過 1166 張圖的 rsw：城鎮與野外只有天津町、天津町原野、普隆德拉），鏡頭這一側沒有房子
+  天津町: Object.freeze(three('amatsu', [[261, 195], [260, 188]], [[234, 233], [236, 226]], [[237, 107], [232, 100]])),
+  普隆德拉櫻花大道: Object.freeze(three('prontera', [[171, 241], [164, 242]], [[141, 241], [148, 242]], [[172, 234], [170, 224]])),
   龍之城: Object.freeze(three('louyang', [[220, 192], [223, 199]], [[219, 49], [207, 48]], [[67, 212], [78, 211]])),
   崑崙: Object.freeze(three('gonryun', [[156, 81], [160, 72]], [[219, 131], [209, 129]], [[121, 129], [133, 130]])),
   汶巴拉溪邊: Object.freeze(three('um_fild01', [[91, 94], [99, 94]], [[145, 83], [135, 77]], [[126, 210], [116, 203]])), // 水邊兩格內的乾地
@@ -48,7 +51,8 @@ const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.
 export const KINDS = Object.freeze({
   typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '海面還在改，做好再排' },
   waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY, unseen: '新外觀在 #1227，合了再排' },
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, unseen: '新外觀在 #1227，合了再排' },
+  // rare 平常不去的地方：odds 幾成機會先試那裡（天氣常常不合，排得成的約一半）、when 那一刻的天氣要合（不合就照舊挑平常的地點）。沙漠的大龍捲風只跟著沙暴前緣來：沙剛捲進來的 15 分鐘內（使用者 12/29「沙漠也會裹著一層沙」；中控 12/30：約草原的三分之一）
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, rare: Object.freeze({ place: '夢羅克', odds: 0.6, when: (w, ms) => w.kind === 'sand' && ms - w.startsAt < 15 * 60e3 }), unseen: '新外觀在 #1227，合了再排' },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY, unseen: '擱置：沙牆畫面還沒做完' },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet, unseen: '擱置：#1175 還沒做完' },
@@ -60,13 +64,13 @@ export const KINDS = Object.freeze({
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry },
-  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry, unseen: '照片裡原本有月亮，會有兩顆；修法在 #1178，合了再排' },
+  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   rainbow: { name: '彩虹', size: 'small', grade: 'wonder', radius: 50, hours: DAY, after: 'rain' },
   fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry, unseen: '沒有螢火蟲的畫面' },
   mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
   heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
-  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w), unseen: '真實花葉在 #1178，合了再排' },
-  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0), unseen: '真實花葉在 #1178，合了再排' },
+  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
+  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0) },
 });
 
 // 48 句錄好的台詞，順序照 docs/WEATHER_BROADCAST_SCRIPTS.md（測試逐字比對）。語音照「文字完全相同」對索引，不靠編號，索引重編也不會播錯句。
@@ -90,6 +94,7 @@ export const LINES = Object.freeze([
   line('waterspout', '龜島', 'now', '龜島海面形成水龍捲，底部噴霧明顯，風速可達每小時八十公里。請民眾留在安全處所，不要前往海邊。'),
   line('tornado', '普隆德拉南門外', 'now', '氣象局發布龍捲風警報。普隆德拉南門外原野出現龍捲風，正朝東方移動。請民眾立即進入堅固建築物，遠離窗戶，不要在戶外停留。'),
   line('tornado', '斐揚郊外', 'now', '斐揚郊外上空漏斗雲已接觸地面，塵土飛揚。氣象局呼籲，附近民眾儘速避難，切勿前往觀看。'),
+  line('tornado', '夢羅克', 'now', '氣象局發布龍捲風警報。夢羅克城外出現龍捲風，柱身裹著大量黃沙，周圍能見度很低。請民眾立即遠離，躲進堅固建築物，不要在戶外停留。'),
   line('dustdevil', '夢羅克', 'now', '夢羅克一帶出現塵捲風，塵土被捲起數十米高。影響範圍小，請民眾經過時注意飛沙。'),
   line('dustdevil', '普隆德拉西門外', 'now', '普隆德拉西門外出現塵捲風，落葉與塵土盤旋上升。請民眾經過時注意安全。'),
   line('sandstorm', '夢羅克', 'ahead', '氣象局發布沙塵暴警報。一道沙塵牆正朝夢羅克推進，高度可達五百米，能見度將降至近乎零。請民眾緊閉門窗，不要外出。'),
@@ -118,13 +123,16 @@ export const LINES = Object.freeze([
   line('mirage', '夢羅克郊外', 'now', '夢羅克郊外出現海市蜃樓，遠方綠洲倒影清晰可見。氣象局提醒，沙漠行進請攜帶充足飲水，不要偏離道路。'),
   line('heatwave', '夢羅克', 'ahead', '氣象局發布高溫特報。夢羅克一帶氣溫上看四十二度，地面熱氣蒸騰。請民眾多補充水分，避免長時間曝曬。'),
   line('heatwave', '普隆德拉', 'ahead', '普隆德拉今日高溫炎熱，氣溫上看三十八度。氣象局提醒，戶外工作請定時休息、補充水分。', { when: 'today' }),
-  line('petals', '龍之城', 'now', '龍之城一帶陣風吹起，櫻花瓣如雪飄落。氣象局提醒，落花路面濕滑，行走請注意腳下。'),
+  line('petals', '龍之城', 'now', '龍之城一帶陣風吹起，櫻花瓣如雪飄落。氣象局提醒，落花路面濕滑，行走請注意腳下。', { off: true, why: '龍之城沒有櫻花樹' }),
   line('leaves', '崑崙', 'now', '崑崙一帶秋風漸強，落葉成團飛舞。行車請注意視線，保持安全距離。'),
   line('closer', null, 'end', '以上是鬼島氣象台的最新播報，請民眾持續留意天氣變化，注意安全。'),
   line('closer', null, 'end', '氣象局將持續監測，最新消息請鎖定鬼島氣象台。'),
+  // 補錄的兩句（weather-049、weather-050；和龍之城那句同一個句子換地名）
+  line('petals', '天津町', 'now', '天津町一帶陣風吹起，櫻花瓣如雪飄落。氣象局提醒，落花路面濕滑，行走請注意腳下。'),
+  line('petals', '普隆德拉櫻花大道', 'now', '普隆德拉櫻花大道陣風吹起，櫻花瓣如雪飄落。氣象局提醒，落花路面濕滑，行走請注意腳下。'),
 ]);
 // 這種現象可以在哪些地方發生：有沒停用的台詞念到、而且有站得到的座標
-export const placesOf = kind => [...new Set(LINES.filter(l => l.kind === kind && !l.off).map(l => l.place))].filter(p => PLACES[p]?.some(s => !s.todo));
+export const placesOf = kind => [...new Set(LINES.filter(l => l.kind === kind && !l.off).map(l => l.place))].filter(p => PLACES[p]?.some(s => !s.todo && !s.not?.includes(kind))).filter(p => p !== KINDS[kind].rare?.place); // 平常會去的；少見的地點（rare）另外抽，有台詞也不算
 
 // ── 觀賞事件：不是天氣，但同一套排程、播報、飛過去看、地圖標示。要再加一種＝這裡加一筆，別的檔都不用動。 ──
 // on：開關（預設關；頁面和伺服器讀同一份）。every、at：每幾分鐘一次、那一段的第幾分到場；lead 提前幾分預告；come／stay／leave 到場、停留、離開各幾分。lead 到離開要落在同一段裡。

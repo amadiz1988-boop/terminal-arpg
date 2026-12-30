@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
-import { BOOK_MAX, REPLY_MAX, emptyProgress, step } from '../ops/ro-stack/story-engine.mjs';
+import { BOOK_MAX, REPLY_MAX, emptyProgress, markOf, peopleOn, step, whoIs } from '../ops/ro-stack/story-engine.mjs';
 import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
 import { hasClue, loadStory, meets, wasAsked } from '../ops/ro-stack/story-text.mjs';
 
@@ -151,7 +151,25 @@ void test('距離：站著的 6 格內；會走動的只看同一張地圖；拿
   const saves = w.store.counts.saveProgress; assert.equal((await w.do({ op: 'choose', choice: 'K1', option: 'a' })).error, 'story_far'); assert.equal(w.store.counts.saveProgress, saves);
 });
 void test('同一格兩位輪流開', async () => {
-  const w = rig({ text: await story(s => { s.bind = s.bind.replace('"testmap:111:12,10;', '"testmap:?:10,10; testmap:111:12,10;'); }) }), who = []; for (let i = 0; i < 3; i++) who.push((await w.do({ op: 'open', spot })).npc); assert.deepEqual(who, ['TST-002', 'TST-003', 'TST-002']);
+  const w = rig({ text: await story(s => { s.bind = s.bind.replace('"testmap:111:12,10;', '"testmap:?:10,10; testmap:111:12,10;'); }) }), who = []; await w.ask('TST-003', 'q1'); /* 先拿完，頭上沒有記號 */ for (let i = 0; i < 3; i++) who.push((await w.do({ op: 'open', spot })).npc); assert.deepEqual(who, ['TST-002', 'TST-003', 'TST-002']);
+});
+void test('會走動的人出門後，綁在他原本那一格的另一位由他開口：輪流、不看距離、記號和名單都掛在他身上；別張地圖同編號的不算', async () => {
+  const bind = at => story(s => { s.bind = s.bind.replace('"testmap:111:12,10; testmap:111:20,10"', `"${at}"`); }), w = rig({ text: await bind('testmap:9001:12,10') }), who = []; w.at = { map: 'testmap', x: 300, y: 300 };
+  for (let i = 0; i < 3; i++) who.push((await w.do({ op: 'open', cast: i ? 9001 : '9001' })).npc); assert.deepEqual(who, ['TST-001', 'TST-003', 'TST-001']);
+  assert.equal((await w.do({ op: 'open', cast: 9001 })).npc, 'TST-003'); const got = await w.ask('TST-003', 'q1'); assert.equal(got.status, 'CONFIRMED', got.error); assert.equal(got.gained.length, 1, '他給的線索拿得到');
+  const text = await bind('testmap:9001:12,10'), keys = (t, id) => peopleOn(t, 'testmap').find(n => n.id === id).keys; assert.deepEqual(keys(text, 'TST-003'), ['9001', 'testmap:9001:12,10']); assert.deepEqual(keys(text, 'TST-001'), ['9001']);
+  const other = await bind('other:9001:12,10; testmap:111:20,10'); assert.deepEqual(other.bind.body(9001), ['TST-001']); assert.deepEqual(keys(other, 'TST-003'), ['other:9001:12,10', 'testmap:111:20,10']); assert.deepEqual(other.bind.body('沒有'), []);
+});
+void test('好幾位共用一個身體、頭上有記號：第一下就開有新線索的那位，先載的也是他那句；記號消失後照原本輪流；進度忘了會先讀', async () => {
+  const text = await story(s => { s.bind = s.bind.replace('"testmap:111:12,10; testmap:111:20,10"', '"testmap:9001:12,10"'); }), w = rig({ text, maps: () => new Set(['testmap']), voice: (_, npc) => ({ audioUrl: `/${npc}` }) }), open = async () => (await w.do({ op: 'open', cast: 9001 })).npc;
+  const mark = id => { const { clues, choices } = w.store.progress.get(70); return markOf(text, id, { ...emptyProgress(), clues, choices, asked: { 'TST-001': 3 } }); };
+  await w.ask('TST-001', 'q1'); await w.ask('TST-001', 'q2'); assert.deepEqual([mark('TST-001'), mark('TST-003')], [null, 'main']); w.story.forget(70);
+  assert.equal(await open(), 'TST-003', '本人排第一、進度還沒讀，第一下就對');
+  assert.equal(await open(), 'TST-003', '還沒拿到之前，再點還是他'); const { marks } = await w.do({ op: 'look' }); assert.deepEqual([marks.on['9001'], marks.first['9001']], ['main', '/TST-003']); assert.equal((await w.ask('TST-003', 'q1')).gained.length, 1); assert.equal(mark('TST-003'), null);
+  const who = [await open(), await open(), await open()]; assert.deepEqual(who, ['TST-001', 'TST-003', 'TST-001']);
+});
+void test('兩位都有新線索：在有記號的人裡輪流，不會被其中一位擋住', async () => {
+  const text = await story(s => { s.bind = s.bind.replace('"testmap:111:12,10; testmap:111:20,10"', '"testmap:9001:12,10"'); }), p = emptyProgress(), who = t => whoIs(text, { op: 'open', cast: 9001 }, t, p); assert.deepEqual([markOf(text, 'TST-001', p), markOf(text, 'TST-003', p)], ['main', 'main']); assert.deepEqual([who(0), who(1), who(2)], ['TST-001', 'TST-003', 'TST-001']);
 });
 void test('同一個指令送兩次：線索只有一條、結果一樣、不再寫；第 33 個以前的才忘掉', async () => {
   const w = rig(); await w.ask('TST-001', 'q1'); const commandId = randomUUID(), body = { commandId, op: 'ask', npc: 'TST-001', ask: 'q2' };

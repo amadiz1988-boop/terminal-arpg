@@ -5,7 +5,7 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `odin-weather-events.mjs` | 排程與播報內容（純函式，輸入伺服器時間） |
-| `odin-weather-spots.mjs` | 地名對地圖的表、21 種現象、48 句台詞（與台詞庫逐字相同） |
+| `odin-weather-spots.mjs` | 地名對地圖的表、21 種現象、49 句台詞（與台詞庫逐字相同） |
 | `odin-weather-news.mjs`、`.css` | 跑馬燈與語音 |
 | `odin-weather-marks.mjs` | 小地圖標示與圖示（純函式） |
 | `scripts/weather-events-report.mjs` | 印出統計、停用台詞、待補座標：`node scripts/weather-events-report.mjs 2026-12-29 30` |
@@ -64,7 +64,7 @@ const { current } = eventsAt(serverNow());
 for (const e of current) if (e.map === 現在的地圖) 畫(e.kind, e.focus ?? { x: e.x, y: e.y }, e.radius, intensityAt(e, serverNow()));
 ```
 
-- `intensityAt` 是 0～1（已乘強度）。警戒一開始就有 0.3 以上，所以高峰前 10 分鐘那則說「出現」時真的看得到。
+- `intensityAt` 是 0～1（已乘強度）。警戒一開始就有 0.3 以上，所以高峰前 10 分鐘那則（黃、橘、紅）說「出現」時真的看得到；天象奇觀和藍色的「正在發生」在高峰開始那一刻播。
 - `focus` 是海上的位置（浪、水龍捲本身），`x, y` 是岸上站得到的點。**艾爾貝塔的 `focus` 要中控用真畫面確認。**
 - 颱風的瘋狗浪在 `rogueAt` 打上來，播報用同一個時刻。
 - 薑餅城外（`xmas_fild01`）平常永遠下雪、斐揚等地可能正在下雨：極光、流星雨、日蝕、血月的時候，舞台要自己把那裡的雲雨壓下去。排程已優先挑晴天，但不保證。

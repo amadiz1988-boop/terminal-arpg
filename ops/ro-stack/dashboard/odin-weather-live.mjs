@@ -9,7 +9,7 @@ import { withFlights } from './odin-weather-flights.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.f815c8b80113cb37.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.84152f5cafc9a85d.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
@@ -24,7 +24,7 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
 export function createWeatherLive({ page, events = true, flights = false, doc = document, store = globalThis.localStorage, now = clock }) {
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
-  const news = newsDesk({ now, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
+  const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
   const happening = ms => (events ? eventsAt(ms, 0).current : []); let voyage = null; if (flights) import('./odin-ship-desk.mjs').then(m => { voyage = m.createShipDesk({ page, news, ship: () => ship, doc, now, store }); voyage.set(on); }).catch(error => console.warn('Ship desk unavailable', error)); // 飛空艇：航班條、登艇、機長與空服員
 

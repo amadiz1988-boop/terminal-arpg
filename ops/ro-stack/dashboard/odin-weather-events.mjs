@@ -39,18 +39,19 @@ const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
-  const lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), places = placesOf(kind), turn = Math.floor(unit('place', id) * places.length);
-  for (let i = 0; i < places.length; i++) {
-    const place = places[(turn + i) % places.length], where = pickOf(PLACES[place].filter(s => !s.todo), 'spot', id, place), { map } = where, all = [], liked = [];
+  const { rare } = KINDS[kind], lead = span(TIMES.lead, 'lead'), length = span(TIMES.peak, 'peak'), usual = placesOf(kind), turn = Math.floor(unit('place', id) * usual.length), places = usual.map((_, i) => usual[(turn + i) % usual.length]);
+  if (rare && unit('rare', id) < rare.odds) places.unshift(rare.place); // 天氣不合就往下挑平常的
+  for (const place of places) {
+    const where = pickOf(PLACES[place].filter(s => !s.todo && !s.not?.includes(kind)), 'spot', id, place), { map } = where, all = [], liked = [];
     for (let peak = start + lead; peak + length + TIMES.fade * MIN <= start + CYCLE; peak += MIN) {
       const time = { announce: peak - lead, clear: peak + length + TIMES.fade * MIN };
-      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length)) continue; // 同一張圖、同一個地名不會同時有兩件事
+      if (others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || !fits(kind, map, peak, peak + length) || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))) continue; // 同一張圖、同一個地名不會同時有兩件事
       all.push(peak); if (KINDS[kind].likes?.(weatherAt(map, peak))) liked.push(peak);
     }
     if (!all.length) continue;
     const peak = pickOf(liked.length ? liked : all, 'at', id), fade = peak + length, { name, size, grade, radius } = KINDS[kind];
     return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
-      focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
+      focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, ...where.pier && { pier: where.pier }, ...where.lane && { lane: where.lane }, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
       phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
       rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
   }
@@ -87,15 +88,15 @@ export function phaseAt(event, ms) {
 // 這一刻畫多強（0～1，已乘 strength）：警戒一開始就看得到（高峰前 10 分鐘那則說「出現」時是真的），高峰全滿，減弱期退到 0。颱風預報期先有長浪
 const ease = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 // 日蝕照實錄（g211-weather-evidence/tables/日蝕.md）：全食只有 3 分鐘，最後 45 秒才忽然黑、結束 15 秒就亮回來，其餘時間停在細月牙
-const TOTAL = 3 * MIN, CRESCENT = 0.9;
+const TOTAL = 3 * MIN;
 export const totalUntil = event => Math.min(event.phases.fade, event.phases.peak + TOTAL);
-function eclipsed({ phases: p, ...event }, ms) {
+export const ECLIPSE_IN = 45e3, ECLIPSE_OUT = 15e3, CRESCENT = 0.9; // 從細月牙到全遮、從全遮回細月牙各多久；停在細月牙時遮多少
+export function eclipseAt(p, ms) { // 遮了多少（0～1）：天空、光照、地上的互動（odin-eclipse-touch.mjs）和播報都看這一條
   const end = totalUntil({ phases: p }), at = (a, b, from, to) => from + (to - from) * Math.min(1, Math.max(0, (ms - a) / (b - a)));
-  const v = ms < p.warn || ms >= p.clear ? 0 : ms < p.peak - 45e3 ? at(p.warn, p.peak - 45e3, 0, CRESCENT) : ms < p.peak ? at(p.peak - 45e3, p.peak, CRESCENT, 1) : ms < end ? 1 : ms < end + 15e3 ? at(end, end + 15e3, 1, CRESCENT) : ms < p.fade ? at(end + 15e3, p.fade, CRESCENT, 0.7) : at(p.fade, p.clear, 0.7, 0);
-  return v * event.strength;
+  return ms < p.warn || ms >= p.clear ? 0 : ms < p.peak - ECLIPSE_IN ? at(p.warn, p.peak - ECLIPSE_IN, 0, CRESCENT) : ms < p.peak ? at(p.peak - ECLIPSE_IN, p.peak, CRESCENT, 1) : ms < end ? 1 : ms < end + ECLIPSE_OUT ? at(end, end + ECLIPSE_OUT, 1, CRESCENT) : ms < p.fade ? at(end + ECLIPSE_OUT, p.fade, CRESCENT, 0.7) : at(p.fade, p.clear, 0.7, 0);
 }
 export function intensityAt(event, ms) {
-  if (event.kind === 'eclipse') return eclipsed(event, ms);
+  if (event.kind === 'eclipse') return eclipseAt(event.phases, ms) * event.strength;
   const p = event.phases, phase = phaseAt(event, ms), swell = event.kind === 'typhoon' ? 0.15 : 0; let v = 0;
   if (phase === 'forecast') v = swell * ease((ms - p.announce) / (5 * MIN));
   else if (phase === 'warn') v = swell + (1 - swell) * (0.4 * ease((ms - p.warn) / (4 * MIN)) + 0.6 * ease((ms - p.warn) / (p.peak - p.warn)));
@@ -124,9 +125,8 @@ export function lineFits(line, event, ms) {
 }
 const minutes = ms => Math.max(1, Math.round(ms / MIN));
 const TAKE_CARE = Object.freeze({ red: '請勿靠近', orange: '請提高警覺', yellow: '請留意安全', blue: '經過請留意', wonder: '觀賞請注意安全' });
-// 「正在發生」什麼時候播：高峰前 10 分鐘（警戒期，已經看得到）；那一地念的是全食就等到全食；觀賞事件＝到場
-const totals = event => LINES.some(l => l.kind === event.kind && l.place === event.place && l.when === 'total' && !l.off);
-export const nowFrom = event => (event.show ? event.phases.warn : totals(event) ? event.phases.peak : event.phases.peak - SOON);
+// 「正在發生」什麼時候播：有危險的（黃、橘、紅）高峰前 10 分鐘，警戒期就叫人避開；來看的（天象奇觀、藍）高峰開始那一刻，人飛過去正好最好看；觀賞事件＝到場
+export const nowFrom = event => (event.show ? event.phases.warn : event.grade === 'wonder' || event.grade === 'blue' ? event.phases.peak : event.phases.peak - SOON);
 export const momentAt = (event, ms) => (ms < event.phases.announce || ms >= event.phases.clear ? null : event.held ? 'held' : ms < nowFrom(event) ? 'ahead' : 'now');
 const spoken = (event, moment, ms) => {
   const named = l => l.place === event.place || (l.kind === 'opener' && event.place.startsWith(l.place)), fit = kind => LINES.filter(l => l.kind === kind && l.say === moment && named(l) && lineFits(l, event, ms));

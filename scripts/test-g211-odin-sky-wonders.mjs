@@ -16,7 +16,7 @@ function camera(yaw, pitch, fov = 60) {
 const rayOf = ({ mv, proj }, x, y) => { const e = [((x + 0.5) / W * 2 - 1) / proj[0], ((y + 0.5) / H * 2 - 1) / proj[5], -1], d = [0, 1, 2].map(i => mv[i * 4] * e[0] + mv[i * 4 + 1] * e[1] + mv[i * 4 + 2] * e[2]), n = Math.hypot(...d); return d.map(v => v / n); };
 const angle = (a, b) => Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0))) / RAD;
 const NIGHT = { night: 1, cover: 0 }, LOW_SUN = skyDirection(12, 270), SUN = skyDirection(45, 180), MOON = skyDirection(35, 140);
-const GOOD = { rainbow: { sun: LOW_SUN, night: 0 }, aurora: NIGHT, meteors: { ...NIGHT, time: 129.9 }, eclipse: { sun: SUN, night: 0 }, bloodmoon: { ...NIGHT, moon: MOON } };
+const GOOD = { rainbow: { sun: LOW_SUN, night: 0 }, aurora: NIGHT, meteors: { ...NIGHT, time: 130.7 }, eclipse: { sun: SUN, night: 0 }, bloodmoon: { ...NIGHT, moon: MOON } };
 const VIEW = { rainbow: camera(90, 25), aurora: camera(0, 28), meteors: camera(0, 30), eclipse: camera(180, 40), bloodmoon: camera(140, 32) };
 const untouchable = new Proxy({}, { get(_, key) { throw new Error(`碰了 gl.${String(key)}`); } });
 
@@ -52,7 +52,7 @@ void test('日蝕、血月：遮住的比例、光照只往暗處走、全食與
   assert.ok(eclipseState(0.5).sky > 0.75, '遮一半時眼睛幾乎不覺得暗'); assert.ok(eclipseState(1).sky <= 0.1 && eclipseState(1).total === 1); assert.equal(eclipseState(0.8).total, 0);
   assert.deepEqual(eclipseState(0.6, true).moon, eclipseState(0.6).moon.map(x => -x), '離開時從另一邊走');
   assert.ok(bloodState(1).total > 0.95 && bloodState(0).covered === 0 && bloodState(0.03).covered < 0.05 && bloodState(1).covered === obscured(0, 2.65));
-  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星');
+  const e = wonderLight({ kind: 'eclipse', strength: 1, sun: SUN, night: 0 }); assert.ok(e.night > 0.7 && e.stars === 1 && e.sunVisible === 0 && e.tint[2] > e.tint[0], '全食：偏藍的暗、燈亮、有星星'); const part = wonderLight({ kind: 'eclipse', strength: 0.6, sun: SUN, night: 0 }); assert.ok(eclipseState(0.6).covered > 0.5 && eclipseState(0.6).covered < 0.9 && part.stars === 0 && part.sunVisible === 0, '偏蝕過半：沒有星星，玻璃上的白點也不亮');
   for (const kind of ['rainbow', 'meteors']) assert.equal(wonderLight({ kind, strength: 1, ...GOOD[kind] }), NEUTRAL);
 });
 
@@ -149,7 +149,7 @@ void test('極光：下緣銳利、上緣慢慢散；綠為主，高處才偏紅
 });
 
 void test('時間久了不抖：伺服器時刻那麼大的秒數，畫面和同一相位的小秒數逐點相同；繞回的那一刻接得起來', { timeout: 60000 }, async () => {
-  const far = LOOP * 1.5e6, kinds = [['aurora', 212.4], ['meteors', 129.9]]; // 18 億秒＝Unix 時刻的大小
+  const far = LOOP * 1.5e6, kinds = [['aurora', 212.4], ['meteors', 130.7]]; // 18 億秒＝Unix 時刻的大小
   const rs = await run(kinds.flatMap(([kind, time]) => [{ o: of(kind, { time }), cam: VIEW[kind] }, { o: of(kind, { time: time + far }), cam: VIEW[kind] }]).concat([{ o: of('aurora', { time: far - 0.004 }), cam: VIEW.aurora }, { o: of('aurora', { time: far + 0.004 }), cam: VIEW.aurora }]));
   const worst = (a, b) => a.px.reduce((m, v, i) => Math.max(m, Math.abs(v - b.px[i])), 0);
   for (let i = 0; i < 2; i++) assert.ok(worst(rs[i * 2], rs[i * 2 + 1]) <= 1, `${kinds[i][0]} 差 ${worst(rs[i * 2], rs[i * 2 + 1])}`);

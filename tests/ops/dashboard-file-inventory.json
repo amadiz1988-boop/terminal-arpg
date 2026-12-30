@@ -648,6 +648,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-first-words.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-flight-board.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-flight-board.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-fresh-maps.mjs",
     "kind": "前端需要"
   },
@@ -736,7 +748,79 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-ship-bare.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-crew.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-desk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-draw.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-now.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-on.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-sway.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-voyage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-stand-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-marks.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-talk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-pages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-replay.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-book.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-choice.mjs",
     "kind": "前端需要"
   },
   {
@@ -3376,6 +3460,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-wade.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-glass-crack.mjs",
     "kind": "前端需要"
   },
@@ -3419,8 +3507,6 @@
     "path": "odin-gfx-smoke.mjs",
     "kind": "前端需要"
   },
-  { "path": "odin-gfx-storm.mjs", "kind": "前端需要" },
-  { "path": "odin-weather-storm.mjs", "kind": "前端需要" },
   {
     "path": "odin-gfx-thunder.mjs",
     "kind": "前端需要"
@@ -3629,6 +3715,17 @@
     "path": "player-account.js",
     "kind": "前端需要"
   },
+  { "path": "odin-gfx-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-foliage.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-storm.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-storm.mjs", "kind": "前端需要" },
+  { "path": "odin-bloodmoon-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-eclipse-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-meteor-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-rainbow-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-events.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-touch.mjs", "kind": "前端需要" },
   {
     "path": "service-shell.mjs",
     "kind": "前端需要"
@@ -3807,6 +3904,30 @@
   },
   {
     "path": "odin-weather-spots.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-funnel-soil.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-vortex-show.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-sea.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-deck-life.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sight-on.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sight-plan.mjs",
     "kind": "前端需要"
   }
 ]

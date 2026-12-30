@@ -489,3 +489,12 @@ void test('變異：每一個都讓某一條變紅', { timeout: 300000, skip: pr
     assert.deepEqual(survived, [], 'survived');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
+
+// 使用者看到的樣子（中控 12/30 看圖）：日蝕時天上一圈圈短弧、白斑、月面上的白點＝玻璃的刮痕、指紋、浮塵，太陽被遮住了還照正午的亮度畫
+void test('glass eclipse: 太陽被遮多少，光暈、髒污、倒影、穿過水滴的光就少多少；沒有日蝕照舊', () => {
+  const e = environment('prontera', T('12:00'), 'clear'), d = sunVector(e.sun.elev, e.sun.az), n = Math.hypot(d[0], d[2]), r = [d[2] / n, 0, -d[0] / n], u = [d[1] * r[2], d[2] * r[0] - d[0] * r[2], -d[1] * r[0]], up = u[1] < 0 ? u : u.map(v => -v), right = u[1] < 0 ? r.map(v => -v) : r;
+  const cam = [[right[0], up[0]], [right[1], up[1]], [right[2], up[2]]].flatMap(v => [...v, 0, 0]), full = glassParams(e, 0, { cam }), at = k => glassParams({ ...e, sunShown: k }, 0, { cam }), // 鏡頭正對太陽
+    glare = p => [p.flare, p.dirt, p.sheen, p.halo[1], p.key.gain, ...p.beam];
+  assert.ok(full.flare > 0.1 && full.key.gain > 0); assert.deepEqual(at(1), full, '沒有日蝕：一個數字都不變');
+  assert.ok(glare(at(0)).every(v => v === 0), `全食：${glare(at(0))}`); assert.ok(Math.abs(at(0.1).flare - full.flare * 0.1) < 1e-9, '剩一彎：剩一成');
+});

@@ -12,6 +12,7 @@ import * as events from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as marks from '../ops/ro-stack/dashboard/odin-weather-marks.mjs';
 import * as spots from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
 import { gameDay, gameHour, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { windOf } from '../ops/ro-stack/dashboard/odin-weather-drift.mjs';
 import { readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), DASH = join(ROOT, 'ops/ro-stack/dashboard'), MIN = 60e3, DAY = 24 * 60 * MIN;
@@ -39,9 +40,16 @@ const CHECKS = {
   variety({ E, S }) { for (const from of STARTS) assert.deepEqual([...new Set(month(E, from).map(e => e.kind))].sort(), Object.keys(S.KINDS).filter(k => !S.KINDS[k].unseen).sort(), '三十天內有畫面的每種都出現，沒畫面的一次都沒有'); },
   places({ E, S }) { // 停用、待補的不會排到；發生地一定有一句台詞念這個地名
     for (const from of STARTS) for (const e of month(E, from)) {
-      assert.ok(S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`);
-      const at = S.PLACES[e.place].find(s => s.map === e.map && s.at[0] === e.x && s.at[1] === e.y); assert.ok(at && !at.todo, `${e.id} ${e.map}`);
+      assert.ok(S.KINDS[e.kind].rare?.place === e.place || S.LINES.some(l => l.kind === e.kind && l.place === e.place && !l.off), `${e.kind} ${e.place}`); // 稀有地點還沒錄音，只有字
+      const at = S.PLACES[e.place].find(s => s.map === e.map && s.at[0] === e.x && s.at[1] === e.y); assert.ok(at && !at.todo && !at.not?.includes(e.kind), `${e.id} ${e.map}`);
     }
+  },
+  desert({ E }) { // 沙漠的大龍捲風：很少見（草原的三分之一上下）、只在沙暴剛捲進來時、不進城；塵捲風照舊是主角
+    const n = { grass: 0, sand: 0, devil: 0 }, from = E.cycleAt(STARTS[0]); for (let c = from; c < from + 6 * 365; c++) for (const e of E.cycleEvents(c)) {
+      const dry = /^mo/.test(e.map); if (e.kind === 'dustdevil' && dry) n.devil++; if (e.kind !== 'tornado') continue; n[dry ? 'sand' : 'grass']++; if (!dry) continue;
+      const w = weatherAt(e.map, e.phases.peak); assert.ok(e.map === 'moc_ruins' && w.kind === 'sand' && e.phases.peak - w.startsAt < 15 * MIN, `${e.id} ${e.map} ${w.kind}`);
+    }
+    assert.ok(n.sand / n.grass > 0.2 && n.sand / n.grass < 0.45 && n.devil > 2 * n.sand, JSON.stringify(n));
   },
   words({ E, S }) { // 念的每一句：沒停用、地名對、念的時候是真的
     const text = new Map(S.LINES.map(l => [l.text, l]));
@@ -60,7 +68,8 @@ const CHECKS = {
         if (w.text.includes('全食階段')) assert.equal(n.at, e.phases.peak); assert.doesNotMatch(w.text, /解除|已經結束/);
         if (w.text.includes('異常巨浪')) assert.ok(n.at === e.rogueAt && n.at > e.phases.peak && n.at < e.phases.fade);
       }
-      const p = e.phases; assert.equal(n.at, n.moment === 'ahead' ? p.announce : n.words.some(w => w.text.includes('全食階段')) ? p.peak : p.peak - 10 * MIN); assert.doesNotMatch(n.words.map(w => w.text).join(''), /結束|解除/);
+      const p = e.phases; const show = ['wonder', 'blue'].includes(e.grade); assert.equal(n.at, n.moment === 'ahead' ? p.announce : show ? p.peak : p.peak - 10 * MIN, `${n.id} 來看的高峰才播，危險的提早`); if (n.moment === 'now') assert.match(n.words.map(w => w.text).join(''), show ? /正在進行，約再持續\d+分鐘/ : /正在形成，約10分鐘後最強/); // 字和播出那一刻一致
+       assert.doesNotMatch(n.words.map(w => w.text).join(''), /結束|解除/);
     }
     for (const from of STARTS) for (const e of month(E, from)) { const said = E.cycleNotices(E.cycleAt(e.phases.announce)).filter(n => n.event.id === e.id).map(n => n.moment); assert.deepEqual(said, ['ahead', 'now'], e.id); }
   },
@@ -71,6 +80,7 @@ void test('三十天：同時最多一大兩小、時間長度、同地不撞', 
 void test('三十天：每種現象都出現', () => CHECKS.variety(REAL));
 void test('三十天：發生地和台詞念的地名一致，停用與待補的不會排到', () => CHECKS.places(REAL));
 void test('三十天：每一句念的時候都是真的（今晚、今晚八點、雨停、全食、瘋狗浪）；一件事只有預告、正在發生各一則，結束不播', () => CHECKS.words(REAL));
+void test('一年：沙漠的大龍捲風很少見、只跟著沙暴前緣來、不進城', () => CHECKS.desert(REAL));
 void test('三十天：相鄰兩則不同主播，七位都輪到', () => CHECKS.hosts(REAL));
 
 void test('任意兩台結果相同：不同時區、不同語言、不同查詢順序', () => {
@@ -100,15 +110,15 @@ const nowCheck = E => {
   for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
 };
 void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
-void test('台詞表和台詞庫文件逐字相同、順序相同（48 句）；停用的都寫了原因', () => {
+void test('台詞表和台詞庫文件逐字相同、順序相同（51 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
-  assert.equal(doc.length, 48); assert.deepEqual(spots.LINES.map(l => l.text), doc);
+  assert.equal(doc.length, 51); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
-  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 21, 28, 30]);
+  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31, 46]);
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;
-  const BELONG = { 艾爾貝塔: /艾爾貝塔/, 龜島: /烏龜島/, 普隆德拉: /普隆德拉/, 斐揚: /斐揚/, 夢羅克: /夢羅克|蘇克拉特沙漠/, 吉芬: /吉芬/, 艾音布羅克: /艾音布羅克/, 姜餅城: /薑餅城/, 龍之城: /龍之城/, 崑崙: /崑崙/, 汶巴拉: /汶巴拉/ };
+  const BELONG = { 艾爾貝塔: /艾爾貝塔/, 龜島: /烏龜島/, 普隆德拉: /普隆德拉/, 斐揚: /斐揚/, 夢羅克: /夢羅克|蘇克拉特沙漠/, 吉芬: /吉芬/, 艾音布羅克: /艾音布羅克/, 姜餅城: /薑餅城/, 龍之城: /龍之城/, 天津町: /天津町/, 崑崙: /崑崙/, 汶巴拉: /汶巴拉/ };
   const FIXED = { 普隆德拉南門外: 'prt_fild08', 普隆德拉西門外: 'prt_fild05', 斐揚森林: 'pay_fild01' }, kept = {};
   const grid = map => kept[map] ??= (() => {
     const p = readPack(new Uint8Array(readFileSync(join(ROOT, `public/ro/data/odin-map-cells/${map}.bin`)))), { width: w, height: h } = p, walk = new Uint8Array(w * h), group = new Int32Array(w * h).fill(-1), sizes = [];
@@ -122,6 +132,7 @@ void test('地名與地圖一致；座標站得到、和整張圖連著、從觀
     if (s.todo) { assert.ok(s.why); continue; }
     const g = grid(s.map), i = ([x, y]) => y * g.w + x; assert.ok(g.main(i(s.at)), `${place} ${s.at}`); assert.ok(g.main(i(s.view)), `${place} ${s.view}`);
     const dx = s.at[0] - s.view[0], dy = s.at[1] - s.view[1], n = Math.max(Math.abs(dx), Math.abs(dy)); assert.ok(n >= 6 && n <= 14); for (let k = 0; k <= n; k++) assert.ok(g.walk[i([Math.round(s.view[0] + dx * k / n), Math.round(s.view[1] + dy * k / n)])], `${place} ${s.view}→${s.at}`);
+    if (['天津町', '普隆德拉櫻花大道'].includes(place)) { const w = windOf({ id: 'w', kind: 'petals', x: s.at[0], y: s.at[1], view: { x: s.view[0], y: s.view[1] } }); assert.ok(Math.abs(Math.hypot(...w) - 1) < 1e-9 && -(w[0] * dx + w[1] * dy) / Math.hypot(dx, dy) > 0.999, `${place}：花要從樹那邊吹向觀看點`); }
     if (s.focus) assert.ok(!g.walk[i(s.focus)], '海上的點本來就站不到');
   }
 });
@@ -165,8 +176,8 @@ const MUTANTS = [
   ['schedule', EV, 'others.some(o => (o.map === map || o.place === place) && overlap(o.phases, time)) || ', '', '同一個地方同時兩件事'],
   ['variety', EV, '&& !KINDS[k].unseen)', "&& !KINDS[k].unseen && k !== 'thunder')", '漏排一種'],
   ['variety', EV, ' && !KINDS[k].unseen', '', '沒有畫面的也排'],
-  ['places', SP, ".filter(p => PLACES[p]?.some(s => !s.todo))", '', '待補座標被排到'],
-  ['places', EV, '.filter(s => !s.todo)', '', '待補座標被挑到'],
+  ['places', SP, ".filter(p => PLACES[p]?.some(s => !s.todo && !s.not?.includes(kind)))", '', '待補座標被排到'],
+  ['places', EV, '!s.todo && ', '', '待補座標被挑到'], ['places', EV, ' && !s.not?.includes(kind)', '', '水龍捲排到大船正前方'],
   ['words', EV, 'if (line.off || ', 'if (', '停用的台詞被念'],
   ['words', EV, "if (line.when === 'eight')", 'if (false)', '不是八點也說八點'],
   ['words', EV, "return evening(ms) === evening(peak) && inHours(peak, KINDS.noctiluca.hours);", 'return true;', '不同晚也說今晚'],
@@ -174,7 +185,9 @@ const MUTANTS = [
   ['words', EV, 'K.hours && !(', 'false && !(', '白天有流星雨'],
   ['now', EV, 'e.phases.clear > ms && e.phases.announce <= ms + ahead)', 'e.phases.clear + 5 * MIN > ms && e.phases.announce <= ms + ahead)', '結束了還在播'],
   ['now', EV, "ms < nowFrom(event) ? 'ahead' : 'now'", "'ahead'", '正在發生還說預告'],
+  ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'false ? ', '高峰前就把「正在發生」播掉'], ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'true ? ', '警報等到高峰才播'],
   ['words', EV, "[['ahead', event.phases.announce], ['now', nowFrom(event)]]", "[['ahead', event.phases.announce], ['now', nowFrom(event)], ['now', event.phases.fade]]", '同一種播兩次'],
+  ['desert', EV, ' || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))', '', '晴天憑空出現沙漠龍捲風'], ['desert', SP, 'odds: 0.6', 'odds: 1', '沙漠龍捲風太常出現'],
   ['hosts', EV, 'if (h !== before && mod(h + reach, HOSTS) !== after) return h;', 'return h;', '兩輪接頭同一位'],
 ];
 CHECKS.now = ({ E }) => nowCheck(E);

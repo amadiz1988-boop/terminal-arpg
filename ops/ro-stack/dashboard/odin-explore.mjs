@@ -563,6 +563,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       if (room) { keys.clear(); unlead(); want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null; if (pointer !== null) release(); beat(); }
       render();
     },
+    go(x, y) { if (pad() || !shown || pointer !== null || keys.size) return false; tapId = post1({ action: 'explore_move', x, y }, tapFailed); return tapId !== null; }, // 走到這一格：同玩家點那一格地（劇情：先走到那個人旁邊）
     // G8L-211 飛空艇（odin-ship-desk.mjs）：登艇、下艇走同一個 enter；角色自己走幾步走同一個 tap。shown：眼睛全開、可以探索；idle：玩家沒在推搖桿，角色也沒在走
     through, shown: () => shown, idle: () => shown && !room && pointer === null && keys.size === 0 && want === null && walkTo === null && !pad(),
     walk(x, y) { if (!shown || room || pad()) return false; return post1({ action: 'explore_move', x, y }, () => {}) !== null; }, // 自己走的那幾步走不成就算了，不出提示

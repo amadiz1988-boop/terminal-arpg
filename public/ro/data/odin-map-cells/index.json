@@ -1665,6 +1665,17 @@
       "uniformBlocks": 0,
       "width": 300
     },
+    "guild_vs3": {
+      "blocksX": 2,
+      "blocksY": 2,
+      "bytes": 418,
+      "height": 100,
+      "sha256": "eaa468f8410f2286d0594bb7944ed9c3d5c7931602edc3670a2101f0abb48464",
+      "source": "db/re/map_cache.dat",
+      "storedBlocks": 4,
+      "uniformBlocks": 0,
+      "width": 100
+    },
     "gw_fild01": {
       "blocksX": 7,
       "blocksY": 7,
@@ -5989,6 +6000,7 @@
       "gon_fild01",
       "gon_in",
       "gonryun",
+      "guild_vs3",
       "gw_fild01",
       "gw_fild02",
       "harboro1",

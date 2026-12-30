@@ -51,6 +51,13 @@ assert.equal(normalizeTestFixtureCommand(request, registry, { accountId: admitte
 assert.equal(normalizeTestFixtureCommand(request, registry, { supportSessionId: randomUUID(), actorAdminId: 'admin' }, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand(request, registry, { context: 'ADMIN_TRANSPORT',
   actorAdminId: 'admin', authMethod: 'LOCAL_ADMIN_TOKEN' }, randomUUID()).status, 403);
+{ // 測試登船（fixture_ship）只收本機權杖
+  const ship = authMethod => normalizeTestFixtureCommand({ accountId: 2000164, characterId: 150106, command: 'fixture_ship', arguments: 'on' },
+    registry, { ...admin, authMethod }, randomUUID());
+  assert.equal(ship('CLOUDFLARE_ACCESS_EDGE').error, 'local_admin_required');
+  assert.equal(ship(undefined).status, 403);
+  assert.equal(ship('LOCAL_ADMIN_TOKEN').ok, true);
+}
 assert.equal(normalizeTestFixtureCommand({ ...request, fixtureRole: 'UNKNOWN_FIXTURE' }, registry, admin, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand({ ...request, targetCharId: 1 }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand({ ...request, groupId: 99 }, registry, admin, randomUUID()).status, 422);

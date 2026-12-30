@@ -2,12 +2,12 @@
 // 樣子＝f(事件, 伺服器時間, 編號)：每個編號一趟趟重來「吸著在地上滑 → 離地繞圈、越升越高圈越大、翻滾 → 甩出去 → 落地彈一下」，任何時候進場都一樣；LOOP 秒整數趟，繞回來不跳。
 // 每格 2 次繪製：① 漏斗之前畫實心的（怪物＋大小物件，寫深度），漏斗接著畫，所以轉到後面真的被塵壁蓋住；② 漏斗之後一次畫完半透明的（殘影、外圍碎屑、地上往中心拉的塵線）。第 4 級只剩 ①。
 // 大件算一次大家用：形狀開事件時建好一份頂點，每格只送每件的位置和轉角（最多 24 件，CPU 算）；碎屑和塵線全在頂點著色器裡算。
-import { HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
+import { landKeep, FUNNELS, HEAD, LIGHT, LOOP, VS_COMMON, eyeOf, funnelLevel, funnelShape, kit, leadOf, loopTime, noiseTexture, progressOf, smooth } from './odin-gfx-funnel.mjs';
 const NL = JSON.parse('"\\n"'), TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-// 每一級：mobs 怪物、big 大件（沒有怪物時；有怪物時最多 2 件）、mid 中層、fly 外圍碎屑、ray 地上塵線
+// 每一級：mobs 怪物、big 大件（沒有怪物時；有怪物時最多 2 件）、mid 中層、fly 外圍碎屑、ray 地上塵線、gust 掠過主角身上的沙粒
 export const DEBRIS_TIERS = Object.freeze([
-  Object.freeze({ mobs: 5, big: 5, mid: 14, fly: 90, ray: 64 }), Object.freeze({ mobs: 4, big: 4, mid: 10, fly: 56, ray: 40 }),
-  Object.freeze({ mobs: 3, big: 3, mid: 6, fly: 26, ray: 20 }), Object.freeze({ mobs: 2, big: 3, mid: 0, fly: 0, ray: 0 }),
+  Object.freeze({ mobs: 5, big: 5, mid: 14, fly: 90, ray: 64, gust: 30 }), Object.freeze({ mobs: 4, big: 4, mid: 10, fly: 56, ray: 40, gust: 20 }),
+  Object.freeze({ mobs: 3, big: 3, mid: 6, fly: 26, ray: 20, gust: 10 }), Object.freeze({ mobs: 2, big: 3, mid: 0, fly: 0, ray: 0, gust: 0 }),
 ]);
 const MOBS = 5, BIG = 5, MID = 14, ALL = MOBS + BIG + MID, SEGS = 4; export const ITEMS = ALL; // 編號固定：0～4 怪物、5～9 大件、10～23 中層
 // 每種漏斗的尺度：reach 風場、high 捲多高、thing 物件大小、quick 轉多快
@@ -25,8 +25,8 @@ const idNumber = id => { const n = Number(id); if (Number.isFinite(n)) return n 
 // ---- 一趟的路線。前兩段用極座標（繞著漏斗的軸），回 { r 半徑, a 角度, y 離地, w 角速度, vr, vy }；接縫處位置與速度都連續
 function swirl(L, s) {
   if (s < L.slide) { const x = s / L.slide, e = x * x * (3 - 2 * x); return { r: mix(L.start, L.near, e), a: L.a0 - L.quick * L.slide * x * x * x / 3, y: 0, w: L.quick * x * x, vr: 0, vy: 0 }; }
-  const z = Math.min(1, (s - L.slide) / L.orbit); // 升高時圈越大、轉得慢一點
-  return { r: mix(L.near, L.wide, z * z), a: L.a0 - L.quick * (L.slide / 3 + L.orbit * (z - 0.16 * z * z)), y: L.top * z * z * (2 - z), w: L.quick * (1 - 0.32 * z), vr: (L.wide - L.near) * 2 * z / L.orbit, vy: L.top * (4 * z - 3 * z * z) / L.orbit };
+  const z = Math.min(1, (s - L.slide) / L.orbit); // 升高時圈越大、轉得越慢（裡圈快、外圈慢才看得出在轉）
+  return { r: mix(L.near, L.wide, z * z), a: L.a0 - L.quick * (L.slide / 3 + L.orbit * (z - 0.28 * z * z)), y: L.top * z * z * (2 - z), w: L.quick * (1 - 0.56 * z), vr: (L.wide - L.near) * 2 * z / L.orbit, vy: L.top * (4 * z - 3 * z * z) / L.orbit };
 }
 function lane(kind, name, seed, ...more) { const L = LANE[name], K = KIND[kind], pick = (key, i) => mix(...L[key], hash(seed, i, ...more)); return { slide: pick('slide', 1), orbit: pick('orbit', 2), start: pick('start', 3) * K.reach, near: pick('near', 4) * K.reach, wide: pick('wide', 5) * K.reach, top: pick('top', 6) * K.high, quick: pick('quick', 7) * K.quick, a0: hash(seed, 8, ...more) * TAU, seed: hash(seed, 9, ...more) }; }
 // 極座標 → 世界：軸會彎，塵壁上寬下窄，所以圈要跟著讓開
@@ -105,6 +105,12 @@ export function createLift() {
       return h.last = { x: p.x - mob.x, y: p.y - home, z: p.z - mob.z, roll: dir * full * Math.min(1, spinOf(L, s, out + HOME) / whole), squash: land > 0 ? 1 - 0.3 * Math.sin(land * Math.PI * 3) * (1 - land) : 1 };
     },
   };
+}
+
+// 站在旁邊的人被風帶到多少（只有畫面）：k 0～1（離中心 16 格起、4 格內全滿）、dir 風往哪吹（繞著轉＋往裡吸）、lean 往風的方向歪幾度（2～4 度，一陣一陣）、dust 身上蒙多少塵
+export function gustOn(event, now, x, z, G = funnelShape(event, now)) {
+  if (!G) return null; const dx = G.at.pos[0] - x, dz = G.at.pos[1] - z, d = Math.hypot(dx, dz) || 1, k = (1 - smooth(4, 16, d)) * G.look.dust * G.look.alpha, t = loopTime(now), w = TAU / LOOP;
+  return k > 0.01 ? { k, dir: norm([dx * 0.45 - dz, 0, dz * 0.45 + dx]).filter((_, i) => i !== 1), lean: k * (2.9 + 0.75 * Math.sin(t * w * Math.round(5.2 / w)) + 0.35 * Math.sin(t * w * Math.round(11.7 / w))), dust: 0.32 * k } : null;
 }
 
 // ---- 形狀：程式畫的低面數小物，單位＝格（人約 1.9 格高）。中心在原點
@@ -192,13 +198,19 @@ export const SOLID_FS = [
 ].join(NL);
 // 半透明那一趟：先塵線、再碎屑、最後殘影（每件 SEGS 段）。被塵壁擋住的由 veil 算淡（這時漏斗已經畫了，不能靠深度）
 export const DUST_VS = [
-  HEAD, VS_COMMON, `uniform vec4 uX[${ALL * 3}]; uniform vec4 uG[${ALL * 2}]; uniform vec4 uO; uniform vec4 uC; uniform vec4 uQ; uniform ivec3 uM; uniform vec3 uFa; uniform vec3 uFb; uniform vec3 uDust; uniform vec2 uZ;`,
-  '// uG 每件 (軸 x, 軸 z, 角速度, 濃淡)、(速度 xyz, 半寬)；uO (x, z, 地面, 塵土量)；uC 高處的軸 (x, z)、低處與高處的塵壁半徑；uQ (風場尺度, 捲多高, 轉速倍率, 碎屑長寬比)；uM (塵線, 碎屑, 殘影件數)；uZ (高處是幾格, 每格幾像素)',
+  HEAD, VS_COMMON, `uniform vec4 uX[${ALL * 3}]; uniform vec4 uG[${ALL * 2}]; uniform vec4 uO; uniform vec4 uC; uniform vec4 uQ; uniform ivec3 uM; uniform vec3 uFa; uniform vec3 uFb; uniform vec3 uDust; uniform vec2 uZ; uniform vec4 uH; uniform vec4 uHd;`,
+  '// uG 每件 (軸 x, 軸 z, 角速度, 濃淡)、(速度 xyz, 半寬)；uO (x, z, 地面, 塵土量)；uC 高處的軸 (x, z)、低處與高處的塵壁半徑；uQ (風場尺度, 捲多高, 轉速倍率, 碎屑長寬比)；uM (塵線, 碎屑, 殘影件數)；uZ (高處是幾格, 每格幾像素)；uH 主角 (x, 地面, z, 多強)、uHd (風向 x, z, 幾顆, 0)',
   'out vec2 vQ; out vec4 vC; out float vD; flat out int vP;',
   'float veil(vec3 w, vec4 v) { float h = clamp((w.y - uO.z) / uZ.x, 0.0, 1.4); vec2 m = mix(uO.xy, uC.xy, h); float R = mix(uC.z, uC.w, h); vec4 c = eyeSpace(vec3(m.x, w.y, m.y)); return mix(1.0, 0.06, smoothstep(-0.1, 0.5, (c.z - v.z) / max(R, 0.1)) * (1.0 - smoothstep(0.75, 1.15, abs(v.x - c.x) / max(R, 0.1)))); }',
   'void ribbon(vec4 a, vec4 b, float w0, float w1, vec2 q) { vec2 d = b.xy / b.z - a.xy / a.z; d = dot(d, d) > 1e-12 ? normalize(-d) : vec2(1.0, 0.0); vec4 v = q.x < 0.0 ? a : b; v.xy += vec2(-d.y, d.x) * q.y * (q.x < 0.0 ? w0 : w1); vD = -v.z; gl_Position = uP * v; }',
   'void main() {',
   '  int p = gl_VertexID / 6; vec2 q = corner(gl_VertexID % 6); vQ = q; vP = 0; uint s = uint(p) * 16u + 4241u; float r0 = hf(s), r1 = hf(s + 1u), turn;',
+  '  if (p < int(uHd.z)) { // 掠過主角身上的沙粒：順著風從一側飛過去，拉成短線',
+  '    float life = 0.42 + 0.4 * r1, g = cycle(life, r0, turn); uint t = hu(s + uint(turn) * 7919u); vec2 n = vec2(-uHd.y, uHd.x); float x = mix(-2.8, 2.8, g), len = mix(0.18, 0.6, hf(t + 2u)); vec3 c = vec3(uH.x, uH.y + mix(0.05, 2.1, hf(t + 1u)) + 0.25 * g, uH.z); c.xz += uHd.xy * x + n * mix(-0.9, 0.9, hf(t));',
+  '    vec4 A = eyeSpace(c), B = eyeSpace(c - vec3(uHd.x, 0.12, uHd.y).xyz * len); if (A.z > -1.0 || B.z > -1.0) { hide(); return; } float w = mix(0.012, 0.04, r0 * r0); ribbon(A, B, w, w * 0.4, q);',
+  '    vC = vec4(uDust * mix(0.8, 2.0, hf(t + 3u)), uH.w * 0.85 * smoothstep(0.0, 0.2, g) * (1.0 - smoothstep(0.75, 1.0, g))); return;',
+  '  }',
+  '  p -= int(uHd.z);',
   '  if (p < uM.x) { // 地上的塵被吸過去：從外圈越跑越快拉向中心，微微帶旋',
   '    float life = 1.5 + 1.1 * r1, g = cycle(life, r0, turn); uint t = hu(s + uint(turn) * 7919u); float a = hf(t) * 6.2831853, far = mix(9.0, 17.0, hf(t + 1u)) * uQ.x, near = uC.z + 0.6 * uQ.x, len = mix(0.03, 0.08, hf(t + 2u)) + 0.05 * g;',
   '    float g0 = clamp(g + len, 0.0, 1.0), g1 = max(g - len * 0.6, 0.0); vec3 W[2]; for (int i = 0; i < 2; i++) { float x = i == 0 ? g0 : g1, r = mix(far, near, x * x), b = a - 1.5 * x * x * x; W[i] = vec3(uO.x + cos(b) * r, uO.z + 0.12 + 0.5 * uQ.x * hf(t + 3u) * x * x, uO.y + sin(b) * r); }',
@@ -208,7 +220,7 @@ export const DUST_VS = [
   '  p -= uM.x;',
   '  if (p < uM.y) { // 外圍一群碎的：越靠中心越快，沿著飛的方向拉長',
   '    float life = 2.6 * (0.75 + 0.6 * r1), g = cycle(life, r0, turn); uint t = hu(s + uint(turn) * 7919u); float k = hf(t), r = uC.z + mix(0.5, 9.0, k * k) * uQ.x, w = uQ.z * 5.6 / (0.75 + 0.22 * r / uQ.x), a = hf(t + 1u) * 6.2831853 - w * g * life, y = uQ.y * (0.03 + 1.1 * hf(t + 2u)) * (0.25 + 0.75 * g);',
-  '    vec3 e = vec3(cos(a), 0.0, sin(a)), c = vec3(uO.x, uO.z + y, uO.y); c.xz += (uC.xy - uO.xy) * min(y / uZ.x, 1.4) + e.xz * r; vec4 v = eyeSpace(c), b = eyeSpace(c - vec3(e.z, 0.0, -e.x) * (r * w * 0.045)); if (v.z > -2.0) { hide(); return; }',
+  '    vec3 e = vec3(cos(a), 0.0, sin(a)), c = vec3(uO.x, uO.z + y, uO.y); c.xz += (uC.xy - uO.xy) * min(y / uZ.x, 1.4) + e.xz * r; vec4 v = eyeSpace(c), b = eyeSpace(c - vec3(e.z, 0.0, -e.x) * (r * w * 0.065)); if (v.z > -2.0) { hide(); return; }',
   '    float size = mix(0.05, 0.12, r1 * r1) * mix(0.6, 1.0, uQ.x), px = size * uZ.y / -v.z, flap = 0.35 + 0.65 * abs(sin(hf(t + 3u) * 6.0 + g * life * 9.0)); size *= max(1.0, 0.8 / px); vec2 d = v.xy - b.xy; float L = max(length(d), 1e-4); d /= L; v.xy += d * q.x * (size + L * 0.5) + vec2(-d.y, d.x) * q.y * size * uQ.w * flap;',
   '    vD = -v.z; gl_Position = uP * v; vP = uQ.w > 0.75 ? 3 : 1; vC = vec4(mix(uFa, uFb, step(0.5, hf(t + 4u))) * (0.75 + 0.5 * r0), uO.w * 0.95 * min(1.0, px / 0.8) * smoothstep(0.0, 0.1, g) * (1.0 - smoothstep(0.75, 1.0, g)) * veil(c, v)); return;',
   '  }',
@@ -227,7 +239,7 @@ export const DUST_FS = [
 ].join(NL);
 
 export function installDebris({ gl, glState = null, WebGL = null }) {
-  const K = kit(gl, glState, WebGL), meshes = new Map(), X = new Float32Array(ALL * 12), R = new Float32Array(MOBS * 4), T = new Float32Array(ALL * 8); let made = null, broken = null, last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
+  const K = kit(gl, glState, WebGL), landOf = landKeep(), meshes = new Map(), X = new Float32Array(ALL * 12), R = new Float32Array(MOBS * 4), T = new Float32Array(ALL * 8); let made = null, broken = null, last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
   function mesh(theme) {
     if (meshes.has(theme)) return meshes.get(theme);
     const { data, ends } = debrisMesh(theme), vao = gl.createVertexArray(), vbo = gl.createBuffer(), was = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
@@ -266,13 +278,13 @@ export function installDebris({ gl, glState = null, WebGL = null }) {
     lost() { made = null; broken = null; meshes.clear(); }, // WebGL 環境換新：舊的物件都不算數
     dispose() { if (made) { gl.deleteProgram(made.solid); gl.deleteProgram(made.dust); gl.deleteTexture(made.noise); gl.deleteVertexArray(made.vao); } for (const m of meshes.values()) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vbo); } made = null; meshes.clear(); },
     diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    // o＝給 installFunnel().frame 的同一份，另外可給 theme（meadow｜desert｜town｜sea｜snow）、groundAt(x, z)、mobs：{ tex（預乘透明度的貼圖）, list: [{ w, h 幾格, frames: [[u0, v0, u1, v1]…]（v0＝上緣）, fps? }] }。
+    // o＝給 installFunnel().frame 的同一份，另外可給 theme（meadow｜desert｜town｜sea｜snow）、groundAt(x, z)、mobs：{ tex（預乘透明度的貼圖）, list: [{ w, h 幾格, frames: [[u0, v0, u1, v1]…]（v0＝上緣）, fps? }] }、hero：[x, z]（主角在哪，附近有風沙掠過；不給就沒有）。
     // drawFunnel：中間呼叫一次，把漏斗畫出來（順序不能換）。回這支多畫了幾次。
     frame(o, drawFunnel = () => {}) {
       last = { things: 0, mobs: 0, draws: 0, vertices: 0 };
       const tier = funnelLevel(o?.level, o?.performanceMode), S = DEBRIS_TIERS[tier], G = S && o.view && o.proj ? funnelShape(o.event, o.now) : null, theme = themeOf(o?.theme, o?.event?.kind);
       if (!G || leadOf(o.event, o.now) !== null || !prepare(theme, o.event.kind)) { drawFunnel(); return 0; }
-      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = o.event.soil ?? G.F.dust, c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
+      const k = KIND[o.event.kind], M = mesh(theme), at = place(o, tier, G), dust = G.F.puff[4] ? G.F.dust : landOf(o.event, o.now, o.theme, o.groundOf, G.F.dust).soil, c = { view: o.view, proj: o.proj, eye: eyeOf(o.view), now: o.now, light: o.light ?? LIGHT, fog: o.fog }; let p, s;
       const U = n => K.at(p, n);
       if (at.n) {
         s = K.save(); p = made.solid; K.begin(M.vao, made.noise, o.mobs); gl.depthMask(true); K.common(p, c);
@@ -281,10 +293,11 @@ export function installDebris({ gl, glState = null, WebGL = null }) {
       }
       drawFunnel();
       if (S.ray + S.fly) {
-        const high = 12 * k.high, h = clamp(high / G.H), a = G.axis(h), F = THEMES[theme].fly, trails = at.to * SEGS, count = (S.ray + S.fly + trails) * 6;
+        const high = 12 * k.high, h = clamp(high / G.H), a = G.axis(h), F = THEMES[theme].fly, trails = at.to * SEGS, me = o.hero && S.gust ? gustOn(o.event, o.now, ...o.hero, G) : null, gust = me ? S.gust : 0, count = (gust + S.ray + S.fly + trails) * 6;
         s = K.save(); p = made.dust; K.begin(made.vao, made.noise, null); K.common(p, c);
         gl.uniform4fv(U('uX[0]'), X.subarray(0, at.to * 12)); gl.uniform4fv(U('uG[0]'), T.subarray(0, at.to * 8)); gl.uniform4f(U('uO'), ...G.at.pos, G.ground, G.look.dust * G.look.alpha); gl.uniform4f(U('uC'), ...a, G.base * 1.15, G.radius(h));
         gl.uniform4f(U('uQ'), k.reach * G.size, 15 * k.high, k.quick, F[2]); gl.uniform3i(U('uM'), S.ray, S.fly, at.to); gl.uniform2f(U('uZ'), high, o.proj[5] * (o.height ?? 844) / 2); gl.uniform3f(U('uFa'), ...F[0]); gl.uniform3f(U('uFb'), ...F[1]); gl.uniform3f(U('uDust'), ...dust);
+        gl.uniform4f(U('uHd'), me?.dir[0] ?? 0, me?.dir[1] ?? 0, gust, 0); if (me) gl.uniform4f(U('uH'), o.hero[0], o.groundAt?.(...o.hero) ?? G.ground, o.hero[1], me.k);
         gl.drawArrays(gl.TRIANGLES, 0, count); K.restore(s); last.draws++; last.vertices += count;
       }
       return last.draws;

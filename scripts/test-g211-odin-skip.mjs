@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shownStore } from '../ops/ro-stack/dashboard/odin-strike-gesture.mjs';
-import { SKIP, createEnding, createSkip, seenStore } from '../ops/ro-stack/dashboard/odin-skip.mjs';
+import { SKIP, createEnding, createSkip, seenStore, settled } from '../ops/ro-stack/dashboard/odin-skip.mjs';
 
 // 假的頁面：只有按鈕要的那幾樣
 function page() {
@@ -32,4 +32,9 @@ test('收尾：按下那一刻就挑目標，而且只挑一次；畫面、聲�
 test('還有東西自己在收（擋風玻璃補完約 0.47 秒、伺服器的結果還沒到）就等它，畫面照樣 0.4 秒淡完；畫面卡住一大格也收得完', () => {
   let t = 0, done = false; const last = [], e = createEnding({ now: () => t, fade(k) { last.push(k); }, rest: () => t >= 470, over() { done = t; } }); for (; t < 470; t += 10) assert.equal(e.step(), false, `${t}`); assert.equal(last.at(-1), 0); e.step(); assert.equal(done, 470);
   t = 0; done = false; const jam = createEnding({ now: () => t, fade(k) { last.push(k); }, over() { done = true; } }); t = 9000; assert.equal(jam.step(), true); assert.deepEqual([last.at(-1), done], [0, true]);
+});
+test('跳總傷害要兩件都到：擋風玻璃補好了，而且傷害已經落下（伺服器說提前落下、時刻到了、死亡通知到齊）。少一個都等', () => {
+  const at = o => settled({ healed: true, refused: false, due: false, data: true, landed: true, ...o });
+  assert.equal(at({}), true); assert.equal(at({ healed: false }), false, '傷害落下了，玻璃還在補＝等'); assert.equal(at({ landed: false }), false, '玻璃補好了，傷害還沒落＝等'); assert.equal(at({ data: false }), false, '沒有數字可以跳＝等');
+  assert.deepEqual([at({ refused: true, data: false, landed: false }), at({ due: true, data: false, landed: false })], [true, true], '被拒絕、等到該放棄的時刻：不再等'); assert.deepEqual([at({ refused: true, healed: false }), at({ due: true, healed: false })], [false, false], '這兩種也要等玻璃補好');
 });

@@ -1,0 +1,1 @@
+export const SHOTS = [{ name: 'far', stage: '遠' }, { name: 'near', stage: '近' }, { name: 'peak', stage: '最強', people: 6 }, { name: 'splash', stage: '踩水窪', run: 4, hop: true }, { name: 'wipe', stage: '從一端消失', people: 6 }];
