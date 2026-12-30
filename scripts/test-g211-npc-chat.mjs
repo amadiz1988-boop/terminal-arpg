@@ -436,3 +436,41 @@ void test('語音上線檢查：只認清單釘住的音檔與字幕索引，少
     pin = seal([clip, clip]); assert.throws(() => check(pin), /INVALID_CAPTION/); pin = seal([{ ...clip, captionStarts: [0.5, 0.1] }]); assert.throws(() => check(pin), /INVALID_CAPTION/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+// ── 再不理他就要走了的那條線（使用者 12/30，odin-chat-patience.mjs）與打倒主角後他主動開的窗 ──
+async function clocked(fn) { // 時間、動畫都用假的。line()：這一刻線有多長（0～1），照最後加上去的動畫算
+  const p = phone(), was = performance.now; let t = 0; performance.now = () => t; const runs = [], make = p.doc.createElement;
+  p.doc.createElement = tag => { const e = make(tag); e.animate = (frames, o) => { const r = { frames, o, from: t, cancelled: false, cancel() { r.cancelled = true; } }; if (tag === 'i') runs.push(r); else (p.glows ??= []).push(r); return r; }; return e; };
+  const width = f => Number(/scaleX\(([\d.]+)\)/.exec(f.transform)[1]);
+  p.go = ms => { p.run(ms); t += ms; }; p.line = () => { const r = runs.findLast(r => !r.cancelled && r.o.fill === 'both'); if (!r) return 1; const k = Math.max(0, Math.min(1, (t - r.from - (r.o.delay ?? 0)) / r.o.duration)); return width(r.frames[0]) * (1 - k) + width(r.frames[1]) * k; }; p.runs = runs;
+  p.win.getComputedStyle = () => ({ transform: `matrix(${p.line()}, 0, 0, 1, 0, 0)` }); try { await fn(p); } finally { performance.now = was; p.end(); }
+}
+const near = (a, b, note) => assert.ok(Math.abs(a - b) < 0.01, `${note ?? ''} ${a} ≠ ${b}`);
+void test('★那條線：居民照原本的 15 秒；線縮完的那一刻才送道別，早一點都不送；最後三分之一（最多 10 秒）才呼吸', () => clocked(async p => {
+  const a = await talk(p); p.go(3000); near(p.line(), 1, '等回話不倒數'); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10 }); const read = CHAT.step; p.go(read + CHAT.idle / 2); near(p.line(), 0.5); assert.equal(CHAT.idle, 15000);
+  const glow = p.glows.at(-1).o; assert.equal(glow.delay, read + 10000); p.go(CHAT.idle / 2 - 20); assert.equal(a.posts.length, 1); assert.ok(p.line() < 0.01); p.go(30); assert.deepEqual([a.posts.at(-1).op, a.posts.at(-1).idle], ['bye', true]); near(p.line(), 0); a.c.close();
+}));
+void test('★玩家有動作就補滿：點、捲、打字、送出、錄音；從現在的長度用 0.2 秒補回去；等回話、他在說話、打字時是滿的；期限跟著重算', () => clocked(async p => {
+  const a = await talk(p), box = p.find('odin-chat')[0], input = p.all().find(e => e.tag === 'input'), form = p.all().find(e => e.tag === 'form'), answer = text => p.push({ commandId: a.lastId(), text, mood: 'calm', left: 10 }); answer('嗨');
+  for (const type of ['pointerdown', 'touchmove', 'wheel']) { p.go(10000); assert.ok(p.line() < 0.4); const from = p.line(); box.fire(type, { type }); near(p.line(), 1, type); const back = p.runs.at(-1); near(Number(/[\d.]+/.exec(back.frames[0].transform)[0]), from, type); assert.equal(back.o.duration, 200); }
+  input.value = '我想'; input.fire('input'); p.go(CHAT.typing - CHAT.idle - 100); near(p.line(), 1, '打字中'); p.go(100 + CHAT.idle - 50); assert.equal(a.posts.length, 1); form.fire('submit'); near(p.line(), 1); p.go(9000); near(p.line(), 1, '等回話'); assert.equal(a.posts.length, 2);
+  answer('字'.repeat(100)); p.go(100 * CHAT.step - 20); near(p.line(), 1, '他還在說'); box.fire('pointerdown', { type: 'pointerdown' }); p.go(10); near(p.line(), 1); p.go(10 + CHAT.idle / 2); near(p.line(), 0.5); a.c.close(); assert.equal(p.find('odin-chat-wait').length, 0); assert.equal(p.timers.size, 0);
+}));
+void test('★切到背景再回來：期限照走；過了就馬上道別，沒過就從真正剩下的地方接著縮', () => clocked(async p => {
+  const see = []; Object.assign(p.doc, { hidden: false, addEventListener: (k, f) => { if (k === 'visibilitychange') see.push(f); } }); const { createPatience } = await import('../ops/ro-stack/dashboard/odin-chat-patience.mjs'); let gone = 0, t = 0; const w = createPatience({ doc: p.doc, win: p.win, late: () => gone++, now: () => t });
+  w.start(15000); p.runs[0].effect = { getTiming: () => ({ fill: 'both' }) }; t = 9000; for (const f of see) f(); assert.equal(p.runs[0].currentTime, 9000); assert.equal(gone, 0); assert.deepEqual([...p.timers.values()].map(v => v[0]), [6000]); t = 15001; for (const f of see) f(); assert.equal(gone, 1); for (const f of see) f(); assert.equal(gone, 1); assert.equal(p.timers.size, 0);
+}));
+void test('★他主動開的窗：第一句、道別都是現成的，一個請求都不送；60 秒沒動作才道別關窗', () => clocked(async p => {
+  const why = [], greeting = { text: '我再待一下。', bye: '……路上小心。', urls: [] }, a = await talk(p, { greeting, idle: 60000, scene: { where: 'field', beaten: true }, done: r => why.push(r) }); assert.equal(p.find('odin-chat-log')[0].textContent, greeting.text);
+  p.go(59000); assert.equal(why.length, 0); p.find('odin-chat')[0].fire('pointerdown', { type: 'pointerdown' }); p.go(59000); assert.equal(p.find('odin-chat-log')[0].textContent, greeting.text); p.go(1100); assert.match(p.find('odin-chat-log')[0].textContent, /路上小心/); p.go(CHAT.part + 1000); assert.deepEqual(why, [{ why: 'idle', low: false, spoke: false }]); assert.equal(a.posts.length, 0);
+  const q = await talk(p, { greeting, done: r => why.push(r) }); q.c.close(); assert.equal(q.posts.length, 0); assert.equal(why.at(-1).why, 'away'); // 沒聊就按叉叉：也不用告訴伺服器
+}));
+void test('★他主動開的窗：玩家回話才開始一場（安靜地開），接著照平常聊；開不了就說有事先走', () => clocked(async p => {
+  const wait = () => new Promise(setImmediate), greeting = { text: '我再待一下。', bye: '……路上小心。', urls: [] }, a = await talk(p, { greeting, idle: 60000, scene: { where: 'field', beaten: true } }), tell = text => { p.all().find(e => e.tag === 'input').value = text; p.all().find(e => e.tag === 'form').fire('submit'); };
+  tell('你還好嗎'); await wait(); assert.deepEqual(a.posts.map(b => [b.op, b.quiet, b.npc, b.where, b.beaten, b.text]), [['open', true, 19000, 'field', true, undefined], ['say', undefined, undefined, undefined, undefined, '你還好嗎']]); p.push({ commandId: a.posts[1].commandId, text: '還好。', mood: 'calm', left: 9 }); assert.match(p.find('odin-chat-log')[0].textContent, /還好。/); tell('那就好'); await wait(); assert.deepEqual(a.posts.map(b => b.op), ['open', 'say', 'say']);
+  p.push({ commandId: a.posts[2].commandId, text: '嗯。', mood: 'calm', left: 8 }); p.go(62000); assert.deepEqual(a.posts.map(b => b.op), ['open', 'say', 'say', 'bye']); assert.match(p.find('odin-chat-log')[0].textContent, /路上小心/); p.go(5000); assert.equal(a.done, 1);
+  const b = await talk(p, { greeting, post: async () => { throw Object.assign(new Error('x'), { code: 'npc_chat_closed' }); } }); tell('嗨'); await wait(); assert.equal(p.find('npc').at(-1).children.map(c => c.textContent).join(''), sysLine(19000, 'gone')); p.go(3000); assert.equal(b.done, 1);
+}));
+void test('★安靜地開始一場：不說話、不叫模型、不推送；接著說的話照常回，知道剛打輸；今天聊滿了回「已結束」', async () => {
+  const w = await rig({ config: { chatsPerDay: 1 } }), open = () => w.post({ commandId: randomUUID(), op: 'open', npc: 19001, where: 'field', beaten: true, quiet: true }); w.place = { map: 'prt_fild08', name: '普隆德拉原野' };
+  assert.equal((await open()).status, 202); assert.deepEqual([w.calls.length, w.sent.length], [0, 0]); assert.equal((await w.say('第一件事')).status, 202); assert.equal(w.last().left, 9); assert.match(w.asked()[1].content, /你輸了/); await w.post({ commandId: randomUUID(), op: 'bye' }); const n = w.calls.length; assert.deepEqual(await open(), { status: 409, body: { error: 'npc_chat_closed' } }); assert.equal(w.calls.length, n); w.end();
+});
