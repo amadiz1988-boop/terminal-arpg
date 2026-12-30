@@ -104,7 +104,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     visit = { q: p.q }; const way = quiet(p.x, p.y, 0, 750) && quiet(Math.round(p.x), Math.round(p.y), 0, 750) ? toHero([p.x, p.y], p.slack, p.far ? rules.enter : undefined) : null; visit = null; // 起步時旁邊剛好有人經過：先不來
     if (!way || way.length < 3) return;
     if (p.far && !bring(p.q, p.x, p.y)) return;
-    list = null; visit = { q: p.q, line: lineOf(idOf(p.q)), goal: hero().slice(), chase: 0, out }; last = idOf(p.q); const news = today(last); visit.hi = (visit.fresh = news && roll() < 0.7 ? news : null)?.hi ?? pick(visit.line.hi); sound(last, visit.hi); enter('come', { way }); p.q.guest = visit;
+    list = null; visit = { q: p.q, line: lineOf(idOf(p.q)), goal: hero().slice(), chase: 0, out }; last = idOf(p.q); p.q.guest = visit; const news = today(last); visit.hi = (visit.fresh = news && (news.scene || roll() < 0.7) ? news : null)?.hi ?? pick(visit.line.hi); sound(last, visit.hi); enter('come', { way });
   }
   function home(ms = rules.walk) { if (visit.q.stand) { visit.q.guest = null; visit = null; return; } outs = null; enter('seek', { ms, after: 0, clear: 2, gate: 0 }); } // 走去他下一次站著的位子；走到了等劇本接手
   function seek() {
@@ -181,22 +181,22 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     if (visit?.q === q && (visit.name === 'hail' || visit.name === 'come' || visit.name === 'wait' || visit.name === 'think')) return true;
     const mine = visit?.q === q ? visit : going.find(v => v.q === q); // 剛聊完、正在走回去的人：又叫住他
     const hush = q.stand ? hushed(id) : null; if (hush) { if (t < (q.told ?? 0)) return true; q.told = t + 3000; pause(q); emo(q, hush.emo); say(q, fresh(hush.hi, id), hit.x, hit.y, true); return true; } // 還不能聊的人、動物：看你一眼、冒表情、說一句
-    const story = Boolean(tale(id)), { why, who, name } = mine || q.stand || story ? { why: 'free' } : mind(q);
-    if (why !== 'free') { if (t < (q.told ?? 0)) return true; q.told = t + 3000; pause(q); emo(q, why === 'chat' ? 9 : 4); waited.add(id); void words(id).then(w => { const text = fresh(w?.[why], `${id}${why}`); if (text && t + 3000 > now()) say(q, text.replaceAll('{誰}', () => name ?? nameOf(who) ?? '朋友'), hit.x, hit.y, true); }); return true; }
+    const story = Boolean(tale(id)), { why, who, name } = mine || q.stand || story ? { why: 'free' } : mind(q), full = !story && !mine && Boolean(visit) && going.length >= rules.going; // full：好幾位還在走回去，這一位先就地回一句，不能沒反應
+    if (why !== 'free' || full) { if (t < (q.told ?? 0)) return true; q.told = t + 3000; pause(q); emo(q, why === 'chat' ? 9 : 4); waited.add(id); void words(id).then(w => { const text = why === 'free' ? fresh(...firstOf(id, w, lineOf(id), polite.mood(id), false)) : fresh(w?.[why], `${id}${why}`); if (text && t + 3000 > now()) say(q, text.replaceAll('{誰}', () => name ?? nameOf(who) ?? '朋友'), hit.x, hit.y, true); }); return true; }
     if (visit && visit !== mine) { if (going.length >= rules.going) return true; if (facing()) { bar.close(); home(); } if (visit) going.push(visit); }
     going = going.filter(v => v !== mine); if (mine) bar.close(); list = null; memo.clear(); outs = null;
     visit = { q, x: hit.x, y: hit.y, turn: hit.d, asked: true, line: story ? {} : lineOf(id), late: waited.delete(id), cold: story ? 0 : polite.mood(id), tale: story }; enter('hail', { step: 0, words: undefined }); q.guest = visit; if (!story) emo(q, 0); /* 劇情的人頭上已經有記號，不再疊一個 */
     const v = visit; if (story) v.words = null; else void words(id).then(w => { v.words = w; }, () => { v.words = null; }); return true;
   }
   function hail(v, t, me) { // 停下來了：台詞到了、看好站哪裡，就開口（或走過來）
-    if (!allowed()) { home(); return; } v.line ??= lineOf(idOf(v.q)); const slow = t - v.at > rules.load; if (!v.line) { if (slow) home(); return; } if (v.words === undefined && !slow) return; if (v.q.stand) { greet(v, me); return; } if (!warm(rules.room + 5000)) return; // stand：站著不動的 NPC，不管遠近都在原地聊
+    if (!allowed()) { home(); return; } v.line ??= lineOf(idOf(v.q)); const slow = t - v.at > rules.load; if (!v.line) { if (slow) home(); return; } if (v.words === undefined && !slow) return; if (v.q.stand) { greet(v, me); return; } if (!v.tale && !v.said) { v.said = fresh(...firstOf(idOf(v.q), v.words, v.line, v.cold, v.late)); say(v.q, v.said, v.x, v.y, true); after(v); } if (!warm(rules.room + 5000)) return; // stand：站著不動的 NPC，不管遠近都在原地聊
     const d = cells(v.x, v.y, me), seat = next(v.q, rules.wait + 6000); v.out = !seat || seat.t > rules.soon || cells(seat.x, seat.y, me) > 20;
     if (v.step === 0 && d >= 1 && d <= rules.near && quiet(Math.round(v.x), Math.round(v.y), 0, rules.room)) { greet(v, me); return; }
-    const way = v.step < 2 ? toHero([v.x, v.y], v.step * rules.slack) : null; if (way?.length > 1) { enter('come', { way, goal: me.slice(), chase: 0 }); sound(idOf(v.q), plan(...firstOf(idOf(v.q), v.words, v.line, v.cold, v.late))); } else if (++v.step > 2) greet(v, me); // 走不過來就在原地聊
+    const way = v.step < 2 ? toHero([v.x, v.y], v.step * rules.slack) : null; if (way?.length > 1) { enter('come', { way, goal: me.slice(), chase: 0 }); } else if (++v.step > 2) greet(v, me); // 走不過來就在原地聊
   }
   function greet(v, me) { // 開口、開橫幅
     enter('wait', { leash: v.tale ? rules.tale : Math.max(rules.leash, len(me[0] - v.x, me[1] - v.y) + 3) }); const id = idOf(v.q); if (v.tale) { bar.tale(id, () => look(v.q)); return; } // 劇情：不先打招呼，直接開他的小窗
-    if (v.asked) { const hi = fresh(...firstOf(id, v.words, v.line, v.cold, v.late)); emo(v.q, v.cold === 3 ? 6 : v.cold ? 9 : 2); say(v.q, hi, v.x, v.y, true); after(v); bar.open(id, hi, () => look(v.q), { by: 'player', ...(v.cold && { cold: v.cold }), ...scene(v.q) }); return; }
+    if (v.asked) { const hi = v.said ?? fresh(...firstOf(id, v.words, v.line, v.cold, v.late)); emo(v.q, v.cold === 3 ? 6 : v.cold ? 9 : 2); if (!v.said) { say(v.q, hi, v.x, v.y, true); after(v); } /* 走過來的人點下去那一刻就說過了（使用者 12/30：點了就要馬上出聲） */ bar.open(id, hi, () => look(v.q), { by: 'player', ...(v.cold && { cold: v.cold }), ...scene(v.q) }); return; }
     const hi = v.hi; emo(v.q, 2); say(v.q, hi); after(v); bar.open(id, hi, () => look(v.q), scene(v.q));
   }
   // 第一次的提示：站著、附近有閒著的人，他腳下亮一圈幾秒。bar.hint 沒給或用過了就完全不做
