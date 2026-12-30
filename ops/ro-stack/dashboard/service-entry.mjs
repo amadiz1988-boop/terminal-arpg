@@ -7,7 +7,7 @@ import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {toWorldTree, holdBack, dropBack} from './service-back.mjs';
 import {serviceAhead, picture, stillBehind} from './service-ahead.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
-const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
+const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場', WARDROBE:'時裝圖鑑',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
 // G8L-227: retain character/service budgets within this page; reload starts fresh.
 const SERVICE_ENTRY_MAX_RETRIES = 3;

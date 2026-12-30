@@ -110,11 +110,16 @@ const nowCheck = E => {
   for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
 };
 void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
-void test('台詞表和台詞庫文件逐字相同、順序相同（51 句）；停用的都寫了原因', () => {
+void test('台詞表和台詞庫文件逐字相同、順序相同（163 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
-  assert.equal(doc.length, 51); assert.deepEqual(spots.LINES.map(l => l.text), doc);
+  assert.equal(doc.length, 163); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
   assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31, 46]);
+});
+void test('天氣的每一則第一句都有錄音可念；補錄的句子不改變排程會去的地方', () => {
+  for (const from of STARTS) for (let c = events.cycleAt(from); c < events.cycleAt(from) + 360; c++) for (const n of events.cycleNotices(c)) if (!n.event.show) assert.equal(n.words[0].voice, true, `${n.event.kind} ${n.event.place} ${n.moment}`);
+  for (const l of spots.LINES.filter(x => x.more)) assert.ok(!l.off && !l.when && ['ahead', 'now'].includes(l.say), l.text);
+  assert.deepEqual(spots.placesOf('eclipse').toSorted(), ['吉芬', '普隆德拉'].toSorted());
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;
@@ -147,7 +152,7 @@ void test('小地圖標示：發布後到解除前才標、照地圖挑、每種
 });
 
 // 大船、飛空艇：預設關＝和沒有這兩筆一樣；打開只靠改資料（暫存夾裡改），排程、播報、標示、飛過去的觀賞點就都有了
-const copied = async (dir, name, edit) => { const home = mkdtempSync(join(dir, `${name}-`)); for (const f of ['odin-weather-events.mjs', 'odin-weather-spots.mjs', 'odin-weather-marks.mjs', 'odin-gfx-sky.mjs']) copyFileSync(join(DASH, f), join(home, f)); const at = join(home, 'odin-weather-spots.mjs'); writeFileSync(at, edit(allOn(readFileSync(at, 'utf8')))); const load = f => import(pathToFileURL(join(home, f)).href); return { E: await load('odin-weather-events.mjs'), S: await load('odin-weather-spots.mjs'), M: await load('odin-weather-marks.mjs') }; };
+const copied = async (dir, name, edit) => { const home = mkdtempSync(join(dir, `${name}-`)); for (const f of ['odin-weather-events.mjs', 'odin-weather-spots.mjs', 'odin-weather-marks.mjs', 'odin-gfx-sky.mjs', 'odin-weather-orders.mjs']) copyFileSync(join(DASH, f), join(home, f)); const at = join(home, 'odin-weather-spots.mjs'); writeFileSync(at, edit(allOn(readFileSync(at, 'utf8')))); const load = f => import(pathToFileURL(join(home, f)).href); return { E: await load('odin-weather-events.mjs'), S: await load('odin-weather-spots.mjs'), M: await load('odin-weather-marks.mjs') }; };
 void test('觀賞事件（大船、飛空艇）：預設關；打開就排、天氣警報優先時只播取消那一句', async () => {
   assert.deepEqual(spots.SHOWS.map(s => [s.kind, s.on]), [['ship', false], ['airship', false]]); assert.ok(month(events, STARTS[0]).every(e => !e.show));
   const csv = spots.SHOWS.flatMap(s => Object.values(s.says).flat()); assert.equal(new Set(csv).size, 12, '台詞檔 12 句（結尾另計）'); for (const s of spots.SHOWS) assert.ok(s.at - s.lead >= 0 && s.at + s.come + s.stay + s.leave <= s.every && 240 % s.every === 0, `${s.kind} 落在同一段裡`);
@@ -195,7 +200,7 @@ void test('改壞任何一條規則，檢查會變紅', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'weather-mutants-'));
   try {
     for (const [i, [check, file, from, to, why]] of MUTANTS.entries()) {
-      const home = mkdtempSync(join(dir, `${i}-`)); for (const f of [EV, SP, 'odin-gfx-sky.mjs']) copyFileSync(join(DASH, f), join(home, f));
+      const home = mkdtempSync(join(dir, `${i}-`)); for (const f of [EV, SP, 'odin-gfx-sky.mjs', 'odin-weather-orders.mjs']) copyFileSync(join(DASH, f), join(home, f));
       writeFileSync(join(home, SP), allOn(readFileSync(join(home, SP), 'utf8'))); const source = readFileSync(join(home, file), 'utf8').replaceAll('\r\n', '\n'); assert.equal(source.split(from).length, 2, `${why}：原文要剛好一處`);
       writeFileSync(join(home, file), source.replace(from, () => to));
       const load = f => import(pathToFileURL(join(home, f)).href), mutant = { E: await load(EV), S: spots }; assert.throws(() => CHECKS[check](mutant), undefined, `活著的改壞：${why}`);

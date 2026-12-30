@@ -4,7 +4,7 @@
 //   預報期可以先 wonders.prepare(gl, 'aurora')（只送出去編）；天空畫完的下一步 wonders.draw(gl, modelView, projection, { kind, strength, time, … })。
 //   光照建議值 wonderLight({ kind, strength, … })：和 odin-gfx-sky.mjs timeOfDay 同名的倍率，乘上去就好；強度 0＝全部 1。
 // 沒叫 draw、強度 0、條件不對（白天的極光、太高的太陽…）、或畫面裡沒有天空 → 一個 GL 呼叫都沒有，著色器也不編。
-import { METEOR_MAX, BOW, CURTAIN, WONDER_SHADERS } from './odin-sky-wonders-glsl.mjs';
+import { BOW, CURTAIN, WONDER_SHADERS } from './odin-sky-wonders-glsl.mjs';
 
 export const WONDERS = Object.freeze(['rainbow', 'aurora', 'meteors', 'eclipse', 'bloodmoon']);
 export const LOOP = 1200; // 秒：動作每 20 分鐘繞回同一刻，接得起來。著色器只收繞回後的相位，所以伺服器時刻（很大的數）直接給也不會抖
@@ -12,7 +12,7 @@ export const AIR_TOP = 0.156; // 沒給 airTop 時的地平線空氣高度（同
 export const SUN_RADIUS = 1.5, MOON_RADIUS = 1.8; // 度。真的都約 0.26 度，在手機上只有幾個像素；放大到和 odin-sky.mjs 畫的月亮一樣大（cos⁻¹ 0.9995 ≈ 1.8 度）
 const RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const num = (x, other) => (Number.isFinite(x) ? x : other), unitOf = v => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // 方位、仰角（度；北＝0、東＝90）→ Legacy 的世界方向（上方＝-y），同 odin-gfx-sky.mjs sunVector
 export const skyDirection = (elev, az) => [Math.sin(az * RAD) * Math.cos(elev * RAD), -Math.sin(elev * RAD), Math.cos(az * RAD) * Math.cos(elev * RAD)];
 export const elevationOf = v => Math.asin(Math.min(1, Math.max(-1, -unitOf(v)[1]))) / RAD;
@@ -77,44 +77,20 @@ export function wonderLight(o) {
   return NEUTRAL; // 彩虹、流星不改光
 }
 
-// ---- 流星 ----
-// 同一刻每位玩家算出同一批（只看時間）。每一道「線」每隔幾秒一顆；第一道是少見的火流星。全部從同一個輻射點散開（英仙座流星雨那種透視）。
-const LANES = [30, 64, 75, 80, 96, 120, 128, 150, 160, 192].map((every, i) => Object.freeze({ every, big: i === 0, gap: LOOP / every, off: i * 1.37 })); // every：20 分鐘裡幾次
-const rnd = (a, b, c) => { let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b) ^ Math.imul(c + 3, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+// ---- 流星 ----（什麼時候、在哪裡：odin-meteor-shower.mjs）
 export const wrapTime = t => { const x = num(t, 0) % LOOP; return x < 0 ? x + LOOP : x; };
-export const RADIANT = Object.freeze({ turn: 28, elev: 62 }), BEND = 0.12; // 輻射點：比觀賞方位偏右幾度、多高；每顆都是一條淺弧：從輻射點筆直出來，越走越往地面偏，走完偏掉長度的 12%（弧高＝長度的 3%，只彎一次）
-// 這一刻天上的流星寫進 out（Float32Array，每顆 12 個數，格式見 METEOR_VS uMeteor），回傳幾顆。az：流星集中在哪個方位左右
-export function activeMeteors(time, strength, az, out, own = false) { // own：火流星別人畫（odin-meteor-touch.mjs），這裡只剩一般的
-  const now = wrapTime(time), radiant = skyDirection(RADIANT.elev, az + RADIANT.turn); let n = 0;
-  for (let i = 0; i < LANES.length && n < METEOR_MAX; i++) {
-    const lane = LANES[i]; if (own && lane.big) continue; const at = (now + lane.off) % LOOP, k = Math.floor(at / lane.gap), r = j => rnd(i, k, j);
-    if (r(0) > (lane.big ? 0.25 + 0.75 * strength : strength) || (!lane.big && wrapTime(k * lane.gap - lane.off) % 30 > 14)) continue; // 強度＝出現的顆數；小的成串來：每 30 秒只有 14 秒有（安靜一陣、突然好幾顆）
-    const size = r(7) ** 3, life = lane.big ? 1.15 + 0.5 * r(1) : 0.25 + 0.3 * r(1) + 0.25 * size, after = lane.big ? (r(2) > 0.66 ? 3.2 : 0.3) : 0.2, age = at - k * lane.gap - r(3) * (lane.gap - life - after); // 餘跡：火流星和少數亮的才有
-    if (age < 0 || age > life + after) continue;
-    const from = skyDirection(16 + 46 * r(4), az + (r(5) * 2 - 1) * (lane.big ? 14 : 34)), pole = unitOf(cross(radiant, from)), side = cross(pole, from), far = Math.acos(Math.min(1, Math.max(-1, dot(from, radiant)))), way = side; // way：沿大圓離開輻射點
-    const long = (lane.big ? 20 : 5 + 8 * r(6) + 9 * size) * RAD * (0.45 + 0.55 * Math.sin(far)), run = Math.min(1, age / life), go = long * run, a = from, c = Math.cos(go), s = Math.sin(go), sign = dot(way, radiant) > 0 ? -1 : 1, low = pole[1] > 0 ? 1 : -1, sag = BEND * long * run * run, near = Math.cos(sag), off = Math.sin(sag) * low;
-    const light = lane.big ? 1.15 : 0.5 + 0.6 * size, // size：多半又細又暗又短，偶爾一顆粗的亮的長的
-      shine = age <= life ? light * smooth(0, 0.3, run) * (lane.big ? 1 : smooth(1, 0.72, run)) : 0, burst = lane.big ? Math.exp(-(((age - life * 0.86) / 0.11) ** 2)) : 0;
-    const trail = after ? (lane.big ? 0.42 : 0.2) * smooth(0.15, 0.7, run) * (1 - smooth(life * 0.8, life + after, age)) : 0, j = n * 12;
-    out[j] = a[0]; out[j + 1] = a[1]; out[j + 2] = a[2]; out[j + 3] = (lane.big ? 0.62 : 0.26 + 0.06 * r(8) + 0.14 * size) * RAD;
-    for (let q = 0; q < 3; q++) out[j + 4 + q] = (a[q] * c + way[q] * sign * s) * near + pole[q] * off;
-    out[j + 7] = shine; out[j + 8] = clamp01(1 - (lane.big ? 12 : 8) * RAD / Math.max(go, 1e-4)); out[j + 9] = trail; out[j + 10] = burst; out[j + 11] = low * sign * BEND * run / 4;
-    n++;
-  }
-  return n;
-}
 
 // ---- 這一格要畫什麼（純計算，不碰 GL）：null＝什麼都不做 ----
 // o：{ kind, strength 0～1, time 秒, sun／moon 方向（Legacy 世界座標，不必正規化）, night 0～1, cover 0～1, airTop 地平線空氣高度的正弦, toward 極光與流星朝哪個方位（度，預設北）, leaving }
 export function wonderPlan(o, modelView, projection) {
-  if (!o || !WONDERS.includes(o.kind) || !(o.strength > 0)) return null;
+  if (!o || !WONDERS.includes(o.kind) || !(o.strength > 0 || o.kind === 'meteors')) return null; // 流星預報期強度是 0，但那時就有流星：畫不畫只看有沒有流星（下面 stars.n）
   const strength = clamp01(o.strength), gate = wonderGate(o.kind, o);
   if (gate <= 0.004) return null;
-  const from = skyRows(modelView, projection);
-  if (from === null) return null;
+  const from = skyRows(modelView, projection), over = o.kind === 'meteors' && o.stars?.over === true; // over：俯視的流星，畫在人和地面的上空，不必有天空
+  if ((from === null && !over) || (o.kind === 'meteors' && !(o.stars?.n > 0))) return null;
   const body = o.kind === 'bloodmoon' ? o.moon : o.sun, sun = unitOf(body ?? skyDirection(o.kind === 'rainbow' ? 20 : 40, 180));
   return { kind: o.kind, strength, gate, from, body: sun, phase: wrapTime(o.time) / LOOP, time: wrapTime(o.time), toward: num(o.toward, 0), air: Math.min(0.9, Math.max(0.02, num(o.airTop, AIR_TOP))), clear: 1 - 0.92 * clamp01(num(o.cover, 0)), night: clamp01(num(o.night, 0)), leaving: o.leaving === true,
-    own: o.own === true, dim: clamp01(num(o.dim, 1)), double: clamp01(num(o.double, 1)), wipe: Math.max(0, num(o.wipe, 0)), side: o.side === -1 ? -1 : 1 }; // own、dim：流星雨互動給的（火流星它畫、暗流星看得到幾成）；double、wipe、side：彩虹的第二道多亮、從哪一端擦掉多少。都沒給＝原來的樣子
+    stars: o.stars ?? null, over, dim: clamp01(num(o.dim, 1)), double: clamp01(num(o.double, 1)), wipe: Math.max(0, num(o.wipe, 0)), side: o.side === -1 ? -1 : 1 }; // stars：流星 { data, n, over }（odin-meteor-shower.mjs）；dim：暗流星看得到幾成；double、wipe、side：彩虹的第二道多亮、從哪一端擦掉多少。都沒給＝原來的樣子
 }
 // 一個方向附近（半徑幾度的圓）有沒有進畫面：太陽、月亮不在畫面裡就不畫那一塊
 export function discInView(m, p, d, radius) {
@@ -130,7 +106,7 @@ export function discInView(m, p, d, radius) {
 const frameOf = d => { const up = Math.abs(d[1]) > 0.999 ? [0, 0, 1] : [0, -1, 0], right = unitOf(cross(d, up)), top = cross(right, d); return [...right, ...top, ...d]; }; // 右（方位增加的那邊）、上、朝它
 export function createWonders() {
   let vao = null, polls = 0, failed = false;
-  const programs = new Map(), view = new Float32Array(9), world = new Float32Array(9), stars = new Float32Array(METEOR_MAX * 12), counts = { compiled: 0, draws: 0 };
+  const programs = new Map(), view = new Float32Array(9), world = new Float32Array(9), counts = { compiled: 0, draws: 0 };
   const NEED = { rainbow: ['rainbow'], aurora: ['aurora'], meteors: ['meteors'], eclipse: ['dusk', 'sun'], bloodmoon: ['moon'] };
   function submit(gl, name) { // 送出去編，不等結果
     const src = WONDER_SHADERS[name], program = gl.createProgram(), parts = [[gl.VERTEX_SHADER, src.vertex], [gl.FRAGMENT_SHADER, src.fragment]].map(([type, text]) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); return s; });
@@ -167,12 +143,10 @@ export function createWonders() {
       strip(gl, CURTAIN.columns * 2 + 2, CURTAIN.layers);
     },
     meteors(gl, projection, plan) {
-      const n = activeMeteors(plan.time, plan.strength, plan.toward, stars, plan.own);
-      if (!n) return;
-      for (let i = 0; i < n; i++) for (const j of [7, 9, 10]) stars[i * 12 + j] *= plan.gate * plan.dim;
-      const at = aim(gl, 'meteors', projection, plan);
-      gl.uniform4fv(at.uMeteor, stars, 0, n * 12); gl.uniform2f(at.uLens, projection[5] / projection[0], projection[5]);
-      strip(gl, 4, n);
+      const { data, n } = plan.stars, k = plan.gate * plan.dim, at = aim(gl, 'meteors', projection, plan);
+      gl.uniform4fv(at.uMeteor, data, 0, n * 12); gl.uniform4f(at.uLens, projection[5] / projection[0], projection[5], k, plan.over ? 1 : 0);
+      if (plan.over) gl.disable(gl.DEPTH_TEST);
+      strip(gl, 4, n); if (plan.over) gl.enable(gl.DEPTH_TEST);
     },
     eclipse(gl, projection, plan, modelView) {
       const e = eclipseState(plan.strength, plan.leaving), sky = 1 - (1 - e.sky) * plan.gate, at = aim(gl, 'dusk', projection, plan);
@@ -196,16 +170,16 @@ export function createWonders() {
   }
   return {
     // 預報期先把著色器送出去編（不等）；不叫也可以，第一次畫時才編
-    prepare(gl, kind) { if (!failed) for (const name of NEED[kind] ?? []) if (!programs.has(name)) submit(gl, name); },
+    prepare(gl, kind) { for (const name of NEED[kind] ?? []) if (!programs.has(name)) submit(gl, name); },
     // 天空畫完、模型畫之前。Legacy 的狀態（深度測試 LEQUAL、寫深度、混色 SRC_ALPHA／ONE_MINUS_SRC_ALPHA）原樣還回去。回傳這一格有沒有畫
     draw(gl, modelView, projection, o) {
-      if (failed) return false;
       const plan = wonderPlan(o, modelView, projection);
       if (!plan) return false;
       try {
         this.prepare(gl, plan.kind);
         for (const name of NEED[plan.kind]) if (!ready(gl, name)) return false;
-      } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky wonders unavailable', error); return false; }
+        failed = false;
+      } catch (error) { failed = true; this.free(gl); throw error; } // 誰叫的誰決定停多久（odin-weather-stage.mjs guard）；下一次畫時重編
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) { view[col * 3 + row] = modelView[col * 4 + row]; world[col * 3 + row] = modelView[row * 4 + col]; }
       vao ??= gl.createVertexArray(); // 空的：沒有任何頂點資料，也不動 Legacy 預設那一個
       const before = counts.draws, plain = plan.kind === 'eclipse' || plan.kind === 'bloodmoon';

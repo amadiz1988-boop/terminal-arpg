@@ -1,28 +1,31 @@
 // G8L-211 全服氣象事件在頁面這一端的總管：播報條、小地圖標示、彩虹橋小頭像、「飛到現場看」與「回去繼續狩獵」、舞台畫面。
 // 天氣（events：伺服器總開關，網址 ?weatherart=0 可以自己關）或航班（flights：伺服器 ships）有一個開著，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
-import { serverNow } from './odin-gfx-sky.mjs';
-import { eventsAt, noticesNow } from './odin-weather-events.mjs';
+import { environment, serverNow } from './odin-gfx-sky.mjs';
+import { eventsAt, noticesNow, setWeatherOrders } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
 import { withFlights } from './odin-weather-flights.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
-import { Anchor } from './odin-weather-talk.mjs';
+import { portrait } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.84152f5cafc9a85d.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.6314e771e47ea263.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
+// 流星雨預報期天黑了就看得到（odin-meteor-shower.mjs，發布三分鐘後），那時就能去
+const early = (e, ms) => e.kind === 'meteors' && ms >= e.phases.announce + 3 * 60e3 && environment(e.map, ms).tod.night > 0.75;
 // 「飛到現場看」：去哪裡（odin-weather-spots.mjs visitOf）、能不能去、不能的話為什麼。沒有可以去看的地方＝null，只播報、不出按鈕
 export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.to) { // e.to：航班自己帶著（登船口旁、岸上看進站的地方；null＝不能去）
   if (ms >= e.phases.clear || !to) return null;
-  const why = state.map === to.map ? (e.to ? `你已經在${e.placeName}了，登船口在 ${to.at.join('、')}` : '你已經在這張地圖上了') : !state.map ? '角色資料還沒到，請稍候' : e.phases.warn && ms < e.phases.warn ? `還沒開始，約 ${Math.max(1, Math.round((e.phases.warn - ms) / 60e3))} 分後才看得到` : null;
+  const why = state.map === to.map ? (e.to ? `你已經在${e.placeName}了，登船口在 ${to.at.join('、')}` : '你已經在這張地圖上了') : !state.map ? '角色資料還沒到，請稍候' : e.phases.warn && ms < e.phases.warn && !early(e, ms) ? `還沒開始，約 ${Math.max(1, Math.round((e.phases.warn - ms) / 60e3))} 分後才看得到` : null;
   return { text: e.to ? '前往' : '飛到現場看', why, to };
 }
 
 // 開著的時候掛在 globalThis.roWeather（app.js 收到狀態、彩虹橋畫好格子時各叫一次）；沒開＝undefined。
 // page：app.js 給的幾個動作。state() → { charId, map, hunting, home }（home：正在掛機的地圖）；town(to, scene)、back(map)：走彩虹橋（to＝visitOf 給的目的地）；stage()：奧丁之眼的舞台
-export function createWeatherLive({ page, events = true, flights = false, doc = document, store = globalThis.localStorage, now = clock }) {
+export function createWeatherLive({ page, events = true, flights = false, orders = [], doc = document, store = globalThis.localStorage, now = clock }) {
+  if (events) setWeatherOrders(orders); // 點播單（伺服器推送的）：事件、播報、標示、舞台全部照同一份算
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
   const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
@@ -62,7 +65,7 @@ export function createWeatherLive({ page, events = true, flights = false, doc = 
 
   // ── 彩虹橋大地圖：小頭像貼在那一格旁邊（格子由 world-map-grid-config 的歸屬決定，不用手抓座標）──
   const faceOf = (index, e) => { const n = noticesNow(now()).find(x => x.event.id === e.id), voice = n && voiceFor(index, n.words, n.host); return index.hosts.find(h => h.voice_id === voice) ?? index.hosts[0]; }; // 和播報同一位
-  const anchorIn = (inner, index, e) => { const h = faceOf(index, e); return new Anchor(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }, ''); };
+  const anchorIn = (inner, index, e) => { const h = faceOf(index, e); return portrait(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }); };
   function clearPins() { clearTimeout(pinTimer); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; shut(); }
   async function bridge(cells, nodes) {
     clearPins(); if (!on || !nodes) return; css();
@@ -98,10 +101,12 @@ export function createWeatherLive({ page, events = true, flights = false, doc = 
   // ── 奧丁之眼的舞台：眼睛要開了才載 ──
   function stage() {
     if (!on) return; if (art) { art.start(); ship?.start(); return; }
-    artLoad ??= Promise.all([page.stage(), events ? import('./odin-weather-stage.mjs') : null, flights ? import('./odin-ship-stage.mjs') : null]).then(([s, m, sail]) => { art = s?.weather?.(P => { if (!sail) return m.installWeatherArt(P); ship = sail.installShip(P); if (!m) return { start() {}, stop() {}, face() {} }; return m.installWeatherArt({ ...P, tuneEnvironment: ship.tune }); }) ?? null; if (!art) { artLoad = null; return; } if (!on) { art.stop(); ship?.stop(); } else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
+    artLoad ??= Promise.all([page.stage(), events ? import('./odin-weather-stage.mjs') : null, flights ? import('./odin-ship-stage.mjs') : null]).then(([s, m, sail]) => { art = s?.weather?.(P => { if (!sail) return m.installWeatherArt(P); ship = sail.installShip(P); const a = m ? m.installWeatherArt({ ...P, tuneEnvironment: ship.tune }) : { start() {}, stop() {}, face() {} }, renew = a.contextRestored; return Object.assign(a, { contextRestored() { renew?.(); ship.contextRestored(); } }); }) ?? null; if (!art) { artLoad = null; return; } if (!on) { art.stop(); ship?.stop(); } else if (wanted) art.face(wanted); }).catch(error => { artLoad = null; console.warn('Odin weather art unavailable', error); });
   }
   const api = {
     set(next) { if (next === on) return; on = next; globalThis.roWeather = on ? api : undefined; if (on) { news.set({ on: true, index: PACK }); voyage?.set(true); paintBack(); } else { news.set(null); voyage?.set(false); art?.stop(); ship?.stop(); clearPins(); paintBack(); doc.querySelector('link[data-weather-live]')?.remove(); } },
+    // 點播單換了（新增／取消）：整份換掉、播報立刻重看當下（馬上開始的那張現在就播），舞台一秒內自己跟上，不用重新整理
+    orders(list) { if (!events) return; setWeatherOrders(list ?? []); markedAt = -Infinity; if (on) news.look(); },
     stage, marks, bridge, tap: (x, y) => voyage?.tap(x, y) ?? false, state() { paintBack(); voyage?.look(); if (flights && on && page.state().map !== lastMap) { lastMap = page.state().map; news.look(); } }, fly, news, art: () => art,
   };
   return api;

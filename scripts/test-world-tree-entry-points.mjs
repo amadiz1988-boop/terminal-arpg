@@ -69,10 +69,13 @@ const registrations = new Map();
 for (const file of readdirSync(dash).filter((f) => f.endsWith('.mjs')))
   for (const m of read(dash, file).matchAll(/registerServiceEntry\('([A-Z_]+)'/g)) registrations.set(m[1], file);
 const view = read(dash, 'service-entry.mjs');
+const homeCards = JSON.parse(read(root, 'ops/ro-stack/world-tree-services/home.json'));
 for (const kind of SERVICE_KINDS) {
   const tab = kind.toLowerCase();
   const buttons = portal.match(new RegExp(`<button[^>]*class="world-tree-service"[^>]*data-tab="${tab}"[^>]*>`, 'g')) ?? [];
-  assert.equal(buttons.length, 1, `WORLD_TREE_BUTTON_MISSING ${kind}`);
+  // home.json 裡還沒開放的卡片不能有按鈕，其他的照樣要有。
+  const closed = homeCards.some(card => card.id === tab && card.open === false);
+  assert.equal(buttons.length, closed ? 0 : 1, `${closed ? 'WORLD_TREE_BUTTON_NOT_OPEN_YET' : 'WORLD_TREE_BUTTON_MISSING'} ${kind}`);
   assert.ok(new RegExp(`<section id="${tab}"`).test(html), `SERVICE_PANEL_MISSING ${kind}`);
   assert.ok(registrations.has(kind), `SERVICE_REGISTRATION_MISSING ${kind}`);
   assert.ok(loaded.has(registrations.get(kind)), `SERVICE_REGISTRATION_NOT_LOADED ${kind} ${registrations.get(kind)}`);

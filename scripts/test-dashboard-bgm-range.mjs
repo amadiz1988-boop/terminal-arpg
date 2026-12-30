@@ -19,8 +19,9 @@ const badHash = '/assets/ui-themes/test/bgm.0000000000000000.mp3';
 const plain = '/ro/client/bgm/range-fixture.mp3';
 // tw-bgm R2: a client mp3 named by its content; the same 16 hex in upper case or outside /ro/client is not a content name.
 const named = `/ro/client/bgm/tw.${digest.slice(0, 16)}.mp3`, namedUpper = `/ro/client/bgm/tu.${digest.slice(0, 16).toUpperCase()}.mp3`, namedMaps = `/ro/maps/tw.${digest.slice(0, 16)}.mp3`;
+const spoken = `/ro/client/weather/board.${digest.slice(0, 16)}.ogg`; // 天氣主播、船上廣播：iPhone 直接播網址時一定先要一小段（206）
 const paths = [hashed, badHash, '/assets/ui-themes/test/plain.mp3', '/other.mp3',
-  '/ro/maps/test.mp3', '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4', named, namedUpper, namedMaps];
+  '/ro/maps/test.mp3', '/ro/client/bgm/large.mp3', '/assets/ui-themes/test/plain.mp4', named, namedUpper, namedMaps, spoken];
 let work, child, port;
 
 test.before(async () => {
@@ -280,6 +281,12 @@ test('content-named client MP3 is immutable with its name hash as strong ETag, o
     assert.equal(response.headers.etag, `"${digest.slice(0, 16)}"`);
     assert.match(response.headers['last-modified'], / GMT$/);
   }
+});
+
+test('content-named OGG answers a byte range with 206, its type and its name hash', {timeout: 30_000}, async () => {
+  const response = await call({range: 'bytes=2-5'}, 'GET', spoken);
+  assert.deepEqual([response.status, response.headers['content-type'], response.headers['content-range'], response.headers['content-length'], response.headers.etag, response.body.toString()],
+    [206, 'audio/ogg', 'bytes 2-5/16', '4', `"${digest.slice(0, 16)}"`, '2345']);
 });
 
 test('content-named MP3 If-None-Match beats Range: 304 without disk reads; another tag streams', {timeout: 30_000}, async () => {

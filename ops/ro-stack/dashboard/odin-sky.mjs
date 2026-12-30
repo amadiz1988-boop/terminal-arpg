@@ -89,17 +89,17 @@ export const FAR_GLSL = [
 let farMap = { width: 1e6, height: 1e6, sheet: () => null }, farAir = [0, 0, 0]; // 這張圖：長寬、水位（往下為正）、水在哪裡 mask（貼圖）、水面從哪到哪 box（x、z 最小，x、z 最大）、sheet(tick)＝這一格的水面圖
 export const setFarMap = next => { farMap = next; };
 export const GUST = Object.freeze({ k: 1 / 9, speed: 1 / 44000, lap: '(w.g * 0.308 + w.b * 0.572 - 0.44)' }); // 自己的水在遠處看到的風斑，圖裡靠邊那一帶（odin-fresh-glsl.mjs）和圖外畫同一張，接縫才看不出來：一張鋪 9 格（鋪大了一坨一坨像雲）、五秒漂一格；lap：讀到的那一點 w 比平均亮多少
-const OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (airOn && farMap.own ? OWN : farMap.sheet(tick)); // 自己的水（只有沉浸才接到圖外，空拍機照舊）：不透明、沒有原廠的起伏
+const OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (farMap.own ? OWN : farMap.sheet(tick)); // 自己的水接到圖外（沉浸、城鎮空拍機都是）：不透明、沒有原廠的起伏
 export const farOwn = (body, gust) => { farMap.own = body; farMap.gust = gust; }; // 河湖池每格說：現在圖裡畫的是自己的水（它自己的顏色、風斑那張圖長住在第幾格），還是原廠的（null）
 // 圖裡的水面從哪到哪：在這裡面就看不到圖外，天空只畫水底的顏色。自己的水往內縮一格（最外圈那一格不透明，蓋得住）：畫布有多重取樣時（電腦、玻璃關）圖邊那一列水面只蓋到一部分，露出來的要是圖外的水，不然是一條霧色的細線
 const innerBox = own => (own && farMap.box ? farMap.inner ??= farMap.box.map((v, i) => v + (i < 2 ? 1 : -1)) : farMap.box);
-export function farRim() { // 自己的水在哪裡接上圖外的水：水面的範圍，離地圖邊 16 格以上的那幾邊放到很遠（waterMask 補到邊也是這麼遠）；不必接＝null
-  const { box, width, height, own } = farMap; if (!airOn || !own || !box) return null; farMap.rim ??= box.map((v, i) => (i < 2 ? (v < 16 ? v : -1e6) : [width, height][i - 2] - v < 16 ? v : 1e6)); return farMap.rim.some(v => Math.abs(v) < 1e6) ? farMap.rim : null;
+export function farRim() { // 自己的水在哪裡接上圖外的水（看得到天邊時：沉浸、城鎮空拍機）：水面的範圍，離地圖邊 16 格以上的那幾邊放到很遠（waterMask 補到邊也是這麼遠）；不必接＝null
+  const { box, width, height, own } = farMap; if (!(airOn || tour) || !own || !box) return null; farMap.rim ??= box.map((v, i) => (i < 2 ? (v < 16 ? v : -1e6) : [width, height][i - 2] - v < 16 ? v : 1e6)); return farMap.rim.some(v => Math.abs(v) < 1e6) ? farMap.rim : null;
 }
 // 天邊的顏色：地平線以下、遠到看不清楚的東西（圖外、地圖邊的地、海、房子、遠山腳）一律收成這一個，才不會露出輪廓（使用者 12/29：遠處兩根直條、白色平台、直角色塊）。
 // 以前地圖邊另外有一個暗一點的顏色 near，海、陸、每段邊的高低一換就是一條直邊。地圖邊多半是海的圖就是霧色（海景已定案）；黃昏少靠地平線色一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farHaze(rgb) {
-  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] - c) * k);
+  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] * airTint[i] - c) * k);
 }
 export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farTop = () => Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower); // 天邊的霧爬多高（仰角正弦）
@@ -349,9 +349,11 @@ const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
 let seenSun = { up: null, turn: 0, k: 1, moon: 0 }; // moon：夜景照片（裡面有一顆月亮）還看得到幾成
 export const photoSun = () => seenSun;
 const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
+// 日蝕、血月時地平線那一帶剩幾成亮（odin-sky-wonders.mjs wonderLight 的 air；odin-gfx.mjs applyFog 每格說一次）：天空低處、遠處的霧、圖外、海、遠山都從 skyAir／farHaze 拿顏色，乘在這裡就一起暗、一起亮回來
+const FULL = Object.freeze([1, 1, 1]); let airTint = FULL; export const setAirTint = rgb => { airTint = rgb ?? FULL; };
 export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
-  return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
+  return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest) * airTint[c]);
 }
 export function setSkyAir(next) { sky = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）。haze：遠處的東西不往地平線色靠幾成（沒寫＝one）
 // 狩獵沉浸（odin-hunt-stage.mjs）說的兩件事，地面著色器（odin-gfx.mjs）也看——airOn：遠處要淡進天空；一般俯視不加（使用者評過變差）。

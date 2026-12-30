@@ -186,6 +186,12 @@ const convertedCurrency = r => {
   const marked = r.rewards.filter(v => v?.currency !== undefined), total = marked.reduce((n, v) => n + v.currency, 0);
   return marked.every(v => uint(v.currency, 1) && (v.tier === 'D' || v.tier === 'E')) && (total ? r.currencyConverted === total : r.currencyConverted === undefined) ? total : null;
 };
+// `registered`: it went into the costume wardrobe instead of the bag. D or E, one of each costume, never tokens as well.
+const registeredFits = rows => {
+  const marked = rows.filter(v => v?.registered !== undefined);
+  return new Set(marked.map(v => v.itemId)).size === marked.length &&
+    marked.every(v => v.registered === true && v.currency === undefined && v.amount === 1 && (v.tier === 'D' || v.tier === 'E'));
+};
 export function validGachaDrawReceipt(r) {
   const p = r?.request, n = p?.drawCount, converted = Array.isArray(r?.rewards) ? convertedCurrency(r) : null;
   return r?.schema === 'g8l125-gacha-receipt/1' && r.operation === 'GACHA_DRAW' &&
@@ -202,7 +208,7 @@ export function validGachaDrawReceipt(r) {
     r.weeklyCountAfter === r.weeklyCountBefore + (p.machineId === 'refine' ? n : 0) &&
     Array.isArray(r.prices) && r.prices.length === n && r.prices.every(v => uint(v, 1)) &&
     r.prices.reduce((a,b) => a+b, 0) === r.currencySpent &&
-    Array.isArray(r.rewards) && r.rewards.length === n && r.rewards.every(v => uint(v?.itemId, 1) &&
+    Array.isArray(r.rewards) && r.rewards.length === n && registeredFits(r.rewards) && r.rewards.every(v => uint(v?.itemId, 1) &&
       v.itemId !== 60000 && uint(v.amount, 1) && typeof v.tier === 'string' && v.tier.length > 0);
 }
 // The final receipt must agree with the refreshed Native inventory, including
@@ -221,7 +227,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   }
   const added = new Map(), rewards = new Map();
   for (const row of remaining) if (row.amount) added.set(row.itemId, (added.get(row.itemId) || 0) + row.amount);
-  for (const v of r.rewards) if (!v.currency) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
+  for (const v of r.rewards) if (!v.currency && !v.registered) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
 export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null, abandon = abandonCommand } = {}) {
@@ -484,7 +490,7 @@ export function openRedeemQuick(page, rows, { onConfirm, now } = {}) {
   const plan = tiers => gachaBatchPlan(rows, tiers, keep);
   const kinds = make('div', 'iosx-kinds'), step = make('div', 'iosx-step'), sum = make('p', 'iosx-quick-sum'), go = button('兌換', 'iosx-done', () => {
     const picked = plan(chosen); if (!picked.cards) return;
-    close(); confirmPreciousRedeem(page, picked.picks, () => onConfirm(picked), { ...(now ? { now } : {}) });
+    close(); confirmPreciousRedeem(page, picked.picks, () => onConfirm(picked), now ? { now } : {});
   });
   const draw = () => {
     kinds.replaceChildren(...BATCH_KINDS.map(([tier, label]) => {

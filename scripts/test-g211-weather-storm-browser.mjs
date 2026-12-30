@@ -17,6 +17,10 @@ test('雷暴測試頁', async t => {
     await t.test('俯視時主角那一塊留空，雲從四周壓過來', async () => { const hole = await page.evaluate(() => { const { lab } = window; lab.go({ view: 'near', n: 1, level: 1, calm: false, ms: lab.marks.from + 11500 }); lab.paint(true); const gl = document.getElementById('c').getContext('webgl2'), tint = y => { const b = new Uint8Array(4 * 390 * 40); gl.readPixels(0, y, 390, 40, gl.RGBA, gl.UNSIGNED_BYTE, b); let s = 0; for (let i = 0; i < b.length; i += 4) s += b[i + 2] - b[i + 1]; return s / (b.length / 4); }; return { mid: tint(400), edge: tint(790) }; }); assert.ok(hole.edge > hole.mid + 5, JSON.stringify(hole)); });
     await t.test('最後一道前：陣、碎石、24 個人的火花，不超過 12 次', async () => { const r = await probe('hit', -700); clean(r); assert.ok(r.draws >= 5 && r.draws <= 12, `${r.draws}`); assert.ok(r.brighter > 0.02, JSON.stringify(r)); });
     await t.test('天雷柱：看得到、不超過 14 次', async () => { const r = await probe('hit', 200); clean(r); assert.ok(r.brighter > 0.2, JSON.stringify(r)); assert.ok(r.draws >= 6 && r.draws <= 14, `${r.draws}`); });
+    await t.test('最省的第 3 級：雷雲、陣、天雷柱都還在（天氣進行中不准消失）', async () => {
+      const cloud = await probe('from', 11000, { n: 1, level: 3 }), rune = await probe('hit', -700, { n: 1, level: 3 }), pillar = await probe('hit', 200, { n: 1, level: 3 }); [cloud, rune, pillar].forEach(clean);
+      assert.ok(cloud.darker > 0.5, JSON.stringify(cloud)); assert.ok(rune.draws > cloud.draws && rune.brighter > 0.02, JSON.stringify(rune)); assert.ok(pillar.brighter > 0.2, JSON.stringify(pillar));
+    });
     await t.test('遠處：看得到閃電；雲裡：只亮一側', async () => { const far = await probe('far', 60, { view: 'street' }); clean(far); assert.equal(far.draws, 2); assert.ok(far.brighter > 0.2); const cloud = await probe('cloud', 40, { view: 'street' }); clean(cloud); assert.equal(cloud.draws, 1); });
     await t.test('之後：焦痕還在、煙散了', async () => { const smoke = await probe('hit', 2000), later = await probe('hit', 12000); clean(later); assert.ok(smoke.draws > later.draws && later.draws <= 4, `${smoke.draws} ${later.draws}`); assert.ok(later.darker > 0.0005); });
     await t.test('減少動態比較暗；第 4 級只剩閃電和閃光', async () => {

@@ -10,6 +10,7 @@ import { bump, rush, stagger, sway } from './odin-ship-sway.mjs';
 import { createCrew } from './odin-ship-crew.mjs';
 import { createShipDraw, eyeOf, legacyView, lightOf, mm, mul, outside, project, rot, tr, worldView } from './odin-ship-draw.mjs';
 import { quakeAt } from './odin-strike-quake.mjs';
+import { noteFault } from './odin-hunt-diary.mjs';
 
 const RAD = Math.PI / 180, ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 export const SEAT = Object.freeze({ at: Object.freeze([241.138, 52, -8.675]), k: 1.8, scl: Object.freeze([2.9, 2.7, 2.7]), focus: Object.freeze([240, 45, 0]), radius: 60, roof: 13 }); const SEA_SEAT = Object.freeze({ at: Object.freeze([41, 42, -1.4]), k: 1, scl: Object.freeze([1.35, 1.35, 1.35]), focus: Object.freeze([66, 42, 26]), radius: 64, roof: 8.5 }), SEATS = { air: SEAT, ship: SEA_SEAT }; // 海船的甲板和岸上看的一樣大； 甲板地圖和我們的船怎麼對：船心在甲板座標的哪裡、甲板一格是船外幾分之一格
@@ -24,7 +25,7 @@ export function spinOf(f, ms) { const s = (ms - f.openAt) / 1000, run = (ms - f.
 export function installShip(P, { fetch, now = null } = {}) {
   const { Renderer, Sky, EffectManager, EntityManager, Camera, Session, Altitude, gfx } = P, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, ''); let on = true, draw = null, faults = 0, held = null, k = 1, storm = false, tuner = env => env; const last = { draws: 0, ms: 0 };
   const clock = () => now?.() ?? gfx.clock(), high = (x, y) => Altitude.getCellHeight(x - 0.5, y - 0.5) || 0;
-  const guard = fn => { try { return fn(); } catch (error) { if (++faults === 1) console.warn('Odin ship unavailable', error); on = false; return null; } }; // 出錯＝整個退場，畫面照舊
+  let rest = 0; const guard = fn => { if (performance.now() < rest) return null; try { return fn(); } catch (error) { faults++; rest = performance.now() + 30e3; console.warn('Odin ship unavailable', error); noteFault('ship', error); return null; } }; // 出錯＝先退場 30 秒再試，畫面照舊；錯誤寫進手機紀錄（同天氣，odin-weather-stage.mjs guard）
   const art = () => (draw ??= createShipDraw({ gl: Renderer.gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL, ...fetch && { fetch } })), sea = createShipSea(o => gfx.openSea(o)), drop = () => { draw?.dispose(); draw = null; sea.leave(); };
   let spots = null; const walkable = (x, y) => (Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE) !== 0 && (deckKind(clean(P.map())) !== 'ship' || aboard(DECK.ship, x, y)), me = () => Session.Entity?.position ?? null, seen = eye => { const p = me(); return p ? [p[0], p[1], p[2] + 1.5, ss(11, 17, eye[2] - p[2])] : null; }; // 鏡頭比主角高很多＝平常的俯視：船讓開
   const crew = createCrew({ from: () => DECK[deckKind(clean(P.map())) ?? 'air'].from, make: (who, x, y) => P.figure(`${who}:v1`, 'SHIP_CREW', x, y), drop: e => EntityManager.remove(e.GID), alive: e => EntityManager.get(e.GID) === e, me, walkable, high: (x, y) => Altitude.getCellHeight(x, y), spots: () => (spots ??= onDeck()), taken: (x, y) => { let hit = false; EntityManager.forEach(e => { if (e.GID !== 'SHIP_CREW' && Math.round(e.position[0]) === x && Math.round(e.position[1]) === y) hit = true; }); return hit; } });
@@ -35,7 +36,8 @@ export function installShip(P, { fetch, now = null } = {}) {
     return (own ? [own] : ['air', 'ship'].filter(k => BERTH[k][map])).map(kind => { const ms = clock(), f = flightAt(kind, ms, GAME_EPOCH), l = flightLeg(f, ms); last.over = l.map; return { kind, map, deck: own !== null, ms, f, l: own || l.map === map ? l : null }; });
   }
   const scene = () => shores()[0] ?? null;
-  const base = (VP, eye, sun, o = {}) => { const env = gfx.shadowLight.env, look = P.skyLook(), L = lightOf(env.tod), dim = env.weather.sunDim ?? 1; return { VP, eye, sun, sunC: L.sunC.map(c => c * dim), skyC: L.skyC, lowC: L.lowC, tint: L.tint, expo: L.expo, night: L.night, rim: look.horizon ?? [0.74, 0.87, 0.98], haze: 1500, T: clock() / 1000 % 3600, wind: [0.8, 0.45], ...o }; };
+  const rimOf = env => (P.skyLook().horizon ?? [0.74, 0.87, 0.98]).map((c, i) => c * (env.air?.[i] ?? 1)); // 天邊的顏色；日蝕時跟著暗（odin-weather-stage.mjs tuned 的 air）
+  const base = (VP, eye, sun, o = {}) => { const env = gfx.shadowLight.env, L = lightOf(env.tod), dim = env.weather.sunDim ?? 1; return { VP, eye, sun, sunC: L.sunC.map(c => c * dim), skyC: L.skyC, lowC: L.lowC, tint: L.tint, expo: L.expo, night: L.night, rim: rimOf(env), haze: 1500, T: clock() / 1000 % 3600, wind: [0.8, 0.45], ...o }; };
   const sunNow = () => { const S = gfx.shadowLight.sun, n = Math.hypot(...S) || 1, v = [S[0] / n, S[2] / n, Math.max(0.12, -S[1] / n)], m = Math.hypot(...v); return v.map(c => c / m); };
   const tilt = (P0, kind) => { const R = rot(P0.heading, P0.pitch, P0.roll); return kind === 'ship' ? R : mm(R, rot(90, 0, 0)); }; // 飛空艇模型的船頭朝 +y，海船朝 +x
 
@@ -70,7 +72,7 @@ export function installShip(P, { fetch, now = null } = {}) {
   function seaView(s, o, [gl, mv, proj]) { // 海船的甲板：港口 → 海 → 自己的船（水面以下不畫）
     const d = art(), sun = sunNow(), { p, R, V } = o, eye = eyeOf(V), VP = project(V, proj, 0.6, 9000), far = Float32Array.from(proj, (v, i) => (i === 10 ? (9000.6 / (0.6 - 9000)) : i === 14 ? 2 * 9000 * 0.6 / (0.6 - 9000) : v)), env = gfx.shadowLight.env, back = tr(R), here = mul(back, sun), W = worldView(mv), near = project(W, proj, ...planes(proj)), { at, scl, focus, radius, roof } = SEA_SEAT, wind = mul(back, [0.8, 0.45, 0]);
     d.begin(base(VP, eye, sun)); d.port({ VP, map: s.l.map }); last.draws += d.end();
-    sea.draw(gl, { V, proj: far, env, color: P.skyLook().horizon ?? [0.74, 0.87, 0.98], level: gfx.level(), t: s.ms }, s.f, s.l.map);
+    sea.draw(gl, { V, proj: far, env, color: rimOf(env), level: gfx.level(), t: s.ms }, s.f, s.l.map);
     d.begin(base(near, eyeOf(W), here, { haze: 4000, wind: wind.slice(0, 2) })); d.wipeDepth();
     d.ship({ kind: 'ship', plank: gangway(s.f, s.ms).gang < 0.5, VP: near, pos: [...at], R: rot(0, 0, 0), scl: [...scl], spin: 0, sun: here, sunAz: Math.atan2(sun[1], sun[0]), focus: [...focus], radius, seen: seen(eyeOf(W)), roof, cut: [...R[2], p.z - mul(R, at)[2] - BERTH.ship[s.l.map].water] }); last.draws += d.end();
   }
@@ -109,8 +111,8 @@ export function installShip(P, { fetch, now = null } = {}) {
     try { return people.apply(this, args); } finally { for (const [m, own, had] of moved) if (had) m.renderEntity = own; else delete m.renderEntity; }
   };
   P.tuneEnvironment((env, map, ms) => tuner(isDeck(clean(map)) && !env.indoor ? { ...env, weather: { ...WEATHER.clear, wind: deckKind(clean(map)) === 'ship' ? 0.35 : 0.9, cloud: 0.4, wet: 0, puddle: 0, kind: 'clear', windDir: [0.87, 0.49] }, wind: gust(deckKind(clean(map)) === 'ship' ? 0.35 : 0.9, ms / 1000) } : env, map, ms)); // 雲上沒有雨雪，風大一點
-  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { draw = null; sea.leave(); });
   return {
+    contextRestored() { draw = null; sea.leave(); }, // 換了新的 WebGL 環境（同天氣事件）
     tune: fn => { tuner = fn; }, // 天氣事件（odin-weather-stage.mjs）接在後面，兩邊都有效
     calm(next) { k = next; }, storm(next) { storm = next; }, // 1 正常、0.5 系統減少動態、0.3 正在打字、0 關閉
     stop() { on = false; crew.leave(); drop(); held = null; }, start() { on = true; },

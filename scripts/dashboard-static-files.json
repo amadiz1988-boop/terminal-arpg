@@ -389,6 +389,7 @@
     "odin-sea-surge.mjs",
     "odin-wade.mjs",
     "odin-trip-lines.mjs",
+    "odin-chat-patience.mjs",
     "odin-npc-chat.mjs",
     "odin-npc-voice.mjs",
     "odin-npc-sys-lines.mjs",
@@ -1061,6 +1062,7 @@
     "odin-sky-wonders-glsl.mjs",
     "odin-bloodmoon-touch.mjs",
     "odin-eclipse-touch.mjs",
+    "odin-meteor-shower.mjs",
     "odin-meteor-touch.mjs",
     "odin-rainbow-touch.mjs",
     "odin-sky-events.mjs",
@@ -1098,6 +1100,7 @@
     "odin-ship-now.mjs",
     "odin-ship-sway.mjs",
     "odin-weather-events.mjs",
+    "odin-weather-orders.mjs",
     "odin-weather-marks.mjs",
     "odin-weather-news.css",
     "odin-weather-news.mjs",
@@ -1137,6 +1140,17 @@
     "portable-session.mjs",
     "qty-stepper.mjs",
     "portable-service.mjs",
+    "wardrobe-bag.mjs",
+    "wardrobe-contract.mjs",
+    "wardrobe-list.mjs",
+    "wardrobe-looks.generated.mjs",
+    "wardrobe-model.mjs",
+    "wardrobe-notice.mjs",
+    "wardrobe-session.mjs",
+    "wardrobe-shell.mjs",
+    "wardrobe-slots.generated.mjs",
+    "wardrobe-ui.css",
+    "wardrobe-ui.mjs",
     "service-back.mjs",
     "service-ahead.mjs",
     "service-link.mjs",
@@ -1147,3 +1161,4 @@
     "poc/gacha-v1/preview.mjs"
   ]
 }
+

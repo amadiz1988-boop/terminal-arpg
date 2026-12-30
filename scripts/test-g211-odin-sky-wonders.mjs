@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sunVector, timeOfDay } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { LOOP, NEUTRAL, BEND, RADIANT, WONDERS, activeMeteors, bloodState, createWonders, discInView, eclipseState, obscured, skyDirection, skyRows, wonderGate, wonderLight, wonderPlan } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
-import { METEOR_MAX } from '../ops/ro-stack/dashboard/odin-sky-wonders-glsl.mjs';
+import { LOOP, NEUTRAL, WONDERS, bloodState, createWonders, discInView, eclipseState, obscured, skyDirection, skyRows, wonderGate, wonderLight, wonderPlan } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 import { serve } from './sky-wonders-demo/serve.mjs';
 
 const RAD = Math.PI / 180, W = 160, H = 320;
@@ -15,8 +14,10 @@ function camera(yaw, pitch, fov = 60) {
 // 畫面第 x、y 點（y 從下往上）看的方向
 const rayOf = ({ mv, proj }, x, y) => { const e = [((x + 0.5) / W * 2 - 1) / proj[0], ((y + 0.5) / H * 2 - 1) / proj[5], -1], d = [0, 1, 2].map(i => mv[i * 4] * e[0] + mv[i * 4 + 1] * e[1] + mv[i * 4 + 2] * e[2]), n = Math.hypot(...d); return d.map(v => v / n); };
 const angle = (a, b) => Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0))) / RAD;
+// 一顆流星（格式見 odin-sky-wonders-glsl.mjs METEOR_VS）：從 a 飛到 b
+const star = (a, b, over = false) => ({ data: [...a, 0.02, ...b, 1.2, 0, 0.5, 0, 0.03], n: 1, over });
 const NIGHT = { night: 1, cover: 0 }, LOW_SUN = skyDirection(12, 270), SUN = skyDirection(45, 180), MOON = skyDirection(35, 140);
-const GOOD = { rainbow: { sun: LOW_SUN, night: 0 }, aurora: NIGHT, meteors: { ...NIGHT, time: 130.7 }, eclipse: { sun: SUN, night: 0 }, bloodmoon: { ...NIGHT, moon: MOON } };
+const GOOD = { rainbow: { sun: LOW_SUN, night: 0 }, aurora: NIGHT, meteors: { ...NIGHT, stars: star(skyDirection(38, 8), skyDirection(24, -4)) }, eclipse: { sun: SUN, night: 0 }, bloodmoon: { ...NIGHT, moon: MOON } };
 const VIEW = { rainbow: camera(90, 25), aurora: camera(0, 28), meteors: camera(0, 30), eclipse: camera(180, 40), bloodmoon: camera(140, 32) };
 const untouchable = new Proxy({}, { get(_, key) { throw new Error(`碰了 gl.${String(key)}`); } });
 
@@ -24,11 +25,11 @@ void test('方向和遊戲同一套：skyDirection＝sunVector', () => {
   for (const [e, a] of [[10, 0], [35, 140], [62, 300]]) skyDirection(e, a).forEach((v, i) => assert.ok(Math.abs(v - sunVector(e, a)[i]) < 1e-12));
 });
 
-void test('零動作：強度 0／不是數字／條件不合／俯視看不到天空，一個 GL 呼叫都沒有、著色器不編、光照建議是同一份全 1', () => {
+void test('零動作：強度 0（流星看有沒有流星，預報期強度是 0 也有）／不是數字／條件不合／俯視看不到天空，一個 GL 呼叫都沒有、著色器不編、光照建議是同一份全 1', () => {
   const wonders = createWonders();
   for (const kind of WONDERS) {
     const { mv, proj } = VIEW[kind], base = { kind, time: 100, ...GOOD[kind] };
-    for (const strength of [0, -1, NaN, undefined, null]) { assert.equal(wonders.draw(untouchable, mv, proj, { ...base, strength }), false, `${kind} ${strength}`); assert.equal(wonderLight({ ...base, strength }), NEUTRAL); }
+    for (const strength of [0, -1, NaN, undefined, null]) { assert.equal(wonders.draw(untouchable, mv, proj, { ...base, strength, ...kind === 'meteors' && { stars: { n: 0 } } }), false, `${kind} ${strength}`); assert.equal(wonderLight({ ...base, strength }), NEUTRAL); }
     const down = camera(20, -60, 50); assert.equal(skyRows(down.mv, down.proj), null); assert.equal(wonders.draw(untouchable, down.mv, down.proj, { ...base, strength: 1 }), false, `${kind} 俯視`);
     assert.ok(wonderPlan({ ...base, strength: 1 }, mv, proj), `${kind} 對照：條件對、看得到天空就會畫`);
   }
@@ -59,18 +60,6 @@ void test('日蝕、血月：遮住的比例、光照只往暗處走、全食與
 void test('日蝕、血月過最高點（leaving 換邊）那一刻影子不跳', () => {
   for (const s of [1, 0.999]) { const jump = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); assert.ok(jump(bloodState(s).shadow, bloodState(s, true).shadow) < 0.01, `血月 ${s}`); assert.ok(jump(eclipseState(s).moon, eclipseState(s, true).moon) < 0.01, `日蝕 ${s}`); }
   assert.ok(bloodState(0.3).shadow[0] > 1 && bloodState(0.3, true).shadow[0] < -1, '還是從一邊進、另一邊出');
-});
-
-void test('流星：同一刻每個人同一批、都從同一個輻射點筆直出來再微彎、一輪有明顯更亮的火流星、數量有上限、強度小顆數少', () => {
-  const out = new Float32Array(METEOR_MAX * 12), again = new Float32Array(METEOR_MAX * 12), radiant = skyDirection(RADIANT.elev, RADIANT.turn); let most = 0, big = 0, full = 0, half = 0, seen = 0;
-  for (let t = 0; t < LOOP; t += 0.25) {
-    const n = activeMeteors(t, 1, 0, out); most = Math.max(most, n); full += n; half += activeMeteors(t, 0.4, 0, again);
-    assert.equal(activeMeteors(t + LOOP * 1e6, 1, 0, again), n);
-    for (let i = 0; i < n; i++) { const a = [...out.subarray(i * 12, i * 12 + 3)], b = [...out.subarray(i * 12 + 4, i * 12 + 7)]; if (out[i * 12 + 7] > 1.1) big++; if (angle(a, b) < 0.5) continue; seen++;
-      assert.ok(angle(b, radiant) > angle(a, radiant), `${t} 往輻射點跑`); const n = [radiant[1] * a[2] - radiant[2] * a[1], radiant[2] * a[0] - radiant[0] * a[2], radiant[0] * a[1] - radiant[1] * a[0]], sag = Math.asin((b[0] * n[0] + b[1] * n[1] + b[2] * n[2]) / Math.hypot(...n) * Math.sign(n[1])) / RAD, bow = Math.abs(out[i * 12 + 11]); assert.ok(sag > -0.01 && Math.abs(sag - 4 * bow * angle(a, b)) < 0.02 && bow <= BEND / 4 + 1e-6, `${t} 離開輻射點那條大圓的量要剛好是淺弧：${sag} ${bow}`); }
-  }
-  assert.ok(seen > 500 && most <= METEOR_MAX && big > 40 && big < full / 5 && half < full * 0.7, JSON.stringify({ seen, most, big, full, half }));
-  activeMeteors(129.9, 1, 0, out); activeMeteors(129.9 + LOOP * 1e6, 1, 0, again); out.forEach((v, i) => assert.ok(Math.abs(v - again[i]) < 1e-4, '跑很久以後同一個位置'));
 });
 
 // ---- 真的 WebGL2 ----
@@ -118,11 +107,14 @@ void test('不和地平線、霧打架：貼著地平線幾乎不動，跟著空
 });
 
 void test('流星落到地平線：光暈不溢到地平線以下，貼著地平線跟著空氣淡掉', { timeout: 60000 }, async () => {
-  const out = new Float32Array(METEOR_MAX * 12); let hit = null; // 找一顆很亮、頭正好在地平線邊的
-  for (let t = 0; t < LOOP && !hit; t += 0.01) { const n = activeMeteors(t, 1, 0, out); for (let i = 0; i < n; i++) if (out[i * 12 + 7] > 1 && Math.abs(out[i * 12 + 5]) < 0.004) hit = { time: t, az: Math.atan2(out[i * 12 + 4], out[i * 12 + 6]) / RAD }; }
-  assert.ok(hit); const cam = camera(hit.az, 2, 14), [r] = await run([{ o: of('meteors', { time: hit.time, airTop: 0.156 }), cam }]); let below = 0, foot = 0, high = 0;
+  const cam = camera(0, 2, 14), [r] = await run([{ o: of('meteors', { stars: star(skyDirection(5, 2), skyDirection(0, 0)), airTop: 0.156 }), cam }]); let below = 0, foot = 0, high = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const h = -rayOf(cam, x, y)[1], v = Math.max(...at(r, x, y)); if (h < -0.001) below = Math.max(below, v); else if (h < 0.01) foot = Math.max(foot, v); else high = Math.max(high, v); }
-  assert.ok(below === 0 && foot < 12 && high > foot, JSON.stringify({ hit, below, foot, high }));
+  assert.ok(below === 0 && foot < 12 && high > foot, JSON.stringify({ below, foot, high }));
+});
+
+void test('俯視的流星：畫面裡沒有天空也畫得到，在近的東西上面；GL 的深度測試開回來', { timeout: 60000 }, async () => {
+  const cam = camera(0, -50, 30), d = (x, y) => rayOf(cam, x, y), stars = star(d(130, 260), d(30, 120), true), [open, wall, none] = await run([{ o: of('meteors', { stars }), cam }, { o: of('meteors', { stars }), cam, wall: true }, { o: of('meteors', { stars }), cam }]);
+  for (const r of [open, wall, none]) { assert.ok(r.drew && r.error === 0 && r.calls === 1); assert.deepEqual(r.state, Array(7).fill(true)); } const lit = r => { let n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (sum(at(r, x, y)) > 60) n++; return n; }; assert.ok(lit(open) > 60, `${lit(open)}`); assert.equal(lit(wall), lit(open), '不被牆擋住');
 });
 
 void test('彩虹：以反太陽點為中心，主虹約 42 度紅外紫內、副虹約 51 度順序相反較淡、兩虹之間比外面暗', { timeout: 60000 }, async () => {
@@ -149,7 +141,7 @@ void test('極光：下緣銳利、上緣慢慢散；綠為主，高處才偏紅
 });
 
 void test('時間久了不抖：伺服器時刻那麼大的秒數，畫面和同一相位的小秒數逐點相同；繞回的那一刻接得起來', { timeout: 60000 }, async () => {
-  const far = LOOP * 1.5e6, kinds = [['aurora', 212.4], ['meteors', 130.7]]; // 18 億秒＝Unix 時刻的大小
+  const far = LOOP * 1.5e6, kinds = [['aurora', 212.4], ['rainbow', 130.7]]; // 18 億秒＝Unix 時刻的大小
   const rs = await run(kinds.flatMap(([kind, time]) => [{ o: of(kind, { time }), cam: VIEW[kind] }, { o: of(kind, { time: time + far }), cam: VIEW[kind] }]).concat([{ o: of('aurora', { time: far - 0.004 }), cam: VIEW.aurora }, { o: of('aurora', { time: far + 0.004 }), cam: VIEW.aurora }]));
   const worst = (a, b) => a.px.reduce((m, v, i) => Math.max(m, Math.abs(v - b.px[i])), 0);
   for (let i = 0; i < 2; i++) assert.ok(worst(rs[i * 2], rs[i * 2 + 1]) <= 1, `${kinds[i][0]} 差 ${worst(rs[i * 2], rs[i * 2 + 1])}`);

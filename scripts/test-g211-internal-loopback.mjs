@@ -119,7 +119,7 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
   await new Function('scope', `with (scope) { return (async () => { ${block} })(); }`)({
     url: { pathname: '/api/internal/config-reload' }, request: { ...req(), method: 'POST' }, response: {}, loopbackRequest: loadLoopbackRequest(),
     json: (_r, status, body) => (reply = { status, body }), stateSseRollout,
-    stateSseBroker: { applySettings: (s) => applied.push(s) },
+    stateSseBroker: { applySettings: (s) => applied.push(s), viewers: new Set([{ characterId: 7 }, { characterId: 7 }, { characterId: 8 }]), publishChatReadiness: (cid) => calls.push(['push', cid]) }, pushedChatCapabilities: () => ({}),
     combatSseRollout: { read: async (o) => { calls.push(['combat', o]); return { enabled: false, percentage: 0, canaryCharacterIds: [] }; } },
     reloadRoAssetIndexes: () => { calls.push(['items']); return 'v2'; },
     assetVersions: { scan: async () => { calls.push(['assets']); } },
@@ -130,7 +130,7 @@ test('PK-W5: one direct POST /api/internal/config-reload re-reads every read-onc
   assert.equal(reply.status, 200);
   assert.equal(reply.body.stateSse.odinEyeMaintenance, true);
   assert.deepEqual(applied.map((s) => s.odinEyeMaintenance), [true], 'the broker takes the new settings once');
-  assert.equal(calls.filter(([k]) => k === 'weather').length, 1, 'the weather switch follows the reload'); assert.deepEqual(calls.filter(([k]) => k !== 'weather'), [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['story'], ['lore']]);
+  assert.equal(calls.filter(([k]) => k === 'weather').length, 1, 'the weather switch follows the reload'); assert.deepEqual(calls.filter(([k]) => k === 'push'), [['push', 7], ['push', 8]], '設定換了立刻推給開著的頁面（點播單不用重新整理）'); assert.deepEqual(calls.filter(([k]) => k !== 'weather' && k !== 'push'), [['combat', { force: true }], ['items'], ['assets'], ['policy'], ['chat'], ['story'], ['lore']]);
   assert.equal((await stateSseRollout.settings()).odinEyeMaintenance, true, 'kept after the reload');
 });
 
