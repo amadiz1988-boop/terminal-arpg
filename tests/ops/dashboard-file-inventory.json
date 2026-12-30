@@ -3891,6 +3891,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-weather-orders.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-weather-marks.mjs",
     "kind": "前端需要"
   },

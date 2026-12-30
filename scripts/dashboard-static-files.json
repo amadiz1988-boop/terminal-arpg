@@ -1099,6 +1099,7 @@
     "odin-ship-now.mjs",
     "odin-ship-sway.mjs",
     "odin-weather-events.mjs",
+    "odin-weather-orders.mjs",
     "odin-weather-marks.mjs",
     "odin-weather-news.css",
     "odin-weather-news.mjs",
@@ -1148,3 +1149,4 @@
     "poc/gacha-v1/preview.mjs"
   ]
 }
+

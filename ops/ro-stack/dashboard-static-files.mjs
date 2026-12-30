@@ -613,6 +613,7 @@ const browserFiles = [
   "odin-weather-marks.mjs",
   "odin-weather-news.css",
   "odin-weather-news.mjs",
+  "odin-weather-orders.mjs",
   "odin-weather-sandstorm.mjs",
   "odin-weather-spots.mjs",
   "odin-weather-stage.mjs",

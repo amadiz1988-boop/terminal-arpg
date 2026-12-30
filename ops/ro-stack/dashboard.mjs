@@ -70,6 +70,7 @@ import { createNpcChat } from './npc-chat.mjs';
 import { createNpcStory } from './npc-story.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
+import { orderEvent, ordersForViewer } from './dashboard/odin-weather-orders.mjs';
 import { flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
 import { shipMessage } from './ship-lines.mjs';
@@ -468,6 +469,8 @@ const stateSseBroker = new StateSseBroker({
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
 const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(Boolean(stateSseBroker.settings.ships))); // 船班（{"ships": true}）
+// 點播的觀賞點：公開的在 eventsAt 裡；測試專用的不在伺服器事件表裡（不推自然力），飛過去時直接查設定那一份，時間到了才算
+const orderedWeatherView = (id, mapId) => { const order = (stateSseBroker.settings.weatherOrders ?? []).find(o => `o${o.id}` === id); if (!order) return null; const e = orderEvent(order), now = Date.now(); return e.map === mapId && e.phases.announce <= now && now < e.phases.clear ? e.view : null; };
 stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
@@ -977,7 +980,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? orderedWeatherView(id, mapId) : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -4506,7 +4509,7 @@ const connectionChatCache = createConnectionChatCache({
 });
 // G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）。on 是排程版號：排程在頁面自己算，改了天氣名單或時間就加 1（app.js weatherWanted 一起改），
 // 換版前就開著的舊頁面認不得新版號，會自己收掉天氣，重新整理才有新的；不然它會照舊排程演
-const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 3 } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
+const weatherCapability = account => { const orders = stateSseBroker.settings.weatherArt === true ? ordersForViewer(stateSseBroker.settings.weatherOrders ?? [], account?.isTest === true) : []; return { ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: 4, ...(orders.length ? { orders } : {}) } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }; }; // 航班也是：沒開就沒有 ships；點播單依帳號過濾，測試專用的一般玩家收不到
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
@@ -4515,7 +4518,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(account),
   };
 }
 async function readPublicChatCapability(account) {
@@ -5797,6 +5800,7 @@ async function handleDashboardRequest(request, response) {
         return json(response, 404, { error: 'not_found' });
       const stateSse = await stateSseRollout.reload();
       stateSseBroker.applySettings(stateSse); weatherForce.refresh(); tellShips();
+      for (const cid of new Set([...stateSseBroker.viewers].map(v => v.characterId))) stateSseBroker.publishChatReadiness(cid, pushedChatCapabilities); // 設定換了（點播單新增／取消）立刻推給開著的頁面，不等下一次狀態變化、不用重新整理
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
@@ -6142,6 +6146,8 @@ async function handleDashboardRequest(request, response) {
         query.set('interest', String(url.searchParams.get('interest')));
       connectionChatCache.claim(account);
       connectionObservationCache.claim(account);
+      // 有測試專用的點播單才查這個帳號是不是測試帳號（web_account_flags.is_test）；沒有就一個字都不多查
+      const isTest = stateSseSettings.weatherOrders?.some(o => o.testOnly) ? await sql(`SELECT COALESCE(MAX(is_test),0) FROM web_account_flags WHERE account_id=${Number(account.accountId)}`).then(out => String(out).trim() === '1', () => false) : false;
       stateSseBroker.subscribe({
         request,
         response,
@@ -6158,6 +6164,7 @@ async function handleDashboardRequest(request, response) {
         forceFull: url.searchParams.get('full') === '1',
         sessionHash: cookie(request, 'ro_session') ? tokenHash(cookie(request, 'ro_session')) : null,
         presenceId: validWebViewerId(url.searchParams.get('viewer')) ? String(url.searchParams.get('viewer')) : null,
+        isTest,
       });
       return;
     }
