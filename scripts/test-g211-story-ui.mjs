@@ -49,6 +49,14 @@ test('★記號全開：四個一次畫完、每格固定幾個指令、不配�
     me = [90, 90]; for (let i = 0; i < 60; i++) frame(); const end = { ...sum }; for (let i = 0; i < 50; i++) frame(); assert.deepEqual({ ...sum }, end); });
 });
 
+test('會走動的人用「地圖:外觀:原位」當編號：離開原位，記號跟著他走；同一位只有一顆；不在走動就看原位', () => {
+  const who = 'testmap:53:10,10', body = (GID, x, y) => ({ GID, _job: 53, position: [x, y, 0], objecttype: 6, constructor: { TYPE_PC: 0 } }), all = [body(1, 14, 12)]; let t = 0;
+  const m = createStoryMarks({ EntityManager: { forEach: f => all.forEach(f), get: id => all.find(e => e.GID === id) }, Camera: {}, Session: { Entity: { position: [13, 12] } }, Altitude: {}, map: () => 'testmap', walker: id => (id === who ? 1 : null), now: () => t, picture: () => new Promise(() => {}) }), shown = () => { t += 1000; m.draw({}); return m.diagnostics().shown.map(s => s.id); };
+  m.set({ map: 'testmap', on: { [who]: 'main' } }); assert.deepEqual(shown(), [who]); all[0].position = [10, 10, 0]; assert.deepEqual(shown(), [who], '剛好站在原位也只有一顆');
+  all[0].position = [12, 12, 0]; const still = createStoryMarks({ EntityManager: { forEach: f => all.forEach(f), get: () => null }, Camera: {}, Session: { Entity: { position: [13, 12] } }, Altitude: {}, map: () => 'testmap', now: () => t, picture: () => new Promise(() => {}) });
+  still.set({ map: 'testmap', on: { [who]: 'main' } }); still.draw({}); assert.deepEqual(still.diagnostics().shown, [], '沒在走動、那一格也沒人'); all[0].position = [10, 10, 0]; t += 1000; still.draw({}); assert.deepEqual(still.diagnostics().shown.map(s => s.id), [who]);
+});
+
 function rig({ map = 'testmap', reply = () => null } = {}) {
   const win = new EventTarget(), sent = [], shown = []; let n = 0, off = 0, here = map;
   const story = createStory({ win, map: () => here, uuid: () => `id-${++n}`, marks: m => shown.push(m), off: () => { off++; }, rules: { wait: 40, note: 40 }, post: async b => { sent.push(b); const r = reply(b); if (r instanceof Error) throw r; if (r) push({ commandId: b.commandId, op: b.op, ...r }); } });
