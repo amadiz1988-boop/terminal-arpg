@@ -9,7 +9,7 @@ import { bump } from './odin-ship-sway.mjs';
 import { cuesOf, stormOn } from './odin-ship-voyage.mjs';
 
 export const ships = Object.freeze({ flight, flightAt, bump: f => bump(f, { storm: stormOn(f) }), NEAR, BERTH, GATES, voyage, epoch: GAME_EPOCH });
-export const decks = Object.freeze({ [DECK.air.scene]: 'air' }); // 海船的甲板和停靠畫面還沒進遊戲：做好了這裡加一行
+export const decks = Object.freeze({ [DECK.air.scene]: 'air', [DECK.ship.scene]: 'ship' });
 const kinds = Object.values(decks);
 export const spots = (walkable, kind) => { const { cells, rails } = deckSpots(walkable, DECK[kind]); return { cells, from: DECK[kind].from, rails: rails.map(r => ({ x: r.x, y: r.y, d: (12 - r.dir) % 8, open: r.open })) }; }; // 船班的方向 0 北、逆時針；居民的 0 南、順時針
 export const face = (map, ms) => { for (const kind of kinds) if (BERTH[kind][map]) { const l = flightLeg(flightAt(kind, ms, GAME_EPOCH), ms); if (l.map === map) { const p = shipPose(l.leg, l.t, map, kind); return [p.x, p.y]; } } return null; };

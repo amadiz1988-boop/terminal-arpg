@@ -4,19 +4,25 @@
 // 批次一筆的第 19 格，原廠只看「大於 0.5 嗎」（SpriteBatch.vs：怪與 NPC 的深度取法）：小於＝負的淹水碼、大於＝1＋淹水碼，原本的意思不變。碼＝整數部分÷64 格深、小數＝腿攪得多兇。
 // 原廠對照：roBrowserLegacy 先畫人、再疊一層半透明的水（Renderer/MapRenderer.js:393、396），腳在水裡的樣子全靠那層水夠濁；我們的淺水很清，只靠它，看起來就是踩在水面上。
 import { SURF_GLSL } from './odin-sea-glsl.mjs';
-const NL = JSON.parse('"\\n"'), ROW = 24, CAP = 19;
-// sole 鞋底在貼圖原點下面幾格；show 最多淹到身高幾成（躺著的人、矮的怪浮在水面上，不會整隻不見）；fast 走多快算攪得最兇（格／秒）；ring 貼著腿那一圈多大；land 走路的動畫第幾張前腳踩下去，之後每幾張換一隻腳（量過六個職業：8 張裡第 2、6 張兩腳張最開）
-export const WADE = Object.freeze({ sole: 0.17, grain: 64, show: 0.52, fast: 5, ring: 0.27, land: Object.freeze([2, 4]) });
+const NL = JSON.parse('"\\n"'), ROW = 24, LAYER = 3, NEAR = 17, CAP = 19;
+// sole 鞋底在貼圖原點下面幾格；show 最多淹到身高幾成（躺著的人、矮的怪、水比人高的地方，都浮在水面上，不會整個不見）；lift 浮著的人比水面近多少（格高：蓋得過小浪，碼頭、橋照樣擋得住人）；layer 原廠畫人從第幾層疊起（EntityRender.js:409）；fast 走多快算攪得最兇（格／秒）；ring 貼著腿那一圈多大；land 走路的動畫第幾張前腳踩下去，之後每幾張換一隻腳（量過六個職業：8 張裡第 2、6 張兩腳張最開）
+export const WADE = Object.freeze({ sole: 0.17, grain: 64, show: 0.52, lift: 0.3, layer: 150, fast: 5, ring: 0.27, land: Object.freeze([2, 4]) });
 export const codeOf = (deep, stir = 0) => (deep > 0 ? Math.max(1, Math.floor(deep * WADE.grain)) + Math.min(0.96, Math.max(0, stir)) : 0), tagged = (was, code) => (was > 0.5 ? 1 + code : -code);
 const f3 = v => v.toFixed(3);
 const VS = [
-  'uniform vec4 uG211Wade[4]; uniform highp sampler2D uG211Shore; uniform highp sampler2D uG211Sky; flat out vec4 vG211Dip; flat out vec4 vG211Foam; out vec2 vG211At;', '#define uSurf uG211Wade[1]', ...SURF_GLSL, '#undef uSurf',
+  'uniform vec4 uG211Wade[4]; uniform highp sampler2D uG211Shore; uniform highp sampler2D uG211Sky; flat out vec4 vG211Dip; flat out vec4 vG211Foam; out vec2 vG211At;', '#define uSurf uG211Wade[1]', ...SURF_GLSL, '#undef uSurf', 'float g211Sea = 0.0;',
   'void g211Wade(vec2 p) {',
   `  float w = aAngleDepthShadowCap.w > 0.5 ? aAngleDepthShadowCap.w - 1.0 : -aAngleDepthShadowCap.w; vG211Dip = vG211Foam = vec4(0.0); vG211At = p + vec2(0.0, ${f3(WADE.sole)}); if (w < 0.99) return;`,
-  `  float d = floor(w) / ${f3(WADE.grain)}; vec2 at = aPositionZIndex.xy + 0.5; vec4 sh = uG211Wade[1].x > 0.0 ? textureLod(uG211Shore, at * uG211Wade[2].yz, 0.0) : vec4(0.0);`,
+  `  float d = floor(w) / ${f3(WADE.grain)}; if (aAngleDepthShadowCap.y > 0.0 && aAngleDepthShadowCap.y < 0.01) g211Sea = d + aAngleDepthShadowCap.y * 1000.0; vec2 at = aPositionZIndex.xy + 0.5; vec4 sh = uG211Wade[1].x > 0.0 ? textureLod(uG211Shore, at * uG211Wade[2].yz, 0.0) : vec4(0.0);`,
   '  if (sh.a > 0.1) { float off = (sh.g - 0.5) * 32.0; d += surf(surfRow(at), roll(sh, off), off, uG211Wade[2].x / uG211Wade[1].y + surfPhase(at)).x; }',
   '  vec3 am = textureLod(uG211Sky, vec2(0.5), 7.0).rgb; vG211Dip = vec4(d, fract(w), 1.0 / aOffsetSize.z, clamp(-uModelViewMat[1].z, 0.0, 1.0)); vG211Foam = vec4(vec3(0.80, 0.84, 0.85) * (am * am * 1.25 + uG211Wade[3].rgb * 0.75 + 0.04), 1.0 / aOffsetSize.w);',
-  '}'].join(NL);
+  '}',
+  // 水比人高：人畫在水底，水面以上那一截也被水面擋掉，平視時整個人不見。每個點的深度改成視線穿過水面的那一點（同 odin-fresh-glsl.mjs 水下的柱子），畫面上的位置不動；水面以上的東西照樣擋得住他：視線進了水，後面就都在水下
+  // v 這個點、c 這個人（原廠畫的時候抬高 0.2 格），都是鏡頭座標；h 鏡頭高出水面多少。鏡頭貼著水時，拉近的那個面跟著壓低，不會高過鏡頭
+  'void g211Lift(vec3 v, vec3 c) {',
+  `  vec3 up = -uModelViewMat[1].xyz; float h = 0.2 - dot(c, up) - g211Sea; if (g211Sea <= 0.0 || h <= 0.0) return;`,
+  `  float z = uProjectionMat[2].z * v.z - uProjectionMat[3].z * dot(v, up) / max(h - ${f3(WADE.lift)}, 0.5 * h) - (aPositionZIndex.w - ${f3(WADE.layer)}) * 0.01 / max(uCameraZoom, 1.0);`,
+  '  gl_Position.z = min(gl_Position.z, max(z, -0.99 * gl_Position.w));', '}'].join(NL);
 // uG211Wade：0 (1＝水下那一次 2＝水上那一次, 秒, 夜光多亮, -)、1 海面的 uSurf（沒有沙灘＝0）、2 (拍岸浪的時鐘, 1／圖寬, 1／圖深, -)、3 太陽照在白沫上的光
 // vG211Dip：淹多深、攪多兇、1／這張圖寬幾格、俯角的正弦；vG211At：離人的中線幾格、離鞋底幾格；g211Up：高出水線幾格（水線繞著腿，是一圈的前半：俯視時中間低、兩邊高）
 const FS = [
@@ -41,23 +47,24 @@ const MARK = ['if (g211Mark.a > 0.08 && (g211Up < 0.0 || textureSample.a < 0.5))
 const put = (src, at, to) => { if (src === null) return null; const i = src.indexOf(at); return i < 0 || src.indexOf(at, i + 1) >= 0 ? null : src.slice(0, i) + to + src.slice(i + at.length); };
 // 人物那一支（原廠 SpriteBatch，畫面增強改過也認得）；錨點不見就不改
 export function injectWade(vs, fs) {
-  const main = 'void main(void) {', v = put(put(vs, main, `${VS}${NL}${main}`), 'vTextureCoord = aTextureCoord;', `g211Wade(position.xy);${NL}    vTextureCoord = aTextureCoord;`);
+  const main = 'void main(void) {', v = put(put(vs, main, `${VS}${NL}${main}`), 'vTextureCoord = aTextureCoord;', `g211Wade(position.xy); g211Lift(viewPosition.xyz, viewCenter.xyz);${NL}    vTextureCoord = aTextureCoord;`);
   const f = put(put(put(fs, main, `${FS}${NL}${main}${NL}${TOP}`), 'if ( textureSample.a == 0.0 )', `${MARK}if ( textureSample.a == 0.0 )`), 'if (uFogUse) {', `if (vG211Dip.x > 0.0) fragColor.rgb = g211Soak(fragColor.rgb);${NL}    if (uFogUse) {`);
   return v && f ? [v, f] : null;
 }
 // units：海面的岸邊表、天空倒影小圖在第幾格；splash(x, z, 往哪走 x, z, 哪一隻腳 ±1, 多兇, 水多深, 主人的位置)：走路時每一步，前腳踩下去那一刻的水花
 export function createWade({ gl, glState, SpriteBatch = null, units, splash = () => {} }) {
-  const U = new Float32Array(16), list = [], gait = new WeakMap(); let prog = null, at = null, low = false;
+  const U = new Float32Array(16), list = [], gait = new WeakMap(); let prog = null, at = null, low = false, rank = 0;
   function tag(q, from, w) { // 剛寫進批次的那幾筆（一個人可能好幾張圖：身體、頭）用同一個深度
     const D = q.data; let top = 0; if (q.count < from) from = 0; for (let o = from * ROW; o < q.count * ROW; o += ROW) top = Math.max(top, Math.abs(D[o + 7]) / 2 - D[o + 5] - 0.5 + WADE.sole);
-    const code = codeOf(Math.min(w.deep, top * WADE.show), w.stir); for (let o = from * ROW + CAP; o < q.count * ROW; o += ROW) D[o] = tagged(D[o], code);
+    const sunk = Math.min(w.deep, top * WADE.show), over = low ? 0 : w.deep - sunk, code = codeOf(sunk, w.stir); for (let o = from * ROW + CAP; o < q.count * ROW; o += ROW) D[o] = tagged(D[o], code);
+    if (over > 0) for (let o = from * ROW; o < q.count * ROW; o += ROW) { D[o + LAYER] = WADE.layer + Math.min(++rank, 120); D[o + NEAR] = Math.min(over, 9) / 1000; } // 水比人高的都拉到同一個水面上：前後改照畫的先後（原廠遠的先畫、一個人由裡往外畫）；水面比水線高幾格，寫在原廠畫人用不到的遠近微調那一格（÷1000，比一層還小）
   }
   function draw(w, args) { // 原廠的圓影只在水下那一次畫：它落在水底，不貼在水面。關的是原廠類別上的開關（Entity.js:785，同 odin-gfx.mjs），不是這個人自己的：自己的一關，人形影子（odin-gfx.mjs castsShadow）就當他不投影，一踩進水影子整個不見
     const { e, own } = w, q = SpriteBatch?.active ? SpriteBatch.g8lMain : null, from = q ? q.count : 0, kind = Object.getPrototypeOf(e), hide = !low && !e.hideShadow; if (hide) kind.hideShadow = true;
     try { own.apply(e, args); } finally { if (hide) kind.hideShadow = false; } if (q) tag(q, from, w);
   }
   const end = () => { for (const w of list) w.e.renderEntity = w.own; list.length = 0; };
-  const tell = mode => { if (!at) return; const was = glState.program; low = mode === 1; U[0] = mode; gl.useProgram(prog); gl.uniform4fv(at, U); gl.useProgram(was); };
+  const tell = mode => { if (!at) return; const was = glState.program; low = mode === 1; rank = 0; U[0] = mode; gl.useProgram(prog); gl.uniform4fv(at, U); gl.useProgram(was); };
   return {
     shaders: injectWade,
     compiled(p) { const was = glState.program; prog = p; at = gl.getUniformLocation(p, 'uG211Wade'); gl.useProgram(p); for (const [name, unit] of [['uG211Shore', units.shore], ['uG211Sky', units.sky]]) gl.uniform1i(gl.getUniformLocation(p, name), unit); gl.useProgram(was); }, // 不同種貼圖不能都停在第 0 格

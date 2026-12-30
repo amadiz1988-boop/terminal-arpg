@@ -132,7 +132,6 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const glow = root.roOdinEyeGlow?.create(makeCanvas, RF); // 盧恩／碎片發光小圖（odin-eye-glow.js）；沒載入就照原樣每幀畫陰影
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
-    const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, hint: null, hintTimer: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 },
       settled: false, still: false, sized: { size: null }, heard: [], heardAt: -Infinity, unseen: null }; // g211-fps-covered：過場走完的那一格起，沒變就不做（frame）；舞台收過的大小與音量（showLegacy）
     let damageActive = false, damageIdentity = null;
@@ -513,7 +512,7 @@
     }
 
     const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
-      root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
+      root, doc, win, log, makeCanvas, st, duration: DUR,
     });
     const { syncView, revealClip, fullClip, hiddenTriangles, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
       statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });

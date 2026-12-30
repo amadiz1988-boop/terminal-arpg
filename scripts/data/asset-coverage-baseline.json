@@ -2,7 +2,7 @@
  "schema": "asset-coverage-baseline-v1",
  "rule": "缺件數只准減：任一 畫面/類別 的缺件變多、或某個值出現基準沒有的缺件就紅；變少用 node scripts/check-asset-coverage.mjs --write-baseline 下修。「原廠無」（absent）另列，不算缺。",
  "universeSources": {
-  "native": "677175e4ae1bf9362f503658ee93400e0674c0c7090fc3c1340e3857003e14e4",
+  "native": "5b34dafa16976336b47ee6745ad612c2d03d28ad04996b891cb3fcc79ab2ad43",
   "client": "0877cbe2e075bfe2985bd9e7f01f9795d647d2caa0c93c23644749e25534440a",
   "legacy": "bce2bfdc0a045165e12d9b719ec4c811b921620cf5b5ef15d5a4c8accdf6713b"
  },

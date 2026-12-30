@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACTOR, actorTone, createActorLook, flareColor, packTone } from '../ops/ro-stack/dashboard/odin-gfx-actor.mjs';
-import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { injectModels, injectModelsVs, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { injectCoat } from '../ops/ro-stack/dashboard/odin-gfx-bodysnow.mjs';
+import { injectCling } from '../ops/ro-stack/dashboard/odin-gfx-snowfield.mjs';
+import { injectBoats } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
+import { injectWade } from '../ops/ro-stack/dashboard/odin-wade.mjs';
+import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
+import occluder from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js';
+import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
@@ -138,4 +146,21 @@ void test('真著色器：色相解得回來、亮度不變；沒有燈＝逐數
   const discs = [50, 25].flatMap(p => [[-0.5, -0.5], [0.5, 0.5]].map(corner => ({ ...camera(p), look: [1, 0.6, 1, 0.36], z: -1, corner }))), laid = await runVs([...discs, { ...cam, look: [1, 0, 1, 0.36], z: -1, corner: [-0.5, -0.5] }]);
   discs.forEach((d, i) => { const g = [10.5 + d.corner[0], 0, 20.5 + d.corner[1] * 1.3, 1], mul = (m, v) => [0, 1, 2, 3].map(r => v.reduce((a, x, k) => a + m[k * 4 + r] * x, 0)), w = mul(d.pr, mul(d.mv, g)), q = laid[i].pos; assert.ok(Math.abs(q[0] / q[3] - w[0] / w[3]) < 1e-3 && Math.abs(q[1] / q[3] - w[1] / w[3]) < 1e-3, `貼在地上 ${i}`); assert.ok(q[2] / q[3] < w[2] / w[3], '不被地面切掉'); assert.ok(Math.abs(laid[i].alpha - 0.6) < 1e-6); assert.deepEqual(laid[i].rim, [0, 0, 0, -1], '影子沒有亮邊、要柔邊'); });
   assert.equal(laid.at(-1).alpha, 1); assert.deepEqual(laid.at(-1).rim, [0, 0, 0, 0], '關＝原廠畫法');
+});
+
+// 所有天氣同時開：角色（立體光、摸得到、積雪落塵、泡水）和模型（貼雪、船）每一種疊法都要真的編得過。12/30 積雪和泡水撞了同一個名字，整個角色畫不出來
+void test('所有天氣同時開也編得過：角色與模型的每一種疊法', { timeout: 120000 }, async () => {
+  const list = [], both = [false, true];
+  for (const relief of both) for (const touch of both) for (const coat of both) for (const wade of both) { let x = injectSpriteBatch(spriteVs, spriteFs, relief, touch); if (coat) x = injectCoat(x); let p = [x.vs, x.fs]; if (wade) p = injectWade(...p); assert.ok(p, '接點都在'); for (const sea of both) list.push([`角色 立體${+relief} 摸${+touch} 積雪${+coat} 泡水${+wade} 海底${+sea}`, ...(sea ? underseaShaders('sprite', ...p) : p)]); }
+  for (const cling of both) for (const boat of both) { let v = injectModelsVs(modelsVs), f = injectModels(modelsFs.replace('// #include OccluderFade.glsl', () => occluder)); /* 同 OccluderFade.injectShader */ if (cling) f = injectCling(f); if (boat) v = injectBoats(v, 0); assert.ok(v && f, '接點都在'); list.push([`模型 貼雪${+cling} 船${+boat}`, v, f]); }
+  const { chromium } = await import('playwright'), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const bad = await (await browser.newPage()).evaluate(list => {
+      const gl = document.createElement('canvas').getContext('webgl2'), bad = [];
+      for (const [name, vs, fs] of list) { const p = gl.createProgram(), log = []; for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) log.push(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }
+        gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) bad.push(`${name}：${log.join() || gl.getProgramInfoLog(p)}`); gl.deleteProgram(p); }
+      return bad;
+    }, list);
+    assert.deepEqual(bad, []);
+  } finally { await browser.close(); }
 });
