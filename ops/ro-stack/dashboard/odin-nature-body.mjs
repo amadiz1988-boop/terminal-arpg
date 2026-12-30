@@ -29,8 +29,8 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
     if (!(far > 0.05 && far < 9)) { b.glide = null; place(e, x, y); return; } b.glide = { x0, y0, x1: x, y1: y, at: now, ms: glideMs(Math.max(Math.abs(x - x0), Math.abs(y - y0))) }; b.dir = [(x - x0) / far, (y - y0) / far]; b.next = now; if (b.pose && !b.pose.fall) b.pose.ms = b.glide.ms;
   }
   function force(event) {
-    const e = EntityManager.get(event.id); if (!e?.position || !Number.isInteger(event.x) || !Number.isInteger(event.y)) return; const b = body(e), now = tick(), fall = Boolean(event.fall);
-    if (!b.glide && (Math.abs(e.position[0] - event.x) > 0.5 || Math.abs(e.position[1] - event.y) > 0.5)) slide(e, event.x, event.y); // 滑動那一筆還沒到：照這一筆的位置先走
+    const e = EntityManager.get(event.id); if (!e?.position) return; const b = body(e), now = tick(), fall = Boolean(event.fall);
+    if (Number.isInteger(event.x) && Number.isInteger(event.y) && !b.glide && (Math.abs(e.position[0] - event.x) > 0.5 || Math.abs(e.position[1] - event.y) > 0.5)) slide(e, event.x, event.y); // 滑動那一筆還沒到：照這一筆的位置先走。沒寫位置＝他已經自己走開了：只演站不穩，不移
     b.pose = { fall, at: now, ms: b.glide?.ms ?? BODY.least, lie: Math.max(event.ms || 0, BODY.down), up: Infinity, was: null, anim: null }; b.wet = now; b.soak = 1; b.drop = now + 900; fx(fall ? 'fall' : 'skid', e, b.dir, 1);
   }
   // 被龍捲風捲起來：繞著漩渦中心越轉越快、越來越高；ms 到了伺服器把人送走（換圖或離場＝這一筆自動收掉）。過了 3 秒人還在，就放回原地
