@@ -98,9 +98,9 @@ function syncAudioControls() {
     authAudio.setAttribute('aria-pressed', String(!audible));
     authAudio.setAttribute(
       'aria-label',
-      audible ? '背景音樂開啟，點擊靜音' : '背景音樂已靜音，點擊播放',
+      audible ? '背景音樂開啟，點擊關閉' : '背景音樂已關閉，點擊播放',
     );
-    authAudio.title = audible ? '背景音樂開啟' : '背景音樂已靜音';
+    authAudio.title = audible ? '背景音樂開啟' : '背景音樂已關閉';
   }
 }
 

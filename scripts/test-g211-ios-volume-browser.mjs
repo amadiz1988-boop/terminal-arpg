@@ -219,9 +219,9 @@ test('★還沒碰過畫面：等第一次碰才播；8 秒沒碰先出字，碰
   const soon = await cast({ locked: true, tap: 1500 }); assert.equal(soon.untouched, null); near(soon.level, LOUD, '碰了就播');
   const late = await cast({ locked: true, tap: 9000 }); assert.equal(late.untouched, LINE, '先出字'); near(late.level, LOUD, '補播'); assert.deepEqual([late.counts.news, late.counts.newsBlocked], [1, 1]);
 });
-test('★要出聲卻沒等到的不算播過：碰了畫面補播一次有聲音的；玩家自己關音效的算播過、不補', async () => {
+test('★要出聲卻沒等到的不算播過：碰了畫面補播一次有聲音的；玩家自己關音效的算播過，拉起來才從頭出聲', async () => {
   const lost = await cast({ slow: 9000, tap: 9600 }); assert.deepEqual([lost.untouched, lost.kept], [LINE, 0]); near(lost.level, LOUD, '補播'); assert.deepEqual([lost.counts.news, lost.counts.newsLost], [1, 1]);
-  const off = await cast({ off: true, tap: 1500 }); assert.deepEqual([off.untouched, off.kept, off.counts], [LINE, 1, null]); assert.ok(off.mouth > 9, '沒有從頭再來');
+  const off = await cast({ off: true, tap: 1500 }); assert.deepEqual([off.untouched, off.kept, off.counts.news, off.counts.newsZero], [LINE, 1, 1, 1]); near(off.level, 0, '碰畫面不會自己出聲'); near(off.low, LOUD / 5, '玩家把音量拉起來：正在播的這則從頭出聲');
 });
 test('開場 logo 還在：不播，只把聲音抓好（排在居民第一句之後）；logo 收掉馬上有聲音', async () => {
   const got = await cast({ logo: 1200 }); assert.deepEqual(got.behind, [null, 1]); assert.equal(got.askedFirst, 0, '居民的先'); assert.ok(got.at < 2200, `${got.at} 毫秒`); near(got.level, LOUD, '收掉');
