@@ -50,11 +50,11 @@ export function createSkyTouches({ gfx, kit, height, near, emote, watch = () => 
   const off = () => { o = null; if (gfx.coat.lamp) gfx.coat.lamp = null; };
   return {
     // 每格一次（角色之前）。w：天上那一份（wonderOf）；me：主角 [x, z]
-    step(e, ms, me, { view, proj, level, w, tint }) {
+    step(e, ms, me, { view, proj, level, w, tint, far, open }) { // far：鏡頭離主角多遠；open：這張圖有沒有天空
       if (!INSTALL[e?.kind] || !me || !w) { off(); return null; }
       if (!touch) { touch = INSTALL[e.kind]({ ...kit(), height, pool }); kind = e.kind; scanAt = poolAt = -Infinity; }
       scan(ms, me);
-      o = touch.step({ ms, event: { ...e, toward: w.toward }, hero: { x: me[0], z: me[1] }, people, view, proj, level, sun: w.sun, moon: w.moon, trees: found?.map === e.map ? found.trees : [], lamps, lamp: lampAt(lamps, ...me), pools, posts: found?.map === e.map ? found.posts : [] });
+      o = touch.step({ ms, event: { ...e, toward: w.toward }, hero: { x: me[0], z: me[1] }, people, view, proj, far, open, level, sun: w.sun, moon: w.moon, trees: found?.map === e.map ? found.trees : [], lamps, lamp: lampAt(lamps, ...me), pools, posts: found?.map === e.map ? found.posts : [] });
       gfx.coat.lamp = o?.light ? fireLamp(o.light, me, height(...me), tint) : null;
       for (const r of o?.reacts ?? []) if (npcs.has(r.id)) { emote(r.id, SKY_TOUCH.emote[r.kind]); if (o.look) watch(r.id, o.look, SKY_TOUCH.watchMs); } // 只有居民；玩家的角色不替他表情
       return o;
