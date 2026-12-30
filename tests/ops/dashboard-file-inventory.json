@@ -3946,5 +3946,10 @@
   { "path": "wardrobe-shell.mjs", "kind": "前端需要" },
   { "path": "wardrobe-slots.generated.mjs", "kind": "前端需要" },
   { "path": "wardrobe-ui.css", "kind": "前端需要" },
-  { "path": "wardrobe-ui.mjs", "kind": "前端需要" }
+  { "path": "wardrobe-ui.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-progress.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-random.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-sources.generated.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-search-data.generated.mjs", "kind": "前端需要" },
+  { "path": "wardrobe-search.mjs", "kind": "前端需要" }
 ]

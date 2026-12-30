@@ -1,7 +1,7 @@
 // G8L-289 時裝圖鑑在頁面上的那一份資料：伺服器推來的（開頁快照＋f.cw 的變動）是底，玩家剛按、還沒有結果的蓋在上面。
 // 按下去畫面立刻變；CONFIRMED 把結果寫進底，REJECTED 只拿掉那一筆，畫面回到底，並說原因。期限到不回滾、不重送（連線鐵律 8）。
 // 沒有輪詢，也沒有自己的計時器。畫面在 wardrobe-ui.mjs，這裡不碰 DOM。
-import {parseWardrobe, parsePages, parseSet, parseCells, pageOf, bitOf, itemsOfPage, WARDROBE_CABINETS, WARDROBE_KIND, WARDROBE_SLOTS} from './wardrobe-contract.mjs';
+import {parseWardrobe, parsePages, parseOrder, orderItems, parseSet, parseCells, pageOf, bitOf, itemsOfPage, ORDER_MARK, WARDROBE_CABINETS, WARDROBE_KIND, WARDROBE_SLOTS} from './wardrobe-contract.mjs';
 import {followCommand, commandOutcome, commandResults} from './command-wait.mjs';
 import {isNotDelivered, COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {requestCommandJson, commandAdmissionRefused, commandPath} from './command-post.mjs';
@@ -27,7 +27,7 @@ export function wearCells(worn, slot, itemId, slotsOf) {
 // slotsOf(itemId)：這件穿在哪幾格（道具資料）；onChange()：畫面要重畫；results：指令結果的匯流排（StateDelta.commands）。
 export function createWardrobeModel({charId, slotsOf = () => [], onChange = () => {}, results = commandResults, send = post, newId = () => globalThis.crypto.randomUUID(), timeoutMs = 12_000} = {}) {
   let base = null;    // 底：{worn, blocked, src, dirty, show, count, starCount}，第一筆 cw（all）或開頁快照之前是 null＝伺服器還沒說
-  let shelf = null;   // 開頁快照才有的：{pages: Map(頁 → 位元), cabinets: Map(方案 → 16 格), stars: Set, starMax}
+  let shelf = null;   // 開頁快照才有的：{pages: Map(頁 → 位元), order: 取得先後的那串字, cabinets: Map(方案 → 16 格), stars: Set, starMax}
   let missed = false; // 件數對不上＝漏了一筆，要重新開頁
   const life = new AbortController();
   let version = 0;
@@ -41,7 +41,7 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     if (data?.serviceKind !== WARDROBE_KIND || Number(data.cid ?? charId) !== charId) return false;
     const wardrobe = data.lost === true ? null : parseWardrobe(data.window?.wardrobe);
     if (!wardrobe) { missed = true; changed(); return false; }
-    shelf = {pages: new Map(wardrobe.owned), cabinets: new Map(wardrobe.cabinets), stars: new Set(wardrobe.stars), starMax: wardrobe.starMax};
+    shelf = {pages: new Map(wardrobe.owned), order: wardrobe.order, cabinets: new Map(wardrobe.cabinets), stars: new Set(wardrobe.stars), starMax: wardrobe.starMax};
     base = {off: base?.off ?? [], worn: wardrobe.worn, blocked: wardrobe.blocked, src: wardrobe.src, dirty: wardrobe.dirty, show: wardrobe.show, count: owned(shelf.pages), starCount: shelf.stars.size};
     missed = false; changed(); return true;
   }
@@ -61,6 +61,10 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     take('show', flag, value => { base.show = value; });
     if (shelf) {
       take('u', parsePages, rows => { for (const [page, bits] of rows) shelf.pages.set(page, bits); });
+      if (cw.o !== undefined) { // [從哪裡起, 後面是什麼]。接不上就照舊的排，不為了順序請玩家重開。
+        const [at, rest] = Array.isArray(cw.o) ? cw.o : [], text = whole(at) && at % ORDER_MARK === 0 && at <= shelf.order.length ? parseOrder(rest) : null;
+        if (text === null) console.warn('Wardrobe order update unreadable', at, shelf.order.length); else shelf.order = shelf.order.slice(0, at) + text;
+      }
       take('st', value => (Array.isArray(value) && value.every(row => Array.isArray(row) && whole(row[0])) ? value : null), rows => { for (const [id, on] of rows) shelf.stars[on ? 'add' : 'delete'](id); });
       take('c', value => (Array.isArray(value) && value.every(row => Array.isArray(row) && parseSet(row[1])) ? value : null), rows => { for (const [n, set] of rows) shelf.cabinets.set(n, [...set]); });
     }
@@ -96,6 +100,10 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     const pages = shelf?.pages;
     state.has = id => state.added.has(id) || Boolean((pages?.get(pageOf(id)) ?? 0n) & bitOf(id));
     state.items = () => [...new Set([...[...(pages ?? [])].flatMap(([page, bits]) => itemsOfPage(page, bits)), ...state.added])].sort((a, b) => a - b);
+    // 舊到新。剛登錄、先後還沒推來的是最新的。
+    let sequence = null;
+    state.order = () => { if (!sequence) { const listed = [...new Set(shelf ? orderItems(shelf.order) : [])].filter(state.has), known = new Set(listed); sequence = [...listed, ...state.items().filter(id => !known.has(id))]; } return sequence; };
+    state.orderLength = shelf?.order.length ?? 0;
     state.count = (base?.count ?? 0) + [...state.added].filter(id => !((pages?.get(pageOf(id)) ?? 0n) & bitOf(id))).length;
     state.waiting = new Set(intents.filter(intent => intent.action === 'costume_register').map(intent => intent.body.itemId));
     return (drawn = state);

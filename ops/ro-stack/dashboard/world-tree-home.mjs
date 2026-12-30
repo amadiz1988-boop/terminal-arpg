@@ -30,7 +30,7 @@ function mountHome(panel) {
   // One picture per card: the small one, then the service's own poster, then the plain card.
   function picture(service) {
     const button = cards.get(service), next = nextOf(service, {kafraManifest: manifest});
-    if (!button || !next || button.dataset.onDuty === next.id) return;
+    if (!button || button.hidden || !next || button.dataset.onDuty === next.id) return;
     button.dataset.onDuty = next.id;
     let art = button.querySelector('.world-tree-service-art');
     if (!art) { art = document.createElement('img'); art.className = 'world-tree-service-art'; art.alt = ''; art.decoding = 'async'; button.prepend(art); }

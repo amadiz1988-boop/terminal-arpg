@@ -59,18 +59,18 @@ run('斷線重連：伺服器的樣子為準，圖鑑還在，不用重開', asy
     await open(); native.w.worn[0] = tops[3]; const before = fixture.viewers.size; assert.ok(before > 0);
     fixture.viewers.forEach(viewer => viewer.destroy()); for (let i = 0; i < 200 && fixture.viewers.size === 0; i += 1) await page.waitForTimeout(50);
     await page.waitForTimeout(400); subscribe(); await page.waitForFunction(id => document.querySelector(`.wear-tile[data-item="${id}"]`)?.classList.contains('on'), tops[3]);
-    assert.match(await page.textContent('.wear-count'), /^6 \//); await tile(tops[1]).locator('.wear-pick').click(); await page.waitForTimeout(400); assert.equal(native.w.worn[0], tops[1]);
+    assert.equal(await page.locator('.wear-tile').count(), 6); await tile(tops[1]).locator('.wear-pick').click(); await page.waitForTimeout(400); assert.equal(native.w.worn[0], tops[1]);
   });
 });
 
 run('方案：沒存就換要先問；先存再換、直接換、還原', async () => {
   const [a, b, c] = tops; await use({native: fakeWardrobe({owned: tops.slice(0, 6), worn: [a], src: 1, cabinets: [[1, pad([a])], [2, pad([b])]]})}, async ({page, native, open, tile, control}) => {
-    await open(); const plans = () => page.locator('.wear-tool').nth(0).click(), choose = async n => { await plans(); await page.locator(`.wear-plan[data-plan="${n}"]`).click(); await page.locator('.wear-plan-sheet .svc-key').click(); };
+    await open(); const plans = () => page.locator('.wear-tool', {hasText: '搭配'}).click(), choose = async n => { await plans(); await page.locator(`.wear-plan[data-plan="${n}"]`).click(); await page.locator('.wear-plan-sheet .svc-key').click(); };
     await choose(2); await page.waitForTimeout(400); assert.deepEqual([native.w.src, native.w.worn[0]], [2, b]);
     await tile(c).locator('.wear-pick').click(); await choose(1); await page.locator('.wear-ask', {hasText: '還沒存'}).waitFor(); assert.equal(control.posts.filter(post => post.action === 'wardrobe_apply').length, 1, '問完才送');
     await page.locator('.wear-ask .svc-key').click(); await page.waitForTimeout(600); assert.deepEqual([native.w.cabinets.get(2)[0], native.w.src, native.w.worn[0]], [c, 1, a]);
     await tile(c).locator('.wear-pick').click(); await choose(2); await page.locator('.wear-ask .svc-plain', {hasText: '直接換'}).click(); await page.waitForTimeout(500); assert.deepEqual([native.w.cabinets.get(1)[0], native.w.src], [a, 2]);
-    await tile(a).locator('.wear-pick').click(); await page.waitForTimeout(300); await page.locator('.wear-tool').nth(1).click(); await page.waitForTimeout(400); assert.equal(native.w.worn[0], c, '還原');
+    await tile(a).locator('.wear-pick').click(); await page.waitForTimeout(300); await page.locator('.wear-tool', {hasText: '還原'}).click(); await page.waitForTimeout(400); assert.equal(native.w.worn[0], c, '還原');
     await plans(); assert.equal(await page.locator('.wear-plan[data-plan="5"]').innerText(), '空的\n方案 5'); await page.locator('.wear-plan[data-plan="5"]').click(); assert.ok(await page.locator('.wear-plan-sheet .svc-key').isDisabled());
     await page.locator('.wear-plan[data-plan="1"]').click(); await page.locator('.wear-plan-sheet .svc-plain', {hasText: '蓋掉方案 1'}).waitFor(); await page.locator('.wear-plan[data-plan="5"]').click();
     await page.locator('.wear-plan-sheet .svc-plain', {hasText: '存到方案 5'}).click(); await said(page, '方案 5'); assert.equal(native.w.cabinets.get(5)[0], c);
@@ -82,15 +82,15 @@ run('3,243 件：只畫看得到的格子，捲到底也找得到最後一件，
     await open(); let most = 0; const list = page.locator('.wear-list'); await page.waitForTimeout(300); control.reads.length = 0;
     const steps = await page.evaluate(async () => { const box = document.querySelector('.wear-list'), out = []; for (let i = 0; i <= 40; i += 1) { box.scrollTop = box.scrollHeight * i / 40; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); const r = box.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + 30); out.push([document.querySelectorAll('.wear-tile').length, Boolean(hit?.closest('.wear-tile, .wear-sheet'))]); } return out; });
     for (const [tiles, painted] of steps) { most = Math.max(most, tiles); assert.ok(painted); } assert.ok(most <= 24, `最多 ${most} 格`);
-    assert.equal(Number(await list.locator('.wear-tile').last().getAttribute('data-item')) > 0, true); assert.ok(await page.locator(`.wear-tile[data-item="${tops[0]}"]`).count(), '最舊的那一件在最後');
+    assert.ok(await page.locator(`.wear-tile[data-item="${tops[0]}"]`).count(), '最早拿到的那一件在最後');
     await page.waitForTimeout(3000); assert.deepEqual(control.reads.filter(path => !/ro-item|ro-assets/.test(path)), []); assert.equal(control.posts.length, 0);
   });
 });
 
-run('從背包登錄：有附魔先說清楚，登錄後圖鑑有「新」，道具不見', async () => {
+run('從背包登錄：有附魔先說清楚，登錄後排在最前面，道具不見', async () => {
   const [have, plain, enchanted] = tops, native = fakeWardrobe({owned: [have]});
   native.bag.push({inventoryIndex: 30, itemId: plain, amount: 1, equipMask: 0, category: 'equipment'}, {inventoryIndex: 31, itemId: enchanted, amount: 1, equipMask: 0, category: 'equipment', cardIds: [0, 0, 0, 4700]});
-  await use({native, storage: {'wardrobe-seen-9': '[]'}}, async ({page, control, tap, open}) => {
+  await use({native}, async ({page, control, tap, open}) => {
     const show = async id => { await tap('#game .tabs > button[data-tab="inventory"]'); await page.waitForFunction(want => [...document.querySelectorAll('.inventory-item')].some(node => node.__roItemDetail?.item.itemId === want), id);
       await page.evaluate(want => [...document.querySelectorAll('.inventory-item')].find(node => node.__roItemDetail?.item.itemId === want).click(), id); await page.locator('#cardArtPreviewWardrobe:not(.hidden)').waitFor(); };
     await show(plain); assert.ok(await page.locator('#cardArtPreviewAction').evaluate(node => node.classList.contains('hidden')), '圖鑑開放後不能直接穿'); await page.locator('#cardArtPreviewWardrobe').click();
@@ -98,7 +98,7 @@ run('從背包登錄：有附魔先說清楚，登錄後圖鑑有「新」，道
     await page.locator('#cardArtPreviewWardrobe').click(); await page.locator('.wear-bag .svc-key').click(); await page.waitForTimeout(400); assert.deepEqual([native.w.owned.has(plain), 'dropEnchant' in control.posts[0]], [true, false]);
     await page.evaluate(() => window.closeCardArtPreview?.()); await page.waitForTimeout(300); await show(enchanted); await page.locator('#cardArtPreviewWardrobe').click(); assert.match(await page.textContent('.wear-warn'), /附魔也會消失/);
     await page.locator('.wear-bag .svc-key').click(); await page.waitForTimeout(400); assert.equal(control.posts.at(-1).dropEnchant, true); assert.ok(native.w.owned.has(enchanted)); assert.equal(native.bag.length, 0);
-    await page.evaluate(() => window.closeCardArtPreview?.()); await open(); await page.waitForTimeout(200); assert.match(await page.textContent('.wear-count'), /^3 \//); assert.equal(await page.locator('.wear-tag.new').count(), 3);
+    await page.evaluate(() => window.closeCardArtPreview?.()); await open(); await page.waitForTimeout(200); assert.deepEqual(await page.$$eval('.wear-tile', all => all.map(one => [new DOMMatrix(getComputedStyle(one).transform).m41, Number(one.dataset.item)]).sort((a, b) => a[0] - b[0]).map(one => one[1])), [enchanted, plain, have]); assert.equal(await page.locator('.wear :is(.wear-tag:not([hidden]), .wear-new)').count(), 0, '沒有任何提醒的標記');
   });
 });
 
@@ -131,6 +131,22 @@ run('登錄好了但現在不能穿：說原因，可以再按「穿上」', asy
   });
 });
 
+run('網路慢：內容比圖鑑的程式先到，也不會漏掉', async () => {
+  await use({native: fakeWardrobe({owned: tops.slice(0, 3)}), late: 2500}, async ({page, open}) => {
+    await open(); await page.waitForFunction(() => document.querySelectorAll('.wear-tile').length === 3, null, {timeout: 6000});
+  });
+});
+
+run('先後的資料缺少、長度不對、夾怪字：圖鑑照樣打得開，照編號排', async () => {
+  for (const order of [undefined, '~000', '~00 壞']) {
+    const native = fakeWardrobe({owned: [tops[2], tops[0], tops[1]]}), {body} = native; native.body = () => ({...body(), order});
+    await use({native}, async ({page, open}) => {
+      await open(); await page.waitForFunction(() => document.querySelectorAll('.wear-tile').length === 3);
+      assert.deepEqual(await page.$$eval('.wear-tile', all => all.map(one => [new DOMMatrix(getComputedStyle(one).transform).m41, Number(one.dataset.item)]).sort((a, b) => a[0] - b[0]).map(one => one[1])), [tops[2], tops[1], tops[0]]);
+    });
+  }
+});
+
 run('內容沒到：說清楚並可以重開，重開就好', async () => {
   await use({native: fakeWardrobe({owned: tops.slice(0, 3)}), snapshot: false}, async ({page, control, open}) => {
     await open(); assert.match(await page.textContent('.wear-empty'), /讀取中/); await page.locator('.wear-empty button').waitFor({timeout: 11_000}); control.snapshot = true; await page.waitForTimeout(900); await page.locator('.wear-empty button').click();
@@ -144,8 +160,8 @@ run('× 回到世界樹，再進來是新的一次；沒開放時沒有卡片，
     await open(); await page.waitForFunction(() => document.querySelectorAll('.wear-tile').length === 3);
   });
   const native = fakeWardrobe(); native.bag.push({inventoryIndex: 30, itemId: tops[0], amount: 1, equipMask: 0, category: 'equipment'});
-  await use({native, card: false, transform: (path, text) => (path === '/app.js' ? text.replace('data.f?.cw', 'undefined') : text)}, async ({page, tap}) => {
-    assert.equal(await page.locator('[data-world-tree-service="wardrobe"]').count(), 0); await tap('#game .tabs > button[data-tab="inventory"]');
+  await use({native, transform: (path, text) => (path === '/app.js' ? text.replace('data.f?.cw', 'undefined') : text)}, async ({page, tap}) => {
+    assert.equal(await page.locator('[data-world-tree-service="wardrobe"]').evaluate(node => getComputedStyle(node).display), 'none'); await tap('#game .tabs > button[data-tab="inventory"]');
     await page.waitForFunction(want => { const row = [...document.querySelectorAll('.inventory-item')].find(node => node.__roItemDetail?.item.itemId === want); row?.click(); return row; }, tops[0]);
     await page.locator('#cardArtPreview:not(.hidden)').waitFor(); assert.equal(await page.locator('#cardArtPreviewWardrobe:not(.hidden)').count(), 0); assert.equal(await page.locator('#cardArtPreviewAction').evaluate(node => node.classList.contains('hidden')), false, '照舊可以穿');
   });
@@ -153,7 +169,7 @@ run('× 回到世界樹，再進來是新的一次；沒開放時沒有卡片，
 
 for (const [width, height] of [[390, 844], [320, 568], [360, 640], [844, 390], [1280, 800]]) run(`${width}×${height}：字不擠、按鈕夠大、不互相蓋住`, async () => {
   const native = fakeWardrobe({owned: every.filter((_id, at) => at % 3), worn: [tops[1], kind('2')[1], kind('3')[1], backs[1]], src: 1, cabinets: [[1, pad([tops[1]])]]});
-  await use({native, viewport: {width, height}, storage: {'wardrobe-seen-9': '[]'}}, async ({page, open}) => {
+  await use({native, viewport: {width, height}}, async ({page, open}) => {
     await open(); await page.waitForTimeout(400);
     const check = () => page.evaluate(() => {
       const shown = node => node.getClientRects().length > 0, box = node => node.getBoundingClientRect(), root = document.querySelector('.svc.wear'), out = [];
@@ -164,6 +180,14 @@ for (const [width, height] of [[390, 844], [320, 568], [360, 640], [844, 390], [
       const list = root.querySelector('.wear-list'), tile = root.querySelector('.wear-tile'); if (list.clientHeight < tile.offsetHeight - 2) out.push(`清單不到一排 ${list.clientHeight}/${tile.offsetHeight}`);
       if (document.documentElement.scrollWidth > innerWidth) out.push('整頁會左右晃'); return [...out, ...hits];
     });
-    assert.deepEqual(await check(), []); await page.locator('.wear-tool').first().click(); assert.deepEqual((await check()).filter(row => !row.startsWith('被蓋住')), []);
+    assert.deepEqual(await check(), []);
+    // 圖鑑頁、小清單、還沒取得的說明、搜尋的空白頁和結果，都照同一把尺量。
+    await page.locator('.wear .svc-seg button', {hasText: '圖鑑'}).click(); await page.waitForTimeout(300); assert.deepEqual(await check(), [], '圖鑑頁');
+    await page.locator('.wear-drop').nth(1).click(); assert.equal(await page.evaluate(() => { const menu = document.querySelector('.wear-menu'); const box = menu.getBoundingClientRect(), key = document.querySelectorAll('.wear-drop')[1].getBoundingClientRect(); return menu.children.length === 4 && menu.scrollHeight <= menu.clientHeight && (Math.abs(box.left - key.left) < 1 || Math.abs(box.right - document.querySelector('.wear-filter').getBoundingClientRect().right) < 1) && box.right <= innerWidth; }), true, '四種排序都看得到，從那顆按鈕打開'); await page.locator('.wear-menu button').first().click();
+    await page.locator('.wear-drop').first().click(); assert.deepEqual((await check()).filter(row => !row.startsWith('被蓋住')), [], '小清單'); await page.locator('.wear-menu [data-pick="lack"]').click(); await page.locator('.wear-tile .wear-pick').first().click(); await page.waitForTimeout(200);
+    assert.deepEqual((await check()).filter(row => !row.startsWith('清單不到一排')), [], '試穿的說明'); await page.locator('.wear-off').click(); await page.locator('.wear-drop').first().click(); await page.locator('.wear-menu [data-pick="all"]').click();
+    await page.locator('.wear-lens').click(); await page.waitForTimeout(300); assert.ok(await page.evaluate(() => { const r = document.querySelector('.wear-find').getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom < innerHeight; }), '搜尋框看得到');
+    await page.locator('.wear-field input').fill('紅色'); await page.waitForTimeout(400); assert.deepEqual(await check(), [], '搜尋結果'); await page.locator('.wear-leave').click();
+    await page.locator('.wear .svc-seg button', {hasText: '更衣'}).click(); await page.locator('.wear-tool', {hasText: '搭配'}).click(); assert.deepEqual((await check()).filter(row => !row.startsWith('被蓋住')), []);
   });
 });

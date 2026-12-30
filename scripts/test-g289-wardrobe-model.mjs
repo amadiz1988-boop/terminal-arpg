@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
-import {wardrobePayload, parseWardrobe, parsePages, slotsOfMask, itemsOfPage, WARDROBE_ACTIONS} from '../ops/ro-stack/dashboard/wardrobe-contract.mjs';
+import {wardrobePayload, parseWardrobe, parsePages, slotsOfMask, itemsOfPage, parseOrder, orderItems, WARDROBE_ACTIONS} from '../ops/ro-stack/dashboard/wardrobe-contract.mjs';
 import {createWardrobeModel, wearCells} from '../ops/ro-stack/dashboard/wardrobe-model.mjs';
 
 const pushes = JSON.parse(readFileSync(new URL('./fixtures/g289-wardrobe-pushes.json', import.meta.url), 'utf8'));
@@ -35,7 +35,7 @@ const call = (model, {send, body}) => ({
   costume_register: () => model.register(body, {dropEnchant: body.dropEnchant === true}), wardrobe_wear: () => model.wear(body.slot, body.itemId), wardrobe_save: () => model.save(body.cabinet),
   wardrobe_apply: () => model.apply(body.cabinet, body), wardrobe_star: () => model.star(body.itemId, body.star), costume_display: () => model.display(body.show),
 })[send]();
-const page = (wardrobe = {}) => ({serviceKind: 'WARDROBE', cid: CID, window: {wardrobe: {owned: [], worn: worn(), blocked: [], cabinets: [], src: 0, dirty: false, stars: [], starMax: 99, show: true, ...wardrobe}}});
+const page = (wardrobe = {}) => ({serviceKind: 'WARDROBE', cid: CID, window: {wardrobe: {owned: [], order: '', worn: worn(), blocked: [], cabinets: [], src: 0, dirty: false, stars: [], starMax: 99, show: true, ...wardrobe}}});
 const OWN = [[93, '0120000000000000'], [94, '0080000000000000'], [309, '0000001000000000']]; // 5912、5915、5977、19503
 
 test('七個指令的內容剛好是 Native 收的；多的欄位拿掉，不合格的不送', () => {
@@ -59,6 +59,30 @@ test('一頁 63 件；看不懂的快照整份不收', () => {
   for (const [key, bad] of Object.entries({owned: null, worn: [1], blocked: [0], cabinets: [[8, worn()]], src: 8, dirty: 1, stars: ['5'], starMax: -1, show: null})) assert.equal(parseWardrobe({...good, [key]: bad}), null, key);
   const big = parseWardrobe(pushes.page.find(entry => entry.snapshot).snapshot.wardrobe);
   assert.equal(big.owned.flatMap(([at, bits]) => itemsOfPage(at, bits)).length, 3243); assert.equal(big.stars.length, 99); assert.equal(big.starMax, 99);
+});
+
+test('取得先後：照伺服器說的排；抽到的接在後面；剛登錄、還沒推來的是最新的；接不上就照舊', async () => {
+  // 編號和寫法對照 Native 的 test-gacha-draw.cpp。
+  assert.deepEqual(orderItems('~4o*:L000}}}'), [490242, 0, 614124]); assert.deepEqual([parseOrder(''), parseOrder('~4o*:L'), ...['~4', '0~0', '0 0', '0,0', null, 5].map(parseOrder)], ['', '~4o*:L', null, null, null, null, null, null]);
+  const {model, confirm, last} = rig(), mark = {5912: '0-L', 5915: '0-O', 5977: '0.r', 19503: '2XC'}; assert.deepEqual(Object.values(mark).flatMap(orderItems), Object.keys(mark).map(Number));
+  model.field({all: true, w: [], n: 2, sn: 0}); model.page(page({owned: [[93, '0100000000000000'], [309, '0000001000000000']], order: `~05${mark[19503]}${mark[5915]}`})); assert.deepEqual(model.view().order(), [19503, 5915]);
+  const done = model.register({itemId: 5912, inventoryIndex: 0}); assert.deepEqual(model.view().order(), [19503, 5915, 5912]); await flush();
+  confirm(last(), {itemId: 5912, page: 93, bits: '0120000000000000', slot: {inventoryIndex: 0, amount: 0}}); await done; assert.deepEqual(model.view().order(), [19503, 5915, 5912]);
+  model.field({n: 4, u: [[93, '0120000000000000'], [94, '0080000000000000']], o: [9, `~06${mark[5977]}${mark[5912]}`]}); assert.deepEqual([model.view().order(), model.view().missed], [[19503, 5915, 5977, 5912], false], '以伺服器說的為準');
+  model.field({o: [12, mark[5912]]}); assert.deepEqual(model.view().order(), [19503, 5915, 5912, 5977], '存不進去、收回的那件換成別的'); assert.equal(model.view().missed, false);
+  for (const bad of [[90, mark[5977]], [1, mark[5977]], [0, '壞'], 'x', null]) model.field({o: bad});
+  assert.deepEqual([model.view().order(), model.view().missed], [[19503, 5915, 5912, 5977], false], '順序壞掉不請玩家重開');
+});
+
+test('整份內容裡的先後缺少、長度不對、夾怪字：圖鑑照開，照編號排，記一筆告警', () => {
+  const warn = console.warn; let warned = 0; console.warn = () => { warned += 1; };
+  try {
+    for (const order of [undefined, '~000', '~00 壞', null, 5]) {
+      const {model} = rig(); warned = 0; assert.equal(model.page(page({owned: OWN, order})), true, String(order));
+      assert.deepEqual([model.view().open, model.view().missed, model.view().order(), warned], [true, false, [5912, 5915, 5977, 19503], 1], String(order));
+    }
+    warned = 0; assert.equal(rig().model.page(page({owned: OWN})), true); assert.equal(warned, 0, '新玩家的空字串是正常的');
+  } finally { console.warn = warn; }
 });
 
 test('照真 Native 的順序走一遍：每一步按下去就變，最後和重新訂閱拿到的一樣', async () => {
