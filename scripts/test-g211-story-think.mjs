@@ -91,7 +91,7 @@ const RULES = {
   },
   '支線想通：翻到支線；沒有天數就不寫': async page => { await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.tap(GO); await reply(page, 'ok', { ...WON, solved: { chapter: 0, done: true } }); assert.doesNotMatch(await text(page, '.story-found'), /天|這一章/); await turn(page, '.story-found-key'); assert.deepEqual(await page.evaluate(() => [w.book.state().kind, w.books.at(-1), document.querySelector('.story-book-tab[aria-selected="true"]').dataset.kind]), ['side', { chapter: 0 }, 'side']); assert.equal(await page.isVisible('.story-clue[data-id="NEW"]'), true); },
   '旁白很長：捲得到頭尾，按鈕按得到': async page => {
-    await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.tap(GO); await reply(page, 'ok', { ...WON, line: { text: DATA.long + DATA.long, mood: 'calm' } });
+    await page.tap(THINK); await pick(page, 'A0', 'A1'); await page.tap(GO); await reply(page, 'ok', { ...WON, line: { text: DATA.long + DATA.long, mood: 'calm' } }); await page.waitForSelector('.story-found-key');
     const seen = async sel => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [Math.round(r.top) >= 0 || r.height > innerHeight, r.bottom <= innerHeight + 1 || r.height > innerHeight]; }, sel); assert.deepEqual(await seen('.story-found-key'), [true, true]); await page.evaluate(() => { document.querySelector('.story-found').scrollTop = 0; }); assert.ok(await page.evaluate(() => document.querySelector('.story-found-line').getBoundingClientRect().top) >= 0, '第一行看得到'); await turn(page, '.story-found-key');
   },
   '只用鍵盤：挑、送、沒想通再試、想通、翻頁': async page => {
