@@ -41,18 +41,18 @@ void test('★打倒後原地留下同一個人：先認輸、再直接開聊天
   w.run(8000); assert.equal(w.guest(), undefined); assert.ok(w.names().includes('close')); assert.equal(w.field.state().guest, null);
 });
 void test('★聊天時主角走開他跟上：不瞬移、最後停在旁邊；主角傳送很遠，從外圍再走過來', async () => {
-  const w = stage(); w.run(200); w.fight(); w.beat(); w.map.get(7001).position = [102, 100, 0]; w.kill(); w.run(3000); await null; w.opened[0].stay(1e6); w.hero.position = [112, 100, 0]; let was = [...w.guest().position];
+  const w = stage(); w.run(200); w.fight(); w.beat(); w.map.get(7001).position = [102, 100, 0]; w.kill(); w.run(3000); await Promise.resolve(); w.opened[0].stay(1e6); w.hero.position = [112, 100, 0]; let was = [...w.guest().position];
   w.run(4000, g => { assert.ok(far(g.position, was) <= FRAME / FIELD.run * 1.5 + 0.01); was = [...g.position]; }); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow);
   w.hero.position = [300, 300, 0]; w.run(FRAME * 3); const g = w.guest(); assert.ok(g && far(g.position, w.hero.position) >= 6); w.run(4000); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow);
 });
 void test('★聊天：只多帶「在野外」和「剛輸給你」；聊的時候一直留著，結束就走；旁觀的人不說輸給你；沒有人設的不出按鈕', async () => {
-  const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); await null; const o = w.opened[0]; assert.deepEqual([o.npc, o.scene], [{ id: 19001, name: '名19001' }, { where: 'field', beaten: true }]);
+  const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); await Promise.resolve(); const o = w.opened[0]; assert.deepEqual([o.npc, o.scene], [{ id: 19001, name: '名19001' }, { where: 'field', beaten: true }]);
   o.stay(120000); w.run(60000); assert.ok(w.guest()); o.done(); w.run(12000); assert.equal(w.guest(), undefined);
   const v = stage(); v.run(200); v.map.set(4, entity(4, 105, 104, 0)); v.fight(); assert.equal(v.last('fight'), undefined); v.kill(); v.run(1000); assert.equal(v.last('show'), undefined); v.run(1500); assert.equal(v.last('show')[2].text, faces[19001].after); assert.equal(v.opened[0].scene.beaten, false); // 別人的主角怪
   const x = stage(); x.run(200); x.fight(22288); x.beat(); x.kill(); x.run(2500); assert.deepEqual([x.last('show')[2].text, x.last('show')[2].actions, x.opened.length], [faces[19004].rest, undefined, 0]); x.run(14000); assert.equal(x.last('say')[2], faces[19004].bye);
 });
 void test('★野外也要識相：按叉叉、聊天說不想聊就轉身走，今天不再來、10 分鐘內沒有別人；路過的主角走開 10 格不追；聊完不再補第二句道別', async () => {
-  const begin = async (tap = true) => { const no = [], w = stage({ polite: { refused: id => no.push(['refused', id]), ignored: () => no.push(['ignored']), may: id => w.may?.(id) ?? true, calm: () => w.calm ?? true } }); w.no = no; w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); if (tap) { await null; w.opened[0].stay(1e6); } return w; };
+  const begin = async (tap = true) => { const no = [], w = stage({ polite: { refused: id => no.push(['refused', id]), ignored: () => no.push(['ignored']), may: id => w.may?.(id) ?? true, calm: () => w.calm ?? true } }); w.no = no; w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); if (tap) { await Promise.resolve(); w.opened[0].stay(1e6); } return w; };
   const gone = (w, note) => { assert.equal(w.field.state().guest?.phase, 'leave', note); assert.ok(w.last('close')); const at = [...w.guest().position]; w.run(2500); assert.ok(!w.guest() || far(w.guest().position, at) >= 2, note); w.run(6000); assert.equal(w.guest(), undefined); assert.equal(w.last('say'), undefined, note); };
   const a = await begin(false); a.last('show')[2].shut(); assert.deepEqual(a.no, [['refused', '19001']]); gone(a, '叉叉');
   for (const [why, want] of [['x', [['refused', '19001']]], ['no', [['refused', '19001']]], ['mad', [['refused', '19001']]], ['idle', [['ignored']]], ['end', []], ['bye', []]]) { const w = await begin(); w.opened[0].done({ why, low: false }); assert.deepEqual(w.no, want, why); gone(w, why); }
@@ -62,7 +62,7 @@ void test('★野外也要識相：按叉叉、聊天說不想聊就轉身走，
   const calm = { v: false }, e = stage({ polite: { refused() {}, ignored() {}, may: () => true, calm: () => calm.v } }); e.run(40 * 60000); assert.equal(e.last('show'), undefined); calm.v = true; e.run(70 * 60000); assert.ok(e.last('show'));
 });
 void test('★聊到一半換圖：他跟過來；眼睛一關，人、橫幅、聊天全部收掉，之後每格什麼都不做', async () => {
-  const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); await null; w.opened[0].stay(1e6); w.map.delete(GID); w.field.reset(); w.hero.position = [50, 50, 0]; w.run(5000); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow); assert.equal(w.last('destroy'), undefined);
+  const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); await Promise.resolve(); w.opened[0].stay(1e6); w.map.delete(GID); w.field.reset(); w.hero.position = [50, 50, 0]; w.run(5000); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow); assert.equal(w.last('destroy'), undefined);
   w.hunting = false; w.run(FRAME); assert.equal(w.guest(), undefined); assert.ok(w.last('destroy') && w.last('chat-closed')); const n = w.log.length, s = w.scans, d = w.drawn.length; w.run(3600000); assert.deepEqual([w.log.length, w.scans, w.drawn.length], [n, s, d]);
 });
 void test('★斷界演出（含負片）時橫幅整層讓開，打倒的話演完才出；手機吃力：收大橫幅、按鈕不掃光', () => {
@@ -244,7 +244,8 @@ void test('★橫幅與聊天的人像整張露出、全身實心（使用者 12
   const css = read('hero-card.css').replace(/\/\*[\s\S]*?\*\//g, ''), rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]), mine = rules.filter(([s]) => /hc-(row|chat)|hc-low|hc-face\.hc-face/.test(s));
   const dips = mine.flatMap(([, b]) => [...b.matchAll(/--hc-dip:\s*([^;]+)/g)].map(m => m[1].trim())), dip = Number(/^calc\(var\(--hc-tall\) \* ([\d.]+)\)$/.exec(dips[0])?.[1]);
   assert.equal(dips.length, 1, '每一種模樣共用同一個比例'); assert.ok(dip > 0 && dip * 1.5 <= 0.05, '人像底下比平均寬，面積最多是高度比例的 1.5 倍'); // 十五位各九張實際量過，見 tools/exposed.py
-  const at = mine.filter(([s, b]) => /\.hc-face$/.test(s) && /bottom|top/.test(b)); assert.deepEqual(at.map(([, b]) => /bottom:\s*([^;]+)/.exec(b)?.[1].trim()), ['calc(100% - var(--hc-dip))', '0', '-12px'], '站在框上緣；開鍵盤踩著鍵盤；橫放踩著畫面下緣');
+  const at = mine.filter(([s, b]) => /\.hc-face$/.test(s) && /bottom|top/.test(b)); assert.deepEqual(at.map(([, b]) => /bottom:\s*([^;]+)/.exec(b)?.[1].trim()), ['calc(100% - var(--hc-dip))', '0', 'calc(-1 * var(--hc-lift))'], '站在框上緣；開鍵盤踩著鍵盤；橫放踩著畫面下緣');
+  assert.match(css, /--hc-lift: max\(12px, calc\(env\(safe-area-inset-bottom\) - var\(--kb, 0px\) - 4px\)\);[^}]*bottom: calc\(var\(--kb, 0px\) \+ var\(--hc-lift\)\)/, '橫放的時間線不進 iPhone 底部橫條那一帶');
   for (const [s, b] of mine) if (s.includes('hc-face')) assert.doesNotMatch(b, /clip-path|mask|filter|overflow/, `${s} 不裁、不淡化人像`);
   assert.match(css, /\.hc-row > b, \.hc-chat \.odin-chat > header b \{[^}]*left: calc\(var\(--hc-w\) - 1px\)/, '名牌緊貼人像右緣'); const wide = css.slice(css.indexOf('container-type: size'));
   assert.match(wide, /--hc-h: min\(86cqh [^;]*\(50cqw - 24cqh\) \/ var\(--hc-r, 0\.9\)\)/, '橫放高約八成六，放不下就等比縮小，不碰到正中的人'); assert.match(wide, /\.hc-chat \.hc-plate, [^{]*\{ left: var\(--hc-x\)/); assert.match(wide, /:is\(\.odin-minimap, #chatDockToggle\) \{ visibility: hidden/, '只是看不見：收起狀態是使用者的');
