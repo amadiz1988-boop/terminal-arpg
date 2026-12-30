@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const SOURCE = readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/heimdall-media.mjs'), 'utf8');
@@ -16,6 +16,7 @@ async function load(from, to) {
   if (from === undefined) return import(pathToFileURL(join(import.meta.dirname, '../ops/ro-stack/dashboard/heimdall-media.mjs')).href);
   assert.equal(SOURCE.split(from).length, 2, `mutation anchor: ${from}`);
   const file = join(dir, `m${made++}.mjs`);
+  writeFileSync(join(dirname(file), 'voice-loudness.mjs'), readFileSync(join(import.meta.dirname, '../ops/ro-stack/dashboard/voice-loudness.mjs'), 'utf8')); // 影片的人聲放大
   writeFileSync(file, SOURCE.replace(from, () => to));
   return import(pathToFileURL(file).href);
 }
