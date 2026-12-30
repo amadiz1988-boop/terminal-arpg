@@ -8,7 +8,7 @@ function stage({ blow = true, water = () => 0, yaw = 0 } = {}) { // 假的原廠
   const EntityManager = { get: id => people.find(e => e.GID === id) ?? null, forEach: f => people.forEach(f), render(...a) { for (const e of people) e.renderEntity(...a); } }, Camera = { modelView: [Math.cos(yaw), 0, Math.sin(yaw), 0, 0, 1, 0, 0, -Math.sin(yaw), 0, Math.cos(yaw), 0, 0, 0, 0, 1] }, Altitude = { getCellHeight: (x, y) => 0.1 * x + 0.01 * y };
   const bodies = installBodies({ EntityManager, SpriteRenderer, Camera, Altitude, tick: () => T, blowing: () => (typeof blow === 'function' ? blow() : blow), deep: water, fx: (kind, e, dir, k) => fx.push({ t: T, kind, id: e.GID, dir: [...dir], k }) });
   const frame = (ms = 16, ...args) => { T += ms; drawn.length = 0; EntityManager.render('gl', 'mv', 'pr', 'fog', ...args); return drawn.slice(); };
-  return { bodies, who, frame, fx, drawn, people, SpriteRenderer, EntityManager, get T() { return T; } };
+  return { bodies, Camera, who, frame, fx, drawn, people, SpriteRenderer, EntityManager, get T() { return T; } };
 }
 const gust = (id, x, y, fall) => ({ e: 'force', id, act: 'gust', fall, ms: fall ? 1500 : 0, x, y, ev: 'w', at: 1 }), slide = (id, x, y) => ({ e: 'slide', id, x, y, at: 1 }), stop = (id, x, y) => ({ e: 'stop', id, x, y, at: 1 });
 
@@ -52,4 +52,19 @@ test('畫到一半出錯也還原：下一個人、下一格不會被弄歪；�
 });
 test('姿勢從頭到尾接得起來：每毫秒斜的角度、高度都不跳（換成倒地圖、坐著、站起來那幾刻除外）', () => {
   for (const p of [{ fall: false, ms: 870 }, { fall: true, ms: 1450, up: 1900 }]) { let was = poseAt(p, 0); for (let t = 1; t < 3200; t++) { const v = poseAt(p, t); if (v.act === was.act) assert.ok(Math.abs(v.lean - was.lean) < 0.6 && Math.abs(v.tall - was.tall) < 0.003, `${t}: ${was.lean} → ${v.lean}`); was = v; } assert.ok(was.done); }
+});
+test('被龍捲風捲起來：從站的地方開始繞著中心、越來越高越轉越快、繞身體中間轉；在天上時地上的位置不理；被送走就收掉，沒被送走就放回原地', async () => {
+  const { carryAt } = await import('../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs'), CARRY = { e: 'force', id: 1, act: 'carry', fall: false, ms: 2400, x: 100, y: 50, ev: 'w', at: 1 };
+  const s = stage(), e = s.who(1, 100, 50); s.bodies.swirl = (t, from) => carryAt(t, from, [103.5, 50.5]); assert.equal(s.bodies.take(CARRY), true); let [px, py, pz] = e.position, turn = 0; const z0 = e.position[2];
+  for (let t = 16; t <= 2400; t += 16) { const [d] = s.frame(), [x, y, z] = e.position; assert.ok(Math.hypot(x - px, y - py) < 0.35, `一格跳了 ${Math.hypot(x - px, y - py)}`); assert.ok(z - z0 > -0.5 && z - pz > -0.1); assert.ok(d.angle >= turn); near(Math.hypot(d.offset[0], d.offset[1] + 40), 0, 4, '繞身體中間（屈膝矮一點）'); assert.equal(d.action, ACTION.HURT); assert.equal(e.action, ACTION.IDLE); [px, py, pz] = [x, y, z]; turn = d.angle; }
+  assert.ok(pz - z0 > 8 && turn > 400, `${pz - z0} ${turn}`); assert.equal(s.bodies.take(slide(1, 101, 50)), true); assert.equal(s.bodies.take(stop(1, 101, 50)), true); s.frame(); assert.ok(e.position[2] - z0 > 8, '還在天上');
+  const g = stage(), f = g.who(1, 100, 50); g.bodies.swirl = (t, from) => carryAt(t, from, [103.5, 50.5]); g.bodies.take(CARRY); for (let i = 0; i < 500; i++) g.frame(); assert.deepEqual(f.position.slice(0, 2), [100, 50]); near(f.position[2], 10.5, 1e-9); assert.deepEqual([g.bodies.size, g.drawn[0].angle], [0, 0]);
+  g.bodies.take(CARRY); g.frame(); g.people.length = 0; g.frame(); assert.equal(g.bodies.size, 0, '被送走：收掉');
+  g.who(1, 100, 50); g.bodies.swirl = () => null; assert.equal(g.bodies.take(CARRY), false, '畫面上沒有漩渦：不演'); assert.equal(g.bodies.size, 0);
+});
+test('自己被捲起來：鏡頭看著柱子、退到至少 13 格、慢慢跟著往上，人畫在真的位置，畫完位置還給鏡頭；別人被捲時不動鏡頭', async () => {
+  const { carryAt } = await import('../ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs'), CARRY = { e: 'force', id: 1, act: 'carry', fall: false, ms: 2400, x: 100, y: 50, ev: 'w', at: 1 };
+  for (const mine of [true, false]) { const s = stage(), e = s.who(1, 100, 50), C = [103.5, 50.5]; s.Camera.modelView.splice(12, 3, -100.5, 0, -56.5); if (mine) s.Camera.target = e; let p = null, drawn = null; s.bodies.swirl = (t, from) => (p = carryAt(t, from, C)); const own = e.renderEntity; e.renderEntity = function (...a) { drawn = [...this.position]; return own.apply(this, a); }; s.bodies.take(CARRY); let last = [...e.position];
+    for (let t = 16; t <= 2300; t += 16) { s.frame(); near(drawn[0], p.x - 0.5, 1e-9, '畫在真的位置'); near(drawn[1], p.z - 0.5, 1e-9); if (mine) assert.ok(Math.hypot(e.position[0] - last[0], e.position[1] - last[1]) < 0.35, '鏡頭不跳'); last = [...e.position]; }
+    if (mine) { near(e.position[0], C[0] - 0.5, 1e-6); near(e.position[1], C[1] - 0.5 + 7, 1e-6, '鏡頭原本離人 6 格，退到 13'); assert.ok(e.position[2] < drawn[2] - 2, '人越來越高過鏡頭看的地方'); } else assert.deepEqual(e.position, drawn); }
 });

@@ -188,6 +188,11 @@ test('進圖 → 每格三筆（水底、水面、水下的柱子）→ 下雨 �
   g.set.env = sky('rain', 1, 0.6); g.run(200, 1000); assert.ok(g.draws().some(c => g.code(c).includes('#define RAIN 1'))); g.set.view = AWAY; g.run(2); assert.equal(g.draws().length, 0); assert.equal(g.calls.some(c => /^uniform/.test(c[0])), false); assert.deepEqual(g.log, ['people']);
   g.set.view = ACROSS; g.set.level = 3; d = g.run(20); assert.ok(d.live && !g.log.includes('vendor water'), '平衡器降級：淡水不比原廠貴，不退回'); assert.equal(g.asks.length, 0, '舊的水從頭到尾沒下載'); g.sea.leave(); assert.equal(g.kinds(), '');
 });
+test('自己畫的小圖：畫的時候畫面大小和那張圖一樣大（海邊的水底照片從 128 放大到 256，淡水那張沒跟著，只拍到四分之一：水底的光全部錯位，水裡一塊塊直角）', async () => {
+  const g = visit(), { gl } = g, size = new Map(), seen = new Set(); let tex = null, fb = null; g.enter();
+  for (const [name, see] of Object.entries({ bindTexture: (_, t) => { tex = t; }, texStorage2D: (_, n, k, w, h) => { size.set(tex, [w, h]); }, bindFramebuffer: (_, b) => { fb = b; }, framebufferTexture2D: (_, at, k, t) => { if (at === 'COLOR_ATTACHMENT0') size.set(fb, size.get(t)); }, viewport: (x, y, w, h) => { if (fb) { seen.add(fb); assert.deepEqual([x, y, w, h], [0, 0, ...size.get(fb)]); } } })) { const was = gl[name]; gl[name] = (...a) => { see(...a); return was.apply(gl, a); }; }
+  await g.ready(); g.run(3, 1600); assert.ok(seen.size >= 5, `天空倒影、岸上、水底照片、色光、水底的光：${seen.size}`); g.sea.leave();
+});
 test('退路：檔抓不到、著色器編不過、背景執行緒沒給頂點 → 才要原廠的水，到了就照原廠；?water=old：什麼都不抓、不建；平衡器把海面關到 0，淡水照畫', async () => {
   for (const why of ['404', 'shader', 'mesh']) { const g = visit('g8l_hub', why === '404' ? { packs: {} } : {}); if (why === 'shader') { const ask = g.gl.getProgramParameter; g.gl.getProgramParameter = (p, k) => (k === 'ACTIVE_UNIFORMS' ? ask(p, k) : !p.text.includes('uBank')); } if (why === 'mesh') { g.sea.enter('g8l_hub'); g.sea.step({ modelView: ACROSS, projection: PR, fog: {}, env: g.set.env, state: { sky: true, wind: true }, level: 1, t: 1e6, programs: {} }); g.sea.leave(); }
     if (why !== 'mesh') { g.enter(); await until(() => { g.frame(300); return g.asks.length > 0; }); assert.equal(g.asks.length, 1, why); g.asks[0].give(); g.run(200, 50); assert.ok(g.log.includes('vendor water'), why); assert.equal(g.draws().length, 0, why); g.run(50); assert.equal(g.asks.length, 1, '只要一次'); g.sea.leave(); } assert.equal(g.kinds(), '', why); }

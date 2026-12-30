@@ -3886,5 +3886,13 @@
   {
     "path": "odin-weather-spots.mjs",
     "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-funnel-soil.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-vortex-show.mjs",
+    "kind": "前端需要"
   }
 ]
