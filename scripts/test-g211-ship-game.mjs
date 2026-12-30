@@ -51,6 +51,14 @@ test('空服員：走到乘客旁邊才叫一次；沒有這位的圖就不出�
   for (; t < 25e3; t += 33) { crew.frame(); const at = crew.at(); assert.ok(Math.hypot(at[0] - prev[0], at[1] - prev[1]) < 0.3); prev = at; walked ||= live.action === 1; }
   assert.equal(there, 1); assert.ok(walked && live.action === 0 && Math.max(Math.abs(prev[0] - 4), Math.abs(prev[1] - 4)) <= 2.5); live = null; crew.frame(); assert.equal(made, 2); assert.deepEqual(crew.at(), prev);
 });
+test('空服員招呼時站在乘客旁邊，不和人疊在同一直線上；一開始就在那條線上也會走開；四面都擋著還是會招呼', () => {
+  for (const [blocked, start] of [[false, [4, 6]], [false, [4, 2]], [true, [4, 6]]]) {
+    let t = 0, there = 0, live = null; const ACTION = { IDLE: 0, WALK: 1 }, line = x => blocked || Math.abs(x - 4) < 1.2;
+    const crew = createCrew({ from: () => start, make: () => (live = { ACTION, action: 0, walk: {}, position: [0, 0, 0], setAction(a) { this.action = a.action; } }), drop() {}, alive: e => e === live, me: () => [4, 4], walkable: (x, y) => x >= 0 && y >= 0 && x < 9 && y < 9, high: () => 0, hides: x => line(x), spots: () => ({ cells: [{ x: start[0], y: start[1] }], rails: [] }), now: () => t, random: () => 0 });
+    crew.set('grape'); crew.frame(); crew.visit(() => { there++; }); for (; t < 20e3; t += 33) crew.frame();
+    assert.equal(there, 1); const [x, y] = crew.at(); assert.ok(Math.max(Math.abs(x - 4), Math.abs(y - 4)) <= 2.5); if (!blocked) assert.ok(Math.abs(x - 4) >= 1.2, `${x}`);
+  }
+});
 test('岸上看哪一班：快到的、剛到的（留 3 秒）、下一班；離登船口遠就不出', () => {
   const f = flight('air', 0, GAME_EPOCH), here = { map: f.from, x: 92, y: 278 }, at = ms => shoreFlight(here, ms); assert.equal(at(f.openAt - 60e3).come, true); assert.equal(at(f.openAt + 2e3).f.id, 'air--1'); assert.equal(at(f.openAt + 4e3).f.id, f.id); assert.equal(at(f.departAt + 1e3).f.id, 'air-4'); assert.equal(shoreFlight({ ...here, x: 200 }, f.openAt), null); assert.equal(shoreFlight({ ...here, map: 'prontera' }, f.openAt), null);
 });
