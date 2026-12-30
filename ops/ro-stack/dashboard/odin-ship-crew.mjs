@@ -25,7 +25,7 @@ export function createCrew({ from = () => [227, 60], make, drop, alive = () => t
       const t = now(), p = me(); if (!who || dead === who || !p) return;
       if (one && !alive(one)) one = null; // 傳送、重連時畫面把人都清掉了：原地再站回來
       if (!one && at) { one = make(who, at.x, at.y); if (!one) { dead = who; return; } }
-      if (!one) { const c = spots()?.cells ?? []; if (!c.length) return; const s = c.reduce((b, q) => (cells(q.x, q.y, ...from()) < cells(b.x, b.y, ...from()) && !taken(q.x, q.y) ? q : b)); one = make(who, s.x, s.y); if (!one) { dead = who; return; } at = { x: s.x, y: s.y, d: 4 }; next = t + 4e3; }
+      if (!one) { const c = spots()?.cells ?? []; if (!c.length) return; const s = c.reduce((b, q) => (cells(q.x, q.y, ...from()) < cells(b.x, b.y, ...from()) && !taken(q.x, q.y) && !hides(q.x, q.y) ? q : b)); one = make(who, s.x, s.y); if (!one) { dead = who; return; } at = { x: s.x, y: s.y, d: 4 }; next = t + 4e3; }
       let walking = false, s = 0; if (way) { const w = onWay(way, t - since, {}); Object.assign(at, { x: w.x, y: w.y, d: w.d ?? at.d }); walking = w.go; s = w.s; if (!w.go) { way = null; next = t + REST[0] + random() * (REST[1] - REST[0]); } }
       const far = cells(at.x, at.y, p[0], p[1]);
       if (visit) {
