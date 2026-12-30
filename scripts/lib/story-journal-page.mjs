@@ -22,7 +22,7 @@ const chapters = [{ chapter: 1, name: CH[0].name, done: true }, { chapter: 2 }, 
 const who = (p, key, text) => ({ who: { npc: p.id ?? key, key, name: p.name, said: { text } } }), byA = who(A, '9001', A.asks[1].text), byB = who(B, 'testmap:?:10,10', B.open);
 export const FACES = Object.freeze({ 9001: '/art/f1.svg', 'testmap:?:10,10': '/art/f2.svg' });
 export const BOOKS = Object.freeze({
-  1: { chapter: 1, name: CH[0].name, page: 1, more: true, daysLeft: 18, chapters, puzzles: [{ question: T.puzzles[0].question, solved: true }], films: [{ id: 'F00', poster: '/art/s1.svg' }, { id: 'F01', poster: '/art/s2.svg' }],
+  1: { chapter: 1, name: CH[0].name, page: 1, more: true, daysLeft: 18, chapters, puzzles: [{ question: T.puzzles[0].question, solved: true }], films: [{ id: 'F00', poster: '/art/s1.svg', art: { as: 'drawn', box: [0, 0, 900, 540] } }, { id: 'F01', poster: '/art/s2.svg' }],
     clues: [clue(0, A.name, byA), clue(1, TOWN.npcs[2].name), clue(2, null, { ...byB, film: 'F01' })] },
   '1/2': { chapter: 1, name: CH[0].name, page: 2, more: false, chapters, puzzles: [], clues: [{ ...clue(3, A.name), id: 'C900', old: true }] },
   2: { chapter: 2, page: 1, more: false, chapters, puzzles: [{ question: T.puzzles[1].question, solved: false }], clues: [] },

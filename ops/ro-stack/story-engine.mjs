@@ -70,11 +70,11 @@ const no = (error, more) => ({ error, ...(more && { push: more }) });
 export function opening(npc, p) {
   const o = (npc.opens ?? []).find(x => live(x) && meets(x.when, p, npc.id)); return o ? line(o.id, o, npc.mood) : line('open', { text: npc.open }, npc.mood);
 }
-// 這個指令說的是哪一位；同一格、同一個身體有好幾位時照 turn 輪流
-export function whoIs(text, command, turn = 0) {
+// 這個指令說的是哪一位；同一格、同一個身體有好幾位時照 turn 輪流。給了進度 p：頭上有記號時只在有新線索的那幾位裡輪流（主線先），玩家是看著記號來點的
+export function whoIs(text, command, turn = 0, p = null, options = {}) {
   if (command.op === 'choose') return text.choices[command.choice]?.npc ?? null;
   const ids = command.spot !== undefined ? text.bind.at(command.spot) : command.cast !== undefined ? text.bind.body(command.cast) : [command.npc];
-  const here = ids.filter(id => live(text.npcs[id])); return here.length ? here[turn % here.length] : null;
+  let here = ids.filter(id => live(text.npcs[id])); if (p && here.length > 1) { const marks = here.map(id => markOf(text, id, p, options)), best = ['main', 'side'].find(m => marks.includes(m)); if (best) here = here.filter((_, i) => marks[i] === best); } return here.length ? here[turn % here.length] : null;
 }
 // 進度裡這一版不認得的編號：留著，不顯示
 export const strangers = (text, p) => [...p.clues.map(c => c[0]).filter(id => !text.clues[id]), ...Object.keys(p.choices).filter(id => !text.choices[id]), ...p.endings.filter(id => !text.endings[id]), ...Object.keys(p.asked).filter(id => !text.npcs[id])];

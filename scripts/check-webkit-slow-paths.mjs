@@ -64,6 +64,7 @@ export const ONCE = Object.freeze({
   'odin-ship-draw.mjs': { '拿畫布上傳貼圖': [1, '船、城、陸地的貼圖載好時一張一次，之後沿用；續飛到下一站才換陸地那張。手機用壓縮圖，不走這行'] },
   'odin-sky.mjs': { '問顯示晶片 getParameter 的狀態': [1, '暖機一次'] },
   'odin-strike-notes-paint.mjs': { '拿畫布上傳貼圖': [1, '諸神黃昏的字條圖載好時一張一次'] },
+  'odin-story-ink.mjs': { '解圖 getImageData': [2, '手札的圖：翻到那一頁、圖載好時各算一次，之後只貼現成畫布；離開兩頁就放掉'] },
   'odin-story-marks.mjs': { '解圖 getImageData': [1, '劇情驚嘆號染色：開了劇情、第一次有記號時做一次，之後沿用'] },
   'odin-strike.mjs': { '拿畫布上傳貼圖': [2, '諸神黃昏開場準備：數字、星雲、介面各部位一張一次；大張的切條分開傳'], '解圖 getImageData': [1, '諸神黃昏的星雲圖：載好時一次'], '問顯示晶片 getParameter 的狀態': [1, '暖機：每支著色器一次'] },
   'odin-tw-damage.mjs': { '拿畫布上傳貼圖': [1, '第一次出現這種傷害字時整組一次；換過繪圖環境再一次'] },

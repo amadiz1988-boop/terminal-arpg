@@ -8,16 +8,25 @@ const NEXT = 110, RIFFLE = 430, MOST = 4, LAND = 130, FADE = 70, SHARP = 2, COVE
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const curve = (k, a, b, v0, v1) => { const q = k * k, c = q * k; return a + (b - a) * (3 * q - 2 * c) + v0 * (c - 2 * q + k) + v1 * (c - q); }; // 從現在的位置、速度接到終點
 
-export function createTurner({ page, stage, spread, now, last, show, settled, ready, turned = () => {}, rustle = () => {}, look, follow, paper, printer, canvas, win = window }) {
+export function createTurner({ page, stage, spread, where, now, last, show, settled, ready, turned = () => {}, rustle = () => {}, look, follow, paper, printer, canvas, win = window }) {
   const events = new AbortController(), on = (e, type, f, more) => e.addEventListener(type, f, { signal: events.signal, ...more });
-  let leaves = [], flats = [], goal = 0, raf = 0, fading = 0, drag = null, moved = false, plain = null, drawn = 0, loose = false; /* loose：封面、換章。底下是整份新內容，排成哪一頁由它自己決定，不用等紙落下才換 */ const pages = new Map(), fingers = new Set();
+  let leaves = [], flats = [], goal = 0, raf = 0, fading = 0, drag = null, moved = false, plain = null, drawn = 0, loose = false; /* loose：封面、換章。底下是整份新內容，排成哪一頁由它自己決定，不用等紙落下才換 */ let spare = 0, dirty = false; const pages = new Map(), fingers = new Set();
   const size = () => { const w = page.clientWidth, h = page.clientHeight, two = spread(), [top, right, bottom, left] = win.getComputedStyle(page).getPropertyValue('--leaf').trim().split(/\s+/).map(parseFloat), spine = two ? w / 2 : left; return { two, w, h, box: { spine, top, width: w - right - spine, height: h - top - bottom }, view: { cx: two ? spine : spine + 40, cy: h / 2, far: Math.max(w, h) * 1.45 }, area: [two ? left : spine, top, w - right, h - bottom] }; };
   let room = null; const dpr = () => Math.min(win.devicePixelRatio || 1, SHARP), kind = () => (room.two ? 'two' : 'one');
-  const snap = (n, scale = SHARP) => { if (!pages.has(n)) pages.set(n, paper.upload(printer.print(Math.min(win.devicePixelRatio || 1, scale)))); return pages.get(n); };
+  const snap = (n, scale = SHARP) => { const k = pages.has(n) || scale === SHARP ? n : `${n} 粗`; if (!pages.has(k)) pages.set(k, paper.upload(printer.print(Math.min(win.devicePixelRatio || 1, scale)))); return pages.get(k); }; // 粗：連翻中間那幾張，翻完就丟
   const blank = () => (plain ??= paper.upload(printer.print(1, { bare: true })));
-  function open() { if (leaves.length) return; room = size(); goal = now(); blank(); paper.fit(room.w, room.h, dpr()); canvas.hidden = false; }
-  function clear() { win.cancelAnimationFrame(raf); raf = 0; fading = 0; for (const t of pages.values()) paper.drop(t); pages.clear(); leaves = []; flats = []; canvas.hidden = true; loose = false; delete canvas.dataset.cover; }
+  function open() { win.clearTimeout(spare); if (leaves.length) return; const { two, w, h } = room ?? {}; room = size(); if (two !== room.two || w !== room.w || h !== room.h) forget(); goal = now(); blank(); paper.fit(room.w, room.h, dpr()); canvas.hidden = false; }
+  function clear() { win.cancelAnimationFrame(raf); raf = 0; fading = 0; for (const [k, t] of pages) if (dirty || !(Math.abs(k - now()) <= 1)) { paper.drop(t); pages.delete(k); } dirty = false; leaves = []; flats = []; later(); canvas.hidden = true; loose = false; delete canvas.dataset.cover; }
   function finish(soft = false) { if (soft && loose && room.w === page.clientWidth && room.h === page.clientHeight) return; drag = null; if (!leaves.length) return; /* soft：內容剛送到、重新排版；書的大小沒變，照樣翻完 */ const n = loose ? now() : goal; clear(); if (now() !== n) show(n); settled(); }
+  // 停著的時候先把這一頁和前後一頁印好（一次一張）：按下去、拉起來就有。畫面上的字、記號、圖一變就丟掉重印
+  function forget(only = null) { if (!canvas.hidden) { dirty = true; return; } for (const [k, t] of pages) if (!only || only.has(k)) { paper.drop(t); pages.delete(k); } later(); }
+  function later(ms = 300) { win.clearTimeout(spare); if (!events.signal.aborted) spare = win.setTimeout(prepare, ms); }
+  function prepare() {
+    if (!canvas.hidden || page.ownerDocument.hidden || !room || !ready()) return; const old = now(), n = [old, ...(room.two ? [old + 1] : []), old - 1].find(n => n >= 0 && n <= last() && !pages.has(n)); if (n === undefined) return;
+    if (n !== old) show(n); snap(n); if (n !== old) show(old); seen.takeRecords(); later(80);
+  }
+  const OWN = '.story-turn, .story-book-under, .story-book-chapters, .story-cover', own = e => e.nodeType === 1 && /story-(cover|turn|leaf|index)/.test(e.className), mine = r => { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement; return !!e?.closest(OWN) || (r.attributeName === 'style' && (e === page || e?.className === 'story-book-body')) || (r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(own)); }; // 翻頁自己弄的，不算變了
+  const seen = new win.MutationObserver(all => { const real = all.filter(r => !mine(r)); if (!real.length) return; const spots = real.map(r => r.target.closest?.('.story-photo, .story-face')); forget(spots.every(Boolean) ? new Set(spots.map(where)) : null); }); /* 只是某一頁的圖畫好了：只重印那一頁 */ seen.observe(page, { subtree: true, childList: true, characterData: true, attributes: true });
   const whole = () => room.area, half = right => { const [a, b, c, d] = room.area; return right ? [room.w / 2, b, c, d] : [a, b, room.w / 2, d]; };
   const lean = (v, up = 0) => clamp(0.24 * (2 * v - 1) + 0.5 * up, -0.42, 0.42);
   /** 夾進一張紙：從現在這一頁翻到 n。n 是 null＝前後沒有了，只掀得起一點 */
@@ -37,7 +46,7 @@ export function createTurner({ page, stage, spread, now, last, show, settled, re
   function frame(t) {
     raf = 0; if (!leaves.length) return; let more = false; if (!fading) for (const l of leaves) more = step(l, t) || more; const rest = !more && !leaves.some(l => l.held || l.run);
     if (rest && !fading) { fading = t; if (!loose && now() !== goal) show(goal); settled(); } let seen = leaves, base = flats;
-    if (fading) { const top = leaves.at(-1), gone = !room.two && (top.fore ? top.lift === 1 : top.lift === 0), k = gone ? 1 : (t - fading) / FADE; if (k >= 1) { clear(); return; } top.fade = 1 - k; seen = [top]; base = []; more = true; }
+    if (fading) { const top = leaves.at(-1), gone = !room.two && (top.fore ? top.lift === 1 : top.lift === 0), k = gone ? 1 : (t - fading) / FADE; if (k >= 1) { clear(); settled(); return; } top.fade = 1 - k; seen = [top]; base = []; more = true; }
     paper.draw({ leaves: seen, flats: base, plain, box: room.box, view: room.view, area: room.area }); drawn++; if (more) wake();
   }
   /** 自己翻到 n：一頁就翻一張，很多頁就快速翻幾張 */
@@ -48,7 +57,7 @@ export function createTurner({ page, stage, spread, now, last, show, settled, re
   }
   /** 換一章、換邊：change() 把整本的內容換掉，中間快速翻過幾張，落在新的那一頁 */
   function swap(fore, change) {
-    finish(); open(); const was = paper.upload(printer.print(dpr())); pages.set('was', was); change(); goal = now(); loose = true; const { two } = room, fresh = snap(goal), many = MOST - 1, t = win.performance.now(); flats = two ? [{ page: was, part: half(!fore) }] : fore ? [] : [{ page: was, part: whole() }];
+    finish(); open(); const was = snap(now()); pages.delete(now()); for (const t of pages.values()) paper.drop(t); pages.clear(); /* 舊那一章先印好的不能用了 */ pages.set('was', was); change(); goal = now(); loose = true; const { two } = room, fresh = snap(goal), many = MOST - 1, t = win.performance.now(); flats = two ? [{ page: was, part: half(!fore) }] : fore ? [] : [{ page: was, part: whole() }];
     for (let i = 0; i < many; i++) { const start = i ? plain : was, end = i === many - 1 ? fresh : plain, l = { fore, from: null, to: goal, lift: 0, bend: BEND[kind()], tilt: lean(0.9), order: i, speed: 0.0022, run: null, right: fore ? start : end, left: two ? (fore ? end : start) : null }; leaves.push(l); let_go(l, 1, RIFFLE, t + i * NEXT); } rustle();
   }
   /** 開封面：硬殼整片不彎、起頭慢、影子最重；後面跟著一張空白的扉頁 */
@@ -67,6 +76,5 @@ export function createTurner({ page, stage, spread, now, last, show, settled, re
   const up = event => { if (event.type === 'lostpointercapture' && event.target !== stage) return; /* 改由整頁接手時，原本那個東西也會報一次 */ fingers.delete(event.pointerId); if (!drag || event.pointerId !== drag.id) return; const [a, b] = [drag.trail[0], drag.trail.at(-1)], t = win.performance.now(), v = a && b && b[0] > a[0] && t - b[0] < 60 ? (b[1] - a[1]) / (b[0] - a[0]) : 0; if (drag.leaf?.held && event.type === 'pointerup') { drag.leaf.held.x = event.clientX; drag.leaf.held.y = event.clientY; } release(event.type === 'pointerup' && Math.abs(v) >= FLICK ? v : 0); drag = null; };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) on(stage, type, up); on(win, 'blur', () => release()); on(page.ownerDocument, 'visibilitychange', () => { if (page.ownerDocument.hidden) finish(); });
   on(stage, 'click', event => { if (moved && event.detail) { event.stopPropagation(); event.preventDefault(); } moved = false; }, { capture: true }); // 拖過的那一下不算點；鍵盤按的（detail 0）一定算
-  on(page, 'load', () => { const n = now(); if (leaves.length && pages.has(n) && !fading) paper.upload(printer.print(dpr()), pages.get(n)); }, { capture: true }); // 圖剛好載到：貼圖補上
-  return { go, swap, cover, finish, busy: () => leaves.length > 0, goal: () => (leaves.length && !loose ? goal : now()), warm: () => printer.ready().then(() => { if (leaves.length || events.signal.aborted) return; if (plain) paper.drop(plain); plain = null; room = size(); paper.fit(room.w, room.h, dpr()); }), state: () => ({ leaves: leaves.map(l => ({ lift: l.lift, bend: l.bend, held: !!l.held, over: l.held?.over ?? false, under: l.held ? look(l, room.box, room.view, l.held.u, l.held.v).x - l.held.base + l.held.x0 : null, angle: l.held?.angle ?? (room ? look(l, room.box, room.view, 1, 0.9).angle : 0) })), drawn, raf: raf !== 0, textures: pages.size }), close() { events.abort(); clear(); if (plain) paper.drop(plain); plain = null; paper.close(); printer.close(); canvas.remove(); } };
+  return { go, swap, cover, finish, busy: () => !canvas.hidden, goal: () => (leaves.length && !loose ? goal : now()), warm: () => printer.ready().then(() => { if (leaves.length || events.signal.aborted) return; forget(); if (plain) paper.drop(plain); plain = null; room = size(); paper.fit(room.w, room.h, dpr()); blank(); }), state: () => ({ leaves: leaves.map(l => ({ lift: l.lift, bend: l.bend, held: !!l.held, over: l.held?.over ?? false, under: l.held ? look(l, room.box, room.view, l.held.u, l.held.v).x - l.held.base + l.held.x0 : null, angle: l.held?.angle ?? (room ? look(l, room.box, room.view, 1, 0.9).angle : 0) })), drawn, raf: raf !== 0, textures: pages.size }), close() { events.abort(); seen.disconnect(); win.clearTimeout(spare); dirty = true; clear(); if (plain) paper.drop(plain); plain = null; paper.close(); printer.close(); canvas.remove(); } };
 }
