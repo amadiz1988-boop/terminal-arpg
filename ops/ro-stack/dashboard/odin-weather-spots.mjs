@@ -12,7 +12,7 @@ export const PLACES = Object.freeze({
     spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout', 'noctiluca']) }),
     // 夜光海只亮在浪拍牆腳那一圈：站到碼頭邊往下看才看得到（上面兩點看過去藍光是 0）。浪大的事件不能站這裡
     spot('alberta', [209, 195], [215, 189], { focus: Object.freeze([199, 205]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
-    spot('alberta', [207, 196], [214, 196], { focus: Object.freeze([214, 206]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
+    spot('alberta', [240, 104], [247, 110], { focus: Object.freeze([248, 90]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
