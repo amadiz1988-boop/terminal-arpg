@@ -11,7 +11,7 @@ const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => name === 'app.js' ? playerPageSource() : readFileSync(new URL(name, dashboard), 'utf8');
 const functions = [
   'inventoryIdentityOf', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey',
-  'nodeInventoryIdentity', 'selectedCardIdentity', 'compatibleCardTargets', 'closeCardMergeDialog',
+  'nodeInventoryIdentity', 'selectedCardIdentity', 'insertedCards', 'groupCardTargets', 'paintInsertedCards', 'compatibleCardTargets', 'insertChosenCard', 'closeCardMergeDialog',
   'openCardMergeDialog', 'setupCardMergeDialog', 'characterCommandMeta', 'appCommandLaneFull',
   'resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand',
   'setItemActionNotice', 'confirmItemAction', 'cardPickerFingerprint', 'freezeCardPickerEntry', 'cardPickerCurrent', 'endCardPicker',
@@ -23,7 +23,13 @@ const isCall = (node, receiver, member) => ts.isCallExpression(node)
 // Each mutation: [dashboard file, [anchor, replacement]...]. Every anchor must match exactly once.
 const MUTATIONS = {
   'delete-post': ['app.js', ["void api('/api/item-action', {", "void ((..._args) => Promise.resolve({}))('/api/item-action', {"]],
-  'ignore-location': ['app.js', ['if (!matchingLocation || slots <= occupied)', 'if (slots <= occupied)']],
+  'ignore-location': ['app.js', ['if (!matchingLocation) continue;', '']],
+  'send-on-choice': ['app.js', ['      insert.disabled = false;\n', '      insert.disabled = false; insertChosenCard();\n']],
+  'offer-worn': ['app.js', ['(item.equipped ? fit.worn : fit.targets).push(', 'fit.targets.push(']],
+  'count-enchant': ['app.js', ['.slice(0, slots).filter((id) => Number(id) > 0)', '.filter((id) => Number(id) > 0)']],
+  'merge-refine': ['app.js', ['inventoryGeneration, ...same }', 'inventoryGeneration, refine, ...same }']],
+  'signed-as-cards': ['app.js', ['[254, 255].includes(Number(item.cardIds?.[0]));', 'false;']],
+  'no-card-effect': ['app.js', ['kit?.renderDescription(effect,', 'void (effect,']],
   'handwritten-actions': ['app.js', ['globalThis.GhostIslandItemActions?.includes(action)', "['use', 'equip', 'unequip', 'card'].includes(action)"]],
   'ignore-identity': ['app.js', ['if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId',
     'if (false) return Number(entry.itemId) === identity.itemId']],
@@ -128,8 +134,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
     // The page has no origin/server. These are browser DOM events, not calls to the handlers from the test.
     const page = await context.newPage();
     await page.setContent((touchPreview ? TOUCH_PREVIEW_HTML : '') + '<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
-      + '<section id="cardMergeDialog" class="hidden"><h2 id="cardMergeTitle"></h2>'
-      + '<div id="cardMergeList"></div><button id="cardMergeClose">關閉</button><button id="cardMergeCancel">取消</button></section>');
+      + '<div id="itemDetailCards" hidden></div>' + /<section\s+id="cardMergeDialog"[\s\S]*?<\/section>/.exec(read('index.html'))[0]);
     await page.evaluate(({items, commandIds, actions, hold}) => {
       globalThis.fixtureTraceHeld = hold;
       globalThis.fixtureTraceWaiters = [];
@@ -150,6 +155,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
     for (const name of resolveOrder(['state-delta-commands']))
       await page.addScriptTag({content: await loadedSource(CORE_SCRIPTS[name].file, mutation)});
     await page.addScriptTag({content: read('item-optimistic.js')});
+    await page.addScriptTag({content: read('ro-ui-kit.js')});
     // The real bus with its timers read when set, so a test's page.clock governs the 7 s deadline whenever it is installed.
     await page.evaluate(() => { const {StateDelta} = globalThis; StateDelta.commands = StateDelta.createCommandBus({setTimer: (fn, ms) => setTimeout(() => fn(), ms), clearTimer: id => clearTimeout(id)}); });
     await page.addScriptTag({content: `
@@ -173,8 +179,13 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
           equipLocations: item.itemId === 1202 ? ['Right_Hand'] : ['Armor']})
       };
       function createItemIcon() { return document.createElement('img'); }
-      function localizedItemDisplayName(item) { return item.name; }
-      const bindItemName = (node, item, format = name => name) => { node.textContent = format(localizedItemDisplayName(item)); };
+      // Card names and texts are looked up by ID, as the real resolver does.
+      const cardTexts = {4001: ['波利卡片', ['LUK+2。', '完全迴避+1。', '系列 : 卡片', '裝置 : 鎧甲']], 4700: ['STR+1', ['STR+1。']]};
+      window.roAssetResolver.loadItemDescription = async id => cardTexts[id]?.[1] ?? null;
+      ${/^const cardPlaces = .*$/m.exec(read('app.js'))[0]}
+      ${/^const isSignedGear = .*$/m.exec(await loadedSource('app.js', mutation))[0]}
+      function localizedItemDisplayName(item) { return item.name ?? cardTexts[item.itemId]?.[0]; }
+      const bindItemName = (node, item, format = name => name) => { node.textContent = format(localizedItemDisplayName(item)); return node; };
       function closeCardArtPreview() {}
       function beginExperienceTrace() { return null; }
       function markExperienceRequest() {}
@@ -216,7 +227,9 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       };
       globalThis.fixtureSnapshot = () => ({requests: fixtureRequests, errors: fixtureErrors,
         notice: $('#itemNotice').textContent, equipmentNotice: $('#equipmentItemNotice').textContent,
-        candidates: [...document.querySelectorAll('.card-merge-candidate')].map(node => node.textContent),
+        candidates: [...document.querySelectorAll('.card-merge-candidate:enabled')].map(node => node.textContent),
+        worn: [...document.querySelectorAll('.card-merge-candidate:disabled')].map(node => node.textContent),
+        help: $('#cardMergeHelp').textContent, canInsert: !$('#cardMergeInsert').disabled,
         dialogHidden: $('#cardMergeDialog').classList.contains('hidden'),
         pending: [...pendingItemCommands], observers: [...itemCommandObservers.keys()],
         selection: selectedCardIdentity(), inventory: lastState.inventory});
@@ -229,7 +242,12 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
             : `[data-bin-id="${item.binId}"]`;
         return page.locator(`#inventory ${selector}`).dispatchEvent('dblclick');
       },
-      choose: (index = 0) => page.locator('.card-merge-candidate').nth(index).click(),
+      select: (index = 0) => page.locator('.card-merge-candidate').nth(index).click(),
+      // Choose a piece, then 插入. The page has no stylesheet, so an ended picker can still be tapped: a stale choice leaves 插入 off.
+      async choose(index = 0) {
+        await this.select(index);
+        if (await page.locator('#cardMergeInsert').isEnabled()) await page.locator('#cardMergeInsert').click();
+      },
       snapshot: () => page.evaluate(() => globalThis.fixtureSnapshot()),
       async push(row, inventory) {
         await page.evaluate(payload => globalThis.fixturePush(payload), {row, inventory});

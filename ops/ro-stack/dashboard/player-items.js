@@ -194,6 +194,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   if (model && window.roAssetResolver)
     void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
+  paintInsertedCards(detail.item);
   globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
   const actionButton = $('#cardArtPreviewAction');
   const fallbackAction = sourceNode.dataset.blockedReason
@@ -418,25 +419,60 @@ function selectedCardIdentity() {
   };
 }
 
+// What sits in the card slots. A first value of 254 / 255 is a maker's signature: then none of them are cards and the piece takes none (pc_insert_card).
+const isSignedGear = (item) => [254, 255].includes(Number(item.cardIds?.[0]));
+function insertedCards(item) {
+  const counts = new Map();
+  if (item?.category === 'equipment' && !isSignedGear(item))
+    for (const id of (item.cardIds ?? []).map(Number)) if (id > 0) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts];
+}
+// Gear this card fits that still has a free slot: what can take it now, and what is worn (the server refuses that until it is taken off).
 function compatibleCardTargets(cardItem) {
   const card = window.roAssetResolver?.resolveItemAsset(cardItem);
   const allowedLocations = new Set(card?.equipLocations ?? []);
-  if (!allowedLocations.size) return [];
-  return inventoryItems.flatMap((item) => {
-    if (
-      item.category !== 'equipment' ||
-      !item.equippable || item.equipped ||
-      !hasInventoryIdentity(inventoryIdentityOf(item))
-    ) return [];
+  const fit = { places: [...new Set(cardPlaces.filter(([location]) => allowedLocations.has(location)).map(([, label]) => label))].join('、'),
+    matching: 0, targets: [], worn: [] };
+  for (const item of inventoryItems) {
+    if (item.category !== 'equipment' || !item.equippable || !hasInventoryIdentity(inventoryIdentityOf(item))) continue;
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
+    const matchingLocation = (equipment?.equipLocations ?? []).some((location) => allowedLocations.has(location));
+    if (!matchingLocation) continue;
+    fit.matching += 1;
     const slots = Number(equipment?.slots ?? item.slots ?? 0);
-    const cardIds = Array.isArray(item.cardIds) ? item.cardIds : [];
-    const occupied = cardIds.filter((id) => Number(id) > 0 && ![254, 255].includes(Number(id))).length;
-    const matchingLocation = (equipment?.equipLocations ?? []).some((location) =>
-      allowedLocations.has(location));
-    if (!matchingLocation || slots <= occupied) return [];
-    return [{ item, equipment, availableSlots: slots - occupied, slots }];
-  });
+    // Only the real slots count: an enchant sits behind them.
+    const availableSlots = isSignedGear(item) ? 0 : slots - (item.cardIds ?? []).slice(0, slots).filter((id) => Number(id) > 0).length;
+    if (availableSlots > 0) (item.equipped ? fit.worn : fit.targets).push({ item, equipment, availableSlots, slots });
+  }
+  return fit;
+}
+// Pieces that are the same in everything but their place in the bag stand in one row with a count.
+function groupCardTargets(targets) {
+  const groups = new Map();
+  for (const target of targets) {
+    const { i, inventoryIndex, binId, itemKey, inventoryGeneration, ...same } = target.item;
+    const key = JSON.stringify(Object.entries(same).sort(([a], [b]) => a < b ? -1 : 1));
+    if (groups.has(key)) groups.get(key).count += 1;
+    else groups.set(key, { ...target, count: 1 });
+  }
+  return [...groups.values()];
+}
+// The item window: each card in the piece with its own description text (the one its own window shows).
+function paintInsertedCards(item) {
+  const box = $('#itemDetailCards');
+  if (!box) return;
+  const cards = insertedCards(item), kit = window.RoOriginalUiKit?.RoItemDetail;
+  box.hidden = !cards.length;
+  box.replaceChildren(...cards.map(([itemId, count]) => {
+    const row = document.createElement('div'), effect = document.createElement('p');
+    row.append(bindItemName(document.createElement('b'), { itemId }, (name) => `${name}${count > 1 ? ` × ${count}` : ''}`), effect);
+    void window.roAssetResolver?.loadItemDescription(itemId).then((lines) => {
+      const text = lines ?? String(window.roAssetResolver.resolveItemAsset({ itemId })?.description ?? '').split('\n');
+      kit?.renderDescription(effect, kit.dropShownFields(text, { stats: [{ label: '類型', value: '卡片' }] })
+        .filter((line) => line && !/^(?:\^[0-9a-f]{6})*裝置\s*[:：]/iu.test(line)));
+    });
+    return row;
+  }));
 }
 
 // G8L-211 R3 F1: what the picker showed is frozen when it opens. An authoritative push that changes any of it ends the picker (the
@@ -498,63 +534,92 @@ function openCardMergeDialog(cardNode) {
     .forEach((entry) => entry.classList.toggle('card-selected', entry === cardNode));
   $('#cardMergeTitle').textContent = `插入 ${localizedItemDisplayName(cardItem)}`;
   $('#cardMergeDialog').dataset.cardBinId = String(binId);
-  const candidates = compatibleCardTargets(cardItem);
-  const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
+  const { places, matching, targets, worn } = compatibleCardTargets(cardItem);
+  const frozen = Object.freeze([source, ...targets.map(({ item }) => freezeCardPickerEntry(item))]);
   endCardPicker();
-  const picker = {frozen, watch: () => {
+  const picker = {source, frozen, chosen: null, watch: () => {
     if (cardPickerCurrent(frozen)) return;
     closeCardMergeDialog({restoreFocus: false});
     setItemActionNotice('道具資料已更新，請重新選擇卡片');
   }};
   $('#cardMergeDialog').cardPicker = picker;
   pushedStateWaiters.add(picker.watch);
-  $('#cardMergeList').replaceChildren(
-    ...(candidates.length ? candidates.map(({ item, equipment, availableSlots, slots }) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'card-merge-candidate';
-      button.append(createItemIcon(item, equipment));
-      const copy = document.createElement('span');
-      const name = document.createElement('b');
-      bindItemName(name, item, (text) => `${Number(item.refine) > 0 ? `+${Number(item.refine)} ` : ''}${text}`);
-      const meta = document.createElement('small');
-      meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
-      copy.append(name, meta);
-      button.append(copy);
-      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
-      const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
-        inventoryGeneration: item.inventoryGeneration});
-      button.addEventListener('click', () => {
-        if ($('#cardMergeDialog').cardPicker !== picker || !cardPickerCurrent(frozen)) {
-          closeCardMergeDialog({restoreFocus: false});
-          setItemActionNotice('道具資料已更新，請重新選擇卡片');
-          return;
-        }
-        const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
-        if (!target) {
-          closeCardMergeDialog({restoreFocus: false});
-          setItemActionNotice('裝備資料已更新，請重新選擇卡片');
-          return;
-        }
-        $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
-        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-        target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-        if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
-      });
+  const list = $('#cardMergeList'), insert = $('#cardMergeInsert');
+  insert.disabled = true;
+  insert.classList.toggle('hidden', !targets.length);
+  const row = ({ item, equipment, availableSlots, slots, count }) => {
+    const button = document.createElement('button'), copy = document.createElement('span');
+    button.type = 'button';
+    button.className = 'card-merge-candidate';
+    const name = document.createElement('b');
+    bindItemName(name, item, (text) => `${Number(item.refine) > 0 ? `+${Number(item.refine)} ` : ''}${text}${count > 1 ? ` × ${count}` : ''}`);
+    const meta = document.createElement('small');
+    meta.textContent = `空洞 ${availableSlots}／${slots}${Number(item.fv) === 1 ? '　★ 已上鎖' : ''}`;
+    copy.append(name, meta);
+    const cards = insertedCards(item);
+    if (cards.length) {
+      const inside = document.createElement('small');
+      inside.append('已插：', ...cards.flatMap(([itemId, amount], at) => [at ? '、' : '',
+        bindItemName(document.createElement('span'), { itemId }, (text) => `${text}${amount > 1 ? ` × ${amount}` : ''}`)]));
+      copy.append(inside);
+    }
+    button.append(createItemIcon(item, equipment), copy);
+    if (item.equipped) {
+      button.disabled = true;
+      copy.append(Object.assign(document.createElement('small'), { textContent: '穿著中，先卸下' }));
       return button;
-    }) : [Object.assign(document.createElement('p'), {
-      className: 'card-merge-empty',
-      textContent: '身上目前沒有可插入此卡片且仍有空洞的裝備。',
-    })]),
-  );
+    }
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      if ($('#cardMergeDialog').cardPicker !== picker) return;
+      picker.chosen = item;
+      for (const other of list.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed', String(other === button));
+      insert.disabled = false;
+    });
+    return button;
+  };
+  $('#cardMergeHelp').textContent = targets.length ? '選一件裝備，再按「插入」。插進去就拿不回來。'
+    : !places ? '讀不到這張卡能插的部位，現在不能插。'
+      : worn.length ? `有空洞的${places}都穿在身上，先卸下再插。`
+        : matching ? `${places}都沒有空洞（沒有洞，或已經插滿）。`
+          : `部位不對：這張卡只能插${places}，你沒有這種裝備。`;
+  list.replaceChildren(...groupCardTargets(targets).map(row), ...groupCardTargets(worn).map(row));
   cardMergeReturnFocus = document.activeElement;
   $('#cardMergeDialog').classList.remove('hidden');
   $('#cardMergeClose')?.focus({ preventScroll: true });
 }
 
+// Sends the chosen piece only; choosing alone sends nothing.
+function insertChosenCard() {
+  const picker = $('#cardMergeDialog').cardPicker, item = picker?.chosen;
+  if (!item) return;
+  const { source, frozen } = picker;
+  if (!cardPickerCurrent(frozen)) {
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+    return;
+  }
+  const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
+    .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
+  if (!target) {
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('裝備資料已更新，請重新選擇卡片');
+    return;
+  }
+  const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+  const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
+    inventoryGeneration: item.inventoryGeneration});
+  $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
+  closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
+  target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
+}
+
 function setupCardMergeDialog() {
+  $('#cardMergeInsert')?.addEventListener('click', insertChosenCard);
   $('#cardMergeClose')?.addEventListener('click', () => closeCardMergeDialog());
+  // The handle, as on the item window: a drag down that ends anywhere still counts as its click.
+  $('#cardMergeClose')?.addEventListener('pointerdown', (event) => event.currentTarget.setPointerCapture(event.pointerId));
   $('#cardMergeCancel')?.addEventListener('click', () => closeCardMergeDialog());
   $('#cardMergeDialog')?.addEventListener('click', (event) => {
     if (event.target === $('#cardMergeDialog')) closeCardMergeDialog();

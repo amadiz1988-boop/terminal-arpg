@@ -1301,6 +1301,7 @@
             <p id="itemDetailName" class="ro-item-detail-name"></p>
             <ul id="itemDetailStats" class="ro-item-detail-stats"></ul>
             <div id="itemDetailCompare" class="ro-item-detail-compare" hidden></div>
+            <div id="itemDetailCards" class="ro-item-detail-cards" hidden></div>
             <p id="cardArtPreviewDescription" class="item-detail-description ro-item-detail-description"></p>
             <ul id="itemDetailRequirements" class="ro-item-detail-requirements"></ul>
           </div>
@@ -1318,14 +1319,15 @@
         aria-modal="true"
         aria-labelledby="cardMergeTitle"
       >
-        <div class="card-merge-panel">
-          <div class="titlebar card-merge-titlebar">
-            <span id="cardMergeTitle">插入卡片</span>
-            <button id="cardMergeClose" class="card-art-preview-close" type="button" aria-label="關閉插卡視窗"></button>
-          </div>
-          <p class="card-merge-help">選擇具有相容空插槽的裝備。插入後無法直接取回卡片。</p>
+        <div class="card-merge-panel lg-over">
+          <button id="cardMergeClose" type="button" aria-label="關閉插卡視窗"></button>
+          <h2 id="cardMergeTitle">插入卡片</h2>
+          <p id="cardMergeHelp"></p>
           <div id="cardMergeList" class="card-merge-list"></div>
-          <footer><button id="cardMergeCancel" class="official-skin-button official-cancel" type="button" aria-label="取消插卡"></button></footer>
+          <footer>
+            <button id="cardMergeCancel" type="button">取消</button>
+            <button id="cardMergeInsert" type="button" disabled>插入</button>
+          </footer>
         </div>
       </section>
       <section

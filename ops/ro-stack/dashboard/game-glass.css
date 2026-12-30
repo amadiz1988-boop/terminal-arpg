@@ -1155,6 +1155,33 @@ html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-are
 #game #cardArtPreview.mobile #cardArtPreviewClose::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: rgb(255 255 255 / 62%); }
 @keyframes item-sheet-in { from { transform: translateY(60%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #game #cardArtPreview.mobile #cardArtPreviewPanel { animation: none; } }
+/* 插在裝備上的卡片：名稱與效果，一張一塊。 */
+#game #cardArtPreview .ro-item-detail-cards:not([hidden]) { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); font: 14px/1.5 system-ui, sans-serif; }
+#game #cardArtPreview .ro-item-detail-cards :is(b, p) { margin: 0; }
+/* 插卡視窗 (player-items.js openCardMergeDialog): the item window's sheet, in the same place. It asks for a choice, so what is behind it is dimmed. */
+#game .card-merge-dialog { place-items: end center; padding: max(8px, env(safe-area-inset-top)) 8px calc(var(--bottom-bar-h, 0px) + var(--bottom-edge, 0px) + 8px); background: rgb(4 8 20 / 46%); }
+#game .card-merge-panel { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; max-width: 460px; max-height: min(100%, 560px); padding: 0 14px 14px; border: 0; background: var(--lg-panel); --lg-panel: rgb(15 24 46 / 72%); color: var(--lg-ink); font: 14px/1.5 system-ui, sans-serif; animation: item-sheet-in 220ms cubic-bezier(.2, .8, .3, 1); }
+#game .card-merge-panel > :not(.card-merge-list) { flex: none; }
+#game #cardMergeClose { display: grid; place-items: center; width: 120px !important; height: 40px !important; min-height: 40px !important; margin: 0 auto; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; touch-action: none; }
+#game #cardMergeClose::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: rgb(255 255 255 / 62%); }
+#game #cardMergeTitle { margin: 0; color: var(--lg-ink); font: 700 18px/1.3 system-ui, sans-serif; }
+#game #cardMergeHelp { margin: 4px 0 10px; color: #ffe2a8; }
+#game .card-merge-list { flex: 0 1 auto; min-height: 0; max-height: none; gap: 8px; overflow: hidden auto; overscroll-behavior: contain; }
+#game .card-merge-candidate { min-height: 56px !important; height: auto !important; width: 100%; padding: 8px 12px !important; border: 0 !important; border-radius: var(--lg-r-field) !important; background: var(--lg-field) !important; box-shadow: none !important; color: var(--lg-ink) !important; font: 14px/1.4 system-ui, sans-serif !important; text-align: left; }
+#game .card-merge-candidate[aria-pressed='true'] { background: rgb(58 124 240 / 38%) !important; box-shadow: inset 0 0 0 2px #8fc0ff !important; }
+#game .card-merge-candidate[aria-pressed='true']::after { content: '✓'; margin-left: auto; padding-left: 8px; font: 700 20px/1 system-ui, sans-serif; }
+#game .card-merge-candidate:disabled { opacity: .55; filter: grayscale(1); cursor: default; }
+#game .card-merge-candidate .item-icon { flex: 0 0 40px; width: 40px; height: 40px; margin-right: 12px; border: 0; border-radius: 10px; background: rgb(214 224 244 / 34%); }
+#game .card-merge-candidate .item-icon img { background: none; }
+#game .card-merge-candidate > span:not(.item-icon) { min-width: 0; }
+#game .card-merge-candidate small { color: var(--lg-ink-soft); font: 13px/1.4 system-ui, sans-serif; }
+#game .card-merge-candidate small > span { display: inline; }
+#game .card-merge-panel footer { gap: 8px; padding: 12px 0 0; border: 0; }
+#game .card-merge-panel footer button { flex: 1; min-height: 48px !important; height: 48px !important; border: 0 !important; border-radius: var(--lg-r-key) !important; background: var(--lg-field) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 32%) !important; color: var(--lg-ink) !important; font: 700 16px/1.2 system-ui, sans-serif !important; }
+#game .card-merge-panel footer #cardMergeInsert { background: var(--lg-key) !important; box-shadow: none !important; }
+#game .card-merge-panel footer #cardMergeInsert:disabled { opacity: .45; }
+#game .card-merge-panel footer .hidden { display: none; }
+@media (prefers-reduced-motion: reduce) { #game .card-merge-panel { animation: none; } }
 /* 服務裡的道具圖示：點圖示看說明，手指按得到的範圍放大，不改版面。 */
 #game .svc :is(.town-service-item-icon, .ico)[data-detail-item]:not(button *, [data-no-detail] *) { position: relative; pointer-events: auto; cursor: help; }
 #game .svc :is(.town-service-item-icon, .ico)[data-detail-item]:not(button *, [data-no-detail] *)::after { content: ''; position: absolute; inset: -8px; }
