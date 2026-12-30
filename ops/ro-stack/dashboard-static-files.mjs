@@ -540,6 +540,7 @@ const browserFiles = [
   "odin-skill-tables.generated.js",
   "odin-skip.mjs",
   "odin-sky-events.mjs",
+  "odin-sky-models.mjs",
   "odin-sky-touch.mjs",
   "odin-sky-wonders-glsl.mjs",
   "odin-sky-wonders.mjs",

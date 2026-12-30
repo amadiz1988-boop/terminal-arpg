@@ -1064,6 +1064,7 @@
     "odin-meteor-touch.mjs",
     "odin-rainbow-touch.mjs",
     "odin-sky-events.mjs",
+    "odin-sky-models.mjs",
     "odin-sky-touch.mjs",
     "odin-sky-wonders.mjs",
     "odin-weather-live.mjs",
