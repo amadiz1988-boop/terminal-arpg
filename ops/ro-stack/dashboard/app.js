@@ -1032,6 +1032,7 @@ function pageAudioContext() {
 function pageAudioCopy() {
   const context = pageAudioContext();
   if (!context?.createMediaStreamDestination) return null;
+  const was = context.state; // 手機紀錄用：叫醒之前
   if (context.state !== 'running') void context.resume().catch(() => {});
   for (const element of [odinMusicAudio, $('#bgm')]) {
     if (window.roMediaVolume) { window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
@@ -1039,7 +1040,7 @@ function pageAudioCopy() {
   }
   const copy = context.createMediaStreamDestination();
   context.destination.connect(copy);
-  return { stream: copy.stream, close: () => context.destination.disconnect(copy) };
+  return { stream: copy.stream, close: () => context.destination.disconnect(copy), clock: () => context.currentTime, was };
 }
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&

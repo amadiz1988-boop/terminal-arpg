@@ -285,7 +285,7 @@ const closeFrom = state => async page => {
   await press(page, '關閉全螢幕'); await page.clock.runFor(1);
   const v = await look(page);
   const kept = state === 'recording' || state === 'portraitRecording' ? { text: '影片已錄好', media: 'VIDEO', src: 'blob:http://localhost/', buttons: ['儲存影片', '關閉'] } : null;
-  assert.deepEqual([v.mode, v.screen, v.buttons, v.hint, v.sheet, v.recording], ['window', false, WINDOW, null, kept, false], `closed from ${state}`);
+  assert.deepEqual([v.mode, v.screen, v.buttons, v.hint, v.sheet, v.recording], ['window', false, WINDOW, state === 'recordingStopFails' ? '這台裝置不能錄影' : null, kept, false], `closed from ${state}`); // 12/30：停不下來要說，不准安靜
   if (kept) { await tap(page, '.odin-fs-sheet button[data-act="close"]'); assert.equal((await look(page)).sheet, null); }
   await press(page, '全螢幕');
   assert.deepEqual((await look(page)).buttons, ['recording', 'portraitRecording', 'videoSheet'].includes(state) ? PORTRAIT_REC : PORTRAIT, `${state}: full screen again after`);

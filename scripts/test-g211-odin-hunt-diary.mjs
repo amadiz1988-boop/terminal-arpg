@@ -236,7 +236,7 @@ void test('diary: only the allowlisted kinds, numbers and words leave the phone 
   assert.equal(normalizeHuntDiag({ actionId: 'other', timestamp: 1, rows: [{ kind: 'tick' }] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', rows: [{ kind: 'tick' }] }), null, 'no timestamp');
-  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 60 }, () => ({ kind: 'tick' })) }).rows.length, 57, '20, 3 strikes, 10 of the balancer, 6 of the pace, 8 of the 3-minute averages, 3 of the probe, 5 skipped events (odin-event-guard.mjs), 1 film, 1 NPC voice');
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 70 }, () => ({ kind: 'tick' })) }).rows.length, 60, '20, 3 strikes, 10 of the balancer, 6 of the pace, 8 of the 3-minute averages, 3 of the probe, 5 skipped events (odin-event-guard.mjs), 1 film, 1 NPC voice, 3 recordings');
   for (const dev of [undefined, null, 0, '', false, 'ios', { home: 1 }, { home: 'yes' }, { os: 'mac', browser: 'Chrome 1', screen: '1x1', web: '<x>', toString: 'x', constructor: 'x' }])
     assert.equal(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], dev }).dev ?? {}), '{}', `dev ${typeof dev} ${JSON.stringify(dev)}`);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'toString' }, { kind: '__proto__' }, { kind: 'constructor' }] }), null);
