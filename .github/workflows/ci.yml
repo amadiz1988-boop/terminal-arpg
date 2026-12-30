@@ -208,7 +208,7 @@ jobs:
 
       - name: gacha
         if: ${{ !cancelled() && steps.skip.outputs.mode != 'docs' }}
-        run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
+        run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-redeem-batch.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
       - name: krm
         if: ${{ !cancelled() && steps.skip.outputs.mode != 'docs' }}

@@ -186,6 +186,7 @@
       "scripts/test-gacha-adapter.mjs",
       "scripts/test-gacha-exchange-ui.mjs",
       "scripts/test-gacha-preview.mjs",
+      "scripts/test-gacha-redeem-batch.mjs",
       "scripts/test-gacha-transaction.mjs",
       "scripts/test-hunt-live-weight-projection.mjs",
       "scripts/test-live-exp-next-projection.mjs"
