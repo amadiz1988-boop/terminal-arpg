@@ -32,8 +32,8 @@ export function mountStory({ post, map, layer, shelf = layer, voice = () => null
     drop(); const home = layer(); if (!home) return; note = doc.createElement(act ? 'button' : 'div'); note.className = 'story-gained'; note.setAttribute('role', 'status'); if (act) { note.type = 'button'; note.addEventListener('click', () => { drop(); act(); }); }
     const b = doc.createElement('b'); b.textContent = title; note.append(b); if (hint) { const s = doc.createElement('span'); s.textContent = hint; note.append(s); } note.addEventListener('pointerdown', event => event.stopPropagation()); home.append(note); timer = setTimeout(drop, NOTE);
   }
-  function door() { // 手札的入口（odin-story-door.mjs）
-    const want = story.on() && latest !== null, home = shelf(); if (!want || !home) { entry?.remove(); entry = null; return; }
+  function door() { // 手札的入口（odin-story-door.mjs）：劇情開著就在，這張圖有沒有劇情（latest）都一樣，不然在狩獵地圖、世界樹就找不到手札
+    const want = story.on(), home = shelf(); if (!want || !home) { entry?.remove(); entry = null; return; }
     if (!entry) { entry = storyDoor({ doc, win, read, me }); fetchSerif(doc); }
     if (entry.el.parentNode !== home) { home.append(entry.el); entry.dress(); } entry.enter(layer() ? map() : null);
   }

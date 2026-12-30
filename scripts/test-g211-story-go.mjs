@@ -34,7 +34,7 @@ function rig({ at = { map: 'elsewhere', x: 1, y: 1 }, story: t = text, passable 
 }
 
 test('三步才給翅膀：城名 → 人名 → 再問一次；去哪由伺服器決定', async () => {
-  const w = rig(); assert.equal(await w.go('main'), null, '一步都沒走');
+  const w = rig(); assert.equal(await w.go('main'), null, '一步都沒走'); assert.equal(w.open.has(w.at.map), false, '人在沒開劇情的地圖'); w.post({ op: 'book' }); await turn(); await turn(); assert.equal(w.last().status, 'CONFIRMED'); assert.ok(w.last().book, '手札照樣翻得開');
   assert.deepEqual(await w.guide(1), { say: 'town', town: '測試村' }); assert.equal(await w.go('main'), null);
   assert.deepEqual(await w.guide(2), { say: 'person', town: '測試村', name: '告示牌', again: 1, voice: (await w.guide(1), await w.guide(2)).voice }); assert.equal(await w.go('main'), null, '兩步還不行');
   const g = await w.guide(3); assert.equal(g.say, 'wing'); assert.equal(g.name, '告示牌'); assert.ok(WINGS.some(l => l.text === g.line.text)); assert.equal(g.hasty.text, '假的碎念。');
