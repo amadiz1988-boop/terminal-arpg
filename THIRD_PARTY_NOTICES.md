@@ -99,3 +99,19 @@ The Simplified-to-Taiwan-Traditional table for NPC chat (`ops/ro-stack/zh-tw.jso
 - License: Apache License 2.0, copy in `third_party/opencc/LICENSE`
 
 Ragnarok Online names and identifiers referenced by compatibility data belong to their respective rights holders. This repository contains no official client artwork, sprites, music or sound effects.
+
+## 落葉與櫻花圖集（leaf-petal.bin、leaf-petal-pc.bin）
+
+以真實照片與掃描製成。改作內容：挑選單片、裁切、去背、縮小、調整亮度與色溫、合成一張圖集並壓縮；樺葉另修掉原片上的投影；部分櫻花花瓣與一朵櫻花調成深淺不同的粉色，並有左右翻轉、收窄的變化版。原作者未為本作品背書。
+
+CC BY（須標示作者）：
+- 銀杏葉：〈Gingko Autumn (4034939143)〉，作者 THOR，CC BY 2.0（https://creativecommons.org/licenses/by/2.0/），https://commons.wikimedia.org/wiki/File:Gingko_Autumn_(4034939143).jpg ，已改作。
+- 櫻花花瓣：〈Fallen petals @ Cherry blossom @ Yasukuni Shrine (13621843834)〉，作者 Guilhem Vellut，CC BY 2.0（https://creativecommons.org/licenses/by/2.0/），https://commons.wikimedia.org/wiki/File:Fallen_petals_@_Cherry_blossom_@_Yasukuni_Shrine_(13621843834).jpg ，已改作。
+- 樺樹葉：〈Yellow leaf of birch〉，作者 jansku136，CC BY 3.0（https://creativecommons.org/licenses/by/3.0/），https://commons.wikimedia.org/wiki/File:Yellow_leaf_of_birch.jpg ，已改作。
+
+CC0／公有領域（不強制標示，列出來源）：
+- 楓、橡、鋸齒葉：ambientCG LeafSet008、LeafSet011、LeafSet012、LeafSet028、LeafSet030，CC0 1.0，https://ambientcg.com/a/LeafSet008 （其餘同網址換編號）。
+- 櫸葉：〈Autumn Leaf 08Nov17〉，池田正樹，公有領域，https://commons.wikimedia.org/wiki/File:Autumn_Leaf_08Nov17.jpg
+- 櫻花：Josh Pollock，CC0，https://wordpress.org/photos/photo/7526439920/
+- 櫻花：〈PXL 20260330 074800726.PORTRAIT〉，長野っあ，CC0，https://commons.wikimedia.org/wiki/File:PXL_20260330_074800726.PORTRAIT.jpg
+- 櫻花：〈Cherry blossoms (Prunus x yedoensis 'Awanui') with dew drops close-up〉，Pseudopanax，公有領域，https://commons.wikimedia.org/wiki/File:Cherry_blossoms_(Prunus_x_yedoensis_%27Awanui%27)_with_dew_drops_close-up.jpg
