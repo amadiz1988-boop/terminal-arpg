@@ -1,7 +1,7 @@
 // G8L-291 NPC 錄音的下載（使用者 12/29：用到才下載，同一句只下載一次；規則見 docs/g211/npc-fixed-voice.md）。
 // 自己用 fetch 整檔抓一次、從記憶體播（一句約 10 KB）：iPhone 的 <audio> 直接指向網址時，同一句會分好幾次 Range 要，換回同一句又重要一次。
 export const CLIPS = Object.freeze({ most: 3, bytes: 100 * 1024, keep: 600, tries: 2, lanes: 2, town: 4 * 1024 * 1024, fresh: 1500, rest: 5000, slow: 20 }); // most、bytes：一段對話裡「提前載了還沒播」最多幾句、合計多大；keep：記憶體留幾句（一句約 10 KB）；tries：伺服器說沒有的，提前載最多試幾次（玩家點的每次都試）；lanes：整座城的第一句一次最多載幾句；town：合計多大；fresh：多久沒人催就先停（去掛機、切背景）；rest：斷線後隔多久再試；slow：每秒不到幾 KB 算很慢
-const OURS = /^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/;
+const OURS = /^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/; // 固定語音、劇情過場的旁白
 
 export function createClips({ win = window, rules = CLIPS, now = () => performance.now() } = {}) {
   const have = new Map(), blobs = new Map(), failed = new Map(), early = new Map(), jobs = new Map(); // have：網址 → 記憶體網址；blobs：記憶體網址 → 內容（iPhone 直接解碼播放，npc-voice-player.mjs）；jobs：正在下載的 網址 → { ctl, done, size, town }；early：這段對話提前載、還沒播的 → 大小

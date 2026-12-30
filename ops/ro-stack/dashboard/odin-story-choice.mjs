@@ -12,10 +12,10 @@ function layer({ name, cls, home, doc, win, guard, leave }) {
 // choice：{ id, text, options: [{ id, label }] }；pick(選項編號) → Promise（被回絕時丟 { code }）；done(結果或 null)：決定好了，或先不決定
 export function openStoryChoice({ choice, name = '', pick, done, words = {}, home = document.body, doc = document, win = window, rules = CHOICE }) {
   let busy = false; const leave = () => { if (!busy) end(null); }, v = layer({ name: '做決定', cls: 'story-choice', home, doc, win, guard: rules.guard, leave }), { el, page, key } = v;
-  const box = el('div', 'story-choice-box'), note = el('p', 'story-choice-note', '這個決定會留下來'), keys = el('div', 'story-choice-keys'), tip = el('p', 'story-choice-tip'); tip.setAttribute('role', 'status');
+  const box = el('div', 'story-choice-box'), stays = choice.side ? '' : '這個決定會留下來', note = el('p', 'story-choice-note', stays), keys = el('div', 'story-choice-keys'), tip = el('p', 'story-choice-tip'); tip.setAttribute('role', 'status');
   if (name) box.append(el('b', 'story-choice-name', name)); const said = el('p', 'story-choice-text', choice.text); box.append(said, note, keys, tip); page.append(box);
   function end(result) { if (!v.on()) return; v.close(); done(result); }
-  function ask() { v.still(); said.textContent = choice.text; note.textContent = '這個決定會留下來'; tip.textContent = ''; keys.replaceChildren(...choice.options.map(o => key('story-choice-key', o.label, () => sure(o))), key('story-choice-back', '先不決定', leave)); }
+  function ask() { v.still(); said.textContent = choice.text; note.textContent = stays; tip.textContent = ''; keys.replaceChildren(...choice.options.map(o => key('story-choice-key', o.label, () => sure(o))), key('story-choice-back', '先不決定', leave)); }
   function sure(o) { v.still(); said.textContent = o.label; note.textContent = '確定嗎？選了就不能改。'; keys.replaceChildren(key('story-choice-back', '再想想', () => { if (!busy) ask(); }), key('story-choice-key', '就這樣決定', () => void decide(o))); }
   async function decide(o) {
     if (busy) return; busy = true; page.dataset.busy = '1'; tip.textContent = '';

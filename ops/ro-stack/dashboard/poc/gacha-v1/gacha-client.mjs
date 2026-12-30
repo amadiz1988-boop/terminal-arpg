@@ -6,6 +6,7 @@ import { commandOutcome, isNotDelivered } from '../../command-outcome.mjs';
 import { readJson } from '../../http-read.mjs';
 import { abandonCommand, requestCommandJson } from '../../command-post.mjs';
 
+const uint = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
 export const GACHA_POLICY = Object.freeze({
@@ -97,16 +98,96 @@ export function gachaRowsReached(rows, command) {
   return !r || rows?.consistent === true && rows.inventoryGeneration >= r.inventoryGenerationAfter &&
     (r.redeem.storageGenerationAfter === null || rows.storageGeneration >= r.redeem.storageGenerationAfter);
 }
+// G8L-289 P0: one command for many slots (Native docs/contracts/g8l289-gacha-redeem-batch.md). Native refuses the whole batch when one
+// slot cannot go or the total is not the confirmed one, so only what it accepts is listed here.
+export const GACHA_BATCH = Object.freeze({ maxSlots: 100, maxCoins: 30000, costumeRates: Object.freeze({ D: 3, E: 1 }) });
+export function gachaBatchRows(snapshot, catalog, pools) {
+  const tiers = snapshot?.consistent ? gachaCardTiers(catalog) : null;
+  if (!tiers) return [];
+  const costumes = new Map(Object.values(pools?.machines ?? {}).flatMap(m => ['D', 'E'].flatMap(t => (m?.[t] ?? []).map(p => [p.id, t]))));
+  const free = i => i.equip === 0 && i.equipSwitch === 0 && i.favorite === 0 && i.bound === 0 && i.expireTime === 0 && i.cards.every(id => id === 0);
+  return ['inventory', 'storage'].flatMap((source, code) => (snapshot[source] || []).flatMap(row => {
+    const i = row.itemIdentity, card = tiers.get(row.itemId), costume = costumes.get(row.itemId);
+    if (!card && !costume || !validItemIdentity(i) || i.itemId !== row.itemId || !free(i)) return [];
+    if (!card && (i.refine !== 0 || i.enchantGrade !== 0 || i.options.some(o => o.id !== 0))) return []; // enchanted costumes stay
+    return [{ source: code, index: row[source + 'Index'], itemId: row.itemId, name: row.name, amount: row.amount, tier: card || 'COSTUME',
+      rate: card ? GACHA_POLICY.rates[card] : GACHA_BATCH.costumeRates[costume] }];
+  }));
+}
+// What the player picked: whole kinds, `keep` of every item left (a costume always leaves one, for the collection).
+export function gachaBatchPlan(rows, tiers, keep) {
+  const items = new Map();
+  for (const r of rows) if (tiers.has(r.tier)) {
+    const item = items.get(r.itemId) ?? { itemId: r.itemId, name: r.name, tier: r.tier, rate: r.rate, amount: 0 };
+    item.amount += r.amount; items.set(r.itemId, item);
+  }
+  const picks = [...items.values()].map(i => { const stays = i.tier === 'COSTUME' ? Math.max(1, keep) : keep; return { ...i, amount: i.amount - stays, keep: stays }; }).filter(i => i.amount > 0);
+  return { picks, cards: picks.reduce((n, i) => n + i.amount, 0), coins: picks.reduce((n, i) => n + i.amount * i.rate, 0) };
+}
+// The next command of what is left, bag first (what stays, stays in the storage). null: the rows no longer hold it.
+export function gachaBatchPayload(snapshot, rows, left, slots = GACHA_BATCH.maxSlots) {
+  const items = [], taken = new Map(); let coins = 0;
+  for (const r of rows) {
+    if (items.length >= slots) break;
+    const amount = Math.min(r.amount, (left.get(r.itemId) ?? 0) - (taken.get(r.itemId) ?? 0), Math.floor((GACHA_BATCH.maxCoins - coins) / r.rate));
+    if (amount < 1) continue;
+    items.push([r.source, r.index, r.itemId, amount]); coins += amount * r.rate; taken.set(r.itemId, (taken.get(r.itemId) ?? 0) + amount);
+  }
+  if (!items.length) return null;
+  return { taken, payload: { inventoryGeneration: snapshot.inventoryGeneration, expectedCurrency: coins, items,
+    ...(items.some(i => i[0] === 1) ? { storageGeneration: snapshot.storageGeneration } : {}) } };
+}
+// Sends the confirmed plan, command after command, until nothing is left or one does not succeed. Every command starts from fresh rows and
+// never goes below `keep`: the list the player confirmed may be older than the bag. The last read leaves the page with what is there now.
+export async function runGachaBatch({ picks, slots, readRows, transact }) {
+  const left = new Map(picks.map(i => [i.itemId, i.amount])), out = { done: 0, cards: 0, coins: 0, stopped: '', expired: false };
+  const wanted = () => [...left.values()].some(n => n > 0);
+  let fewer = false, now;
+  do {
+    try { now = await readRows(); } catch { if (wanted()) out.stopped = '讀取卡片失敗，請稍後手動確認'; break; }
+    if (!now) break; // the page is gone
+    for (const { itemId, keep = 0 } of picks) {
+      const spare = Math.max(0, now.rows.reduce((n, r) => n + (r.itemId === itemId ? r.amount : 0), 0) - keep);
+      if (spare < left.get(itemId)) { fewer = true; left.set(itemId, spare); }
+    }
+    if (!wanted()) { if (fewer) out.stopped = '卡片數量已變動'; break; }
+    const next = gachaBatchPayload(now.snapshot, now.rows, left, slots);
+    if (!next) { out.stopped = '卡片數量已變動'; break; }
+    const r = await transact(next.payload, out); out.expired ||= r?.late === true;
+    if (!r?.ok) { out.stopped = r?.reason || ''; break; }
+    out.done++; out.coins += r.delta;
+    for (const [id, n] of next.taken) { left.set(id, left.get(id) - n); out.cards += n; }
+  } while (now);
+  return out;
+}
+export function validGachaBatchReceipt(r) {
+  const q = r?.request, x = r?.redeem, p = r?.picklog;
+  if (!Array.isArray(q?.items) || !q.items.length || q.items.length > GACHA_BATCH.maxSlots || !q.items.every(i => Array.isArray(i) && i.length === 4) ||
+      !x || !Array.isArray(p)) return false;
+  const amount = q.items.reduce((n, i) => n + i[3], 0), storage = q.items.some(i => i[0] === 1);
+  return r.operation === 'GACHA_REDEEM' && r.status === 'CONFIRMED' && r.outcome === 'CONFIRMED' && r.reason === 'OK' && r.mutated === true &&
+    x.source === 'batch' && x.slots === q.items.length && x.amount === amount && uint(x.sourceAmountAfter) && x.sourceAmountBefore - x.sourceAmountAfter === amount &&
+    x.inventoryGenerationBefore === q.inventoryGeneration && uint(r.inventoryGenerationAfter, 1) && r.inventoryGenerationAfter !== q.inventoryGeneration &&
+    x.storageGenerationBefore === (storage ? q.storageGeneration : null) && x.storageGenerationAfter === (storage ? q.storageGeneration + 1 : null) &&
+    uint(r.currencyBefore) && uint(r.currencyDelta, 1) && r.currencyDelta === q.expectedCurrency && r.currencyAfter - r.currencyBefore === r.currencyDelta &&
+    p.length === 2 && p[0]?.slots === x.slots && p[0].amount === -amount && p[0].type === 'N' &&
+    p[1]?.itemId === GACHA_POLICY.currencyItemId && p[1].amount === r.currencyDelta && p[1].type === 'N';
+}
 const stable = (a, b) => sameIdentity(a, b);
-const uint = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const validInventory = rows => Array.isArray(rows) && new Set(rows.map(r => r?.inventoryIndex)).size === rows.length &&
   rows.every(r => uint(r?.inventoryIndex) && uint(r.amount, 1) && validItemIdentity(r.itemIdentity) && r.itemId === r.itemIdentity.itemId);
 const plainCurrency = row => row.itemId === 60000 && row.itemIdentity.bound === 0 && row.itemIdentity.expireTime === 0 &&
   row.itemIdentity.equip === 0 && row.itemIdentity.equipSwitch === 0;
 const walletBalance = rows => rows.filter(plainCurrency).reduce((n, r) => n + r.amount, 0);
 
+// G8L-289: a D/E costume the player already had carries `currency`, the tokens given instead of it; the receipt then also has their sum
+// (Native docs/contracts/g8l289-gacha-duplicate-costume.md). null: the two do not agree.
+const convertedCurrency = r => {
+  const marked = r.rewards.filter(v => v?.currency !== undefined), total = marked.reduce((n, v) => n + v.currency, 0);
+  return marked.every(v => uint(v.currency, 1) && (v.tier === 'D' || v.tier === 'E')) && (total ? r.currencyConverted === total : r.currencyConverted === undefined) ? total : null;
+};
 export function validGachaDrawReceipt(r) {
-  const p = r?.request, n = p?.drawCount;
+  const p = r?.request, n = p?.drawCount, converted = Array.isArray(r?.rewards) ? convertedCurrency(r) : null;
   return r?.schema === 'g8l125-gacha-receipt/1' && r.operation === 'GACHA_DRAW' &&
     r.status === 'CONFIRMED' && r.outcome === 'CONFIRMED' && r.reason === 'OK' && r.mutated === true &&
     r.requestId === r.commandId && uint(r.accountId, 1) && uint(r.charId, 1) && uint(r.resultingRevision) &&
@@ -115,7 +196,8 @@ export function validGachaDrawReceipt(r) {
     uint(p.inventoryGeneration, 1) && r.inventoryGenerationBefore === p.inventoryGeneration &&
     uint(r.inventoryGenerationAfter, 1) && r.inventoryGenerationAfter === r.inventoryGenerationBefore + 1 &&
     r.currencyItemId === 60000 && uint(r.currencySpent, 1) && uint(r.currencyBefore) && uint(r.currencyAfter) &&
-    r.currencyBefore - r.currencyAfter === r.currencySpent && r.currencyDelta === -r.currencySpent &&
+    converted !== null && r.currencyDelta < 0 && r.currencyDelta === converted - r.currencySpent && r.currencyAfter - r.currencyBefore === r.currencyDelta &&
+    r.currencyBefore >= r.currencySpent &&
     uint(r.weekStartUtc) && uint(r.weeklyCountBefore) && uint(r.weeklyCountAfter) &&
     r.weeklyCountAfter === r.weeklyCountBefore + (p.machineId === 'refine' ? n : 0) &&
     Array.isArray(r.prices) && r.prices.length === n && r.prices.every(v => uint(v, 1)) &&
@@ -139,7 +221,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   }
   const added = new Map(), rewards = new Map();
   for (const row of remaining) if (row.amount) added.set(row.itemId, (added.get(row.itemId) || 0) + row.amount);
-  for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
+  for (const v of r.rewards) if (!v.currency) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
 export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID(), redeemRate = () => null, abandon = abandonCommand } = {}) {
@@ -236,7 +318,7 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         ? r.status === 'REJECTED' && r.outcome === 'REJECTED' && r.mutated === false && r.currencyDelta === 0
         : command.status === 'CONFIRMED' && r.status === 'CONFIRMED' && (pending.operation === 'draw'
           ? terminalOnly ? validGachaDrawReceipt(r) : gachaDrawReadback(r, pending.inventoryBefore, snapshot)
-          : terminalOnly ? redeemReceipt : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
+          : body.items ? validGachaBatchReceipt(r) : terminalOnly ? redeemReceipt : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
       const reasonMatches = command.status === 'CONFIRMED' && r.reason === 'OK'
         ? command.reasonCode === null || command.reasonCode === 'OK' : command.reasonCode === r.reason;
       if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || !reasonMatches || !command.confirmedAt ||
@@ -364,3 +446,61 @@ export const CARDS = [
   {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
   {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
 ];
+
+// G8L-289 P0: the two dialogs of the quick exchange, in the exchange page's own dialog look (styles.css .iosx-*). host = the .iosx element.
+function redeemDialog({ document, host }, className, role) {
+  const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const button = (text, cls, click) => { const b = make('button', cls, text); b.type = 'button'; b.onclick = click; return b; };
+  const ov = make('div', 'iosx-ov'), box = make('div', className), main = host.querySelector('.iosx-main');
+  ov.setAttribute('role', role); ov.setAttribute('aria-modal', 'true');
+  const esc = e => { if (!ov.isConnected) document.removeEventListener('keydown', esc, true); else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { document.removeEventListener('keydown', esc, true); ov.remove(); if (main) main.inert = false; };
+  document.addEventListener('keydown', esc, true);
+  if (main) main.inert = true;
+  ov.append(box); host.append(ov);
+  return { make, button, box, close };
+}
+const PRECIOUS = { BOSS: 'BOSS 卡', MVP: 'MVP 卡' };
+// BOSS / MVP cards are asked about once more, in red (使用者 12/30). Without any, it goes straight on.
+export function confirmPreciousRedeem(page, picks, onYes, { now = () => performance.now() } = {}) {
+  const precious = picks.filter(p => PRECIOUS[p.tier]).sort((a, b) => a.tier === b.tier ? 0 : a.tier === 'MVP' ? -1 : 1);
+  if (!precious.length) { onYes(); return null; }
+  const { make, button, box, close } = redeemDialog(page, 'iosx-alert iosx-danger', 'alertdialog');
+  const count = tier => precious.filter(p => p.tier === tier).reduce((n, p) => n + p.amount, 0);
+  const total = ['MVP', 'BOSS'].filter(count).map(t => count(t) + ' 張 ' + PRECIOUS[t]).join('、');
+  const list = make('ul', 'iosx-confirm-list');
+  for (const p of precious) { const li = make('li', 'tier-' + p.tier.toLowerCase()); li.append(make('span', 'n', p.name), make('span', 's', PRECIOUS[p.tier]), make('b', '', '×' + p.amount)); list.append(li); }
+  const opened = now(); // a second tap on the button before this one must not land here (styles.css shows the same 1.5 s)
+  const no = button('不要換', '', close), yes = button('確定換掉', 'danger', () => { if (now() - opened < 1500) return; close(); onYes(); });
+  const buttons = make('div', 'iosx-alert-btns'); buttons.append(no, yes);
+  box.append(make('div', 'iosx-danger-mark', '!'), make('h3', '', '你要換掉珍貴的卡片'), make('p', 'iosx-danger-sum', total), make('p', '', '換掉以後拿不回來。'), list, buttons);
+  no.focus?.();
+  return { yes, no };
+}
+const BATCH_KINDS = [['NORMAL', '一般卡'], ['BOSS', 'BOSS 卡'], ['MVP', 'MVP 卡'], ['COSTUME', '重複時裝']];
+export function openRedeemQuick(page, rows, { onConfirm, now } = {}) {
+  const { make, button, box, close } = redeemDialog(page, 'iosx-sheet iosx-quick-sheet', 'dialog');
+  const chosen = new Set(['NORMAL']); let keep = 1; // 使用者 12/30: normal cards only, one of each stays
+  const plan = tiers => gachaBatchPlan(rows, tiers, keep);
+  const kinds = make('div', 'iosx-kinds'), step = make('div', 'iosx-step'), sum = make('p', 'iosx-quick-sum'), go = button('兌換', 'iosx-done', () => {
+    const picked = plan(chosen); if (!picked.cards) return;
+    close(); confirmPreciousRedeem(page, picked.picks, () => onConfirm(picked), { ...(now ? { now } : {}) });
+  });
+  const draw = () => {
+    kinds.replaceChildren(...BATCH_KINDS.map(([tier, label]) => {
+      const { cards, coins } = plan(new Set([tier])), b = button('', 'iosx-kind tier-' + tier.toLowerCase(), () => { if (chosen.has(tier)) chosen.delete(tier); else chosen.add(tier); draw(); });
+      b.setAttribute('aria-pressed', String(chosen.has(tier) && cards > 0)); b.disabled = !cards;
+      b.append(make('span', 'n', label), make('span', 'c', cards ? cards + ' 張 → ' + coins : '沒有可換的')); return b;
+    }));
+    const minus = button('−', '', () => { keep = Math.max(0, keep - 1); draw(); }), plus = button('+', '', () => { keep = Math.min(99, keep + 1); draw(); });
+    minus.disabled = keep === 0; minus.setAttribute('aria-label', '少留一張'); plus.setAttribute('aria-label', '多留一張');
+    step.replaceChildren(minus, make('b', '', String(keep)), plus);
+    const picked = plan(chosen); go.disabled = !picked.cards;
+    sum.textContent = picked.cards ? '共 ' + picked.cards + ' 張，換 ' + picked.coins + ' 個轉蛋貨幣' : '沒有選到可以換的東西';
+  };
+  const keepRow = make('div', 'iosx-keep'); keepRow.append(make('span', '', '每種留幾張'), step);
+  const buttons = make('div', 'iosx-alert-btns'); buttons.append(button('取消', '', close), go);
+  box.append(make('div', 'iosx-sheet-t', '快速換代幣'), kinds, keepRow, make('p', 'iosx-quick-note', '上鎖、裝備中、附魔過的不會換。時裝每種至少留 1 件。'), sum, buttons);
+  draw(); go.focus?.();
+  return { plan: () => plan(chosen) };
+}

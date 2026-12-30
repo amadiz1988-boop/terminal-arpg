@@ -190,6 +190,10 @@ void test('編號對照：有 BOM、兩個位置同一位、會走動的人、? 
   assert.deepEqual([...csvRows('\uFEFFa')], [['a']]); assert.deepEqual([...csvRows('a,"b\n""c""",\r\n1,,2')], [['a', 'b\n"c"', ''], ['1', '', '2']]);
   assert.ok(has((await load(s => { s.bind = s.bind.replace('testmap:53:10,10', 'testmap 10,10'); })).warnings, 'TST-002', /點擊位置/));
 });
+void test('編號對照：綁在會走動的人原本那一格的，跟著他走；別張地圖同編號的不算', async () => {
+  const at = async spot => (await load(s => { s.bind = s.bind.replace('testmap:111:12,10;', `${spot};`); })).text.bind;
+  const same = await at('testmap:9001:12,10'), other = await at('other:9001:12,10'); assert.deepEqual([same.body('9001'), same.walks['TST-003'], same.walks['TST-002'], same.body(1)], [['TST-001', 'TST-003'], '9001', undefined, []]); assert.deepEqual([other.body(9001), other.walks['TST-003']], [['TST-001'], undefined]);
+});
 
 const point = (dir, version) => writeFileSync(join(dir, 'current.json'), typeof version === 'string' ? JSON.stringify({ v: 1, version }) : JSON.stringify(version));
 void test('換版：沒放＝關著；壞的換不上去、舊的照用；拿著舊版的人不變；擋掉往上層跑的版本名', async () => {

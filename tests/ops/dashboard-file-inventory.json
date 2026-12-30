@@ -808,6 +808,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-pages.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-story-replay.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-book.mjs",
     "kind": "前端需要"
   },
@@ -3707,6 +3715,17 @@
     "path": "player-account.js",
     "kind": "前端需要"
   },
+  { "path": "odin-gfx-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-foliage.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-drift.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-storm.mjs", "kind": "前端需要" },
+  { "path": "odin-weather-storm.mjs", "kind": "前端需要" },
+  { "path": "odin-bloodmoon-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-eclipse-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-meteor-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-rainbow-touch.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-events.mjs", "kind": "前端需要" },
+  { "path": "odin-sky-touch.mjs", "kind": "前端需要" },
   {
     "path": "service-shell.mjs",
     "kind": "前端需要"
