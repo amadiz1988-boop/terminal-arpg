@@ -4055,7 +4055,7 @@ if ($('#authMusicVolume'))
 $('#authAudio').onclick = () =>
   setAudio(
     audioPrefs.musicEnabled && !audioPrefs.muted
-      ? { muted: true }
+      ? { musicEnabled: false } // 只關背景音樂；全部靜音是右上角那顆
       : { muted: false, musicEnabled: true },
   );
 $('#musicVolume').oninput = (event) =>
