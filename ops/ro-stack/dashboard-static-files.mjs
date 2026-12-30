@@ -567,6 +567,7 @@ const browserFiles = [
   "odin-story-talk.mjs",
   "odin-story-turn.mjs",
   "odin-story-ui.mjs",
+  "odin-story-wait.mjs",
   "odin-story.css",
   "odin-story.mjs",
   "odin-strike-aura.mjs",

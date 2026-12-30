@@ -399,6 +399,7 @@
     "odin-story.css",
     "odin-story.mjs",
     "odin-story-ui.mjs",
+    "odin-story-wait.mjs",
     "odin-story-marks.mjs",
     "odin-story-talk.mjs",
     "odin-story-book.mjs",

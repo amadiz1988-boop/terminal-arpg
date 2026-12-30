@@ -18,18 +18,18 @@ export function askRows(asks, had) {
 
 export const SPOKEN = /^\/(?:ro\/audio\/npc-fixed|api\/story\/media)\/[a-f0-9]{64}\.ogg$/; // 有錄音的網址
 // 一句話：字和聲音一起出。回 { all() 全部顯示, stop() 不聽了 }；over()：唸完、停掉或沒接上
-export function speak({ line, into, win, step, player, over = () => {} }) {
+export function speak({ line, into, win, step, player, over = () => {}, clips = npcClips(win) }) { // clips：這句的檔從哪來（手札的過場先抓好了，odin-story-wait.mjs）
   const doc = into.ownerDocument, chars = [...line.text], spans = chars.map((c, i) => { const s = doc.createElement('span'); s.textContent = c; s.style.animationDelay = `${i * step}ms`; return s; });
   const events = new AbortController(), { signal } = events; let audio = null, frame = 0, off = () => {};
   const show = () => { if (!into.childNodes.length) into.append(...spans); }, all = () => { win.cancelAnimationFrame(frame); show(); for (const s of spans) { s.style.animation = 'none'; s.style.opacity = '1'; } };
   const stop = () => { if (signal.aborted) return; events.abort(); off(); win.cancelAnimationFrame(frame); audio?.pause(); audio?.removeAttribute('src'); };
   if (line.audioUrl && soundOff()) { // 字照出；下面一顆鈕，打開聲音就從頭說這句
-    noteVoice('silent'); show(); let next = null; const end = askSound(key => into.after(key), () => { into.replaceChildren(); next = speak({ line, into, win, step, player, over }); }, win);
+    noteVoice('silent'); show(); let next = null; const end = askSound(key => into.after(key), () => { into.replaceChildren(); next = speak({ line, into, win, step, player, over, clips }); }, win);
     return { all: () => (next ? next.all() : all()), stop: () => { end(); if (next) next.stop(); else stop(); } };
   }
   if (!SPOKEN.test(line.audioUrl ?? '') || !win.Audio) { show(); return { all, stop }; }
   audio = player(); if (!audio.canPlayType('audio/ogg; codecs=opus') || audio.muted) { audio = null; show(); return { all, stop }; }
-  const clips = npcClips(win), starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
+  const starts = validCaptionStarts(line.text, line.captionStarts) ? line.captionStarts : null; let shown = false;
   const lost = error => { if (signal.aborted) return; noteVoice(lostBy(error)); if (!shown) show(); else all(); stop(); };
   const late = setTimeout(() => { shown = true; show(); }, TALK.late);
   const never = setTimeout(lost, TALK.gap, { name: 'NotSupportedError' }); signal.addEventListener('abort', () => { clearTimeout(late); clearTimeout(never); clips.cancel(); over(); });

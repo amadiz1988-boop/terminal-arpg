@@ -800,6 +800,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-wait.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-marks.mjs",
     "kind": "前端需要"
   },
