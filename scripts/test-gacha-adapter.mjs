@@ -287,3 +287,18 @@ test('production C++ read_model and draw_receipt output passes the Web adapter u
   assert.deepEqual(projectGachaNative(d).machines.refine.prices,{'1':5,'10':75});
   for (const r of f.receipts) {assert.ok(parseGachaReceipt(r));assert.ok(gachaDrawReadback(r,before(),finalSnapshot(r)));}
 });
+
+test('G8L-289: a duplicate costume comes as tokens; the receipt adds up and the bag shows no second item', () => {
+  // Native's receipt of ten equal E costumes: the first is an item, nine are tokens (test-gacha-reconciliation SAME_TEN_DRAW_KEEPS_THE_FIRST_ONLY).
+  const make = () => { const r = receipt(10); r.request.machineId = 'head_top_a'; r.weeklyCountAfter = r.weeklyCountBefore; r.prices = Array(10).fill(5); r.currencySpent = 50;
+    r.rewards = r.rewards.map((_, i) => ({ itemId: 19500, amount: 1, tier: 'E', ...(i ? { currency: 1 } : {}) })); r.currencyConverted = 9; r.currencyDelta = -41; r.currencyAfter = 959; return r; };
+  const r = make(), snapshot = { consistent: true, accountId: r.accountId, charId: r.charId, revision: r.resultingRevision, inventoryGeneration: 10,
+    inventory: [item(60000, 959, 0, 10), item(6635, 2, 1, 10), item(19500, 1, 2, 10, '77')] };
+  assert.ok(validGachaDrawReceipt(r)); assert.ok(parseGachaReceipt(r)); assert.ok(gachaDrawReadback(r, before(), snapshot));
+  assert.equal(gachaDrawReadback(r, before(), { ...snapshot, inventory: [...snapshot.inventory, item(19500, 1, 3, 10, '78')] }), false);
+  for (const [name, change] of Object.entries({ sum: r => { r.currencyConverted = 8; }, noSum: r => { delete r.currencyConverted; }, noMarks: r => { for (const v of r.rewards) delete v.currency; },
+    tier: r => { r.rewards[1].tier = 'A'; }, zero: r => { r.rewards[1].currency = 0; }, delta: r => { r.currencyDelta = -50; }, after: r => { r.currencyAfter = 950; },
+    poor: r => { r.currencyBefore = 45; r.currencyAfter = 4; }, free: r => { r.rewards[1].currency = 42; r.currencyConverted = 50; r.currencyDelta = 0; r.currencyAfter = 1000; } })) {
+    const bad = make(); change(bad); assert.equal(validGachaDrawReceipt(bad), false, name); assert.equal(parseGachaReceipt(bad), null, name);
+  }
+});
