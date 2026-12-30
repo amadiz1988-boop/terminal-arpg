@@ -87,7 +87,7 @@ void test('飛到現場：落點只由伺服器排的事件決定；過期、關
 });
 void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的索引就是清單那一份', async () => {
   const list = JSON.parse(read('docs/project-control/weather-live-v1-private-assets.json')), { PACK } = await import('../ops/ro-stack/dashboard/odin-weather-live.mjs'); assert.equal(PACK, `/${list.relativeRoot}/${list.pack}`); assert.ok(read('.gitignore').split('\n').includes(`/public/${list.relativeRoot}/`));
-  assert.equal(list.files.filter(f => f.path.endsWith('.ogg')).length, 530, '氣象 51 句＋船與飛空艇 14 句各 7 位，登船 75 句各一位'); for (const f of list.files) assert.ok(f.path.includes(`.${f.sha256.slice(0, 16)}.`), '檔名帶雜湊＝可以快取一年'); assert.ok(existsSync(new URL('scripts/build-weather-pack.mjs', ROOT)));
+  assert.equal(list.files.filter(f => f.path.endsWith('.ogg')).length, 642, '氣象 51 句＋船與飛空艇 14 句各 7 位，登船 75 句、氣象補錄 112 句各一位'); for (const f of list.files) assert.ok(f.path.includes(`.${f.sha256.slice(0, 16)}.`), '檔名帶雜湊＝可以快取一年'); assert.ok(existsSync(new URL('scripts/build-weather-pack.mjs', ROOT)));
   assert.ok(list.files.some(f => `/${list.relativeRoot}/${f.path}` === MOB_SHEET.url), '怪物拼圖的檔名對得上清單');
   const { variantOf } = await import('../ops/ro-stack/dashboard/odin-weather-news.mjs'), v = { voice_id: 'a', audio: 'x.ogg', starts: [0], ready: true }; assert.equal(variantOf({ lines: [{ text: '好', variants: [v] }] }, '好', 'a'), v, '打包的索引只有內嵌 starts、沒有 timing，也要有聲音');
 });
