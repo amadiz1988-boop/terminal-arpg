@@ -30,6 +30,16 @@ run('篩選：件數、清單、進度是同一個數；換分類保留，重開
   });
 });
 
+run('打開時停在第一個有時裝的部位；點過的下次照舊；一件都沒有停頭飾', async () => {
+  const on = page => page.locator('.wear-kinds [aria-pressed="true"]').getAttribute('data-kind'), again = async ({tap, open}) => { await tap('#wardrobe .svc-x'); await open(); };
+  await use({native: fakeWardrobe({owned: whole.slice(0, 2)})}, async bench => {
+    const {page, open} = bench; await open(); assert.equal(await on(page), 'set', '只有套裝就停套裝'); assert.equal(await page.locator('.wear-tile').count(), 2);
+    await page.locator('.wear-kinds [data-kind="mid"]').click(); await again(bench); assert.equal(await on(page), 'mid', '自己點過的優先，就算是空的');
+  });
+  await use({native: fakeWardrobe({owned: [...backs.slice(0, 1), ...mids.slice(0, 1)]})}, async bench => { await bench.open(); assert.equal(await on(bench.page), 'mid', '照部位順序，不照取得先後'); });
+  await use({native: fakeWardrobe()}, async bench => { await bench.open(); assert.equal(await on(bench.page), 'top'); });
+});
+
 run('最近使用：確定穿上的才記，新的在前；重開還在', async () => {
   await use({native: fakeWardrobe({owned: some})}, async ({page, open, tile, pick, tap}) => {
     await open(); for (const id of [tops[1], tops[5], tops[2]]) { await tile(id).locator('.wear-pick').click(); await page.waitForTimeout(400); }

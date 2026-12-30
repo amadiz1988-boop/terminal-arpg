@@ -14,6 +14,8 @@ export function categoryOf(itemId) {
   const slots = costumeSlots(itemId);
   return slots.length ? CATEGORIES.find(({slot}) => slot === (slots.length > 1 ? 0 : slots[0])).id : null;
 }
+// 打開時停在哪一類：第一個有東西的；一件都沒有就停第一類。
+export const firstCategory = owned => { const have = new Set([...owned].map(categoryOf)); return (CATEGORIES.find(({id}) => have.has(id)) ?? CATEGORIES[0]).id; };
 let all = null;
 function everyOf(category) {
   if (!all) { all = new Map(CATEGORIES.map(({id}) => [id, []])); for (const id of costumeIds()) all.get(categoryOf(id)).push(id); }
