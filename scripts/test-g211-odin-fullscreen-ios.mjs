@@ -118,8 +118,8 @@ async function tap(page, selector) {
   await page.click(selector, { force: true }); // the hit check above is the actionability check: Playwright's own waits on animation frames, paused here
 }
 const press = (page, label) => tap(page, `.odin-fs-bar button[aria-label="${label}"]`);
-// M26：拍照改 toBlob（非同步編碼）——按下後等預覽出來（頁面計時器是假時鐘，從這邊輪詢）。
-const pressPhoto = async page => { await press(page, '拍照'); for (let i = 0; i < 200 && !(await page.evaluate(() => Boolean(document.querySelector('.odin-fs-sheet')))); i++) await new Promise(r => setTimeout(r, 25)); };
+// M26：拍照改 toBlob（非同步編碼）——按下後等預覽的圖載入完（頁面計時器是假時鐘，從這邊輪詢）：圖一載入會把下面的鈕往下推約 100 px，太早點會點到圖。
+const pressPhoto = async page => { await press(page, '拍照'); for (let i = 0; i < 200 && !(await page.evaluate(() => Boolean(document.querySelector('.odin-fs-sheet img')?.naturalWidth))); i++) await new Promise(r => setTimeout(r, 25)); };
 const turnPhone = async (page, wide) => {
   await page.evaluate(() => { window.turned = new Promise(resolve => matchMedia('(orientation: landscape)').addEventListener('change', resolve, { once: true })); });
   await page.setViewportSize(wide ? { width: 844, height: 390 } : { width: 390, height: 664 });
