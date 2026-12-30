@@ -14,7 +14,7 @@ const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v), 
 
 // ---- 讀和檢查 ----
 const KINDS = ['opening', 'cover', 'chapter', 'ending', 'side'], LINE = 90, MOST = 99;
-const FIELDS = { file: ['v', 'films'], film: ['id', 'kind', 'chapter', 'after', 'ending', 'choice', 'cuts'], cut: ['when', 'video', 'poster', 'seconds', 'lines'], line: ['at', 'text', 'audio', 'starts'] };
+const FIELDS = { file: ['v', 'films'], film: ['id', 'kind', 'chapter', 'after', 'ending', 'choice', 'cuts'], cut: ['when', 'video', 'poster', 'seconds', 'lines', 'art'], line: ['at', 'text', 'audio', 'starts'] };
 const second = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 3600;
 const freeze = v => { if (v !== null && typeof v === 'object' && !Object.isFrozen(v)) { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
 
@@ -46,7 +46,7 @@ export async function loadFilms(dir, { text, report, air, warn }) {
       if (i < f.cuts.length - 1 && !Object.keys(isObject(c.when) ? c.when : {}).length) error(at, '沒有條件的只能放最後，不然後面的永遠輪不到');
       const ok = (c.video !== undefined || c.poster !== undefined) && cut.files.every(name => stored.has(name)); // 少一個檔就整支不送，也不改放下一支：那是別的條件的
       if (ok) for (const name of cut.files) files.add(name); else lost.push(at);
-      return { when: c.when, view: ok ? { id, ...cut.view } : null, files: ok ? cut.files : [] };
+      return { when: c.when, view: ok ? { id, ...cut.view } : null, files: ok ? cut.files : [], ...(c.art !== undefined && { art: readArt(at, c.art) }) };
     });
     list.push({ id, kind, chapter: f.chapter, after, ending: f.ending, ...(kind === 'side' && { choice: f.choice, asks: asksFor(f.choice) }), cuts });
   }
@@ -61,6 +61,12 @@ export async function loadFilms(dir, { text, report, air, warn }) {
       const on = a.when?.choice; if (live(a) && isObject(on) && on[choice] && Object.keys(on).filter(isAside).length === 1) for (const side of on[choice]) (out[side] ??= []).push([npc.id, a.id]);
     }
     return out;
+  }
+  // 手札裡怎麼放這張圖（只有手札用，過場不送）：as 畫上去 drawn（沒寫就是）、貼照片 photo；box 圖裡真的畫到的範圍 [x, y, 寬, 高]（像素），沒寫就整張
+  function readArt(at, art) {
+    const { as = 'drawn', box, ...more } = isObject(art) ? art : { as: '' }, [x, y, w, h] = Array.isArray(box) ? box : [0, 0, 1, 1];
+    if (!['drawn', 'photo'].includes(as) || Object.keys(more).length || (box !== undefined && (!Array.isArray(box) || box.length !== 4)) || ![x, y, w, h].every(v => Number.isInteger(v) && v >= 0 && v <= 8192) || !w || !h) { error(at, 'art 要寫成 { as: drawn 或 photo, box: [x, y, 寬, 高] }'); return undefined; }
+    return { as, ...(box && { box }) };
   }
   function readCut(at, c) {
     const used = [], name = (kind, value) => { if (typeof value !== 'string' || !NAME[kind].test(value)) { error(at, `${kind} 要是 64 碼加副檔名`); return undefined; } used.push(value); return MEDIA + value; };
@@ -136,7 +142,7 @@ export function bookExtras(text, p, voice, face = () => undefined) {
     tabs: shown.some(f => f.kind === 'side') ? [0] : [], // 看過支線過場的，手札一定翻得到支線那一頁
     head(chapter, tabs) {
       const last = Math.max(1, ...tabs), at = f => f.kind === 'side' ? 0 : f.chapter ?? (f.kind === 'ending' ? last : 1); // 沒寫哪一章：開場放第 1 章，結局放翻得到的最後一章
-      const films = shown.filter(f => at(f) === chapter).map(f => { const { poster } = cutOf(p, f).view; return { id: f.id, ...(poster && { poster }) }; });
+      const films = shown.filter(f => at(f) === chapter).map(f => { const cut = cutOf(p, f), { poster } = cut.view; return { id: f.id, ...(poster && { poster }), ...(poster && cut.art && { art: cut.art }) }; });
       return films.length ? { films } : {};
     },
     row(id) {

@@ -812,6 +812,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-story-ink.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-story-replay.mjs",
     "kind": "前端需要"
   },
