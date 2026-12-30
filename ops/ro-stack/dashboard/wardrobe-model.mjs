@@ -42,20 +42,19 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     const wardrobe = data.lost === true ? null : parseWardrobe(data.window?.wardrobe);
     if (!wardrobe) { missed = true; changed(); return false; }
     shelf = {pages: new Map(wardrobe.owned), cabinets: new Map(wardrobe.cabinets), stars: new Set(wardrobe.stars), starMax: wardrobe.starMax};
-    base = {worn: wardrobe.worn, blocked: wardrobe.blocked, src: wardrobe.src, dirty: wardrobe.dirty, show: wardrobe.show, count: owned(shelf.pages), starCount: shelf.stars.size, off: base?.off ?? []};
+    base = {worn: wardrobe.worn, blocked: wardrobe.blocked, src: wardrobe.src, dirty: wardrobe.dirty, show: wardrobe.show, count: owned(shelf.pages), starCount: shelf.stars.size};
     missed = false; changed(); return true;
   }
   // f.cw：只有變的小項，一格一格寫進底。看不懂的那一項不寫，當成漏了。
   function field(cw) {
     if (!cw || typeof cw !== 'object') return;
-    if (cw.all === true) base = {worn: [...EMPTY], blocked: [], src: 0, dirty: false, show: true, count: base?.count ?? 0, starCount: base?.starCount ?? 0, off: []};
+    if (cw.all === true) base = {worn: [...EMPTY], blocked: [], src: 0, dirty: false, show: true, count: base?.count ?? 0, starCount: base?.starCount ?? 0};
     else if (!base) return; // 還沒有底：接著來的 all 會帶全部
     let broken = false;
     const take = (name, parse, write) => { if (cw[name] === undefined) return; const value = parse(cw[name]); if (value === null) broken = true; else write(value); };
     const number = value => (whole(value) ? value : null), flag = value => (typeof value === 'boolean' ? value : null);
     take('w', parseCells, cells => { base.worn = patch(base.worn, cells); });
     take('blocked', value => (Array.isArray(value) && value.every(whole) ? value : null), value => { base.blocked = [...value]; });
-    take('off', parseCells, cells => { base.off = cells; }); // 登入時脫下、還沒登錄的
     take('src', number, value => { base.src = value; });
     take('dirty', flag, value => { base.dirty = value; });
     take('show', flag, value => { base.show = value; });
@@ -89,7 +88,7 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
   let drawn = null;
   function view() {
     if (drawn?.version === version) return drawn;
-    const state = {version, ready: base !== null, open: shelf !== null, missed, worn: [...(base?.worn ?? EMPTY)], blocked: base?.blocked ?? [], src: base?.src ?? 0, dirty: base?.dirty ?? false, show: base?.show ?? true, off: base?.off ?? [],
+    const state = {version, ready: base !== null, open: shelf !== null, missed, worn: [...(base?.worn ?? EMPTY)], blocked: base?.blocked ?? [], src: base?.src ?? 0, dirty: base?.dirty ?? false, show: base?.show ?? true,
       cabinets: new Map(shelf?.cabinets), stars: new Set(shelf?.stars), starMax: shelf?.starMax ?? 0, added: new Set(), checking: intents.some(intent => intent.late)};
     for (const intent of intents) lay(state, intent);
     const pages = shelf?.pages;

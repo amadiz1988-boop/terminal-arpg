@@ -102,24 +102,6 @@ run('從背包登錄：有附魔先說清楚，登錄後圖鑑有「新」，道
   });
 });
 
-run('登入時脫下的：提醒一次，一鍵登錄並穿上；先放背包就不再問；附魔的不問', async () => {
-  const [plain, enchanted] = tops, [back] = backs, row = (inventoryIndex, itemId, more = {}) => ({inventoryIndex, itemId, amount: 1, equipMask: 0, category: 'equipment', ...more});
-  const make = () => { const native = fakeWardrobe({off: [[1, plain], [2, enchanted], [4, back]]}); native.bag.push(row(30, plain), row(31, enchanted, {cardIds: [0, 0, 0, 4700]}), row(32, back)); return native; };
-  const native = make(); await use({native}, async ({page, control, subscribe}) => {
-    await page.locator('.wear-taken').waitFor(); assert.equal(await page.locator('.wear-taken span').count(), 2); assert.match(await page.textContent('.wear-bag'), /不能賣，也不能換回/); assert.equal(control.posts.length, 0, '還沒按不送');
-    await page.locator('.wear-bag .svc-key').click(); await page.locator('.wear-bag').waitFor({state: 'detached'});
-    assert.deepEqual(control.posts.map(({action, itemId}) => [action, itemId]), [['costume_register', plain], ['wardrobe_wear', plain], ['costume_register', back], ['wardrobe_wear', back]]); assert.deepEqual(native.w.worn.slice(0, 4), [plain, 0, 0, back]);
-    subscribe(); await page.waitForTimeout(300); assert.equal(await page.locator('.wear-bag').count(), 0, '只剩附魔的，不問');
-  });
-  await use({native: make()}, async ({page, control, subscribe}) => {
-    await page.locator('.wear-bag .svc-plain').click(); subscribe(); await page.waitForTimeout(300); assert.equal(await page.locator('.wear-bag').count(), 0, '同一件不再問'); assert.equal(control.posts.length, 0);
-  });
-  await use({native: make()}, async ({page, control}) => {
-    control.refuse = 'WARDROBE_SAVE_FULL'; await page.locator('.wear-bag .svc-key').click(); await page.waitForFunction(() => document.querySelector('.wear-bag .svc-key')?.textContent === '再試一次');
-    assert.match(await page.textContent('.wear-bag .wear-warn'), /^[^A-Z_]+$/); control.refuse = null; await page.locator('.wear-bag .svc-key').click(); await page.locator('.wear-bag').waitFor({state: 'detached'});
-  });
-});
-
 run('內容沒到：說清楚並可以重開，重開就好', async () => {
   await use({native: fakeWardrobe({owned: tops.slice(0, 3)}), snapshot: false}, async ({page, control, open}) => {
     await open(); assert.match(await page.textContent('.wear-empty'), /讀取中/); await page.locator('.wear-empty button').waitFor({timeout: 11_000}); control.snapshot = true; await page.waitForTimeout(900); await page.locator('.wear-empty button').click();

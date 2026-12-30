@@ -58,9 +58,6 @@
 #game #cardArtPreview .card-art-preview-keys #cardArtPreviewWardrobe:disabled { opacity: .6; }
 #game .svc.wear-bag { z-index: 1210; } /* 蓋在道具說明（1200）上面 */
 #game .svc .wear-warn { padding: 10px 12px; border-radius: 14px; background: rgb(226 87 76 / 26%); box-shadow: inset 0 0 0 1px rgb(255 150 140 / 70%); font-weight: 700; }
-#game .wear-taken { display: grid; gap: 6px; }
-#game .wear-taken span { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 700; }
-#game .wear-taken .wear-icon { width: 32px; height: 32px; }
 #game .svc .wear-again { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 600; }
 /* 視窗 */
 #game .svc .wear-ask { max-height: calc(100dvh - 24px); }
