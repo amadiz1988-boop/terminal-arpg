@@ -3913,5 +3913,21 @@
   {
     "path": "odin-gfx-vortex-show.mjs",
     "kind": "前端需要"
+  },
+  {
+    "path": "odin-ship-sea.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-deck-life.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sight-on.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sight-plan.mjs",
+    "kind": "前端需要"
   }
 ]

@@ -64,13 +64,13 @@ export const KINDS = Object.freeze({
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   eclipse: { name: '日蝕', size: 'small', grade: 'wonder', radius: 60, hours: DAY, likes: dry },
-  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry, unseen: '照片裡原本有月亮，會有兩顆；修法在 #1178，合了再排' },
+  bloodmoon: { name: '血月', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   rainbow: { name: '彩虹', size: 'small', grade: 'wonder', radius: 50, hours: DAY, after: 'rain' },
   fireflies: { name: '螢火蟲', size: 'small', grade: 'wonder', radius: 20, hours: NIGHT, likes: dry, unseen: '沒有螢火蟲的畫面' },
   mirage: { name: '海市蜃樓', size: 'small', grade: 'wonder', radius: 40, hours: DAY, likes: dry, unseen: '沒有海市蜃樓的畫面' },
   heatwave: { name: '熱浪', size: 'small', grade: 'yellow', radius: 60, hours: DAY, likes: dry, unseen: '沒有熱浪的畫面' },
-  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w), unseen: '真實花葉在 #1178，合了再排' },
-  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0), unseen: '真實花葉在 #1178，合了再排' },
+  petals: { name: '櫻吹雪', size: 'small', grade: 'wonder', radius: 30, likes: w => w.petal > 0 || dry(w) },
+  leaves: { name: '落葉', size: 'small', grade: 'blue', radius: 30, hours: DAY, likes: w => dry(w) && !(w.petal > 0) },
 });
 
 // 48 句錄好的台詞，順序照 docs/WEATHER_BROADCAST_SCRIPTS.md（測試逐字比對）。語音照「文字完全相同」對索引，不靠編號，索引重編也不會播錯句。
