@@ -162,7 +162,7 @@ const DUSK_FS = glsl(
   '  vec3 c = vec3(0.016, 0.028, 0.066) * uDusk.y * k;', // 全食的天是深藍，不是全黑
   '  c += (vec3(0.52, 0.26, 0.10) * exp(-h * 9.0) + vec3(0.16, 0.10, 0.13) * exp(-h * 3.6)) * uDusk.y * k; // 四面八方的地平線都像日落；最底下那一段的暖色由空氣自己帶（wonderLight 的 air）',
   '  if (uDusk.z > 0.0) { vec3 a = abs(d); vec2 q = (a.y > max(a.x, a.z) ? d.xz / a.y : a.x > a.z ? vec2(d.z / a.x, d.y / a.x + 7.0) : vec2(d.x / a.z + 14.0, d.y / a.z)) * 42.0, f = fract(q) - 0.5; ivec2 g = ivec2(floor(q)); float s = rnd(g.x * 157 + g.y * 311);',
-  '    c += vec3(0.86, 0.91, 1.0) * step(0.972, s) * (1.0 - smoothstep(0.0, 0.075, length(f))) * (0.35 + 0.65 * fract(s * 977.0)) * uDusk.z * k; }',
+  '    c += vec3(0.86, 0.91, 1.0) * step(0.9975, s) * smoothstep(0.002, 0.02, near) * (1.0 - smoothstep(0.0, 0.075, length(f))) * (0.35 + 0.65 * fract(s * 977.0)) * uDusk.z * k; }',
   '  color = vec4(max(c + grain(), 0.0), mix(uDusk.x * (1.0 - cut), 1.0, (1.0 - k) * (1.0 - k)));',
   '}',
 );

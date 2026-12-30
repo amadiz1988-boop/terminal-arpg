@@ -60,14 +60,14 @@ const ONE = Object.freeze([1, 1, 1]);
 export const NEUTRAL = Object.freeze({ sun: ONE, sky: ONE, tint: ONE, sprite: ONE, air: ONE, night: 0, stars: 0, sunVisible: 1 });
 const mix3 = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 // sun／sky／tint／sprite：乘在 timeOfDay 同名的顏色上；air：乘在 airFog 的 rgb 上（地面遠處的霧跟著暗，和天空接得上）；night：和 tod.night 取大的那個（燈會亮）；
-// stars：天空自己的星星可以亮多少；sunVisible：天空畫的太陽、玻璃光暈剩多少
+// stars：天空自己的星星可以亮多少；sunVisible：天空畫的太陽、玻璃光暈（刮痕、指紋、浮塵）剩多少；遮到一半就沒有：天一暗，玻璃上的白點看起來就像星星
 export function wonderLight(o) {
   const s = clamp01(num(o?.strength, 0)) * (o && WONDERS.includes(o.kind) ? wonderGate(o.kind, o) : 0);
   if (s <= 0) return NEUTRAL;
   if (o.kind === 'eclipse') {
     const e = eclipseState(o.strength, o.leaving), gate = wonderGate('eclipse', o), k = (1 - e.sky) / 0.9 * gate; // 0 平常、1 全食
     return { sun: mix3(ONE, [0.20, 0.23, 0.34], k), sky: mix3(ONE, [0.42, 0.46, 0.62], k), tint: mix3(ONE, [0.50, 0.54, 0.72], k), sprite: mix3(ONE, [0.78, 0.80, 0.92], k), air: mix3(ONE, [0.62, 0.38, 0.29], k),
-      night: 0.8 * smooth(0.55, 1, k), stars: e.total * gate, sunVisible: 1 - gate * smooth(0.5, 1, e.covered) };
+      night: 0.8 * smooth(0.55, 1, k), stars: e.total * gate, sunVisible: 1 - gate * smooth(0, 0.5, e.covered) };
   }
   if (o.kind === 'bloodmoon') {
     const k = bloodState(o.strength, o.leaving).total * wonderGate('bloodmoon', o);
