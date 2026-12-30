@@ -41,7 +41,7 @@ const BLANCH = Object.freeze([1.95, 1.62, 1.32]); // 雪地圖的天光本來偏
 const RUSH = 75e3; // 沙牆最後 75 秒從 150 格外每秒 2 格推過來，高峰那一刻撞到觀賞點（和 odin-nature-force.mjs WALL 同一個時刻、同一個速度）
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
 export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + QUIET) / QUIET), ease((e.phases.clear - ms) / BACK));
-const SEA = Object.freeze({ typhoon: 186, noctiluca: 200 }); // 海上的事件：天氣與浪由 odin-sea-event.mjs 自己疊（這裡不再疊一次），到現場只管鏡頭看哪裡（俯仰幾度）
+const SEA = Object.freeze({ typhoon: 186, noctiluca: 228 }); // 海上的事件：天氣與浪由 odin-sea-event.mjs 自己疊（這裡不再疊一次），到現場只管鏡頭看哪裡（俯仰幾度）
 export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && (LOCAL[e.kind] || SEA[e.kind])) ?? null;
 // 交給海面的清單：給排好的那一份原物件（一場的每一道浪記在物件上，只算一次）；長浪比發布早到、比解除晚走，前後多看一刻鐘
 export function seaEvents(map, ms) { const out = []; for (let c = cycleAt(ms - 15 * MIN); c <= cycleAt(ms + 15 * MIN); c++) for (const e of cycleEvents(c)) if (e.map === map && SEA[e.kind] && !e.held) out.push(e); return out; }

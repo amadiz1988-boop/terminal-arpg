@@ -8,8 +8,11 @@ const NO_SEA = Object.freeze({ todo: true, why: '座標站得到，但 odin-sea.
 // 台詞念的地名 → 地圖。圖名對照 public/ro/data/map-names.json；野外歸哪座城照 world-map-grid-config.js 的 membership
 export const PLACES = Object.freeze({
   艾爾貝塔: Object.freeze([ // 東邊碼頭：帆船在 (226,166)、(226,216)、(245,53)，燈塔在 (223,121)（public/ro/client/drone-bake/alberta.json）。前兩個碼頭是船甲板，浪漫不上去；用碼頭最前端（岸線 x=216）和東邊長堤（x=248）。觀看點離岸 11 格以上：大浪沖不倒剛飛到的人（odin-sea-event.mjs SURGE.rogue.reach）
-    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11, lane: 3 }),
-    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout']) }),
+    spot('alberta', [213, 196], [204, 196], { focus: Object.freeze([240, 196]), pier: 11, lane: 3, not: Object.freeze(['noctiluca']) }),
+    spot('alberta', [245, 95], [234, 95], { focus: Object.freeze([275, 95]), not: Object.freeze(['waterspout', 'noctiluca']) }),
+    // 夜光海只亮在浪拍牆腳那一圈：站到碼頭邊往下看才看得到（上面兩點看過去藍光是 0）。浪大的事件不能站這裡
+    spot('alberta', [209, 195], [215, 189], { focus: Object.freeze([199, 205]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
+    spot('alberta', [240, 104], [247, 110], { focus: Object.freeze([248, 90]), not: Object.freeze(['typhoon', 'waterspout', 'fog']) }),
   ]),
   龜島: Object.freeze([spot('tur_dun01', [213, 75], [209, 65], NO_SEA), spot('tur_dun01', [114, 133], [103, 129], NO_SEA)]),
   普隆德拉: Object.freeze(three('prontera', [[155, 226], [146, 223]], [[154, 64], [155, 52]], [[203, 177], [209, 182]])),
@@ -50,16 +53,16 @@ const NIGHT = Object.freeze([19.5, 28.5]), DAY = Object.freeze([7.5, 17.5]);
 const wet = w => w.rain > 0, dry = w => w.rain <= 0 && w.snow <= 0 && w.fog < 0.5;
 export const KINDS = Object.freeze({
   typhoon: { name: '颱風浪', size: 'big', grade: 'red', radius: 40, unseen: '海面還在改，做好再排' },
-  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY, unseen: '新外觀在 #1227，合了再排' },
+  waterspout: { name: '水龍捲', size: 'big', grade: 'orange', radius: 30, hours: DAY },
   // rare 平常不去的地方：odds 幾成機會先試那裡（天氣常常不合，排得成的約一半）、when 那一刻的天氣要合（不合就照舊挑平常的地點）。沙漠的大龍捲風只跟著沙暴前緣來：沙剛捲進來的 15 分鐘內（使用者 12/29「沙漠也會裹著一層沙」；中控 12/30：約草原的三分之一）
-  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, rare: Object.freeze({ place: '夢羅克', odds: 0.6, when: (w, ms) => w.kind === 'sand' && ms - w.startsAt < 15 * 60e3 }), unseen: '新外觀在 #1227，合了再排' },
+  tornado: { name: '龍捲風', size: 'big', grade: 'red', radius: 30, hours: DAY, rare: Object.freeze({ place: '夢羅克', odds: 0.6, when: (w, ms) => w.kind === 'sand' && ms - w.startsAt < 15 * 60e3 }) },
   sandstorm: { name: '沙塵暴', size: 'big', grade: 'orange', radius: 60, hours: DAY, unseen: '擱置：沙牆畫面還沒做完' },
   ashfall: { name: '火山灰', size: 'big', grade: 'orange', radius: 60, unseen: '改做完整的火山爆發（g211-volcano），做好再排' },
   thunder: { name: '雷暴', size: 'big', grade: 'orange', radius: 50, likes: wet, unseen: '擱置：#1175 還沒做完' },
   blizzard: { name: '暴風雪', size: 'big', grade: 'red', radius: 60, unseen: '擱置：雪地畫面還沒做完' },
-  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry, unseen: '海面還在改，做好再排' },
+  noctiluca: { name: '夜光海', size: 'small', grade: 'wonder', radius: 30, hours: NIGHT, likes: dry },
   fog: { name: '濃霧', size: 'small', grade: 'yellow', radius: 50, likes: w => w.fog > 0.5 },
-  dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry, unseen: '新外觀在 #1227，合了再排' },
+  dustdevil: { name: '塵捲風', size: 'small', grade: 'blue', radius: 12, hours: DAY, likes: dry },
   hail: { name: '冰雹', size: 'small', grade: 'yellow', radius: 30, likes: w => wet(w) || w.snow > 0, unseen: '沒有冰雹的畫面' },
   aurora: { name: '極光', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
   meteors: { name: '流星雨', size: 'small', grade: 'wonder', radius: 60, hours: NIGHT, likes: dry },
