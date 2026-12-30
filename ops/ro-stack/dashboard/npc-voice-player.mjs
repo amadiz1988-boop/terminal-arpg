@@ -2,6 +2,7 @@
 // iPhone（media-volume.js 有裝）：用頁面已經解鎖的 AudioContext 解碼播放——不需要手勢，音效拉桿也有效（WebKit bug 276813：Opus 走元素接增益，音量調不動）。
 // 解不開、或 AudioContext 叫不醒，才退回同一個元素播。在手勢裡播無聲的那一下沒有 clip，固定走元素，把它解鎖。
 // 用法：player.clip = Blob; player.src = 網址; await player.play()。CSP 不准 fetch blob:，所以要另外給 Blob。
+import { onAudioPrefs, openSound, soundOff } from './audio-prefs.mjs';
 // 聲音的時鐘會停（使用者 12/30 iPhone：整段沒聲音，字只出第一個就不動）：來電、麥克風、切走再回來之後，state 還寫著 running，currentTime 卻不再走。
 // 所以只信「時鐘有沒有往前走」：走了才算開始播（playing 事件、play() 的結果）；停住就叫醒，叫不醒退回元素；播到一半停住，字照一般時間接著出，到長度就當這句說完。
 const EVENTS = ['playing', 'pause', 'ended', 'error', 'timeupdate', 'durationchange', 'seeked', 'waiting'], WAKE = 400, STILL = 300, STALL = 400, SLOW = 2000; // 毫秒：叫 AudioContext 做事最多等多久；多久沒走算停住；播放中停多久字就自己走；解碼、元素開播最多等多久
@@ -84,11 +85,18 @@ class VoicePlayer extends EventTarget {
 }
 // media：已經在手勢裡播過的元素（沒有就自己做一個，第一次 play 要在手勢裡）
 export const voiceElement = (win = window, media = null) => (win.roMediaVolume && !(media instanceof VoicePlayer) ? new VoicePlayer(win, media) : media ?? new win.Audio());
+// 有錄音的話遇到聲音關著（居民、劇情、手札重聽、播報同一句同一個做法）：給一顆鈕，按了把聲音打開、從頭說；在別的地方打開也一樣。回傳收掉它的函式
+export const SOUND_OFF = '聲音已關，點這裡打開';
+export function askSound(place, again, win = window, doc = win.document) {
+  const key = doc.createElement('button'), end = () => { off(); key.remove(); }, off = onAudioPrefs(() => { if (soundOff()) return; end(); again(); }, win);
+  key.type = 'button'; key.className = 'lg-key sound-off'; key.textContent = SOUND_OFF; key.addEventListener('click', event => { event.stopPropagation(); openSound(); }); place(key);
+  return end;
+}
 // 真機紀錄（odin-hunt-diary.mjs 的 voice 那一筆）：這一頁 NPC 語音真的出聲幾句（played：時鐘有走才算）、字先出完聲音才到（late）、沒等到（lost）、手機擋下（blocked）、解不開（decode）、當時關著音效（silent）、用過幾次麥克風（mic）。只有次數，不記內容
 // 點居民的第一句：taps 有錄音的點了幾次、heard 出了聲幾次、fast 其中 0.3 秒內幾次、tapMs 出聲合計毫秒、tapMax 最慢幾毫秒（taps 減 heard＝有錄音卻沒出聲）
-// 播報（天氣、航班、機長，odin-weather-news.mjs）一段一段算：news 有出聲、newsBlocked 手機擋下、newsDecode 解不開、newsLost 沒等到
+// 播報（天氣、航班、機長，odin-weather-news.mjs）一段一段算：news 有出聲、newsBlocked 手機擋下、newsDecode 解不開、newsLost 沒等到；沒去要音檔的：newsMuted 靜音或音效關、newsZero 音量 0、newsOff 語音鈕關、newsNone 這句沒有錄音
 // 聲音的時鐘：frozen 停住幾次、woke 其中叫醒幾次、spare 改用元素救回來幾句、stalled 播到一半停住沒救回來（字照走完）幾句、mute 整句只出字幾句
-const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0, taps: 0, heard: 0, fast: 0, tapMs: 0, tapMax: 0, news: 0, newsBlocked: 0, newsDecode: 0, newsLost: 0, frozen: 0, woke: 0, spare: 0, stalled: 0, mute: 0 }, write = () => void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {});
+const counts = { played: 0, late: 0, lost: 0, blocked: 0, decode: 0, silent: 0, mic: 0, taps: 0, heard: 0, fast: 0, tapMs: 0, tapMax: 0, news: 0, newsBlocked: 0, newsDecode: 0, newsLost: 0, newsMuted: 0, newsZero: 0, newsOff: 0, newsNone: 0, frozen: 0, woke: 0, spare: 0, stalled: 0, mute: 0 }, write = () => void import('./odin-hunt-diary.mjs').then(diary => diary.noteDiary('voice', counts)).catch(() => {});
 export const noteVoice = way => { counts[way]++; write(); };
 export const noteTap = ms => { if (ms === null) counts.taps++; else { const n = Math.round(ms); counts.heard++; counts.fast += n <= 300; counts.tapMs += n; counts.tapMax = Math.max(counts.tapMax, n); } write(); };
 export const lostBy = error => ({ NotAllowedError: 'blocked', NotSupportedError: 'decode', EncodingError: 'decode', FrozenError: 'mute' })[error?.name] ?? 'lost';

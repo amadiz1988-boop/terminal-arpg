@@ -2,10 +2,10 @@
 // 只送「他是誰、玩家說了什麼」到 /api/social/npc，結果由既有的 social 推送帶回（同一個 commandId）；不問第二次、不輪詢。角色照常掛機，不送任何遊戲指令。
 // 只在按下按鈕時載入（odin-greet-bar.mjs）。伺服器做的事：npc-chat.mjs。
 import { acquireMicrophone, bindRecording, stopTracks } from './voice-recording.mjs';
-import { applySoundVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
+import { applySoundVolume, audioPrefs, onAudioPrefs, soundOff } from './audio-prefs.mjs';
 import { validCaptionStarts } from './npc-caption-timing.mjs';
 import { npcClips } from './npc-clips.mjs';
-import { lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
+import { askSound, lostBy, noteVoice, voiceElement } from './npc-voice-player.mjs';
 import { sysLine } from './odin-npc-sys-lines.mjs';
 
 export const CHAT = Object.freeze({ idle: 15000, typing: 40000, part: 1800, answer: 14000, step: 32, keep: 5000, reach: 60, least: 400,
@@ -61,8 +61,9 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const clips = fixedVoice ? npcClips(win) : null, soon = () => open && audible() && !doc.hidden && !win.navigator?.connection?.saveData; // 提前載：窗關了、靜音、背景、省流量都不載
   let live = null; // 現場產生的話（npc-live-voice.mjs）：一段一段推來，接著播
   const hush = () => { if (live && !live.over) void post({ commandId: uuid(), op: 'hush' }).catch(() => {}); stopVoice(); }; // 不聽了：伺服器也別再產生
+  let muted = () => {}; // 「聲音已關」那顆鈕：收掉它
   const stopVoice = () => {
-    live?.finish(); live = null;
+    muted(); live?.finish(); live = null;
     finishCaption?.();
     voiceEvents?.abort();
     playback?.pause();
@@ -193,26 +194,33 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     if (r.help) line('help', r.help);
     low ||= r.low === true; offer(r.end ? [] : r.chips ?? []); if (!r.end && Array.isArray(r.next) && soon()) void clips?.ahead(r.next);
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
-    if (r.end) {
-      const hold = r.leave || idling ? rules.part : rules.keep;
-      const reason = idling ? 'idle' : r.leave ?? 'end';
-      const audio = playback;
-      if (live && !live.over) { // 說完才走
-        const limit = Math.max(30000, caption + 2000); live.done = () => { if (open) close(hold, reason); }; stay(limit + hold + 2000); close(limit + hold, reason);
-      } else if (audio && !audio.ended && !audio.error) {
-        const limit = Math.max(30000, caption + 2000, [...r.text].length * 300 + 2000);
-        const settle = () => { if (open && playback === audio) close(hold, reason); };
-        voiceGone = () => { if (open) close(hold, reason); };
-        for (const event of ['ended', 'error', 'pause']) // pause：來電、鎖螢幕停住的也算說完，不讓他站著等到上限
-          audio.addEventListener(event, settle, { once: true, signal: voiceEvents.signal });
-        stay(limit + hold + 2000);
-        close(limit + hold, reason);
-      } else {
-        stay(caption + hold + 2000);
-        close(caption + hold, reason);
-      }
-    } else alive(caption);
+    if (r.end) part(r, caption); else alive(caption);
     paint();
+  }
+  function part(r, caption) { // 道別那句說完才走
+    const hold = r.leave || idling ? rules.part : rules.keep;
+    const reason = idling ? 'idle' : r.leave ?? 'end';
+    const audio = playback;
+    if (live && !live.over) { // 說完才走
+      const limit = Math.max(30000, caption + 2000); live.done = () => { if (open) close(hold, reason); }; stay(limit + hold + 2000); close(limit + hold, reason);
+    } else if (audio && !audio.ended && !audio.error) {
+      const limit = Math.max(30000, caption + 2000, [...r.text].length * 300 + 2000);
+      const settle = () => { if (open && playback === audio) close(hold, reason); };
+      voiceGone = () => { if (open) close(hold, reason); };
+      for (const event of ['ended', 'error', 'pause']) // pause：來電、鎖螢幕停住的也算說完，不讓他站著等到上限
+        audio.addEventListener(event, settle, { once: true, signal: voiceEvents.signal });
+      stay(limit + hold + 2000);
+      close(limit + hold, reason);
+    } else {
+      stay(caption + hold + 2000);
+      close(caption + hold, reason);
+    }
+  }
+  function unmute(r) { // 聲音關著說過的那一句：打開聲音就從頭說一次，字跟著聲音再走一遍
+    muted = askSound(key => { note.replaceChildren(key); note.hidden = false; scroll(); }, () => {
+      tip(''); if (!open || waiting) return; const old = [...log.children].findLast(p => p.className === 'npc');
+      playVoice(r, () => { noteVoice('played'); const caption = say(r.text, playback, r.captionStarts); old?.replaceWith(log.lastElementChild); scroll(); if (r.end) part(r, caption); else alive(caption); }, error => { noteVoice(lostBy(error)); stopVoice(); });
+    }, win, doc);
   }
   const heard = event => {
     const r = event.detail?.npcChat, w = waiting;
@@ -220,11 +228,10 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     if (!r || !w || r.commandId !== w.id || w.held) return;
     w.held = true;
     clearTimeout(w.timer);
-    const render = () => { if (waiting === w && open) result(r); };
+    const silent = !audible(), render = () => { if (waiting !== w || !open) return; result(r); if (fixedVoice && silent && soundOff() && r.audioUrl) unmute(r); };
     const lost = error => { noteVoice(lostBy(error)); stopVoice(); if (waiting === w) render(); else voiceGone?.(); };
     stopVoice(); voiceGone = undefined;
     if (r.help) { render(); return; }
-    const silent = !audible();
     if (r.live === true && listen()) { live = speech(r.commandId, render); w.timer = setTimeout(render, rules.live); return; }
     if (fixedVoice && silent && r.audioUrl) noteVoice('silent');
     if (fixedVoice && !silent && r.audioUrl && playVoice(r, () => { noteVoice(w.late ? 'late' : 'played'); render(); }, lost)) {
