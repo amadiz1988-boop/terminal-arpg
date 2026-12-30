@@ -113,4 +113,3 @@ html.odin-fs-bare .weather-back, body.world-map-open .weather-back { display: no
 #worldMapOverlay .weather-card button { height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 17%); color: #fff; font: 700 15px/1 var(--glass-font, sans-serif); }
 #worldMapOverlay .weather-card button:first-child { flex: 1; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); }
 #worldMapOverlay .weather-card button:first-child:disabled { background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 55%); }
-@media (prefers-reduced-motion: reduce) { .weather-news { animation: none; } .wn-track { transition: none; } }
