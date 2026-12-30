@@ -18,7 +18,7 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
   const where = e => { const r = e.getClientRects()[0]; return r ? Math.min(count - 1, Math.max(0, Math.floor((r.left + r.width / 2 - sheet.getBoundingClientRect().left) / wide + now))) : 0; }; // 這個東西在第幾頁
   const level = () => { if (sheet.scrollLeft) sheet.scrollLeft = 0; if (sheet.scrollTop) sheet.scrollTop = 0; }; // 不支援 overflow: clip 的瀏覽器會為了焦點自己捲
   const spread = () => win.getComputedStyle(sheet).getPropertyValue('--two').trim() === '1';
-  const note = () => { top = [...body.querySelectorAll('.story-front, .story-title, .story-scene, .story-clue')].find(e => where(e) === now) ?? null; kept(now - lead, top); };
+  const note = () => { top = [...body.querySelectorAll('.story-front, .story-title, .story-unit, .story-clue')].find(e => where(e) === now) ?? null; kept(now - lead, top); };
   const pictures = () => [...body.querySelectorAll('img[data-src]')].map(img => [img, where(img.parentNode)]), inked = img => !!img.nextElementSibling?.dataset.done;
   function images(wait = NEAR) { // 翻到才載；停好之後前後一頁也先載，掀起來才看得到圖；離開兩頁以上就放掉。紙在動的時候一張都不載不算
     if (turner?.busy()) return; for (const [img, at] of pictures()) { if (at === now) loadImage(img); else if (Math.abs(at - now) > 1) dropImage(img); } win.clearTimeout(soon); soon = win.setTimeout(ahead, wait);

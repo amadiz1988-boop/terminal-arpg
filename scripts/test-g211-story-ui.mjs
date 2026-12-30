@@ -1,5 +1,5 @@
 // G8L-211 劇情畫面：記號挑誰、推送怎麼併、問題怎麼排、關掉之後什麼都不剩。文本只用 fixtures 的假故事。
-import assert from 'node:assert/strict'; import { faceOf, mountStory, pageOf, walkFace } from '../ops/ro-stack/dashboard/odin-story-ui.mjs';
+import assert from 'node:assert/strict'; import { faceOf, mountStory, pageOf } from '../ops/ro-stack/dashboard/odin-story-ui.mjs';
 import { test } from 'node:test'; import { readFileSync } from 'node:fs';
 import { MARK, createStoryMarks, mergeMarks, pickMarks, poseSteps, standingMarks, tint } from '../ops/ro-stack/dashboard/odin-story-marks.mjs';
 import { createStory } from '../ops/ro-stack/dashboard/odin-story.mjs';
@@ -165,8 +165,4 @@ test('★手札的入口：問完就在，不用等角色動；探索畫面還�
   home = null; ui.allow({ towns: ['testmap'] }); await tick(); await tick(); assert.equal(doors(), 0); home = shelf; ui.allow({ towns: ['testmap'] }); assert.equal(doors(), 1, '探索層晚一點才有：app.js 會再叫一次 allow');
 });
 test('翻開手札：輪到要放的過場在書頁外面，也要交到手札', () => { assert.deepEqual(pageOf({ op: 'book', book: { chapter: 1, films: [] }, film: { id: 'F01' } }), { chapter: 1, films: [], film: { id: 'F01' } }); assert.deepEqual(pageOf({ book: { chapter: 1 } }), { chapter: 1 }); });
-test('沒有人像的人：有外觀編號才去拿走路小圖；認不得的編號不發請求，檔案沒有就算了', async t => {
-  const asked = [], none = async url => { asked.push(url); return { ok: false, status: 404 }; }; for (const key of ['', null, 'testmap:?:1,1', '9001', 'testmap:99999999:1,1']) assert.equal(await walkFace(key, null, none), null, String(key)); assert.deepEqual(asked, []);
-  const { window: was } = globalThis; globalThis.window = globalThis; t.after(() => { if (was === undefined) delete globalThis.window; else globalThis.window = was; }); await assert.rejects(walkFace('testmap:92:1,1', null, none), /404/); assert.equal(asked.length, 2); assert.ok(asked.every(u => /^\/ro\/client\/rbl\/data\/sprite\/npc\/[^/]+\.(?:spr|act)$/.test(u)), asked.join());
-});
 test('手札的人像：伺服器說是哪一張就用那張；沒說照編號、再照外觀找；找不到就沒有', () => { const F = { town: { 'testmap:53:10,10': { faces: { calm: 'own.webp' } } }, look: { 92: { faces: { calm: '92.webp' } } } }, url = n => `/ro/client/tw-face/${n}`; assert.deepEqual([faceOf(F, 'testmap:92:1,1', { from: '92' }), faceOf(F, '', { faces: { calm: 'x.webp' } }), faceOf(F, 'testmap:?:10,10'), faceOf(F, 'testmap:92:1,1'), faceOf(F, 'testmap:92:1,1', { from: '7' }), faceOf(F, 'testmap:7:1,1'), faceOf(F, 'testmap:?:1,1'), faceOf(null, '9001')], [url('92.webp'), url('x.webp'), url('own.webp'), url('92.webp'), url('92.webp'), null, null, null]); });

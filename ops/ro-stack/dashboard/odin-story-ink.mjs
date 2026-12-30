@@ -64,15 +64,14 @@ async function ink(img) {
 export function loadArt(img) { if (!img.dataset.src) return; if (!img.dataset.wait) { img.dataset.wait = '1'; img.addEventListener('load', () => void ink(img)); } if (!img.getAttribute('src')) img.src = img.dataset.src; else if (img.complete) void ink(img); }
 export function dropArt(img) { img.removeAttribute('src'); const canvas = canvasOf(img); if (canvas) { canvas.width = canvas.height = 0; delete canvas.dataset.done; } }
 
-// 墨水記號：play 重看（一圈加三角）、say 再講一次（三角加兩道聲音）、stop 停、lead 從人物牽到那句話的一條線。一筆一筆點上去，粗細不一
+// 墨水記號：play 重看（一圈加三角）、say 再講一次（三角加兩道聲音）、stop 停。一筆一筆點上去，粗細不一
 const arc = (x, y, r, a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180; return [x + r * Math.cos(t) * (1 + 0.03 * Math.sin(t * 3)), y + r * Math.sin(t)]; });
-const line = (...p) => p.slice(1).flatMap(([x, y], i) => Array.from({ length: 25 }, (_, n) => [p[i][0] + (x - p[i][0]) * n / 24, p[i][1] + (y - p[i][1]) * n / 24]));
 const SHAPES = { // 48 點見方裡的座標：[筆畫, 粗細]…；fill：塗滿的
   play: { strokes: [[arc(24, 24, 17, -70, 262), 2.3]], fill: [[19.2, 15.6], [34, 24.2], [19.6, 32.8]] },
   say: { strokes: [[arc(21, 24, 9.5, -42, 42, 16), 1.9], [arc(21, 24, 14.5, -40, 38, 20), 1.6]], fill: [[13, 15.8], [26, 24], [13.4, 32]] },
-  stop: { strokes: [], fill: [[16, 16.4], [31.6, 16], [32, 31.8], [16.4, 32]] }, lead: { strokes: [[line([2, 25], [15, 22.4], [28, 23.4], [44, 20.4]), 1.2]], fill: null } };
+  stop: { strokes: [], fill: [[16, 16.4], [31.6, 16], [32, 31.8], [16.4, 32]] } };
 export function drawMark(canvas, kind) {
-  const doc = canvas.ownerDocument, k = Math.min(SHARP, doc.defaultView.devicePixelRatio || 1), S = SHAPES[kind], g = canvas.getContext('2d'); canvas.width = canvas.height = 48 * k; g.scale(k, k); g.fillStyle = 'rgb(66 36 16)'; g.globalAlpha = kind === 'lead' ? 0.42 : 0.86;
+  const doc = canvas.ownerDocument, k = Math.min(SHARP, doc.defaultView.devicePixelRatio || 1), S = SHAPES[kind], g = canvas.getContext('2d'); canvas.width = canvas.height = 48 * k; g.scale(k, k); g.fillStyle = 'rgb(66 36 16)'; if (kind === 'play') { g.fillStyle = 'rgb(240 220 180)'; g.globalAlpha = 0.8; g.beginPath(); g.arc(24, 24, 20, 0, 7); g.fill(); g.fillStyle = 'rgb(66 36 16)'; } /* 墊一圈紙色：貼在圖上也看得清楚 */ g.globalAlpha = 0.86;
   if (S.fill) { g.beginPath(); for (const [i, [x, y]] of S.fill.entries()) { const [px, py] = S.fill.at(i - 1); for (let n = 1; n <= 12; n++) { const X = px + (x - px) * n / 12, Y = py + (y - py) * n / 12; g.lineTo(X + 1.3 * (noise(X / 3, Y / 3) - 0.5), Y + 1.3 * (noise(Y / 3, X / 3) - 0.5)); } } g.closePath(); g.fill(); g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = g.fillStyle; g.stroke(); }
   for (const [p, wide] of S.strokes) { g.beginPath(); const out = [], back = []; for (const [i, [x, y]] of p.entries()) { const [ax, ay] = p[Math.max(0, i - 1)], [bx, by] = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(bx - ax, by - ay) || 1, t = i / (p.length - 1), r = wide * (0.32 + 0.4 * noise(i / 5, wide * 9)) * ease(0, 0.1, t) * (1 - 0.75 * ease(0.72, 1, t)) + 0.25; out.push([x - (by - ay) / L * r, y + (bx - ax) / L * r]); back.unshift([x + (by - ay) / L * r, y - (bx - ax) / L * r]); } for (const q of [...out, ...back]) g.lineTo(...q); g.closePath(); g.fill(); }
   canvas.dataset.mark = kind;

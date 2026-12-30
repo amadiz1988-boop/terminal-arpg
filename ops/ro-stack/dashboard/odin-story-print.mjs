@@ -1,6 +1,6 @@
 // G8L-211 手札翻頁用的貼圖：把畫面上現在這一頁（紙、字、圖、書籤、按鈕）照實際排版的位置畫到畫布上，翻頁時貼在紙上（odin-story-paper.mjs）。
 // 字一個一個照瀏覽器排好的位置畫，所以翻完換回真的那一頁不會跳。只認得手札自己的樣式（odin-story.css），那邊加了新的裝飾要在這裡補一筆。
-const NONE = /^(none|normal)?$/, CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/, OPENERS = '「『（〈《【〔';
+const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/, OPENERS = '「『（〈《【〔';
 /** 九宮格：img 的四邊切 cut（來源的點），畫到 [x,y,w,h] 時四邊寬 edge */
 function nine(g, img, cut, edge, [x, y, w, h]) {
   const sx = [0, cut[3], img.naturalWidth - cut[1], img.naturalWidth], sy = [0, cut[0], img.naturalHeight - cut[2], img.naturalHeight], dx = [x, x + edge[3], x + w - edge[1], x + w], dy = [y, y + edge[0], y + h - edge[2], y + h];
@@ -36,7 +36,7 @@ export function createPrinter({ page, win = window }) {
     const cs = css(e), alpha = parseFloat(cs.opacity); if (cs.display === 'none' || cs.visibility === 'hidden' || alpha === 0 || has(e, 'story-sr') || has(e, 'story-cover') || has(e, 'story-leaf') || (e.tagName === 'CANVAS' && has(e, 'story-turn'))) return;
     const rects = [...e.getClientRects()].filter(r => r.right > clip[0] && r.left < clip[2] && r.bottom > clip[1] && r.top < clip[3]), r = rects[0]; if (!r && !has(e, 'story-book-body') && cs.display !== 'contents') return; /* 內頁整塊往左移，後面幾頁的字在它的框外面 */ const box = r && [r.left, r.top, r.width, r.height]; g.save(); g.globalAlpha *= alpha;
     if (has(e, 'story-book-sheet')) { clip = [r.left, r.top, r.right, r.bottom]; g.beginPath(); g.rect(...box); g.clip(); }
-    if (has(e, 'story-corner')) { corner(e, box); g.restore(); return; } else if (has(e, 'story-book-go')) leather(box); else if (e.tagName === 'IMG' || e.tagName === 'CANVAS') { if (cs.transform.startsWith('matrix(-1')) { g.translate(2 * box[0] + box[2], 0); g.scale(-1, 1); } /* 牽線：人在右邊時左右相反 */ picture(e, box, cs); g.restore(); return; } else if (box) decorate(e, cs, rects, box);
+    if (has(e, 'story-corner')) { corner(e, box); g.restore(); return; } else if (has(e, 'story-book-go')) leather(box); else if (e.tagName === 'IMG' || e.tagName === 'CANVAS') { picture(e, box, cs); g.restore(); return; } else if (box) decorate(e, cs, rects, box);
     for (const n of e.childNodes) if (n.nodeType === 3) words(n, cs, clip); else if (n.nodeType === 1) walk(n, clip); g.restore();
   }
   function decorate(e, cs, rects, [x, y, w, h]) {
@@ -46,7 +46,7 @@ export function createPrinter({ page, win = window }) {
     if (has(e, 'story-toc-open')) { const up = e.getAttribute('aria-expanded') === 'true' ? -1 : 1; g.save(); g.strokeStyle = cs.color; g.lineWidth = 1; g.translate(x + w / 2, y + h / 2); g.beginPath(); g.moveTo(-4, -2 * up); g.lineTo(0, 2 * up); g.lineTo(4, -2 * up); g.stroke(); g.restore(); return; }
     if (has(e, 'story-more')) { g.strokeStyle = cs.borderTopColor; g.lineWidth = 1; round(x + 0.5, y + 0.5, w - 1, h - 1, 3); g.stroke(); return; }
     if (e.tagName === 'LI') { const ink = cs.getPropertyValue('--story-ink'); g.save(); g.translate(x + 7, y + 19); g.rotate(Math.PI / 4); g.lineWidth = 1.5; g.strokeStyle = g.fillStyle = ink; g.strokeRect(-4.25, -4.25, 8.5, 8.5); if ('solved' in e.dataset) g.fillRect(-5, -5, 10, 10); g.restore(); if ('solved' in e.dataset) { if (art.seal && page.dataset.art?.includes('seal')) { g.save(); g.translate(x + w - 26, y + 26); g.rotate(-Math.PI / 22.5); g.drawImage(art.seal, -26, -26, 52, 52); g.restore(); } else { g.fillStyle = cs.getPropertyValue('--wax'); g.beginPath(); g.arc(x + w - 22, y + 22, 22, 0, 7); g.fill(); } } return; }
-    if (!CLEAR.test(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; g.fillRect(x, y, w, h); } if (has(e, 'story-clue') && !NONE.test(cs.backgroundImage)) { g.fillStyle = cs.getPropertyValue('--rule'); g.fillRect(x + w / 2 + 30, y, w / 2 - 30, 1); }
+    if (!CLEAR.test(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; g.fillRect(x, y, w, h); }
     const foot = parseFloat(cs.borderBottomWidth); if (foot && cs.borderBottomStyle === 'solid' && !CLEAR.test(cs.borderBottomColor) && e.getClientRects().length === 1) { g.fillStyle = cs.borderBottomColor; g.fillRect(x, y + h - foot, w, foot); }
     const top = parseFloat(cs.borderTopWidth), left = parseFloat(cs.borderLeftWidth); if (top && cs.borderTopStyle === 'solid' && !CLEAR.test(cs.borderTopColor)) { g.fillStyle = cs.borderTopColor; g.fillRect(x, y, w, top); } if (left && cs.borderLeftStyle === 'solid' && !CLEAR.test(cs.borderLeftColor)) { g.fillStyle = cs.borderLeftColor; g.fillRect(x, y, left, h); }
     if (has(e, 'story-clue')) { if (page.dataset.think === '1' && e.dataset.id) { const n = e.dataset.pick; g.save(); g.beginPath(); g.arc(x + w - 19, y + 28, 14.25, 0, 7); if (n) { g.fillStyle = cs.getPropertyValue('--story-ink'); g.fill(); g.fillStyle = '#fff'; g.font = `700 16px ${cs.getPropertyValue('--serif')}`; g.textAlign = 'center'; g.fillText(n, x + w - 19, y + 34); } else { g.lineWidth = 1.5; g.strokeStyle = '#8d7a59'; g.stroke(); } g.restore(); } }
