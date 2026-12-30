@@ -19,6 +19,7 @@ const FIRE = f => `6.2 - 4.0 * ${f}`; // 室內的倒影表裡，火存一半亮
 const TILT = 'const mat2 TW = mat2(0.9063, 0.4226, -0.4226, 0.9063);'; // 乙層轉 25 度：兩層的紋路不會對齊
 // 頂點怎麼拆：odin-fresh-mesh.mjs FRESH_STRIDE 那一行。at＝(x, 哪個角, 水底誰畫)
 const IN = ['layout(location = 0) in vec2 aP; layout(location = 1) in vec2 aQ; layout(location = 2) in vec4 aF; layout(location = 5) in float aD;', `vec3 unpack() { float k = floor(aP.x / ${MINE}.0), c = floor(aP.x / ${CORNERS}.0) - ${MINE / CORNERS}.0 * k; return vec3(aP.x - ${CORNERS}.0 * c - ${MINE}.0 * k, c, k); }`];
+const DUSK = '(1.0 - 0.6 * smoothstep(10.0, 44.0, D))'; // 室內水面越遠越暗（水面、水下的柱子同一條）
 const GLOW = 'vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); float sun = dot(lit, vec3(0.3, 0.5, 0.2)), amb = dot(vAmb, vec3(0.3, 0.5, 0.2)), dull = 1.0 - min(sun / (amb + 0.001), 1.0); vec3 glow = vAmb * (uF[10].y + 1.1 * dull) + lit * uF[10].x;'; // 水自己被天光、太陽照多亮（vAmb 進來是天空倒影小圖的平均色）
 const VERTEX = [
   ...IN, TILT,
@@ -43,7 +44,7 @@ const VERTEX = [
   '  float mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * (1.0 - V.y) * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)); { vec2 e = min(p, 1.0 / uRect.zw - p); clean *= 1.0 - uF[10].w * (1.0 - smoothstep(6.0, 34.0, min(e.x, e.y))); }', // 地圖邊：同一條寬度的地（odin-gfx-glsl.mjs EDGE_FADE），水和岸才會一起淡
   '#if ROOM',
   `  float g1 = 12.0 - 9.0 * V.y; vE = vec3(vec2(dot(E.xz, vec2(uF[5].y, -uF[5].x)), -dot(E.xz, uF[5].xy)) / max(E.y, 0.05), V.y); vF = vec4(fres * clean, clean, 0.0) * uFx.y; vW = vec4(aD * g1, 0.7 * g1, clear, rough);`,
-  `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb) * (1.0 - 0.6 * smoothstep(10.0, 44.0, D));`, // 洞裡的光照不遠：大片的湖，遠處映的是黑的，不收會變成一塊灰白板
+  `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb) * ${DUSK};`, // 洞裡的光照不遠：大片的湖，遠處映的是黑的，不收會變成一塊灰白板
   '#else',
   '  vP = vec4(p, clear, push); vV = V; vF = vec4(N, lf - uF[9].w, SWELL * mix(V.xz, -0.8 * uSunD.xz / max(length(uSunD.xz), 0.1), down)); vA = vec3(fres.x, max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), fres.y);', // vA 第二個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
   `  float k = rim(p, D / V.y); vR = uAir.rgb * (1.0 - clean); vN = vec3(p * ${GUST.k} + uFarDrift, 0.0); if (k > 0.0) { vec3 own = uF[4].rgb * (${BEYOND} + uF[13].w * vec3(${SUNNY.map(v => v.toFixed(2)).join(', ')})), far = g8lFar(g8lOwn(own, V.y, 1.0), p, gl_Position.w), lit = g8lFar(g8lOwn(own, V.y, 1.5), p, gl_Position.w); vN.z = k * 2.0 * (lit.g / max(far.g, 0.001) - 1.0); vR = mix(vR, far, k); }`,
@@ -139,7 +140,7 @@ export const LAMP = 5, legsCode = () => [[...HEAD, `uniform vec4 uF[${FRESH_N}],
   '  vec3 N = vec3(aN.x, -aN.y, aN.z); clean *= aB > 0.5 ? smoothstep(0.0, 0.1, dot(N, V)) : 1.0; vA = vec3(0.92 * (1.0 - 0.8 * f4 * f1) * (aB < 0.5 ? uWob.w : step(0.5, vG8lTex.x)), 0.85 * (1.0 - f1 * f1 * f1) * step(0.5, aB), uK[1].w * min(d, 3.0) * mix(uF[3].x, uF[3].y, 0.6) * uF[6].x / (D * uEye.w) * (aB > 0.5 ? clamp(dot(N, V) * 1.5 - 0.1, 0.1, 1.0) : 1.0)); vA.xy *= clean * (1.0 - rim(q, D / V.y));',
   // 光：這一帶的平均多一點、腳下那一點少一點（橋的影子裡，柱子自己沒有那麼暗）；朝太陽的那一面亮一點
   '  vec2 g = (aP.xz - uK[1].xy) * uK[1].z; vec4 m = textureLod(uLamp, vec2(0.5), 7.0), l = max(abs(g.x - 0.5), abs(g.y - 0.5)) < 0.49 ? textureLod(uLamp, g, 1.5) : m; vL = mix(m.rgb / max(m.a, 1e-4), l.rgb / max(l.a, 1e-4), step(1e-3, l.a) * 0.4); vL = mix(vL, vec3(dot(vL, vec3(0.3, 0.5, 0.2))), 0.5) * 2.6 * (0.85 + 0.2 * dot(N, uSunD.xyz)); vL = max(vL, vec3(uF[10].z)); vH = sqrt(uF[4].rgb / max(uF[4].r, max(uF[4].g, uF[4].b)));',
-  `  vec3 vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; ${GLOW} vF = sqrt(mix(uF[4].rgb * glow, vAmb, uF[9].z + 0.7 * f4));`,
+  `  vec3 vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; ${GLOW} vec3 own = uF[4].rgb * glow; float sky = uF[9].z + 0.7 * f4; vF = uF[10].z > 0.0 ? mix(sqrt(own), sqrt(vAmb) * ((0.55 + 0.68 * f1 * f1) * ${DUSK}), sky) : sqrt(mix(own, vAmb, sky));`, // 室內（燈光最少多亮那一格有值）照室內水面自己的算法混，不然火口湖裡的石頭比旁邊的水亮一截，像一塊塊浮著的圓板
   '}'].join(NL), [...HEAD, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uDiffuse; ${STACK_FS} in vec2 vT, vW; in vec3 vL, vF, vD, vA, vH; out vec4 color;`,
   'void main() {', '  vec2 w = texture(uWave, vec3(vW, uF[0].x)).ra - 0.5; vec4 t = g8lTexture(vT + dFdx(vT) * (w.x * vA.z) + dFdy(vT) * (w.y * vA.z)); float T = max(exp(-vD.x * vD.z) * 1.06 - 0.06, 0.0), B = vD.x + max(vD.y, 0.0);',
   '  float a = vA.x * T * smoothstep(0.0, 0.5, vD.y) * t.a * clamp(1.0 + 3.0 * (w.x + w.y), 0.5, 1.15);',
