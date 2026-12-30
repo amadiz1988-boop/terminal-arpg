@@ -260,11 +260,18 @@ export function nextPerson(text, p, kind, opts) {
   if (spot) return { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], x: Number(spot[2]), y: Number(spot[3]), kind };
   const at = row?.['室內外'] === '街上' ? opts.roam?.(row.npc_id, row['地圖']) : null; return at ? { npc: r.npc, name: r.name, town: r.town, map: row['地圖'], ...at, kind, roams: true } : null; // 會走動的人：伺服器照城鎮劇本算他現在在哪
 }
-// 落點：居民旁邊 2 格、再 3 格，走得到的格子。passable(map, x, y) 由伺服器那邊的地圖資料回答；找不到回 null
-export function besideCell(person, passable) {
-  for (const r of [2, 3]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
-    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && passable(person.map, person.x + dx, person.y + dy)) return { x: person.x + dx, y: person.y + dy };
-  return null;
+// 同一張地圖上和他同名的其他人
+export const twinsOf = (text, id) => peopleOn(text, text.bind.rows[id]?.['地圖']).filter(n => n.id !== id && text.npcs[n.id].name === text.npcs[id].name);
+// 落點：居民旁邊 2 格、再 3 格，走得到的格子（passable 由伺服器那邊的地圖資料回答）；找不到回 null。先要他是最近的一位，再挑離他最近、離同名的最遠、離其他人最遠
+export function besideCell(person, passable, text) {
+  const spots = L => L.flatMap(n => n.keys).map(k => /^([^:]+):[^:]+:(\d+),(\d+)$/.exec(k)).filter(m => m?.[1] === person.map).map(m => [Number(m[2]), Number(m[3])]);
+  const others = text ? spots(peopleOn(text, person.map).filter(n => n.id !== person.npc)) : [], twins = text ? spots(twinsOf(text, person.npc)) : [], cells = [];
+  const gap = (L, x, y) => L.reduce((n, [p, q]) => Math.min(n, (p - x) ** 2 + (q - y) ** 2), 1e9);
+  for (const r of [2, 3]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = person.x + dx, y = person.y + dy, d = dx * dx + dy * dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !passable(person.map, x, y)) continue;
+    const near = gap(others, x, y); cells.push([near > d ? 0 : 1, r, d, -gap(twins, x, y), -near, x, y]);
+  }
+  const [best] = cells.sort((a, b) => { const k = a.findIndex((v, n) => v !== b[n]); return k < 0 ? 0 : a[k] - b[k]; }); return best ? { x: best[5], y: best[6] } : null;
 }
 // 旁白輪著用：第 turn 次該念第幾句。每一圈把全部念完、順序打散，圈和圈之間也不會連著同一句。seed：每個角色的順序不一樣
 export function lineAt(count, turn, seed = 0) {

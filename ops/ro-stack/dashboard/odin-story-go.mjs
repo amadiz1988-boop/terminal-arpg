@@ -6,6 +6,7 @@ import { npcClips } from './npc-clips.mjs';
 import { voiceElement } from './npc-voice-player.mjs';
 import { speak } from './odin-story-talk.mjs';
 
+export const whom = r => `${r.twin ? '頭上有驚嘆號的' : ''}${r.name}`; // twin：同一張地圖還有同名的人
 export const WING = Object.freeze({ show: 800, step: 32, read: 150, used: 2000, fade: 500, burst: 450, dust: 7 }); // 按下後幾毫秒開始浮現；逐字；沒有聲音時一個字算念多久；「使用了…」留多久；淡出；拍一下化成鱗粉多久、幾片
 // 點下去的聲音＝原廠用蝴蝶翅膀回城的那一聲：物品 602 → itemskill AL_TELEPORT 3（rathena db/re/item_db_usable.yml:1086-1095）→ 離場 EF_TELEPORTATION／2（Legacy src/Engine/MapEngine/Entity.js:335,337）→ wav（src/DB/Effects/EffectTable.js:1681,6525）
 export const FLAP = '/ro/client/fx/wav/effect/ef_teleportation.wav';
@@ -49,7 +50,7 @@ function narrate({ line, into, win, player, hush, now }) {
 export function createGift({ r, into, home, since, win, player, hush = () => {}, blocked, take, now = () => win.performance.now() }) {
   const doc = home.ownerDocument, page = home.closest('.story-book') ?? home, key = doc.createElement('button'), write = (tag, text) => { const e = doc.createElement(tag); e.textContent = text; return e; }; let busy = false, early = null;
   into.hidden = false; const voice = r.line ? (into.replaceChildren(), narrate({ line: r.line, into, win, player, hush, now })) : null;
-  key.type = 'button'; key.className = 'story-wing'; key.style.setProperty('--wait', `${Math.max(0, Math.round(WING.show - (now() - since)))}ms`); const pic = picture(page, doc, win); key.append(pic, write('b', NAME), write('small', `去找${r.name}`)); home.append(key);
+  key.type = 'button'; key.className = 'story-wing'; key.style.setProperty('--wait', `${Math.max(0, Math.round(WING.show - (now() - since)))}ms`); const pic = picture(page, doc, win); key.append(pic, write('b', NAME), write('small', `去找${whom(r)}`)); home.append(key);
   key.addEventListener('click', async event => {
     event.stopPropagation(); if (busy) return; const no = blocked(); early ??= voice ? !voice.heard() : false; voice?.stop(); if (no) { into.textContent = no; return; }
     busy = true; const from = pic.getBoundingClientRect(); let go = false; try { go = await take(early); } finally { busy = false; } if (go) { busy = true; flap(win); burst(pic, from, doc); }
