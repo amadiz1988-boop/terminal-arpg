@@ -58,7 +58,7 @@ export function steamNoise(n = 256) { // 平鋪的雜訊（四邊接得起來）
 }
 
 const fetchFiles = () => Promise.all(VOLCANO_FILES.map((url, i) => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return i ? r.blob().then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })) : r.arrayBuffer(); })));
-// Ground、Sky：Legacy 的地面（包在 installGfx 外面）與天空；on()：現在站在這個觀賞點嗎；env()：這一刻的天色；steam()：煙畫不畫（省電、最低一級不畫）；now()：毫秒
+// Ground、Sky：Legacy 的地面（包在 installGfx 外面）與天空；on()：現在站在這個觀賞點嗎；env()：這一刻的天色；steam()：煙畫不畫（效能模式不畫）；now()：毫秒
 export function installViewVolcano({ gl, Ground, Sky, on, env = () => null, steam = () => true, haze = () => farView().haze, now = () => Date.now(), load = fetchFiles }) {
   const glState = trackGlState(gl), render = Ground.render, sky = Sky.render; let made = null, seen = null, asked = false, missed = -Infinity, ticket = 0, last = { hill: 0, steam: 0 };
   const build = (vs, fs, names) => { const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link'); return { p, at: Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)])) }; };

@@ -7,21 +7,21 @@ import { dot, mix, project, skyDir, smooth, unit, unitOf } from './odin-sky-touc
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const RADIANT = Object.freeze({ turn: 28, elev: 62 }), BEND = 0.12; // 輻射點：比觀賞方位偏右幾度、多高；每顆都是一條淺弧：從輻射點筆直出來，越走越往地面偏，走完偏掉長度的 12%（弧高＝長度的 3%，只彎一次）
 export const SHOWER = Object.freeze({
-  clearMs: 3 * MIN, stopMs: 20e3, backMs: 40e3, // 發布後幾分鐘雲讓開、第一顆才來；解除前多久最後一顆；雲最後才回來
-  forecast: 9.2, form: Object.freeze([10, 40]), peak: 84, fade: Object.freeze([40, 7]), jitter: 0.8, // 每分鐘幾顆；每顆在自己那一段裡晃多少：兩顆最多隔 1.8 段（預報 11.8 秒、高峰 1.3 秒）
+  clearMs: MIN, stopMs: 20e3, backMs: 40e3, // 發布後多久雲讓開（流星一發布就開始，雲沒讓開前看不到或很淡）；解除前多久最後一顆；雲最後才回來
+  forecast: 14, form: Object.freeze([14, 80]), peak: 150, fade: Object.freeze([80, 10]), jitter: 0.8, // 每分鐘幾顆；每顆在自己那一段裡晃多少：第一顆在 3.4 秒內，兩顆最多隔 1.8 段（預報 7.7 秒、高峰 0.7 秒）。高峰平常同時看得到 3～5 顆（12/30）
   burst: Object.freeze({ gap: Object.freeze([20e3, 30e3]), many: Object.freeze([5, 8]), ms: 2600 }), // 高峰的流星瀑：隔多久一陣、一陣幾顆、多久劃完
-  life: Object.freeze([750, 700]), after: 550, // 亮多久（毫秒；基本、大的再多）、頭熄了以後線再淡多久
+  life: Object.freeze([900, 800]), after: 650, // 亮多久（毫秒；基本、大的再多）、頭熄了以後線再淡多久
   low: Object.freeze([22, 9]), room: 0.45, // 天空裡從幾度高起算（避開樹和屋頂；露出的天空不夠高就降到第二個）；畫面上要有多高的天空（半個畫面＝1）才畫在天上
   over: Object.freeze({ long: 2.4, up: 0.62, view: Object.freeze([-0.35, 0.95]) }), // 俯視：長度是天上的幾倍、在鏡頭到主角之間的幾成、畫面上下範圍（-1 最下）
   lamp: Object.freeze({ up: 3, reach: 8, gain: 0.45, color: Object.freeze([0.72, 0.95, 1]) }), // 俯視時跟著走的那抹光：離地幾格、照幾格、多亮
 });
-// 這一場的每一顆在什麼時刻，照先後排好。一場約兩千顆，只算一次
+// 這一場的每一顆在什麼時刻，照先後排好。一場約三千六百顆，只算一次
 const cache = { key: null, list: null };
 export function shower(event) {
   const { announce, warn, peak, fade, clear } = event.phases, key = `${event.id}|${announce}|${warn}|${peak}|${fade}|${clear}`; if (cache.key === key) return cache.list;
   const S = SHOWER, end = clear - S.stopMs, out = [], line = (t, a, b, [x, y]) => mix(x, y, clamp01((t - a) / (b - a)));
   const rate = t => (t < warn ? S.forecast : t < peak ? line(t, warn, peak, S.form) : t < fade ? S.peak : line(t, fade, end, S.fade));
-  for (let t = announce + S.clearMs, k = 0; t < end; k++) { const gap = MIN / rate(t); out.push({ id: `${event.id}m${k}`, at: t + S.jitter * gap * unit(event.id, k, 'm') }); t += gap; }
+  for (let t = announce, k = 0; t < end; k++) { const gap = MIN / rate(t); out.push({ id: `${event.id}m${k}`, at: t + S.jitter * gap * unit(event.id, k, 'm') }); t += gap; }
   for (let t = peak + 6e3, k = 0; t + S.burst.ms < fade; k++) { const n = Math.floor(mix(S.burst.many[0], S.burst.many[1] + 1, unit(event.id, k, 'many'))); for (let i = 0; i < n; i++) out.push({ id: `${event.id}b${k}-${i}`, at: t + S.burst.ms * (i + 0.8 * unit(event.id, k, i, 'b')) / n }); t += mix(...S.burst.gap, unit(event.id, k, 'gap')); }
   out.sort((a, b) => a.at - b.at); cache.key = key; cache.list = out; return out;
 }
