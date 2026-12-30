@@ -1026,6 +1026,8 @@ button.hero-shut.hero-shut.hero-shut.hero-shut.is-alone { top: auto; right: 8px;
 .odin-chat-dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: odin-chat-dot 1s infinite; }
 .odin-chat-dots i:nth-child(2) { animation-delay: 0.16s; } .odin-chat-dots i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes odin-chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
+.odin-chat-wait { --wait: color-mix(in srgb, var(--hc-color, #8fb7ff) 55%, #fff); position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--wait) 26%, transparent); } .odin-chat-wait[hidden] { display: none; } /* odin-chat-patience.mjs */
+.odin-chat-wait i { display: block; height: 100%; border-radius: 2px; background: var(--wait); transform-origin: 0 50%; } .odin-chat-wait b { display: block; height: 100%; background: #fff; opacity: 0; }
 .odin-chat-note { margin: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 1.4; } .odin-chat-note[hidden] { display: none; }
 .odin-chat .sound-off, .sound-off { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 18px; font-size: 15px; font-weight: 700; } /* 聲音已關，點這裡打開（npc-voice-player.mjs askSound） */
 .odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排 */

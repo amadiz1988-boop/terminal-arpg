@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
 import { createLiveProjection } from './pa-live-projection.mjs';
 import { shipsSetting } from './dashboard/odin-ship-on.mjs';
+import { setWeatherOrders } from './dashboard/odin-weather-events.mjs';
+import { ordersForViewer } from './dashboard/odin-weather-orders.mjs';
 import {
   heartbeatFrame, validToken, freshestPosition, parseEventId, showViewer, holdsFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
@@ -83,7 +85,7 @@ export class StateSseBroker {
 
   // Only Native full/delta clients are admitted. One connection holds the character;
   // `resume` reclaims an existing token without taking another holder over.
-  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null, presenceId = null }) {
+  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null, presenceId = null, isTest = false }) {
     if (!this.settings.enabled || !this.settings.delta || !optIn || !this.relay) {
       response.writeHead(503, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
       response.end(JSON.stringify({ error: 'state_stream_disabled' }));
@@ -117,7 +119,7 @@ export class StateSseBroker {
       response, request, query,
       accountId: Number(accountId),
       characterId,
-      optIn, token, resume, forceFull, sessionHash, presenceId,
+      optIn, token, resume, forceFull, sessionHash, presenceId, isTest: isTest === true, // 測試帳號才收得到測試專用的點播單（dashboard.mjs 查 web_account_flags.is_test）
       closed: false,
       delta, wantFull: null, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
       hidden: new URLSearchParams(query).get('interest') === 'HIDDEN', held: null, hiddenBeats: 0, fullBytes: 0,
@@ -342,8 +344,9 @@ export class StateSseBroker {
       enabled: settings?.enabled !== false && settings?.delta !== false,
       delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
-      odinEyeMaintenance: settings?.odinEyeMaintenance === true, ...(settings?.weatherArt === true ? { weatherArt: true } : {}), ...(settings?.weatherForce === true ? { weatherForce: true } : {}), ...shipsSetting(settings?.ships),
+      odinEyeMaintenance: settings?.odinEyeMaintenance === true, ...(settings?.weatherArt === true ? { weatherArt: true } : {}), ...(settings?.weatherForce === true ? { weatherForce: true } : {}), ...(settings?.weatherOrders?.length ? { weatherOrders: settings.weatherOrders } : {}), ...shipsSetting(settings?.ships),
     };
+    setWeatherOrders(ordersForViewer(this.settings.weatherOrders ?? [], false)); // 伺服器端的事件表只放公開的點播單：自然力與觀賞點照它算，測試專用的不會推到所有人身上
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
   }

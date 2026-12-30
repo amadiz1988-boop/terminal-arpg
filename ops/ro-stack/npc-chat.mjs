@@ -274,13 +274,13 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (peeked.size > 2000) peeked.clear(); peeked.set(account.accountId, { npc, ahead: chat.ahead, at: now() }); return clip ? [clip.audioUrl ?? clip] : [];
   }
   function begin(account, npc, opts = {}) {
-    const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
+    const p = byId.get(npc), quiet = opts.quiet === true; if (!p) return { status: 422, error: 'npc_unknown' }; // quiet：開場白手機已經說了（打倒主角後他主動開的窗），這裡只開始一場，不說話、不叫模型
     const u = usage(), asked = config.tap === true && opts.by === 'player', me = u.people[account.accountId], used = me ? me.chats - me.asks : 0;
-    if ((!asked && used >= config.chatsPerDay) || (!spare(p) && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
+    if ((!asked && used >= config.chatsPerDay) || (!spare(p) && !rich())) return quiet ? { status: 409, error: 'npc_chat_closed' } : { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
     mine(account.accountId).chats++; if (asked) mine(account.accountId).asks++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
     const chat = setting(account, p, npc, opts), seen = peeked.get(account.accountId); peeked.delete(account.accountId); if (seen?.npc === npc && now() - seen.at < 120000) chat.ahead = seen.ahead;
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
-    chats.set(account.accountId, chat);
+    chats.set(account.accountId, chat); if (quiet) return { chat, reply: async () => null };
     return { chat, reply: async () => { const out = await speak(account, p, chat, '', false); chat.turns.push({ npc: true, text: out.text }); return said(chat, out); } };
   }
   function say(account, chat, text) {
