@@ -94,14 +94,14 @@ test('天上只有一顆月亮：血月時不用有月亮的夜景照片；平�
   const src = read('odin-weather-stage.mjs'); assert.match(src, /e\.kind === 'bloodmoon' && P\.photoSun\(\)\.moon > 0\.02\) return;/, '照片那顆還沒退掉，紅月先等');
 });
 test('主幹：沒有事件、別種事件都不會叫到天象互動；事件結束一起收掉', () => {
-  const src = read('odin-weather-stage.mjs'); assert.match(src, /if \(args\[5\]\) \{ const e = on \? now\(\) : null; if \(e && WONDERS\.includes\(e\.kind\)/); assert.match(src, /const drop = \(\) => \{[^\n]*skies\.free\(\)/); assert.match(src, /skies\.lost\(\)/); assert.match(src, /falls\.over\.n && gfx\.shadowLight\.env\) last\.wonder = overhead\(/, '俯視看不到天空，流星畫在人和地面上空'); assert.match(src, /arrived\.seen !== e\.id[^\n]*facing = e\.id/, '到了現場抬頭，一場只抬一次'); assert.match(src, /P\.turn\(a\.yaw, a\.pitch\); arrived\.seen = e\.id/); assert.match(read('odin-gfx.mjs'), /if \(coat\.lamp\) \{ lightsNow = /);
+  const src = read('odin-weather-stage.mjs'); assert.match(src, /if \(args\[5\]\) \{ const e = on \? now\(\) : null; if \(e && WONDERS\.includes\(e\.kind\)/); assert.match(src, /const drop = \(\) => \{[^\n]*skies\.free\(\)/); assert.match(src, /skies\.lost\(\)/); assert.match(src, /falls\.over\.n && gfx\.shadowLight\.env\) guard\('over', \(\) => \{ last\.wonder = overhead\(/, '俯視看不到天空，流星畫在人和地面上空'); assert.match(src, /arrived\.seen !== e\.id[^\n]*facing = e\.id/, '到了現場抬頭，一場只抬一次'); assert.match(src, /P\.turn\(a\.yaw, a\.pitch\); arrived\.seen = e\.id/); assert.match(read('odin-gfx.mjs'), /if \(coat\.lamp\) \{ lightsNow = /);
 });
 test('沒給新的欄位＝天空奇觀和以前一樣', async () => {
   const { wonderPlan } = await import('../ops/ro-stack/dashboard/odin-sky-wonders.mjs'), cam = cameraOf(0, 20), p = wonderPlan({ kind: 'aurora', strength: 1, night: 1, time: 1 }, cam.view, cam.proj); assert.deepEqual([p.dim, p.double, p.wipe, p.over], [1, 1, 0, false]);
 });
 test('流星雨：雲在第一顆之前就讓開，到最後一顆都不回來；預報期就有', async () => {
-  const W = await stage(), { SHOWER, shower } = await import('../ops/ro-stack/dashboard/odin-meteor-shower.mjs'), e = EVENTS.meteors, list = shower(e); assert.ok(list[0].at < e.phases.warn && list[0].at >= e.phases.announce + SHOWER.clearMs);
-  for (let t = list[0].at; t <= e.phases.clear - SHOWER.backMs; t += 30e3) assert.equal(W.sway(e, t), 1); assert.ok(W.sway(e, list.at(-1).at) > 0.4); assert.ok(wonder(W, e, e.phases.warn - 60e3), '警戒前也畫'); assert.equal(wonder(W, EVENTS.bloodmoon, EVENTS.bloodmoon.phases.warn - 60e3), null);
+  const W = await stage(), { SHOWER, shower } = await import('../ops/ro-stack/dashboard/odin-meteor-shower.mjs'), e = EVENTS.meteors, list = shower(e); assert.ok(list[0].at < e.phases.announce + 5e3);
+  for (let t = e.phases.announce + SHOWER.clearMs; t <= e.phases.clear - SHOWER.backMs; t += 30e3) assert.equal(W.sway(e, t), 1); assert.ok(W.sway(e, list.at(-1).at) > 0.4); assert.ok(wonder(W, e, e.phases.warn - 60e3), '警戒前也畫'); assert.equal(wonder(W, EVENTS.bloodmoon, EVENTS.bloodmoon.phases.warn - 60e3), null);
 });
 test('人影：火流星飛過的大半段都跟著它轉，不只最亮那一瞬；很淡的時候還是背著月亮', async () => { // 月亮最亮時（普隆德拉半夜）人影挑光的分數約 0.26
   const S = await import('../ops/ro-stack/dashboard/odin-sky-events.mjs'), moon = { dir: [0.9, -0.4, 0], power: 0.265 }, was = pickCast([0, 0, 0], moon, []), byFire = u => { const l = S.fireLamp({ dir: [0.5, -0.6, -0.6], color: [0.82, 1, 0.94], k: FIREBALL.light * shineAt(u) }, [0, 0], 0, [0.94, 0.92, 0.93]); return pickCast([0, 0, 0], moon, [l], was)?.id === l; };

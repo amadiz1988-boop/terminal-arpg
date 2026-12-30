@@ -349,7 +349,7 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
-  watchContext({ Renderer, getContext, parts: () => [gfx, viewHill, glass, twDamage, hunt, strike], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
+  watchContext({ Renderer, getContext, parts: () => [gfx, viewHill, glass, twDamage, hunt, strike, weatherArt], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 

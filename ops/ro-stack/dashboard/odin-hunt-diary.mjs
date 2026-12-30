@@ -13,7 +13,7 @@ const ACTION = 'immersive_hunt_diag', MOST = 8000; // MOST：一份最多幾個�
 // R120：bake、astc＝當下的光影、貼圖是新（1）是舊（0），level 那幾筆也有；wMain＝最慢那格主程式自己花幾毫秒（小＝不是我們的程式卡的）
 // 12/25 變熱：keys＝全螢幕圓鈕的毛玻璃由畫布畫（1）還是瀏覽器糊（0）、dry＝那一刻玻璃直接疊在畫面上（下雨、有霧時照舊＝0）、cut＝地圖三刀開了幾刀。記的都是真的用到的，不是開關
 // 12/29：sizeBad＝同一張人物圖畫出來的大小卻變了幾次、gone＝主角整格沒畫幾次，開頁起累計（odin-actor-same.mjs）
-const PACE = Object.freeze({ least: 300, mostMs: 300000, capMs: 100, crowd: 12 }), QUOTA = { level: DIARY.levels, pace: [0, 6], warm: [2, 6], fxprobe: [0, 3], skip: [2, 3], film: [0, 1], voice: [0, 1] }; // QUOTA：有自己位子的（最早幾筆＋最近幾筆），不佔水位那 20 筆
+const PACE = Object.freeze({ least: 300, mostMs: 300000, capMs: 100, crowd: 12 }), QUOTA = { level: DIARY.levels, pace: [0, 6], warm: [2, 6], fxprobe: [0, 3], skip: [2, 3], film: [0, 1], voice: [0, 1], art: [2, 2] }; // QUOTA：有自己位子的（最早幾筆＋最近幾筆），不佔水位那 20 筆
 // 瀏覽器自己的無害提示（格子大小量到一半又變，下一格補量），不是程式錯；紀錄不收，報表也不當成當機原因
 export const harmless = msg => String(msg ?? '').startsWith('ResizeObserver loop ');
 // warm（12/25 手機變熱）：開頁後每滿 3 分鐘一筆（最後不滿的不記），這 3 分鐘每格平均隔多久、60 格幾成、主程式幾毫秒；越後面越久＝手機開始降速。只把上面 10 秒一小段的數字加起來，每格不多做事。不分地圖與模式，所以要停在同一種畫面才比得準
@@ -23,7 +23,7 @@ export const band = ms => (ms < 25 ? 0 : ms < 41.7 ? 1 : ms < 58.3 ? 2 : 3); // 
 export const causeOf = (a, b, loading) => [['p', b.prog - a.prog], ['t', b.tex - a.tex], ['m', Math.round((b.bytes - a.bytes) / 104857.6) / 10]].filter(([, v]) => v > 0).map(([k, v]) => k + v).join('') + (loading ? 'L' : '') || 'x';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
 // strike（R42，使用者 iPhone 出招沒聲音）：諸神黃昏斷界一刀演完寫一筆，snd＝每一聲「名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次」（odin-strike-sound.mjs end）；tap＝抓節奏「玩法-樣式-速度-字-外觀:哪一級差幾毫秒 …」（負＝早，例 ring-disc-slow-word-forge:miss-640 good212 perfect-12），之後用來調判定中心。最近 3 刀不會被水位擠掉，正常離開也會送。
-const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level', 'strike', 'fxprobe', 'pace', 'warm', 'skip', 'film', 'voice']), STRIKES = 3, SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip', 'film', 'voice']); // voice：這一頁 NPC 語音播成幾句、沒播成各是什麼原因（npc-voice-player.mjs noteVoice），只有次數。film：這一頁的海姆達爾影片幾次從記憶體播完（blob）、幾次退回原網址（direct）、幾次沒播成（none），只留最後一筆（heimdall-media.mjs）。skip：奧丁之眼跳過的事件（單一事件丟錯，舞台沒退出；odin-event-guard.mjs）。SENT：正常離開也送的；fxprobe：手機一鍵實測的結果（odin-fxprobe.mjs，網址帶 ?fxprobe=1 才會有）；pace：平常的格距分布（下面 PACE）；level：畫質平衡器升降（odin-balance.mjs；使用者 12/23 手機待機也收到最低，那時查不到原因）：was → lv 哪級到哪級、step 原因、avgMs 當時一秒平均幾毫秒、main 那時主程式自己一格花幾毫秒（畫面太重還是主程式忙，靠它分）、load 還在載圖、mobs 幾隻怪、full 全螢幕、look 抬頭看；哪張地圖、狩獵或城鎮都記，最早 3 筆＋最近 7 筆不會被水位擠掉（剛開頁那段最要緊），正常離開也會送
+const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level', 'strike', 'fxprobe', 'pace', 'warm', 'skip', 'film', 'voice', 'art']), STRIKES = 3, SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip', 'film', 'voice', 'art']); // art：畫面的某一部分出錯先停下來（step 哪一部分、msg 訊息；noteFault）。 // voice：這一頁 NPC 語音播成幾句、沒播成各是什麼原因（npc-voice-player.mjs noteVoice），只有次數。film：這一頁的海姆達爾影片幾次從記憶體播完（blob）、幾次退回原網址（direct）、幾次沒播成（none），只留最後一筆（heimdall-media.mjs）。skip：奧丁之眼跳過的事件（單一事件丟錯，舞台沒退出；odin-event-guard.mjs）。SENT：正常離開也送的；fxprobe：手機一鍵實測的結果（odin-fxprobe.mjs，網址帶 ?fxprobe=1 才會有）；pace：平常的格距分布（下面 PACE）；level：畫質平衡器升降（odin-balance.mjs；使用者 12/23 手機待機也收到最低，那時查不到原因）：was → lv 哪級到哪級、step 原因、avgMs 當時一秒平均幾毫秒、main 那時主程式自己一格花幾毫秒（畫面太重還是主程式忙，靠它分）、load 還在載圖、mobs 幾隻怪、full 全螢幕、look 抬頭看；哪張地圖、狩獵或城鎮都記，最早 3 筆＋最近 7 筆不會被水位擠掉（剛開頁那段最要緊），正常離開也會送
 const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv', 'was', 'avgMs', 'load', 'mobs', 'full', 'look', 'main', 'n', 'd16', 'd33', 'd50', 'd99', 'bake', 'astc', 'wMain', 'keys', 'dry', 'cut', 'sizeBad', 'gone', 'blob', 'direct', 'none', 'played', 'late', 'lost', 'blocked', 'decode', 'silent', 'mic', 'taps', 'heard', 'fast', 'tapMs', 'tapMax', 'news', 'newsBlocked', 'newsDecode', 'newsLost'];
 const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/, snd: /^[\w:/@~. -]{1,400}$/, tap: /^[a-z-]{0,40}:[a-z0-9 -]{0,200}$/, fx: /^[\w:;/.|-]{1,700}$/, why: /^[\w.]{1,24}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
@@ -103,6 +103,9 @@ export function takeHuntDiary(storage, now = Date.now(), nav = navType()) {
 export function pauseDiary(on) { if (on) page.current?.note('hide'); page.paused = Boolean(on); if (!on) page.current?.note('show'); }
 // 頁面別處也記進同一份（諸神黃昏斷界）；日記還沒開就不記。
 export const noteDiary = (kind, extra) => page.current?.note(kind, extra);
+// 畫面的某一部分出錯：哪一部分（小寫英數）、訊息。同一個錯這一頁只記一次；正常離開也會送（SENT）。以前只在主控台，手機上看不到
+const faults = new Set();
+export function noteFault(step, error) { const msg = String(error?.message ?? error).replace(/[<>\s]+/g, ' ').trim().slice(0, 120) || 'unknown', key = `${step}|${msg}`; if (faults.has(key)) return; faults.add(key); noteDiary('art', { step, msg }); }
 // 只留最近 20 筆；斷界最近 3 筆就算比較舊也留著（水位每 10 秒一筆，三分鐘就會把它擠掉）；平衡器升降、格距、實測另外算（QUOTA）
 function trim(list) {
   const held = new Set(list.filter(r => r?.kind === 'strike').slice(-STRIKES)); let drop = list.length - DIARY.keep;
