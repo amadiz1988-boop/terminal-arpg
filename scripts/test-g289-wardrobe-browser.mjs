@@ -137,6 +137,16 @@ run('網路慢：內容比圖鑑的程式先到，也不會漏掉', async () => 
   });
 });
 
+run('先後的資料缺少、長度不對、夾怪字：圖鑑照樣打得開，照編號排', async () => {
+  for (const order of [undefined, '~000', '~00 壞']) {
+    const native = fakeWardrobe({owned: [tops[2], tops[0], tops[1]]}), {body} = native; native.body = () => ({...body(), order});
+    await use({native}, async ({page, open}) => {
+      await open(); await page.waitForFunction(() => document.querySelectorAll('.wear-tile').length === 3);
+      assert.deepEqual(await page.$$eval('.wear-tile', all => all.map(one => [new DOMMatrix(getComputedStyle(one).transform).m41, Number(one.dataset.item)]).sort((a, b) => a[0] - b[0]).map(one => one[1])), [tops[2], tops[1], tops[0]]);
+    });
+  }
+});
+
 run('內容沒到：說清楚並可以重開，重開就好', async () => {
   await use({native: fakeWardrobe({owned: tops.slice(0, 3)}), snapshot: false}, async ({page, control, open}) => {
     await open(); assert.match(await page.textContent('.wear-empty'), /讀取中/); await page.locator('.wear-empty button').waitFor({timeout: 11_000}); control.snapshot = true; await page.waitForTimeout(900); await page.locator('.wear-empty button').click();

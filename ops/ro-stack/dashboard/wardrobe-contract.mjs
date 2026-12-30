@@ -62,6 +62,8 @@ export function itemsOfPage(page, bits) {
 export const ORDER_MARK = 3;
 const ORDER_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$()*+-./:;=>?@[]^_{|}', ORDER_VALUE = new Map([...ORDER_DIGITS].map((char, at) => [char, at]));
 export const parseOrder = text => (typeof text === 'string' && text.length % ORDER_MARK === 0 && [...text].every((char, at) => ORDER_VALUE.has(char) || (char === '~' && at % ORDER_MARK === 0)) ? text : null);
+// 先後只是附帶的：壞掉或沒有就當空的（照編號排）並記一筆，圖鑑照開。
+const orderOrNone = value => { const order = parseOrder(value); if (order === null) console.warn('Wardrobe order unreadable', typeof value, value?.length); return order ?? ''; };
 export function orderItems(text) {
   const out = [];
   for (let at = 0; at < text.length; at += ORDER_MARK) if (text[at] !== '~') out.push([0, 1, 2].reduce((id, next) => id * 85 + ORDER_VALUE.get(text[at + next]), 0));
@@ -78,8 +80,8 @@ const parseSlots = rows => (Array.isArray(rows) && rows.every(slot => whole(slot
 // 開頁快照裡的 wardrobe；null＝不能用（呼叫的人當成漏了，請玩家重開）。
 export function parseWardrobe(value) {
   if (!isObject(value)) return null;
-  const owned = parsePages(value.owned), order = parseOrder(value.order), worn = parseSet(value.worn), blocked = parseSlots(value.blocked);
-  if (!owned || order === null || !worn || !blocked || !whole(value.src, 0, WARDROBE_CABINETS) || !whole(value.starMax, 0, 1000) ||
+  const owned = parsePages(value.owned), order = orderOrNone(value.order), worn = parseSet(value.worn), blocked = parseSlots(value.blocked);
+  if (!owned || !worn || !blocked || !whole(value.src, 0, WARDROBE_CABINETS) || !whole(value.starMax, 0, 1000) ||
       typeof value.dirty !== 'boolean' || typeof value.show !== 'boolean' ||
       !Array.isArray(value.stars) || !value.stars.every(itemOf) || !Array.isArray(value.cabinets)) return null;
   const cabinets = [];

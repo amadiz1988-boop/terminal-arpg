@@ -61,7 +61,10 @@ export function createWardrobeModel({charId, slotsOf = () => [], onChange = () =
     take('show', flag, value => { base.show = value; });
     if (shelf) {
       take('u', parsePages, rows => { for (const [page, bits] of rows) shelf.pages.set(page, bits); });
-      take('o', value => (Array.isArray(value) && whole(value[0]) && value[0] % ORDER_MARK === 0 && value[0] <= shelf.order.length ? parseOrder(value[1]) : null), text => { shelf.order = shelf.order.slice(0, cw.o[0]) + text; }); // [從哪裡起, 後面是什麼]
+      if (cw.o !== undefined) { // [從哪裡起, 後面是什麼]。接不上就照舊的排，不為了順序請玩家重開。
+        const [at, rest] = Array.isArray(cw.o) ? cw.o : [], text = whole(at) && at % ORDER_MARK === 0 && at <= shelf.order.length ? parseOrder(rest) : null;
+        if (text === null) console.warn('Wardrobe order update unreadable', at, shelf.order.length); else shelf.order = shelf.order.slice(0, at) + text;
+      }
       take('st', value => (Array.isArray(value) && value.every(row => Array.isArray(row) && whole(row[0])) ? value : null), rows => { for (const [id, on] of rows) shelf.stars[on ? 'add' : 'delete'](id); });
       take('c', value => (Array.isArray(value) && value.every(row => Array.isArray(row) && parseSet(row[1])) ? value : null), rows => { for (const [n, set] of rows) shelf.cabinets.set(n, [...set]); });
     }
