@@ -118,7 +118,7 @@ export function tuned(env, e, ms, at = null) {
   if (lie || e.kind === 'blizzard') out.art = { art: lie ? 0 : q, lie: lie ? [lie, ease((ms - e.phases.warn) / (e.phases.peak - e.phases.warn)) * ease((e.phases.clear - ms) / BACK)] : null };
   if (e.kind === 'bloodmoon') out.moonless = q; // 夜景照片自己有一顆月亮：先換成沒有月亮的星空，天上才不會兩顆
   const w = wonderOf(e, ms, { ...env.sun, night: tod.night, cover: Math.max(0, (weather.cloud - 0.42) / 0.5) }), L = w && wonderLight(w);
-  if (L) { out.skyNight = tod.night; out.sunShown = L.sunVisible; const lit = bodyLit(e, ms); out.tod = { ...tod, sun: by(tod.sun, L.sun.map(c => c * lit)), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
+  if (L) { out.skyNight = tod.night; out.air = L.air; out.sunShown = L.sunVisible; const lit = bodyLit(e, ms); out.tod = { ...tod, sun: by(tod.sun, L.sun.map(c => c * lit)), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
   return out;
 }
 // 龍捲風捲著飛的怪物：這張圖自己有的怪，拼成一張小圖（scripts/build-weather-pack.mjs --mobs；私有）。[x, y, 寬, 高] 是圖上的像素，最後一個是牠幾格高

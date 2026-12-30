@@ -99,7 +99,7 @@ export function farRim() { // 自己的水在哪裡接上圖外的水（看得�
 // 天邊的顏色：地平線以下、遠到看不清楚的東西（圖外、地圖邊的地、海、房子、遠山腳）一律收成這一個，才不會露出輪廓（使用者 12/29：遠處兩根直條、白色平台、直角色塊）。
 // 以前地圖邊另外有一個暗一點的顏色 near，海、陸、每段邊的高低一換就是一條直邊。地圖邊多半是海的圖就是霧色（海景已定案）；黃昏少靠地平線色一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farHaze(rgb) {
-  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] - c) * k);
+  if (farMap.coast) return rgb; const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover) * (1 - (sky?.haze ?? sky?.one ?? 0)); return rgb.map((c, i) => c + (look.horizon[i] * airTint[i] - c) * k);
 }
 export const farView = () => ({ land: farMap, haze: farAir, top: sky?.top ?? AIR.top, cave: look.cave === true }); // 遠山（odin-ridge.mjs）：這一格天空剛用的地圖、天邊的霧色、霧爬多高
 export const farTop = () => Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower); // 天邊的霧爬多高（仰角正弦）
@@ -349,9 +349,11 @@ const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
 let seenSun = { up: null, turn: 0, k: 1, moon: 0 }; // moon：夜景照片（裡面有一顆月亮）還看得到幾成
 export const photoSun = () => seenSun;
 const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
+// 日蝕、血月時地平線那一帶剩幾成亮（odin-sky-wonders.mjs wonderLight 的 air；odin-gfx.mjs applyFog 每格說一次）：天空低處、遠處的霧、圖外、海、遠山都從 skyAir／farHaze 拿顏色，乘在這裡就一起暗、一起亮回來
+const FULL = Object.freeze([1, 1, 1]); let airTint = FULL; export const setAirTint = rgb => { airTint = rgb ?? FULL; };
 export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
-  return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
+  return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest) * airTint[c]);
 }
 export function setSkyAir(next) { sky = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）。haze：遠處的東西不往地平線色靠幾成（沒寫＝one）
 // 狩獵沉浸（odin-hunt-stage.mjs）說的兩件事，地面著色器（odin-gfx.mjs）也看——airOn：遠處要淡進天空；一般俯視不加（使用者評過變差）。
