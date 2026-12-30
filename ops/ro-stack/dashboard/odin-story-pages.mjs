@@ -43,7 +43,7 @@ export function createPages({ sheet, body, prev, next, number, arrange = () => {
   const fit = () => measure(top?.isConnected ? top : null); // 版面變了：重新分頁，留在同一段
   let first = true; const watch = new win.ResizeObserver(() => { if (first) { first = false; return; } fit(); }); watch.observe(sheet); // 轉橫、轉直：留在同一段
   return {
-    refresh(at = null, reset = true) { if (reset) now = 0; measure(at); }, fit, go, state: () => ({ now, count, turning: turning.length }),
+    refresh(at = null, reset = true) { if (reset) now = 0; measure(at); if (at) top = at; }, fit, go, state: () => ({ now, count, turning: turning.length }),
     close() { events.abort(); watch.disconnect(); settle(); for (const img of body.querySelectorAll('img')) dropImage(img); },
   };
 }

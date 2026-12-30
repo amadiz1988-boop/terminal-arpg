@@ -15,7 +15,7 @@ const EMPTY = { main: '跟人聊聊，聽到的事會記在這裡。', side: '�
 
 // 手札的字：思源宋體，用 Google Fonts 官方樣式（和投票網站的乳瑪林指南同一套），檔案不進倉庫。有手札按鈕的人先抓樣式和介面用到的字；
 // 打開後等字到齊才寫上去，最多 700 毫秒；等不到，這次開著就一直用手機內建的宋體（data-serif="own"），不會先出現別的字再跳。開省流量的人不抓。
-export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：';
+export const SERIF_WAIT = 700, WORDS = '返回0123456789·、。「」一上下不中主了事人今以你來做備像先兒再出別到前剛去又可各向吧回在地城多大天好始定少就局島己幾後得從想我手打找按挑接支放新方早明是時暫更最會有期札楚次歇步決沒清湊準滿現用留的目看知確章第等約索結給線續翻聊聽自著處裡覺記試說走起跟跳返這通過道還那都重開關離頁頭鬼點（），：聲音才';
 let sheet = null;
 const glyphs = async (doc, text) => { if (!await sheet) return false; const got = await Promise.all([400, 700].map(w => doc.fonts.load(`${w} 16px "Noto Serif TC"`, text))); return got.every(f => f.length > 0); };
 export function fetchSerif(doc = document) {
@@ -110,15 +110,17 @@ export function openStoryBook({ send, solve = () => false, icon = null, home, ki
       try { await send('restart', { run: r.run }); if (!open) return; news.clear(); tell('又回到最開始的那一天。'); step = 1; void load(null); } catch (error) { if (!open) return; if (error?.code === 'story_run') { tell(''); void load(null); return; } again.disabled = false; tell(error?.code === 'story_busy' ? '先歇一下，等一會兒再按' : '剛剛沒接上，再按一次'); }
     }); return box;
   }
-  const SMALL = 200, FACES = [168, 156, 144, 132, 120]; // 直式：劇情圖最矮幾點；人像試幾種高，挑不會多出一頁的最大那種
+  const AREAS = [26000, 17000], FACES = [168, 156, 144, 132, 118, 104]; // 直式：劇情圖最小多大一塊（寬 × 高；直的圖約 200 點高、橫的約 130；再小一號能少一頁才用小的）；人像先用最小的排，再一個一個試大的，不把別的東西擠到下一頁就用
   function arrange(two) { // 排頁：先用最小的圖排，一頁還剩多少空白，就把那一頁的圖放大來填，不會把後面的東西擠到下一頁
     const pics = [...body.querySelectorAll('.story-scene')], faces = [...body.querySelectorAll('.story-face:not([data-small])')], tall = sheet.clientHeight - 14, wide = sheet.clientWidth, size = (e, name, v) => e.style.setProperty(name, `${Math.floor(v)}px`); if (page.dataset.flat || !tall) return;
     if (two) { beside(true, balance); for (const e of pics) if (!e.closest('.story-left, .story-side')) size(e, '--h', Math.min(tall, (wide / 2 - 112) / e.style.getPropertyValue('--r'))); for (const e of body.querySelectorAll('.story-left, .story-clue > .story-side')) balance(e); return; }
-    beside(false); for (const e of body.querySelectorAll('.story-person[data-tall]')) delete e.dataset.tall; for (const e of pics) size(e, '--h', SMALL); const big = f => { for (const e of faces) size(e, '--f', f); return body.scrollWidth; }; if (faces.length) { const least = big(FACES.at(-1)); FACES.find(f => big(f) <= least); }
-    const from = body.getBoundingClientRect(), left = new Map(), on = r => Math.floor((r.left - from.left) / wide);
-    for (const e of body.querySelectorAll('.story-title, .story-questions, .story-scene, .story-clue, .story-more, .story-ends, .story-soon, .story-empty')) for (const r of e.getClientRects()) left.set(on(r), Math.min(left.get(on(r)) ?? Infinity, from.top + sheet.clientHeight - r.bottom - 6));
-    const grow = (list, name, base, most) => { const at = new Map(); for (const e of list) { const n = on(e.getClientRects()[0]); at.set(n, [...(at.get(n) ?? []), e]); } for (const [n, all] of at) { const share = Math.max(0, left.get(n) ?? 0) / all.length; for (const e of all) { const more = Math.max(0, Math.min(most(e) - base, share)); size(e, name, base + more); left.set(n, left.get(n) - more); } } };
-    grow(pics, '--h', SMALL, e => Math.min(tall, (wide - 110) / e.style.getPropertyValue('--r')));
+    beside(false); for (const e of body.querySelectorAll('.story-person[data-tall]')) delete e.dataset.tall; let area = AREAS[0]; const small = e => Math.sqrt(area / e.style.getPropertyValue('--r')), lay = a => { area = a; for (const e of pics) { size(e, '--h', small(e)); size(e, '--gap', 8); } return body.scrollWidth; }; for (const e of faces) size(e, '--f', FACES.at(-1)); if (lay(AREAS[1]) >= lay(AREAS[0])) area = AREAS[0]; else lay(AREAS[1]);
+    const from = body.getBoundingClientRect(), left = new Map(), on = r => Math.floor((r.left - from.left) / wide), parts = [...body.querySelectorAll('.story-title, .story-questions, .story-scene, .story-clue, .story-more, .story-ends, .story-soon, .story-empty')];
+    const spots = () => parts.map(e => `${on(e.getClientRects()[0])}/${e.getClientRects().length}`).join(), were = spots(); for (const e of faces) FACES.find(f => { size(e, '--f', f); return spots() === were; });
+    for (const e of parts) for (const r of e.getClientRects()) left.set(on(r), Math.min(left.get(on(r)) ?? Infinity, from.top + sheet.clientHeight - r.bottom - 6));
+    const grow = (list, name, least, most) => { const at = new Map(); for (const e of list) { const n = on(e.getClientRects()[0]); at.set(n, [...(at.get(n) ?? []), e]); } for (const [n, all] of at) { const share = Math.max(0, left.get(n) ?? 0) / all.length; for (const e of all) { const base = Math.floor(least(e)), more = Math.max(0, Math.min(most(e) - base, share)); size(e, name, base + more); left.set(n, left.get(n) - more); } } };
+    grow(pics, '--h', small, e => Math.min(tall, (wide - 110) / e.style.getPropertyValue('--r')));
+    grow(pics.filter(e => e.closest('.story-opening')), '--gap', () => 8, () => 34); // 開頭那張已經最寬，還有空白就往中間放一點
     for (const e of faces) { // 還有一大塊空白：人畫大一點，話改寫在下面
       const row = e.closest('.story-person'), room = left.get(on(row.getClientRects()[0])) ?? 0, was = parseFloat(e.style.getPropertyValue('--f')), full = body.scrollWidth, high = row.getBoundingClientRect().height; if (room < 90) continue;
       row.dataset.tall = '1'; const f = Math.min(270, high + room - row.querySelector('.story-words').getBoundingClientRect().height - 12); size(e, '--f', f); if (f < was + 30 || body.scrollWidth > full) { delete row.dataset.tall; size(e, '--f', was); } else left.set(on(row.getClientRects()[0]), room + high - row.getBoundingClientRect().height);

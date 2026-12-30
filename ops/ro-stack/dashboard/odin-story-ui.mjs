@@ -18,7 +18,7 @@ export function faceOf(F, key, own) {
 // 沒有人像、有外觀編號的人：從客戶端的走路圖拿正面站著那一格（和招呼用的同一種小人），小圖。真的要畫到他才抓；抓不到就只寫名字
 export async function walkFace(key, doc = document, fetchImpl = globalThis.fetch) {
   const kind = String(key ?? '').split(':')[1]; if (!/^\d+$/.test(kind ?? '')) return null;
-  const [{ default: names }, { default: SPR }, { default: ACT }] = await Promise.all([import('./vendor/rbl/DB/Monsters/MonsterTable.js'), import('./vendor/rbl/Loaders/Sprite.js'), import('./vendor/rbl/Loaders/Action.js')]); if (!Object.hasOwn(names, kind)) return null;
+  const { default: names } = await import('./vendor/rbl/DB/Monsters/MonsterTable.js'); if (!Object.hasOwn(names, kind)) return null; const [{ default: SPR }, { default: ACT }] = await Promise.all([import('./vendor/rbl/Loaders/Sprite.js'), import('./vendor/rbl/Loaders/Action.js')]);
   const [spr, act] = await Promise.all(['spr', 'act'].map(async ext => { const r = await fetchImpl(`/ro/client/rbl/data/sprite/npc/${encodeURIComponent(names[kind].toLowerCase())}.${ext}`); if (!r.ok) throw new Error(`${ext} ${r.status}`); return r.arrayBuffer(); })); return lookPicture(new SPR(spr).compile(), new ACT(act), doc)?.url ?? null;
 }
 export const pageOf = r => ({ ...r.book, ...(r.film && { film: r.film }) }); // 翻開手札的結果：輪到要放的過場在書頁旁邊（r.film），一起交給手札
