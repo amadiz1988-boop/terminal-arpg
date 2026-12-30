@@ -27,7 +27,7 @@ for (const {id, name, colors} of rows.sort((a, b) => a.id - b.id)) {
   assert.ok(labels.has(id) && colors.length >= 1 && colors.length <= 3, `缺標籤、重號或主色錯誤 ${id}`);
   const tags = new Set([...labels.get(id), ...details.filter(word => name.includes(word))]);
   labels.delete(id);
-  const words = [...tags].slice(0, 10).concat(colors);
+  const words = colors.concat([...tags].slice(0, 10));
   packed.push([id, ...words.map(word => {
     if (!dictionary.has(word)) dictionary.set(word, dictionary.size);
     return dictionary.get(word);
@@ -35,16 +35,20 @@ for (const {id, name, colors} of rows.sort((a, b) => a.id - b.id)) {
 }
 assert.equal(labels.size, 0, '缺圖，不可覆蓋既有資料');
 const content = `// @generated scripts/generate-wardrobe-search.mjs；字表來源同 ops/ro-stack/zh-tw.json（OpenCC，Apache-2.0）。
-export const pairs = '${table.one + table.many + table.both}发髮钟鐘须鬚复複';
+export const pairs = '${table.one + table.many + table.both}发髮钟鐘须鬚复複松鬆周週卷捲干乾胡鬍制製链鍊里裏系繫面麵秘祕台臺焰燄烟菸藤籐艳艷回迴佣傭锤鎚';
 const words = '${[...dictionary.keys()].join(' ')}'.split(' ');
-export const wardrobeTags = Object.freeze(Object.fromEntries('${packed.join(' ')}'.split(' ').map(row => {
-  const [id, ...indices] = row.split('.').map(value => parseInt(value, 36));
-  return [id, Object.freeze(indices.map(i => words[i]))];
-})));
+const colors = new Set('紅橙黃綠青藍紫粉棕黑灰白'.split('').map(c => c + '色'));
+export const wardrobeLooks = new Map('${packed.join(' ')}'.split(' ').map(row => {
+  const [id, ...indices] = row.split('.').map(value => parseInt(value, 36)), all = indices.map(i => words[i]);
+  return [id, {colors: all.filter(word => colors.has(word)), tags: all.filter(word => !colors.has(word))}];
+}));
 `;
 const target = new URL('../ops/ro-stack/dashboard/wardrobe-search-data.generated.mjs', import.meta.url);
 const bytes = gzipSync(content).length;
 assert.ok(bytes <= 60 * 1024);
 if (mode === '--check') assert.ok(readFileSync(target).equals(Buffer.from(content)));
 else writeFileSync(target, content);
+const count = new Map(); // 常用詞（WORDS）照這份件數挑
+for (const row of packed) for (const i of row.split('.').slice(1)) { const word = [...dictionary.keys()][parseInt(i, 36)]; count.set(word, (count.get(word) ?? 0) + 1); }
+console.log([...count].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([word, n]) => word + n).join(' '));
 console.log({items: packed.length, words: dictionary.size, gzip: bytes});
