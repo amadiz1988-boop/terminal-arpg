@@ -36,6 +36,7 @@ export const ONCE = Object.freeze({
   'odin-gfx-rain.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-thunder.mjs': { '問顯示晶片 isEnabled': [2, KEPT], '拿畫布上傳貼圖': [1, '第一次打雷時畫一張，之後沿用'] },
   'odin-gfx-touch.mjs': { '問顯示晶片 isEnabled': [4, KEPT] },
+  'odin-gfx-vortex-show.mjs': { '問顯示晶片 checkFramebufferStatus': [1, '主角被捲走那一刻讀一次，不是每格'], '問顯示晶片 readPixels': [1, '主角被捲走那一刻讀一次，不是每格'], '拿畫布上傳貼圖': [1, '主角被捲走那一刻上傳一次怪物圖，不是每格'] },
   'odin-gfx-weather.mjs': { '問顯示晶片 isEnabled': [2, KEPT] },
   'odin-gfx-world.mjs': { '問顯示晶片 isEnabled': [3, KEPT], '拿畫布上傳貼圖': [1, '載入地圖時，一張一張分開傳（解好的圖片）'], '解圖 getImageData': [1, '載入地圖時一次'] },
   'odin-gfx.mjs': { '問顯示晶片 isEnabled': [6, '裝的時候查一次；之後每格問的都由記著的值直接答，沒列在 TRACKED_CAPS 的才真的問'], '問顯示晶片 getParameter 的狀態': [7, '裝的時候、換新繪圖環境、第一次進沉浸時各查一次，之後用記的'], '拿畫布上傳貼圖': [1, '載入地圖時一次（解好的圖片）'], '解圖 getImageData': [1, '載入地圖時一次'] },

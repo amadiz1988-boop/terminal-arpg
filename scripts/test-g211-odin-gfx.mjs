@@ -703,6 +703,7 @@ void test('odin-gfx install R10 雨: 雨天地面濕（夜裡不打折）、陰�
   const grays = last('uG211Gray');
   assert.equal(grays.filter(v => v === overcast(env)).length, 2, `ground and models grey ${grays}`);
   assert.equal(grays.filter(v => v === overcast(env) / 2).length, 1, `sprites half ${grays}`);
+  for (let i = 0; i < 200; i++) r.frame(); assert.equal(last('uG211Wet').length, r.u4f.filter(([n]) => n === 'uG211Pud').length + 1, '地面每輪都送；模型的頂面只送過一次，濕度沒變就不再送（每格工作量上限）');
   r.gfx.forceTime(Date.parse('2026-12-09T22:00:00+08:00')); r.frame(); r.frame();
   assert.equal(last('uG211Wet').at(-1), 1, 'rainy night is just as wet');
   r.settings.enabled = false; r.frame(); r.frame();

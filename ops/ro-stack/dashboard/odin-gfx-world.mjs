@@ -247,7 +247,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
       if (!here.on && sky) trueTone(now, bake.entry?.file ? top.map((c, i) => c + low[i]) : [1, 1, 1], TONE.pull * (1 - veil) * (1 - env.tod.night), env.sun.elev > 0 ? (SANDY.has(env.climate) ? TONE.sand : TONE.dusk) * (1 - smooth(sun.real / 0.5)) : 0);
       if (here.on && sky) now = lookLight(now, here, { elev: env.sun.elev, night: env.tod.night, clear: 1 - veil, even, flat: facing(sun.up, wrapOf(sun.up)) });
       if (veil > 0.99) sun.power = 0; // 沒有直射影子：影子圖不用畫（shade 看 power）
-      Object.assign(now, { ks: lum(now.sky), kb: now.bounce.map((c, i) => c * K[i]), kg: now.glow.map((c, i) => c * K[i]), kd: lum(now.sun) * facing(sun.up, wrapOf(sun.up)) }); return { sun: now.sun, sky: now.sky, sunLum: 1, skyLum: 1 }; // 主檔自己送給地面、影子（slow）；sunLum、skyLum＝1：角色的亮度 at() 已經乘好
+      Object.assign(now, { ks: lum(now.sky), kb: now.bounce.map((c, i) => c * K[i]), kg: now.glow.map((c, i) => c * K[i]), kd: lum(now.sun) * facing(sun.up, wrapOf(sun.up)), open: now.sky.map((c, i) => c + now.sun[i] * facing(sun.up, wrapOf(sun.up))) }); return { sun: now.sun, sky: now.sky, sunLum: 1, skyLum: 1 }; // 主檔自己送給地面、影子（slow）；sunLum、skyLum＝1：角色的亮度 at() 已經乘好
     },
     // 每格：混光、影子圖、算進地面輪流看要不要做（大多什麼都不做）。影子圖用原廠自己的地面、模型繪製（MapRenderer.js:333、:370）換太陽視角畫深度，看不到的塊由 odin-map-chunks.mjs 挑掉；遮蔽淡化暫時關掉（不然主角旁的樹會在影子圖上破洞，也不會多問一次遮蔽查詢）
     shade(view, proj, normalMat, fog, mapLight) {
