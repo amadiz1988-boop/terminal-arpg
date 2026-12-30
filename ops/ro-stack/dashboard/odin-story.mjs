@@ -33,7 +33,8 @@ export function createStory({ post, map, marks: show = () => {}, off = () => {},
       solve = cap.solve === true; const same = towns !== null && towns.join() === next.join(); towns = next; if (!listening) { listening = true; win.addEventListener('native:social', heard); } if (!same) sync(true);
     },
     has: name => on() && towns.includes(name), // 這張圖有開劇情（含室內）
-    find, opener(id) { const key = find(id), url = key && marks?.first?.[key]; return key ? (url ? { audioUrl: url } : {}) : null; }, // opener：現在點他，開場那句的錄音（先載用）；沒錄音回 {}，沒有劇情回 null
+    find, marked(id) { const key = find(id); return key !== null && Boolean(marks?.on?.[key]); }, // marked：頭上現在有沒有記號
+    opener(id) { const key = find(id), url = key && marks?.first?.[key]; return key ? (url ? { audioUrl: url } : {}) : null; }, // opener：現在點他，開場那句的錄音（先載用）；沒錄音回 {}，沒有劇情回 null
     target: id => (String(id).includes(':') ? { spot: String(id) } : { cast: Number(id) }),
     diagnostics: () => ({ on: on(), towns, where, looked, people: people.size, marks: marks ? Object.keys(marks.on).length : 0, waiting: waiting.size }),
   };

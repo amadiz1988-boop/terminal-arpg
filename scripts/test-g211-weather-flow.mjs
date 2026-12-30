@@ -81,7 +81,7 @@ void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進
 });
 void test('去看風景、搭船的居民跟著航班開關：試搭只有帶 ?ships=1 的頁面有；只開天氣沒有', async () => {
   for (const [ships, query, weather, want] of [['try', '?ships=1', false, true], [true, '', false, true], ['try', '', true, false], [undefined, '?ships=1', true, false]]) await game(async ({ page, all }) => {
-    await page.evaluate(() => { odinSightWanted = true; applyWeather(); }); if (want) await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.includes('odin-sight-on.mjs')), null, { timeout: 20000 }); else await page.waitForTimeout(1500);
+    await page.evaluate(() => { odinSightWanted = true; applyWeather(); }); if (want) for (let i = 0; i < 200 && !all.some(p => p.includes('odin-sight-on')); i++) await page.waitForTimeout(100); else await page.waitForTimeout(1500); // 不看 performance 的清單：滿 250 筆就不再記
     assert.equal(all.some(p => p.includes('odin-sight-on')), want, `${ships} ${query}`);
   }, { query, capabilities: { ...weather && { weather: { on: 3 } }, ...ships && { ships: { on: ships } } } });
 });

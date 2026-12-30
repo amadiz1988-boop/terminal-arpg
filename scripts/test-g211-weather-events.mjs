@@ -68,7 +68,8 @@ const CHECKS = {
         if (w.text.includes('全食階段')) assert.equal(n.at, e.phases.peak); assert.doesNotMatch(w.text, /解除|已經結束/);
         if (w.text.includes('異常巨浪')) assert.ok(n.at === e.rogueAt && n.at > e.phases.peak && n.at < e.phases.fade);
       }
-      const p = e.phases; assert.equal(n.at, n.moment === 'ahead' ? p.announce : n.words.some(w => w.text.includes('全食階段')) ? p.peak : p.peak - 10 * MIN); assert.doesNotMatch(n.words.map(w => w.text).join(''), /結束|解除/);
+      const p = e.phases; const show = ['wonder', 'blue'].includes(e.grade); assert.equal(n.at, n.moment === 'ahead' ? p.announce : show ? p.peak : p.peak - 10 * MIN, `${n.id} 來看的高峰才播，危險的提早`); if (n.moment === 'now') assert.match(n.words.map(w => w.text).join(''), show ? /正在進行，約再持續\d+分鐘/ : /正在形成，約10分鐘後最強/); // 字和播出那一刻一致
+       assert.doesNotMatch(n.words.map(w => w.text).join(''), /結束|解除/);
     }
     for (const from of STARTS) for (const e of month(E, from)) { const said = E.cycleNotices(E.cycleAt(e.phases.announce)).filter(n => n.event.id === e.id).map(n => n.moment); assert.deepEqual(said, ['ahead', 'now'], e.id); }
   },
@@ -184,6 +185,7 @@ const MUTANTS = [
   ['words', EV, 'K.hours && !(', 'false && !(', '白天有流星雨'],
   ['now', EV, 'e.phases.clear > ms && e.phases.announce <= ms + ahead)', 'e.phases.clear + 5 * MIN > ms && e.phases.announce <= ms + ahead)', '結束了還在播'],
   ['now', EV, "ms < nowFrom(event) ? 'ahead' : 'now'", "'ahead'", '正在發生還說預告'],
+  ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'false ? ', '高峰前就把「正在發生」播掉'], ['words', EV, "event.grade === 'wonder' || event.grade === 'blue' ? ", 'true ? ', '警報等到高峰才播'],
   ['words', EV, "[['ahead', event.phases.announce], ['now', nowFrom(event)]]", "[['ahead', event.phases.announce], ['now', nowFrom(event)], ['now', event.phases.fade]]", '同一種播兩次'],
   ['desert', EV, ' || (place === rare?.place && !rare.when(weatherAt(map, peak), peak))', '', '晴天憑空出現沙漠龍捲風'], ['desert', SP, 'odds: 0.6', 'odds: 1', '沙漠龍捲風太常出現'],
   ['hosts', EV, 'if (h !== before && mod(h + reach, HOSTS) !== after) return h;', 'return h;', '兩輪接頭同一位'],
