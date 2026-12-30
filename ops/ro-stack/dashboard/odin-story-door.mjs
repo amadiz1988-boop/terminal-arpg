@@ -1,11 +1,11 @@
-// G8L-211 手札的入口：探索畫面右上那本小皮書。平常不動，只有三種時候動一次就停：進場景（沒打開過手札的人掀書角加一行字，其他人掃過一道金光）、拿到新線索（紙片飛進書裡）。
+// G8L-211 手札的入口：遊戲畫面裡右上、全螢幕鈕正下方那本小皮書（狩獵、世界樹、城鎮都在；奧丁之眼沒開就沒有畫面，也沒有書）。平常不動，只有三種時候動一次就停：進場景（沒打開過手札的人掀書角加一行字，其他人掃過一道金光）、拿到新線索（紙片飛進書裡）。
 // 樣子都在 odin-story.css；圖載不到就是原本的線條圖示。沒有紅點、數字、「新」（使用者 12/30）。
 const LINES = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 6.2C10 4.7 7.3 4.2 4 4.5v13.3c3.3-.3 6 .2 8 1.7 2-1.5 4.7-2 8-1.7V4.5c-3.3-.3-6 .2-8 1.7Zm0 0v13.3"/></svg>';
 export const DOOR = Object.freeze({ wait: 2000, glint: 1200, lift: 1800, tip: 4000, fly: 900, hop: 450, text: '這本手札，是給你的' }); // 毫秒：進場景多久才動、各動多久
 
 export function storyDoor({ doc, win, read, me, rules = DOOR }) { // read()：打開手札；me()：自己的角色 { id }
   const el = doc.createElement('button'), opened = new Set(); let at = null, wait = 0, still = 0, tip = null, tipping = 0; // opened：存不了的瀏覽器至少這一頁記得
-  el.type = 'button'; el.className = 'story-open'; el.innerHTML = `<i>${LINES}</i><b class="story-door-book"></b><b class="story-door-lift"></b><b class="story-door-glint"></b><small>手札</small>`; el.setAttribute('aria-label', '手札'); el.addEventListener('pointerdown', event => event.stopPropagation()); el.addEventListener('click', () => read());
+  el.type = 'button'; el.className = 'story-open ro-ui-primitive'; el.innerHTML = `<i>${LINES}</i><b class="story-door-book"></b><b class="story-door-lift"></b><b class="story-door-glint"></b><small>手札</small>`; el.setAttribute('aria-label', '手札'); el.addEventListener('pointerdown', event => event.stopPropagation()); el.addEventListener('click', () => read());
   const key = id => `ro.story.door.${id}`, known = id => { if (opened.has(id)) return true; try { return Boolean(win.localStorage.getItem(key(id)) || win.localStorage.getItem(`ro.story.at.${id}`)); } catch { return true; } }; // 讀不到紀錄就當開過：寧可不提醒，也不要每次都煩人
   const hush = () => { clearTimeout(tipping); tip?.remove(); tip = null; }, show = (what, ms) => { clearTimeout(still); el.dataset.show = what; still = setTimeout(() => { delete el.dataset.show; }, ms); };
   function dress() { // 掛上去之後才讀得到樣式；載到了才換掉線條圖示

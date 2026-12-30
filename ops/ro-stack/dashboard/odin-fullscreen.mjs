@@ -113,8 +113,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     button('fold').setAttribute('aria-expanded', String(!folded));
     button('fold').setAttribute('aria-label', folded ? '展開工具列' : '收起工具列');
     button('fold').title = folded ? '展開工具列' : '收起工具列';
-    // In the window the game shows below the LOG titlebar (the eye's bleed runs under it): the bar sits at the game's top-right corner.
-    if (mode === 'window') bar.style.setProperty('--odin-fs-top', `${(log?.offsetTop ?? 0) + 8}px`);
+    // In the window the game shows below the LOG titlebar (the eye's bleed runs under it): the bar sits at the game's top-right corner (on win: the journal's book hangs under it, odin-story.css).
+    if (mode === 'window') win.style.setProperty('--odin-fs-top', `${(log?.offsetTop ?? 0) + 8}px`);
   }
   // Every way out ends in the new mode's layout and buttons: nothing on the way may throw (12/06: close must always work; stopRecording and leaveScreen catch).
   function set(next) {

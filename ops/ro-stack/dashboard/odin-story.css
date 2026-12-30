@@ -31,7 +31,13 @@
 .story-door-slip { position: absolute; left: calc(50% - 10px); top: 14px; width: 20px; height: 26px; border-radius: 1px 5px 1px 1px; background: repeating-linear-gradient(transparent 0 4px, rgb(84 58 28 / 45%) 4px 5px) 4px 5px / 12px 15px no-repeat, linear-gradient(135deg, #fbf1d8, #e6cd9c); box-shadow: 0 2px 6px rgb(0 0 0 / 45%); pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .story-open[data-show="glint"] > .story-door-glint { animation: story-door-glint 1200ms ease-in-out; } .story-open[data-show="lift"] > .story-door-book { animation: story-door-away 1800ms ease-in-out; } .story-open[data-show="lift"] > .story-door-lift { animation: story-door-lift 1800ms ease-in-out; } .story-open[data-show="hop"] > :is(i, .story-door-book) { animation: story-door-hop 450ms ease-out; } } @media (prefers-reduced-motion: reduce) { .story-door-tip { animation: none; } }
 @keyframes story-door-glint { from { opacity: 1; mask-position: 100% 0; -webkit-mask-position: 100% 0; } to { opacity: 1; mask-position: 0 0; -webkit-mask-position: 0 0; } } @keyframes story-door-away { 22%, 72% { opacity: 0; } } @keyframes story-door-lift { 0% { transform: none; } 22% { opacity: 1; } 47% { opacity: 1; transform: translateY(-2px) scale(1.07); } 72% { opacity: 1; } } @keyframes story-door-hop { 35% { transform: translateY(-7px) scale(1.08); } 70% { transform: translateY(1px) scale(0.97); } }
-.odin-explore:has(.hc-is-chat) .story-open:not([data-show="catch"], [data-show="hop"]) { visibility: hidden; } /* 接紙片那一下露出來 */
+/* 位置：掛在戰鬥窗裡、右上那排鈕（odin-eye.css .odin-fs-bar，44px 高）的正下方，跟著畫面走；小視窗時和全螢幕鈕同一直排置中。戰鬥窗會把裡面每樣東西的底色洗掉，這裡寫回來 */
+#game .combat-window > .story-open { z-index: 4; right: -2px; top: calc(var(--odin-fs-top, 8px) + 44px); background: none !important; } #game .combat-window > .story-open > small { left: 4px; right: 4px; }
+@media (min-width: 351px) { html:not(.odin-fs) #game .combat-window > .story-open { --door: 52px; } }
+#game .combat-window:not(.odin-eye-full[data-odin-eye='open']) > .story-open { display: none; }
+html.odin-fs #game .combat-window > .story-open { right: env(safe-area-inset-right); top: calc(54px + env(safe-area-inset-top)); }
+#game .combat-window > .story-open > i { background-color: rgb(46 47 60 / 80%); } #game .combat-window > .story-open > .story-door-tip { background-color: rgb(46 47 60 / 88%); }
+body:has(.odin-explore .hc-is-chat) .story-open:not([data-show="catch"], [data-show="hop"]) { visibility: hidden; } /* 接紙片那一下露出來 */
 /* 一本攤開的旅人手札：整個畫面就是一頁（直式）或兩頁（橫式），標題、書籤、按鈕都在紙上。不用液態玻璃（使用者指定的例外）。
    做好的圖用 --journal-* 變數接（寫在 .story-book 上，圖不進公開倉庫）；沒給、載不到就用這裡畫的佔位：
    --journal-page 直式內頁 768×1344、--journal-spread 橫式攤開兩頁 1344×768：不透明，九宮格蓋在佔位的紙上；直式只載直式、橫式只載橫式。
