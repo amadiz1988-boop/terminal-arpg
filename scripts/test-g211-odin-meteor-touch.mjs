@@ -49,4 +49,4 @@ async function drawn({ shot, errors }) {
   const eye = await shot('近', { box: sky, run: 8.3 }), fresh = await shot('近', { box: sky }); assert.ok(eye.bright - fresh.bright > 15, `適應後星星要多：${eye.bright - fresh.bright}`); assert.deepEqual(errors, []);
 }
 test('真瀏覽器：照亮地面、火流星、星星看得到，俯視也看得到火流星', () => openLab('meteors', drawn));
-test('改壞會紅：火流星沒有畫出來', () => openLab('meteors', async k => { await assert.rejects(drawn(k), /火流星要看得到/); }, [FILE, 'const f = o.level < 4 ? o.fireball : null; if (f) {', 'const f = null; if (f) {']));
+test('改壞會紅：火流星沒有畫出來', () => openLab('meteors', async k => { await assert.rejects(drawn(k), /火流星要看得到/); }, [FILE, 'const f = o.level < 4 && (up || o.fireball?.over) ? o.fireball : null; if (f) {', 'const f = null; if (f) {']));
