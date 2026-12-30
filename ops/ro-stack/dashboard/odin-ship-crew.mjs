@@ -3,11 +3,11 @@
 import { heading } from './odin-town-path.mjs';
 import { findWay, onWay } from './odin-town-greet.mjs';
 
-const PACE = 330, NEAR = 2, REST = [14e3, 30e3], AGAIN = 900, FROM = [227, 60]; // 走一格幾毫秒；停在乘客旁幾格；站多久換地方；多久重找一次路；一開始站哪（登船口進來那邊）
+const PACE = 330, NEAR = 2, REST = [14e3, 30e3], AGAIN = 900; // 走一格幾毫秒；停在乘客旁幾格；站多久換地方；多久重找一次路
 const cells = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
-// make(名字, x, y) → 人物或 null（沒有這位的圖）；me() → 乘客 [x, y]；spots() → { cells, rails }；busy() → 有人站的格子
-export function createCrew({ make, drop, alive = () => true, me, walkable, high, spots, taken = () => false, now = () => performance.now(), random = Math.random }) {
+// make(名字, x, y) → 人物或 null（沒有這位的圖）；me() → 乘客 [x, y]；spots() → { cells, rails }；busy() → 有人站的格子；from() → 一開始站哪（登船口進來那邊）
+export function createCrew({ from = () => [227, 60], make, drop, alive = () => true, me, walkable, high, spots, taken = () => false, now = () => performance.now(), random = Math.random }) {
   let who = null, one = null, at = null, way = null, since = 0, next = 0, tried = -Infinity, visit = null, dead = null;
   const leave = () => { if (one) drop(one); one = null; way = at = null; };
   const go = (left, ms = PACE) => { const t = now(), w = findWay([at.x, at.y], left, { walkable, stop: (x, y) => !taken(x, y), ms, most: 40 }); tried = t; if (w?.length > 1) { way = w; since = t; } };
@@ -24,7 +24,7 @@ export function createCrew({ make, drop, alive = () => true, me, walkable, high,
       const t = now(), p = me(); if (!who || dead === who || !p) return;
       if (one && !alive(one)) one = null; // 傳送、重連時畫面把人都清掉了：原地再站回來
       if (!one && at) { one = make(who, at.x, at.y); if (!one) { dead = who; return; } }
-      if (!one) { const c = spots()?.cells ?? []; if (!c.length) return; const s = c.reduce((b, q) => (cells(q.x, q.y, ...FROM) < cells(b.x, b.y, ...FROM) && !taken(q.x, q.y) ? q : b)); one = make(who, s.x, s.y); if (!one) { dead = who; return; } at = { x: s.x, y: s.y, d: 4 }; next = t + 4e3; }
+      if (!one) { const c = spots()?.cells ?? []; if (!c.length) return; const s = c.reduce((b, q) => (cells(q.x, q.y, ...from()) < cells(b.x, b.y, ...from()) && !taken(q.x, q.y) ? q : b)); one = make(who, s.x, s.y); if (!one) { dead = who; return; } at = { x: s.x, y: s.y, d: 4 }; next = t + 4e3; }
       let walking = false, s = 0; if (way) { const w = onWay(way, t - since, {}); Object.assign(at, { x: w.x, y: w.y, d: w.d ?? at.d }); walking = w.go; s = w.s; if (!w.go) { way = null; next = t + REST[0] + random() * (REST[1] - REST[0]); } }
       const far = cells(at.x, at.y, p[0], p[1]);
       if (visit) {

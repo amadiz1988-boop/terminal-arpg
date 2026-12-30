@@ -35,6 +35,7 @@ void test('洞穴判斷：本服有怪的地圖逐張——地下城 100% 是洞
   assert.equal(isCave('prt_fild08', { enclosed: true }), true, 'enclosed 成立就是洞穴');
   assert.equal(isCave('prt_fild08', { enclosed: 1 }), false, 'enclosed 只認 true');
   assert.equal(isCave('prt_in', { building: true, enclosed: true }), true);
+  assert.equal(isCave('guild_vs3', { enclosed: true }), false, '海船甲板：船舷高，但頭上是天');
   for (const x of ODD) assert.equal(typeof isCave(x), 'boolean', String(x));
   assert.equal(isCave(), true, '沒有地圖名＝climateOf 室內（同原本的室內規則）');
 });

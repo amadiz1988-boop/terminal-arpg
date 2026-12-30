@@ -61,6 +61,7 @@ test('素材：檔名和記錄一致、不進公開 Git；開關關著時甲板�
   // 地面兩格：一格在甲板範圍裡、一格在外面；船：泊位旁的拿掉，遠處同款的留著
   const quad = x => [0, 1, 2, 3, 4, 5].flatMap(i => [x + (i > 2 ? 2 : 0), 0, 50 + (i > 2 ? 2 : 0), ...Array(9).fill(0)]), run = (on, map, list) => { class L { loadGroundTextures(world, ground) { return [world.models.length, ground.mesh.length / 72, ground.index.length]; } } bareShips(L, on); return new L().loadGroundTextures({ files: { gnd: `data\\${map}.gnd` }, models: list.map(([filename, x, y]) => ({ filename, position: [x - 100, 0, y - 100] })) }, { width: 100, height: 100, mesh: new Float32Array([...quad(230), ...quad(80)]), index: Uint32Array.from({ length: 12 }, (_, i) => i) }); };
   const deck = [['\xba\xf1\xb0\xf8\xc1\xa4\xba\xbb\xc3\xbc.rsm', 230, 50], ['\xc3\xb6\xc6\xc702.rsm', 230, 50], ['stairs.rsm', 230, 50], ['cabin.rsm', 80, 50]], port = [['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 92, 288], ['a\\\xba\xf1\xb0\xf8\xc1\xa4.rsm', 200, 288], ['a\\house.rsm', 92, 288]];
+  const sail = [['¾Ëº£¸£Å¸\\\xb9\xfc\xbc\xb1.rsm', 212, 224], ['x\\\xb9\xfc.rsm', 212, 224]]; assert.deepEqual(run(true, 'izlude', sail), [1, 2, 12], '北碼頭原本那艘不載'); assert.deepEqual(run(false, 'izlude', sail), [2, 2, 12]); assert.deepEqual(run(true, 'alberta', sail), [2, 2, 12]); assert.deepEqual(run(true, 'guild_vs3', deck), [0, 1, 6]);
   assert.deepEqual(run(false, 'airplane2', deck), [4, 2, 12]); assert.deepEqual(run(true, 'airplane2', deck), [1, 1, 6]); assert.deepEqual(run(true, 'einbroch', port), [2, 2, 12]); assert.deepEqual(run(true, 'prontera', port), [3, 2, 12]);
 });
 

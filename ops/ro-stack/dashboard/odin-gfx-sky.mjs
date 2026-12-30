@@ -239,7 +239,7 @@ export const nightSeed = ms => nightOf(ms) % 997 / 997;
 
 // 星雲天空（使用者 12/17「洞穴看不到天空…漂亮的星雲，不要太亮…真實的那種」；野外晚上也用）。
 // 洞穴＝「climateOf 室內且不是建築室內（DB.isIndoor）」或 enclosed()（中控 12/17 之三）。
-export const isCave = (map, { building = false, enclosed = false } = {}) => (climateOf(map) === 'indoor' && building !== true) || enclosed === true;
+export const isCave = (map, { building = false, enclosed = false } = {}) => (climateOf(map) === 'indoor' && building !== true) || (enclosed === true && map !== 'guild_vs3'); // guild_vs3＝海船甲板：四周高起來的是船舷，頭上是天
 // 洞穴的星雲只看地圖名（永久固定）：怪物最高等級 ≥120 的洞穴（public/ro/data/map-info.json fullLevelRange；test-g211-cave-nebula.mjs 逐張比對）用 tarantula，其餘三張平均分。
 export const HIGH_CAVES = new Set(('abbey01 abbey02 abbey03 abyss_01 abyss_02 abyss_03 dic_dun01 dic_dun02 dic_dun03 ecl_tdun01 ecl_tdun02 ecl_tdun03 ein_dun03 gefenia01 gefenia02 gefenia03 ' +
   'gefenia04 gl_cas02 gl_cas02_ gl_chyard_ gl_in01 gl_knt01 gl_knt02 glast_01 juperos_02 lasa_dun02 lasa_dun03 lhz_dun01 lhz_dun02 lhz_dun03 lhz_dun04 mag_dun03 moc_prydn1 moc_prydn2 moro_vol nameless_n nyd_dun01 odin_tem01 odin_tem02 odin_tem03 oz_dun01 ' +
