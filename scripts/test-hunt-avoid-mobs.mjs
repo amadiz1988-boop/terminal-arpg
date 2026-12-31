@@ -229,18 +229,23 @@ test('UI：巫師加暴風雪與火箭術——大招排上面、5 隻與 50% �
     await page.route('**/ro/data/skill-trees.json*', (route) => route.fulfill({ contentType: 'application/json', body: readFileSync(new URL('../public/ro/data/skill-trees.json', import.meta.url)) }));
     await page.locator('nav [data-tab="hunt"], [data-tab="hunt"]').first().evaluate((node) => node.click());
     await page.locator('[data-subtab="settings"]').evaluate((node) => node.click());
-    await mount(page, { character: { classId: 9, skills: [{ handle: 'MG_FIREBOLT', level: 10 }, { handle: 'WZ_STORMGUST', level: 10 }, { handle: 'MG_FIREWALL', level: 10 }] } });
+    await mount(page, { character: { classId: 9, skills: [{ id: 19, level: 10 }, { id: 89, level: 10 }, { id: 18, level: 10 }] } });
     const click = (selector) => page.locator(selector).evaluate((node) => node.click());
+    assert.deepEqual(await page.locator('#configEditor [data-tab]').allTextContents(), ['一般','技能','存倉']);
+    await click('[data-tab="huntSkills"]');
     await click('[data-sheet="attack"]');
     await page.waitForSelector('[data-pick="attack"][data-id="89"]');
     assert.equal(await page.locator('[data-pick="attack"][data-id="18"]').count(), 0, '火牆術不能選');
     await click('[data-pick="attack"][data-id="19"]');
+    await click('#configEditor [data-tab="supply"]');
+    await click('#configEditor [data-tab="combat"]');
+    await click('#configEditor [data-tab="huntSkills"]');
     await click('[data-sheet="attack"]'); await click('[data-pick="attack"][data-id="89"]');
-    const text = () => page.evaluate(() => { document.querySelector('[data-adv="combat"]').open = true; return document.querySelector('#configEditor').innerText; });
+    const text = () => page.evaluate(() => { return document.querySelector('#configEditor').innerText; });
     assert.match(await text(), /暴風雪 Lv 10\s*SP 高於 50%、範圍內有 5 隻怪以上時施放[\s\S]*火箭術 Lv 10\s*SP 高於 10%時施放/);
     assert.doesNotMatch(await text(), /怪不夠多時沒有技能可放/);
     if (process.env.HUNT_SHOT) {
-      await page.locator('[data-adv="combat"]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      await page.locator('[data-tab="huntSkills"]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: process.env.HUNT_SHOT });
     }
     await click('[data-remove="attackSkills"][data-index="1"]');

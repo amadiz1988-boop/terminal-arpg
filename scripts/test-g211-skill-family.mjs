@@ -543,7 +543,7 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
           getConfig: async () => ({config: defaultCanonicalConfig(0), execution: {editable: true, capabilities: {'supply.weightTriggerPercent': 'SUPPORTED'}}}),
           putConfig: async ({config}) => { window.savedLearnedHuntConfig = config; return {config}; },
         }});
-      document.querySelector('#configEditor [data-adv="combat"]').open = true;
+      document.querySelector('#configEditor [data-tab="huntSkills"]').click();
       renderEventDelta(['攻擊 波利 (1002) 造成 10*2 傷害'], true);
     }, catalog);
     assert.equal(await page.locator('#configEditor [data-sheet="attack"]').count(), 1, 'learned Native attack skill remains selectable');

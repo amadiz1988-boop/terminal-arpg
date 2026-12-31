@@ -62,7 +62,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     account.isCurrent?.() !== false && ctx().characterId === characterId && globalThis.stateWriter === writer &&
     (!writer || writer.token() === token && writer.isCurrent?.() !== false);
   const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
-  const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
+  const ui = { tab: 'combat', open: { supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
   const mobInfo = new Map(); // id -> row of the monsters already read, for names and icons of the chips
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true;
@@ -181,12 +181,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (head) head.innerHTML = summary();
   }
 
+  const attackStyle = (c) => row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依技能頁的排列順序施放', below: seg('combat.style', ATTACK_STYLES) });
   function combatPanel() {
     const c = view.combat, three = endless();
     const general = [
       ...(three ? potionRows() : []),
       group('戰鬥方式'),
-      row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依進階設定的攻擊技能施放', below: seg('combat.style', ATTACK_STYLES) }),
+      attackStyle(c),
       ...(three ? [] : [group('回復'),
       row({ icon: itemIconPath(501), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
       row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) })]),
@@ -216,6 +217,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       ] : []),
       '<p class="hs-note">' + (safety() && !three ? '職業能否使用輔助藥水由伺服器判定。' : '') + '戰利品由全伺服器自動拾取，不需設定。</p>',
     ].join('');
+    return card('一般設定', '', general);
+  }
+
+  function skillPanel() {
+    const c = view.combat;
     const candidates = jobSkills();
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
@@ -258,13 +264,15 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         sub: (kind ? auraText(kind) + '・' : '') + status});
     }).join('');
     const adv = [
+      attackStyle(c),
       group('攻擊技能（由上往下優先）'),
+      canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
+      c.attackSkills.length >= 8 ? '<p class="hs-note">已設定 8 招，請先移除一招再加入。</p>' : '',
       c.style === 'MELEE_DAMAGE' && enabled.length
         ? '<p class="hs-note">目前只用普攻。選擇「普攻＋技能」或「只用技能」即可施放下列技能。</p>' : '',
       attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
       c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
-      canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
       group('輔助技能'),
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入輔助技能</button></div>' : '',
       recoveryRows || '<p class="hs-note">尚未設定條件施放技能。</p>',
@@ -272,7 +280,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       '<div data-passive-buffs>' + (passiveRows || '<p class="hs-note">' +
         (Array.isArray(effects) ? '目前沒有生效的被動增益。' : '等候伺服器確認被動增益。') + '</p>') + '</div>',
     ].join('');
-    return card('一般設定', '', general) + advanced('combat', '技能', adv);
+    return card('技能設定', '', adv);
   }
 
   function keepChips() {
@@ -393,9 +401,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
     root.innerHTML = '<div class="hunt-settings' + (locked ? ' is-readonly' : '') + '">' +
       '<p class="hs-summary">' + summary() + '</p>' +
-      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '戰鬥'], ['supply', endless() ? '存倉' : '補給']].map(([key, label]) =>
+      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '一般'], ['huntSkills', '技能'], ['supply', '存倉']].map(([key, label]) =>
         '<button type="button" class="' + B + '" role="radio" data-tab="' + key + '" aria-checked="' + (ui.tab === key) + '">' + label + '</button>').join('') + '</div>' +
-      (ui.tab === 'combat' ? combatPanel() : supplyPanel()) +
+      (ui.tab === 'combat' ? combatPanel() : ui.tab === 'huntSkills' ? skillPanel() : supplyPanel()) +
       '<div class="hs-savebar"><span class="hs-status ' + (dirty && !alert ? 'is-dirty' : tone) + '">' +
         esc(dirty ? (alert ? status + '・' : '') + '已變更 ' + dirty + ' 項，尚未儲存' : status) + '</span>' +
       '<button type="button" class="hs-pill ' + B + '" data-reset' + (locked || busy ? ' disabled' : '') + '>恢復預設</button>' +
