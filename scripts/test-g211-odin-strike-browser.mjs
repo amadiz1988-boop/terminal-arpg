@@ -351,6 +351,64 @@ const PLAY = `${NEG} const G = await import('/odin-strike-gesture.mjs'), g = str
   full = async () => { strike.charge(0.7); for (let i = 0; i < 900 && !d().prepared; i++) { frame(); await sleep(5); } strike.charge(1); for (let i = 0; i < 300 && !d().ready.open; i++) { frame(16); await sleep(20); } frame(16); }, rest = async () => { for (let i = 0; i < 400 && strike.busy(); i++) frame(60); }, spot = () => JSON.stringify(show()?.lay.ids ?? show()?.lay.track ?? 0), live = async () => { for (let i = 0; i < 300 && !(d().ready.open && show()?.live); i++) { frame(16); await sleep(15); } },
   round = (how, keep = false) => { const n = __o.taps.length; /* keep：命中之後手指先不離開 */ let down = false, from = null, p = null; for (let i = 0; i < 900 && __o.taps.length === n; i++) { const s = show(), t = window.t(); if (s?.live) { if (s.plan.free) { if (from === null && s.open) from = t + 40; p = from === null ? null : G.bot(s.lay, t - from, how); } else p = G.bot(s.lay, s.u ?? -999, how); if (p?.down && !down) ev('pointerdown', p); else if (p?.down) ev('pointermove', p); else if (down) ev('pointerup', p); down = Boolean(p?.down); } if (__o.taps.length === n) frame(16); } if (down && !keep) ev('pointerup', p); return __o.taps[n]; }; skip(1e6);`;
 const HOW = { tap: { miss: { dt: -620 }, good: { dt: 320 }, great: { dt: -180 }, perfect: {} }, slide: { miss: { cover: 0.3 }, good: { cover: 0.62 }, great: { cover: 0.87 }, perfect: {} }, spin: { miss: { dt: -800 }, good: { dt: -450 }, great: { dt: -180 }, perfect: { dt: 400 } /* 時間到自己出招之後手才離開：只能出一次 */ }, hold: { miss: { dt: -620 }, good: { dt: 320 }, great: { dt: -125 }, perfect: {} } };
+test('G8L-294 media prewarm: slow clips leave casting immediate, ready clips use native random', { skip: !FINGER_FIXTURE, timeout: 120000 }, async t => {
+  const requests = [];
+  const s = await open('fingerCase&hero=1&glass=0&digits=0&play=tap', { width: 390, height: 844 }, page =>
+    page.route('**/finger-*.mp4?*', async route => {
+      requests.push(route.request().url());
+      await new Promise(resolve => setTimeout(resolve, 8000));
+      await route.continue();
+    }));
+  try {
+    assert.equal(requests.length, 0);
+    assert.deepEqual(await s.page.evaluate(() => {
+      window.warmAt = performance.now();
+      strike.charge(0.2);
+      const d = strike.diagnostics();
+      return [d.finger.film?.state, d.armed, d.loaded];
+    }), ['loading', false, false]);
+    const cold = await s.page.evaluate(`(async () => { ${PLAY}
+      const random = Math.random;
+      window.fingerDraws = [];
+      Math.random = function () {
+        const value = random();
+        if (new Error().stack.includes('fingerRoll')) fingerDraws.push(value);
+        return value;
+      };
+      await full();
+      const armed = [Math.round(performance.now() - warmAt), d().armed, d().finger.film.state];
+      await live(); round({});
+      const cast = [Math.round(performance.now() - warmAt), __o.casts.at(-1), d().finger.film.state, fingerDraws.length];
+      strike.cancel(); strike.charge(0.2);
+      return { armed, cast };
+    })()`);
+    assert.deepEqual(cold.armed.slice(1), [true, 'loading']);
+    assert.deepEqual(cold.cast.slice(1), ['std', 'loading', 0]);
+    t.diagnostic(JSON.stringify(cold));
+    await s.page.waitForFunction(() => {
+      const d = strike.diagnostics();
+      return !d.loaded && d.finger.film?.state === 'ready';
+    });
+    assert.equal(requests.length, 2);
+    const warm = await s.page.evaluate(`(async () => { ${PLAY}
+      const casts = [];
+      for (let i = 0; i < 24 && new Set(casts).size < 2; i++) {
+        await full(); await live(); round({});
+        casts.push(__o.casts.at(-1));
+        strike.cancel(); strike.charge(0.2);
+      }
+      strike.charge(0);
+      return { casts, draws: fingerDraws.slice(), elapsed: Math.round(performance.now() - warmAt) };
+    })()`);
+    assert.deepEqual(new Set(warm.casts), new Set(['std', 'finger']));
+    assert.deepEqual(warm.casts, warm.draws.map(roll => roll < 0.5 ? 'finger' : 'std'));
+    await s.page.waitForFunction(() => strike.diagnostics().finger.film === null);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(s.errors, []);
+    t.diagnostic(JSON.stringify(warm));
+  } finally { await s.close(); }
+});
+
 for (const [width, height] of [[390, 844], [390, 520], [844, 390]]) test(`G8L-294 指滅 ${width}x${height}：四種手勢、各半抽選、斷界備援和轉向收尾`, { skip: !FINGER_FIXTURE, timeout: 240000 }, async () => {
   const size = { width, height }, query = 'fingerCase&hero=1&glass=0&digits=0';
   for (const kind of Object.keys(HOW)) {

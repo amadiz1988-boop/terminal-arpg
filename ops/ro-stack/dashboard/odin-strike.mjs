@@ -355,12 +355,17 @@ export function installStrike(env) {
       const x = 4.5 * C, y = 4.5 * C, d = g.createRadialGradient(x, y, 0, x, y, C / 2 - 2); d.addColorStop(0, '#fff'); d.addColorStop(0.16, 'rgba(255,255,255,.7)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(x - C / 2, y - C / 2, C, C); if (R === mine && !R.runes) R.runes = texture(c, { mip: true, one: true }); }];
   }
   function dropHero() { if (R?.hero) { gl.deleteTexture(R.hero.tex); gl.deleteFramebuffer(R.hero.fb); R.hero = null; } }
-  function free() { quads = null; view.clearTimeout(idle); idle = null; if (R) dump(); finger?.free(); dropMask(); notes?.free(); warmed.clear(); call(env.unload); pop.free(); early = false; if (level > 0) first(); else aura.free(); } // 還有神力：只留小跳與身上星雲要的
+  function free(keepFinger = false) { quads = null; view.clearTimeout(idle); idle = null; if (R) dump(); finger?.free(keepFinger); dropMask(); notes?.free(); warmed.clear(); call(env.unload); pop.free(); early = false; if (level > 0) first(); else aura.free(); } // 還有神力：只留小跳與身上星雲要的
   function dump() { for (const t of [R.neb, R.dark, R.runes, R.tear, R.line, R.words, R.digits, R.numbers?.tex]) if (t) gl.deleteTexture(t); Object.values(R.geo).forEach(g => g.free()); dropHero(); R = null; hud.forget(); }
-  const rest = () => { view.clearTimeout(idle); idle = view.setTimeout(() => { if (S || level >= STRIKE.preload) rest(); else free(); }, STRIKE.idleMs); }; // 演完、神力還沒蓄到七成：全部放掉（程式留著，很小）；下次蓄力再載
+  const rest = () => { view.clearTimeout(idle); idle = view.setTimeout(() => { if (S || level >= STRIKE.preload) rest(); else free(level > 0 && !call(env.hidden) && !call(env.side)); }, STRIKE.idleMs); }; // 斷界照舊釋放；畫面開著且還有神力時留著指滅底片
   const forget = () => { early = false; warm = []; prep.clear(); loadingNumbers = false; loadingInk.clear(); loadingNeb = loadingSound = null; fullAt = level >= 1 ? now() : Infinity; }; // 還沒備完的不要了（換了 WebGL 環境、總開關關掉）
+  function warmFinger() { // 只在可玩的畫面、有神力時低優先預載底片，不列入就緒
+    if (!finger || !level || S?.mode === 'run' || call(env.hidden) || call(env.side) || gl.isContextLost() || (prog.finger?.checked && !prog.finger.warmed)) return;
+    const { w, h } = box();
+    if (fits(w, h)) finger.load(level >= STRIKE.preload);
+  }
   function ensure() { // 神力七成起：該備的排進來
-    resources(); loadNebula(); numberAtlas(); inkSheet('words', env.assets?.words); inkSheet('digits', env.assets?.digits); dress(); rest(); if (finger && fits(box().w, box().h)) finger.load(); if (R.asked) return; R.asked = true;
+    resources(); loadNebula(); numberAtlas(); inkSheet('words', env.assets?.words); inkSheet('digits', env.assets?.digits); dress(); rest(); warmFinger(); if (R.asked) return; R.asked = true;
     prep.add(sounds, ...Object.keys(PROGRAMS).filter(name => !prog[name] && (finger || name !== 'finger')).map(name => () => build(name)), ...(call(env.hud) ?? []).map(el => () => hud.prepare([el])), () => prep.next(...runeJobs()));
   }
 
@@ -728,7 +733,7 @@ export function installStrike(env) {
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪
     if (!S && tier && call(env.rested) && now() - lowered > STRIKE.easeMs) { tier = 0; slow.length = 0; } // 忙完了：分級回到玩家選的。演到一半不變樣；要在算 mood 之前，身上的星雲才同一次就回到完整
-    first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : 'full'; rough = tier > 0 || call(env.rested) === false; if (level >= STRIKE.preload && !gesture.engaged()) gate.update(prey(), now()); if (!S) tell();
+    first(); warmFinger(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : 'full'; rough = tier > 0 || call(env.rested) === false; if (level >= STRIKE.preload && !gesture.engaged()) gate.update(prey(), now()); if (!S) tell();
   }
   const watchOn = () => { if (watcher !== null) return; const beat = () => { watcher = null; if (!level) return; look(); watcher = view.setTimeout(beat, level < STRIKE.preload ? 1000 : STRIKE.crowd.everyMs); }; beat(); };
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子

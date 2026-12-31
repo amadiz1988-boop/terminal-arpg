@@ -67,7 +67,7 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
   const drop = (...list) => { for (const t of list) if (t) gl.deleteTexture(t); }, ice = () => { if (run?.glass) { crack.lend(false); run.glass = null; } };
   const shown = q => (Math.abs(q - film.at) < 0.5 ? film.at + 0.004 : q); // 0.004：影片的時間會差一點點小數，少了它，地面段的第一格會露出影片裡示意用的草地。 影片現在給出來的是第幾秒：跟它對齊，手機慢了一兩格，地面、光環的邊也不會對不上
   const self = {
-    load() { if (film?.diagnostics().state === 'failed') return; film ??= make({ gl, canvas, blast: BLASTS.cathead }); film.load(); track.load(); },
+    load(sound = true) { if (film?.diagnostics().state === 'failed') return; film ??= make({ gl, canvas, blast: BLASTS.cathead }); film.load(); if (sound) track.load(); },
     ready: () => Boolean(film?.ready && track.ready), alive: () => film?.ready === true, live: () => run !== null,
     // map：放手那一幀的畫面（含怪和主角）；W、H 畫面 css px；man：主角 { x, y 腳, h 身高 }
     start({ map, W, H, man, seed, calm }) {
@@ -108,7 +108,7 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
     // 玩家按跳過：影片停、玻璃交還給遊戲自己畫並開始補；補完了沒
     skip() { film.pause(); ice(); crack?.heal(); }, healed: () => !(crack?.diagnostics().set), level: k => { track.level(k); if (k <= 0) track.stop(); },
     stop() { if (!run) return; if (!run.shut) crack?.stop(); ice(); drop(run.map, run.plain, run.back); run = null; track.stop(); film?.rest(); },
-    free() { self.stop(); film?.stop(); film = null; track.free(); }, lost() { run = null; crack?.lend(false); film?.stop(); film = null; track.stop(); },
+    free(keepFilm = false) { self.stop(); if (keepFilm) { if (film?.ready) film.rest(true); } else { film?.stop(); film = null; } track.free(); }, lost() { run = null; crack?.lend(false); film?.stop(); film = null; track.stop(); },
     diagnostics: () => ({ film: film?.diagnostics() ?? null, sound: track.ready, live: run !== null, sounded: run?.sounded ?? null, glass: crack?.diagnostics() ?? null }),
   };
   return self;
