@@ -1,3 +1,13 @@
+## 2027-01-01 01:36:02 +08:00 | 完成（DEPLOY RESULT）G8L211-weather-9a68b093d
+- Linear 任務：G8L-211
+- 做了什麼：#1320 夢羅克及遺跡氣象落點修正，Popper 整合，中控核對現役掛機修正及差異。
+- 分支與 commit：fix/weather-morocc-town-landing 來源，G8L-211-weather-9a68b093d，9a68b093df371804b7420f13b21b5ab859307083。
+- 推送結果：發布標籤已核對，未合併 main。
+- 部署：01:34:17 正式五檔換版，Dashboard PID 45716 換為 38932，01:35:45 DEPLOYED_VERIFIED，未動 Native，未回滾。
+- 測試結果：環境名稱及 verify after 通過。WARN_SERVED_CHANNELS 已另查正式五檔雜湊、公開及本機首頁引用、氣象及 NPC 檔案、health 皆相符，ACTIVE 84。01:32:39 自然事件僅有普隆德拉，未宣稱夢羅克真傳送通過。
+- 下一步：Popper 核對測試專用點播及真測試帳號入口，無公開事件變更。G8L-295 備用技整合保留此次首頁版本。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:33:12 +08:00 | 開始（DEPLOY START）G8L211-weather-9a68b093d
 - Linear 任務：G8L-211
 - 做了什麼：Popper 封版 #1320，夢羅克無城鎮旗標時改合法存點，遺跡導至城鎮，觀賞區保持原規則。原雲端 6b3647c3-b0c4-83e8-b5da-fa94757db08d，model=未回傳 effort=未回傳。
