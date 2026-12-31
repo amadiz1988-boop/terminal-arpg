@@ -46,7 +46,7 @@
   "src/map/persistent_agent_fixture.cpp": "54841c9926dbef962d63265349637c1771745a763b23877d0c8b4cba57c1355f",
   "src/map/persistent_agent_fixture.hpp": "af15c70467766849c07df991b19b7fd2bdb40bb9c51cc24e3e8c583b301c96e0",
   "src/map/persistent_agent_fly_rejection_policy.hpp": "09854719312a4317636517563001f5068c048bf77944e27b4928d45875d96636",
-  "src/map/persistent_agent_gacha.hpp": "437f4dc7bd2345b7c4c2f3b28601fe0de4b44f5012d47d0aabf14f7716629816",
+  "src/map/persistent_agent_gacha.hpp": "0e2e868731d74a973380d486b16885eb61bccdcb58fb4dc5d2c1976a6a675594",
   "src/map/persistent_agent_gacha_hint.hpp": "85bb3d66bc9f2fdf3d68575989ac4c37098d0d28b74204e93ec49e0dd996346a",
   "src/map/persistent_agent_hunt_safety.hpp": "8e8f780f3ed37849359a0712408c5dedd80db1505863b57a1e6f3686d397cc2e",
   "src/map/persistent_agent_idle_death_policy.hpp": "3ccf090697467b9cb2dedcf167d6a308851bcafaddbae2dcdcbaaceab26e1fa9",
@@ -66,8 +66,8 @@
   "src/map/persistent_agent_melee_lease.hpp": "4ded169931d9129ca607928eeeac924e689a6a9f736ab79c58f171055eb9c172",
   "src/map/persistent_agent_nature.hpp": "6f06b3f3043eda4c61ec99463dbc3efde3afccedec39fe8aa4e4a245b55f9bb4",
   "src/map/persistent_agent_navigation_timeout.hpp": "e2591d31d21a415101d46e924e9a9bdbbeba99665803a18e7c7202138b8555e6",
-  "src/map/persistent_agent_notify.cpp": "035cb72cbfc85c358fcf36d1cb94bff62efe46daa2fa40ad3c672ba8b68dc1fa",
-  "src/map/persistent_agent_notify.hpp": "7433de83cd40b16fc28775905f13a5db0100e0b9b12e586b79232dedb7a0d22b",
+  "src/map/persistent_agent_notify.cpp": "8f126076fb8c7fa70f44d82c237f5503ffb4386faf88e60ec903c0f289ee4922",
+  "src/map/persistent_agent_notify.hpp": "9d66ff6955fa691b376abba17cae830e6546bceaa3eced37be1f109c85ee53a6",
   "src/map/persistent_agent_notify_inline.hpp": "590cd4092001b883c3921ae38c58614681dc88d1b81bfc10cb23142f8e8cb0af",
   "src/map/persistent_agent_notify_tcp.hpp": "4b4112f762e72bc55b4cd3b5d8d0b98e0964e72a2ec8ce1f10297fde7c6f7313",
   "src/map/persistent_agent_npc.cpp": "a724806e3c553f888ef2c54cd0cbb2c297efe06b22bf953787506f078d997f7d",
@@ -545,9 +545,9 @@
  "measurement": {
   "frameLimit": 1200,
   "frames": 150,
-  "fullFrameBytes": 1157,
+  "fullFrameBytes": 1180,
   "inventorySlots": 200,
-  "maxFrameBytes": 1157,
+  "maxFrameBytes": 1180,
   "observedWireBytes": {
    "arv": 4,
    "buffs": 4,
@@ -575,7 +575,7 @@
    "nxt": 41,
    "own": 16,
    "owner": 16,
-   "pb": 13,
+   "pb": 133,
    "phase": 16,
    "potion": 68,
    "resident": 4,
@@ -598,6 +598,161 @@
    "y": 10,
    "zeny": 19
   },
+  "passiveDelivery": [
+   {
+    "alreadyDelivered": {
+     "buffsDeltas": 0,
+     "frames": 3,
+     "fullMatch": 1,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1164,
+     "maxFullBytes": 1164
+    },
+    "initial": {
+     "buffsDeltas": 0,
+     "frames": 150,
+     "fullMatch": 0,
+     "fullNull": 1,
+     "matched": 1,
+     "maxBytes": 1180,
+     "maxFullBytes": 1180
+    },
+    "ownerChange": {
+     "buffsDeltas": 1,
+     "frames": 1,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 319,
+     "maxFullBytes": 0
+    },
+    "pass": true,
+    "rawPbBytes": 132,
+    "reconnectClear": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 867,
+     "maxFullBytes": 0
+    },
+    "reconnectLatest": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1005,
+     "maxFullBytes": 0
+    },
+    "rows": 7,
+    "self": 0
+   },
+   {
+    "alreadyDelivered": {
+     "buffsDeltas": 0,
+     "frames": 3,
+     "fullMatch": 1,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1164,
+     "maxFullBytes": 1164
+    },
+    "initial": {
+     "buffsDeltas": 0,
+     "frames": 150,
+     "fullMatch": 0,
+     "fullNull": 1,
+     "matched": 1,
+     "maxBytes": 1180,
+     "maxFullBytes": 1180
+    },
+    "ownerChange": {
+     "buffsDeltas": 1,
+     "frames": 1,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 319,
+     "maxFullBytes": 0
+    },
+    "pass": true,
+    "rawPbBytes": 132,
+    "reconnectClear": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 867,
+     "maxFullBytes": 0
+    },
+    "reconnectLatest": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1005,
+     "maxFullBytes": 0
+    },
+    "rows": 7,
+    "self": 60
+   },
+   {
+    "alreadyDelivered": {
+     "buffsDeltas": 0,
+     "frames": 3,
+     "fullMatch": 1,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1164,
+     "maxFullBytes": 1164
+    },
+    "initial": {
+     "buffsDeltas": 0,
+     "frames": 150,
+     "fullMatch": 0,
+     "fullNull": 1,
+     "matched": 1,
+     "maxBytes": 1180,
+     "maxFullBytes": 1180
+    },
+    "ownerChange": {
+     "buffsDeltas": 1,
+     "frames": 1,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 320,
+     "maxFullBytes": 0
+    },
+    "pass": true,
+    "rawPbBytes": 133,
+    "reconnectClear": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 867,
+     "maxFullBytes": 0
+    },
+    "reconnectLatest": {
+     "buffsDeltas": 1,
+     "frames": 149,
+     "fullMatch": 0,
+     "fullNull": 0,
+     "matched": 1,
+     "maxBytes": 1006,
+     "maxFullBytes": 0
+    },
+    "rows": 7,
+    "self": 258
+   }
+  ],
   "rawBytes": {
    "arv": 89,
    "buffs": 1359,
@@ -625,7 +780,7 @@
    "nxt": 41,
    "own": 16,
    "owner": 16,
-   "pb": 13,
+   "pb": 133,
    "phase": 16,
    "potion": 68,
    "resident": 4,
@@ -693,8 +848,8 @@
    "src/config/packets.hpp": "180f7ddaf5c978af0db7ed26215388265d51f59957ac7173d617870e2cc0964d",
    "src/config/renewal.hpp": "22b15dfb9151bf59f52ea5f319b9d34e66ced204c441d320c8cd2c14fccb61b7",
    "src/config/secure.hpp": "acceb77a295fb4c01eda5feb12f33ac82ad0226753364786b19c470c920f9938",
-   "tools/pa-command-contract/test-tt-field-size.cpp": "695322bd557186e854ef6e1207a74d7d0fe5ac815e5a6bec1309c403ed8bc909",
-   "tools/pa-command-contract/test-tt-field-size.py": "7abf92c56872761326ca40f8aba003b3d935b42639a6717189008b6accf0a40f"
+   "tools/pa-command-contract/test-tt-field-size.cpp": "45d065f5afe2f74ba2e977d4d8585ab1486519ca4edd2ed7e3b4a2246f6dc2ec",
+   "tools/pa-command-contract/test-tt-field-size.py": "ff1093965f7a4c15e9375b0b6ddde185f0ec1298527422ce6764a257bf692898"
   },
   "boundKind": "conservative-native-wire-cap; rawBytes are stress-fixture observations, not exact maxima",
   "fullUpperBoundBytes": 60428
