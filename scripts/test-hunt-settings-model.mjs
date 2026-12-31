@@ -55,6 +55,14 @@ ok(() => assert.equal(editedProfile.payload.huntRelocationEnabled, false));
 ok(() => assert.deepEqual(editedProfile.payload.attackSkillSlots[0], { skillId: 5, level: 7, hpOperator: '', hpPercent: 0, spOperator: '>', spPercent: 50, timeoutMs: 0 }));
 ok(() => assert.deepEqual(editedProfile.payload.hpPotionRules.map((rule) => rule.itemId), [504, 503, 502, 501]));
 
+// Support controls round-trip without inventing conditions on existing rows.
+const support = clone(view);
+support.combat.recoverySkills = [{ skillId: 28, level: 3, enabled: true, hp: 0, minSp: 50, interval: 10 }];
+const supportConfig = applyViewToConfig(base, support).config;
+ok(() => assert.deepEqual(validateCanonicalConfig(supportConfig), []));
+ok(() => assert.deepEqual(viewFromConfig(supportConfig).combat.recoverySkills, support.combat.recoverySkills));
+ok(() => assert.deepEqual(resolveFarmExecutionProfile(supportConfig, { survivalEnabled: true, skillEnabled: true })
+  .payload.selfRecoverySkillSlots, [{ skillId: 28, level: 3, hpOperator: '', hpPercent: 0, spOperator: '>', spPercent: 50, timeoutMs: 10000 }]));
 // 3b. Mage skills: big area magic waits for five monsters and half the SP, above the small ones; a mage starts on skills only.
 const tree = JSON.parse(readFileSync(new URL('../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
 const skillOf = (handle) => Object.values(tree.jobs).flatMap((job) => job.skills).find((skill) => skill.handle === handle);

@@ -131,7 +131,9 @@ export function viewFromConfig(config) {
       mobs: nearest(Number(/^>=\s*(\d+)$/.exec(row.conditions?.monstersCount ?? '')?.[1] ?? 1), LIMITS.skillMobs) }));
   view.combat.recoverySkills = (combat.skills?.selfSkills ?? []).filter((row) => /^\d+$/.test(String(row?.skill ?? '')))
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
-      hp: nearest(percent(row.conditions?.hp, '<') ?? 60, LIMITS.recoveryHp) }));
+      hp: percent(row.conditions?.hp, '<') ?? (row.conditions?.hp ? 60 : 0),
+      ...(row.conditions?.sp ? { minSp: percent(row.conditions.sp, '>') ?? 0 } : {}),
+      ...(Number(row.conditions?.timeout) > 0 ? { interval: Number(row.conditions.timeout) } : {}) }));
   if (Number.isInteger(supply.weightTriggerPercent)) view.supply.weight = clamp(supply.weightTriggerPercent, LIMITS.weight);
   const slots = Number(supply.inventorySlotTrigger);
   view.supply.slotOn = Number.isInteger(slots) && slots < SLOT_TRIGGER_OFF;
@@ -200,7 +202,12 @@ export function applyViewToConfig(config, view, { huntSafety = false, potions = 
   combat.skills.selfSkills = upsertRows(combat.skills.selfSkills ?? [], 'selfSkill', (row) => Number(row.skill),
     (view.combat.recoverySkills ?? []).slice(0, 8).map((row) => ({ ...row, key: Number(row.skillId) })), (row, entry) => {
       row.skill = String(entry.key); row.level = Math.max(1, Math.trunc(entry.level));
-      row.disabled = entry.enabled !== true; row.conditions.hp = '<' + nearest(entry.hp, LIMITS.recoveryHp) + '%';
+      row.disabled = entry.enabled !== true;
+      if (!row.conditions.hp || percent(row.conditions.hp, '<') !== null)
+        row.conditions.hp = entry.hp > 0 ? '<' + entry.hp + '%' : '';
+      if (entry.minSp !== undefined && (!row.conditions.sp || percent(row.conditions.sp, '>') !== null))
+        row.conditions.sp = entry.minSp > 0 ? '>' + entry.minSp + '%' : '';
+      if (entry.interval !== undefined) row.conditions.timeout = entry.interval;
     });
 
   supply.services.buy.enabled = true;

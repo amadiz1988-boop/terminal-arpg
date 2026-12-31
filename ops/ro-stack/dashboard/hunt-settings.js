@@ -226,9 +226,17 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     }).join('');
     const recoveryRows = c.recoverySkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
-      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✚', title: esc(info.name), sub: 'HP 低於 ' + skill.hp + '% 時施放',
-        ctl: sw('combat.recoverySkills.' + index + '.enabled'),
-        below: chips('combat.recoverySkills.' + index + '.hp', LIMITS.recoveryHp.map((value, i) => [value, (i ? '' : 'HP ') + value + '%'])) +
+      const learned = candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned ?? 0;
+      const key = 'combat.recoverySkills.' + index;
+      const conditions = [skill.hp > 0 && 'HP 低於 ' + skill.hp + '%',
+        skill.minSp > 0 && 'SP 高於 ' + skill.minSp + '%', skill.interval > 0 && '施放間隔 ' + skill.interval + ' 秒'].filter(Boolean);
+      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✚', title: esc(info.name) + ' Lv ' + skill.level,
+        sub: (conditions.length ? conditions.join('、') : '符合技能條件時施放') + (learned ? '' : '・尚未學習'),
+        ctl: sw(key + '.enabled'),
+        below: (learned ? stepper(key + '.level', [1, learned, 1]) : '') +
+          chips(key + '.hp', [[0, '不限 HP'], ...LIMITS.recoveryHp.map(value => [value, 'HP < ' + value + '%'])]) +
+          chips(key + '.minSp', [[0, '不限 SP'], ...LIMITS.skillSp.map(value => [value, 'SP > ' + value + '%'])]) +
+          chips(key + '.interval', [[0, '依技能冷卻'], ...[3, 5, 10, 30, 60].map(value => [value, value + ' 秒'])]) +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
     }).join('');
     const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
@@ -240,9 +248,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
       canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
-      group('自身回復技能'),
-      recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
-      canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
+      group('輔助技能'),
+      recoveryRows || '<p class="hs-note">尚未設定輔助技能。</p>',
+      canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入輔助技能</button></div>' : '',
     ].join('');
     return card('一般設定', '', general) + advanced('combat', '技能', adv);
   }
@@ -311,7 +319,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (ui.sheet === 'attack' || ui.sheet === 'recovery') {
       const recovery = ui.sheet === 'recovery';
       const taken = new Set((recovery ? view.combat.recoverySkills : view.combat.attackSkills).map((row) => row.skillId));
-      title = recovery ? '加入回復技能' : '加入攻擊技能';
+      title = recovery ? '加入輔助技能' : '加入攻擊技能';
       items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
         (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
