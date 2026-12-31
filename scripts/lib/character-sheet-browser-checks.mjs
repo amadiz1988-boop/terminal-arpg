@@ -195,10 +195,10 @@ export async function characterSheetChecks({transform, shots} = {}) {
     // An open text on a short phone hides points and reset by itself, so they are looked at with the text closed: there while a skill can go up, gone at the top.
     await phone.setViewportSize({width: 393, height: 852});
     if (await card()) await phone.click('#skillList .skill-tree-section > h3');
-    const points = async () => [await card(), await shown('#skillPoints'), await shown('#resetSkills'), await shown('#skillResetState')];
-    assert.deepEqual(await points(), [false, true, true, true], 'no text open: points and reset are in sight while a skill can go up');
+    const points = async () => [await card(), await shown('#skillPoints'), await phone.locator('#resetSkills, #skillResetState, #skills .cs-reset').count()];
+    assert.deepEqual(await points(), [false, true, 0], 'skill points remain available without reset');
     await skillsPage(row => row.maxLevel, 4);
-    assert.deepEqual(await points(), [false, false, false, false], 'every skill at its top: nothing about points or reset');
+    assert.deepEqual(await points(), [false, false, 0], 'no reset at maximum level');
     await tap('SM_BASH');
     assert.deepEqual([await shown('#skillDetailAdd'), await phone.evaluate(() => [...document.querySelectorAll('#skillList .skill-tree-rank, #skillList .skill-tree-add:not(:disabled)')].length)], [null, 0], 'nor about levels, in the text and on the tiles');
     await phone.keyboard.press('Escape');

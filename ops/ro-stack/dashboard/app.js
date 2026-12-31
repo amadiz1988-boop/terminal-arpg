@@ -5101,7 +5101,6 @@ $('#characterResetConfirm').addEventListener('keydown', (event) => {
 });
 $('#resetStats').onclick = () => void submitCharacterReset('stat');
 $('#skills').addEventListener('click', event => { if (!event.target.closest('.skill-tree-node, .cs-detail, button')) closeSkillDetail(); });
-$('#resetSkills').onclick = () => void submitCharacterReset('skill');
 setInterval(() => {
   const charId = Number(lastState?.character?.charId ?? 0);
   if (charId !== characterResetCharId) {

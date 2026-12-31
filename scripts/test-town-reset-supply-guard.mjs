@@ -254,7 +254,8 @@ test('button layer: town (not hub) and reset while supplying send nothing and sh
     assert.equal(town.sent, false, `town ${phase}/${supplyPhase}`);
     assert.equal(town.opened, false, 'the confirm dialog does not open');
     assert.deepEqual(town.notices, [TEXT]);
-    for (const type of ['stat', 'skill']) {
+    {
+      const type = 'stat';
       const reset = await pressReset(state, type);
       assert.equal(reset.sent, false, `reset ${type} ${phase}/${supplyPhase}`);
       assert.equal(reset.confirms, 0, 'the reset confirm dialog does not open');
@@ -268,7 +269,7 @@ test('button layer: town (not hub) and reset while supplying send nothing and sh
   assert.equal(late.sent, false);
   assert.deepEqual(late.notices, [TEXT]);
   // Supply starts while the reset confirm is open: the send is refused too.
-  const lateReset = await pressReset(browserState(supplyFrames('AUTO_FARM')), 'skill', { changeTo: browserState(supplyFrames('RETURN_TO_FARM')) });
+  const lateReset = await pressReset(browserState(supplyFrames('AUTO_FARM')), 'stat', { changeTo: browserState(supplyFrames('RETURN_TO_FARM')) });
   assert.equal(lateReset.confirms, 1);
   assert.equal(lateReset.sent, false);
   assert.equal(lateReset.notice, TEXT);
@@ -276,6 +277,9 @@ test('button layer: town (not hub) and reset while supplying send nothing and sh
   const idle = browserState(supplyFrames('AUTO_FARM'));
   assert.deepEqual((await pressTown(idle, TOWN)).calls.map(([url, payload]) => [url, payload.mapId]), [['/api/world-map-teleport', TOWN]]);
   assert.equal((await pressReset(idle)).sent, true);
+  const retired = await pressReset(idle, 'skill');
+  assert.equal(retired.confirms, 0);
+  assert.equal(retired.sent, false);
 });
 
 const PHASES = ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'AUTO_FARM', 'IDLE', 'SUPPLY_HOME_REQUIRED', 'DEATH_TOWN_MAINTENANCE', null];

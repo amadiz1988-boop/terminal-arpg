@@ -35,8 +35,8 @@ const CHECKS = {
       resetRemainingSeconds: () => state.cool, characterResetPending: null, characterResetBusy: false, duration: () => state.time, sessionStartedAt: 0, sessionEndedAt: null, lastState: null, nativeLogSyncedAt: 0, lastEventAt: 0, currentRunning: true, renderNativeLogFreshness() {} });
     const tick = /^setInterval\((\(\) => \{(?:(?!^\}, 1000\);)[\s\S])*?duration\(sessionStartedAt[\s\S]*?^\}), 1000\);/m.exec(source)[1]; vm.runInContext(`globalThis.huntClock = ${tick};`, p.c); // 掛機時間那個一秒計時器
     state.time = '00:00:01'; const all = () => { p.c.renderMinimapFreshness(); p.c.renderCharacterResetState(); p.c.huntClock(); };
-    assert.equal(p.did(all).length, 3 + 2 + 1, '第一次都寫（按鈕本來就能按，不用寫）'); assert.deepEqual(p.did(all), [], '值一樣：一個字都不寫');
-    state.time = '00:00:02'; assert.deepEqual(p.did(all), ['#duration textContent'], '只有時間變了'); state.cool = 5; assert.deepEqual(p.did(all).sort(), ['#resetSkills disabled', '#resetStats disabled', '#skillResetState textContent', '#statResetState textContent']);
+    assert.equal(p.did(all).length, 3 + 1 + 1, '第一次都寫（按鈕本來就能按，不用寫）'); assert.deepEqual(p.did(all), [], '值一樣：一個字都不寫');
+    state.time = '00:00:02'; assert.deepEqual(p.did(all), ['#duration textContent'], '只有時間變了'); state.cool = 5; assert.deepEqual(p.did(all).sort(), ['#resetStats disabled', '#statResetState textContent']);
     state.live = false; assert.deepEqual(p.did(all), ['#mapFreshness textContent', '#mapFreshness data-state', '#mapFreshness title']); assert.equal(p.$('#mapFreshness').textContent, '資料延遲 100 毫秒');
     p.html.add('odin-fs'); state.age = 900; state.time = '00:00:03'; assert.deepEqual(p.did(() => { p.c.renderMinimapFreshness(); p.c.huntClock(); }), [], '全螢幕蓋著：不畫');
     p.html.delete('odin-fs'); p.did(all); assert.deepEqual([p.$('#mapFreshness').textContent, p.$('#duration').textContent], ['資料延遲 900 毫秒', '00:00:03'], '離開全螢幕補上');

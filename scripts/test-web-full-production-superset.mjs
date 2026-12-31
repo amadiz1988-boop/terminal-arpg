@@ -28,7 +28,7 @@ check(ids.length === new Set(ids).size, 'DOM ids are unique after source integra
 for (const match of html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="\/([^"?]+\.(?:js|css))(?:\?[^\"]*)?"/g))
   check(existsSync(`${web}/${match[1]}`), `missing entrypoint asset ${match[1]}`);
 for (const id of [
-  'skillList', 'skillResetState', 'skillNotice', 'characterResetConfirm',
+  'skillList', 'skillPoints', 'skillNotice', 'characterResetConfirm',
   'worldMapStatus', 'worldMapSavedTown', 'roFloorTheme', 'quickAudio',
   'configEditor', 'discordLoginButton', 'discordRequiredGate',
   'discordRequiredLink', 'discordRequiredMessage',
