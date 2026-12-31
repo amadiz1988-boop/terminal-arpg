@@ -1,3 +1,13 @@
+## 2026-12-31 19:22:47 +08:00 | 完成（DEPLOY RESULT PASS）裝備插卡 Web
+- Linear 任務：G8L-211
+- 做了什麼：正式發布商店有洞武器的插卡操作修正及裝備已插卡片顯示。部署 ID G8L211-card-fc335bfa，台灣時間 19:19:49 切換五個檔案。
+- 動到的分支和 commit SHA：feat/G8L-211-card-dialog，fc335bfa6a717a54ae4ee9678f3a4bbbefa7ad49。
+- 推送結果：候選和開始紀錄已推送並同步 Linear。
+- 有沒有部署：有。DEPLOYED_VERIFIED，Dashboard PID 7784 到 29356。Login、Char、Map 未重啟。原檔備份及正式收據已保留。
+- 測試結果：部署後環境名稱及健康 PASS。正式玩家站已核對 app.js、player-items.js、game-glass.css 送出雜湊以及新版 HTML 插卡入口。發布工具對整站資源巡檢與既有 Map 啟動日誌有警告，本批檔案及服務實際查驗通過。玩家實際插卡待回報。
+- 下一步：收實機驗收，核對新插卡的武器詳情。
+- 需要使用者決定的事：無。
+
 ## 2026-12-31 19:18:29 +08:00 | 開始（DEPLOY START）裝備插卡 Web
 - Linear 任務：G8L-211
 - 做了什麼：依使用者指示立即單項發布，正式健康與網頁讀回後通知玩家實測。檔案限 app.js、player-items.js、game-glass.css、index.html、stick-follow-lab.html。部署 ID G8L211-card-fc335bfa。
