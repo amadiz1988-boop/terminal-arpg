@@ -1,3 +1,13 @@
+## 2027-01-01 01:12:50 +08:00 | 開始（DEPLOY START）G8L211-gear-86409d1a5
+- Linear 任務：G8L-211
+- 做了什麼：僅修正裝備及服飾欄。已在正式測試角重現 cw 兩欄有效、網頁空白。Volta 整合，Boyle 驗收，原 Cloud 6b367551-813c-83ec-ba8f-15eaa4ce40bb，model=未回傳 effort=未回傳。
+- 分支與 commit：feat/G8L-211-card-dialog 的 2ee25804b 與 2998043a9 登入補繪，對應現役 677311b33，加名稱延遲修正。獨立標籤 G8L-211-gear-86409d1a5，SHA 86409d1a55414d31c0ea2128ce878729055923ef。
+- 推送結果：GitHub 已讀回，未合併 main。
+- 部署：正式 Web 單項，app.js、player-character.js、player-items.js、state-delta.js、wardrobe-session.mjs、index.html 及 poc/minimap-live-combat/index.html。版本索引保留 371fc0203 與 60。依已授重啟 Dashboard，短暫重連，僅備份七檔，不動 Native 或資料表。舊 PID 23172。
+- 測試結果：冷開及切角 4/4、整合 6/6、離線換檔及回復 7/7、單一 runtime 及正式 dry run 通過，84 ACTIVE。
+- 下一步：依 deploy-211 本項換檔後核對健康、環境名稱、實際服務檔與測試帳號畫面。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:03:59 +08:00 | 開始（霸體 8 個人常駐候選）
 - Linear 任務：G8L-295
 - 做了什麼：依 01:00 定案，霸體本人常駐可取消七次結束，保留魔防、抗硬直及合法地圖與 255 原連線資格。其他未核准招式僅覆核。
