@@ -96,6 +96,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const catalogById = new Map();
   const skillInfo = (id) => catalogById.get(Number(id)) ??
     { id, handle: '', name: '技能 #' + id, maxLevel: 1 };
+  const isSupportSkill = (skill) => skill.automationMode === 'selfRecovery' ||
+    (skill.automationMode === 'selfBuff' && Boolean(skill.automationStatus));
   const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
     .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
   let renderedSkills = '';
@@ -225,7 +227,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       const info = skillInfo(skill.skillId);
       const learned = candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned ?? 0;
       const key = 'combat.recoverySkills.' + index;
-      const conditions = [skill.hp > 0 && 'HP 低於 ' + skill.hp + '%',
+      const conditions = [info.automationMode === 'selfBuff' && '效果消失', skill.hp > 0 && 'HP 低於 ' + skill.hp + '%',
         skill.minSp > 0 && 'SP 高於 ' + skill.minSp + '%', skill.interval > 0 && '施放間隔 ' + skill.interval + ' 秒'].filter(Boolean);
       return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✚', title: esc(info.name) + ' Lv ' + skill.level,
         sub: (conditions.length ? conditions.join('、') : '符合技能條件時施放') + (learned ? '' : '・尚未學習'),
@@ -237,7 +239,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
     }).join('');
     const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
-    const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
+    const canRecover = candidates.some((skill) => skill.learned > 0 && isSupportSkill(skill) && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const adv = [
       group('攻擊技能（由上往下優先）'),
@@ -318,9 +320,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       const taken = new Set((recovery ? view.combat.recoverySkills : view.combat.attackSkills).map((row) => row.skillId));
       title = recovery ? '加入輔助技能' : '加入攻擊技能';
       items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
-        (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
+        (recovery ? isSupportSkill(skill) : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
-          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned, ctl: '<span class="hs-check"></span>' }) + '</button>');
+          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned + (skill.automationMode === 'selfBuff' ? '・效果消失後補放' : ''), ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
     } else if (MOB_LISTS[ui.sheet]) {
       const kind = ui.sheet, other = MOB_LISTS[kind].other;
@@ -540,7 +542,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);
     else if (d.unkeep) view.supply.keepExtra = view.supply.keepExtra.filter((id) => id !== Number(d.unkeep));
     else if (d.pick === 'attack') { addAttackSkill(view.combat, skillInfo(d.id), d.level, ctx().classId); ui.sheet = null; }
-    else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
+    else if (d.pick === 'recovery') {
+      const skill = skillInfo(d.id);
+      const buff = skill.automationMode === 'selfBuff';
+      view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: buff ? 0 : 60 });
+      ui.sheet = null;
+    }
     else if (d.unavoid) view.combat.avoid = view.combat.avoid.filter((id) => id !== Number(d.unavoid));
     else if (d.unpriority) view.combat.priority = view.combat.priority.filter((id) => id !== Number(d.unpriority));
     else if (MOB_LISTS[d.pick]) { const id = Number(d.id); const list = view.combat[d.pick]; const at = list.indexOf(id);
