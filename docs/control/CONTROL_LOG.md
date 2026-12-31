@@ -1,3 +1,13 @@
+## 2027-01-01 01:33:12 +08:00 | 開始（DEPLOY START）G8L211-weather-9a68b093d
+- Linear 任務：G8L-211
+- 做了什麼：Popper 封版 #1320，夢羅克無城鎮旗標時改合法存點，遺跡導至城鎮，觀賞區保持原規則。原雲端 6b3647c3-b0c4-83e8-b5da-fa94757db08d，model=未回傳 effort=未回傳。
+- 分支與 commit：fix/weather-morocc-town-landing 的 eab3c5f，保留正式掛機修復 890aee817 及原換行，獨立標籤 G8L-211-weather-9a68b093d，9a68b093df371804b7420f13b21b5ab859307083。
+- 推送結果：GitHub 已讀回，未合併 main。
+- 部署：正式 Web command-admission.mjs、dashboard.mjs、odin-weather-spots.mjs、player-world-map-projection.mjs 及首頁版本，限五檔及其備份，執行 Dashboard 重啟，短暫重連。Native、資料庫、天氣排程不變。
+- 測試結果：核對實際前值、四檔原 PR 增量及首頁唯一引用，原 PR 11/11、現役 10/11 的單一舊斷言已在現役前值重現，真圖投影及 16 頁版本通過。SINGLE_RUNTIME_OK，正式 dry run 0 blocker。
+- 下一步：驗證實際檔案、前後環境與 health，測試帳號正式傳送另驗，無真事件時不宣稱已驗。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:29:05 +08:00 | 完成（已授小修分線收件與候選核對）
 - Linear 任務：G8L-211
 - 做了什麼：接 9233c2629。Confucius 核 #1319 正式 Native 基準及測試准入。Popper 封 #1320 四檔和首頁。Noether 收 NPC 對話及 B 渲染證據。中控承接正式准入。
