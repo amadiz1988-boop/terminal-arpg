@@ -336,6 +336,23 @@ function itemNode(item) {
   context.attachItemDetailData(node, item, resolveEquipmentAsset(item));
   return node.dataset.itemAction;
 }
+test('merchant equipment in existing slots appears as gear and queues the ordinary equip action', async () => {
+  const bag = [{i: 10, id: 1701, n: 1}, {i: 11, id: 2403, n: 1, eq: 64}];
+  const worn = [[64, 2403, 0]];
+  const context = dashboard(nativeFrame(bag, worn));
+  const snapshot = await context.currentCharacterLiveSnapshot({characterId: CID});
+  assert.deepEqual(pick(snapshot.inventory[0], ['category', 'equipTarget', 'equippable']),
+    {category: 'equipment', equipTarget: 34, equippable: true});
+  assert.equal(itemNode(snapshot.inventory[0]), 'equip');
+  assert.equal(itemNode(snapshot.inventory[1]), 'unequip');
+  const {seen, request} = commandQueue(context);
+  assert.equal((await request('equip', 10)).status, 'QUEUED');
+  assert.deepEqual(seen.stored.payload, {itemId: 1701, inventoryIndex: 10, inventoryGeneration: GEN});
+  const {nativeEquipment} = stateDelta();
+  assert.equal(nativeEquipment(worn, snapshot.inventory)[0].slot, 'shoes');
+  assert.equal(nativeEquipment(worn, snapshot.inventory)[0].inventoryIndex, 11);
+});
+
 for (const { name, worn, slots } of ACCESSORY_CASES) {
   test(`U2 accessory ring equips with accessory slots ${name}: push read model, /api/state and browser node`, async () => {
     const frame = { epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {}, f: { job: 24, rev: 9, inv: { gen: GEN, n: slots.length + 1, d: [RING, ...slots] }, equip: worn } };
