@@ -2311,8 +2311,7 @@ function afkStatusLabel(state, activeTask = false) {
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
 const huntBuffIcon = Object.freeze({
-  33: ['angelus', '天使之障壁'], 75: ['gloria', '幸運之頌歌'], 155: ['shout', '大聲吶喊'],
-  355: ['aurablade', '靈氣劍'], 366: ['magicpower', '魔力增幅'], 380: ['truesight', '狙殺瞄準'], 475: ['preserve', '自由保護'],
+  383: ['windwalk', '風之步'], 475: ['preserve', '自由保護'],
 });
 let huntBuffDisplayKey = '';
 function paintHuntBuffIcons(state) {

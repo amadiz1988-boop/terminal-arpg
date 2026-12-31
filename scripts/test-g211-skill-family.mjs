@@ -579,26 +579,30 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
     });
     await page.locator('#configEditor [data-sheet="recovery"]').evaluate(node => node.click());
     assert.equal(await page.locator('[data-pick="recovery"][data-id="28"]').getAttribute('data-level'), '2');
-    assert.equal(await page.locator('[data-pick="recovery"][data-id="33"]').count(), 0);
+    assert.equal(await page.locator('[data-pick="recovery"][data-id="33"]').count(), 1);
     await page.locator('[data-close-sheet]').evaluate(node => node.click());
     const effects = page.locator('[data-passive-buffs]');
-    assert.match(await effects.textContent(), /等候伺服器確認/);
     await page.evaluate(() => {
-      stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 2, f: {pb: [[33, 8, 99], [355, 3, 7]]}});
+      lastState.derived.skills.push({id: 475, level: 1, up: false});
       GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
     });
-    assert.match(await effects.textContent(), /天使之護 Lv 8.*他人提供/);
-    assert.match(await effects.textContent(), /靈氣劍 Lv 3.*自身提供/);
+    assert.match(await effects.textContent(), /等候伺服器確認/);
+    await page.evaluate(() => {
+      stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 2, f: {pb: [[33, 8, 99], [383, 8, 99], [475, 1, 7]]}});
+      GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
+    });
+    assert.match(await effects.textContent(), /風之步 Lv 8.*他人提供/);
+    assert.match(await effects.textContent(), /自由保護 Lv 1.*自身提供/);
     await page.evaluate(() => {
       stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 3, f: {pb: []}});
       GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
     });
-    assert.match(await effects.textContent(), /天使之護 Lv 3.*未生效/);
-    assert.doesNotMatch(await effects.textContent(), /靈氣劍|他人提供|自身提供/);
+    assert.match(await effects.textContent(), /自由保護 Lv 1.*未生效/);
+    assert.doesNotMatch(await effects.textContent(), /風之步|天使之護|他人提供|自身提供/);
     assert.match(await page.locator('#log').textContent(), /二刀連擊觸發/);
     assert.equal(await page.locator('#log .passive-proc').count(), 1);
     assert.deepEqual(await page.evaluate(() => lastState.derived.skills), [
-      {id: 5, level: 3, up: false}, {id: 8, level: 2, up: false}, {id: 28, level: 2, up: false}, {id: 33, level: 3, up: false}, {id: 48, level: 4, up: false},
+      {id: 5, level: 3, up: false}, {id: 8, level: 2, up: false}, {id: 28, level: 2, up: false}, {id: 33, level: 3, up: false}, {id: 48, level: 4, up: false}, {id: 475, level: 1, up: false},
     ], 'catalog presentation never alters the authoritative rows');
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
@@ -613,13 +617,13 @@ test('original passive buff icons only show beside the hunt during field combat'
       const page = await openPage(browser, server, viewport);
       await page.locator('[data-tab="hunt"]').first().evaluate(node => node.click());
       const show = (patch = {}) => page.evaluate(patch => paintHuntBuffIcons({
-        derived: {runtimePhase: 'AUTO_FARM', map: 'prt_fild08', grindMap: 'prt_fild08', passiveBuffs: [[33, 8, 99]], ...patch},
+        derived: {runtimePhase: 'AUTO_FARM', map: 'prt_fild08', grindMap: 'prt_fild08', passiveBuffs: [[33, 8, 99], [383, 8, 99]], ...patch},
       }), patch);
       const rail = page.locator('#huntPassiveBuffs');
       await show();
       assert.equal(await rail.isVisible(), true);
-      assert.equal(await rail.locator('img').getAttribute('src'), '/ro/client/status/angelus.png');
-      assert.equal(await rail.locator('img').getAttribute('alt'), '天使之障壁 Lv 8');
+      assert.equal(await rail.locator('img').getAttribute('src'), '/ro/client/status/windwalk.png');
+      assert.equal(await rail.locator('img').getAttribute('alt'), '風之步 Lv 8');
       const iconBox = await rail.locator('img').boundingBox();
       const combatBox = await page.locator('#hunt .combat-window').boundingBox();
       assert.ok(iconBox.x >= combatBox.x && iconBox.x < combatBox.x + 40);

@@ -50,6 +50,14 @@
       "sha256": "b48edde35208487dc2108f1d0178f1d7cb9e901f18bf1445d1233b5652939647",
       "bytes": 1042
     },
+    "383": {
+      "status": "EFST_WINDWALK",
+      "source": "data0.grf:data\\texture\\effect\\icon06.tga",
+      "sourceSha256": "044e4f3f79339ef7916fb8aad1bdf1a5e6ed2a156c58e49cb63d6c5b86882f23",
+      "file": "windwalk.png",
+      "sha256": "cc0633d1cd5a5fe6c007756c2b6389a6a48a8ca25562d06857a3dbb18a090ce7",
+      "bytes": 1295
+    },
     "475": {
       "status": "EFST_PRESERVE",
       "source": "data0.grf:data\\texture\\effect\\i_프리저브.tga",

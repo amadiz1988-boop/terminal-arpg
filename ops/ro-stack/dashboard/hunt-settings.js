@@ -14,8 +14,8 @@ const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
 // Match the Renewal Native hunt aura list.
-const HUNT_AURA = new Map([[355, 'self'], [366, 'self'], [380, 'self'], [475, 'self'], [33, 'area'], [75, 'area'], [155, 'area']]);
-const auraNames = new Map([[33, '天使之護'], [75, '摩利真福'], [155, '大聲吶喊'], [355, '靈氣劍'], [366, '魔力增幅'], [380, '狙殺瞄準'], [475, '自由保護']]);
+const HUNT_AURA = new Map([[383, 'area'], [475, 'self']]);
+const auraNames = new Map([[383, '風之步'], [475, '自由保護']]);
 const auraText = (kind) => kind === 'area' ? '18 格範圍光環・無消耗' : '自身常駐光環・無消耗';
 let skillTreePromise;
 // Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
@@ -248,7 +248,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && isSupportSkill(skill) && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const effects = ctx().passiveBuffs;
-    const active = new Map((Array.isArray(effects) ? effects : []).map(effect => [Number(effect[0]), effect]));
+    const active = new Map((Array.isArray(effects) ? effects : []).filter(([id]) => HUNT_AURA.has(Number(id))).map(effect => [Number(effect[0]), effect]));
     const learned = new Map(candidates.filter(skill => HUNT_AURA.has(Number(skill.id))).map(skill => [Number(skill.id), skill.learned]));
     const passiveRows = [...new Set([...active.keys(), ...learned.keys()])].map(id => {
       const info = skillInfo(id), kind = HUNT_AURA.get(id), effect = active.get(id);
