@@ -42,6 +42,24 @@
       "mode": "RGBA",
       "sourceRgbaSha256": "31705ec0632a8647c775f4a5ae038e9f21fe4ea7e532f663e8c8a4ef6f0d5b6f",
       "rgbaPixelsEqual": true
+    },
+    "8": {
+      "skill": "SM_ENDURE",
+      "status": "EFST_ENDURE",
+      "clientStatusId": 1,
+      "source": "data0.grf:data\\texture\\effect\\인듀어.tga",
+      "sourceSha256": "f54b9ddab8fb4454bccfd49de8da7a96a331b776dd9cde186d28fae466bf82ab",
+      "sourceBytes": 4140,
+      "sourceRgbaSha256": "04dfc7982171ee21c41f35d48cc0f9f2bc61f8b15629af8b1f10a3ba91b32cc9",
+      "freshGrfMatch": true,
+      "file": "endure.png",
+      "runtimePath": "/ro/client/status/endure.png",
+      "sha256": "bdb26c845e4680587b19e5811d43eea9d827582741fa8c39247b926fab6d4229",
+      "bytes": 878,
+      "width": 32,
+      "height": 32,
+      "mode": "RGBA",
+      "rgbaPixelsEqual": true
     }
   }
 }

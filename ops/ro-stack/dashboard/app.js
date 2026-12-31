@@ -2375,6 +2375,7 @@ function afkStatusLabel(state, activeTask = false) {
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
 const huntBuffIcon = Object.freeze({
+  8: ['endure', '霸體'],
   29: ['inc-agi', '加速術', 'AL_INCAGI'],
   33: ['angelus', '天使之障壁', 'AL_ANGELUS'],
   34: ['blessing', '天使之賜福', 'AL_BLESSING'],
@@ -2404,7 +2405,7 @@ function paintHuntBuffIcons(state) {
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
   const icons = hunting && Array.isArray(live.passiveBuffs) && isHuntBuffMap(map)
     ? live.passiveBuffs.filter(([id,, source]) => Object.hasOwn(huntBuffIcon, id) &&
-      ((id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
+      ((id !== 8 && id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
   const key = JSON.stringify(icons);
   if (key === huntBuffDisplayKey) return;
   huntBuffDisplayKey = key;

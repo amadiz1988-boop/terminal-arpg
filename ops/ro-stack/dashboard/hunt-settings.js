@@ -248,7 +248,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const {passiveBuffs: effects, characterId, buffIcons = {}} = ctx();
     const sharedRows = Object.entries(buffIcons).map(([key, [, name, handle]]) => {
       const id = Number(key);
-      if (id === 60 || id === 258) return '';
+      if (id === 8 || id === 60 || id === 258) return '';
       const active = effects?.find(([skill]) => skill === id);
       const level = active?.[1] ?? candidates.find(skill => Number(skill.id) === id)?.learned;
       if (!level) return '';
@@ -258,6 +258,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         title: esc(name) + ' Lv ' + esc(level), sub: status});
     }).join('');
     const passiveRow = [
+      [8, 'SM_ENDURE', '霸體', null],
       [60, 'KN_TWOHANDQUICKEN', '雙手劍加速', '雙手劍'],
       [258, 'CR_SPEARQUICKEN', '長矛加速術', '單手矛或雙手矛'],
     ].map(([id, handle, name, weapon]) => {
@@ -266,7 +267,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       return effect || learned ? row({
         icon: effect ? SKILL(handle) : null,
         title: name + ' Lv ' + (effect?.[1] ?? learned),
-        sub: '僅自身・需' + weapon + '・' + (effect ? '生效中' : Array.isArray(effects) ? '未生效' : '等候伺服器確認'),
+        sub: '僅自身・' + (weapon ? '需' + weapon : '狩獵時') + '・' + (effect ? '生效中' : Array.isArray(effects) ? '未生效' : '等候伺服器確認'),
       }) : '';
     }).join('');
     const adv = [
