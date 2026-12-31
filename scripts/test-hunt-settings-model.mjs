@@ -86,7 +86,7 @@ const odd = clone(mageConfig); odd.combat.skills.attackSlots[0].conditions.monst
 ok(() => assert.equal(resolveFarmExecutionProfile(odd, { survivalEnabled: true, skillEnabled: true }).ok, false));
 // Other jobs keep today's defaults, and a mage's own choice of style is not touched again.
 const knight = defaultHuntView(); addAttackSkill(knight.combat, skillOf('KN_BOWLINGBASH'), 10, 7);
-ok(() => assert.deepEqual([knight.combat.style, knight.combat.attackSkills[0].sp, knight.combat.attackSkills[0].mobs], ['MELEE_DAMAGE', 30, 1]));
+ok(() => assert.deepEqual([knight.combat.style, knight.combat.attackSkills[0].sp, knight.combat.attackSkills[0].mobs], ['HYBRID_DAMAGE', 30, 1]));
 const chosen = defaultHuntView(); chosen.combat.style = 'HYBRID_DAMAGE'; addAttackSkill(chosen.combat, skillOf('MG_FIREBOLT'), 10, 2);
 ok(() => assert.equal(chosen.combat.style, 'HYBRID_DAMAGE'));
 

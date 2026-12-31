@@ -14,7 +14,7 @@ const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
 // Match the Native hunt aura list. Concentration's aura carries only its self stat bonus.
-const HUNT_AURA = new Map([[45, 'self'], [355, 'self'], [475, 'self'], [33, 'area'], [155, 'area']]);
+const HUNT_AURA = new Map([[355, 'self'], [475, 'self'], [33, 'area'], [155, 'area']]);
 const auraNames = new Map([[355, '靈氣劍'], [475, '自由保護']]);
 const auraText = (kind) => kind === 'area' ? '18 格範圍光環・無消耗' : '自身常駐光環・無消耗';
 let skillTreePromise;
@@ -255,6 +255,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     }).join('');
     const adv = [
       group('攻擊技能（由上往下優先）'),
+      c.style === 'MELEE_DAMAGE' && enabled.length
+        ? '<p class="hs-note">目前只用普攻。選擇「普攻＋技能」或「只用技能」即可施放下列技能。</p>' : '',
       attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
       c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
@@ -428,8 +430,10 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       if (!scope.isCurrent()) return;
       catalogById.clear();
       for (const job of Object.values(skillTree?.jobs ?? {})) {
-        for (const skill of job.skills ?? []) catalogById.set(Number(skill.id), skill);
+        for (const skill of job.skills ?? []) catalogById.set(Number(skill.id),
+          Array.isArray(skillTree.huntAttacks) && ATTACK_MODES.includes(skill.automationMode) ? {...skill, automationMode: null} : skill);
       }
+      for (const skill of skillTree?.huntAttacks ?? []) catalogById.set(skill.id, {...catalogById.get(skill.id), ...skill});
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;

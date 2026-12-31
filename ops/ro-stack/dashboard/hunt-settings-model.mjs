@@ -72,12 +72,13 @@ export const ATTACK_MODES = Object.freeze(['attack', 'attackSelf', 'attackGround
 const SMALL_MAGIC = new Set(['MG_NAPALMBEAT', 'MG_SOULSTRIKE', 'MG_COLDBOLT', 'MG_FROSTDIVER', 'MG_FIREBOLT', 'MG_LIGHTNINGBOLT', 'AL_HOLYLIGHT']);
 const MAGE_CLASSES = new Set([2, 9, 16, 4003, 4010, 4017, 4025, 4032, 4039]);
 // A newly picked skill: big magic waits for a crowd (when it hits an area) and half the SP, and goes above the small ones, so
-// the small ones fill in while its conditions are not met. A mage without skills so far starts on skills only.
+// the small ones fill in while its conditions are not met. A first skill enables skill combat.
 export function addAttackSkill(combat, skill, level, classId) {
   const magic = skill.type === 'Magic', small = SMALL_MAGIC.has(skill.handle), big = magic && !small;
   const row = { skillId: Number(skill.id), level: Number(level) || 1, enabled: true, sp: big ? 50 : magic ? 10 : 30, mobs: big && skill.area ? 5 : 1 };
   const at = big ? combat.attackSkills.findIndex((entry) => entry.sp < 50) : -1;
-  if (MAGE_CLASSES.has(Number(classId)) && !combat.attackSkills.length && combat.style === 'MELEE_DAMAGE') combat.style = 'SKILL_CAST';
+  if (!combat.attackSkills.length && combat.style === 'MELEE_DAMAGE')
+    combat.style = MAGE_CLASSES.has(Number(classId)) ? 'SKILL_CAST' : 'HYBRID_DAMAGE';
   combat.attackSkills.splice(at < 0 ? combat.attackSkills.length : at, 0, row);
 }
 

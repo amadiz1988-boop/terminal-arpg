@@ -527,7 +527,11 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       {id: 48, handle: 'TF_DOUBLE', name: '二刀連擊', maxLevel: 10},
     ]}, '1': {skills: [
       {id: 19, handle: 'MG_FIREBOLT', name: '火箭術', maxLevel: 10, automationMode: 'attack'},
-    ]}}};
+    ]}}, huntAttacks: [
+      {id: 5, handle: 'SM_BASH', name: '狂擊', automationMode: 'attack'},
+      {id: 19, handle: 'MG_FIREBOLT', name: '火箭術', automationMode: 'attack'},
+      {id: 2005, handle: 'RK_WINDCUTTER', name: '風壓飛刃', automationMode: 'attackSelf', area: true},
+    ]};
     await page.route('**/ro/data/skill-trees.json*', route => route.fulfill({json: catalog}));
     await page.evaluate(async catalog => {
       const {defaultCanonicalConfig} = await import('/config-schema.mjs');
@@ -535,7 +539,10 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       lastState = {character: {charId: 7, classId: 0}, derived: {}};
       stateDeltaClient.handle('full', {cid: 7, epoch: 'hunt', seq: 1, f: {sk: {reset: true, rows: [[5, 3, false], [8, 2, false], [28, 2, false], [33, 3, false], [48, 4, false]], removed: [], more: false}}});
       await GhostIslandHuntSettings.mount(document.querySelector('#configEditor'), {getContext: huntSettingsContext,
-        adapter: {getConfig: async () => ({config: defaultCanonicalConfig(0), execution: {editable: true}})}});
+        adapter: {
+          getConfig: async () => ({config: defaultCanonicalConfig(0), execution: {editable: true, capabilities: {'supply.weightTriggerPercent': 'SUPPORTED'}}}),
+          putConfig: async ({config}) => { window.savedLearnedHuntConfig = config; return {config}; },
+        }});
       document.querySelector('#configEditor [data-adv="combat"]').open = true;
       renderEventDelta(['攻擊 波利 (1002) 造成 10*2 傷害'], true);
     }, catalog);
@@ -546,14 +553,30 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
     assert.equal(await page.locator('[data-pick="attack"][data-id="19"]').count(), 0);
     await page.evaluate(() => {
       lastState.derived.skills.push({id: 19, level: 1, up: false});
+      lastState.derived.skills.push({id: 2005, level: 4, up: false});
       GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
     });
     assert.equal(await page.locator('[data-pick="attack"][data-id="19"]').getAttribute('data-level'), '1');
+    assert.equal(await page.locator('[data-pick="attack"][data-id="2005"]').getAttribute('data-level'), '4');
+    await page.locator('[data-pick="attack"][data-id="2005"]').evaluate(node => node.click());
+    await page.locator('[data-k="combat.attackSkills.0.mobs"][data-v="3"]').evaluate(node => node.click());
+    await page.locator('[data-save]').evaluate(node => node.click());
+    await page.waitForFunction(() => !!window.savedLearnedHuntConfig);
+    const savedAttack = await page.evaluate(() => window.savedLearnedHuntConfig.combat);
+    assert.equal(savedAttack.profile, 'HYBRID_DAMAGE');
+    assert.equal(savedAttack.skills.attackSlots[0].skill, '2005');
+    assert.equal(Number(savedAttack.skills.attackSlots[0].level), 4);
+    assert.equal(savedAttack.skills.attackSlots[0].conditions.monstersCount, '>= 3');
+    const {resolveFarmExecutionProfile} = await import('../ops/ro-stack/dashboard/farm-execution-profile.mjs');
+    const config = await page.evaluate(() => window.savedLearnedHuntConfig);
+    const start = resolveFarmExecutionProfile(config, {skillEnabled: true, survivalEnabled: true});
+    assert.equal(start.ok, true);
+    assert.deepEqual(start.payload.attackSkillSlots.map(({skillId, level, minMonsters}) => [skillId, level, minMonsters]), [[2005, 4, 3]]);
     await page.evaluate(() => {
+      lastState.derived.skills.pop();
       lastState.derived.skills.pop();
       GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
     });
-    await page.locator('[data-close-sheet]').evaluate(node => node.click());
     await page.locator('#configEditor [data-sheet="recovery"]').evaluate(node => node.click());
     assert.equal(await page.locator('[data-pick="recovery"][data-id="28"]').getAttribute('data-level'), '2');
     assert.equal(await page.locator('[data-pick="recovery"][data-id="33"]').count(), 0);

@@ -10,6 +10,8 @@ function compatibleSelfSkill(row) {
   if (row.isSelfSkill !== true) return false;
   try {
     skillMetadata ??= JSON.parse(readFileSync(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
+    if (Array.isArray(skillMetadata.huntAttacks))
+      return skillMetadata.huntAttacks.some(skill => skill.id === Number(row.skill) && skill.automationMode === 'attackSelf');
     return Object.values(skillMetadata.jobs).some(job => job.skills.some(skill =>
       skill.id === Number(row.skill) && skill.targetType === 'Self' && skill.automationMode === 'attackSelf'));
   } catch { return false; }

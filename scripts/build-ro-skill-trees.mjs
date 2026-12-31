@@ -2,8 +2,39 @@ import { readFile, writeFile } from 'node:fs/promises';
 import yaml from 'js-yaml';
 import { loadJobTable } from './build-ro-job-table.mjs';
 
-const rathenaRoot = '.local/ro-stack/rathena';
+const rathenaRoot = process.env.RO_RATHENA_ROOT ?? '.local/ro-stack/rathena';
 const openkoreRoot = '.local/ro-stack/openkore';
+const output = 'public/ro/data/skill-trees.json';
+const groundAttacks = new Set(['MG_THUNDERSTORM', 'AC_SHOWER', 'WZ_METEOR', 'WZ_VERMILION', 'WZ_STORMGUST', 'WZ_HEAVENDRIVE', 'NJ_RAIGEKISAI']);
+const database = yaml.load(await readFile(`${rathenaRoot}/db/re/skill_db.yml`, 'utf8')).Body;
+const skillIndex = JSON.parse(await readFile('docs/ro-asset-index/skills.json', 'utf8'));
+const skillLabels = new Map(skillIndex.entries.map(entry => [entry.skillId, entry.canonicalZhHant]));
+// Native persistent_agent_hunt_skill_admissible uses the same damage/target rules.
+const attackMode = (handle, target, noDamage, splash) => groundAttacks.has(handle) ? 'attackGround' :
+  noDamage ? null : target === 'Attack' ? 'attack' : target === 'Self' && splash ? 'attackSelf' : null;
+function huntAttacks(jobs) {
+  const byId = new Map(Object.values(jobs).flatMap(job => job.skills).map(skill => [skill.id, skill]));
+  return database.flatMap(skill => {
+    const mode = attackMode(skill.Name, skill.TargetType, skill.DamageFlags?.NoDamage === true, skill.DamageFlags?.Splash === true);
+    if (!mode) return [];
+    const localized = byId.get(skill.Id);
+    return [{
+      id: skill.Id, handle: skill.Name, name: localized?.name ?? skillLabels.get(skill.Id) ?? skill.Description ?? skill.Name,
+      type: skill.Type ?? '', automationMode: mode, area: mode === 'attackGround' || skill.SplashArea !== undefined,
+    }];
+  }).sort((a, b) => a.id - b.id);
+}
+if (process.argv.includes('--hunt-only')) {
+  const raw = await readFile(output, 'utf8');
+  const tree = JSON.parse(raw);
+  const rows = huntAttacks(tree.jobs);
+  const previous = tree.huntAttacks === undefined ? '' : ',\n  "huntAttacks": ' + JSON.stringify(tree.huntAttacks);
+  const end = raw.lastIndexOf('\n}');
+  if (end < 0 || (previous && !raw.slice(0, end).endsWith(previous))) throw new Error('Unexpected skill catalog layout');
+  await writeFile(output, raw.slice(0, end - previous.length) + ',\n  "huntAttacks": ' + JSON.stringify(rows) + raw.slice(end), 'utf8');
+  console.log(`HUNT_ATTACK_CATALOG ${rows.length}`);
+  process.exit(0);
+}
 const jobIds = {
   Novice: 0,
   Swordman: 1,
@@ -93,11 +124,8 @@ function enabledKeys(value) {
     .map(([name]) => name);
 }
 
-const skillDatabaseSource = yaml.load(
-  await readFile(`${rathenaRoot}/db/re/skill_db.yml`, 'utf8'),
-);
 const skillDatabase = new Map(
-  (skillDatabaseSource?.Body ?? []).map((skill) => {
+  database.map((skill) => {
     const maxLevel = Number(skill.MaxLevel) || 1,
       requires = skill.Requires ?? {};
     return [
@@ -126,18 +154,15 @@ const skillDatabase = new Map(
 );
 
 // Ground skills a hunt may cast; Native persistent_agent_hunt_ground_skill holds the same list.
-const groundAttacks = new Set(['MG_THUNDERSTORM', 'AC_SHOWER', 'WZ_METEOR', 'WZ_VERMILION', 'WZ_STORMGUST', 'WZ_HEAVENDRIVE', 'NJ_RAIGEKISAI']);
 function automationMode(handle, description, metadata) {
-  if (groundAttacks.has(handle)) return 'attackGround';
-  if (metadata.targetType === 'Attack') return 'attack';
+  const attack = attackMode(handle, metadata.targetType, metadata.noDamage, metadata.splash);
+  if (attack) return attack;
   if (
     metadata.targetType === 'Self' &&
     metadata.noDamage &&
     selfBuffStatuses.has(handle)
   )
     return 'selfBuff';
-  if (metadata.targetType === 'Self' && metadata.splash && !metadata.noDamage)
-    return 'attackSelf';
   if (
     ['Self', 'Support'].includes(metadata.targetType) &&
     (handle === 'NV_FIRSTAID' ||
@@ -285,7 +310,7 @@ for (const job of Object.values(jobs)) {
 }
 
 await writeFile(
-  'public/ro/data/skill-trees.json',
+  output,
   `${JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
@@ -297,7 +322,7 @@ await writeFile(
     },
     null,
     2,
-  )}\n`,
+  ).replace(/\n}$/, ',\n  "huntAttacks": ' + JSON.stringify(huntAttacks(jobs)) + '\n}')}\n`,
   'utf8',
 );
 
