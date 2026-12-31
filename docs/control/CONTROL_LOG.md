@@ -1,3 +1,13 @@
+## 2026-12-31 17:59:27 +08:00 | 完成（正式玩家補驗）| G8L-90
+- Linear 任務：G8L-90。
+- 做了什麼：用正式 TEST_PLAYER 補查既有受修正裝備。背包中至少一件受影響物品已列於「裝備」，且出現可穿戴動作。
+- 動到的分支和 commit SHA：正式來源 fix/G8L-90-merchant-equipment，1185d6338697af13cbd4261aa8a141dd7f17e8c8。正式來源基準 docs/G8L-233-prod-baseline，269fc9b840589d95a73e30ae6f6798c8904d22ca。
+- 推送結果：候選及正式基準已推送並核對遠端。
+- 有沒有部署：已於 17:54 部署正式 Web，本步只複驗。
+- 測試結果：正式玩家瀏覽器的 existing-affected-gear-equip-option PASS。實際穿脫未執行。Dashboard 正常，Native 三個程序 PID 與部署前一致。
+- 下一步打算做什麼：保留本次正式收據及玩家複驗證據。
+- 需要使用者決定的事：無。
+
 ## 2026-12-31 17:57:19 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-90 世界樹商人裝備 Web
 - Linear 任務：G8L-90。
 - 做了什麼：正式部署 G8L90-merchant-1185d633，只備份和換上 equipment.json、items.json。Dashboard 於 17:54:25 恢復，PID 40356 → 7784。
