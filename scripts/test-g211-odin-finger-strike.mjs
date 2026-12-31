@@ -63,8 +63,23 @@ test('中途取消：玻璃馬上收、貼圖都還；跳過：玻璃還給遊�
   const b = rig(); b.F.paint(3, () => {}); b.F.skip(); assert.deepEqual(b.glass.log.slice(-2), [['lend', false], 'heal']); assert.equal(b.F.healed(), false); b.glass.set = null; assert.equal(b.F.healed(), true);
 });
 test('主角不在正中：爆炸搬到他腳邊、影片放大到不露邊', () => { const { F, last } = rig(); F.paint(17, () => {}); const [x, y, z] = last().uMove; for (const at of [0, 1]) { assert.ok((at - x) / z >= -1e-9 && (at - x) / z <= 1 + 1e-9); assert.ok((at - y) / z >= -1e-9 && (at - y) / z <= 1 + 1e-9); } });
-test('寬畫布：底片四邊完整保留，收束與爆炸沿用相同的角色位置', () => {
-  for (const [W, H] of [[390, 520], [390, 390], [844, 390]]) {
+test('直向與方形：沿用裁切、角色位置與震動', () => {
+  for (const [W, H] of [[390, 844], [390, 520], [584, 686], [390, 390]]) {
+    const man = { x: W * 0.6, y: H * 0.6, h: 50 }, { F, last, calls } = rig({ W, H, man });
+    F.paint(16.45, pose => assert.deepEqual(pose, { k: 1 }));
+    const { uCrop: [cx, cy], uMove: [x, y, z] } = last();
+    assert.equal(cx, 1);
+    near(cy, (720 / 1560) / (W / H), 1e-9);
+    near(x + z * 530 / 1080, man.x / W, 1e-9);
+    near(y + z * 1230 / 2340, 0.5 + (man.y / H + 0.02 - 0.5) * cy, 1e-9);
+    assert.ok(calls.some(([name, , , w]) => name === 'viewport' && w > 720));
+    F.ring(AT.ring + 0.2, pose => assert.deepEqual(pose, { k: 1 }));
+    assert.deepEqual(last().uCrop, [cx, cy]);
+    assert.deepEqual(last().uMove, [x, y, z]);
+  }
+});
+test('橫向：底片四邊完整保留，收束與爆炸沿用相同的角色位置', () => {
+  for (const [W, H] of [[844, 390]]) {
     const man = { x: W * 0.6, y: H * 0.65, h: 50 }, { F, last } = rig({ W, H, man });
     const width = H * 720 / 1560, left = (W - width) / 2;
     let pose;

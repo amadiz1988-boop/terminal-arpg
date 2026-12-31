@@ -103,7 +103,7 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
     ready: () => Boolean(film?.ready), alive: () => film?.ready === true, played: () => run?.shown === true && self.alive(), live: () => run !== null,
     // map：放手那一幀的畫面（含怪和主角）；W、H 畫面 css px；man：主角 { x, y 腳, h 身高 }
     start({ map, W, H, man, seed, calm }) {
-      const width = H * SIZE[0] / SIZE[1], wide = W > width;
+      const width = H * SIZE[0] / SIZE[1], wide = W > H;
       retryAt = null; retryDelay = 3000;
       const [sx, sy] = [man.x / W - 0.5, (man.y + 0.02 * H) / H - 0.5], [cx, cy] = cropOf(W, H), move = [clamp(sx * cx + 0.5 - HEART[0], -0.12, 0.12), clamp(sy * cy + 0.5 - HEART[1], -0.12, 0.12)]; // 爆炸的正中搬到主角腳邊；影片跟著放大一點才不會露邊
       const z = 1 + 2 * Math.max(Math.abs(move[0]) , Math.abs(move[1])); run = { map, plain: null, back: null, W, H, man, calm, crop: wide ? [W / width, 1] : [cx, cy], wide, aspect: H / W, move: wide ? [0, 0, 1] : [HEART[0] + move[0] - HEART[0] * z, HEART[1] + move[1] - HEART[1] * z, z], at: null, shut: false, waved: false, touched: false, key: '', glass: null };

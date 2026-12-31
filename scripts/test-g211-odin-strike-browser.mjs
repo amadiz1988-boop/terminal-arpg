@@ -457,9 +457,10 @@ for (const [width, height] of [[390, 844], [390, 520], [844, 390]]) test(`G8L-29
       const top = pixel(w >> 1, h - 2), bottom = pixel(w >> 1, 1);
       const side = pixel(2, h >> 1), center = pixel(w >> 1, h >> 1);
       return [finger.live, finger.film.uploads > uploads, top[0] > 180, bottom[2] > 180, center[1] > 90,
-        innerWidth / innerHeight < 0.75 || (side[1] > 60 && side[1] < center[1]), __o.err];
+        innerWidth > innerHeight ? side[1] > 60 && side[1] < center[1] : Math.abs(side[1] - center[1]) < 4, __o.err];
     });
-    assert.deepEqual(playback, [true, true, true, true, true, true, null]);
+    const endsVisible = width > height || height === 844; // 接近底片比例的直向仍看得到上下色帶
+    assert.deepEqual(playback, [true, true, endsVisible, endsVisible, true, true, null]);
     await s.page.setViewportSize({ width: height, height: width });
     assert.deepEqual(await s.page.evaluate(() => {
       fit(); frame(); frame();
