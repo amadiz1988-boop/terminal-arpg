@@ -523,6 +523,8 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       {id: 5, handle: 'SM_BASH', name: '狂擊', maxLevel: 10, automationMode: 'attack'},
       {id: 28, handle: 'AL_HEAL', name: '治癒術', maxLevel: 10, automationMode: 'selfRecovery'},
       {id: 48, handle: 'TF_DOUBLE', name: '二刀連擊', maxLevel: 10},
+    ]}, '1': {skills: [
+      {id: 19, handle: 'MG_FIREBOLT', name: '火箭術', maxLevel: 10, automationMode: 'attack'},
     ]}}};
     await page.route('**/ro/data/skill-trees.json*', route => route.fulfill({json: catalog}));
     await page.evaluate(async catalog => {
@@ -539,6 +541,16 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
     assert.equal(await page.locator('#configEditor [data-sheet="recovery"]').count(), 1, 'learned Native recovery skill remains selectable');
     await page.locator('#configEditor [data-sheet="attack"]').evaluate(node => node.click());
     assert.equal(await page.locator('[data-pick="attack"][data-id="5"]').getAttribute('data-level'), '3');
+    assert.equal(await page.locator('[data-pick="attack"][data-id="19"]').count(), 0);
+    await page.evaluate(() => {
+      lastState.derived.skills.push({id: 19, level: 1, up: false});
+      GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
+    });
+    assert.equal(await page.locator('[data-pick="attack"][data-id="19"]').getAttribute('data-level'), '1');
+    await page.evaluate(() => {
+      lastState.derived.skills.pop();
+      GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
+    });
     await page.locator('[data-close-sheet]').evaluate(node => node.click());
     await page.locator('#configEditor [data-sheet="recovery"]').evaluate(node => node.click());
     assert.equal(await page.locator('[data-pick="recovery"][data-id="28"]').getAttribute('data-level'), '2');
