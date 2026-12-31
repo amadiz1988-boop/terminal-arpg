@@ -2,7 +2,7 @@
 // /api/config admission, Native policy and rAthena remain authoritative.
 import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
-import { ATTACK_MODES, ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, addAttackSkill, ammoForClass, applyViewToConfig,
+import { ATTACK_MODES, ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, backupChoices, setBackupSkill, addAttackSkill, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, POTIONS, potionCopy, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
@@ -87,6 +87,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
+  const huntBackup = () => editable() && execution?.capabilities?.['combat.skills.backupId'] === 'SUPPORTED';
   // G8L-287 priority list: shown (inside the safety() block) only once the server attests the Native that reads it.
   const ranked = () => execution?.capabilities?.['combat.huntSafety.priorityMobIds'] === 'SUPPORTED';
   // G8L-211: the weight system is retired (Native MaxWeight 100M); the potion-% sliders are weight based, so the bottle stepper is the only UI.
@@ -222,6 +223,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function skillPanel() {
     const c = view.combat;
     const candidates = jobSkills();
+    const backup = huntBackup() ? backupChoices(ctx().classId, candidates) : [];
+    const hasBackup = backup.some(skill => Number(skill.id) === c.backupId);
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
       const max = Math.max(1, candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned || info.maxLevel || 10);
@@ -255,9 +258,18 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('攻擊技能（由上往下優先）'),
       canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
       c.attackSkills.length >= 8 ? '<p class="hs-note">已設定 8 招，請先移除一招再加入。</p>' : '',
-      attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
-      c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
+      c.style === 'MELEE_DAMAGE' && hasBackup
+        ? '<p class="hs-note">目前只用普攻。選擇「普攻＋技能」或「只用技能」即可施放下列技能。</p>' : '',
+      attackRows || (hasBackup ? '<p class="hs-note">尚未設定主力技能。</p>' : '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>'),
+      c.style === 'SKILL_CAST' && !hasBackup && enabled.length && enabled.every((skill) => skill.mobs > 1)
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
+      backup.length || (c.backupId && huntBackup())
+        ? group('無消耗備用技') + row({ sym: '✦', title: '一轉傷害技能・限選一招',
+            sub: c.backupId && !hasBackup ? '原備用技已不可用，請重新選擇。'
+              : '主力都放不出來時才補位，只有備用格免耗 SP。同一招會自動移到最後選的位置。只用普攻時停用。',
+            below: chips('combat.backupId', [[0, '不使用'], ...backup.map(skill =>
+              [Number(skill.id), esc(skill.name) + ' Lv ' + skill.learned +
+                (c.attackSkills.some(row => row.skillId === Number(skill.id)) ? '・移至備用' : '')])]) }) : '',
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
@@ -334,7 +346,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
         (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
-          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned, ctl: '<span class="hs-check"></span>' }) + '</button>');
+          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned +
+            (!recovery && huntBackup() && view.combat.backupId === Number(skill.id) ? '・移至主力' : ''), ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
     } else if (MOB_LISTS[ui.sheet]) {
       const kind = ui.sheet, other = MOB_LISTS[kind].other;
@@ -431,7 +444,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       }
       readFarmWarnings(payload);
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
-      view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
+      view = withWeights(viewFromConfig(config, { huntBackup: huntBackup() }), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
       if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
       status = editable() ? executionScopeText(execution) : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
@@ -477,7 +490,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
     const scope = requestScope();
-    const { config: next, notices } = basicOnly ? { config: clone(config), notices: [] } : applyViewToConfig(config, view, { huntSafety: safety(), potions: endless() });
+    const { config: next, notices } = basicOnly ? { config: clone(config), notices: [] } : applyViewToConfig(config, view, { huntSafety: safety(), potions: endless(), huntBackup: huntBackup() });
     if (basicOnly) { next.combat.profile = 'MELEE_DAMAGE'; next.combat.attack.useWeapon = true; }
     // Editing supplies or choosing normal attacks must not rewrite hidden legacy conditions.
     if (JSON.stringify(view.combat.attackSkills) === JSON.stringify(saved.combat.attackSkills))
@@ -499,7 +512,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       pendingSave = null;
       readFarmWarnings(body);
       config = body.config; execution = body.execution ?? execution;
-      view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
+      view = withWeights(viewFromConfig(config, { huntBackup: huntBackup() }), weightsFromConfig(config)); saved = clone(view);
       // configure_supply_policy confirms supply only, never the saved combat intent.
       status = '已儲存；' + executionScopeText(body.execution);
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
@@ -517,7 +530,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
           if (!scope.isCurrent()) return;
           readFarmWarnings({});
           config = latest;
-          saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
+          saved = withWeights(viewFromConfig(config, { huntBackup: huntBackup() }), weightsFromConfig(config)); tone = 'is-warn';
         } catch { /* keep the error status */ }
       }
     }
@@ -563,7 +576,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     }
     if (d.tab) ui.tab = d.tab;
     else if (d.step) set(d.k, Math.min(Number(d.max), Math.max(Number(d.min), get(d.k) + Number(d.step))));
-    else if (d.v !== undefined && d.k) set(d.k, d.n === '1' ? Number(d.v) : d.v);
+    else if (d.v !== undefined && d.k) {
+      if (d.k === 'combat.backupId') {
+        if (!huntBackup()) return;
+        setBackupSkill(view.combat, d.v);
+      } else set(d.k, d.n === '1' ? Number(d.v) : d.v);
+    }
     else if (d.sheet) { ui.sheet = d.sheet; ui.moved = ''; if (MOB_LISTS[d.sheet]) void loadAvoidRows(); }
     else if (d.closeSheet !== undefined) ui.sheet = null;
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);

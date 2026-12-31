@@ -1,7 +1,7 @@
 // Hunt Settings V3: player-facing combat/supply settings over the canonical
 // character config. Pure and browser-safe. Only executor-admitted paths are
 // written; rAthena/PA remain the execution authority.
-import { AVOID_MOB_LIMIT, HUNT_SAFETY_BUFF_ITEMS, clone, defaultConfigRow, getConfigPath, resolveHuntSafety } from './config-schema.mjs';
+import { ACOLYTE_BACKUP_IDS, MAGE_BACKUP_IDS, AVOID_MOB_LIMIT, HUNT_SAFETY_BUFF_ITEMS, clone, defaultConfigRow, getConfigPath, resolveHuntSafety } from './config-schema.mjs';
 
 export const HEAL_POTIONS = Object.freeze([
   Object.freeze({ id: 501, name: '紅色藥水', icon: 'Red_Potion' }),
@@ -73,10 +73,27 @@ const SMALL_MAGIC = new Set(['MG_NAPALMBEAT', 'MG_SOULSTRIKE', 'MG_COLDBOLT', 'M
 const MAGE_CLASSES = new Set([2, 9, 16, 4003, 4010, 4017, 4025, 4032, 4039]);
 // A newly picked skill: big magic waits for a crowd (when it hits an area) and half the SP, and goes above the small ones, so
 // the small ones fill in while its conditions are not met. A mage without skills so far starts on skills only.
+const ACOLYTE_CLASSES = new Set([4, 8, 15, 4005, 4009, 4016, 4027, 4031, 4038]);
+export function backupChoices(classId, learned) {
+  const ids = MAGE_CLASSES.has(Number(classId)) ? MAGE_BACKUP_IDS :
+    ACOLYTE_CLASSES.has(Number(classId)) ? ACOLYTE_BACKUP_IDS : [];
+  return learned.filter(skill => skill.learned > 0 && ids.includes(Number(skill.id)));
+}
+
+export function setBackupSkill(combat, id) {
+  combat.backupId = Number(id);
+  if (!combat.backupId) return;
+  combat.attackSkills = combat.attackSkills.filter(row => row.skillId !== combat.backupId);
+  if (combat.style === 'MELEE_DAMAGE') combat.style = 'HYBRID_DAMAGE';
+}
+
 export function addAttackSkill(combat, skill, level, classId) {
+  if (combat.attackSkills.length >= 8 || combat.attackSkills.some(row => row.skillId === Number(skill.id))) return;
+  const fromBackup = combat.backupId === Number(skill.id);
+  if (fromBackup) combat.backupId = 0;
   const magic = skill.type === 'Magic', small = SMALL_MAGIC.has(skill.handle), big = magic && !small;
   const row = { skillId: Number(skill.id), level: Number(level) || 1, enabled: true, sp: big ? 50 : magic ? 10 : 30, mobs: big && skill.area ? 5 : 1 };
-  const at = big ? combat.attackSkills.findIndex((entry) => entry.sp < 50) : -1;
+  const at = big && !fromBackup ? combat.attackSkills.findIndex((entry) => entry.sp < 50) : -1;
   if (MAGE_CLASSES.has(Number(classId)) && !combat.attackSkills.length && combat.style === 'MELEE_DAMAGE') combat.style = 'SKILL_CAST';
   combat.attackSkills.splice(at < 0 ? combat.attackSkills.length : at, 0, row);
 }
@@ -84,7 +101,7 @@ export function addAttackSkill(combat, skill, level, classId) {
 export function defaultHuntView() {
   return {
     combat: { style: 'MELEE_DAMAGE', potionHp: 50, potionOrder: 'cheap', flySearch: true,
-      attackSkills: [], recoverySkills: [],
+      attackSkills: [], backupId: 0, recoverySkills: [],
       butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true, avoid: [], priority: [],
       deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false }, potions: { brave: true, red: true, blue: true } },
     supply: { potionBelow: 10, weight: 80,
@@ -103,10 +120,11 @@ const nearest = (value, options) => options.reduce((best, option) =>
 const managedKeep = (row) => row && String(row.item) !== 'all' && Number(row.keepAmount) === KEEP_ALL &&
   row.storage === false && row.sell === false;
 
-export function viewFromConfig(config) {
+export function viewFromConfig(config, { huntBackup = true } = {}) {
   const view = defaultHuntView();
   const combat = config?.combat ?? {};
   const supply = config?.supply ?? {};
+  if (huntBackup) view.combat.backupId = combat.skills?.backupId ?? 0;
   if (ATTACK_STYLES.some(([key]) => key === combat.profile)) view.combat.style = combat.profile;
   const potions = (combat.itemUse ?? []).filter((row) => row?.disabled !== true && HEAL_IDS.includes(Number(row.item)));
   const hp = percent(potions[0]?.conditions?.hp, '<');
@@ -129,6 +147,7 @@ export function viewFromConfig(config) {
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
       sp: nearest(percent(row.conditions?.sp, '>') ?? 30, LIMITS.skillSp),
       mobs: nearest(Number(/^>=\s*(\d+)$/.exec(row.conditions?.monstersCount ?? '')?.[1] ?? 1), LIMITS.skillMobs) }));
+  if (view.combat.attackSkills.some(row => row.skillId === view.combat.backupId)) view.combat.backupId = 0;
   view.combat.recoverySkills = (combat.skills?.selfSkills ?? []).filter((row) => /^\d+$/.test(String(row?.skill ?? '')))
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
       hp: nearest(percent(row.conditions?.hp, '<') ?? 60, LIMITS.recoveryHp) }));
@@ -172,13 +191,15 @@ function upsertRows(rows, kind, keyOf, entries, write) {
 // and the server still applies configWriteAdmission before persisting.
 // huntSafety: the server attests the matching Native; off leaves those paths as stored.
 // potions: Native has the endless potions switched on; the settings of the old ones stay as stored (and work again when it is switched off).
-export function applyViewToConfig(config, view, { huntSafety = false, potions = false } = {}) {
+export function applyViewToConfig(config, view, { huntSafety = false, potions = false, huntBackup = true } = {}) {
   const next = clone(config);
   const notices = [];
   const combat = next.combat;
   const supply = next.supply;
   const attackSkills = (view.combat.attackSkills ?? []).slice(0, 8);
-  const hasSkill = attackSkills.some((row) => row.enabled);
+  const backupId = huntBackup ? view.combat.backupId ?? 0 : 0;
+  if (huntBackup && (combat.skills.backupId ?? 0) !== backupId) combat.skills.backupId = backupId;
+  const hasSkill = attackSkills.some((row) => row.enabled) || backupId > 0;
   let style = ATTACK_STYLES.some(([key]) => key === view.combat.style) ? view.combat.style : 'MELEE_DAMAGE';
   if (style !== 'MELEE_DAMAGE' && !hasSkill) { style = 'MELEE_DAMAGE'; notices.push('NO_ATTACK_SKILL_FALLBACK_MELEE'); }
   combat.profile = style;

@@ -117,10 +117,19 @@ export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
     {path:'supply.itemRules',title:'道具保護與拾取規則',kind:'itemRule'},
   ],
 });
+// Direct first-job attacks. The Native executor checks class and learned level again.
+export const MAGE_BACKUP_IDS = Object.freeze([11,13,14,15,17,19,20,21]);
+export const ACOLYTE_BACKUP_IDS = Object.freeze([156]);
+export const BACKUP_IDS = Object.freeze([...MAGE_BACKUP_IDS,...ACOLYTE_BACKUP_IDS]);
+export function backupConflict(skills) {
+  return Boolean(skills?.backupId && Array.isArray(skills.attackSlots) &&
+    skills.attackSlots.some(row => Number(row?.skill) === skills.backupId));
+}
 export const GHOST_ISLAND_COMBAT_CONFIG_SCHEMA = Object.freeze({
   title:'戰鬥設定',fields:[
     {...select('combat.profile','戰鬥模式','MELEE_DAMAGE',COMBAT_PROFILES),group:'模式'},
     {...select('combat.attack.mode','攻擊策略',2,[-1,0,1,2],['完全停攻','只反擊','協助攻擊','主動攻擊']),group:'攻擊',matureKey:'attackAuto',readOnly:true},
+    {...select('combat.skills.backupId','無消耗備用技',0,[0,...BACKUP_IDS]),optional:true,group:'攻擊'},
     flag('combat.attack.useWeapon','使用武器普攻',true,{group:'攻擊',matureKey:'attackUseWeapon'}),
     num('combat.attack.distance','攻擊距離',1,{max:30,step:0.1,group:'攻擊',matureKey:'attackDistance'}),
     num('combat.attack.maxDistance','最大攻擊距離',1,{max:30,step:0.1,group:'攻擊',matureKey:'attackMaxDistance'}),
@@ -153,7 +162,7 @@ export function defaultConfigRow(kind) {
 }
 export function defaultCanonicalConfig(revision=0) {
   const config = {version:CONFIG_VERSION,revision};
-  for (const descriptor of allFields) setConfigPath(config,descriptor.path,clone(descriptor.default));
+  for (const descriptor of allFields) if (!descriptor.optional) setConfigPath(config,descriptor.path,clone(descriptor.default));
   for (const descriptor of allArrays) setConfigPath(config,descriptor.path,[]);
   // Hunt Settings V3 defaults: a new player can hunt and loop supply untouched.
   config.supply.services.buy.rules.push({...defaultConfigRow('buy'),minAmount:10,maxAmount:100});
