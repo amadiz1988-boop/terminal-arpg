@@ -211,3 +211,84 @@ for (const [name, file, from, to] of process.env.GEAR_PAGES_CLEAN ? [] : MUTANTS
     return true;
   }, `mutant survived: ${name}`);
 });
+
+test('Native inventory and wardrobe drive the worn display on desktop and mobile', {timeout: 45000}, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    for (const viewport of [DESKTOP, PHONE]) {
+      const page = await openPage(fixture.browser, fixture.server, viewport);
+      try {
+        await page.evaluate(async () => {
+          await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+          closeStateStream();
+          authenticated = true;
+          gameEntryBootstrap = {character: {charId: 7}};
+          StateDelta.StateEventSource = class extends EventTarget { close() {} };
+          openStateStream();
+        });
+        const frame = (type, seq, f, cid = 7, epoch = 'gear') => page.evaluate(({type, seq, f, cid, epoch}) =>
+          stateStream.dispatchEvent(new MessageEvent(type, {data: JSON.stringify({v: 1, t: type, seq, f, cid, epoch})})),
+        {type, seq, f, cid, epoch});
+        const count = async n => assert.match(await page.locator('#paperdollDetails').textContent(), new RegExp(`已裝備 ${n} 件`));
+        const bag = [2, 16, 32, 64, 128, 256].map((eq, i) => ({i, id: 90000 + i, n: 1, eq}));
+        const look = [0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0];
+        await frame('full', 1, {name: 'Fixture', job: 0, look});
+        assert.equal(await page.locator('[data-slot="armor"]').getAttribute('aria-busy'), 'true');
+        await frame('delta', 2, {inv: {gen: 2, d: bag}});
+        await count(6);
+        assert.equal(await page.locator('#equipment .equip-slot[data-action="unequip"]').count(), 6);
+        await frame('full', 3, {inv: {gen: 2, n: 6}, equip: [[2, 90000, 0]]});
+        await frame('delta', 4, {equip: [[2, 90000, 0]]});
+        await count(6);
+        await frame('delta', 5, {cw: {all: true, w: [[1, 90003], [2, 91002]], blocked: [2]}});
+        const costume = page.locator('[data-slot="costumeHeadTop"]');
+        await page.waitForFunction(() => document.querySelector('[data-slot="costumeHeadTop"]').classList.contains('equipped'));
+        await count(7);
+        for (const attr of ['data-action', 'data-item-action', 'data-inventory-index']) assert.equal(await costume.getAttribute(attr), null);
+        assert.equal(await page.locator('[data-slot="costumeHeadMid"].equipped').count(), 0);
+        assert.deepEqual(await costume.evaluate(slot => {
+          openCardArtPreview(slot, true);
+          const lock = document.getElementById('cardArtPreviewLock');
+          const result = [document.getElementById('cardArtPreviewAction').classList.contains('hidden'),
+            lock.classList.contains('hidden'), lock.onclick];
+          closeCardArtPreview();
+          return result;
+        }), [true, true, null]);
+        await page.evaluate(() => {
+          hallSeen = () => false;
+          document.documentElement.classList.add('odin-fs');
+        });
+        await frame('delta', 6, {inv: {gen: 3, d: bag.map(item => ({...item, eq: 0}))}, equip: [[2, 90000, 0]]});
+        await frame('delta', 7, {cw: {w: [[1, 0]], blocked: []}});
+        await page.waitForFunction(() => roWardrobeGear(7)?.[1] === 91002);
+        await page.evaluate(() => { document.documentElement.classList.remove('odin-fs'); payHall(); });
+        await page.waitForFunction(() => document.querySelector('[data-slot="costumeHeadMid"]').classList.contains('equipped'));
+        await count(1);
+        assert.equal(await page.locator('#equipment .equip-slot[data-action="unequip"]').count(), 0);
+        await page.evaluate(() => { closeStateStreamTemporarily(); openStateStream(); });
+        await frame('full', 8, {inv: {gen: 4, d: []}});
+        await count(0);
+        await frame('delta', 9, {cw: {all: true, w: [[4, 91004]]}});
+        await page.waitForFunction(() => document.querySelector('[data-slot="costumeGarment"]').classList.contains('equipped'));
+        await count(1);
+        await frame('gone', 10, {});
+        await count(0);
+        assert.equal(await page.locator('[data-slot="armor"]').getAttribute('aria-busy'), 'true');
+        await page.evaluate(() => {
+          applyStateBody({character: {charId: 8, name: 'Other', classId: 0}, inventory: [], equipment: []});
+          closeStateStream();
+          openStateStream();
+        });
+        await frame('full', 1, {name: 'Other', job: 0, inv: {gen: 1, d: []}}, 8, 'other');
+        await frame('delta', 2, {cw: {all: true, w: [[1, 90003]]}}, 7, 'other');
+        await count(0);
+        assert.equal(await page.locator('.equip-slot.equipped').count(), 0);
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await fixture.close();
+  }
+});

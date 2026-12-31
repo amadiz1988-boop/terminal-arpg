@@ -1664,8 +1664,55 @@ function odinSightIntent(on) {
   });
 }
 // G8L-289 時裝圖鑑: the cw field, in the order it was pushed; its module comes with the first one (none is sent while the feature is off).
-let wardrobeLoad = null;
-globalThis.roWardrobeState = (cid, cw) => { if (cw) (wardrobeLoad ??= import('./wardrobe-session.mjs')).then(({ wardrobeField }) => wardrobeField(cid, cw)).catch(error => { wardrobeLoad = null; console.warn('Wardrobe unavailable', error); }); };
+let wardrobeLoad = null, wardrobeSession = null, wardrobeScope = null, wardrobeGear = [];
+globalThis.roWardrobeGear = cid => Number(cid) === wardrobeScope?.cid ? wardrobeGear : undefined;
+function resetWardrobeGear(switched = false) {
+  wardrobeScope = null;
+  wardrobeGear = [];
+  wardrobeSession?.resetWardrobe();
+  if (switched) {
+    hallDraws.delete('equipment');
+    hallDraws.delete('bag');
+  }
+}
+function redrawPushedEquipment() {
+  const state = lastState;
+  if (state?.character) setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment, state.derived, true);
+}
+globalThis.roWardrobeState = (cid, cw, epoch) => {
+  cid = Number(cid);
+  if (cid !== Number(lastState?.character?.charId)) return;
+  if (wardrobeScope?.cid !== cid || (epoch !== undefined && wardrobeScope?.epoch !== epoch)) {
+    resetWardrobeGear();
+    wardrobeScope = {cid, epoch, ready: false};
+    redrawPushedEquipment();
+  }
+  if (!cw) return;
+  const scope = wardrobeScope;
+  return (wardrobeLoad ??= import('./wardrobe-session.mjs').then(session => {
+    wardrobeSession = session;
+    session.watchWardrobe(model => {
+      if (!wardrobeScope?.ready || model.charId !== wardrobeScope.cid || model.charId !== Number(lastState?.character?.charId)) return;
+      const {worn, blocked} = model.view();
+      const next = worn.slice(0, 4).map((id, i) => blocked.includes(i + 1) ? 0 : id);
+      if (next.every((id, i) => id === (wardrobeGear[i] ?? 0))) return;
+      wardrobeGear = next;
+      redrawPushedEquipment();
+    });
+    return session;
+  })).then(({wardrobeField}) => {
+    if (wardrobeScope !== scope || Number(lastState?.character?.charId) !== cid) return;
+    if (cw.all === true) scope.ready = true;
+    if (scope.ready) wardrobeField(cid, cw);
+  }).catch(error => { wardrobeLoad = null; console.warn('Wardrobe unavailable', error); });
+};
+globalThis.roWardrobeState.reset = resetWardrobeGear;
+globalThis.roWardrobeState.wait = () => {
+  if (!wardrobeScope) return;
+  wardrobeScope = {...wardrobeScope, ready: false};
+  wardrobeGear = [];
+  redrawPushedEquipment();
+};
 globalThis.roOdinSight = Object.freeze({
   view: t => odinSightLink?.view(t), // Undefined until the first open intent: rift-core's CLOSED_VIEW is not even loaded before that.
   isOpen: () => odinSightLink?.isOpen() === true,
@@ -1835,6 +1882,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
+  globalThis.roWardrobeState?.reset?.();
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // tests that lift these functions alone have no probe
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
@@ -1981,6 +2029,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   }
   const { token, resume } = stateStreamSession.connect();
   setInventoryLoading(true);
+  globalThis.roWardrobeState?.wait?.();
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
@@ -2047,10 +2096,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (result === 'full' || result === 'applied') serverClock(data.ts); // 開頁第一包是轉接站存的，沒有 ts：下一包就補上
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
-        if (result === 'full' || result === 'applied') globalThis.roWardrobeState?.(data.cid, data.f?.cw);
+        if (result === 'gone') {
+          globalThis.roWardrobeState?.reset?.();
+          setInventoryLoading(true);
+        } else if (result === 'full' && Array.isArray(data.f?.inv?.d) && !data.f.cw) {
+          globalThis.roWardrobeState?.wait?.();
+        }
+        if (result === 'full' || result === 'applied') globalThis.roWardrobeState?.(data.cid ?? stateDeltaClient.lastCid(), data.f?.cw, data.epoch);
         if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
+          setInventoryLoading(false);
+        else if (!pushApplyFailed && type === 'delta' && result === 'applied' && inventoryLoading &&
+            Array.isArray(data.f?.inv?.d) && data.f.inv.d.length)
           setInventoryLoading(false);
       } catch (error) {
         console.error('state push frame failed', type, error);
@@ -2206,8 +2264,11 @@ function setCharacterHeader(c, derived) {
   updateNativeLogMap(derived?.map); // never owed: a row's sound asks which map is now (native-log-presentation.js historical)
   window.ServiceEntryContext?.restore(Number(c.charId));
   if (globalThis.hallOwed?.('header', () => setCharacterHeader(c, derived))) return;
+  const sameShowcaseCharacter = characterShowcase.character?.charId === c.charId;
   if (window.RoAppearanceEnabled) { characterShowcase.character = c; renderCharacterShowcase(); }
-  if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
+  if (sameShowcaseCharacter) {
+    if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
+  }
   const liveBaseLevel = Number(derived?.baseLevel),
     classId = Number(derived?.jobId ?? c.classId),
     baseLevel =
@@ -3215,10 +3276,8 @@ function applyStateBody(incoming) {
   });
   setMusicContext(state.character?.map);
   const editingChat = document.activeElement === $('#chatInput');
-  if (!editingChat) {
-    setInventory(state.inventory, true);
-    setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment, state.derived, true);
-  }
+  if (!editingChat || Array.isArray(incoming.inventory)) setInventory(state.inventory, true);
+  setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment, state.derived, true);
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
   if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);
@@ -3376,13 +3435,21 @@ async function readLoginHealth(latencyTrace = null) {
   return health;
 }
 async function hydrateCharacterSelectionEquipment(charId) {
-  const intent = captureClassicAccountScope();
+  const intent = captureClassicAccountScope(), previous = characterShowcase.equipment;
   try {
     const session = await api('/api/session?view=equipment', intent);
     if (!intent.isCurrent() || Number(session.account?.characterId) !== Number(charId) ||
         Number(gameEntryBootstrap?.character?.charId) !== Number(charId)) return;
-    characterShowcase.equipment = session.equipment ?? [];
+    const worn = session.equipment ?? [];
     const character = gameEntryBootstrap.character;
+    // Warm only this character's names and icons, without replacing newer live equipment.
+    if (characterShowcase.equipment === previous) characterShowcase.equipment = worn;
+    if (worn.length && typeof loadRoAssetResolver === 'function') void loadRoAssetResolver().then(() => {
+      if (!intent.isCurrent() || gameEntryBootstrap?.character !== character) return;
+      const ids = [...new Set(worn.map(item => item.itemId))];
+      for (const id of ids) window.roAssetResolver.createItemIconImage(id);
+      return window.roAssetResolver.ensureItemNames(ids);
+    }).catch(() => {});
     if (window.RoAppearanceEnabled) {
       await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
       return;
@@ -4639,6 +4706,7 @@ function observeStatAllocationField(field, value) {
 }
 let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;
 function resetAppCommandScope() {
+  globalThis.roWardrobeState?.reset?.(true);
   appCommandController?.abort(); appCommandController = null; appCommandCharId = null;
   globalThis.CommandTracking?.cancelAll();
   for (const intent of [...statCommandQueue]) settleStatIntent(intent, { accepted: false, reason: 'character_changed' });

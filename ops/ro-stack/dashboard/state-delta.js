@@ -52,12 +52,15 @@
   const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o', 'fv'];
   const withoutNativeSlot = item => Object.fromEntries(Object.entries(item).filter(([key]) => !nativeSlotKeys.includes(key)));
   // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
+  function equipmentEntry(pos, itemId, refine, slot) {
+    return {itemId: Number(itemId), equipMask: Number(pos), equipTarget: Number(slot?.equipTarget ?? 0), slot: equipSlotOf(pos),
+      amount: 1, refine: Number(refine ?? 0), inventoryIndex: slot?.inventoryIndex ?? null,
+      inventoryGeneration: slot?.inventoryGeneration ?? null, aegisName: slot?.aegisName ?? null, name: slot?.name};
+  }
   function nativeEquipment(worn, inventory = []) {
     return worn.filter(Array.isArray).map(([pos, itemId, refine]) => {
       const slot = inventory.find(item => Number(item.equipMask) === Number(pos) && Number(item.itemId) === Number(itemId));
-      return {itemId: Number(itemId), equipMask: Number(pos), equipTarget: Number(slot?.equipTarget ?? 0), slot: equipSlotOf(pos),
-        amount: 1, refine: Number(refine ?? 0), inventoryIndex: slot?.inventoryIndex ?? null,
-        inventoryGeneration: slot?.inventoryGeneration ?? null, aegisName: slot?.aegisName ?? null, name: slot?.name};
+      return equipmentEntry(pos, itemId, refine, slot);
     });
   }
   // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it. The title bar
@@ -177,13 +180,18 @@
         'strBonus', 'agiBonus', 'vitBonus', 'intBonus', 'dexBonus', 'lukBonus']) if (f.stats[key] !== undefined) derived[key] = f.stats[key];
       if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
     }
+    const sameCharacter = previous?.character?.charId === undefined || Number(previous.character.charId) === Number(cid);
+    const sameEpoch = sameCharacter && previous?.automationNative?.epoch === epoch;
+    const bag = sameCharacter ? previous?.inventory : undefined;
     if (Array.isArray(f.inv?.d)) { // Compact frames cannot certify service-only identity, even for an untouched same-id slot.
-      const old = new Map((previous?.inventory ?? []).map(({itemIdentity, ...item}) => [item.inventoryIndex, item]));
+      const old = new Map((bag ?? []).map(({itemIdentity, ...item}) => [item.inventoryIndex, item]));
       for (const item of old.values()) if (item.category !== undefined)
         itemCatalog.set(Number(item.itemId), Object.fromEntries(catalogKeys.filter(key => item[key] !== undefined).map(key => [key, item[key]])));
       const slots = new Map(full ? [] : old);
+      let changedMask = 0;
       for (const item of f.inv.d) {
         const slot = nativeSlot(item, f.inv.gen, itemFacts.get(Number(item.id ?? item.itemId))), index = slot.inventoryIndex;
+        changedMask |= Number(old.get(index)?.equipMask) | slot.equipMask;
         if (slot.amount === 0) slots.delete(index);
         else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? withoutNativeSlot(old.get(index)) : {}), ...slot });
       }
@@ -191,9 +199,26 @@
       out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
       derived.inventory = out.inventory;
       derived.inventoryGeneration = f.inv.gen;
-    }
-    if (Array.isArray(f.equip))
-      out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
+      // inv.d is a full bag or a slot patch. Only changed masks replace previously worn entries.
+      const prior = full || !sameCharacter ? null : previous?.equipment;
+      if (!prior || changedMask) {
+        out.equipment = prior?.filter(item => !(item.equipMask & changedMask)) ?? [];
+        for (const item of out.inventory) {
+          if ((!prior || item.equipMask & changedMask) && item.equipMask && equipSlotOf(item.equipMask) !== 'unknown')
+            out.equipment.push(equipmentEntry(item.equipMask, item.itemId, item.refine, item));
+        }
+      }
+    } else if (full && sameEpoch && f.inv && Array.isArray(bag)) {
+      // Same-epoch MAP full: Native did not send a new slot set.
+      out.inventory = derived.inventory = bag;
+      out.equipment = previous.equipment ?? [];
+    } else if (Array.isArray(f.equip)) {
+      const worn = nativeEquipment(f.equip, full ? [] : bag);
+      const mask = worn.reduce((bits, item) => bits | item.equipMask, 0);
+      out.equipment = !full && worn.length && sameCharacter
+        ? [...(previous?.equipment ?? []).filter(item => !(item.equipMask & mask)), ...worn] : worn;
+    } else if (full) out.equipment = [];
+    if (full && !out.inventory) out.inventory = derived.inventory = [];
     return out;
   }
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
@@ -371,7 +396,9 @@
           skills?.revoke(true);
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           // Availability is not behavior: close the press lifetime while retaining Native's last phase/revision.
-          const unavailable = {...project({}, cid, getState(), false, epoch, true), removed: [['ownership'], ['automationControllerEpoch']]};
+          const unavailable = {...project({}, cid, getState(), false, epoch, true), inventory: [], equipment: [],
+            removed: [['ownership'], ['automationControllerEpoch']]};
+          unavailable.derived.inventory = unavailable.inventory;
           remember(unavailable); apply(unavailable, { type, seq: last });
           observeLive('gone', {});
           return 'gone';

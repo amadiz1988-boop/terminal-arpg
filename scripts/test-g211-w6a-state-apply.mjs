@@ -52,8 +52,8 @@ function startState() {
   let state = ctx.mergeDashboardState(null, body, 'state');
   const full = {phase: 'IDLE', hp: [400, 500], sp: [80, 100], zeny: 5000, weight: [120, 2000], map: 'prontera', x: 150, y: 180,
     stats: {str: 10, agi: 20, vit: 5, int: 30, dex: 15, luk: 1, points: 12},
-    inv: {gen: 1, d: [slot(0, 501, 300), slot(1, 502, 40), slot(2, 1201, 1, {eq: 2}), slot(3, 2301, 1, {eq: 16}), slot(4, 909, 7),
-      slot(5, 1750, 200, {eq: 32768})]},
+    inv: {gen: 1, d: [slot(0, 501, 300), slot(1, 502, 40), slot(2, 1201, 1, {eq: 2}), slot(3, 2301, 1, {eq: 16, rf: 4}), slot(4, 909, 7),
+      slot(5, 1750, 200, {eq: 32768}), slot(6, 2401, 1, {eq: 64})]},
     equip: [[2, 1201, 0], [16, 2301, 4], [64, 2401, 0]]};
   state = ctx.mergeDashboardState(state, StateDelta.project(full, 7, state, true, 'e1'), 'delta');
   assert.equal(state.automationNative?.epoch, 'e1', 'ANCHOR:start-state epoch');
@@ -231,7 +231,7 @@ test('T10 same index gets another item / n=0: only that row (+ total / supply ru
   const state = startState();
   expectCells(push(state, {inv: {gen: 2, d: [slot(1, 503, 40)]}}).dirty, ['inv:1', 'supplyRules'], 'itemId changed');
   expectCells(push(state, {inv: {gen: 2, d: [slot(1, 502, 0)]}}).dirty, ['inv:1', 'invTotal', 'supplyRules'], 'n=0');
-  expectCells(push(state, {inv: {gen: 2, d: [slot(6, 501, 3)]}}).dirty, ['inv:6', 'invTotal'], 'new slot of a known item');
+  expectCells(push(state, {inv: {gen: 2, d: [slot(7, 501, 3)]}}).dirty, ['inv:7', 'invTotal'], 'new slot of a known item');
 });
 
 test('T15 one command frame for one of three queued stat commands: only that stat + points, one flush', () => {
@@ -311,7 +311,7 @@ const NATIVE_CASES = [
   ['arv is history, not current standby state', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, []],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
-  ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
+  ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills', 'equip:rightHand', 'paperdoll']],
   ['inv new item id', {inv: {gen: 2, d: [slot(7, 607, 1)]}}, ['inv:7', 'invTotal', 'supplyRules']],
   ['look', {look: [4008,23,1201,1,0,5016,0,8,2,10,1,0]}, ['paperdoll']],
   ['equip refine', {equip: [[2, 1201, 0], [16, 2301, 5], [64, 2401, 0]]}, ['equip:armor']],
@@ -451,7 +451,8 @@ test('row: removed paths (gone frame, any `removed` list) dirty the cells of the
   client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
   assert.ok(Array.isArray(gone?.removed), 'ANCHOR:gone removed');
   const unknown = [], onUnknown = paths => unknown.push(...paths);
-  expectCells(body(state, gone, {onUnknown}).dirty, ['automation'], 'gone');
+  expectCells(body(state, gone, {onUnknown}).dirty, ['automation', 'inv:0', 'inv:1', 'inv:2', 'inv:3', 'inv:4', 'inv:5', 'inv:6',
+    'invTotal', 'skills', 'supplyRules', 'equip:rightHand', 'equip:armor', 'equip:shoes', 'paperdoll'], 'gone');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
   // Any other removed list: only the deleted path's cells.
   const del = paths => ({partial: true, removed: paths});

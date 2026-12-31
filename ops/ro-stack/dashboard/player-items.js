@@ -196,7 +196,9 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
   const cardSlots = equipmentCardSlots(detailItem, detail.resolved);
   const title = $('#itemDetailName');
-  if (title && insertedCards(detailItem, cardSlots).length)
+  if (title && sourceNode.matches('.equip-slot'))
+    paintCardedEquipmentName(title, detailItem, cardSlots);
+  else if (title && insertedCards(detailItem, cardSlots).length)
     paintCardedEquipmentName(title, detailItem, cardSlots, model?.name);
   paintInsertedCards(detailItem, cardSlots);
   globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
@@ -216,7 +218,11 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
   actionButton.disabled = false;
-  globalThis.paintItemLockKey?.(detail.item); // item-lock.mjs
+  if (sourceNode.matches('.equip-slot') && !action) {
+    const lock = $('#cardArtPreviewLock');
+    lock?.classList.add('hidden');
+    if (lock) lock.onclick = null;
+  } else globalThis.paintItemLockKey?.(detail.item); // item-lock.mjs
   globalThis.paintWardrobeKey?.(detail.item); // wardrobe-bag.mjs
   preview.classList.toggle('mobile', forceMobile);
   preview.classList.toggle('anchored', !forceMobile);
@@ -780,7 +786,7 @@ function renderInventory() {
   renderGearBag();
 }
 function equippedItemEntries() {
-  return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
+  return inventoryItems.filter(item => item.equipped && equipmentSlotBits.some(([bit]) => item.equipMask & bit)).map(itemEquipmentEntry);
 }
 function setInventoryLoading(loading) {
   inventoryLoading = loading;
@@ -799,6 +805,10 @@ function setInventoryLoading(loading) {
   }
   $('#cardArtPreviewAction').disabled = loading;
   if (loading) setInventory([]);
+  if (lastState?.character) {
+    const worn = loading ? [] : optimisticItemActions.size ? equippedItemEntries() : lastState.equipment;
+    setEquipment(lastState.character, worn, lastState.derived, true);
+  }
 }
 // pushed (applyStateBody: about three a second while farming, mostly HP and a step): the rows are built again only when the list on screen is another one. The pushed list itself is
 // compared: a push without a bag keeps the same list (mergeDashboardState), and one skipped while the player types is made up by the next. Never while an item action is projected over
@@ -836,6 +846,7 @@ function itemEquipmentEntry(item) {
   return {
     binId: item.binId,
     itemKey: item.itemKey,
+    inventoryIndex: item.inventoryIndex,
     itemId: item.itemId,
     equipMask: Number(item.equipMask || 0),
     equipTarget: Number(item.equipTarget || 0),
