@@ -1,3 +1,13 @@
+## 2027-01-01 01:28:10 +08:00 | 完成（DEPLOY RESULT）G8L211-npc-chat-61e3addac
+- Linear 任務：G8L-211
+- 做了什麼：Noether 整合的 NPC 聊天桌面縮放與橫式安全區單檔已發布。
+- 分支與 commit：既有工作線，G8L-211-npc-chat-61e3addac，61e3addac5b3cdf111e38a657bf1e24efe38368c。
+- 推送結果：GitHub 標籤已讀回，未合併 main。
+- 部署：正式站 01:27:21 換 hero-card.css 一檔，未重啟，未回滾。01:27:57 DEPLOYED_VERIFIED。
+- 測試結果：正式 verify after 通過。工具 WARN_SERVED_CHANNELS 另以公開及本機兩個 URL 核對 HTTP 200、SHA256 842d5cdcfb482aa48e6211c116f969b2fb5f9cdfcea577db82f6b14b11cc6923、快取需重驗、health 正常。六尺寸及操作證據為隔離瀏覽器，未宣稱實體手機複驗。
+- 下一步：玩家重新載入即可取新版，保留 live-check.json。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:26:06 +08:00 | 開始（DEPLOY START）G8L211-npc-chat-61e3addac
 - Linear 任務：G8L-211
 - 做了什麼：NPC 聊天桌面縮放及手機橫式安全區，Noether 整合。原雲端 6b3673e7-6ad0-83e8-ada8-6762850cf08a，model=未回傳 effort=未回傳。
