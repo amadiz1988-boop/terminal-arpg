@@ -4,6 +4,7 @@
 // G8L-211: with the endless potions these only make old ones (Create Deadly Poison, Spiritual Potion Creation 1 and 2): not shown.
 const POTION_MAKING_SKILLS = new Set([407, 496, 497]);
 function renderSkillTree(character, derived) {
+  window.GhostIslandHuntSettings?.skills?.($('#configEditor'));
   if (!skillTreeData) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.

@@ -61,7 +61,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
   const mobInfo = new Map(); // id -> row of the monsters already read, for names and icons of the chips
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
-  let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
+  let status = '正在讀取角色設定…'; let tone = ''; let busy = true;
   // backdrop-filter on the glass window becomes the containing block for
   // position:fixed, so the bottom sheet lives on <body> to cover the viewport.
   const sheetHost = document.createElement('div');
@@ -93,19 +93,16 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const potionState = () => potionCopy(ctx().potion, view.combat.potions, ctx().zeny);
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
-  const jobSkills = () => {
-    const { classId, skills = [] } = ctx();
-    const job = tree?.jobs?.[String(Number(classId))];
-    const learned = new Map(skills.map((skill) => [String(skill.handle), Number(skill.level) || 0]));
-    return (job?.skills ?? []).map((skill) => ({ ...skill, learned: learned.get(skill.handle) ?? 0 }));
-  };
-  const skillInfo = (id) => {
-    for (const job of Object.values(tree?.jobs ?? {})) {
-      const skill = job.skills?.find((entry) => Number(entry.id) === Number(id));
-      if (skill) return skill;
-    }
-    return { id, handle: '', name: '技能 #' + id, maxLevel: 10 };
-  };
+  const catalogById = new Map();
+  const skillInfo = (id) => catalogById.get(Number(id)) ??
+    { id, handle: '', name: '技能 #' + id, maxLevel: 1 };
+  const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
+    .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
+  let renderedSkills = '';
+  const skillSignature = () => JSON.stringify((ctx().skills ?? []).map(({id, level}) => [id, level]));
+  function paintSkills() {
+    if (current() && view && skillSignature() !== renderedSkills) render();
+  }
   // G8L-222 supply weights: % of max weight per potion; sliders + carried weight stay strictly below the return threshold.
   const KNOWN_POTIONS = [...HEAL_POTIONS, ...BUFF_POTIONS];
   const withWeights = (next, weights) => {
@@ -366,6 +363,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (!current()) return;
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
     drawn = pageKind();
+    renderedSkills = skillSignature();
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
     const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
@@ -410,7 +408,10 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     try {
       const [payload, skillTree] = await Promise.all([api.getConfig(scope), loadSkillTree()]);
       if (!scope.isCurrent()) return;
-      tree = skillTree;
+      catalogById.clear();
+      for (const job of Object.values(skillTree?.jobs ?? {})) {
+        for (const skill of job.skills ?? []) catalogById.set(Number(skill.id), skill);
+      }
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
@@ -571,7 +572,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
   sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
   if (account.signal?.aborted) dispose();
-  return { load, dispose, paintPotions };
+  return { load, dispose, paintPotions, paintSkills };
 }
 
 async function mount(root, options = {}) {
@@ -583,5 +584,5 @@ async function mount(root, options = {}) {
   await instance.load();
 }
 
-window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions() });
+window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions(), skills: (root) => mounts.get(root)?.paintSkills() });
 window.dispatchEvent(new Event('ghost-island-hunt-settings-ready'));
