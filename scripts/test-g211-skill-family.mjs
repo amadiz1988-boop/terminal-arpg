@@ -593,7 +593,8 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 3, f: {pb: []}});
       GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
     });
-    assert.match(await effects.textContent(), /目前沒有生效的被動增益/);
+    assert.match(await effects.textContent(), /天使之護 Lv 3.*未生效/);
+    assert.doesNotMatch(await effects.textContent(), /靈氣劍|他人提供|自身提供/);
     assert.match(await page.locator('#log').textContent(), /二刀連擊觸發/);
     assert.equal(await page.locator('#log .passive-proc').count(), 1);
     assert.deepEqual(await page.evaluate(() => lastState.derived.skills), [

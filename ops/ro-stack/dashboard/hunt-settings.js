@@ -13,9 +13,9 @@ import { ReasonText } from './reason-text.generated.mjs';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
-// Match the Native hunt aura list. Concentration's aura carries only its self stat bonus.
-const HUNT_AURA = new Map([[355, 'self'], [475, 'self'], [33, 'area'], [155, 'area']]);
-const auraNames = new Map([[355, '靈氣劍'], [475, '自由保護']]);
+// Match the Renewal Native hunt aura list.
+const HUNT_AURA = new Map([[355, 'self'], [366, 'self'], [380, 'self'], [475, 'self'], [33, 'area'], [75, 'area'], [155, 'area']]);
+const auraNames = new Map([[33, '天使之護'], [75, '摩利真福'], [155, '大聲吶喊'], [355, '靈氣劍'], [366, '魔力增幅'], [380, '狙殺瞄準'], [475, '自由保護']]);
 const auraText = (kind) => kind === 'area' ? '18 格範圍光環・無消耗' : '自身常駐光環・無消耗';
 let skillTreePromise;
 // Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
@@ -248,10 +248,14 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && isSupportSkill(skill) && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const effects = ctx().passiveBuffs;
-    const passiveRows = Array.isArray(effects) && effects.map(([id, level, source]) => {
-      const info = skillInfo(id), kind = HUNT_AURA.get(id);
-      return row({icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + level,
-        sub: (kind ? auraText(kind) + '・' : '') + (source === ctx().characterId ? '自身提供' : '他人提供')});
+    const active = new Map((Array.isArray(effects) ? effects : []).map(effect => [Number(effect[0]), effect]));
+    const learned = new Map(candidates.filter(skill => HUNT_AURA.has(Number(skill.id))).map(skill => [Number(skill.id), skill.learned]));
+    const passiveRows = [...new Set([...active.keys(), ...learned.keys()])].map(id => {
+      const info = skillInfo(id), kind = HUNT_AURA.get(id), effect = active.get(id);
+      const status = effect ? '生效中・' + (effect[2] === ctx().characterId ? '自身提供' : '他人提供')
+        : Array.isArray(effects) ? '未生效' : '等候伺服器確認';
+      return row({icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + (effect?.[1] ?? learned.get(id)),
+        sub: (kind ? auraText(kind) + '・' : '') + status});
     }).join('');
     const adv = [
       group('攻擊技能（由上往下優先）'),
