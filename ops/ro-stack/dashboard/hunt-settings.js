@@ -13,6 +13,10 @@ import { ReasonText } from './reason-text.generated.mjs';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
+// Match the Native hunt aura list. Concentration's aura carries only its self stat bonus.
+const HUNT_AURA = new Map([[45, 'self'], [355, 'self'], [475, 'self'], [33, 'area'], [155, 'area']]);
+const auraNames = new Map([[355, '靈氣劍'], [475, '自由保護']]);
+const auraText = (kind) => kind === 'area' ? '18 格範圍光環・無消耗' : '自身常駐光環・無消耗';
 let skillTreePromise;
 // Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
 const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.readClassicAsset('/ro/data/skill-trees.json') ??
@@ -95,13 +99,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const catalogById = new Map();
   const skillInfo = (id) => catalogById.get(Number(id)) ??
-    { id, handle: '', name: '技能 #' + id, maxLevel: 1 };
-  const isSupportSkill = (skill) => skill.automationMode === 'selfRecovery' ||
-    (skill.automationMode === 'selfBuff' && Boolean(skill.automationStatus));
+    { id, handle: '', name: auraNames.get(Number(id)) ?? '技能 #' + id, maxLevel: 1 };
+  const isSupportSkill = (skill) => !HUNT_AURA.has(Number(skill.id)) && (skill.automationMode === 'selfRecovery' ||
+    (skill.automationMode === 'selfBuff' && Boolean(skill.automationStatus)));
   const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
     .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
   let renderedSkills = '';
-  const skillSignature = () => JSON.stringify((ctx().skills ?? []).map(({id, level}) => [id, level]));
+  const skillSignature = () => JSON.stringify([(ctx().skills ?? []).map(({id, level}) => [id, level]), ctx().passiveBuffs]);
   function paintSkills() {
     if (current() && view && skillSignature() !== renderedSkills) render();
   }
@@ -224,6 +228,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="attackSkills" data-index="' + index + '">移除</button>' });
     }).join('');
     const recoveryRows = c.recoverySkills.map((skill, index) => {
+      if (HUNT_AURA.has(skill.skillId)) return '';
       const info = skillInfo(skill.skillId);
       const learned = candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned ?? 0;
       const key = 'combat.recoverySkills.' + index;
@@ -242,6 +247,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
     const canRecover = candidates.some((skill) => skill.learned > 0 && isSupportSkill(skill) && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
+    const effects = ctx().passiveBuffs;
+    const passiveRows = Array.isArray(effects) && effects.map(([id, level, source]) => {
+      const info = skillInfo(id), kind = HUNT_AURA.get(id);
+      return row({icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + level,
+        sub: (kind ? auraText(kind) + '・' : '') + (source === ctx().characterId ? '自身提供' : '他人提供')});
+    }).join('');
     const adv = [
       group('攻擊技能（由上往下優先）'),
       attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
@@ -249,8 +260,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
       canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
       group('輔助技能'),
-      recoveryRows || '<p class="hs-note">尚未設定輔助技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入輔助技能</button></div>' : '',
+      recoveryRows || '<p class="hs-note">尚未設定條件施放技能。</p>',
+      group('目前的被動增益'),
+      '<div data-passive-buffs>' + (passiveRows || '<p class="hs-note">' +
+        (Array.isArray(effects) ? '目前沒有生效的被動增益。' : '等候伺服器確認被動增益。') + '</p>') + '</div>',
     ].join('');
     return card('一般設定', '', general) + advanced('combat', '技能', adv);
   }
@@ -323,7 +337,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
         (recovery ? isSupportSkill(skill) : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
-          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned + (skill.automationMode === 'selfBuff' ? '・效果消失後補放' : ''), ctl: '<span class="hs-check"></span>' }) + '</button>');
+          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned +
+            (skill.automationMode === 'selfBuff' ? '・效果消失後補放' : ''), ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
     } else if (MOB_LISTS[ui.sheet]) {
       const kind = ui.sheet, other = MOB_LISTS[kind].other;
@@ -462,7 +477,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
     const scope = requestScope();
-    const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety(), potions: endless() });
+    const combat = { ...view.combat, recoverySkills: view.combat.recoverySkills.filter(row => !HUNT_AURA.has(row.skillId)) };
+    const { config: next, notices } = applyViewToConfig(config, { ...view, combat }, { huntSafety: safety(), potions: endless() });
     const lists = JSON.stringify(view.combat.priority) === JSON.stringify(saved.combat.priority) ? '避開清單'
       : JSON.stringify(view.combat.avoid) === JSON.stringify(saved.combat.avoid) ? '優先攻擊清單' : '避開與優先攻擊清單';
     // Legacy bottle-count settings stay as stored until the player sets a percentage.

@@ -523,6 +523,7 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       {id: 5, handle: 'SM_BASH', name: '狂擊', maxLevel: 10, automationMode: 'attack'},
       {id: 28, handle: 'AL_HEAL', name: '治癒術', maxLevel: 10, automationMode: 'selfRecovery'},
       {id: 8, handle: 'SM_ENDURE', name: '霸體', automationMode: 'selfBuff', automationStatus: 'EFST_ENDURE'},
+      {id: 33, handle: 'AL_ANGELUS', name: '天使之護', automationMode: 'selfBuff', automationStatus: 'EFST_ANGELUS'},
       {id: 48, handle: 'TF_DOUBLE', name: '二刀連擊', maxLevel: 10},
     ]}, '1': {skills: [
       {id: 19, handle: 'MG_FIREBOLT', name: '火箭術', maxLevel: 10, automationMode: 'attack'},
@@ -532,7 +533,7 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
       const {defaultCanonicalConfig} = await import('/config-schema.mjs');
       await import('/hunt-settings.js'); skillTreeData = catalog;
       lastState = {character: {charId: 7, classId: 0}, derived: {}};
-      stateDeltaClient.handle('full', {cid: 7, epoch: 'hunt', seq: 1, f: {sk: {reset: true, rows: [[5, 3, false], [8, 2, false], [28, 2, false], [48, 4, false]], removed: [], more: false}}});
+      stateDeltaClient.handle('full', {cid: 7, epoch: 'hunt', seq: 1, f: {sk: {reset: true, rows: [[5, 3, false], [8, 2, false], [28, 2, false], [33, 3, false], [48, 4, false]], removed: [], more: false}}});
       await GhostIslandHuntSettings.mount(document.querySelector('#configEditor'), {getContext: huntSettingsContext,
         adapter: {getConfig: async () => ({config: defaultCanonicalConfig(0), execution: {editable: true}})}});
       document.querySelector('#configEditor [data-adv="combat"]').open = true;
@@ -555,14 +556,25 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
     await page.locator('[data-close-sheet]').evaluate(node => node.click());
     await page.locator('#configEditor [data-sheet="recovery"]').evaluate(node => node.click());
     assert.equal(await page.locator('[data-pick="recovery"][data-id="28"]').getAttribute('data-level'), '2');
-    const buff = page.locator('[data-pick="recovery"][data-id="8"]');
-    assert.match(await buff.textContent(), /效果消失後補放/);
-    await buff.evaluate(node => node.click());
-    assert.equal(await page.locator('[data-k="combat.recoverySkills.0.hp"][data-v="0"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-pick="recovery"][data-id="33"]').count(), 0);
+    await page.locator('[data-close-sheet]').evaluate(node => node.click());
+    const effects = page.locator('[data-passive-buffs]');
+    assert.match(await effects.textContent(), /等候伺服器確認/);
+    await page.evaluate(() => {
+      stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 2, f: {pb: [[33, 8, 99], [355, 3, 7]]}});
+      GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
+    });
+    assert.match(await effects.textContent(), /天使之護 Lv 8.*他人提供/);
+    assert.match(await effects.textContent(), /靈氣劍 Lv 3.*自身提供/);
+    await page.evaluate(() => {
+      stateDeltaClient.handle('delta', {cid: 7, epoch: 'hunt', seq: 3, f: {pb: []}});
+      GhostIslandHuntSettings.skills(document.querySelector('#configEditor'));
+    });
+    assert.match(await effects.textContent(), /目前沒有生效的被動增益/);
     assert.match(await page.locator('#log').textContent(), /二刀連擊觸發/);
     assert.equal(await page.locator('#log .passive-proc').count(), 1);
     assert.deepEqual(await page.evaluate(() => lastState.derived.skills), [
-      {id: 5, level: 3, up: false}, {id: 8, level: 2, up: false}, {id: 28, level: 2, up: false}, {id: 48, level: 4, up: false},
+      {id: 5, level: 3, up: false}, {id: 8, level: 2, up: false}, {id: 28, level: 2, up: false}, {id: 33, level: 3, up: false}, {id: 48, level: 4, up: false},
     ], 'catalog presentation never alters the authoritative rows');
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
