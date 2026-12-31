@@ -1,3 +1,13 @@
+## 2027-01-01 02:16:34 +08:00 | 完成（DEPLOY RESULT）G8L295-self258-5b87432f-b7d728a88
+- Linear 任務：G8L-295
+- 做了什麼：PC10 完成長矛加速術個人常駐單項發布，保留 60、備用技、指滅與服飾修正。model=雲端預設 effort=雲端預設
+- 分支與 commit：feat/G8L-295-learned-hunt-skills 來源，Native 5b87432fc，Web b7d728a88，鏡像 72b4452ae，開始紀錄 e392f9240
+- 推送結果：發布標籤已推送讀回，僅追加 control-log。
+- 部署：正式 map 35820→36848，SHA256 9B838ACEAB04F6A86EA88C2FC89FD7421A89B3B06C9BB3A6A1FAED06AF13A162，物品 29440→29440，ACTIVE 85→85 名冊雜湊一致，無認證拒絕或隔離。Web 21680→16656，DEPLOYED_VERIFIED，未回滾。
+- 測試結果：正式五檔符合候選，公開及本機各 9 項讀回通過，含圖示、版本資源、健康、環境旗標另核 PASS。渠道 831 筆前後同 8 個警示或差異，未新增。憑證 E:/codex-task-data/g211-mage-hunt/solo258-fa76-rc/pc10-restart.json、solo258-web-rc/pc10-live.json 與 runs/G8L295-self258-5b87432f-b7d728a88/result.json。
+- 下一步：Popper 核實無合格 258 測試角，保留實機換矛驗收。Boyle 完成 156、21 原生離線扣魔及取消驗證，服事仍待正式測試身分。Boyle 整合 B111，Popper 核原廠圖，Confucius 統一處理霸體與盾系同用 0x40 衝突，不直接相疊。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 02:12:08 +08:00 | 開始（DEPLOY START）G8L295-self258-5b87432f-b7d728a88
 - Linear 任務：G8L-295
 - 做了什麼：PC10 依已授單項政策發布長矛加速術個人常駐，單雙手矛資格與狀態圖同步。Confucius 整合 Native，Popper 整合 Web。model=雲端預設 effort=雲端預設
