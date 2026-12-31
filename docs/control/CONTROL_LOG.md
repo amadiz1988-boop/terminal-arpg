@@ -1,3 +1,13 @@
+## 2026-12-31 17:57:19 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-90 世界樹商人裝備 Web
+- Linear 任務：G8L-90。
+- 做了什麼：正式部署 G8L90-merchant-1185d633，只備份和換上 equipment.json、items.json。Dashboard 於 17:54:25 恢復，PID 40356 → 7784。
+- 動到的分支和 commit SHA：fix/G8L-90-merchant-equipment，1185d6338697af13cbd4261aa8a141dd7f17e8c8。
+- 推送結果：候選及 START 已推送，START 已同步 Linear。
+- 有沒有部署：有，正式 Web，部署工具回報 DEPLOYED_VERIFIED。兩檔備份及雜湊見 record.json。
+- 測試結果：健康與必要環境名稱 PASS，64 個執行中角色均由伺服器持有，物品 DB 29,915 筆與換版前一致。正式機介面回讀 203 個裝備與彈藥項目，分類及穿戴資料零差異。正式 TEST_PLAYER 登入與裝備分頁通過，畫面顯示既有 23 件裝備。未在正式機實際穿脫裝備。工具另外記錄全站頁面與 Native 開機紀錄警告，兩份裝備索引已透過正式 API 獨立核對。
+- 下一步打算做什麼：補記正式檔案基準；既有玩家直接重開裝備分頁即可看更新。
+- 需要使用者決定的事：無。
+
 ## 2026-12-31 17:53:08 +08:00 | 開始（DEPLOY START）| G8L-90 世界樹商人裝備 Web
 - Linear 任務：G8L-90。
 - 做了什麼：依使用者本輪指示直接上正式機，本次跳過隔離 Native 重連及雙向量測。只替換 docs/ro-asset-index/equipment.json、docs/ro-asset-index/items.json，備份兩檔並重啟 Dashboard，續核正式健康及本項功能。部署 ID G8L90-merchant-1185d633。
