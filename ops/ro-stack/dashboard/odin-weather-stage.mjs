@@ -212,10 +212,10 @@ export function installWeatherArt(P) {
   // 雷暴：警戒期就編好，第一道才不會頓。先火花、焦痕、煙，再閃電與閃光；打在附近的那一下多一盞真的燈，居民嚇一跳
   function strike(e, ms, view, proj) {
     const kit = kitOf(Renderer.gl), groundAt = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, me = heroAt(); bolt ??= installBolt(kit); storm ??= installStorm({ ...kit, heightAt: groundAt }); bolt.prepare(); storm.prepare(); if (!me) return;
-    const strikes = storm.strikes(e), { flash, omen } = momentOf(strikes, ms), crowd = omen || (flash?.kind === 'near' && startled !== flash.id) ? near(me) : [];
+    const strikes = storm.strikes(e), { flash, omen } = momentOf(strikes, ms), wants = storm.wants(ms), crowd = omen || wants || (flash?.kind === 'near' && startled !== flash.id) ? near(me) : [];
     if (flash?.kind === 'near' && startled !== flash.id) { startled = flash.id; for (const q of crowd) if (q.npc && Math.hypot(q.x - flash.x, q.z - flash.y) <= STORM.flinch) P.local?.({ e: 'emo', id: q.id, emo: SKY_TOUCH.emote.look }); }
     gfx.coat.lamp = strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint);
-    last.draws = storm.frame({ ms, strikes, people: omen ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level() }) + bolt.frame({ strike: flash, strength: e.strength, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
+    last.draws = storm.frame({ ms, strikes, people: omen || wants ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level() }) + bolt.frame({ strike: flash, strength: e.strength, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
   }
   // 櫻吹雪、落葉：空中的、會跑的、葉堆、身上積的，一次畫完；最強的那一瞬身邊的居民抬頭看
   function blow(e, ms, view, proj) {

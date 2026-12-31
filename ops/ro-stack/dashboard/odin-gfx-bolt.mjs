@@ -1,5 +1,5 @@
 // G8L-211「雷暴」氣象事件的閃電：從雲底一路劈到地面的一條折線加細岔，佔滿天空高度；照真實影片（E:/codex-task-data/g211-weather-evidence/tables/雷暴.md）。平常下雨的打雷照原廠（odin-gfx-thunder.mjs），兩者分開：事件期間平常那個停下來。
-// 什麼時候、打在哪裡由 odin-weather-storm.mjs 的時刻表給（全服同一道）；這裡只管畫。打在附近、打在遠處都是整條從雲直直到落點，雲裡的只亮天空一側。
+// 什麼時候、打在哪裡由 odin-weather-storm.mjs 的時刻表給（全服同一道）；這裡只管畫。打在附近、打在遠處都是整條從雲直直到落點，雲裡的只亮天空一側。天雷柱（last）這裡只畫閃光，柱子在 odin-gfx-storm.mjs。
 // 怕光的人：一次閃光只亮一下、中間只暗一半（不是全暗再亮），兩次之間至少隔 3.2 秒；整個畫面最多亮三成；減少動態再減半。先看到光，聲音照距離晚到（呼叫端接 thunder(dist)）。
 // 成本：閃的那 0.42 秒內 2 次繪圖（閃光一個方塊、閃電 1,000 多個頂點），其餘時間 0；不下載、不建貼圖。
 import { kit } from './odin-gfx-funnel.mjs';
@@ -10,7 +10,7 @@ export function boltGlow(ms) { const k = [[0, 0], [50, 1], [130, 0.5], [190, 0.9
 export const BOLT_VS = [
   '#version 300 es',
   'precision highp float; precision highp int;',
-  'uniform mat4 uMV; uniform mat4 uP; uniform vec4 uAt; uniform vec4 uS; // (落點 x, z, 地面, 高)、(種子, 亮度, 模式 0 閃光 1 閃電, 0)',
+  'uniform mat4 uMV; uniform mat4 uP; uniform vec4 uAt; uniform vec4 uS; // (落點 x, z, 地面, 高)、(種子, 亮度, 模式 0 閃光 1 閃電, 多粗)',
   'out vec2 vQ; out float vK;',
   'float hf(float n) { uint x = uint(int(n) + 4096) * 0x7feb352dU + uint(uS.x) * 0x9e3779b9U; x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return float(x >> 8) / 16777216.0 - 0.5; }',
   'float bend(float t, float k) { float s = 0.0, a = 1.0, n = 5.0; for (int o = 0; o < 4; o++) { float x = t * n, i = floor(x); s += a * mix(hf(k + i + float(o) * 131.0), hf(k + i + 1.0 + float(o) * 131.0), x - i); a *= 0.5; n *= 2.1; } return s; } // 折線：直的內插，轉角是尖的',
@@ -26,7 +26,7 @@ export const BOLT_VS = [
   `  int limb = s < ${BOLT.main} ? 0 : 1 + (s - ${BOLT.main}) / ${BOLT.limb}; float n = limb == 0 ? ${BOLT.main}.0 : ${BOLT.limb}.0, i = limb == 0 ? float(s) : float((s - ${BOLT.main}) % ${BOLT.limb});`,
   '  vec3 a = path(limb, i / n), b = path(limb, (i + 1.0) / n); vec4 va = uMV * vec4(a.x, -a.y, a.z, 1.0), vb = uMV * vec4(b.x, -b.y, b.z, 1.0);',
   '  if (va.z > -1.0 || vb.z > -1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vK = 0.0; return; }',
-  '  vec2 d = normalize(vb.xy / -vb.z - va.xy / -va.z + vec2(1e-6, 0.0)); vec4 v = mix(va, vb, q.x); float w = -v.z * (limb == 0 ? mix(0.030, 0.011, (i + q.x) / n) : mix(0.0085, 0.004, (i + q.x) / n)); // 粗細照畫面算：多遠都看得到；上粗下細，岔線更細',
+  '  vec2 d = normalize(vb.xy / -vb.z - va.xy / -va.z + vec2(1e-6, 0.0)); vec4 v = mix(va, vb, q.x); float w = -v.z * uS.w * (limb == 0 ? mix(0.030, 0.011, (i + q.x) / n) : mix(0.0085, 0.004, (i + q.x) / n)); // 粗細照畫面算：多遠都看得到；上粗下細，岔線更細',
   '  v.xy += vec2(-d.y, d.x) * q.y * w + d * (q.x * 2.0 - 1.0) * w * 0.08; vQ = vec2(q.x, q.y); vK = limb == 0 ? smoothstep(0.0, 0.12, (i + q.x) / n) : 0.4 * (1.0 - (i + q.x) / n); gl_Position = uP * v;',
   '}',
 ].join(NL);
@@ -54,8 +54,8 @@ export function installBolt({ gl, glState = null, WebGL = null }) {
       const was = K.save(), U = n => K.at(made.p, n), g = groundAt(x, z), top = [x, -(g + high * 0.8), z], v = [0, 1, 2].map(i => view[i] * top[0] + view[4 + i] * top[1] + view[8 + i] * top[2] + view[12 + i]), ahead = v[2] < -1, mid = ahead ? [proj[0] * v[0] / -v[2], Math.min(0.9, proj[5] * v[1] / -v[2])] : [Math.sign(v[0]) * 1.6, 0.8];
       gl.useProgram(made.p); gl.bindVertexArray(made.vao); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       gl.uniformMatrix4fv(U('uMV'), false, view); gl.uniformMatrix4fv(U('uP'), false, proj); gl.uniform4f(U('uAt'), x, z, g, high); gl.uniform3f(U('uGlow'), mid[0], mid[1], s.kind === 'near' ? 1 : ground ? 0.5 : 0);
-      gl.disable(gl.DEPTH_TEST); gl.uniform4f(U('uS'), seed, k, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); last.draws = 1;
-      if (ground) { gl.enable(gl.DEPTH_TEST); gl.uniform4f(U('uS'), seed, k, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, boltVertices); last.draws = 2; }
+      gl.disable(gl.DEPTH_TEST); gl.uniform4f(U('uS'), seed, k, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 6); last.draws = 1;
+      if (ground && !s.last) { gl.enable(gl.DEPTH_TEST); gl.uniform4f(U('uS'), seed, k, 1, s.kind === 'near' && s.power ? 0.7 + 0.8 * s.power : 1); gl.drawArrays(gl.TRIANGLES, 0, boltVertices); last.draws = 2; }
       K.restore(was); return last.draws;
     },
   };
