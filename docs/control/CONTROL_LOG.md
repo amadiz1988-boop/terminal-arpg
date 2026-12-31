@@ -1,3 +1,13 @@
+## 2027-01-01 01:16:33 +08:00 | 完成（DEPLOY RESULT）G8L211-gear-86409d1a5
+- Linear 任務：G8L-211
+- 做了什麼：裝備與服飾正式 Web 七檔單項換版，修正穿戴旗標、獨立衣櫃同步、圖示及名稱延遲補繪。Volta 整合，Boyle 後續實測。
+- 分支與 commit：feat/G8L-211-card-dialog 來源，發布標籤 G8L-211-gear-86409d1a5，86409d1a55414d31c0ea2128ce878729055923ef。
+- 推送結果：GitHub 標籤已核對，未合併 main。
+- 部署：正式站 01:14:07 換檔，Dashboard PID 23172 換為 45716，01:15:49 DEPLOYED_VERIFIED，未回滾。未動 Native、資料表。
+- 測試結果：01:14:28 verify after 通過。工具有 WARN_SERVED_CHANNELS，另查公開首頁及實際送出的五個更新模組、五個指滅模組，10/10 版本與雜湊相符，更新前後 SERVER_AGENT ACTIVE 皆為 84。此為發布結果，角色畫面另驗。
+- 下一步：Boyle 使用已授測試角色核實登入、切角、重登與重連的欄位。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:12:50 +08:00 | 開始（DEPLOY START）G8L211-gear-86409d1a5
 - Linear 任務：G8L-211
 - 做了什麼：僅修正裝備及服飾欄。已在正式測試角重現 cw 兩欄有效、網頁空白。Volta 整合，Boyle 驗收，原 Cloud 6b367551-813c-83ec-ba8f-15eaa4ce40bb，model=未回傳 effort=未回傳。
