@@ -1,3 +1,13 @@
+## 2026-12-31 22:26:55 +08:00 | 完成（DEPLOY RESULT）G8L295-guard-aa643cea6
+- Linear 任務：G8L-295
+- 做了什麼：發布逐格篩選與普攻救援、舊遠程相容、缺彈藥提示。僅本項 12 檔，已核對備份與現行 SHA 各 12/12，未改角色資料。
+- 分支與 commit：Web feat/G8L-295-learned-hunt-skills aa643cea672d7fcba08248f1fa755cf87cdf4b06 的單項增量，未合併 main。
+- 推送結果：成功，已核對 origin
+- 部署：正式 DEPLOYED_VERIFIED，22:23:34 換檔，22:23:39 Dashboard 19424 → 48796，地圖 PID 40156 未變，無還原。備份 deploy-backups/G8L295-guard-aa643cea6/prev。
+- 測試結果：健康 200、代理 75/75、物品 29915 不變。工具有 WARN_SERVED_CHANNELS，覆核正式站三個前端腳本 GET 位元組與首頁版本，Edge 390、1440 載入正式腳本以測試設定驗證按鈕。22:24:36 已有只用技能狩獵請求確認進入旅行，未代真人改設定。
+- 下一步：觀察正式玩家實際回報，神光狩獵另案查核。
+- 需要使用者決定的事：無
+
 ## 2026-12-31 22:22:19 +08:00 | 開始（DEPLOY START）G8L295-guard-aa643cea6
 - Linear 任務：G8L-295
 - 做了什麼：使用者已同意單項防卡發布並直接正式驗收。Dashboard 主程式、攻擊技能與狩獵執行設定、設定介面、兩份錯誤訊息、state-delta 與五份 HTML 引用。保留原有正式機增量，僅重啟 Dashboard，無地圖、資料庫或啟動 SQL 異動。
