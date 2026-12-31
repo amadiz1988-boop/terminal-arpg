@@ -246,13 +246,18 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const {passiveBuffs: effects, characterId} = ctx();
-    const effect = effects?.find(([id,, source]) => id === 60 && source === characterId);
-    const learned = candidates.find(skill => Number(skill.id) === 60)?.learned;
-    const passiveRow = effect || learned ? row({
-      icon: effect ? SKILL('KN_TWOHANDQUICKEN') : null,
-      title: '雙手劍加速 Lv ' + (effect?.[1] ?? learned),
-      sub: '僅自身・需雙手劍・' + (effect ? '生效中' : Array.isArray(effects) ? '未生效' : '等候伺服器確認'),
-    }) : '';
+    const passiveRow = [
+      [60, 'KN_TWOHANDQUICKEN', '雙手劍加速', '雙手劍'],
+      [258, 'CR_SPEARQUICKEN', '長矛加速術', '單手矛或雙手矛'],
+    ].map(([id, handle, name, weapon]) => {
+      const effect = effects?.find(([skill,, source]) => skill === id && source === characterId);
+      const learned = candidates.find(skill => Number(skill.id) === id)?.learned;
+      return effect || learned ? row({
+        icon: effect ? SKILL(handle) : null,
+        title: name + ' Lv ' + (effect?.[1] ?? learned),
+        sub: '僅自身・需' + weapon + '・' + (effect ? '生效中' : Array.isArray(effects) ? '未生效' : '等候伺服器確認'),
+      }) : '';
+    }).join('');
     const adv = [
       attackStyle(c),
       group('攻擊技能（由上往下優先）'),

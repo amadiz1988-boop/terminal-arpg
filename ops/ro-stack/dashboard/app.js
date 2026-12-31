@@ -22,7 +22,7 @@ const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: skillPresentationRows(),
-  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => id === 60),
+  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => id === 60 || id === 258),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
   fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
@@ -2373,6 +2373,7 @@ function afkStatusLabel(state, activeTask = false) {
 }
 const huntBuffIcon = Object.freeze({
   60: ['twohandquicken', '雙手劍加速'],
+  258: ['spearquicken', '長矛加速術'],
 });
 function isHuntBuffMap(map) {
   const data = farmMapAvailabilityData, list = data?.destinationList;
@@ -2392,7 +2393,7 @@ function paintHuntBuffIcons(state) {
   const hunting = live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
   const icons = hunting && Array.isArray(live.passiveBuffs)
-    ? live.passiveBuffs.filter(([id,, source]) => id === 60 && source === Number(state.character?.charId) && isHuntBuffMap(map)) : [];
+    ? live.passiveBuffs.filter(([id,, source]) => (id === 60 || id === 258) && source === Number(state.character?.charId) && isHuntBuffMap(map)) : [];
   const key = JSON.stringify(icons);
   if (key === huntBuffDisplayKey) return;
   huntBuffDisplayKey = key;

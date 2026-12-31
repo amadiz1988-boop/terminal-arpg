@@ -1,6 +1,26 @@
 {
   "runtime": "/ro/client/status/",
   "icons": {
+    "258": {
+      "status": "EFST_SPEARQUICKEN",
+      "clientStatusId": 68,
+      "skill": "CR_SPEARQUICKEN",
+      "nativeSkillDbLine": 7190,
+      "nativeStatusLine": 972,
+      "source": "data0.grf:data\\texture\\effect\\스피어퀴큰.tga",
+      "freshGrfMatch": true,
+      "file": "spearquicken.png",
+      "runtimePath": "/ro/client/status/spearquicken.png",
+      "sourceSha256": "746206099fce5326ea5069cbaf292e690dfd6f604203c81e213a44f5ef31b4ad",
+      "sourceBytes": 4140,
+      "sha256": "ed035d04c7b75ba909c3d1c7fc8a5ca1d8e650d4277b50693bfab727096c9e5e",
+      "bytes": 2032,
+      "width": 32,
+      "height": 32,
+      "mode": "RGBA",
+      "sourceRgbaSha256": "3b416e108420be4acccc6c8de58e8705ef4dc5118f69ec526e9e55421c7139f7",
+      "rgbaPixelsEqual": true
+    },
     "60": {
       "status": "EFST_TWOHANDQUICKEN",
       "clientStatusId": 2,
