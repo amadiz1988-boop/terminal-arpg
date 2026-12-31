@@ -26,6 +26,20 @@ async function checks(transform) {
     await J(figures => { const real = window.roAssetResolver, mine = {resolveEquipmentAsset: item => figures[item.itemId] ?? null, resolveItemAsset: () => null}; window.roAssetResolver = new Proxy({}, {get: (_, key) => mine[key] ?? (typeof real[key] === 'function' ? real[key].bind(real) : real[key])}); }, FIGURES);
     const show = tab => page.click(`#game .tabs > button[data-tab="${tab}"]`);
     await show('inventory');
+    await J(() => TopBar.render({gachaTokens: 37}));
+    await set([...BAG, slot(99, 'etc', '轉蛋代幣', {itemId: 60000, amount: 37})]);
+    assert.equal((await order()).includes(99), false);
+    assert.equal(await J(() => document.querySelector('#topBarTokenCount').textContent), '37');
+    assert.equal(await J(() => document.querySelector('[data-inventory="all"] small').textContent), '69');
+    await page.click('[data-inventory="etc"]');
+    assert.equal((await order()).length, 61);
+    await page.click('[data-inventory="all"]');
+    assert.deepEqual(await J(() => {
+      const desc = document.createElement('div');
+      RoOriginalUiKit.RoItemDetail.renderDescription(desc, ['服飾：<NAVI>造型師<INFO>prontera,', '12,34</INFO></NAVI>可染色']);
+      const fallback = RoOriginalUiKit.RoItemDetail.buildModel({description: '<NAVI>染色<INFO>map,1,2</INFO></NAVI>'});
+      return [desc.textContent, fallback.description];
+    }), ['服飾：造型師可染色', '染色']);
     await set([], true); assert.equal(await J(() => document.getElementById('inventoryTotal').textContent), '背包讀取中');
     await set(BAG);
 

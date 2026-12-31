@@ -271,6 +271,10 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc .town-service-trade-row .town-service-item-icon { position: relative; width: 34px; height: 34px; }
 #game .svc .town-service-badge { position: absolute; top: -5px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #fff; font: 700 12px/20px system-ui, sans-serif; text-align: center; color: #173d8f; }
 #game .svc .town-service-badge:empty { display: none; }
+#game .svc .town-service-trade-row:has(.weapon-preview) { flex-wrap: wrap; row-gap: 4px; }
+#game .svc .town-service-trade-row:has(.weapon-preview) .town-service-trade-name { flex-basis: 104px; }
+#game .svc .weapon-preview { flex: none; background: transparent; color: #fff; border: 0; padding: 2px 4px; font-size: 14px; line-height: 19px; }
+#game .svc .weapon-description { flex: 0 0 100%; padding: 4px 8px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 #game .svc .town-service-trade-name { display: flex; flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 1px 8px; min-width: 0; height: 40px; overflow: hidden; } /* 「持有」放不下就整個不出現 */
 #game .svc .town-service-trade-name b { flex: 0 0 100%; overflow: hidden; font-size: 15px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
 #game .svc .town-service-trade-name > :not(b) { line-height: 19px; white-space: nowrap; }

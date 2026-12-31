@@ -56,6 +56,23 @@ test('a newly bought slotted weapon remains selectable while only cards are visi
   } finally { await fixture.close(); }
 });
 
+for (const hand of ['Right_Hand', 'Left_Hand']) test(`1704 Both_Hand with ${hand} card`, async () => {
+  const weapon = {...KNIFE, itemId: 1704, itemKey: 'bow-1704', name: '弓', slotCount: 2, equipLocations: ['Both_Hand']};
+  const card = {...CARD, equipLocations: [hand]};
+  const fixture = await createCardInsertFixture(browser, {inventory: [card, weapon]});
+  try {
+    await fixture.doubleClick(card);
+    const state = await fixture.snapshot();
+    assert.deepEqual(state.errors, []);
+    assert.deepEqual(state.candidates, hand === 'Right_Hand' ? ['弓空洞 2／2'] : []);
+    assert.equal(state.requests.length, 0);
+    if (hand === 'Right_Hand') {
+      await fixture.choose();
+      assert.equal((await fixture.snapshot()).requests[0].body.targetItemId, 1704);
+    }
+  } finally { await fixture.close(); }
+});
+
 // Native pc_insert_card contract supplied by the task (pc.cpp:5634–5695):
 // Armor cards need matching Armor locations, a free slot, and an unequipped target.
 // The expectations are independent examples, not a second implementation of compatibleCardTargets.

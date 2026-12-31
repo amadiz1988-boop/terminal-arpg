@@ -44,12 +44,43 @@ try {
     assert.equal(await page.getByText('全部商品', { exact: true }).count(), 0);
     assert.equal(metrics().filter(r => r.category && r.category !== 'popular').length, 0);
     cases.push('INITIAL_POPULAR8_UNCLICKED0');
+    await page.addScriptTag({url: '/ro-ui-kit.js'});
+    await page.evaluate(() => {
+      window.roAssetResolver = {
+        resolveItemAsset: () => null, resolveItemName: () => '同名劍',
+        resolveEquipmentAsset: query => {
+          const id = query.itemId;
+          if (![1101, 1104].includes(id)) return null;
+          return {itemId: id, type: 'Weapon', slots: query.name ? 4 : id === 1101 ? 2 : 0, attack: 17};
+        },
+        loadItemDescription: async id => [`測試武器 ${id}`],
+      };
+    });
     for (const [id,size] of [['consumables',23],['ammunition',23],['weapons',106],['armor',73],['skills',25],['cooking',27],['pets',29],['misc',55]]) {
       await select(id); assert.equal(await rows.count(), size); assert.equal(count(id), 1);
     }
     cases.push('ALL_NINE_SERVER_SUBSETS');
     await select('popular'); await more.click(); await more.click(); assert.equal(await chosen.textContent(), '2');
     await select('weapons'); assert.equal(await chosen.textContent(), '0');
+    const weapon = page.locator('.town-service-trade-row[data-item-id="1101"]');
+    const preview = weapon.locator('.weapon-preview');
+    assert.match(await preview.innerText(), /2 槽/);
+    assert.match(await preview.innerText(), /攻擊 17/);
+    assert.match(await page.locator('[data-item-id="1104"] .weapon-preview').innerText(), /0 槽/);
+    assert.equal(await weapon.locator('.town-service-price').innerText(), '1,101 Zeny');
+    await preview.click();
+    await weapon.getByText('測試武器 1101').waitFor();
+    await weapon.locator('.qty-more').click();
+    assert.equal(await chosen.textContent(), '1');
+    assert.ok(await weapon.evaluate(row => {
+      const box = selector => row.querySelector(selector).getBoundingClientRect();
+      return box('.weapon-preview').left >= box('.town-service-trade-name').right &&
+        box('.town-service-price').right <= box('.town-service-trade-name').right + 1 &&
+        box('.qty-more').right <= row.getBoundingClientRect().right && row.scrollWidth <= row.clientWidth + 1;
+    }));
+    await weapon.locator('.qty-less').click();
+    await page.evaluate(() => { delete window.roAssetResolver; });
+    cases.push('WEAPON_ID_SLOTS_DESCRIPTION_PRICE_ADD');
     await select('popular'); assert.equal(await chosen.textContent(), '2'); // what is chosen stays over a category switch (user, 12/25)
     assert.equal(count('popular'), 1); assert.equal(count('weapons'), 1);
     cases.push('CACHED_SWITCH0_SELECTION_KEPT');

@@ -72,10 +72,12 @@ globalThis.wearWord = function wearWord(item) {
 // The order both bags use: kind, then equipment by place, then as the server keeps it (整理: by name). Being worn plays no part, so a tile stays where it is
 // when it is put on. Only what is shown; the server's slots stay where they are.
 let bagSorted = false;
+// The wallet already shows this balance; only the item grid and its category totals omit it.
+const isVisibleBagItem = (item) => Number(item.itemId) !== 60000;
 const bagKinds = ['consumable', 'equipment', 'card', 'etc'], wearPlaces = [2, 32, 256, 512, 1, 16, 4, 64, 136, 1024, 2048, 4096, 8192];
 function bagRows(category) {
   const place = (item) => { const at = item.category === 'equipment' ? wearPlaces.findIndex((bits) => Number(item.equipTarget) & bits) : 0; return at < 0 ? wearPlaces.length : at; };
-  return inventoryItems.filter((item) => category === 'all' || item.category === category)
+  return inventoryItems.filter((item) => isVisibleBagItem(item) && (category === 'all' || item.category === category))
     .map((item) => ({ item, kind: bagKinds.indexOf(item.category), place: place(item), name: bagSorted ? localizedItemDisplayName(item) : '' }))
     .sort((a, b) => a.kind - b.kind || a.place - b.place || (bagSorted ? a.name.localeCompare(b.name, 'zh-Hant-TW') || Number(b.item.refine ?? 0) - Number(a.item.refine ?? 0) : 0)).map(({ item }) => item);
 }
@@ -102,8 +104,9 @@ function renderGearBag() {
   for (const button of document.querySelectorAll('[data-bag-service]')) button.hidden = !(lastState?.derived?.portableService === true && globalThis.openPortableService);
   if (!inventoryLoading) for (const button of document.querySelectorAll('[data-gear-kind]:not(:has(img))'))
     button.prepend(window.roAssetResolver?.createItemIconImage({ consumable: lastState?.derived?.potion ? 60202 : 501, equipment: 1108, card: 4001, etc: 909 }[button.dataset.gearKind]) ?? '');
+  const visible = inventoryLoading ? [] : inventoryItems.filter(isVisibleBagItem);
   for (const button of document.querySelectorAll('[data-inventory]')) {
-    const kind = button.dataset.inventory, count = inventoryLoading ? 0 : kind === 'all' ? inventoryItems.length : inventoryItems.filter((item) => item.category === kind).length;
+    const kind = button.dataset.inventory, count = kind === 'all' ? visible.length : visible.filter((item) => item.category === kind).length;
     let tag = button.querySelector('small'); if (!tag) button.append(tag = document.createElement('small'));
     tag.textContent = count || '';
   }

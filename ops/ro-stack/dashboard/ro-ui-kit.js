@@ -128,6 +128,10 @@
     };
   }
 
+  function stripNavigation(text) {
+    return text.replace(/<INFO>[\s\S]*?<\/INFO>/giu, '').replace(/<\/?NAVI>/giu, '');
+  }
+
   function buildItemDetailModel(item = {}, resolved = {}) {
     const runtime = item ?? {};
     const source = resolved ?? {};
@@ -182,7 +186,7 @@
       requirements.push(runtime.equipRestriction);
     // Catalog text still carries the retired weight field ("weight : N", #733); cut it wherever it sits and drop lines it empties.
     // Written as \u escapes: test-g211-hide-weight forbids the word itself anywhere in this file.
-    const description = String(source.description ?? runtime.description ?? '')
+    const description = stripNavigation(String(source.description ?? runtime.description ?? ''))
       .replace(/\u91cd\u91cf\s*[:\uff1a]\s*[0-9][0-9,.]*/gu, '').split('\n').map(line => line.trimEnd()).filter(Boolean).join('\n');
     const artRoleLabel =
       artRole === 'card-art' ? '卡片美術' : artRole === 'collection-art' ? '說明美術' : fallbackIcon ? '道具圖示' : '美術待補';
@@ -225,7 +229,9 @@
   function renderDescription(element, lines) {
     if (!element || !Array.isArray(lines)) return;
     const nodes = [];
-    lines.forEach((line, index) => {
+    // Client descriptions carry navigation labels and separate map/coordinate data.
+    const visibleLines = stripNavigation(lines.join('\n')).split('\n');
+    visibleLines.forEach((line, index) => {
       if (index) nodes.push(document.createElement('br'));
       for (const { text, color } of parseDescriptionLine(line)) {
         if (!color) { nodes.push(document.createTextNode(text)); continue; }

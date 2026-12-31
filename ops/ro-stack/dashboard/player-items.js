@@ -444,7 +444,11 @@ function compatibleCardTargets(cardItem) {
     if (item.category !== 'equipment' || !item.equippable || !hasInventoryIdentity(inventoryIdentityOf(item))) continue;
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
     const locations = item.equipLocations ?? equipment?.equipLocations ?? [];
-    const matchingLocation = locations.some((location) => allowedLocations.has(location));
+    // Native uses equipment bit overlap. Both_Hand includes the weapon slot,
+    // but a shield-only card cannot be compounded onto a two-handed weapon.
+    const directFit = locations.some((location) => allowedLocations.has(location));
+    const bothHandsFit = locations.includes('Both_Hand') && allowedLocations.has('Right_Hand');
+    const matchingLocation = directFit || bothHandsFit;
     if (!matchingLocation) continue;
     fit.matching += 1;
     const slots = equipmentCardSlots(item, equipment);
