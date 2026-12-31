@@ -1,3 +1,13 @@
+## 2027-01-01 00:46:09 +08:00 | 完成（DEPLOY RESULT）G8L294-alt-371fc0203
+- Linear 任務：G8L-294
+- 做了什麼：指滅與斷界輪替，影片中斷恢復與音效不阻塞。舊版已重現斷網一次後三次不抽、慢音效三次不抽，無個別玩家裝置紀錄。
+- 分支與 commit：feat/G8L-294-finger-default-on 371fc02039d62806e74856c0649ea9e3230b4d32
+- 推送結果：GitHub 已確認
+- 部署：正式 Web 00:43:50 七檔更換完成，DEPLOYED_VERIFIED，無重啟，83/83 維持，無回退。兩個 HTML 回應整檔雜湊不同，獨立查驗兩頁版本引用正確，公開五模組位元一致，health 200。
+- 測試結果：正式入口 Edge 844×400 測試角色補神力，依序 00:44:44 指滅、00:45:10 斷界、00:45:26 指滅，三次 Native CONFIRMED，兩次指滅前後段均有畫格並正常收尾。測試已停止回待機。證據 E:/codex-task-data/g211-divine-finger/release-1321-alternate/ 之 accept-alt.mjs.events、served-alt.json 及 runs/G8L294-alt-371fc0203/result.json。
+- 下一步：部署前已開分頁請重新整理，iPhone 實機未驗。跨模組舊斷言另列，不擴改其他頁。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 00:42:49 +08:00 | 開始（DEPLOY START）G8L294-alt-371fc0203
 - Linear 任務：G8L-294
 - 做了什麼：同一角色指滅優先，斷界交替。失敗保留順位，暫斷有界重試，舊播片中斷與音效慢不阻擋影片。只發五個前端模組及兩份 HTML 版本值，保留原素材與手勢。
