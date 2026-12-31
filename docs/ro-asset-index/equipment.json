@@ -19896,7 +19896,1281 @@
     {"itemId":19604,"aegisName":"C_Invisible_Mask","internalName":"C_Invisible_Mask","zhHantName":"(服飾)隱形面具","canonicalZhHant":"(服飾)隱形面具","enName":"Costume Invisible Flu Mask","aliases":["C_Invisible_Mask","Costume Invisible Flu Mask","(服飾)隱形面具"],"translationStatus":"audit-zh-hant","type":"Armor","category":"equipment","equipment":true,"costume":true,"stackable":false,"consumable":false,"equipSlot":"costumeHeadLow","equipLocations":["Costume_Head_Low"],"equipMask":4096,"requiredLevel":1,"equipLevelMin":1,"jobs":{"All":true},"classes":{"All":true},"gender":"Both","slots":0,"viewId":null,"weight":0,"armorLevel":1,"refineable":"false","description":"(服飾)隱形面具\n裝備部位：Costume_Head_Low\n要求等級：1","assetStatus":"ready","verificationGrade":"X","paperDollAssetStatus":"missing","icon":{"sourceType":"private-gacha","sourcePath":"gods/item-icons/19604.png","webPath":"/api/gacha/assets/gods/item-icons/19604.png","webSha256":"3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e","bytes":346,"assetRole":"item-icon","modified":false},"provenance":[{"tier":2,"sourceType":"rathena","sourcePath":"db/re/item_db_equip.yml:Id 19604","verifiedAt":"2026-10-15"},{"tier":3,"sourceType":"gacha-pool-audit","sourcePath":"docs/ro-asset-index/gacha-costume-pool.tsv:Id 19604","verifiedAt":"2026-10-15"},{"tier":1,"sourceType":"private-asset-record","sourcePath":"docs/project-control/world-tree-gacha-v1-private-assets.json:gods/item-icons/19604.png","verifiedAt":"2026-10-15"}]},
     {"itemId":20506,"aegisName":"C_Invisible_Manteau","internalName":"C_Invisible_Manteau","zhHantName":"(服飾)隱形披肩","canonicalZhHant":"(服飾)隱形披肩","enName":"Invisible Manteau","aliases":["C_Invisible_Manteau","Invisible Manteau","(服飾)隱形披肩"],"translationStatus":"audit-zh-hant","type":"Armor","category":"equipment","equipment":true,"costume":true,"stackable":false,"consumable":false,"equipSlot":"costumeGarment","equipLocations":["Costume_Garment"],"equipMask":8192,"requiredLevel":1,"equipLevelMin":1,"jobs":{"All":true},"classes":{"All":true},"gender":"Both","slots":0,"viewId":null,"weight":0,"armorLevel":1,"refineable":"false","description":"(服飾)隱形披肩\n裝備部位：Costume_Garment\n要求等級：1","assetStatus":"ready","verificationGrade":"X","paperDollAssetStatus":"missing","icon":{"sourceType":"private-gacha","sourcePath":"gods/item-icons/20506.png","webPath":"/api/gacha/assets/gods/item-icons/20506.png","webSha256":"54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3","bytes":446,"assetRole":"item-icon","modified":false},"provenance":[{"tier":2,"sourceType":"rathena","sourcePath":"db/re/item_db_equip.yml:Id 20506","verifiedAt":"2026-10-15"},{"tier":3,"sourceType":"gacha-pool-audit","sourcePath":"docs/ro-asset-index/gacha-costume-pool.tsv:Id 20506","verifiedAt":"2026-10-15"},{"tier":1,"sourceType":"private-asset-record","sourcePath":"docs/project-control/world-tree-gacha-v1-private-assets.json:gods/item-icons/20506.png","verifiedAt":"2026-10-15"}]},
     {"itemId":20531,"aegisName":"C_Invisible_Manteau_TW","internalName":"C_Invisible_Manteau_TW","zhHantName":"(服飾)慰勞者隱形披肩","canonicalZhHant":"(服飾)慰勞者隱形披肩","enName":"Costume Invisible Manteau","aliases":["C_Invisible_Manteau_TW","Costume Invisible Manteau","(服飾)慰勞者隱形披肩"],"translationStatus":"audit-zh-hant","type":"Armor","category":"equipment","equipment":true,"costume":true,"stackable":false,"consumable":false,"equipSlot":"costumeGarment","equipLocations":["Costume_Garment"],"equipMask":8192,"requiredLevel":0,"equipLevelMin":0,"jobs":{"All":true},"classes":{"All":true},"gender":"Both","slots":0,"viewId":null,"weight":0,"armorLevel":1,"refineable":"false","description":"(服飾)慰勞者隱形披肩\n裝備部位：Costume_Garment\n要求等級：0","assetStatus":"ready","verificationGrade":"X","paperDollAssetStatus":"missing","icon":{"sourceType":"private-gacha","sourcePath":"gods/item-icons/20531.png","webPath":"/api/gacha/assets/gods/item-icons/20531.png","webSha256":"54865364983c1c6f745f6ba82ff2306621cdd4a280440aded47f19b62dc99eb3","bytes":446,"assetRole":"item-icon","modified":false},"provenance":[{"tier":2,"sourceType":"rathena","sourcePath":"db/re/item_db_equip.yml:Id 20531","verifiedAt":"2026-10-15"},{"tier":3,"sourceType":"gacha-pool-audit","sourcePath":"docs/ro-asset-index/gacha-costume-pool.tsv:Id 20531","verifiedAt":"2026-10-15"},{"tier":1,"sourceType":"private-asset-record","sourcePath":"docs/project-control/world-tree-gacha-v1-private-assets.json:gods/item-icons/20531.png","verifiedAt":"2026-10-15"}]},
-    {"itemId":31292,"aegisName":"C_Invisible_Mask_TW","internalName":"C_Invisible_Mask_TW","zhHantName":"(服飾)隱形面具【活動專用】","canonicalZhHant":"(服飾)隱形面具【活動專用】","enName":"Costume Invisible Mask","aliases":["C_Invisible_Mask_TW","Costume Invisible Mask","(服飾)隱形面具【活動專用】"],"translationStatus":"audit-zh-hant","type":"Armor","category":"equipment","equipment":true,"costume":true,"stackable":false,"consumable":false,"equipSlot":"costumeHeadLow","equipLocations":["Costume_Head_Low"],"equipMask":4096,"requiredLevel":1,"equipLevelMin":1,"jobs":{"All":true},"classes":{"All":true},"gender":"Both","slots":0,"viewId":null,"weight":0,"armorLevel":1,"refineable":"false","description":"(服飾)隱形面具【活動專用】\n裝備部位：Costume_Head_Low\n要求等級：1","assetStatus":"ready","verificationGrade":"X","paperDollAssetStatus":"missing","icon":{"sourceType":"private-gacha","sourcePath":"gods/item-icons/31292.png","webPath":"/api/gacha/assets/gods/item-icons/31292.png","webSha256":"3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e","bytes":346,"assetRole":"item-icon","modified":false},"provenance":[{"tier":2,"sourceType":"rathena","sourcePath":"db/re/item_db_equip.yml:Id 31292","verifiedAt":"2026-10-15"},{"tier":3,"sourceType":"gacha-pool-audit","sourcePath":"docs/ro-asset-index/gacha-costume-pool.tsv:Id 31292","verifiedAt":"2026-10-15"},{"tier":1,"sourceType":"private-asset-record","sourcePath":"docs/project-control/world-tree-gacha-v1-private-assets.json:gods/item-icons/31292.png","verifiedAt":"2026-10-15"}]}
+    {"itemId":31292,"aegisName":"C_Invisible_Mask_TW","internalName":"C_Invisible_Mask_TW","zhHantName":"(服飾)隱形面具【活動專用】","canonicalZhHant":"(服飾)隱形面具【活動專用】","enName":"Costume Invisible Mask","aliases":["C_Invisible_Mask_TW","Costume Invisible Mask","(服飾)隱形面具【活動專用】"],"translationStatus":"audit-zh-hant","type":"Armor","category":"equipment","equipment":true,"costume":true,"stackable":false,"consumable":false,"equipSlot":"costumeHeadLow","equipLocations":["Costume_Head_Low"],"equipMask":4096,"requiredLevel":1,"equipLevelMin":1,"jobs":{"All":true},"classes":{"All":true},"gender":"Both","slots":0,"viewId":null,"weight":0,"armorLevel":1,"refineable":"false","description":"(服飾)隱形面具【活動專用】\n裝備部位：Costume_Head_Low\n要求等級：1","assetStatus":"ready","verificationGrade":"X","paperDollAssetStatus":"missing","icon":{"sourceType":"private-gacha","sourcePath":"gods/item-icons/31292.png","webPath":"/api/gacha/assets/gods/item-icons/31292.png","webSha256":"3b4f87189d7e03fde07b45781dd5e3dab54821bd7fb66a7709c58fb86caa912e","bytes":346,"assetRole":"item-icon","modified":false},"provenance":[{"tier":2,"sourceType":"rathena","sourcePath":"db/re/item_db_equip.yml:Id 31292","verifiedAt":"2026-10-15"},{"tier":3,"sourceType":"gacha-pool-audit","sourcePath":"docs/ro-asset-index/gacha-costume-pool.tsv:Id 31292","verifiedAt":"2026-10-15"},{"tier":1,"sourceType":"private-asset-record","sourcePath":"docs/project-control/world-tree-gacha-v1-private-assets.json:gods/item-icons/31292.png","verifiedAt":"2026-10-15"}]},
+    {
+      "itemId": 1104,
+      "aegisName": "Falchion",
+      "enName": "Falchion",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:217"
+        }
+      ]
+    },
+    {
+      "itemId": 1107,
+      "aegisName": "Blade",
+      "enName": "Blade",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:297"
+        }
+      ]
+    },
+    {
+      "itemId": 1110,
+      "aegisName": "Lapier",
+      "enName": "Rapier",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 2,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:377"
+        }
+      ]
+    },
+    {
+      "itemId": 1116,
+      "aegisName": "Katana",
+      "enName": "Katana",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:538"
+        }
+      ]
+    },
+    {
+      "itemId": 1160,
+      "aegisName": "Broad_Sword",
+      "enName": "Broad Sword",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:1583"
+        }
+      ]
+    },
+    {
+      "itemId": 1204,
+      "aegisName": "Cutter",
+      "enName": "Cutter",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:2689"
+        }
+      ]
+    },
+    {
+      "itemId": 1213,
+      "aegisName": "Dagger",
+      "enName": "Dagger",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 2,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:3010"
+        }
+      ]
+    },
+    {
+      "itemId": 1351,
+      "aegisName": "Battle_Axe",
+      "enName": "Battle Axe",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:6632"
+        }
+      ]
+    },
+    {
+      "itemId": 1360,
+      "aegisName": "Two_Handed_Axe",
+      "enName": "Two-Handed Axe",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:6827"
+        }
+      ]
+    },
+    {
+      "itemId": 1404,
+      "aegisName": "Spear",
+      "enName": "Spear",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:8057"
+        }
+      ]
+    },
+    {
+      "itemId": 1504,
+      "aegisName": "Mace",
+      "enName": "Mace",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:10486"
+        }
+      ]
+    },
+    {
+      "itemId": 1516,
+      "aegisName": "Sword_Mace",
+      "enName": "Sword Mace",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:10797"
+        }
+      ]
+    },
+    {
+      "itemId": 1519,
+      "aegisName": "Chain",
+      "enName": "Chain",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 2,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:10871"
+        }
+      ]
+    },
+    {
+      "itemId": 1601,
+      "aegisName": "Rod",
+      "enName": "Rod",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:13009"
+        }
+      ]
+    },
+    {
+      "itemId": 1701,
+      "aegisName": "Bow",
+      "enName": "Bow",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:15864"
+        }
+      ]
+    },
+    {
+      "itemId": 1704,
+      "aegisName": "Composite_Bow",
+      "enName": "Composite Bow",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 3,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:15939"
+        }
+      ]
+    },
+    {
+      "itemId": 1707,
+      "aegisName": "Great_Bow",
+      "enName": "Great Bow",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 2,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:16001"
+        }
+      ]
+    },
+    {
+      "itemId": 1770,
+      "aegisName": "Iron_Arrow",
+      "enName": "Iron Arrow",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:713"
+        }
+      ]
+    },
+    {
+      "itemId": 1960,
+      "aegisName": "Whip",
+      "enName": "Whip",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "equipMask": 2,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:20011"
+        }
+      ]
+    },
+    {
+      "itemId": 2105,
+      "aegisName": "Shield",
+      "enName": "Shield",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Left_Hand"
+      ],
+      "equipMask": 32,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:23052"
+        }
+      ]
+    },
+    {
+      "itemId": 2113,
+      "aegisName": "Novice_Shield",
+      "enName": "Novice Shield",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Left_Hand"
+      ],
+      "equipMask": 32,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:23202"
+        }
+      ]
+    },
+    {
+      "itemId": 2208,
+      "aegisName": "Ribbon",
+      "enName": "Ribbon",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Head_Top"
+      ],
+      "equipMask": 256,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:25228"
+        }
+      ]
+    },
+    {
+      "itemId": 2220,
+      "aegisName": "Hat",
+      "enName": "Hat",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Head_Top"
+      ],
+      "equipMask": 256,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:25385"
+        }
+      ]
+    },
+    {
+      "itemId": 2228,
+      "aegisName": "Helm",
+      "enName": "Helm",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Head_Top"
+      ],
+      "equipMask": 256,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:25547"
+        }
+      ]
+    },
+    {
+      "itemId": 2232,
+      "aegisName": "Circlet",
+      "enName": "Circlet",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Head_Top"
+      ],
+      "equipMask": 256,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:25627"
+        }
+      ]
+    },
+    {
+      "itemId": 2312,
+      "aegisName": "Padded_Armor",
+      "enName": "Padded Armor",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:26838"
+        }
+      ]
+    },
+    {
+      "itemId": 2316,
+      "aegisName": "Plate_Armor",
+      "enName": "Full Plate",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:26924"
+        }
+      ]
+    },
+    {
+      "itemId": 2321,
+      "aegisName": "Silk_Robe",
+      "enName": "Silk Robe",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:27013"
+        }
+      ]
+    },
+    {
+      "itemId": 2323,
+      "aegisName": "Scapulare",
+      "enName": "Scapulare",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:27068"
+        }
+      ]
+    },
+    {
+      "itemId": 2325,
+      "aegisName": "Saint_Robe",
+      "enName": "Saint's Robe",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:27099"
+        }
+      ]
+    },
+    {
+      "itemId": 2332,
+      "aegisName": "Silver_Robe",
+      "enName": "Silver Robe",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:27234"
+        }
+      ]
+    },
+    {
+      "itemId": 2340,
+      "aegisName": "Novice_Breast",
+      "enName": "Novice Breastplate",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:27375"
+        }
+      ]
+    },
+    {
+      "itemId": 2401,
+      "aegisName": "Sandals",
+      "enName": "Sandals",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Shoes"
+      ],
+      "equipMask": 64,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:28865"
+        }
+      ]
+    },
+    {
+      "itemId": 2403,
+      "aegisName": "Shoes",
+      "enName": "Shoes",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Shoes"
+      ],
+      "equipMask": 64,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:28888"
+        }
+      ]
+    },
+    {
+      "itemId": 2416,
+      "aegisName": "Novice_Shoes",
+      "enName": "Novice Shoes",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Shoes"
+      ],
+      "equipMask": 64,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:29128"
+        }
+      ]
+    },
+    {
+      "itemId": 2503,
+      "aegisName": "Muffler",
+      "enName": "Muffler",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Garment"
+      ],
+      "equipMask": 4,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:31152"
+        }
+      ]
+    },
+    {
+      "itemId": 2512,
+      "aegisName": "Novice_Manteau",
+      "enName": "Novice Manteau",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Garment"
+      ],
+      "equipMask": 4,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:31332"
+        }
+      ]
+    },
+    {
+      "itemId": 13201,
+      "aegisName": "Silver_Bullet",
+      "enName": "Surplus Silver Bullet",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:741"
+        }
+      ]
+    },
+    {
+      "itemId": 13202,
+      "aegisName": "Shell_Of_Blood",
+      "enName": "Surplus Bloody Shell",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:745"
+        }
+      ]
+    },
+    {
+      "itemId": 13203,
+      "aegisName": "Flare_Sphere",
+      "enName": "Surplus Flare Sphere",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:869"
+        }
+      ]
+    },
+    {
+      "itemId": 13204,
+      "aegisName": "Lighting_Sphere",
+      "enName": "Surplus Lightning Sphere",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:871"
+        }
+      ]
+    },
+    {
+      "itemId": 13205,
+      "aegisName": "Poison_Sphere",
+      "enName": "Surplus Poison Sphere",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:873"
+        }
+      ]
+    },
+    {
+      "itemId": 13206,
+      "aegisName": "Blind_Sphere",
+      "enName": "Surplus Blind Sphere",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:875"
+        }
+      ]
+    },
+    {
+      "itemId": 13207,
+      "aegisName": "Freezing_Sphere",
+      "enName": "Surplus Freezing Sphere",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/item_db.yml:877"
+        }
+      ]
+    },
+    {
+      "itemId": 13255,
+      "aegisName": "Kunai_Of_Icicle",
+      "enName": "Icicle Kunai",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_etc.yml:32882"
+        }
+      ]
+    },
+    {
+      "itemId": 13256,
+      "aegisName": "Kunai_Of_Black_Soil",
+      "enName": "Black Earth Kunai",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_etc.yml:32898"
+        }
+      ]
+    },
+    {
+      "itemId": 13257,
+      "aegisName": "Kunai_Of_Furious_Wind",
+      "enName": "High Wind Kunai",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_etc.yml:32914"
+        }
+      ]
+    },
+    {
+      "itemId": 13258,
+      "aegisName": "Kunai_Of_Fierce_Flame",
+      "enName": "Heat Wave Kunai",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_etc.yml:32930"
+        }
+      ]
+    },
+    {
+      "itemId": 13259,
+      "aegisName": "Kunai_Of_Deadly_Poison",
+      "enName": "Fell Poison Kunai",
+      "type": "Ammo",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": true,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Ammo"
+      ],
+      "equipMask": 32768,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "verificationGrade": "X",
+      "aliases": [],
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_etc.yml:32946"
+        }
+      ]
+    }
   ],
   "researchStatus": "WEB READY",
   "coverage": {

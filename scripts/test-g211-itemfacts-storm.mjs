@@ -32,6 +32,16 @@ test('equipped Jur and Sapha pieces retain their Native equipment classification
   }
 });
 
+test('merchant bows, shoes and ammunition have equipment facts even before they are worn', () => {
+  for (const [id, mask] of [[1701, 34], [1704, 34], [2401, 64], [2403, 64], [1751, 32768], [13201, 32768]]) {
+    const facts = itemFacts(id);
+    assert.equal(facts.category, 'equipment', String(id));
+    assert.equal(facts.equipTarget, mask, String(id));
+  }
+  assert.equal(itemFacts(501).category, 'consumable');
+  assert.notEqual(itemFacts(909).category, 'equipment');
+});
+
 // Bag of n Native slots. heavy = refine, four cards and five random options on every slot (an end-game gear bag; no item facts).
 const bag = (n, { heavy = false, ids = i => 1000 + i } = {}) => Array.from({ length: n }, (_, i) => ({ i, id: ids(i), n: 1, eq: 0,
   ...(heavy ? { rf: 7, c: [4001, 4002, 4003, 4004], o: [[1, 5, 0], [2, 9, 0], [3, 4, 0], [4, 8, 0], [5, 2, 0]] } : {}) }));
