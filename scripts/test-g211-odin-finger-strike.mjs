@@ -18,9 +18,9 @@ test('三張表：頭尾停在頭尾、中間連續', () => {
   assert.deepEqual(fallAt(381).map(v => +v.toFixed(9)), [0.5, 0.5, 1], '掉到定位就不再動'); assert.ok(fallAt(372)[2] < 0.75);
   assert.deepEqual(liftAt(0), [0, 0]); assert.deepEqual(liftAt(99), [4.142, 12.04]); assert.deepEqual(lightAt(470), [0, 0, 0, 0, 0, 0, 0]); near(horizonAt(383)[1], 0.13, 1e-9); for (let n = 381; n < 461; n++) near(horizonAt(n)[1], horizonAt(n + 1)[1], 0.006, '地平線不跳');
 });
-test('只有直的才演；開關預設關、記在這支裝置', () => {
+test('只有直的才演；開關預設開、記在這支裝置', () => {
   assert.ok(fits(393, 852) && fits(390, 699) && !fits(852, 393) && !fits(800, 1000) && !fits(0, 0)); const kept = {}, store = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
-  assert.equal(fingerChoice('', store), false); assert.equal(fingerChoice('?finger=on', store), true); assert.equal(fingerChoice('', store), true); assert.equal(fingerChoice('?finger=off', store), false); assert.equal(fingerChoice('', store), false);
+  assert.equal(fingerChoice('', store), true); assert.equal(fingerChoice('?finger=off', store), false); assert.equal(fingerChoice('', store), false); assert.equal(fingerChoice('?finger=on', store), true); assert.equal(fingerChoice('', store), true);
 });
 test('著色器給手機看得懂：每一行真的換行、每個宣告的數字都有人給', () => { assert.ok(FINGER_FS.startsWith('#version 300 es\n')); assert.ok(!FINGER_FS.includes('\\n')); });
 

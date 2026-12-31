@@ -18,11 +18,11 @@ export function leanChoice(search = globalThis.location?.search ?? '', store = n
   try { if (q === 'old' || q === 'new') store.setItem('g8l-strike', q); else q = store.getItem('g8l-strike'); } catch { /* 存不了：只照網址 */ }
   return q !== 'old';
 }
-// 連點打成功演「神王天威指滅」（odin-finger-strike.mjs）：預設關。網址加 ?finger=on 開、?finger=off 關，記在這支裝置上；關著時影片不下載
+// 連點打成功演「神王天威指滅」（odin-finger-strike.mjs）：12/31 使用者決定預設開、正式上線。網址加 ?finger=off 關、?finger=on 開回來，記在這支裝置上；關著時影片不下載
 export function fingerChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('finger'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'on' || q === 'off') store.setItem('g8l-finger', q); else q = store.getItem('g8l-finger'); } catch { /* 存不了：只照網址 */ }
-  return q === 'on';
+  return q !== 'off';
 }
 const DEAD = 1; // 視野 out.why＝rAthena clr_type：1 是死亡（docs/g211/sight-contract.md）
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
