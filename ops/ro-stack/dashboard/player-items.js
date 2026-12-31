@@ -194,7 +194,11 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   if (model && window.roAssetResolver)
     void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
-  paintInsertedCards(detail.item);
+  const cardSlots = equipmentCardSlots(detailItem, detail.resolved);
+  const title = $('#itemDetailName');
+  if (title && insertedCards(detailItem, cardSlots).length)
+    paintCardedEquipmentName(title, detailItem, cardSlots, model?.name);
+  paintInsertedCards(detailItem, cardSlots);
   globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
   const actionButton = $('#cardArtPreviewAction');
   const fallbackAction = sourceNode.dataset.blockedReason
@@ -421,25 +425,29 @@ function selectedCardIdentity() {
 
 // What sits in the card slots. A first value of 254 / 255 is a maker's signature: then none of them are cards and the piece takes none (pc_insert_card).
 const isSignedGear = (item) => [254, 255].includes(Number(item.cardIds?.[0]));
-function insertedCards(item) {
+function equipmentCardSlots(item, resolved) {
+  return Math.min(4, Math.max(0, Number(item.slotCount ?? item.slots ?? resolved?.slots) || 0));
+}
+function insertedCards(item, slots = equipmentCardSlots(item)) {
   const counts = new Map();
   if (item?.category === 'equipment' && !isSignedGear(item))
-    for (const id of (item.cardIds ?? []).map(Number)) if (id > 0) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const id of (item.cardIds ?? []).slice(0, slots).map(Number)) if (id > 0) counts.set(id, (counts.get(id) ?? 0) + 1);
   return [...counts];
 }
 // Gear this card fits that still has a free slot: what can take it now, and what is worn (the server refuses that until it is taken off).
 function compatibleCardTargets(cardItem) {
   const card = window.roAssetResolver?.resolveItemAsset(cardItem);
-  const allowedLocations = new Set(card?.equipLocations ?? []);
+  const allowedLocations = new Set(cardItem.equipLocations ?? card?.equipLocations ?? []);
   const fit = { places: [...new Set(cardPlaces.filter(([location]) => allowedLocations.has(location)).map(([, label]) => label))].join('、'),
     matching: 0, targets: [], worn: [] };
   for (const item of inventoryItems) {
     if (item.category !== 'equipment' || !item.equippable || !hasInventoryIdentity(inventoryIdentityOf(item))) continue;
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
-    const matchingLocation = (equipment?.equipLocations ?? []).some((location) => allowedLocations.has(location));
+    const locations = item.equipLocations ?? equipment?.equipLocations ?? [];
+    const matchingLocation = locations.some((location) => allowedLocations.has(location));
     if (!matchingLocation) continue;
     fit.matching += 1;
-    const slots = Number(equipment?.slots ?? item.slots ?? 0);
+    const slots = equipmentCardSlots(item, equipment);
     // Only the real slots count: an enchant sits behind them.
     const availableSlots = isSignedGear(item) ? 0 : slots - (item.cardIds ?? []).slice(0, slots).filter((id) => Number(id) > 0).length;
     if (availableSlots > 0) (item.equipped ? fit.worn : fit.targets).push({ item, equipment, availableSlots, slots });
@@ -458,12 +466,23 @@ function groupCardTargets(targets) {
   return [...groups.values()];
 }
 // The item window: each card in the piece with its own description text (the one its own window shows).
-function paintInsertedCards(item) {
+function paintCardedEquipmentName(node, item, slots, baseName) {
+  const repeat = ['', '', '雙倍', '三倍', '四倍'];
+  const cards = insertedCards(item, slots);
+  const base = document.createElement('span');
+  if (baseName) base.textContent = baseName;
+  else bindItemName(base, item);
+  const refine = Number(item.refine) > 0 ? '+' + Number(item.refine) + ' ' : '';
+  node.replaceChildren(refine, ...cards.map(([itemId, count]) =>
+    bindItemName(document.createElement('span'), { itemId }, (name) => repeat[count] + '〔' + name + '〕 ')), base);
+}
+function paintInsertedCards(item, slots = equipmentCardSlots(item)) {
   const box = $('#itemDetailCards');
   if (!box) return;
-  const cards = insertedCards(item), kit = window.RoOriginalUiKit?.RoItemDetail;
+  const cards = insertedCards(item, slots), kit = window.RoOriginalUiKit?.RoItemDetail;
   box.hidden = !cards.length;
-  box.replaceChildren(...cards.map(([itemId, count]) => {
+  const heading = Object.assign(document.createElement('strong'), {textContent: '已插入的卡片'});
+  box.replaceChildren(...(cards.length ? [heading] : []), ...cards.map(([itemId, count]) => {
     const row = document.createElement('div'), effect = document.createElement('p');
     row.append(bindItemName(document.createElement('b'), { itemId }, (name) => `${name}${count > 1 ? ` × ${count}` : ''}`), effect);
     void window.roAssetResolver?.loadItemDescription(itemId).then((lines) => {
@@ -503,7 +522,6 @@ function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {
   dialog.classList.add('hidden');
   endCardPicker();
   if (clearSelection) {
-    dialog.cardIntent = null;
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
@@ -556,7 +574,7 @@ function openCardMergeDialog(cardNode) {
     const meta = document.createElement('small');
     meta.textContent = `空洞 ${availableSlots}／${slots}${Number(item.fv) === 1 ? '　★ 已上鎖' : ''}`;
     copy.append(name, meta);
-    const cards = insertedCards(item);
+    const cards = insertedCards(item, slots);
     if (cards.length) {
       const inside = document.createElement('small');
       inside.append('已插：', ...cards.flatMap(([itemId, amount], at) => [at ? '、' : '',
@@ -599,20 +617,12 @@ function insertChosenCard() {
     setItemActionNotice('道具資料已更新，請重新選擇卡片');
     return;
   }
-  const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-    .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
-  if (!target) {
-    closeCardMergeDialog({restoreFocus: false});
-    setItemActionNotice('裝備資料已更新，請重新選擇卡片');
-    return;
-  }
-  const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+  const target = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
   const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
     inventoryGeneration: item.inventoryGeneration});
-  $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
-  closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-  target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-  if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
+  const trigger = $('#cardMergeInsert');
+  closeCardMergeDialog({restoreFocus: false});
+  void submitInventoryAction(trigger, 'card', target, {source: source.identity, target, targetSeen, frozen});
 }
 
 function setupCardMergeDialog() {
@@ -643,10 +653,11 @@ function currentShowcaseLayers() {
 }
 // Marks on an equipment picture: the refine capsule, and one dot per card slot (full = a card in it). Cards 254 / 255 are a maker's signature, not cards.
 function gearMarks(item, resolved) {
-  const marks = [], refine = Number(item.refine ?? 0), slots = Math.min(4, Number(resolved?.slots ?? item.slots ?? 0) || 0);
+  const marks = [], refine = Number(item.refine ?? 0), slots = equipmentCardSlots(item, resolved);
   if (refine > 0) marks.push(Object.assign(document.createElement('em'), { textContent: `+${refine}` }));
   if (slots > 0) {
-    const cards = [254, 255].includes(Number(item.cardIds?.[0])) ? 0 : (item.cardIds ?? []).filter(id => Number(id) > 0).length, dots = document.createElement('u');
+    const cards = isSignedGear(item) ? 0 : (item.cardIds ?? []).slice(0, slots).filter(id => Number(id) > 0).length;
+    const dots = document.createElement('u');
     dots.title = `卡片洞 ${slots}，已插 ${Math.min(cards, slots)}`;
     dots.append(...Array.from({ length: slots }, (_, i) => Object.assign(document.createElement('i'), { className: i < cards ? 'is-full' : '' })));
     marks.push(dots);

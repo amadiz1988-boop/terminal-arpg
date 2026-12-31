@@ -4606,7 +4606,7 @@ function resetAppCommandScope() {
   globalThis.CommandTracking?.cancelAll();
   for (const intent of [...statCommandQueue]) settleStatIntent(intent, { accepted: false, reason: 'character_changed' });
   statAuthoritativeState = null; statCharacterId = null; skillCommandProjections.clear();
-  for (const observer of itemCommandObservers.values()) if (observer.pendingKey != null) { pendingItemCommands.delete(observer.pendingKey); optimisticItemActions.delete(observer.pendingKey); }
+  for (const observer of itemCommandObservers.values()) if (observer.pendingKey != null) { pendingItemCommands.delete(observer.pendingKey); if (observer.targetKey) pendingItemCommands.delete(observer.targetKey); optimisticItemActions.delete(observer.pendingKey); }
   itemCommandObservers.clear();
 }
 function appCommandScope(charId) {
@@ -5310,26 +5310,26 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
 }
-document.addEventListener('dblclick', async (event) => {
+document.addEventListener('dblclick', (event) => {
   const item = event.target.closest('.inventory-item, .equip-slot.equipped');
-  if (!item) return;
+  if (item) void submitInventoryAction(item, item.dataset.action, nodeInventoryIdentity(item));
+});
+async function submitInventoryAction(item, action, identity, cardIntent = null) {
   if (inventoryLoading) return;
   clearTimeout(inventoryItemClickTimer);
   closeCardArtPreview({ restoreFocus: false });
-  const blockedReason = item.dataset.blockedReason || '';
+  const blockedReason = cardIntent ? '' : item.dataset.blockedReason || '';
   if (blockedReason) {
     setItemActionNotice(blockedReason);
     return;
   }
-  const identity = nodeInventoryIdentity(item);
   if (!hasInventoryIdentity(identity)) {
     setItemActionNotice('遊戲伺服器尚未同步此道具');
     return;
   }
   item.classList.add('pending');
   setItemActionNotice('正在送出操作', true);
-  let action = item.dataset.action;
-  if (action === 'card') {
+  if (action === 'card' && !cardIntent) {
     item.classList.remove('pending');
     if (pendingItemCommands.has(inventoryIdentityKey(identity))) {
       setItemActionNotice('此道具操作仍在伺服器確認中');
@@ -5339,18 +5339,12 @@ document.addEventListener('dblclick', async (event) => {
     setItemActionNotice('請選擇要插入卡片的裝備');
     return;
   }
-  const cardIdentity = selectedCardIdentity();
-  if (action !== 'card'
-    && hasInventoryIdentity(cardIdentity)
-    && item.dataset.category === 'equipment')
-    action = 'card';
   if (!globalThis.GhostIslandItemActions?.includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
   }
-  const cardIntent = action === 'card' ? $('#cardMergeDialog')?.cardIntent : null;
-  const trackedIdentity = cardIntent?.source ?? (action === 'card' ? cardIdentity : identity);
+  const trackedIdentity = cardIntent?.source ?? identity;
   if (action === 'card' && (!cardIntent || !cardPickerCurrent(cardIntent.frozen))) {
     closeCardMergeDialog({restoreFocus: false});
     item.classList.remove('pending');
@@ -5358,8 +5352,9 @@ document.addEventListener('dblclick', async (event) => {
     return;
   }
   const pendingKey = inventoryIdentityKey(trackedIdentity);
+  const targetKey = inventoryIdentityKey(cardIntent?.target);
   appCommandScope(Number(lastState?.character?.charId));
-  if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
+  if (pendingItemCommands.has(pendingKey) || pendingItemCommands.has(targetKey) || appCommandLaneFull()) {
     setItemActionNotice('此道具操作仍在伺服器確認中');
     item.classList.remove('pending');
     return;
@@ -5384,6 +5379,7 @@ document.addEventListener('dblclick', async (event) => {
     setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   };
   pendingItemCommands.add(pendingKey);
+  if (targetKey) pendingItemCommands.add(targetKey);
   if (action !== 'card') {
     // G8L-201: show the expected result now; withdraw() above drops it on a refusal or failure.
     optimisticItemActions.set(pendingKey, { action, matches: (entry) => inventoryMatchesIdentity(entry, trackedIdentity),
@@ -5394,7 +5390,7 @@ document.addEventListener('dblclick', async (event) => {
   }
   const itemCommand = characterCommandMeta('inventory'), scope = appCommandScope(Number(lastState?.character?.charId));
   const charId = Number(lastState?.character?.charId);
-  const observer = {charId, pendingKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
+  const observer = {charId, pendingKey, targetKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
   let released = false;
   const release = () => {
     if (released) return;
@@ -5402,6 +5398,7 @@ document.addEventListener('dblclick', async (event) => {
     itemCommandObservers.delete(itemCommand.commandId);
     optimisticItemActions.delete(pendingKey);
     pendingItemCommands.delete(pendingKey);
+    if (targetKey) pendingItemCommands.delete(targetKey);
     item.classList.remove('pending');
   };
   const waiting = confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
@@ -5465,4 +5462,4 @@ document.addEventListener('dblclick', async (event) => {
   } finally {
     if (scope.isCurrent()) release();
   }
-});
+}

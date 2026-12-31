@@ -39,6 +39,23 @@ test('card dialog → target emits exactly one card POST with source/target iden
   } finally { await fixture.close(); }
 });
 
+test('a newly bought slotted weapon remains selectable while only cards are visible', async () => {
+  const weapon = {...KNIFE, slots: undefined, slotCount: 3, equipLocations: ['Right_Hand']};
+  const card = {...CARD, equipLocations: ['Right_Hand']};
+  const fixture = await createCardInsertFixture(browser, {inventory: [card, weapon]});
+  try {
+    await fixture.page.locator('#inventory [data-category="equipment"]').evaluate(node => node.remove());
+    await fixture.doubleClick(card);
+    assert.deepEqual((await fixture.snapshot()).candidates, ['笨拙短劍空洞 3／3']);
+    await fixture.choose();
+    const {requests, errors} = await fixture.snapshot();
+    assert.deepEqual(errors, []);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].body.targetItemId, weapon.itemId);
+    assert.equal(requests[0].body.targetInventoryIndex, weapon.inventoryIndex);
+  } finally { await fixture.close(); }
+});
+
 // Native pc_insert_card contract supplied by the task (pc.cpp:5634–5695):
 // Armor cards need matching Armor locations, a free slot, and an unequipped target.
 // The expectations are independent examples, not a second implementation of compatibleCardTargets.
@@ -74,7 +91,7 @@ const ROWS = [CARD,
 async function rowsCheck(fixture) {
   await fixture.doubleClick(CARD);
   const open = await fixture.snapshot();
-  assert.deepEqual(open.candidates, ['棉襯衫 × 3空洞 3／3', '+7 棉襯衫空洞 3／3', '棉襯衫空洞 1／3已插：波利卡片 × 2、STR+1']);
+  assert.deepEqual(open.candidates, ['棉襯衫 × 3空洞 3／3', '+7 棉襯衫空洞 3／3', '棉襯衫空洞 1／3已插：波利卡片 × 2']);
   assert.deepEqual(open.worn, ['棉襯衫空洞 1／1穿著中，先卸下']);
   assert.equal(await fixture.page.locator('.card-merge-candidate').last().isDisabled(), true, 'worn stands last');
   assert.equal(open.canInsert, false, 'nothing chosen yet');
@@ -101,16 +118,24 @@ async function detailCheck(fixture) {
     paintInsertedCards(entry);
     await new Promise(resolve => setTimeout(resolve));
     const box = document.querySelector('#itemDetailCards');
-    return box.hidden ? null : [...box.children].map(row => [row.querySelector('b').textContent, row.querySelector('p').innerHTML]);
+    return box.hidden ? null : [...box.querySelectorAll(':scope > div')].map(row => [row.querySelector('b').textContent, row.querySelector('p').innerHTML]);
   }, item);
-  assert.deepEqual(await paint({...ARMOR, cardIds: [4001, 4001, 0, 4700]}), [['波利卡片 × 2', 'LUK+2。<br>完全迴避+1。'], ['STR+1', 'STR+1。']]);
+  assert.deepEqual(await paint({...ARMOR, slots: 3, cardIds: [4001, 4001, 0, 4700]}),
+    [['波利卡片 × 2', 'LUK+2。<br>完全迴避+1。']], 'an enchant beyond the slots is not a card');
+  assert.equal(await fixture.page.locator('#itemDetailCards > strong').textContent(), '已插入的卡片');
+  const name = await fixture.page.evaluate(entry => {
+    const node = document.createElement('p');
+    paintCardedEquipmentName(node, entry, 3, '短劍');
+    return node.textContent;
+  }, {...KNIFE, refine: 4, cardIds: [4001, 4001, 4001, 4700]});
+  assert.equal(name, '+4 三倍〔波利卡片〕 短劍');
   assert.equal(await paint({...ARMOR, cardIds: [255, 0, 5, 1]}), null, 'a signature is no card');
   assert.equal(await paint(ARMOR), null);
   assert.equal(await paint(CARD), null);
 }
 const enchantCheck = async fixture => {
   await fixture.doubleClick(CARD);
-  assert.deepEqual((await fixture.snapshot()).candidates, ['棉襯衫空洞 1／1已插：STR+1'], 'an enchant behind the slots takes none');
+  assert.deepEqual((await fixture.snapshot()).candidates, ['棉襯衫空洞 1／1'], 'an enchant behind the slots takes none');
 };
 const ENCHANTED = [CARD, {...ARMOR, cardIds: [0, 0, 0, 4700]}];
 for (const [name, check, inventory, mutations] of [
@@ -135,11 +160,11 @@ test('card result is confirmed only by server push, clears selection, and render
     const request = await cardRequest(fixture);
     const accepted = await fixture.snapshot();
     assert.equal(accepted.dialogHidden, true);
-    assert.deepEqual(accepted.pending, ['card-4001']);
+    assert.deepEqual(accepted.pending, ['card-4001', 'armor-2302']);
     assert.deepEqual(accepted.observers, [request.body.commandId]);
     assert.notEqual(accepted.notice, '已插入 波利卡片', 'HTTP acceptance is not a game result');
     await fixture.doubleClick(ARMOR);
-    assert.equal((await fixture.snapshot()).requests.length, 1, 'pending card action cannot be submitted twice');
+    assert.equal((await fixture.snapshot()).requests.length, 1, 'the insertion target cannot be equipped while its card command is pending');
     const inventory = [{...CARD, amount: 1, inventoryGeneration: 18},
       {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 18}];
     await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card', status: 'CONFIRMED'}, inventory);

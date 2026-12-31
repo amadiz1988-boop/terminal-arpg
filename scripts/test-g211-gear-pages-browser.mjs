@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createDashboardFixture} from './lib/dashboard-browser-fixture.mjs';
-import {PHONE, openPage} from './lib/top-bar-browser-checks.mjs';
+import {DESKTOP, PHONE, openPage} from './lib/top-bar-browser-checks.mjs';
 
 const slot = (i, category, name, more = {}) => ({itemId: 90000 + i, inventoryIndex: i, inventoryGeneration: 1, category, name, amount: 1, refine: 0, cardIds: [], equipped: false, equipMask: 0, equipTarget: 0, usable: category === 'consumable', ...more});
 const gear = (i, name, place, more = {}) => slot(i, 'equipment', name, {equipTarget: place, canEquip: true, ...more});
@@ -121,6 +121,48 @@ async function checks(transform) {
     assert.deepEqual(page.errors, []);
   } finally { await fixture.close(); }
 }
+
+test('carded weapon details are visible from the bag and the worn slot on phone and desktop', {timeout: 45000}, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    for (const viewport of [PHONE, DESKTOP]) {
+      const page = await openPage(fixture.browser, fixture.server, viewport);
+      try {
+        const weapon = gear(5, '短劍', 2, {itemId: 1201, slotCount: 3, refine: 4,
+          equipped: true, equipMask: 2, cardIds: [4006, 4006, 4006, 4700]});
+        await page.evaluate(async item => {
+          await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+          const real = window.roAssetResolver;
+          const overrides = {
+            resolveEquipmentAsset: () => ({name: '短劍', attack: 17, slots: 3}),
+            loadItemDescription: async id => id === 4006 ? ['LUK+1。', '必殺攻擊+1。'] : null,
+            bindItemName(node, row, format = name => name) {
+              node.textContent = format(row.itemId === 4006 ? '瘋兔卡片' : row.name ?? '短劍');
+              return node;
+            }
+          };
+          window.roAssetResolver = new Proxy({}, {get: (_, key) => overrides[key] ?? real[key]});
+          inventoryLoading = false;
+          setInventory([item]);
+          setEquipment({charId: 7}, [{...item, slot: 'rightHand', cardIds: undefined}]);
+        }, weapon);
+        const verify = async selector => {
+          await page.locator(selector).click({timeout: 5000});
+          await page.waitForFunction(() => !document.querySelector('#cardArtPreview').classList.contains('hidden'));
+          assert.equal(await page.locator('#itemDetailName').textContent(), '+4 三倍〔瘋兔卡片〕 短劍');
+          assert.match(await page.locator('#itemDetailCards').textContent(), /已插入的卡片.*瘋兔卡片 × 3.*LUK\+1。/u);
+          assert.doesNotMatch(await page.locator('#itemDetailCards').textContent(), /4700/);
+          await page.keyboard.press('Escape');
+        };
+        await page.locator('#game .tabs > button[data-tab="inventory"]').click();
+        await verify('#inventoryList [data-inventory-index="5"]');
+        await page.locator('#game .tabs > button[data-tab="equipment"]').click();
+        await verify('#equipment .equip-slot[data-slot="rightHand"]');
+        assert.deepEqual(page.errors, []);
+      } finally { await page.close(); }
+    }
+  } finally { await fixture.close(); }
+});
 
 const only = process.env.GEAR_PAGES_ONLY; // part of a mutant's name: run that one
 test('裝備 and 道具 pages', {timeout: 120000, skip: Boolean(only)}, () => checks());

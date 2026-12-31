@@ -11,7 +11,7 @@ const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => name === 'app.js' ? playerPageSource() : readFileSync(new URL(name, dashboard), 'utf8');
 const functions = [
   'inventoryIdentityOf', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey',
-  'nodeInventoryIdentity', 'selectedCardIdentity', 'insertedCards', 'groupCardTargets', 'paintInsertedCards', 'compatibleCardTargets', 'insertChosenCard', 'closeCardMergeDialog',
+  'nodeInventoryIdentity', 'selectedCardIdentity', 'equipmentCardSlots', 'paintCardedEquipmentName', 'submitInventoryAction', 'insertedCards', 'groupCardTargets', 'paintInsertedCards', 'compatibleCardTargets', 'insertChosenCard', 'closeCardMergeDialog',
   'openCardMergeDialog', 'setupCardMergeDialog', 'characterCommandMeta', 'appCommandLaneFull',
   'resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand',
   'setItemActionNotice', 'confirmItemAction', 'cardPickerFingerprint', 'freezeCardPickerEntry', 'cardPickerCurrent', 'endCardPicker',
