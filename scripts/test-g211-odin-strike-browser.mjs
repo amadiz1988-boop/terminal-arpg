@@ -8,6 +8,8 @@ import { extname, resolve } from 'node:path';
 import test from 'node:test';
 import { shippedCanvas } from './lib/shipped-canvas.mjs';
 
+// G211_FINGER_FIXTURE：720:1560（或等比例）的 15 秒測試片，紅頂、藍底、綠底色，兩段共用。
+const FINGER_FIXTURE = process.env.G211_FINGER_FIXTURE;
 const DASH = resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1"><style>html,body{margin:0;overflow:hidden;background:#000}.odin-fs-bar{position:absolute;right:4px;top:8px;display:flex;z-index:4}.odin-fs-bar button{width:40px;height:40px;border:0;background:rgb(20 30 50/60%);color:#fff}
 #mini{position:absolute;left:6px;top:8px;width:120px;height:120px;z-index:4}#chat{position:absolute;left:10px;bottom:20px;color:#fff;z-index:4}html.odin-fs #log{touch-action:none}</style><html class="odin-fs"><body>
@@ -16,12 +18,17 @@ const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 <script type="module">
 const out = window.__o = { looks: 0, rubs: 0, starts: 0, ends: [], clicks: 0, hits: [], numbers: [], casts: [], sounds: [], when: [], taps: [], notes: [], blades: [], scene: 0, err: null }; try {
 { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, a) { return o.call(this, k, k === 'webgl2' ? { ...a, preserveDrawingBuffer: true } : a); }; } // 測試要讀霧的畫布
+const { fingerChoice } = await import('/odin-strike-link.mjs');
 const S = await import('/odin-strike.mjs'), { createOdinExplore } = await import('/odin-explore.mjs'), { installGlass } = await import('/odin-glass.mjs'), { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js'), { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js'), { installLazyPost } = await import('/odin-rbl-post-lazy.mjs');
 const q = new URLSearchParams(location.search); if (q.get('coin')) Math.random = () => Number(q.get('coin')); // 抽籤、位置固定：要看哪一種就是哪一種
-const canvas = document.getElementById('c'), gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, ...(q.get('phone') === '1' && { depth: false, alpha: false }), ...JSON.parse(q.get('ctx') ?? '{}') }), fit = () => { canvas.width = Math.round(innerWidth / 2); canvas.height = Math.round(innerHeight / 2); }; fit(); window.fit = fit;
+const canvas = document.getElementById('c'), gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, ...(q.get('phone') === '1' && { depth: false, alpha: false }), ...JSON.parse(q.get('ctx') ?? '{}') }), fit = () => { const d = q.has('fingerCase') ? 4 : 2; canvas.width = Math.round(innerWidth / d); canvas.height = Math.round(innerHeight / d); }; fit(); window.fit = fit;
 { const o = gl.getExtension; gl.getExtension = n => (n === 'EXT_disjoint_timer_query_webgl2' ? null : o.call(gl, n)); } // 玻璃量自己顯示卡時間那段每幀都會留一個 INVALID_ENUM（odin-glass.mjs render 的 CURRENT_QUERY_EXT，既有）：關掉它，下面抓到的錯誤才是這裡的
 const tex = { live: 0, bytes: 0, n: new Map() }; for (const k of ['texImage2D', 'texStorage2D']) { const o = gl[k]; gl[k] = function (...a) { const r = o.apply(gl, a), t = gl.getParameter(gl.TEXTURE_BINDING_2D); if (t) tex.n.set(t, k === 'texStorage2D' ? [a[3], a[4], a[2]] : a.length >= 8 ? [a[3], a[4]] : [a[5]?.width, a[5]?.height]); return r; }; } { const o = gl.deleteTexture; gl.deleteTexture = function (t) { tex.n.delete(t); return o.call(gl, t); }; } window.texAll = () => [...tex.n.values()]; window.texBig = one => [...tex.n.values()].filter(([w, h, f]) => (one ? f === gl.R8 && Math.abs(w * canvas.height - h * canvas.width) < 2 * (canvas.width + canvas.height) : f !== gl.R8 && w === canvas.width && h === canvas.height)).length; // 全畫面大小的彩色貼圖有幾張；one：一個點一位元組、和畫面同形狀的有幾張（負片輪廓線的小圖）
 { const o = gl.drawArrays, kinds = new WeakMap(), has = (p, u) => gl.getUniformLocation(p, u) !== null; gl.drawArrays = function (...a) { const p = gl.getParameter(gl.CURRENT_PROGRAM); if (p && !kinds.has(p)) kinds.set(p, has(p, 'uWord') ? 'notes' : has(p, 'uFlow') ? 'blades' : has(p, 'uRing') ? 'neg' : null); const k = p && kinds.get(p), read = u => gl.getUniform(p, gl.getUniformLocation(p, u)); if (k === 'neg') out.oldRing = read('uRing'); else if (k) { out[k].push([t, a[2], gl.getParameter(gl.VIEWPORT)[2], window.strike?.armed(), k === 'notes' && read('uWord')[2]]); if (k === 'notes' && window.mute) return; } return o.apply(gl, a); }; } // 節奏手勢的外觀（notes）、刀光（blades）：每畫一次記 [時刻, 幾個頂點, 畫布多寬, 可以斬了沒, 等級字的框半寬]；mute＝這一格先不畫外觀；oldRing 負片那一支還有沒有畫舊的環
+if (q.has('fingerGPUFail')) {
+  const source = gl.shaderSource;
+  gl.shaderSource = function (shader, text) { return source.call(this, shader, text.includes('sideFilm(') ? 'bad shader' : text); };
+}
 if (q.get('bad') === '1') { const o = gl.getProgramParameter; gl.getProgramParameter = (p, k) => (k === gl.LINK_STATUS && gl.getUniformLocation(p, 'uWord') !== null ? false : o.call(gl, p, k)); } // 這支手機編不過新外觀的著色器
 const lazy = installLazyPost({ PostProcess }); let t = 5000, danger = false, fog = q.get('fog') === '1'; window.t = () => t; window.skip = ms => { t += ms; }; window.clock = 1000; window.setDanger = v => { danger = v; }; window.lazy = lazy;
 const glass = window.glass = installGlass({ gl, PostProcess, Damage: { render() {} }, createProgram: createShaderProgram, enabled: () => q.get('glass') !== '0', map: () => 'prontera', now: () => window.still ?? t, clock: () => Date.parse('2026-12-10T12:00:00+08:00'), hero: () => [0.5, 0.5] }); if (fog) glass.force({ weather: 'fog' }); else glass.force({ weather: 'clear' });
@@ -29,7 +36,7 @@ const box = (() => { const p = createShaderProgram(gl, '#version 300 es\\nprecis
 const auraOn = q.get('aura') === '1', eye = (() => { const c = Math.SQRT1_2, f = 1 / Math.tan(0.17); return { mv: new Float32Array([1, 0, 0, 0, 0, -c, -c, 0, 0, c, -c, 0, 0, 0, -131, 1]), pr: new Float32Array([f * innerHeight / innerWidth, 0, 0, 0, 0, f, 0, 0, 0, 0.1, -1.01, -1, 0, 0, -2.01, 0]), pos: [-0.5, -0.5, 0] }; })(), around = part => { if (!auraOn) return; gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); strike.aura[part](eye.mv, eye.pr, eye.pos, 1); }; window.eye = eye; // 身上的星雲：鏡頭從南邊 45 度往下看；一格 20.7 px，和遊戲一樣主角高 2.9 格
 const callbacks = window.callbacks = [scene]; function scene() { out.scene++; PostProcess.prepare(gl); gl.disable(gl.SCISSOR_TEST); for (let i = 0; i < 6; i++) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.floor(canvas.height * i / 6), canvas.width, Math.ceil(canvas.height / 6)); gl.clearColor(...(window.paper ?? [0.25 + 0.1 * (i % 3), 0.45, 0.2 + 0.08 * (i % 2)]), 1); gl.clear(gl.COLOR_BUFFER_BIT); } gl.disable(gl.SCISSOR_TEST); const [x0, y0, x1, y1] = me(); if (hero && !window.bare) box((x0 + x1) / 2, y0 - 40, x1 + 30, y1 + 20, -0.5, [0.2, 0.3, 0.9, 1]); strike.keep(); if (auraOn) { strike.aura.step(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); around('under'); } if (hero) box(x0, y0, x1, y1, deep, [0.9, 0.2, 0.1, 1]); if (mob) box(...mob, -0.2, [0.1, 0.9, 0.3, 0.5]); around('over'); if (window.broken) throw new Error('場景壞了'); PostProcess.render(gl); }
 if (q.get('perf') === '1') (await import('/vendor/rbl/Preferences/Graphics.js')).default.performanceMode = true; // 省效能：後製緩衝 0.75 倍
-const strike = window.strike = S.installStrike({ gl, PostProcess, postSize: q.get('perf') === '1' ? () => [Math.floor(canvas.width * 0.75), Math.floor(canvas.height * 0.75)] : undefined /* 同 odin-strike-stage.mjs */, spare: () => lazy.used(), now: () => t, size: () => { const r = canvas.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top }; }, hero: () => ({ x: innerWidth / 2 + (window.aside ?? 0), y: window.feet ?? innerHeight * 0.55, h: window.tall ?? 60 }), heroHide: on => { out.hero = !on; }, heroDraw: (g, part, fit) => { out.masks = (out.masks ?? 0) + 1; out.parts = { ...out.parts, [part]: 1 }; if (window.sick) throw new Error('主角畫不出來'); if (part === 'mask' || part === 'hero') { if (hero) { fit?.(me()); box(...me(), deep, [1, 0, 0, 1]); } if (mob && part === 'mask') box(...mob, -0.2, [0, 1, 0, 0.5]); return; } around('under'); if (hero && part !== 'cloud') box(...me(), deep, [0.9, 0.2, 0.1, 1]); around('over'); }, mobs: () => Array.from({ length: window.herd ?? 20 }, (_, i) => ({ id: i, x: (i * 97) % innerWidth + 0.5, y: (i * 61) % innerHeight + 0.5, tw: i % 2 === 0, prey: !window.bosses })),
+const strike = window.strike = S.installStrike({ gl, PostProcess, finger: q.has('fingerCase') && fingerChoice(location.search, localStorage), onEarly: () => { out.early = (out.early ?? 0) + 1; }, postSize: q.get('perf') === '1' ? () => [Math.floor(canvas.width * 0.75), Math.floor(canvas.height * 0.75)] : undefined /* 同 odin-strike-stage.mjs */, spare: () => lazy.used(), now: () => t, size: () => { const r = canvas.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top }; }, hero: () => ({ x: innerWidth / 2 + (window.aside ?? 0), y: window.feet ?? innerHeight * 0.55, h: window.tall ?? 60 }), heroHide: on => { out.hero = !on; }, heroDraw: (g, part, fit) => { out.masks = (out.masks ?? 0) + 1; out.parts = { ...out.parts, [part]: 1 }; if (window.sick) throw new Error('主角畫不出來'); if (part === 'mask' || part === 'hero') { if (hero) { fit?.(me()); box(...me(), deep, [1, 0, 0, 1]); } if (mob && part === 'mask') box(...mob, -0.2, [0, 1, 0, 0.5]); return; } around('under'); if (hero && part !== 'cloud') box(...me(), deep, [0.9, 0.2, 0.1, 1]); around('over'); }, mobs: () => Array.from({ length: window.herd ?? 20 }, (_, i) => ({ id: i, x: (i * 97) % innerWidth + 0.5, y: (i * 61) % innerHeight + 0.5, tw: i % 2 === 0, prey: !window.bosses })),
   hud: () => [document.getElementById('mini'), document.getElementById('bar'), document.getElementById('chat')], freeze: fn => { if (q.get('nofreeze') === '1') return null; const live = callbacks[0]; callbacks[0] = () => fn(t, gl, live); return () => { callbacks[0] = live; }; }, assets: { nebulae: q.get('neb') ? ['a', 'b'].map(name => ({ name, url: q.get('neb') === '2' ? '/spot.bmp' : '/neb.bmp', aura: q.get('mist') ? '/mist' + q.get('mist') + '.bmp' : '/mist.bmp', tone: [1, 1, 1] })) : [], words: q.get('words') ? '/words' + q.get('words').replace('1', '') + '.bmp' : undefined, digits: q.get('digits') === '0' ? undefined : '/digits.bmp', grades: q.get('grades') ? { word: Object.fromEntries(['perfect', 'great', 'good', 'miss'].map(k => [k, { url: '/neb.bmp', ratio: 0.3 }])) } : undefined, notes: q.has('play') || q.get('notes') ? { notes: '/notes' + (q.get('notes') ?? '') + '.bmp', ink: '/notesink.bmp' } : undefined }, onHit: l => { out.hits.push(l.length); if (q.get('late')) return undefined; const mobs = l.map(m => ({ id: m.id, dead: true, hits: Array.from({ length: 10 }, (_, i) => ({ dmg: 1000 + i, crit: i % 5 === 1 })) })); return { mobs, total: q.get('wrong') === '1' ? 1 : mobs.length * 10045 }; }, onCast: r => { out.casts.push(r.tempo); out.worded = r.word; }, onNumber: (n, k) => { out.numbers.push([n.id, n.dmg, n.crit]); }, sound: (n, ms) => { out.sounds.push(n); out.when.push([t, n, ms]); }, preload: () => (q.get('ears') ? new Promise(ok => { window.heard = ok; }) : undefined), duck: k => { out.duck = k; }, danger: () => danger, fallen: () => window.fell ?? 0, rested: () => window.rested === true, quality: () => q.get('eco') ? 'eco' : 'std', hidden: () => window.away === true, side: () => window.aside === true, tempo: () => (q.get('tempo') === 'none' ? undefined : q.get('tempo') ?? 'std'), onTouch: () => { out.touched = (out.touched ?? 0) + 1; }, calm: () => window.calm === true, onEnd: () => { out.ended = (out.ended ?? 0) + 1; }, shown: { has: () => q.get('demo') !== '1' || out.shown === true, add: () => { out.shown = true; } }, style: () => (q.get('kind') === 'any' ? undefined : { gesture: q.get('play') || 'ring', kind: q.get('kind') ?? 'ring', pace: q.get('pace') ?? 'slow', set: 'word', look: q.get('look') ?? 'forge' }), onTap: p => { out.taps.push(p); } });
 window.frame = (dt = 16) => { t += dt; callbacks[0](); const e = gl.getError(); if (e) out.err ??= 'GL ' + e + ' @' + strike.diagnostics().beat; };
 createOdinExplore({ win: document.getElementById('win'), charId: () => 0, viewerToken: () => '', look: x => { if (x !== null) out.looks++; }, wipe: (x, y) => glass.claims(x, y), rub: (id, x, y) => { if (typeof x === 'number') out.rubs++; glass.rub(id, x, y); } });
@@ -45,7 +52,7 @@ const picture = (w, h, fill = 255) => { const row = Math.ceil(w * 3 / 4) * 4, b 
 let server, browser, base, flaky = 0, late = null; const fetched = []; // late()：外觀的圖現在才送到；fetched：外觀的圖要了哪幾張
 test.before(async () => {
   const { chromium } = await import('playwright');
-  server = createServer((req, res) => { const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/wordsnever.bmp') return; if (p === '/aura-direct.mjs') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(direct()); return; } if (p.startsWith('/notes')) { fetched.push(p); late = () => { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(512, 640, 128)); }; if (p !== '/noteslate.bmp') late(); return; } if (p === '/spot.bmp') { const n = 256, b = picture(n, n, 30); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (x > 0.6 * n && x < 0.85 * n && y > 0.3 * n && y < 0.5 * n) b.fill(120, 54 + (n - 1 - y) * n * 3 + x * 3, 54 + (n - 1 - y) * n * 3 + x * 3 + 3); res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(b); return; } if (p === '/wordsflaky.bmp' && flaky++ < 1) { res.writeHead(503); res.end(); return; } if (p === '/digits.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(1024, 1024, 0)); return; } if (p === '/neb.bmp' || p === '/mist.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(...(p === '/neb.bmp' ? [1024, 1024] : [256, 256]), 210)); return; } if (p.startsWith('/mist') && p !== '/mist.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(256, 256, Number(p.slice(5, -4)))); return; } if (p === '/words.bmp' || p === '/wordsflaky.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(1536, 1024, 0)); return; } if (p.startsWith('/ro/client/damage/')) { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(...(p.includes('tw-damage') ? [339, 81] : p.includes('lens') ? [32, 128] : p.includes('bg') ? [70, 60] : [10, 13]))); return; } if (p === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(PAGE); return; } const f = resolve(DASH, `.${p}`); if (!f.startsWith(DASH) || !['.js', '.mjs'].includes(extname(f)) || !existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(readFileSync(f)); });
+  server = createServer((req, res) => { const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (FINGER_FIXTURE && p.startsWith('/ro/client/sky/finger-') && p.endsWith('.mp4')) { res.writeHead(200, { 'content-type': 'video/mp4' }); res.end(readFileSync(FINGER_FIXTURE)); return; } if (p === '/wordsnever.bmp') return; if (p === '/aura-direct.mjs') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(direct()); return; } if (p.startsWith('/notes')) { fetched.push(p); late = () => { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(512, 640, 128)); }; if (p !== '/noteslate.bmp') late(); return; } if (p === '/spot.bmp') { const n = 256, b = picture(n, n, 30); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (x > 0.6 * n && x < 0.85 * n && y > 0.3 * n && y < 0.5 * n) b.fill(120, 54 + (n - 1 - y) * n * 3 + x * 3, 54 + (n - 1 - y) * n * 3 + x * 3 + 3); res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(b); return; } if (p === '/wordsflaky.bmp' && flaky++ < 1) { res.writeHead(503); res.end(); return; } if (p === '/digits.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(1024, 1024, 0)); return; } if (p === '/neb.bmp' || p === '/mist.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(...(p === '/neb.bmp' ? [1024, 1024] : [256, 256]), 210)); return; } if (p.startsWith('/mist') && p !== '/mist.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(256, 256, Number(p.slice(5, -4)))); return; } if (p === '/words.bmp' || p === '/wordsflaky.bmp') { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(1536, 1024, 0)); return; } if (p.startsWith('/ro/client/damage/')) { res.writeHead(200, { 'content-type': 'image/bmp' }); res.end(picture(...(p.includes('tw-damage') ? [339, 81] : p.includes('lens') ? [32, 128] : p.includes('bg') ? [70, 60] : [10, 13]))); return; } if (p === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(PAGE); return; } const f = resolve(DASH, `.${p}`); if (!f.startsWith(DASH) || !['.js', '.mjs'].includes(extname(f)) || !existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(readFileSync(f)); });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok)); base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=RafAlignedTouchInput'] });
 }, { timeout: 60000 });
@@ -56,9 +63,9 @@ function direct() {
   for (const [a, b] of [['flat out vec4 vG, vK;', 'flat out vec4 vG, vK, vM; out vec2 vQ;'], ['{ vP = q; vG =', '{ vQ = q; vP = q; vM = vec4(0.); vG ='], ['vP = (at + q * .5 + .5)', `vQ = q; ${G} vM = ${K} vP = (at + q * .5 + .5)`], ['flat in vec4 vG, vK;', 'flat in vec4 vG, vK, vM; in vec2 vQ;'],
     [/q\.y \*= [^;]+;/, ''], ['if (uKind > 2.5) { float r2 = dot(vP, vP); if (r2 > 1.) { o = vec4(0.); return; }', 'vec4 T = vec4(0.); if (abs(uKind - 1.) < .5) { vec2 vP = vQ; vec4 vK = vM; float r2 = min(dot(vP, vP), 1.);'], ['    o = sqrt(min(', '    T = (min('], [', 1.)); return; }', ', 1.)); }'], [/\{ c = textureLod\(uNeb, vP, 0\.\);[^}]*\}/, 'c = T;'], ['gl.bindTexture(gl.TEXTURE_2D, pot.tex); gl.uniform1f(loc.uA', 'gl.bindTexture(gl.TEXTURE_2D, neb); gl.uniform1f(loc.uA']]) { assert.equal(text.split(a).length, 2, a); text = text.replace(a, () => b); } return text;
 }
-async function open(query = '', size = { width: 430, height: 932 }) {
+async function open(query = '', size = { width: 430, height: 932 }, setup = async () => {}) {
   const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (/odin-strike/.test(m.text())) errors.push(m.text()); });
-  await page.goto(`${base}?${query}`); await page.waitForFunction(() => window.__o?.ready, null, { timeout: 60000 }); assert.equal(await page.evaluate(() => window.__o.err), null);
+  await setup(page); await page.goto(`${base}?${query}`); await page.waitForFunction(() => window.__o?.ready, null, { timeout: 60000 }); assert.equal(await page.evaluate(() => window.__o.err), null);
   const cdp = await context.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); return { page, touch, errors, close: () => context.close() };
 }
 
@@ -344,6 +351,71 @@ const PLAY = `${NEG} const G = await import('/odin-strike-gesture.mjs'), g = str
   full = async () => { strike.charge(0.7); for (let i = 0; i < 900 && !d().prepared; i++) { frame(); await sleep(5); } strike.charge(1); for (let i = 0; i < 300 && !d().ready.open; i++) { frame(16); await sleep(20); } frame(16); }, rest = async () => { for (let i = 0; i < 400 && strike.busy(); i++) frame(60); }, spot = () => JSON.stringify(show()?.lay.ids ?? show()?.lay.track ?? 0), live = async () => { for (let i = 0; i < 300 && !(d().ready.open && show()?.live); i++) { frame(16); await sleep(15); } },
   round = (how, keep = false) => { const n = __o.taps.length; /* keep：命中之後手指先不離開 */ let down = false, from = null, p = null; for (let i = 0; i < 900 && __o.taps.length === n; i++) { const s = show(), t = window.t(); if (s?.live) { if (s.plan.free) { if (from === null && s.open) from = t + 40; p = from === null ? null : G.bot(s.lay, t - from, how); } else p = G.bot(s.lay, s.u ?? -999, how); if (p?.down && !down) ev('pointerdown', p); else if (p?.down) ev('pointermove', p); else if (down) ev('pointerup', p); down = Boolean(p?.down); } if (__o.taps.length === n) frame(16); } if (down && !keep) ev('pointerup', p); return __o.taps[n]; }; skip(1e6);`;
 const HOW = { tap: { miss: { dt: -620 }, good: { dt: 320 }, great: { dt: -180 }, perfect: {} }, slide: { miss: { cover: 0.3 }, good: { cover: 0.62 }, great: { cover: 0.87 }, perfect: {} }, spin: { miss: { dt: -800 }, good: { dt: -450 }, great: { dt: -180 }, perfect: { dt: 400 } /* 時間到自己出招之後手才離開：只能出一次 */ }, hold: { miss: { dt: -620 }, good: { dt: 320 }, great: { dt: -125 }, perfect: {} } };
+for (const [width, height] of [[390, 844], [390, 520], [844, 390]]) test(`G8L-294 指滅 ${width}x${height}：四種手勢、各半抽選、斷界備援和轉向收尾`, { skip: !FINGER_FIXTURE, timeout: 240000 }, async () => {
+  const size = { width, height }, query = 'fingerCase&hero=1&glass=0&digits=0';
+  for (const kind of Object.keys(HOW)) {
+    const s = await open(`${query}&play=${kind}`, size);
+    try {
+      const cast = coin => s.page.evaluate(`(async () => { ${PLAY}
+        for (let i = 0; i < 300 && d().finger?.film?.state !== 'ready'; i++) { strike.charge(0.7); frame(); await sleep(10); }
+        const loaded = d().finger?.film?.state;
+        await full(); await live(); Math.random = () => ${coin};
+        const hit = round(${kind === 'spin' ? '{ dt: 400 }' : '{}'}); frame(30);
+        return { loaded, hit: hit?.gesture, casts: __o.casts.splice(0), frozen: d().frozen };
+      })()`);
+      assert.deepEqual(await cast(0.5), { loaded: 'ready', hit: kind, casts: ['std'], frozen: true });
+      await s.page.evaluate(() => { strike.cancel(); strike.charge(0); });
+      assert.deepEqual(await cast(0.4999), { loaded: 'ready', hit: kind, casts: ['finger'], frozen: true });
+      if (kind === 'tap') {
+        const playback = await s.page.evaluate(async () => {
+          for (let i = 0; i < 90 && !strike.diagnostics().finger.film.uploads; i++) {
+            frame(20);
+            await new Promise(resolve => setTimeout(resolve, 16));
+          }
+          frame(2400);
+          const { finger } = strike.diagnostics();
+          const pixel = (x, y) => {
+            const rgba = new Uint8Array(4);
+            gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+            return [...rgba];
+          };
+          const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+          const top = pixel(w >> 1, h - 2), bottom = pixel(w >> 1, 1);
+          const side = pixel(2, h >> 1), center = pixel(w >> 1, h >> 1);
+          return [finger.live, finger.film.uploads > 0, top[0] > 180, bottom[2] > 180, center[1] > 90,
+            innerWidth / innerHeight < 0.75 || (side[1] > 60 && side[1] < center[1]), __o.err];
+        });
+        assert.deepEqual(playback, [true, true, true, true, true, true, null]);
+        await s.page.setViewportSize({ width: height, height: width });
+        assert.deepEqual(await s.page.evaluate(() => {
+          fit(); frame(); frame();
+          const d = strike.diagnostics();
+          return [d.mode, d.frozen, d.finger.live, __o.early, document.getElementById('bar').style.visibility, __o.err];
+        }), ['idle', false, false, 1, '', null]);
+      }
+      assert.deepEqual(s.errors, []);
+    } finally { await s.close(); }
+  }
+  for (const [flag, expected] of [['&finger=off', null], ['&fingerGPUFail', 'ready'], ['', 'loading']]) {
+    const s = await open(`${query}&play=tap${flag}`, size, async page => {
+      if (!flag) await page.route('**/finger-*.mp4?*', () => {}); // 保持兩段影片都在下載中
+    });
+    try {
+      const result = await s.page.evaluate(`(async () => { ${PLAY}
+        if (${JSON.stringify(flag)} === '&fingerGPUFail') {
+          strike.charge(0.7);
+          for (let i = 0; i < 300 && d().finger?.film?.state !== 'ready'; i++) { frame(); await sleep(10); }
+        }
+        await full(); await live(); Math.random = () => 0; round({}); frame(30);
+        return [d().finger?.film?.state ?? null, __o.casts, d().frozen, __o.err];
+      })()`);
+      assert.deepEqual(result, [expected, ['std'], true, null]);
+      if (flag === '&fingerGPUFail') assert.ok(s.errors.some(error => error.includes('odin-strike finger')));
+      else assert.deepEqual(s.errors, []);
+    } finally { await s.close(); }
+  }
+});
+
 for (const kind of Object.keys(HOW)) test(`節奏手勢・${kind}：四級都判對；MISS 不出招、神力還在、同一個位置再來；前三級馬上出招、只送一次指令；命中之後導演一格都不換鏡；收尾一格都不空（不錯那一級 0.36 秒先收完），0.4 秒後一點都不留`, { timeout: 180000 }, async () => {
   const s = await open(`hero=1&glass=0&digits=0&grades=1&play=${kind}`), r = await s.page.evaluate(`(async () => { ${PLAY} const out = []; await full(); for (const [want, how] of Object.entries(${JSON.stringify(HOW[kind])})) { const n = __o.casts.length, one = spot(), drawn = __o.notes.length, tap = round(how), painted = __o.notes.length - drawn; if (want === 'miss') frame(16); const tail = want === 'miss' ? [] : run(show().hit.t, 620), row = { want, got: tap?.grade, gesture: tap?.gesture, casts: __o.casts.slice(n), level: d().ready.level, line: Boolean(d().line), painted: painted > 20, heart: d().ready.beat, once: tail.filter(q => q[0] < 340).every(q => q[1] === 1), left: tail.filter(q => q[0] > 400 && q[1]).length, held: tail.every(q => q[2]) };
     if (want === 'miss') { for (let i = 0; i < 260 && show()?.deadAt !== null; i++) frame(16); row.same = spot() === one; } else { await rest(); strike.charge(0); await full(); } out.push(row); } return { out, err: __o.err }; })()`);

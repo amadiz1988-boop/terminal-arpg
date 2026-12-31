@@ -18,8 +18,9 @@ test('三張表：頭尾停在頭尾、中間連續', () => {
   assert.deepEqual(fallAt(381).map(v => +v.toFixed(9)), [0.5, 0.5, 1], '掉到定位就不再動'); assert.ok(fallAt(372)[2] < 0.75);
   assert.deepEqual(liftAt(0), [0, 0]); assert.deepEqual(liftAt(99), [4.142, 12.04]); assert.deepEqual(lightAt(470), [0, 0, 0, 0, 0, 0, 0]); near(horizonAt(383)[1], 0.13, 1e-9); for (let n = 381; n < 461; n++) near(horizonAt(n)[1], horizonAt(n + 1)[1], 0.006, '地平線不跳');
 });
-test('只有直的才演；開關預設開、記在這支裝置', () => {
-  assert.ok(fits(393, 852) && fits(390, 699) && !fits(852, 393) && !fits(800, 1000) && !fits(0, 0)); const kept = {}, store = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
+test('各種畫布尺寸都能演；開關預設開、記在這支裝置', () => {
+  for (const [w, h] of [[390, 844], [390, 520], [390, 390], [844, 390]]) assert.equal(fits(w, h), true);
+  for (const [w, h] of [[0, 390], [844, 0], [844, -390], [Infinity, 390]]) assert.equal(fits(w, h), false); const kept = {}, store = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
   assert.equal(fingerChoice('', store), true); assert.equal(fingerChoice('?finger=off', store), false); assert.equal(fingerChoice('', store), false); assert.equal(fingerChoice('?finger=on', store), true); assert.equal(fingerChoice('', store), true);
 });
 test('任何手勢各半隨機：抽選邊界 0.5', () => {
@@ -27,12 +28,12 @@ test('任何手勢各半隨機：抽選邊界 0.5', () => {
 });
 test('著色器給手機看得懂：每一行真的換行、每個宣告的數字都有人給', () => { assert.ok(FINGER_FS.startsWith('#version 300 es\n')); assert.ok(!FINGER_FS.includes('\\n')); });
 
-function rig({ calm = false } = {}) {
+function rig({ calm = false, W = 390, H = 845, man = { x: 195, y: 444, h: 70 } } = {}) {
   const calls = [], gone = [], gl = new Proxy({ drawingBufferWidth: 720, drawingBufferHeight: 1560, deleteTexture: t => gone.push(t) }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? k : (...a) => { calls.push([k, ...a]); return {}; }) });
   const glass = { set: null, on: false, log: [] }, raw = { step() {}, live: () => glass.on, draw: (_, o) => glass.log.push(['draw', o.input]) }, crack = { start(...a) { glass.set = 'tall-2'; glass.log.push(['start', ...a]); return true; }, shock() { glass.on = true; glass.log.push('shock'); }, heal() { glass.log.push('heal'); }, stop() { glass.set = null; glass.on = false; glass.log.push('stop'); }, lend(on) { glass.log.push(['lend', on]); return on ? raw : null; }, diagnostics: () => ({ set: glass.set }) };
   const film = { ready: true, at: 0, texture: 'film', log: [], load() {}, sync(q) { film.at = Math.round(q * 30) / 30 - 1e-6; }, upload: () => true, pause() { film.log.push('pause'); }, rest() { film.log.push('rest'); }, stop() { film.log.push('stop'); film.ready = false; }, diagnostics: () => ({ state: 'ready' }) };
   const shaded = [], F = createFinger({ gl, crack, canvas: {}, make: () => film, context: () => null, volume: () => 1, host: { shade: (_, v) => shaded.push(v), prog: () => ({}), blit() {}, grab() {}, own: () => ({ tex: 'own', fb: 'fb', w: 10, h: 20 }) } });
-  F.load(); F.start({ map: 'map', W: 390, H: 845, man: { x: 195, y: 444, h: 70 }, seed: 5, calm }); return { F, glass, film, shaded, gone, calls, last: () => shaded.at(-1) };
+  F.load(); F.start({ map: 'map', W, H, man, seed: 5, calm }); return { F, glass, film, shaded, gone, calls, last: () => shaded.at(-1) };
 }
 test('頭兩格是原來的畫面，接著負片，影片沒出現以前一直有負片；地面段用乾淨的地圖，之後只剩影片', () => {
   const { F, last, gone } = rig(); F.paint(0.02, () => {}); assert.equal(last().uRaw, 1); assert.equal(F.bare(), true); F.ground('plain', 'back'); assert.equal(F.bare(), false); F.paint(0.3, () => {}); assert.deepEqual([last().uRaw, last().uPart, last().uHas], [0, 0, 0]); F.paint(1.2, () => {}); assert.equal(last().uHas, 1);
@@ -54,6 +55,24 @@ test('中途取消：玻璃馬上收、貼圖都還；跳過：玻璃還給遊�
   const b = rig(); b.F.paint(3, () => {}); b.F.skip(); assert.deepEqual(b.glass.log.slice(-2), [['lend', false], 'heal']); assert.equal(b.F.healed(), false); b.glass.set = null; assert.equal(b.F.healed(), true);
 });
 test('主角不在正中：爆炸搬到他腳邊、影片放大到不露邊', () => { const { F, last } = rig(); F.paint(17, () => {}); const [x, y, z] = last().uMove; for (const at of [0, 1]) { assert.ok((at - x) / z >= -1e-9 && (at - x) / z <= 1 + 1e-9); assert.ok((at - y) / z >= -1e-9 && (at - y) / z <= 1 + 1e-9); } });
+test('寬畫布：底片四邊完整保留，收束與爆炸沿用相同的角色位置', () => {
+  for (const [W, H] of [[390, 520], [390, 390], [844, 390]]) {
+    const man = { x: W * 0.6, y: H * 0.65, h: 50 }, { F, last } = rig({ W, H, man });
+    const width = H * 720 / 1560, left = (W - width) / 2;
+    let pose;
+    F.paint(17, p => { pose = p; });
+    const { uCrop: [scale, y], uMove } = last();
+    near(0.5 + (left / W - 0.5) * scale, 0, 1e-9);
+    near(0.5 + ((left + width) / W - 0.5) * scale, 1, 1e-9);
+    assert.equal(y, 1);
+    assert.deepEqual(uMove, [0, 0, 1]);
+    near(man.x + pose.x, left + width * 530 / 1080, 1e-9);
+    near(man.y + pose.y + 0.02 * H, H * 1230 / 2340, 1e-9);
+    F.ring(AT.ring + 0.2, p => assert.deepEqual(p, pose));
+    assert.deepEqual(last().uCrop, [scale, y]);
+    assert.deepEqual(last().uMove, uMove);
+  }
+});
 test('整支聲音：發動那一刻放、跟著遊戲音量、跳過時淡掉；沒有音效環境或載不到＝照演', async () => {
   const log = [], gain = { gain: { value: 0 }, connect: x => x, disconnect: () => log.push('off') }, ctx = { state: 'running', destination: {}, decodeAudioData: async () => 'pcm', createGain: () => gain, createBufferSource: () => ({ connect: x => x, start: () => log.push('start'), stop: () => log.push('stop') }) }, t = createTrack({ context: () => ctx, volume: () => 0.5, get: async () => new ArrayBuffer(1) });
   t.load(); assert.equal(t.ready, false); await settle(); assert.equal(t.ready, true); assert.equal(t.start(), true); assert.equal(gain.gain.value, 0.5); t.level(0.4); assert.equal(gain.gain.value, 0.2); t.stop(); assert.deepEqual(log, ['start', 'stop', 'off']); assert.match(SOUND.url, /^\/ro\/client\/sky\/finger-sound-([0-9a-f]{12})\.m4a\?v=\1$/);
