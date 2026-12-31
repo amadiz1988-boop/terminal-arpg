@@ -1,3 +1,13 @@
+## 2026-12-31 21:40:21 +08:00 | 開始（DEPLOY START）G8L295-melee-5cab1f941
+- Linear 任務：G8L-295
+- 做了什麼：普攻出發略過保留的攻擊欄位，修正狩獵與傳送技能提示。farm-execution-profile.mjs、reason-text.json、reason-text.generated.mjs、state-delta.js 與五個 HTML 版本標記。以正式現況套用單項差異，排除未發光環。
+- 分支與 commit：Web feat/G8L-295-learned-hunt-skills 5cab1f941dae5a58b14ef8457a66fa311adf16a9
+- 推送結果：成功
+- 部署：正式機僅重啟 Dashboard，使用者已授權直接驗收。單項備份，啟動 SQL 未改，18 表不適用。
+- 測試結果：28/28 通過，產生器、正式乾跑與 74 位 ACTIVE 檢查通過。未重跑隔離。
+- 下一步：核對實際檔案、連線、玩家設定重播與出發。法師備用格另行實作。
+- 需要使用者決定的事：無
+
 ## 2026-12-31 21:35:01 +08:00 | 完成（DEPLOY RESULT）G8L295-monsters-2f28508f
 - Linear 任務：G8L-295
 - 做了什麼：只更新地圖服務 conf/persistent_agent_commands.json。備份與舊檔一致，新檔 SHA256 3eef71dcbcf39a36a33bbec1245d5af6f961fbbd9a85aa0c83f054eb09acb6cb。
