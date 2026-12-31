@@ -63,6 +63,16 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
 .hc-chat .odin-chat > .odin-chat-wait { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 5px); } .hc-row > .odin-chat-wait { left: 18px; right: 18px; bottom: 4px; pointer-events: none; } /* 再不理他就要走了的那條線：不佔位置 */
 .hc-chat .odin-chat-note { margin-top: 4px; } .hc-chat .odin-chat > form { margin-top: 8px; }
 .hc-chat form .lg-key, .hc-chat .lg-field { height: 48px; } .hc-chat .odin-chat-mic { width: 48px; } .hc-chat .lg-key { background: color-mix(in srgb, var(--hc-color) 72%, #23232c); }
+/* Scale the dialogue as a unit so the history's measured line heights and controls stay in sync. */
+@supports (zoom: calc(1px / 1px)) {
+  @media (min-width: 1000px) and (min-height: 700px) {
+    :is(.hc-chat:has(> .odin-chat), .hc-low > .hc-row:has(> .odin-chat-wait), .odin-chat.lg-over):not([data-kb='1'] *) {
+      zoom: clamp(1, min(100vw / 1000px, 100dvh / 700px), 2);
+    }
+    .hc-chat .odin-chat[data-voice] .odin-chat-log:has(> .help:last-child) { max-height: 150px; }
+    .hc-is-flip .hc-chat .hc-face { left: 0; }
+  }
+}
 /* 直放、鍵盤出來：上面沒位子了，人像縮小、整張站在鍵盤上緣，話和打字列都排在他右邊 */
 @media not all and (orientation: landscape) and (max-height: 560px) {
   [data-kb='1'] .hc-chat { --hc-h: 124px; padding: 8px 10px 8px calc(var(--hc-w) + 8px); } [data-kb='1'] .hc-chat .hc-face { z-index: 0; bottom: 0; }
@@ -79,6 +89,10 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
   .hc-chat .odin-chat > .odin-chat-wait { left: calc(var(--hc-x) + 18px); right: calc(var(--hc-end) + 18px); bottom: 4px; pointer-events: none; }
   .hc-chat .hc-plate, .hero-card:not(.hc-low) .hc-row .hc-plate { left: var(--hc-x); right: var(--hc-end); border-radius: 24px; }
   .hc-chat .hc-face, .hero-card:not(.hc-low) .hc-row .hc-face { bottom: calc(-1 * var(--hc-lift)); } .hc-chat .odin-chat > header b { top: auto; bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--kb, 0px)) - var(--hc-lift)); }
+  /* Keep the whole chat portrait inside the usable landscape viewport. */
+  .hc-chat { --hc-h: min(86cqh - 0.86 * var(--kb, 0px) - env(safe-area-inset-top) - max(0px, env(safe-area-inset-bottom) - var(--kb, 0px)), (50cqw - 24cqh - env(safe-area-inset-left)) / var(--hc-r, 0.9)); }
+  .hero-card .hc-chat .hc-face { left: calc(env(safe-area-inset-left) + 2px); bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--kb, 0px)) - var(--hc-lift)); }
+  .hc-chat .odin-chat > header b { left: calc(env(safe-area-inset-left) + var(--hc-w) + 1px); }
   html .hero-card.hc-low .hc-row { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(370px, 44%); bottom: 20px; } .hc-low .hc-row .hc-plate { border-radius: 0 24px 24px; }
   body:has(.hero-card:is(.hc-is-chat, .hc-is-pass:not(.hc-low))) #game :is(.odin-minimap, #chatDockToggle) { visibility: hidden !important; } /* 左上小地圖、左下聊天鈕先讓給人像；只是看不見，使用者自己收起的狀態不動 */
 }
