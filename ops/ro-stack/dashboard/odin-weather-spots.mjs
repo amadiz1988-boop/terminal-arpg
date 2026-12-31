@@ -36,7 +36,9 @@ export const PLACES = Object.freeze({
 // 「飛到現場看」飛去哪：地圖＋座標＋動作（動作＝app.js weatherPage 裡同名的那一個）。城鎮用自己的觀賞點、走彩虹橋回城那條路（town）。
 // 野外去「觀賞區」（沒有怪、不能戰鬥、可以走動；ops/ro-stack/view-spots.mjs），上面這幾張圖的觀看點就是那裡的站位。沒有觀賞區的野外只播報、不出按鈕。
 export const WILD_VIEWS = Object.freeze(['prt_fild08', 'prt_fild05', 'pay_fild08', 'xmas_fild01']);
-export const visitOf = (e, wild = WILD_VIEWS) => (/_fild\d/.test(e.map) && !wild.includes(e.map) ? null : { map: e.map, at: [e.view.x, e.view.y], action: 'town' });
+// moc_ruins（夢羅克遺跡）沒有卡普拉存點、不在彩虹橋城鎮清單，直接飛會被拒（2026-12-31 血月）；改飛夢羅克城鎮，血月、沙塵在城裡也看得到天空，龍捲風在遺跡就進城後走過去
+export const visitMapOf = map => (map === 'moc_ruins' ? 'morocc' : map);
+export const visitOf = (e, wild = WILD_VIEWS) => (/_fild\d/.test(e.map) && !wild.includes(e.map) ? null : { map: visitMapOf(e.map), at: [e.view.x, e.view.y], action: 'town' });
 // 台詞用字和地圖名不同的地方：畫面上的地名照地圖名，念的那句照錄音
 export const placeName = place => shownText(place);
 // 錄音稿寫「姜餅城」，遊戲裡是「薑餅城」：畫面上的字一律照遊戲，念的還是錄音原句（字數一樣，字幕的時間照用）

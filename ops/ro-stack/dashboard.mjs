@@ -73,6 +73,7 @@ import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
 import { orderEvent, ordersForViewer } from './dashboard/odin-weather-orders.mjs';
 import { flightView } from './dashboard/odin-weather-flights.mjs';
+import { visitMapOf } from './dashboard/odin-weather-spots.mjs'; // 遺跡的事件飛夢羅克城鎮（odin-weather-spots.mjs）
 import { createWeatherForce } from './weather-force.mjs';
 import { shipMessage } from './ship-lines.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
@@ -288,7 +289,7 @@ import {
   readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
-import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
+import { farmSkillPlan, resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
@@ -472,7 +473,7 @@ const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weath
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
 const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(Boolean(stateSseBroker.settings.ships))); // 船班（{"ships": true}）
 // 點播的觀賞點：公開的在 eventsAt 裡；測試專用的不在伺服器事件表裡（不推自然力），飛過去時直接查設定那一份，時間到了才算
-const orderedWeatherView = (id, mapId) => { const order = (stateSseBroker.settings.weatherOrders ?? []).find(o => `o${o.id}` === id); if (!order) return null; const e = orderEvent(order), now = Date.now(); return e.map === mapId && e.phases.announce <= now && now < e.phases.clear ? e.view : null; };
+const orderedWeatherView = (id, mapId) => { const order = (stateSseBroker.settings.weatherOrders ?? []).find(o => `o${o.id}` === id); if (!order) return null; const e = orderEvent(order), now = Date.now(); return visitMapOf(e.map) === mapId && e.phases.announce <= now && now < e.phases.clear ? e.view : null; };
 stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
@@ -983,7 +984,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? orderedWeatherView(id, mapId) : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && visitMapOf(e.map) === mapId)?.view ?? orderedWeatherView(id, mapId) : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
   // 手札的蝴蝶翅膀：去找誰、落在哪由劇情那邊自己算（要走完三步才有），網頁只說主線還是支線
   storyTarget: (account, kind) => npcStory?.goTarget(account, kind) ?? null,
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
@@ -1225,7 +1226,7 @@ async function buildCanonicalFarmRules(account, base, preparedConfig) {
   const requested = { ...base };
   if (requested.skillEnabled === undefined)
     requested.skillEnabled = ['SKILL_CAST', 'HYBRID_DAMAGE'].includes(config.combat.profile);
-  const executionProfile = resolveFarmExecutionProfile(config, requested);
+  const executionProfile = resolveFarmExecutionProfile(config, requested, { departure: true });
   if (!executionProfile.ok)
     throw new HttpError(409, executionProfile.reason);
   const farmRules = { ...requested, ...executionProfile.payload };
@@ -4757,6 +4758,11 @@ async function readCharacterZeny(account) {
   } catch { return null; }
 }
 
+function farmSkillNotices(config) {
+  const { warnings, needsAttack } = farmSkillPlan(config);
+  return warnings.length ? { farmWarnings: warnings, needsAttack } : {};
+}
+
 async function readPlayerConfig(account) {
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const result = await loadCanonicalConfig({
@@ -4767,6 +4773,7 @@ async function readPlayerConfig(account) {
   });
   const execution = await nativeSupplyConfigExecution(account, result.config);
   return {
+    ...farmSkillNotices(result.config),
     config: result.config,
     migration: result.migration,
     source: result.source,
@@ -4844,6 +4851,7 @@ async function savePlayerConfig(account, body) {
     schemaVersion: result.config.version,
     adapter: canonicalToOpenKorePreview(result.config),
     execution,
+    ...farmSkillNotices(result.config),
     avoidApply: await queueActiveFarmAvoidUpdate(account, result.config),
   };
 }

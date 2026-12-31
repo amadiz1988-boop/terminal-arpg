@@ -96,6 +96,9 @@ assert.deepEqual(projection.townRows.get('prontera')?.savedPoint,
 assert.deepEqual(projection.townRows.get('morocc')?.savedPoint,
   { map: 'morocc', x: 156, y: 46 });
 assert.equal(projection.townRows.get('morocc')?.locationClass, 'ACTUAL_TOWN');
+// MF_TOWN：夢羅克沒有（Native 只接受卡普拉存點落點），普隆德拉有（任意落點）；氣象飛過去靠這個分（command-admission.mjs）
+assert.equal(projection.townRows.get('morocc')?.townFlag, false);
+assert.equal(projection.townRows.get('prontera')?.townFlag, true);
 for (const map of ['prt_fild05', 'cmd_fild07'])
   assert.equal(projection.townRows.get(map)?.locationClass, 'FIELD_SAVE_HUB');
 for (const map of ['prt_fild05', 'cmd_fild07', 'glast_01']) {
