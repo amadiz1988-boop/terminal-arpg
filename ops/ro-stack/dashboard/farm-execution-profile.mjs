@@ -4,8 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
 import { huntSkillCatalog, resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
-import { resolveHuntSafety } from './config-schema.mjs';
-import { huntPriorityCommandEnabled, huntSafetyCommandEnabled } from './config-capabilities.mjs';
+import { backupConflict, BACKUP_IDS, resolveHuntSafety } from './config-schema.mjs';
+import { huntBackupEnabled, huntPriorityCommandEnabled, huntSafetyCommandEnabled } from './config-capabilities.mjs';
 
 // HUNT_SETTINGS_V3 Native start_farm.huntSafety projection.
 export function huntSafetyPayload(config, { priority = huntPriorityCommandEnabled() } = {}) {
@@ -34,6 +34,11 @@ export function huntListEditRules(targetMap, saved, running, { priority = huntPr
 
 // Pin once at Dashboard startup. No file read on the hunt button path.
 const skillCatalog = huntSkillCatalog();
+function backupFor(combat) {
+  const id = combat?.skills?.backupId;
+  return huntBackupEnabled() && !backupConflict(combat?.skills) && ['HYBRID_DAMAGE','SKILL_CAST'].includes(combat?.profile) &&
+    BACKUP_IDS.includes(id) && skillCatalog?.attacks.has(id) ? id : 0;
+}
 
 // Build a per-departure view only. Keep the strict row validators (also used by PUT).
 // An invalid condition disqualifies the whole row, never just that condition.
@@ -43,6 +48,8 @@ export function farmSkillPlan(config, { support = process.env.PA_HUNT_SUPPORT_V1
   const warnings = [];
   if (!Array.isArray(skills?.attackSlots) || !Array.isArray(skills?.selfSkills))
     return { config, warnings };
+  const duplicate = backupConflict(skills);
+  if (duplicate) warnings.push('主力與備用技重複，已保留主力並停用該備用技。');
   if (!skills.attackSlots.length && !skills.selfSkills.length && combat.profile === 'MELEE_DAMAGE') return { config, warnings };
   const catalog = skillCatalog;
   function usable(key, resolve) {
@@ -80,12 +87,13 @@ export function farmSkillPlan(config, { support = process.env.PA_HUNT_SUPPORT_V1
   const ranged = combat.profile === 'RANGED_DAMAGE' && combat.attack?.useWeapon === true && !skills.attackSlots.length;
   const attackSlots = combat.profile === 'MELEE_DAMAGE' ? [] : usable('attackSlots', resolveAttackSkillProfile);
   const selfSkills = usable('selfSkills', resolveSelfRecoverySkillProfile);
-  const melee = combat.profile === 'HYBRID_DAMAGE' && combat.attack?.useWeapon === true && !attackSlots.length;
-  const needsAttack = combat.profile === 'SKILL_CAST' && !attackSlots.length;
+  const backup = backupFor(combat);
+  const melee = !backup && combat.profile === 'HYBRID_DAMAGE' && combat.attack?.useWeapon === true && !attackSlots.length;
+  const needsAttack = !backup && combat.profile === 'SKILL_CAST' && !attackSlots.length;
   if (melee) warnings.push('沒有可用的攻擊技能，本次先用普攻。');
   if (needsAttack) warnings.push('只用技能需要可用的攻擊技，請重選或改用普攻。');
   return { warnings, needsAttack, melee, config: { ...config, combat: { ...combat,
-    profile: melee || ranged ? 'MELEE_DAMAGE' : combat.profile, skills: { ...skills, attackSlots, selfSkills } } } };
+    profile: melee || ranged ? 'MELEE_DAMAGE' : combat.profile, skills: { ...skills, ...(duplicate ? {backupId:0} : {}), attackSlots, selfSkills } } } };
 }
 
 export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled(), departure = false, support } = {}) {
@@ -130,6 +138,7 @@ export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = 
   const attackSkills = profile === 'MELEE_DAMAGE' && farmPayload.skillEnabled === false
     ? { ok: true, slots: [] } : resolveAttackSkillProfile(config);
   if (!attackSkills.ok) return attackSkills;
+  const backupSkillId = backupFor(config.combat);
   if (attackSkills.slots.length && farmPayload.skillEnabled !== true)
     return { ok: false, reason: 'ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED' };
   const selfRecoverySkills = resolveSelfRecoverySkillProfile(config);
@@ -145,6 +154,7 @@ export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = 
     attackDistance,
     attackMaxDistance,
     ...(hpPotion.rules.length ? { hpPotionRules: hpPotion.rules } : {}),
+    ...(backupSkillId ? { skillId: backupSkillId, backupSkillId } : {}),
     ...(attackSkills.slots.length ? { skillId: attackSkills.slots[0].skillId, attackSkillSlots: attackSkills.slots } : {}),
     ...(selfRecoverySkills.slots.length ? { selfRecoverySkillSlots: selfRecoverySkills.slots } : {}),
     ...(huntSafety ? { huntSafety: huntSafetyPayload(config) } : {}),

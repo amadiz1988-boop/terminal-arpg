@@ -88,9 +88,9 @@ const editable = visible.filter((descriptor) => !descriptor.fixed && !descriptor
   configCapability(m1Execution, descriptor.path) === 'SUPPORTED');
 const disabled = visible.filter((descriptor) => !descriptor.fixed && !descriptor.readOnly &&
   configCapability(m1Execution, descriptor.path) !== 'SUPPORTED');
-assert.equal(all.length, 45); // G8L-211: supply.enabled removed from the schema (was 46)
+assert.equal(all.length, 46); // Dedicated backup picker is hidden in the generic editor.
 assert.deepEqual(all.filter((descriptor) => !configControlVisible(descriptor.path)).map((descriptor) => descriptor.path).sort(),
-  ['combat.attack.routeToLock', 'supply.services.storage.minZeny']);
+  ['combat.attack.routeToLock', 'combat.skills.backupId', 'supply.services.storage.minZeny']);
 assert.equal(configControlVisible('supply.services.storage.minZeny'), false);
 assert.equal(visible.length, 43);
 assert.equal(visible.filter((descriptor) => descriptor.fixed).length, 3);

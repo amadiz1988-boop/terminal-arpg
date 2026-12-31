@@ -167,6 +167,7 @@
           "lootEnabled": "boolean",
           "skillEnabled": "boolean",
           "skillId": "integer",
+          "backupSkillId": "integer",
           "combatProfile": "string",
           "attackMode": "integer",
           "attackUseWeapon": "boolean",
@@ -202,7 +203,7 @@
                 "spPercent": "integer",
                 "timeoutMs": "integer"
               },
-              "optional": { "distance": "integer", "maxDistance": "integer" }
+              "optional": { "distance": "integer", "maxDistance": "integer", "minMonsters": "integer" }
             }
           },
           "selfRecoverySkillSlots": {
@@ -403,7 +404,8 @@
           "farmRules": "object",
           "intentVersion": "integer",
           "preserveTrip": "boolean",
-          "farmProfile": "object"
+          "farmProfile": "object",
+          "storyGo": "boolean"
         }
       },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",

@@ -1,4 +1,4 @@
-import { CONFIG_FORM_SCHEMA, defaultConfigRow, getConfigPath, validateHuntSafety } from './config-schema.mjs';
+import { backupConflict, CONFIG_FORM_SCHEMA, defaultConfigRow, getConfigPath, validateHuntSafety } from './config-schema.mjs';
 import { resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
@@ -34,6 +34,8 @@ export const huntSafetyCommandEnabled = () =>
 export const HUNT_SAFETY_PATH = 'combat.huntSafety';
 // G8L-287: the Native in production ignores an unknown huntSafety key on start_farm and rejects it on the live edit
 // (CONTRACT.md), so priorityMobIds is neither sent nor shown until the matching Native build is attested here.
+export const huntBackupEnabled = () =>
+  typeof process !== 'undefined' && process.env?.PA_HUNT_BACKUP_V1_ENABLED === '1';
 export const huntPriorityCommandEnabled = () =>
   typeof process !== 'undefined' && process.env?.PA_HUNT_PRIORITY_V1_ENABLED === '1';
 export const HUNT_PRIORITY_PATH = 'combat.huntSafety.priorityMobIds';
@@ -42,6 +44,7 @@ export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady, h
   huntPriority = huntPriorityCommandEnabled()) {
   if (!rolloutEnabled || !controllerReady) return {};
   return Object.fromEntries([...M1_EXECUTOR_PATHS, ...(huntSafety ? [HUNT_SAFETY_PATH] : []),
+    ...(huntBackupEnabled() ? ['combat.skills.backupId'] : []),
     ...(huntSafety && huntPriority ? [HUNT_PRIORITY_PATH] : []),
     ...(weightReady && supplyWeightCommandEnabled() ? ['supply.potionWeights', 'supply.services.withdraw.enabled', 'supply.services.withdraw.rules'] : [])]
     .map((path) => [path, 'SUPPORTED']));
@@ -51,7 +54,8 @@ export function configControlVisible(path) {
   // Cross-map travel is controlled by the World Map action, not Player
   // Navigation settings. Retain the stored schema field for migration only.
   // Free storage retains minZeny only for W1 rollback; remove with W2 by 2026-11-15.
-  return path !== 'combat.attack.routeToLock' && path !== 'supply.services.storage.minZeny';
+  // The generic editor has no learned-skill context. Only the dedicated hunt picker may list backups.
+  return path !== 'combat.skills.backupId' && path !== 'combat.attack.routeToLock' && path !== 'supply.services.storage.minZeny';
 }
 
 export function configSection(path) {
@@ -60,7 +64,7 @@ export function configSection(path) {
   if (path.startsWith('supply.tools.butterflyWing.')) return CONFIG_SECTIONS[6];
   if (path === 'combat.skills.selfSkills') return CONFIG_SECTIONS[7];
   if (path === 'combat.itemUse') return CONFIG_SECTIONS[3];
-  if (path === 'combat.skills.attackSlots') return CONFIG_SECTIONS[2];
+  if (path === 'combat.skills.attackSlots' || path === 'combat.skills.backupId') return CONFIG_SECTIONS[2];
   if (path === 'combat.profile') return CONFIG_SECTIONS[0];
   if (path.startsWith('combat.')) return CONFIG_SECTIONS[1];
   if (path.startsWith('supply.')) return CONFIG_SECTIONS[4];
@@ -176,6 +180,8 @@ export function configWriteAdmission(before, after, execution) {
         desired < 1 || desired > 30 || maximum < desired || maximum > 30)
       errors.push('combat.attack.distance');
   }
+  if (touches('combat.skills.attackSlots','combat.skills.backupId') && backupConflict(after?.combat?.skills))
+    errors.push('combat.skills.backupId');
   if (touches('combat.skills.attackSlots') && !resolveAttackSkillProfile(after).ok)
     errors.push('combat.skills.attackSlots');
   if (touches('combat.skills.selfSkills') && !resolveSelfRecoverySkillProfile(after).ok)

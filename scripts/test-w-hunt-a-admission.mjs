@@ -20,6 +20,7 @@ import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.
 import { createRolloutGate } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { WARDROBE_ACTIONS } from '../ops/ro-stack/dashboard/wardrobe-contract.mjs';
 import { nativePayloadShape } from './lib/w-hunt-native-validator.mjs';
 import { refusedCodes, refusedSites } from './lib/w2-refused-codes.mjs';
 
@@ -33,6 +34,14 @@ const PROFILE = { lootEnabled: true, skillEnabled: false, skillId: 0, survivalEn
 
 // Native 56a1c3622 persistent_agent.cpp:13961-13970 adds targetMap, then :9110-9124 validates as start_farm.
 // persistent_agent_command_contract.hpp:421-484 checks array items and unknown keys (identical to pinned 8f498e9).
+test('G8L-295: a hunt accepts a separate Holy Light backup and rejects a forged flag inside a primary', () => {
+  const payload = { targetMap:'pay_fild01', skillEnabled:true, skillId:77, backupSkillId:156,
+    attackSkillSlots:[{skillId:77, level:1, hpOperator:'', hpPercent:0, spOperator:'>', spPercent:50, timeoutMs:0}] };
+  assert.equal(nativePayloadShape('start_farm',payload).ok,true);
+  payload.attackSkillSlots[0].backup = true;
+  assert.equal(nativePayloadShape('start_farm',payload).ok,false);
+});
+
 function nativeAccepts(action, payload) {
   const spec = contract.commands.find(entry => entry.action === action);
   assert.ok(spec?.enqueueAdmitted === true, `${action} is enqueue-admitted in the pinned contract`);
@@ -53,7 +62,7 @@ function realQueue(rig) {
   assert.ok(start > 0 && end > start);
   class HttpError extends Error { constructor(statusCode, message, _a, _b, mark) { super(message); this.statusCode = statusCode; this.code = message; this.mark = mark; } }
   const context = {
-    HttpError, JSON, Number, String, Object, Array, Symbol, Error, Set, createHash, randomUUID, allocationPayload, SERVER_AGENT_OWNER,
+    WARDROBE_ACTIONS, HttpError, JSON, Number, String, Object, Array, Symbol, Error, Set, createHash, randomUUID, allocationPayload, SERVER_AGENT_OWNER,
     STATE_REVISION: Symbol('push-mirror.revision'), serviceEntryAdmission: {}, farmOperations: { assertCurrent() {}, recordActivation() {} },
     ownershipActions: new Set(['world_map_teleport', 'stop_farm']), runtimeMode: 'production',
     // the real shared rollout gate (policy read once, re-read on reload — G8L-211 PK-W5; allowlist kept per character); its SQL lands in the same counter
