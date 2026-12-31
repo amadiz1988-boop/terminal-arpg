@@ -1,3 +1,13 @@
+## 2027-01-01 07:03:52 +08:00 | 接續（已授回件與獨立驗證）
+- Linear 任務：G8L-211
+- 做了什麼：隨身商店掛機踩格阻斷 12/12，讀取提示 Chromium 正反回歸，交 Noether。全服頻道最近八筆已確認，最近一次01:51；本次 map 重啟後迄06:58未見新正式發言。即時通知及重連交 Popper。
+- 分支與 commit：Native bdf49163 / Web 8b4be479。thread / turn 隨身服務 6b36ddc4-e95c-83ee-a0b8-46465ac8c119 / 01a2ce53-512d-77be-9010-af8fea2f79cf (gpt-6.2-sol, low)；全服聊天 6b36dd88-3520-83e8-a656-7d0567a37113 / 01a2ce52-e5e6-76f4-b32b-9e2c8d150e3c (gpt-6.2-sol, low)；三瓶藥水 6b36dd88-04a4-83e8-acf4-bb98845b6124 / 01a2ce52-e4e1-71e9-87a4-f8fd1ef7dbb2 (gpt-6.2-sol, low)；共用氣象 6b3647c3-9de0-83ec-9624-15a81709d084 / 01a2ce50-ea43-7145-9164-316a46e4517a (gpt-6.3-astra, 雲端預設)；血月驗證 6b3647c3-b0c4-83e8-b5da-fa94757db08d / 01a2ce56-2bfe-7224-b8ba-fcb53ebe9b42 (gpt-6.3-astra, 雲端預設)；血月觀看 6b3647c3-9de0-83ec-9624-15a81709d084 / 01a2ce56-1d86-712e-81c2-cc982f6faa26 (gpt-6.3-astra, 雲端預設)；影子 6b3647c3-71a0-83ee-ae28-2c87fcb0e0b3 / 01a2ce50-e00c-731e-86dd-0b50eed89a62 (gpt-6.3-astra, 雲端預設)；水面降本 6b366f61-0708-83ec-89e4-d09d3f5a2083 / 01a2ce52-48f8-7142-9f44-63d973dbedc4 (gpt-6.2-sol, low)；主虹 6b367019-5b14-83ee-acba-7b8a001bc0bc / 01a2ce50-e3e3-728c-a5ca-9f1a0ea5bb61 (gpt-6.2-sol, low)；冰雹熱浪落灰 6b367019-7e3c-83ee-9111-32ba4dbc40a5 / 01a2ce4f-ccc4-733f-8bfc-fab122abefc6 (gpt-6.2-sol, low)；雙船 6b3647c3-8b78-83ee-aa94-dad58682f0a1 / 01a2ce4f-cbf0-75cd-903e-a51343ac7780 (gpt-6.3-astra, 雲端預設)
+- 推送結果：同步 control-log 與 Linear，產品未推。
+- 部署：無
+- 測試結果：影子已在基準；水面32組等價仍待實機。雙船腳本已補，待兩個合規身分。五氣象沿用，主虹動態考據、冰雹熱浪及落灰仍不啟用。
+- 下一步：B 單一整合，#1320 原人員只做血月觀看正反驗證。G8L-75 待 L/F 放行。不能用離線結果替代實機。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 07:03:44 +08:00 | 接續（主動技能、常駐與備用格分線）
 - Linear 任務：G8L-295
 - 做了什麼：雲端原工作續接，Boyle 單一整合；費用、資格及玩家控制照原裁定。正式常駐 9 招，法師備用格實測通過，服事待實測。霸體建置通過，現役 map-only 不接受 db/re/status.yml，停止雙檔發布。盾系10檔已離線接入霸體候選。C:/Users/Administrator/.codex/builds/G8L-295-endure8 已依清單清掉 21 項暫存，核四項成品。
