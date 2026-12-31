@@ -1,3 +1,13 @@
+## 2027-01-01 01:51:59 +08:00 | 開始（DEPLOY START）G8L295-fallback-fa76c3cb-056c2fe2c
+- Linear 任務：G8L-295
+- 做了什麼：法師八招與服事神聖之光可選一招無消耗備用技。主力優先、同招跨欄移動；只有備用施放免扣 SP。修正未設有效備用格時的混合攻擊及重新索敵相容性。原雲端 6b364cd7-6c54-83ee-9228-cd6c94bef0aa，Boyle、Popper 整合，Noether 驗收。
+- 分支與 commit：沿用 feat/G8L-295-learned-hunt-skills 來源。GitHub 標籤 Native fa76c3cb、Web 056c2fe2c、啟動設定 f870e884e、鏡像 35bda0320。保留現役 60、指滅、服飾、氣象。
+- 推送結果：上述兩庫均已核實 GitHub 遠端。map SHA256 7AE19B860182F99260D16CA1A6E86F527BB0DA4825F6889DFB0333D0E4C5AFA1。
+- 部署：依已授直接正式驗收及重啟。依序以 restart-map 更換 map 及指令契約，deploy-211 發布 Web 八檔，驗證後以單檔流程更新 dashboard-service.ps1 及排程啟用。啟動 SQL 不變，18 表不適用。各步保留本項前值，失敗先還原該步，關閉投影並確認在途命令後才可回復 Native。
+- 測試結果：完整 Release x64 dirty0、無備用格詠唱回歸、八份契約同步、Web 7/7、正式 map 預檢、Web 乾跑、啟動新舊契約分流及單一 runtime 通過。
+- 下一步：核對物品 29440、接管、服務與版本，再用已准入測試角色查傳送與真實戰鬥。未具備該職業的測試身分不能宣稱實戰通過。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:44:08 +08:00 | 進行中（整合驗收）
 - Linear 任務：G8L-295
 - 做了什麼：無消耗備用格沿用雲端 6b364cd7-6c54-83ee-9228-cd6c94bef0aa。Boyle 01a2cb61-2b22-7fe3-b49f-8ad8bbd20524 發現未選備用格的混合攻擊會在詠唱中少走普攻與重新索敵，FIX_MINIMAL 限有效備用格，另補 Free Cast 回歸。Popper 完成 Web 封版；Noether 查真測試角色可操作的入口。
