@@ -1,3 +1,13 @@
+## 2027-01-01 02:26:51 +08:00 | 開始（DEPLOY START）G8L211-quick1319-8876ad78-f9783ddd
+- Linear 任務：G8L-211
+- 做了什麼：快速兌換只收背包與倉庫一般卡、符合條件的重複時裝，BOSS 與 MVP 只供手動。Volta 負責 Native，Noether 負責 Web，PC10 負責切換與准入。model=雲端預設 effort=雲端預設
+- 分支與 commit：#1319 來源，Native 5b87432fc→8876ad78425f0acf215ef9f83cb8914e46a6829d，Web 72b4452ae→f9783dddc258c4523ed2cf4bb31600a57618c83c
+- 推送結果：兩個 G8L-211-quick1319 標籤已推送並核對 origin。無新分支。
+- 部署：先替換 map-server.exe，再更新 gacha-transaction.mjs、gacha-client.mjs 和兩個入口 HTML。前值 36848、16656、29440 物品、85 ACTIVE。依既有 map 備份及 Web prev 回復。無 SQL 或交易寫入。
+- 測試結果：Native Release x64、406 離線檢查、Web 17/17、隔離瀏覽器及正式預檢通過。實機舊版專用角七種單張卡預設留一顯示沒有可換，調成零可選 7 張，未提交交易。未重跑隔離伺服器，依已授正式驗收。
+- 下一步：比對恢復名冊、前後版本、玩家實際快速選取與保留數，不代玩家成交。倉庫真交易與當事人原始情形仍待證。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 02:17:05 +08:00 | 開始（#1319 獨立發布候選建置）
 - Linear 任務：G8L-211
 - 做了什麼：Volta 以 258 正式基準收齊 3 個產品檔、2 個測試檔，接 Native 單項建置；Noether 接 Web 正式前值、索引與隔離測試。model=雲端預設 effort=雲端預設
