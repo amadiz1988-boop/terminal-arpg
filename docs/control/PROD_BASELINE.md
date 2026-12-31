@@ -552,3 +552,21 @@ Dashboard PID 40356 → 7784。部署工具回報 `DEPLOYED_VERIFIED`。正式 `
 正式部署工具回報 DEPLOYED_VERIFIED。Dashboard PID 7784 → 29356，Native 程序未重啟。正式玩家站檢查三項靜態檔指紋、新版入口及健康成功。玩家實際插卡待回報。
 
 本機收據：`E:/codex-task-data/g211-card-dialog/release-fc335bfa/runs/G8L211-card-fc335bfa`。
+
+
+## G8L-211 雙手武器插卡與商店資訊｜2026-12-31 20:01:17 +08:00
+
+部署 G8L211-card-bb781417，台灣時間 2026-12-31 19:57:58。分支 feat/G8L-211-card-dialog，來源 bb78141757a5aec4d4ea2873aa624d7ada41b5d3。以下為單項發布前後 SHA256。
+
+| 正式相對路徑 | 前 | 後 |
+| --- | --- | --- |
+| ops/ro-stack/dashboard/gear-bag.js | 46aee077829ba05a20058c8cd47d34d381f9e43e56c54fe959ce6c2d049e0e67 | 74f0bd67eab141862086347f5e61ecd9bf0b812a9d868cf906a6272c939a2133 |
+| ops/ro-stack/dashboard/liquid-glass.css | 3d53903a81d95c158cbeff7953cfc6981702b7fe8f28e91d4acae21c0f9ccb14 | 00f22cbd8d80920ef3649fa51f249be89e1aa1e7e37f7032380cadcaea5ab87f |
+| ops/ro-stack/dashboard/merchant-frozen-ui.mjs | 3830187e160c515bec3297d46f02357667635599eb1e4a9862fd81144c4da7b9 | 6131a7606bb92da808f89d02598c4a6ad53b898eced485dc926435608ac6e376 |
+| ops/ro-stack/dashboard/player-items.js | f658968886fad1190f404cb70eae3b99d1bd7a39003b5b6496c2b4e7098724f7 | 2c30046fa2e80b679b1ceb53188881c8a85b3d98ea52d27f59b1d40a33339486 |
+| ops/ro-stack/dashboard/ro-ui-kit.js | cbd7fc06516bc2bf605077dc7425e3a7bd9fb4bebdf391daf68430d72ffaa6a3 | 8f9b72370b6ffec06f6ea05ba7bb915314359bbe083bb925e6da894fba8dd297 |
+| ops/ro-stack/dashboard/index.html | 0f365d568ea1b2ee87c779c5aa1c8a0325c6674053fd2c4238b1ad065f6a7036 | 41d2e940179ba08e6162a4ce959565fe84f2f526904e52dee4676506179c3d51 |
+| ops/ro-stack/dashboard/poc/gacha-v1/index.html | 385a13e81c4ba4979167c8918766cc54949ab10d948ab9784230856c0db34a35 | 42691749923a149f941aaa6d08bfbfa3bae68c8c5b66b69eee619d80b5ff4c83 |
+| ops/ro-stack/dashboard/poc/supply-settings-v2/index.html | 17b807aa76bbebe7472a2f275d4977eac6f1c972335c24cfbee31836d0a708d2 | 9d3b15be1b384ba0d680d9b4f6107f6c20d42e54c946b8333d783a1d6b18af82 |
+
+正式健康 200。五個前端檔案公開讀回吻合，首頁引用與候選一致。四個程序 PID 未變，Native 物品筆數前後均為 29915。玩家實際插卡待驗收。收據在 E:/codex-task-data/g211-card-dialog/release-bb781417-v2/runs/G8L211-card-bb781417。
