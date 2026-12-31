@@ -504,3 +504,18 @@ Web repo：`https://github.com/amadiz1988-boop/terminal-arpg.git`；Native repo�
 - 未執行功能、建置、health、合成玩家或 Browser 測試。本次 PASS 僅指來源盤點與文件自洽檢查。
 - 本次命令均使用無視窗管線或 windowsHide:true；沒有開啟 UI 視窗，沒有新增常駐程序。
 - 未新增分支或 worktree；原有 .githooks 四個未追蹤檔未修改。
+
+## 2026-12-31 17:54 +08:00 | G8L-90 商人裝備索引
+
+部署 ID `G8L90-merchant-1185d633`。本次新增兩筆正式部署證據，歷史盤點的 7,718 檔與分級數仍指原盤點範圍。
+
+來源分支 `fix/G8L-90-merchant-equipment`，完整 commit `1185d6338697af13cbd4261aa8a141dd7f17e8c8`。基準 `eb05a3ba00591e7283014ad6e5c90ff5943cf21a` 與正式換版前檔案換行正規化後一致。部署工具收據固定候選 commit 及落地 SHA256，保留正式機換行。
+
+| 正式機相對路徑 | 換版前 SHA256 | 換版後 SHA256 | 來源級別 |
+| --- | --- | --- | --- |
+| `docs/ro-asset-index/equipment.json` | `3E2AD1A9116C944B71880583E30EAB340278D285F1BD1038A6E182A4CD40AA8E` | `4118D5C4631CEB8D18623B5FADFF493395B6125573FCDECFA9CBE8203C100F3D` | 已證實 |
+| `docs/ro-asset-index/items.json` | `A45F15C024358AF375FE61F654F8143A559907EB3861814B38CF06FC6BCA03EB` | `930FA324023E8E4CF64BE7A4689246E60A89A6E046303DD2B674A7EEA56EB645` | 已證實 |
+
+Dashboard PID 40356 → 7784。部署工具回報 `DEPLOYED_VERIFIED`。正式 `/api/ro-assets` 回讀 203 筆，分類與部位零差異。正式測試玩家登入及背包裝備分頁通過，實際穿脫未測。Native 程序未重啟。
+
+本機收據：`E:/codex-task-data/g90-merchant-equipment/runs/G8L90-merchant-1185d633/` 的 `record.json`、`result.json`、`live-index-check.json`。中控結果在 `control-log` 提交 `d17e6183f90626ba314d50f7419a00ab299e165d`，已同步 G8L-90。
