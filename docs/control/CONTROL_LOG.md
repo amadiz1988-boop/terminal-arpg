@@ -1,3 +1,13 @@
+## 2027-01-01 01:56:08 +08:00 | 完成（DEPLOY RESULT）G8L295-fallback-fa76c3cb-056c2fe2c
+- Linear 任務：G8L-295
+- 做了什麼：已完成正式換版與服務檢查。法師、服事真帳號施法及 SP 差額待驗，保留進行中。
+- 分支與 commit：G8L-295 原線，Native fa76c3cb6a6d8ba3fd17b32b1de457525b05a443，Web 056c2fe2cfb2b2d3f2a3472435313727534c2c5e，啟動設定 f870e884eb5c98cb174664657b79cfc76adf0857，契約鏡像 35bda032020b6620c7f04aa7f76bc41454c7ba5f。
+- 推送結果：GitHub 標籤確認，未併 main。修正後的正式 map SHA256 7AE19B860182F99260D16CA1A6E86F527BB0DA4825F6889DFB0333D0E4C5AFA1。
+- 部署：01:52:26 map 23256 換 35820 已接通，物品 29440 不變，掛機 84 恢復 84。01:53:35 網頁 38932 換 1548，八檔 DEPLOYED_VERIFIED。01:55:20 啟動檔改版後排程 21680，必要名稱含新增旗標齊備。無強制終止、無回復、啟動 SQL 未改。
+- 測試結果：五埠與健康正常，授權拒絕與隔離均 0。WARN_SERVED_CHANNELS 另核對正式八檔、公開及本機首頁引用與實際資源、health 均相符。啟動程式 Windows PowerShell 讀得正式契約符合啟用條件。證據在 E:/codex-task-data/g295-fallback-rc/pc10-restart.json、g295-fallback-web-rc/final/pc10-flag-live.json 與 pc10-enable/flag-receipt.json。
+- 下一步：Noether 核查實際玩家入口，Boyle 補實際扣款函式驗證，Popper 核傳送。既有測試池沒有可直接登入的法師或服事，禁止使用一般玩家或修改共用帳號權限。其他單項續作。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 01:51:59 +08:00 | 開始（DEPLOY START）G8L295-fallback-fa76c3cb-056c2fe2c
 - Linear 任務：G8L-295
 - 做了什麼：法師八招與服事神聖之光可選一招無消耗備用技。主力優先、同招跨欄移動；只有備用施放免扣 SP。修正未設有效備用格時的混合攻擊及重新索敵相容性。原雲端 6b364cd7-6c54-83ee-9228-cd6c94bef0aa，Boyle、Popper 整合，Noether 驗收。
