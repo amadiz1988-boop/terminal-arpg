@@ -16,6 +16,7 @@ export function wardrobeOf(charId) {
   return model;
 }
 export const currentWardrobe = () => model;
+export function resetWardrobe() { model?.close(); model = null; }
 // listener(model)：有變就叫；回傳停止聽的函式。
 export function watchWardrobe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 export const wardrobeField = (charId, cw) => wardrobeOf(charId)?.field(cw);

@@ -413,20 +413,38 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 // the novice fallback is only shown for a novice or a job with no showcase body.
 const noviceFallbackAllowed = (c) => !c.look && (Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body));
 function setEquipment(c, items = [], derived = lastState?.derived, pushed = false) { // pushed: as setInventory (player-items.js), drawn again only when what the slots show changed
-  if (!c || globalThis.hallOwed?.('equipment', () => setEquipment(c, items, derived, pushed))) return;
+  if (!c || globalThis.hallOwed?.('equipment', () => {
+    if (lastState?.character?.charId === undefined || Number(c.charId) === Number(lastState.character.charId))
+      setEquipment(c, items, derived, pushed);
+  })) return;
+  const loading = typeof inventoryLoading !== 'undefined' && inventoryLoading;
+  const wardrobe = globalThis.roWardrobeGear?.(c.charId);
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
-  const shown = [items, inventoryItems, c.name, c.classId, c.sex, c.hair, c.hairColor, JSON.stringify(c.look)], drawn = setEquipment.drawn;
+  const shown = [items, inventoryItems, wardrobe, loading, c.charId, c.name, c.classId, c.sex, c.hair, c.hairColor, JSON.stringify(c.look)], drawn = setEquipment.drawn;
   if (pushed && drawn && Date.now() - drawn.at < 5000 && shown.every((value, i) => value === drawn.shown[i])) return;
   setEquipment.drawn = { shown, at: Date.now() };
+  const normal = loading ? [] : items;
+  let occupied = 0;
+  for (const item of normal) occupied |= Number(item.equipMask);
+  const costumes = [];
+  for (let i = 0; i < (wardrobe?.length ?? 0); i++) {
+    const mask = 1024 << i, id = wardrobe[i];
+    if (!id || (occupied & mask)) continue;
+    const item = costumes.find(row => row.itemId === id);
+    if (item) item.equipMask |= mask;
+    else costumes.push({itemId: id, equipMask: mask, wardrobeOnly: true});
+  }
+  if (typeof cardArtPreviewAnchor !== 'undefined' && cardArtPreviewAnchor?.matches('.equip-slot') &&
+      [0, 1, 2, 3, 4].some(i => drawn?.shown[i] !== shown[i])) closeCardArtPreview({restoreFocus: false});
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
   if (!window.RoAppearanceEnabled && !characterShowcase.manifest) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
-  characterShowcase.equipment = items;
+  characterShowcase.equipment = normal;
   if (window.RoAppearanceEnabled) renderCharacterShowcase();
   else if (characterShowcase.manifest) void preloadCharacterShowcase(); // Legacy Client.js:115–120: reuse the view's loaded assets on updates.
   for (const [node, text] of [['#paperdollName', c.name], ['#appearanceMeta', `${job}・${c.sex === 'F' ? '女性' : '男性'}`],
-    ['#paperdollDetails', `已裝備 ${items.length} 件 · 髮型 ${c.hair} · 髮色 ${c.hairColor}`]])
+    ['#paperdollDetails', `已裝備 ${normal.length + costumes.length} 件 · 髮型 ${c.hair} · 髮色 ${c.hairColor}`]])
     if ($(node)) $(node).textContent = text; // name and hair are on the 服飾 page, which goes to the 時裝圖鑑
   document.querySelectorAll('.equip-slot').forEach((slot) => {
     slot.classList.remove('equipped');
@@ -446,22 +464,24 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
     slot.querySelector('b').textContent = '未裝備';
     (slot.querySelector('.gear-box') ?? slot).querySelectorAll('img, em, u').forEach((node) => node.remove());
   });
-  for (const item of items) {
+  for (const item of [...normal, ...costumes]) {
     // Legacy EquipmentCommon.js getSelectorFromLocation: a worn item shows in every place it takes (a two-handed weapon in both hands).
     const worn = equipmentSlotBits.filter(([bit]) => (Number(item.equipMask) & bit) !== 0).map(([, name]) => name);
     for (const name of worn.length ? worn : [item.slot]) {
       const slot = document.querySelector(`.equip-slot[data-slot="${name}"]`);
       if (!slot) continue;
       slot.classList.add('equipped');
-      const live = inventoryItems.find((candidate) =>
-        Number.isInteger(item.inventoryIndex)
+      const live = item.wardrobeOnly ? undefined : inventoryItems.find((candidate) =>
+        candidate.itemId === item.itemId && candidate.equipped &&
+        (Number.isInteger(item.inventoryIndex)
           ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
           : Number.isInteger(item.binId)
             ? candidate.binId === item.binId
-            : candidate.itemId === item.itemId && candidate.equipped,
+            : true) && (!item.equipMask || Number(candidate.equipMask) === Number(item.equipMask)),
       );
       const liveIdentity = inventoryIdentityOf(live);
-      if (hasInventoryIdentity(liveIdentity)) {
+      const actionable = hasInventoryIdentity(liveIdentity);
+      if (actionable) {
         slot.dataset.binId = live.binId ?? '';
         slot.dataset.itemKey = live.itemKey ?? '';
         slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
@@ -475,7 +495,9 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
         slot.tabIndex = 0;
       }
       const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
-      attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
+      const detailItem = actionable ? {...item, ...live} : {...item, inventoryIndex: null, itemKey: null, binId: null, fv: undefined};
+      attachItemDetailData(slot, { ...detailItem, category: 'equipment', equipped: true }, resolved);
+      if (!actionable) delete slot.dataset.itemAction;
       bindItemName(slot.querySelector('b'), item, (text) => `${item.refine > 0 ? `+${item.refine} ` : ''}${text}`);
       slot.title = `${equipmentTooltip(resolved, item, name)}\n\n點一下看說明`;
       // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
