@@ -245,7 +245,18 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
-    const {passiveBuffs: effects, characterId} = ctx();
+    const {passiveBuffs: effects, characterId, buffIcons = {}} = ctx();
+    const sharedRows = Object.entries(buffIcons).map(([key, [, name, handle]]) => {
+      const id = Number(key);
+      if (id === 60 || id === 258) return '';
+      const active = effects?.find(([skill]) => skill === id);
+      const level = active?.[1] ?? candidates.find(skill => Number(skill.id) === id)?.learned;
+      if (!level) return '';
+      const status = active ? '生效中・' + (active[2] === characterId ? '自身提供' : '他人提供')
+        : Array.isArray(effects) ? '未生效' : '等候伺服器確認';
+      return row({icon: active ? SKILL(handle) : null,
+        title: esc(name) + ' Lv ' + esc(level), sub: status});
+    }).join('');
     const passiveRow = [
       [60, 'KN_TWOHANDQUICKEN', '雙手劍加速', '雙手劍'],
       [258, 'CR_SPEARQUICKEN', '長矛加速術', '單手矛或雙手矛'],
@@ -278,7 +289,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
-      passiveRow ? group('目前的被動增益') + '<div data-passive-buffs>' + passiveRow + '</div>' : '',
+      (passiveRow || sharedRows) ? group('目前的被動增益') + '<div data-passive-buffs>' + passiveRow + sharedRows + '</div>' : '',
     ].join('');
     return card('技能設定', '', adv);
   }

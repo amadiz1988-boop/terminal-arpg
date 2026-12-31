@@ -22,7 +22,8 @@ const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: skillPresentationRows(),
-  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => id === 60 || id === 258),
+  buffIcons: huntBuffIcon,
+  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => Object.hasOwn(huntBuffIcon, id)),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
   fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
@@ -794,7 +795,9 @@ function mergeProjectedDerived(previous, incoming, source = 'delta') {
       });
       continue;
     }
-    if (pushedValueOmitted(previous, incoming, field, value)) continue;
+    // Native full frames use null for passive buffs awaiting their continuation.
+    const passiveBuffsPending = source === 'native-push' && field === 'passiveBuffs' && value === null;
+    if (!passiveBuffsPending && pushedValueOmitted(previous, incoming, field, value)) continue;
     merged[field] = value;
     if (typeof observeStatAllocationField === 'function') observeStatAllocationField(field, value);
   }
@@ -2372,7 +2375,14 @@ function afkStatusLabel(state, activeTask = false) {
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
 const huntBuffIcon = Object.freeze({
+  29: ['inc-agi', '加速術', 'AL_INCAGI'],
+  33: ['angelus', '天使之障壁', 'AL_ANGELUS'],
+  34: ['blessing', '天使之賜福', 'AL_BLESSING'],
+  66: ['impositio', '神威祈福', 'PR_IMPOSITIO'],
+  75: ['gloria', '幸運之頌歌', 'PR_GLORIA'],
+  155: ['shout', '大聲吶喊', 'MC_LOUD'],
   60: ['twohandquicken', '雙手劍加速'],
+  111: ['adrenaline', '速度激發', 'BS_ADRENALINE'],
   258: ['spearquicken', '長矛加速術'],
 });
 function isHuntBuffMap(map) {
@@ -2392,8 +2402,9 @@ function paintHuntBuffIcons(state) {
   const map = live?.map ?? state?.character?.map;
   const hunting = live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
-  const icons = hunting && Array.isArray(live.passiveBuffs)
-    ? live.passiveBuffs.filter(([id,, source]) => (id === 60 || id === 258) && source === Number(state.character?.charId) && isHuntBuffMap(map)) : [];
+  const icons = hunting && Array.isArray(live.passiveBuffs) && isHuntBuffMap(map)
+    ? live.passiveBuffs.filter(([id,, source]) => Object.hasOwn(huntBuffIcon, id) &&
+      ((id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
   const key = JSON.stringify(icons);
   if (key === huntBuffDisplayKey) return;
   huntBuffDisplayKey = key;
@@ -3229,8 +3240,8 @@ async function refreshOnce(full, latencyTrace = null, pushed = null, entry = fal
   return false;
 }
 // Applies one state body (polled, pushed or a pushed partial) to the screen. Throws when the merge or a render fails.
-function applyStateBody(incoming) {
-  const state = mergeDashboardState(lastState, incoming, 'state-poll');
+function applyStateBody(incoming, source = 'state-poll') {
+  const state = mergeDashboardState(lastState, incoming, source);
   if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
   if (Number(lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? 0) !== Number(state.character?.charId ?? 0)) { // the page's character (R2, api)
     resetAppCommandScope();
@@ -3240,6 +3251,7 @@ function applyStateBody(incoming) {
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state; primeNpcVoices();
   paintHuntBuffIcons(state);
+  window.GhostIslandHuntSettings?.skills?.($('#configEditor'));
   globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
@@ -3289,7 +3301,7 @@ function applyStateBody(incoming) {
 function applyPushed(incoming) {
   if (stateStreamSession.isTaken()) return false;
   try {
-    applyStateBody(incoming);
+    applyStateBody(incoming, 'native-push');
     settlePushedStateWaiters();
     return true;
   } catch (error) {
