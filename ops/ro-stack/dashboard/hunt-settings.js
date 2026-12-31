@@ -58,10 +58,15 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     account.isCurrent?.() !== false && ctx().characterId === characterId && globalThis.stateWriter === writer &&
     (!writer || writer.token() === token && writer.isCurrent?.() !== false);
   const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
-  const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
+  const ui = { tab: 'combat', open: { supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
   const mobInfo = new Map(); // id -> row of the monsters already read, for names and icons of the chips
+  let farmWarnings = [], needsAttack = false;
+  function readFarmWarnings(body) {
+    farmWarnings = Array.isArray(body.farmWarnings) ? body.farmWarnings : [];
+    needsAttack = body.needsAttack === true;
+  }
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
-  let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
+  let status = '正在讀取角色設定…'; let tone = ''; let busy = true;
   // backdrop-filter on the glass window becomes the containing block for
   // position:fixed, so the bottom sheet lives on <body> to cover the viewport.
   const sheetHost = document.createElement('div');
@@ -93,19 +98,16 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const potionState = () => potionCopy(ctx().potion, view.combat.potions, ctx().zeny);
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
-  const jobSkills = () => {
-    const { classId, skills = [] } = ctx();
-    const job = tree?.jobs?.[String(Number(classId))];
-    const learned = new Map(skills.map((skill) => [String(skill.handle), Number(skill.level) || 0]));
-    return (job?.skills ?? []).map((skill) => ({ ...skill, learned: learned.get(skill.handle) ?? 0 }));
-  };
-  const skillInfo = (id) => {
-    for (const job of Object.values(tree?.jobs ?? {})) {
-      const skill = job.skills?.find((entry) => Number(entry.id) === Number(id));
-      if (skill) return skill;
-    }
-    return { id, handle: '', name: '技能 #' + id, maxLevel: 10 };
-  };
+  const catalogById = new Map();
+  const skillInfo = (id) => catalogById.get(Number(id)) ??
+    { id, handle: '', name: '技能 #' + id, maxLevel: 1 };
+  const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
+    .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
+  let renderedSkills = '';
+  const skillSignature = () => JSON.stringify((ctx().skills ?? []).map(({id, level}) => [id, level]));
+  function paintSkills() {
+    if (current() && view && skillSignature() !== renderedSkills) render();
+  }
   // G8L-222 supply weights: % of max weight per potion; sliders + carried weight stay strictly below the return threshold.
   const KNOWN_POTIONS = [...HEAL_POTIONS, ...BUFF_POTIONS];
   const withWeights = (next, weights) => {
@@ -178,12 +180,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (head) head.innerHTML = summary();
   }
 
+  const attackStyle = (c) => row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依技能頁的排列順序施放', below: seg('combat.style', ATTACK_STYLES) });
   function combatPanel() {
     const c = view.combat, three = endless();
     const general = [
       ...(three ? potionRows() : []),
       group('戰鬥方式'),
-      row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依進階設定的攻擊技能施放', below: seg('combat.style', ATTACK_STYLES) }),
+      attackStyle(c),
       ...(three ? [] : [group('回復'),
       row({ icon: itemIconPath(501), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
       row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) })]),
@@ -213,6 +216,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       ] : []),
       '<p class="hs-note">' + (safety() && !three ? '職業能否使用輔助藥水由伺服器判定。' : '') + '戰利品由全伺服器自動拾取，不需設定。</p>',
     ].join('');
+    return card('一般設定', '', general);
+  }
+
+  function skillPanel() {
+    const c = view.combat;
     const candidates = jobSkills();
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
@@ -235,16 +243,18 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const adv = [
+      attackStyle(c),
       group('攻擊技能（由上往下優先）'),
+      canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
+      c.attackSkills.length >= 8 ? '<p class="hs-note">已設定 8 招，請先移除一招再加入。</p>' : '',
       attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
       c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
         ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
-      canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
     ].join('');
-    return card('一般設定', '', general) + advanced('combat', '技能', adv);
+    return card('技能設定', '', adv);
   }
 
   function keepChips() {
@@ -358,14 +368,18 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (!current()) return;
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
     drawn = pageKind();
+    renderedSkills = skillSignature();
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
     const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
     root.innerHTML = '<div class="hunt-settings' + (locked ? ' is-readonly' : '') + '">' +
       '<p class="hs-summary">' + summary() + '</p>' +
-      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '戰鬥'], ['supply', endless() ? '存倉' : '補給']].map(([key, label]) =>
+      (farmWarnings.length ? '<div class="hs-note" role="status">已存設定：' + esc(farmWarnings.join(' ')) +
+        (needsAttack && !dirty && !locked && !busy ? '<button type="button" class="hs-pill ' + B +
+          '" data-basic-save>改用普攻並儲存</button>' : '') + '</div>' : '') +
+      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '一般'], ['huntSkills', '技能'], ['supply', '存倉']].map(([key, label]) =>
         '<button type="button" class="' + B + '" role="radio" data-tab="' + key + '" aria-checked="' + (ui.tab === key) + '">' + label + '</button>').join('') + '</div>' +
-      (ui.tab === 'combat' ? combatPanel() : supplyPanel()) +
+      (ui.tab === 'combat' ? combatPanel() : ui.tab === 'huntSkills' ? skillPanel() : supplyPanel()) +
       '<div class="hs-savebar"><span class="hs-status ' + (dirty && !alert ? 'is-dirty' : tone) + '">' +
         esc(dirty ? (alert ? status + '・' : '') + '已變更 ' + dirty + ' 項，尚未儲存' : status) + '</span>' +
       '<button type="button" class="hs-pill ' + B + '" data-reset' + (locked || busy ? ' disabled' : '') + '>恢復預設</button>' +
@@ -402,7 +416,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     try {
       const [payload, skillTree] = await Promise.all([api.getConfig(scope), loadSkillTree()]);
       if (!scope.isCurrent()) return;
-      tree = skillTree;
+      catalogById.clear();
+      for (const job of Object.values(skillTree?.jobs ?? {})) {
+        for (const skill of job.skills ?? []) catalogById.set(Number(skill.id), skill);
+      }
+      readFarmWarnings(payload);
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
@@ -446,16 +464,22 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     });
   }
 
-  async function save() {
+  async function save(basicOnly = false) {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
     const scope = requestScope();
-    const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety(), potions: endless() });
+    const { config: next, notices } = basicOnly ? { config: clone(config), notices: [] } : applyViewToConfig(config, view, { huntSafety: safety(), potions: endless() });
+    if (basicOnly) { next.combat.profile = 'MELEE_DAMAGE'; next.combat.attack.useWeapon = true; }
+    // Editing supplies or choosing normal attacks must not rewrite hidden legacy conditions.
+    if (JSON.stringify(view.combat.attackSkills) === JSON.stringify(saved.combat.attackSkills))
+      next.combat.skills.attackSlots = clone(config.combat.skills.attackSlots);
+    if (JSON.stringify(view.combat.recoverySkills) === JSON.stringify(saved.combat.recoverySkills))
+      next.combat.skills.selfSkills = clone(config.combat.skills.selfSkills);
     const lists = JSON.stringify(view.combat.priority) === JSON.stringify(saved.combat.priority) ? '避開清單'
       : JSON.stringify(view.combat.avoid) === JSON.stringify(saved.combat.avoid) ? '優先攻擊清單' : '避開與優先攻擊清單';
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
     const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
-    if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
+    if (!basicOnly && writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
     pendingSave = {config: next, expectedRevision: config.revision};
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
@@ -464,6 +488,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       if (!body?.config || body.accepted === true || body.status === 'PENDING')
         throw new Error('CONFIG_RESULT_UNKNOWN');
       pendingSave = null;
+      readFarmWarnings(body);
       config = body.config; execution = body.execution ?? execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       // configure_supply_policy confirms supply only, never the saved combat intent.
@@ -481,6 +506,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         try {
           const latest = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig(scope)).config;
           if (!scope.isCurrent()) return;
+          readFarmWarnings({});
           config = latest;
           saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
         } catch { /* keep the error status */ }
@@ -523,6 +549,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (event.target.matches?.('[data-sheet-backdrop]')) { ui.sheet = null; render(); return; }
     const button = event.target.closest('button'); if (!button || !view || button.disabled) return;
     const d = button.dataset;
+    if (d.basicSave !== undefined && needsAttack && editable() && !busy && !changedSettingCount(saved, view)) {
+      void save(true); return;
+    }
     if (d.tab) ui.tab = d.tab;
     else if (d.step) set(d.k, Math.min(Number(d.max), Math.max(Number(d.min), get(d.k) + Number(d.step))));
     else if (d.v !== undefined && d.k) set(d.k, d.n === '1' ? Number(d.v) : d.v);
@@ -563,7 +592,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
   sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
   if (account.signal?.aborted) dispose();
-  return { load, dispose, paintPotions };
+  return { load, dispose, paintPotions, paintSkills };
 }
 
 async function mount(root, options = {}) {
@@ -575,5 +604,5 @@ async function mount(root, options = {}) {
   await instance.load();
 }
 
-window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions() });
+window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions(), skills: (root) => mounts.get(root)?.paintSkills() });
 window.dispatchEvent(new Event('ghost-island-hunt-settings-ready'));
