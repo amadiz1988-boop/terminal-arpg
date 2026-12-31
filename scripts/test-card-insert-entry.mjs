@@ -142,10 +142,15 @@ async function detailCheck(fixture) {
   assert.equal(await fixture.page.locator('#itemDetailCards > strong').textContent(), '已插入的卡片');
   const name = await fixture.page.evaluate(entry => {
     const node = document.createElement('p');
-    paintCardedEquipmentName(node, entry, 3, '短劍');
+    paintCardedEquipmentName(node, entry, 3);
     return node.textContent;
   }, {...KNIFE, refine: 4, cardIds: [4001, 4001, 4001, 4700]});
-  assert.equal(name, '+4 三倍〔波利卡片〕 短劍');
+  assert.equal(name, '+4 三倍幸運的 笨拙短劍');
+  assert.deepEqual(await fixture.page.evaluate(entry => [[4002, 4002, 0, 4001], [4014, 4001, 4014], [255, 4001], [999999]].map(cardIds => {
+    const title = document.createElement('p');
+    paintCardedEquipmentName(title, {...entry, name: '坎普茲弓', cardIds}, 3);
+    return title.textContent;
+  }), KNIFE), ['雙倍生的 坎普茲弓', '幸運的 坎普茲弓 雙倍冠軍的', '坎普茲弓', '坎普茲弓']);
   assert.equal(await paint({...ARMOR, cardIds: [255, 0, 5, 1]}), null, 'a signature is no card');
   assert.equal(await paint(ARMOR), null);
   assert.equal(await paint(CARD), null);

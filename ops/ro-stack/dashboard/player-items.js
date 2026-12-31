@@ -196,8 +196,8 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
   const cardSlots = equipmentCardSlots(detailItem, detail.resolved);
   const title = $('#itemDetailName');
-  if (title && insertedCards(detailItem, cardSlots).length)
-    paintCardedEquipmentName(title, detailItem, cardSlots, model?.name);
+  if (title && detailItem.category === 'equipment')
+    paintCardedEquipmentName(title, detailItem, cardSlots);
   paintInsertedCards(detailItem, cardSlots);
   globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
   const actionButton = $('#cardArtPreviewAction');
@@ -470,15 +470,18 @@ function groupCardTargets(targets) {
   return [...groups.values()];
 }
 // The item window: each card in the piece with its own description text (the one its own window shows).
-function paintCardedEquipmentName(node, item, slots, baseName) {
+function paintCardedEquipmentName(node, item, slots) {
   const repeat = ['', '', '雙倍', '三倍', '四倍'];
-  const cards = insertedCards(item, slots);
+  const before = [], after = [];
+  for (const [id, count] of insertedCards(item, slots)) {
+    // The list below still shows all cards, including custom cards without a TW affix.
+    if (cardAffixes[id]) (cardPostfixIds.has(id) ? after : before).push(repeat[count] + cardAffixes[id]);
+  }
+  if ((before.length || after.length) && Number(item.refine) > 0) before.unshift('+' + Number(item.refine));
+  // Each open owns its binding: a late lookup cannot rename the next preview.
   const base = document.createElement('span');
-  if (baseName) base.textContent = baseName;
-  else bindItemName(base, item);
-  const refine = Number(item.refine) > 0 ? '+' + Number(item.refine) + ' ' : '';
-  node.replaceChildren(refine, ...cards.map(([itemId, count]) =>
-    bindItemName(document.createElement('span'), { itemId }, (name) => repeat[count] + '〔' + name + '〕 ')), base);
+  node.replaceChildren(base);
+  bindItemName(base, item, name => [...before, name, ...after].join(' '));
 }
 function paintInsertedCards(item, slots = equipmentCardSlots(item)) {
   const box = $('#itemDetailCards');

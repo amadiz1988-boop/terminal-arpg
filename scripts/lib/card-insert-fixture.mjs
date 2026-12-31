@@ -182,6 +182,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       // Card names and texts are looked up by ID, as the real resolver does.
       const cardTexts = {4001: ['波利卡片', ['LUK+2。', '完全迴避+1。', '系列 : 卡片', '裝置 : 鎧甲']], 4700: ['STR+1', ['STR+1。']]};
       window.roAssetResolver.loadItemDescription = async id => cardTexts[id]?.[1] ?? null;
+      ${/const cardAffixes = [\s\S]*?const cardPostfixIds = .*;/u.exec(read('player-tables.js'))[0]}
       ${/^const cardPlaces = .*$/m.exec(read('app.js'))[0]}
       ${/^const isSignedGear = .*$/m.exec(await loadedSource('app.js', mutation))[0]}
       function localizedItemDisplayName(item) { return item.name ?? cardTexts[item.itemId]?.[0]; }

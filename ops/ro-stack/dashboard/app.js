@@ -3339,13 +3339,21 @@ async function readLoginHealth(latencyTrace = null) {
   return health;
 }
 async function hydrateCharacterSelectionEquipment(charId) {
-  const intent = captureClassicAccountScope();
+  const intent = captureClassicAccountScope(), previous = characterShowcase.equipment;
   try {
     const session = await api('/api/session?view=equipment', intent);
     if (!intent.isCurrent() || Number(session.account?.characterId) !== Number(charId) ||
         Number(gameEntryBootstrap?.character?.charId) !== Number(charId)) return;
-    characterShowcase.equipment = session.equipment ?? [];
+    const worn = session.equipment ?? [];
     const character = gameEntryBootstrap.character;
+    // Warm only this character's names and icons, without replacing newer live equipment.
+    if (characterShowcase.equipment === previous) characterShowcase.equipment = worn;
+    if (worn.length && typeof loadRoAssetResolver === 'function') void loadRoAssetResolver().then(() => {
+      if (!intent.isCurrent() || gameEntryBootstrap?.character !== character) return;
+      const ids = [...new Set(worn.map(item => item.itemId))];
+      for (const id of ids) window.roAssetResolver.createItemIconImage(id);
+      return window.roAssetResolver.ensureItemNames(ids);
+    }).catch(() => {});
     if (window.RoAppearanceEnabled) {
       await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
       return;

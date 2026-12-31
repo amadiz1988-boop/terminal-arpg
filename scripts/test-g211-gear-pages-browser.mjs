@@ -136,6 +136,49 @@ async function checks(transform) {
   } finally { await fixture.close(); }
 }
 
+test('cold equipment and costume icons recover after the index, and a delayed TW name follows the current weapon', {timeout: 45000}, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    for (const viewport of [PHONE, DESKTOP]) {
+      const page = await openPage({newPage: options => fixture.browser.newPage({...options, serviceWorkers: 'block'})}, fixture.server, viewport);
+      try {
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        await page.route('**/api/ro-assets', async route => {
+          await gate;
+          await route.fulfill({json: {version: 'cold', itemIconIds: [1704, 19501, 2302], indexes: {items: [], equipment: [
+            {itemId: 1704, enName: 'Composite Bow', slots: 3, translationStatus: 'english-fallback'}
+          ]}}});
+        });
+        await page.route('**/api/ro-item-names?*', route => route.fulfill({json: {names: {1704: '坎普茲弓', 4002: '綠棉蟲卡片'}}}));
+        await page.route('**/ro/client/rbl/item/**', route => route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8"/></svg>'}));
+        await page.click('[data-tab="equipment"]');
+        await page.evaluate(async () => {
+          await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
+          inventoryLoading = false;
+          const worn = [[1704, 2], [19501, 1024], [2302, 16]].map(([itemId, equipMask], inventoryIndex) => ({
+            itemId, equipMask, category: 'equipment', equipped: true, amount: 1, inventoryIndex, inventoryGeneration: 1,
+            name: inventoryIndex ? '測試' : 'Composite Bow', slotCount: inventoryIndex ? 0 : 3, cardIds: inventoryIndex ? [] : [4002, 4002, 0]
+          }));
+          setInventory(worn);
+          setEquipment({charId: 7}, worn);
+          setEquipment({charId: 7}, worn.slice(0, 2));
+        });
+        release();
+        await page.waitForFunction(() => document.querySelectorAll('.equip-slot[data-asset-status="ready"] img').length === 2);
+        assert.equal(await page.locator('.equip-slot[data-slot="armor"] img').count(), 0);
+        await page.click('[data-gear-tab="costume"]');
+        assert.equal(await page.locator('[data-slot="costumeHeadTop"] img').isVisible(), true);
+        await page.click('[data-gear-tab="gear"]');
+        await page.click('.equip-slot[data-slot="rightHand"]');
+        await page.waitForFunction(() => document.querySelector('#itemDetailName').textContent === '雙倍生的 坎普茲弓');
+        assert.match(await page.locator('#itemDetailCards').textContent(), /綠棉蟲卡片 × 2/);
+        assert.deepEqual(page.errors, []);
+      } finally { await page.close(); }
+    }
+  } finally { await fixture.close(); }
+});
+
 test('carded weapon details are visible from the bag and the worn slot on phone and desktop', {timeout: 45000}, async () => {
   const fixture = await createDashboardFixture();
   try {
@@ -163,7 +206,7 @@ test('carded weapon details are visible from the bag and the worn slot on phone 
         const verify = async selector => {
           await page.locator(selector).click({timeout: 5000});
           await page.waitForFunction(() => !document.querySelector('#cardArtPreview').classList.contains('hidden'));
-          assert.equal(await page.locator('#itemDetailName').textContent(), '+4 三倍〔瘋兔卡片〕 短劍');
+          assert.equal(await page.locator('#itemDetailName').textContent(), '+4 三倍幸運的 短劍');
           assert.match(await page.locator('#itemDetailCards').textContent(), /已插入的卡片.*瘋兔卡片 × 3.*LUK\+1。/u);
           assert.doesNotMatch(await page.locator('#itemDetailCards').textContent(), /4700/);
           await page.keyboard.press('Escape');

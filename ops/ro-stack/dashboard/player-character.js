@@ -430,6 +430,7 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
     if ($(node)) $(node).textContent = text; // name and hair are on the 服飾 page, which goes to the 時裝圖鑑
   document.querySelectorAll('.equip-slot').forEach((slot) => {
     slot.classList.remove('equipped');
+    delete slot.dataset.assetStatus;
     delete slot.dataset.binId;
     delete slot.dataset.itemKey;
     delete slot.dataset.inventoryIndex;
@@ -478,20 +479,32 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
       bindItemName(slot.querySelector('b'), item, (text) => `${item.refine > 0 ? `+${item.refine} ` : ''}${text}`);
       slot.title = `${equipmentTooltip(resolved, item, name)}\n\n點一下看說明`;
       // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
-      const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
-      slot.dataset.assetStatus = source ? 'ready' : 'missing';
-      slot.querySelector('.gear-box')?.append(...gearMarks(live ?? item, resolved));
-      if (source) {
-        const icon = document.createElement('img');
-        icon.src = source;
-        icon.alt = slot.querySelector('b').textContent;
-        icon.title = equipmentTooltip(resolved, item, item.slot);
-        icon.onerror = () => {
-          slot.dataset.assetStatus = 'missing';
-          icon.remove();
-        };
-        (slot.querySelector('.gear-box') ?? slot).prepend(icon);
-      }
+      const resolver = window.roAssetResolver;
+      const source = resolver?.resolveItemIcon?.(item.itemId);
+      const box = slot.querySelector('.gear-box');
+      box?.append(...gearMarks(live ?? item, resolved));
+      const icon = document.createElement('img');
+      icon.alt = slot.querySelector('b').textContent;
+      icon.title = equipmentTooltip(resolved, item, item.slot);
+      const missing = () => {
+        if (!icon.isConnected) return;
+        slot.dataset.assetStatus = 'missing';
+        icon.replaceWith(Object.assign(document.createElement('em'), { textContent: '?', title: icon.title }));
+      };
+      icon.onerror = missing;
+      icon.onload = () => { if (icon.isConnected) slot.dataset.assetStatus = 'ready'; };
+      slot.dataset.assetStatus = 'loading';
+      (box ?? slot).prepend(icon);
+      if (source) icon.src = source;
+      else if (resolver?.load && !resolver.version?.()) {
+        // A push can beat the shared icon index. Ignore a late answer after replacing this slot.
+        void resolver.load().then(() => {
+          if (!icon.isConnected) return;
+          const url = resolver.resolveItemIcon(item.itemId);
+          if (url) icon.src = url;
+          else missing();
+        }, missing);
+      } else missing();
     }
   }
 }
