@@ -75,6 +75,9 @@ export function farmSkillPlan(config, { support = process.env.PA_HUNT_SUPPORT_V1
     }
     return kept;
   }
+  // Legacy migration used RANGED_DAMAGE for plain weapon attacks beyond two cells.
+  // The current weapon profile carries distance separately; Native still caps it.
+  const ranged = combat.profile === 'RANGED_DAMAGE' && combat.attack?.useWeapon === true && !skills.attackSlots.length;
   const attackSlots = combat.profile === 'MELEE_DAMAGE' ? [] : usable('attackSlots', resolveAttackSkillProfile);
   const selfSkills = usable('selfSkills', resolveSelfRecoverySkillProfile);
   const melee = combat.profile === 'HYBRID_DAMAGE' && combat.attack?.useWeapon === true && !attackSlots.length;
@@ -82,14 +85,15 @@ export function farmSkillPlan(config, { support = process.env.PA_HUNT_SUPPORT_V1
   if (melee) warnings.push('沒有可用的攻擊技能，本次先用普攻。');
   if (needsAttack) warnings.push('只用技能需要可用的攻擊技，請重選或改用普攻。');
   return { warnings, needsAttack, melee, config: { ...config, combat: { ...combat,
-    profile: melee ? 'MELEE_DAMAGE' : combat.profile, skills: { ...skills, attackSlots, selfSkills } } } };
+    profile: melee || ranged ? 'MELEE_DAMAGE' : combat.profile, skills: { ...skills, attackSlots, selfSkills } } } };
 }
 
 export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled(), departure = false, support } = {}) {
   const plan = departure ? farmSkillPlan(config, { support }) : null;
   if (plan?.needsAttack) return { ok: false, reason: 'PROFILE_SKILL_ONLY_REQUIRES_SKILL' };
   const basic = plan?.melee && farmPayload.skillEnabled === true;
-  if (plan && (!plan.melee || basic)) config = plan.config;
+  const explicitRangedCast = config?.combat?.profile === 'RANGED_DAMAGE' && farmPayload.skillEnabled !== false;
+  if (plan && !explicitRangedCast && (!plan.melee || basic)) config = plan.config;
   if (basic) farmPayload = { ...farmPayload, skillEnabled: false };
   const profile = config?.combat?.profile;
   const attackMode = config?.combat?.attack?.mode;

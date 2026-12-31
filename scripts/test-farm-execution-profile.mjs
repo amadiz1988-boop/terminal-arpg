@@ -25,6 +25,17 @@ assert.equal(resolveFarmExecutionProfile(config, farm).reason, 'PROFILE_HYBRID_R
 assert.equal(resolveFarmExecutionProfile(config, { skillEnabled: true }).ok, true);
 config.combat.profile = 'RANGED_DAMAGE';
 assert.equal(resolveFarmExecutionProfile(config, farm).reason, 'PROFILE_EXECUTOR_UNAVAILABLE');
+const ranged = structuredClone(config);
+ranged.combat.attack.distance = 6;
+ranged.combat.attack.maxDistance = 9;
+const weapon = resolveFarmExecutionProfile(ranged, farm, { departure: true }).payload;
+assert.deepEqual([weapon.combatProfile, weapon.attackDistance, weapon.attackMaxDistance], ['MELEE_DAMAGE', 6, 9]);
+assert.equal(ranged.combat.profile, 'RANGED_DAMAGE');
+assert.equal(resolveFarmExecutionProfile(ranged, { skillEnabled: true }, { departure: true }).ok, false);
+ranged.combat.attack.maxDistance = 3;
+assert.equal(resolveFarmExecutionProfile(ranged, farm, { departure: true }).reason, 'ATTACK_DISTANCE_CONTRACT_INVALID');
+ranged.combat.attack.useWeapon = false;
+assert.equal(resolveFarmExecutionProfile(ranged, farm, { departure: true }).reason, 'PROFILE_EXECUTOR_UNAVAILABLE');
 config.combat.profile = 'UNKNOWN';
 assert.equal(resolveFarmExecutionProfile(config, farm).reason, 'UNKNOWN_COMBAT_PROFILE');
 config.combat.profile = 'MELEE_DAMAGE';
