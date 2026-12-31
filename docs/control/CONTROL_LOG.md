@@ -1,3 +1,13 @@
+## 2026-12-31 17:53:08 +08:00 | 開始（DEPLOY START）| G8L-90 世界樹商人裝備 Web
+- Linear 任務：G8L-90。
+- 做了什麼：依使用者本輪指示直接上正式機，本次跳過隔離 Native 重連及雙向量測。只替換 docs/ro-asset-index/equipment.json、docs/ro-asset-index/items.json，備份兩檔並重啟 Dashboard，續核正式健康及本項功能。部署 ID G8L90-merchant-1185d633。
+- 動到的分支和 commit SHA：fix/G8L-90-merchant-equipment，1185d6338697af13cbd4261aa8a141dd7f17e8c8。model=GPT-6（中控會話） effort=【資料不足，無法確認】。
+- 推送結果：候選成功，已核對 origin。
+- 有沒有部署：沒有。本筆為正式機換檔前開始紀錄。
+- 測試結果：最新正式乾跑 0 blocker，正式健康 PASS，隔離檔案換檔及還原通過，203 項裝備與彈藥索引已核對。Native 重連和雙向量測未跑。
+- 下一步打算做什麼：中控核對 START 推送與 Linear 同步後，以 deploy-211 執行正式單項換檔，再驗證 Dashboard 與 Native 連線、檔案 SHA256 及玩家裝備。
+- 需要使用者決定的事：無。
+
 ## 2026-12-31 17:48:13 +08:00 | 卡住
 - Linear 任務：G8L-90
 - 做了什麼：依使用者指示優先準備世界樹商人裝備修正。正式機兩份索引與候選基準吻合，候選僅包含裝備分類與穿戴部位，涵蓋商人範圍內既有物品 ID。
