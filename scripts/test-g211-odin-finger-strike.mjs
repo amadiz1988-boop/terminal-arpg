@@ -2,7 +2,7 @@
 // 期望的出處＝12/29 定案的直式影片「完整版3」（659 格、21.97 秒：341 格戳穿大氣、475 觸地、493 震波、535 總傷害、589 光環、628 收完）與中控裁定：玻璃 14.8 秒初裂、裂到最後一刻才補、跳過照樣補玻璃、復原從外往中心。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AT, fallAt, FINGER, FINGER_FS, SOUND, createFinger, createTrack, fingerRoll, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
+import { AT, fallAt, FINGER, FINGER_FS, SOUND, createFinger, createFingerTurn, createTrack, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
 import { fingerChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
 import { wearCrack } from '../ops/ro-stack/dashboard/odin-glass-crack.mjs';
 
@@ -23,8 +23,16 @@ test('各種畫布尺寸都能演；開關預設開、記在這支裝置', () =>
   for (const [w, h] of [[0, 390], [844, 0], [844, -390], [Infinity, 390]]) assert.equal(fits(w, h), false); const kept = {}, store = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
   assert.equal(fingerChoice('', store), true); assert.equal(fingerChoice('?finger=off', store), false); assert.equal(fingerChoice('', store), false); assert.equal(fingerChoice('?finger=on', store), true); assert.equal(fingerChoice('', store), true);
 });
-test('任何手勢各半隨機：抽選邊界 0.5', () => {
-  assert.equal(fingerRoll(() => 0), true); assert.equal(fingerRoll(() => 0.4999), true); assert.equal(fingerRoll(() => 0.5), false); assert.equal(fingerRoll(() => 0.9999), false);
+test('輪替從指滅開始，斷界補位保留順位，換角色重新開始', () => {
+  let character = 1; const turn = createFingerTurn(() => character);
+  assert.equal(turn.wantsFinger(), true);
+  turn.complete(false); assert.equal(turn.wantsFinger(), true);
+  turn.complete(true); assert.equal(turn.wantsFinger(), false);
+  turn.complete(false); assert.equal(turn.wantsFinger(), true);
+  turn.complete(true); assert.equal(turn.wantsFinger(), false);
+  character = 2; turn.complete(false); assert.equal(turn.wantsFinger(), true);
+  turn.complete(true); assert.equal(turn.wantsFinger(), false);
+  character = 1; assert.equal(turn.wantsFinger(), true);
 });
 test('著色器給手機看得懂：每一行真的換行、每個宣告的數字都有人給', () => { assert.ok(FINGER_FS.startsWith('#version 300 es\n')); assert.ok(!FINGER_FS.includes('\\n')); });
 
@@ -73,12 +81,40 @@ test('寬畫布：底片四邊完整保留，收束與爆炸沿用相同的角�
     assert.deepEqual(last().uMove, uMove);
   }
 });
-test('整支聲音：發動那一刻放、跟著遊戲音量、跳過時淡掉；沒有音效環境或載不到＝照演', async () => {
+test('整支聲音：發動那一刻放、跟著遊戲音量、跳過時淡掉；音效未備妥時無聲播放', async () => {
   const log = [], gain = { gain: { value: 0 }, connect: x => x, disconnect: () => log.push('off') }, ctx = { state: 'running', destination: {}, decodeAudioData: async () => 'pcm', createGain: () => gain, createBufferSource: () => ({ connect: x => x, start: () => log.push('start'), stop: () => log.push('stop') }) }, t = createTrack({ context: () => ctx, volume: () => 0.5, get: async () => new ArrayBuffer(1) });
   t.load(); assert.equal(t.ready, false); await settle(); assert.equal(t.ready, true); assert.equal(t.start(), true); assert.equal(gain.gain.value, 0.5); t.level(0.4); assert.equal(gain.gain.value, 0.2); t.stop(); assert.deepEqual(log, ['start', 'stop', 'off']); assert.match(SOUND.url, /^\/ro\/client\/sky\/finger-sound-([0-9a-f]{12})\.m4a\?v=\1$/);
-  const none = createTrack({ context: () => null, volume: () => 1 }); none.load(); assert.equal(none.ready, true); assert.equal(none.start(), false);
+  const none = createTrack({ context: () => null, volume: () => 1 }); none.load(); assert.equal(none.ready, false); assert.equal(none.start(), false);
+  ctx.state = 'suspended'; assert.equal(t.ready, false); assert.equal(t.start(), false);
+  ctx.state = 'running'; ctx.createBufferSource = () => ({ connect: x => x, start() { throw Error('start'); }, stop() {} });
+  assert.equal(t.start(), false); assert.equal(log.at(-1), 'off');
 });
 test('玻璃借出去的時候，玻璃那一層不畫也不走；還回來才接著', () => {
   let layer = null; const gl = { drawingBufferWidth: 1, drawingBufferHeight: 2 }, glass = wearCrack({ gl, glass: { over: l => { layer = l; } }, on: () => true, now: () => 0, get: () => new Promise(() => {}) }); glass.crack.start('tall', 0); glass.crack.shock(); const raw = glass.crack.lend(true); assert.ok(raw.step && raw.draw && raw.live);
   layer.step(0, {}); layer.clear(false); assert.equal(glass.crack.diagnostics().set, 'tall-2'); assert.equal(layer.live(), false); assert.equal(glass.crack.lend(false), null);
+});
+
+test('指滅暫時失敗可恢復，永久拒播不重抓，沒有音效也不會卡住畫面', async () => {
+  for (const why of ['TypeError', 'http-503', 'AbortError', 'http-404', 'NotAllowedError', 'no-frame-callback', 'decode']) {
+    let made = 0, stopped = 0, now = 0;
+    const make = () => {
+      const ready = ++made > 1;
+      return { ready, diagnostics: () => ({ state: ready ? 'ready' : 'failed', why }), load() {}, stop() { stopped++; } };
+    };
+    const F = createFinger({ gl: {}, make, clock: () => now });
+    F.load(); F.load(); now = 2900; F.load();
+    assert.equal(made, 1);
+    now = 3100; F.load();
+    const recover = ['TypeError', 'http-503', 'AbortError'].includes(why);
+    assert.equal(F.ready(), recover); assert.equal(stopped, Number(recover));
+    F.free();
+  }
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = () => new Promise(() => {});
+    const F = createFinger({ gl: {}, make: () => ({ ready: true, load() {}, stop() {} }), context: () => ({}) });
+    F.load(); await settle();
+    assert.equal(F.ready(), true);
+    F.free();
+  } finally { globalThis.fetch = original; }
 });

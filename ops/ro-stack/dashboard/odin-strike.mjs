@@ -18,7 +18,7 @@ import { AURA_GLSL, createAura } from './odin-strike-aura.mjs';
 import { BLOOM, DIGIT_SHEET, TOTAL, bloomAt, bloomPuffs, landAt, totalMid, totalPose, totalShake, totalText } from './odin-strike-total.mjs';
 import { SKIP, createEnding, createSkip, settled } from './odin-skip.mjs';
 import { QUAKES, quakeAt } from './odin-strike-quake.mjs';
-import { FINGER, FINGER_FS, createFinger, fingerRoll, fits } from './odin-finger-strike.mjs';
+import { FINGER, FINGER_FS, createFinger, createFingerTurn, fits } from './odin-finger-strike.mjs';
 import { nebulaBag } from './odin-strike-nebulae.mjs';
 import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from './odin-strike-numbers.mjs';
 
@@ -307,7 +307,8 @@ export function installStrike(env) {
   function geometry(P, layout, stride, each = 0) { const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); let o = 0; for (const [name, n] of layout) { const i = gl.getAttribLocation(P.p, name); if (i >= 0) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o * 4); if (each) gl.vertexAttribDivisor(i, each); } o += n; } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     return { vao, buf, n: 0, bytes: 0, fill(data, mode = gl.DYNAMIC_DRAW) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, mode); gl.bindBuffer(gl.ARRAY_BUFFER, null); this.n = data.length / stride; this.bytes = data.byteLength; return this; }, draw(mode = gl.TRIANGLES, from = 0, count = this.n) { if (count <= 0) return; gl.bindVertexArray(vao); if (each) gl.drawArraysInstanced(mode, 0, 4, count); else gl.drawArrays(mode, from, count); gl.bindVertexArray(null); }, free() { gl.deleteBuffer(buf); gl.deleteVertexArray(vao); } }; }
 
-  // 指滅（odin-finger-strike.mjs，env.finger 開著才建）：任何手勢打成功時各半隨機取代斷界（12/31 使用者決定，不再綁連點）
+  // 指滅與斷界共用輪替；補位或中斷不吃掉指滅順位
+  const turn = createFingerTurn(() => call(env.character));
   const finger = env.finger ? createFinger({ gl, crack: env.crack, ...env.audio, host: { shade, prog: () => prog.finger, grab: (...a) => grab(...a), blit: tex => { shade(prog.sprite, { uRes: [1, 1], uBox: [0, 0, 1, 1], uFlip: 1, uNeg: 0, uInv: 0, uK: 1, uTex: { unit: 0, tex } }); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
     own() { const q = ownScene(); if (!q.fb) { q.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, q.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, q.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); } return q; } } }) : null;
   // 資源：神力七成時開始（星雲在背景下載、解碼，出招不等圖）；一次只留一張星雲
@@ -390,7 +391,10 @@ export function installStrike(env) {
   }
   let ice = null; // 畫面現在是誰定格的。萬一那一刀沒收就被換掉，frozen 靠它把畫面和介面還回去，不會一直黑著
   function thaw(s = S) { if (!s) return; if (s.finger && !s.skip) finger.stop(); ice = null; s.unfreeze?.(); s.unfreeze = null; s.scene = null; dropEdge(); /* 合上之後不再有負片 */ if (s.own) { gl.deleteTexture(s.own); s.own = null; s.ownBytes = 0; } s.showHud?.(); s.showHud = null; dropHero(); }
-  function finish() { if (!S) return; const kept = S.refused, spentOne = S.mode === 'run' && !kept; view.clearTimeout(S.safety); skipper.hide(); dropShot(); thaw(); finger?.stop(); if (S.hidden) call(env.heroHide, false); S = null; settle(1); spent++; call(env.onEnd); if (spentOne) round(); if (R) { if (level >= STRIKE.preload) loadNebula(); rest(); } tell(); if (kept) watchOn(); } // 演完、換圖、切走、出錯：負片立刻沒有（不收放），下一格就是彩色。換下一輪的星雲（不重複）
+  function finish(completed = false) {
+    if (!S) return;
+    if (completed && S.mode === 'run' && !S.refused && !S.reduced && !S.brief && S.data !== undefined && (!S.finger || finger.played())) turn.complete(S.finger);
+    const kept = S.refused, spentOne = S.mode === 'run' && !kept; view.clearTimeout(S.safety); skipper.hide(); dropShot(); thaw(); finger?.stop(); if (S.hidden) call(env.heroHide, false); S = null; settle(1); spent++; call(env.onEnd); if (spentOne) round(); if (R) { if (level >= STRIKE.preload) loadNebula(); rest(); } tell(); if (kept) watchOn(); } // 演完、換圖、切走、出錯：負片立刻沒有（不收放），下一格就是彩色。換下一輪的星雲（不重複）
   // 合上那一刻：傷害資料對得上才演（各段相加＝總和），演的位置照怪現在在哪、由起筆往收筆
   function hit() {
     if (S.hit) return; S.hit = true; S.hitAt = now(); S.next = 0; call(env.vibrate, [18, 24, 46]); const data = S.refused ? null : S.data !== undefined ? S.data : env.onHit ? call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L) : undefined; if (data !== undefined) { S.data = data; play(data); } // undefined＝結果還在路上：等 result()
@@ -642,7 +646,7 @@ export function installStrike(env) {
     if (!level) call(env.asleep); // 神力 0 或還沒醒：接線端看一眼畫面好了沒
     if (S || !prep.step()) { const look = level >= STRIKE.preload ? bare() : null, i = warm.findIndex(p => p.ok()); if (look && notes.ready(look)) soak(look); else if (i >= 0) call(warm.splice(i, 1)[0].run); } // 沒在出招時一格備一件；都備完了才一支支畫第一次（驅動程式第一次畫才真的編）。外觀插隊：排在十幾支後面，開頁就滿神力的慢手機會等過期限、那一輪變舊環
     if (!S) return; if (S.mode === 'draw') { if (!S.fade && now() - S.moved > STRIKE.holdMs) letGo(); if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; if (!grace) call(env.onEnd); tell(); } return; }
-    if (S.skip) return; const ms = now() - S.t0; if (ms >= totalOf(S.T)) { if (!S.refused && !S.reduced && !S.brief) skipper.watched(); finish(); return; } /* 從頭到尾演完才算看過 */ if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; if (!S.finger) call(env.heroHide, true); }
+    if (S.skip) return; const ms = now() - S.t0; if (ms >= totalOf(S.T)) { if (!S.refused && !S.reduced && !S.brief) skipper.watched(); finish(true); return; } /* 從頭到尾演完才算看過 */ if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; if (!S.finger) call(env.heroHide, true); }
   }
   // 畫面 → 貼圖（同大小直接複製，不同大小用縮放）。電腦（DPR 不到 2）的畫布有 4 倍取樣，不准縮著 blit（貼圖留全黑，同 odin-glass-water-gl.mjs grab）：先原尺寸複製到 flat（會併成一般畫面），再從它縮。放畫面的貼圖一律 RGB：遊戲的畫布沒有 alpha，不准拷進 RGBA（odin-hunt-panes.mjs texture）
   let flat = null; const dropFlat = () => { if (flat) { gl.deleteTexture(flat.tex); gl.deleteFramebuffer(flat.fb); flat = null; } };
@@ -691,7 +695,7 @@ export function installStrike(env) {
       over() { S.played = true; S.numbers = null; S.text = !S.refused && S.data && !badDamage(S.data) && R?.digits ? totalText(S.data.total) : ''; S.t0 = now() - sumAt(S.T); call(env.onPlay, fell()); } });
     call(env.onSkip, SKIP.outMs); return true;
   }
-  function skipped() { if (!S.skip.step()) { if (call(env.danger)) finish(); return; } /* 還沒跳總傷害主角就倒了：收掉 */ const ms = now() - S.t0; if (S.text && ms < runesAt(S.T)) { gl.disable(gl.DEPTH_TEST); sums(); veil(ms); total(ms); } else { say('heal'); finish(); } }
+  function skipped() { if (!S.skip.step()) { if (call(env.danger)) finish(); return; } /* 還沒跳總傷害主角就倒了：收掉 */ const ms = now() - S.t0; if (S.text && ms < runesAt(S.T)) { gl.disable(gl.DEPTH_TEST); sums(); veil(ms); total(ms); } else { say('heal'); finish(true); } }
   const quake = ms => (S.text && sumMs(ms) >= 0 && !S.reduced ? totalShake(S.text.length, sumMs(ms), S.L.S) : { x: 0, y: 0 });
   function warmUp(P, draw = () => { shade(P, { uRes: [1, 1] }); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.deleteVertexArray(vao); }) { // 先在 1×1 的暫存目標各畫一次
     const vp = gl.getParameter(gl.VIEWPORT), fb = gl.createFramebuffer(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTex(gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, 1, 1); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -728,7 +732,7 @@ export function installStrike(env) {
   // 按中之後放開、劃太短：節奏已經中了，負片與等級照留，graceMs 內再落指劃一刀照樣出招（使用者 12/25：點一下就放開，什麼都沒發生）。從第一次放開算，真的劃過（太短）才重新算
   let grace = 0, held = false; const linger = (text, again) => { held = false; ask = text; if (!grace || again) grace = now() + TIPS.graceMs; };
   const letGo = () => { grace = 0; held = false; hint.hide(); heart.drop(now()); if (S) S.fade = now(); else call(env.onEnd); }; // 沒出招就放開：光縫縮回去、負片收回主角、鏡頭接著走
-  const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.least) { letGo(); why(TIPS.none); return null; } const b = box(), mine = finger && fits(b.w, b.h) && finger.ready() && prog.finger?.warmed && fingerRoll(); /* 任何手勢都抽：各半演指滅／斷界 */ const r = mine ? release(pts, lay, FINGER) : release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
+  const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.least) { letGo(); why(TIPS.none); return null; } const b = box(), mine = finger && turn.wantsFinger() && !gl.isContextLost() && fits(b.w, b.h) && finger.ready() && prog.finger?.warmed; const r = mine ? release(pts, lay, FINGER) : release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
   const gate = crowdGate(); let watcher = null, pardoned = null;
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪

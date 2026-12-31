@@ -42,6 +42,15 @@ test('stopping a pending prewarm aborts both requests and never attaches video',
   assert.ok(videos.every(v => !v.isConnected && v.plays === 0));
   assert.deepEqual(revoked, []);
 });
+test('intentional pause ignores a pending play rejection; an active rejection still fails', async () => {
+  const { film, videos: [open] } = await ready();
+  let reject;
+  open.play = () => new Promise((_, fail) => { reject = fail; });
+  film.sync(1); film.rest(); reject(new DOMException('paused', 'AbortError')); await settle();
+  assert.equal(film.ready, true);
+  film.sync(1); reject(new DOMException('blocked', 'NotAllowedError')); await settle();
+  assert.equal(film.diagnostics().why, 'NotAllowedError');
+});
 test('the clock leads: small drift is caught up by speed, a big one by a jump', () => {
   assert.equal(chase(0.03), 1); assert.equal(chase(0.1), 1.08); assert.equal(chase(-0.1), 0.92); assert.equal(chase(0.3), 'seek');
   assert.equal(clipTime(OPEN, 22 / FPS), 0); assert.ok(Math.abs(clipTime(BLASTS.cathead, 475 / FPS) - 247 / FPS) < 1e-9, '觸地那一格'); assert.equal(clipTime(OPEN, 99), (OPEN.to - OPEN.from + 0.5) / FPS);
