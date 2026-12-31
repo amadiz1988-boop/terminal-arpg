@@ -26,6 +26,7 @@ export function createBloodmoon() {
 }
 export function installBloodmoon(kit) {
   const logic = createBloodmoon(), stars = createStars(kit);
-  return { step: i => logic.step(i), clear: () => logic.clear(), sky: (o, view, proj) => (o ? stars.draw(view, proj, o.stars, o.milky, o.level > 2 ? 0.5 : 1, o.turn, o.moon) : 0), // 角色畫完之後
+  return { step(i) { const o = logic.step(i); if (o && i.level < 4) { stars.warm(); } return o; }, // 事件一開始就先編好
+     clear: () => logic.clear(), sky: (o, view, proj) => (o ? stars.draw(view, proj, o.stars, o.milky, o.level > 2 ? 0.5 : 1, o.turn, o.moon) : 0), // 角色畫完之後
     free() { stars.free(); logic.clear(); }, lost: () => stars.lost(), diagnostics: () => ({ ready: !stars.busy, stars: stars.draws }) };
 }

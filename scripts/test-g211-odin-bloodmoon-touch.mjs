@@ -1,7 +1,7 @@
 // G8L-211 血月互動。瀏覽器不在預設位置時用環境變數 CHROMIUM_PATH
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MIN, cameraOf, event, openLab, withMutant } from './sky-interact-lab/test-kit.mjs';
+import { MIN, cameraOf, event, openLab, withMutant, warmed } from './sky-interact-lab/test-kit.mjs';
 
 const FILE = 'odin-bloodmoon-touch.mjs', load = () => import(`../ops/ro-stack/dashboard/${FILE}`), LAMPS = [[20, 0, 6]], people = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, x: i, z: 0 })), CAM = cameraOf(0, 24);
 const input = (e, ms, more = {}) => ({ event: e, ms, hero: { x: 0, z: 0 }, people, ...CAM, lamps: LAMPS, level: 1, reduced: false, ...more });
@@ -37,3 +37,8 @@ async function drawn({ shot, errors }) {
 }
 test('真瀏覽器：停下後星星與銀河出來，燈下沒有，俯視不畫', () => openLab('bloodmoon', drawn));
 test('改壞會紅：銀河沒有畫出來', () => openLab('bloodmoon', async k => { await assert.rejects(drawn(k), /銀河要看得到/); }, ['odin-sky-touch.mjs', 'uSky.x * 0.050 * (0.5 + e)', '0.0']));
+
+// 沒有平行編譯的瀏覽器：事件開始就先備好，不等第一次要畫
+const early = (t, m) => { const e = event(), run = (s, level) => warmed(t, m.installBloodmoon, ms => input(e, e.phases.warn + ms, { level }), s); assert.equal(run(19, 1), 0, '進場 20 秒內不搶'); assert.equal(run(21, 1), 1, '還沒畫之前就要編好'); assert.equal(run(21, 4), 0, '第 4 級不編'); };
+test('沒有平行編譯也提早編好', async t => early(t, await load()));
+test('改壞會紅：等到要畫才編', t => withMutant(FILE, [FILE, 'if (o && i.level < 4) { stars.warm(); }', ''], async m => assert.throws(() => early(t, m), /還沒畫之前就要編好/)));
