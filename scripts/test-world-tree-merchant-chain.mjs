@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {NATIVE_HOW, nativeRoot as findNativeRoot, skipMissing} from './lib/native-root.mjs';
 import {SERVICE_HUB_MAP, SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 
+import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
+
 // World Tree merchant chain (offline). Proves the repo-local chain from the Web
 // button to the Native item allowlist without touching a runtime:
 //   1. NPC identity agrees across Web service config, Native hub.json, the
@@ -99,6 +101,23 @@ try {
   });
 
   const ids = read(path.join(packageRoot, 'service-item-ids.txt')).trim().split(',').map(Number);
+  await check('all Native merchant equipment resolves to the correct Web category and slot', async () => {
+    const catalog = JSON.parse(read(path.join(packageRoot, 'merchant-catalog.json')));
+    const types = {native_type_weapon: 'Weapon', native_type_armor: 'Armor', native_type_ammo: 'Ammo'};
+    const equipment = catalog.items.filter(item => Object.hasOwn(types, item.classificationRule));
+    assert.ok(equipment.length > 0, 'Native catalog contains equipment');
+    for (const item of equipment) {
+      const resolved = resolveItemAsset(item.itemId);
+      const expectedType = types[item.classificationRule];
+      const label = 'merchant item ' + item.itemId;
+      assert.equal(resolved.type, expectedType, label);
+      assert.equal(resolved.category, 'equipment', label);
+      assert.ok(Number.isInteger(resolved.equipMask) && resolved.equipMask > 0, label + ' missing equip mask');
+      assert.ok(resolved.equipLocations?.length, label + ' missing equip locations');
+      if (expectedType === 'Ammo') assert.deepEqual(resolved.equipLocations, ['Ammo'], label);
+    }
+  });
+
   let effective, source;
   if (effectiveConfigPath) {
     effective = read(effectiveConfigPath); source = 'OPERATOR_EFFECTIVE_CONFIG';
