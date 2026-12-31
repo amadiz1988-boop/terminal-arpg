@@ -18,7 +18,7 @@ import { AURA_GLSL, createAura } from './odin-strike-aura.mjs';
 import { BLOOM, DIGIT_SHEET, TOTAL, bloomAt, bloomPuffs, landAt, totalMid, totalPose, totalShake, totalText } from './odin-strike-total.mjs';
 import { SKIP, createEnding, createSkip, settled } from './odin-skip.mjs';
 import { QUAKES, quakeAt } from './odin-strike-quake.mjs';
-import { FINGER, FINGER_FS, createFinger, fits } from './odin-finger-strike.mjs';
+import { FINGER, FINGER_FS, createFinger, fingerRoll, fits } from './odin-finger-strike.mjs';
 import { nebulaBag } from './odin-strike-nebulae.mjs';
 import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from './odin-strike-numbers.mjs';
 
@@ -307,7 +307,7 @@ export function installStrike(env) {
   function geometry(P, layout, stride, each = 0) { const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); let o = 0; for (const [name, n] of layout) { const i = gl.getAttribLocation(P.p, name); if (i >= 0) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o * 4); if (each) gl.vertexAttribDivisor(i, each); } o += n; } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     return { vao, buf, n: 0, bytes: 0, fill(data, mode = gl.DYNAMIC_DRAW) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, mode); gl.bindBuffer(gl.ARRAY_BUFFER, null); this.n = data.length / stride; this.bytes = data.byteLength; return this; }, draw(mode = gl.TRIANGLES, from = 0, count = this.n) { if (count <= 0) return; gl.bindVertexArray(vao); if (each) gl.drawArraysInstanced(mode, 0, 4, count); else gl.drawArrays(mode, from, count); gl.bindVertexArray(null); }, free() { gl.deleteBuffer(buf); gl.deleteVertexArray(vao); } }; }
 
-  // 指滅（odin-finger-strike.mjs，env.finger 開著才建）：連點打成功時取代斷界
+  // 指滅（odin-finger-strike.mjs，env.finger 開著才建）：任何手勢打成功時各半隨機取代斷界（12/31 使用者決定，不再綁連點）
   const finger = env.finger ? createFinger({ gl, crack: env.crack, ...env.audio, host: { shade, prog: () => prog.finger, grab: (...a) => grab(...a), blit: tex => { shade(prog.sprite, { uRes: [1, 1], uBox: [0, 0, 1, 1], uFlip: 1, uNeg: 0, uInv: 0, uK: 1, uTex: { unit: 0, tex } }); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
     own() { const q = ownScene(); if (!q.fb) { q.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, q.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, q.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); } return q; } } }) : null;
   // 資源：神力七成時開始（星雲在背景下載、解碼，出招不等圖）；一次只留一張星雲
@@ -722,7 +722,7 @@ export function installStrike(env) {
   // 按中之後放開、劃太短：節奏已經中了，負片與等級照留，graceMs 內再落指劃一刀照樣出招（使用者 12/25：點一下就放開，什麼都沒發生）。從第一次放開算，真的劃過（太短）才重新算
   let grace = 0, held = false; const linger = (text, again) => { held = false; ask = text; if (!grace || again) grace = now() + TIPS.graceMs; };
   const letGo = () => { grace = 0; held = false; hint.hide(); heart.drop(now()); if (S) S.fade = now(); else call(env.onEnd); }; // 沒出招就放開：光縫縮回去、負片收回主角、鏡頭接著走
-  const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.least) { letGo(); why(TIPS.none); return null; } const b = box(), mine = finger && lay?.kind === 'tap' && fits(b.w, b.h) && finger.ready() && prog.finger?.checked; const r = mine ? release(pts, lay, FINGER) : release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
+  const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.least) { letGo(); why(TIPS.none); return null; } const b = box(), mine = finger && fits(b.w, b.h) && finger.ready() && prog.finger?.checked && fingerRoll(); /* 任何手勢都抽：各半演指滅／斷界；橫式 fits 不過＝只能斷界 */ const r = mine ? release(pts, lay, FINGER) : release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
   const gate = crowdGate(); let watcher = null, pardoned = null;
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪

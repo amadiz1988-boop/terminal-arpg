@@ -1,4 +1,4 @@
-// G8L-294 大招「神王天威指滅」：斷界「連點」玩法打成功時改演這一招（odin-strike.mjs cast）。底片是影片（odin-finger-film.mjs），這裡把跟玩家有關的東西即時補上去：開頭負片與地面段用玩家當下的地圖、他自己的角色、收束時從外圈露出正在走的遊戲畫面。
+// G8L-294 大招「神王天威指滅」：任何手勢打成功時隨機改演這一招（12/31 使用者決定：不再綁連點，舊斷界／新指滅各半）（odin-strike.mjs cast）。底片是影片（odin-finger-film.mjs），這裡把跟玩家有關的東西即時補上去：開頭負片與地面段用玩家當下的地圖、他自己的角色、收束時從外圈露出正在走的遊戲畫面。
 // 傷害數字、中文總傷害、跳過、收據、死亡通知都沿用斷界的那一套（odin-strike.mjs），這裡只管畫面、玻璃裂痕的時刻與整支聲音。長相與時間照 12/29 定案的直式影片；格號一秒 30 格。
 // 沒備好（影片、聲音、字圖）、橫著拿、開關關著＝照舊演斷界。只有直式；橫式另外做。
 import { BLASTS, SIZE, createFilm, cropOf } from './odin-finger-film.mjs';
@@ -11,6 +11,8 @@ export const AT = Object.freeze({ lift: f(22), join: f(36), sky: f(56), ground: 
 export const FINGER = Object.freeze({ still: 733, word: 0, hold: 0, cut: 1, shatter: 1, join: Math.round(AT.touch * 1000) - 735, roll: Math.round((AT.sum - AT.touch) * 1000), sum: 2000, heal: Math.round((AT.end - AT.sum) * 1000) - 2000, open: AT.open * 1000, shut: AT.shut * 1000, stun: 560, pops: 1350, small: 0.6 });
 export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound-71b9b0da9e10.m4a?v=71b9b0da9e10', bytes: 302614 });
 export const fits = (w, h) => w > 0 && w / h < 0.75; // 影片是直的
+export const FINGER_CHANCE = 0.5; // 12/31 使用者決定：任何手勢觸發大招，舊斷界／新指滅先各半隨機
+export const fingerRoll = (random = Math.random) => random() < FINGER_CHANCE;
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const table = rows => n => { let i = 1; while (i < rows.length - 1 && rows[i][0] < n) i++; const [a, b] = [rows[i - 1], rows[i]], k = clamp((n - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k); };

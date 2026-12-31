@@ -2,7 +2,7 @@
 // 期望的出處＝12/29 定案的直式影片「完整版3」（659 格、21.97 秒：341 格戳穿大氣、475 觸地、493 震波、535 總傷害、589 光環、628 收完）與中控裁定：玻璃 14.8 秒初裂、裂到最後一刻才補、跳過照樣補玻璃、復原從外往中心。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AT, fallAt, FINGER, FINGER_FS, SOUND, createFinger, createTrack, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
+import { AT, fallAt, FINGER, FINGER_FS, SOUND, createFinger, createTrack, fingerRoll, fits, horizonAt, liftAt, lightAt, ringAt } from '../ops/ro-stack/dashboard/odin-finger-strike.mjs';
 import { fingerChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
 import { wearCrack } from '../ops/ro-stack/dashboard/odin-glass-crack.mjs';
 
@@ -21,6 +21,9 @@ test('三張表：頭尾停在頭尾、中間連續', () => {
 test('只有直的才演；開關預設開、記在這支裝置', () => {
   assert.ok(fits(393, 852) && fits(390, 699) && !fits(852, 393) && !fits(800, 1000) && !fits(0, 0)); const kept = {}, store = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
   assert.equal(fingerChoice('', store), true); assert.equal(fingerChoice('?finger=off', store), false); assert.equal(fingerChoice('', store), false); assert.equal(fingerChoice('?finger=on', store), true); assert.equal(fingerChoice('', store), true);
+});
+test('任何手勢各半隨機：抽選邊界 0.5', () => {
+  assert.equal(fingerRoll(() => 0), true); assert.equal(fingerRoll(() => 0.4999), true); assert.equal(fingerRoll(() => 0.5), false); assert.equal(fingerRoll(() => 0.9999), false);
 });
 test('著色器給手機看得懂：每一行真的換行、每個宣告的數字都有人給', () => { assert.ok(FINGER_FS.startsWith('#version 300 es\n')); assert.ok(!FINGER_FS.includes('\\n')); });
 
