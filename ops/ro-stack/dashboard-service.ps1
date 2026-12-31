@@ -171,6 +171,7 @@ $previousAuctionRoot=[Environment]::GetEnvironmentVariable('G8L_AUCTION_ASSET_RO
 $previousHost=$env:RO_DASHBOARD_HOST
 $previousNativeSupplyPolicy=$env:PA_NATIVE_SUPPLY_POLICY_ENABLED
 $previousHuntSafety=$env:PA_HUNT_SAFETY_V1_ENABLED
+$previousHuntBackup=$env:PA_HUNT_BACKUP_V1_ENABLED
 $previousPotion=$env:PA_POTION_ENABLED
 $previousM1AcceptanceFixture=$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED
 $previousTestFixtureCommands=$env:RO_TEST_FIXTURE_COMMANDS_ENABLED
@@ -182,6 +183,12 @@ $stackConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'st
 $env:PA_NATIVE_SUPPLY_POLICY_ENABLED=if($stackConfig.WebNativeSupplyPolicyEnabled){'1'}else{'0'}
 # HUNT_SETTINGS_V3: enable only together with the matching Native (start_farm huntSafety).
 $env:PA_HUNT_SAFETY_V1_ENABLED=if($stackConfig.WebHuntSafetyEnabled){'1'}else{'0'}
+$env:PA_HUNT_BACKUP_V1_ENABLED='0'
+try {
+  $huntRegistry=Get-Content -LiteralPath (Join-Path $projectRoot '.local/ro-stack/rathena/conf/persistent_agent_commands.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+  $huntFarm=@($huntRegistry.commands | Where-Object { $_.action -ceq 'start_farm' })
+  if($huntFarm.Count -eq 1 -and $huntFarm[0].payload.optional.backupSkillId -ceq 'integer'){$env:PA_HUNT_BACKUP_V1_ENABLED='1'}
+} catch { Write-Warning 'Backup skill disabled: command registry unavailable.' }
 # G8L-211: turn on together with Native battle config potion (new characters get no old red potions).
 $env:PA_POTION_ENABLED=if($stackConfig.WebPotionEnabled){'1'}else{'0'}
 $env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=if($stackConfig.WebM1AcceptanceFixtureEnabled){'1'}else{'0'}
@@ -228,6 +235,7 @@ try{
   if($null -eq $previousRelayPeer){Remove-Item Env:RO_DASHBOARD_RELAY_PEER -ErrorAction SilentlyContinue}else{$env:RO_DASHBOARD_RELAY_PEER=$previousRelayPeer}
   if($null -eq $previousNativeSupplyPolicy){Remove-Item Env:PA_NATIVE_SUPPLY_POLICY_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_NATIVE_SUPPLY_POLICY_ENABLED=$previousNativeSupplyPolicy}
   if($null -eq $previousHuntSafety){Remove-Item Env:PA_HUNT_SAFETY_V1_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_HUNT_SAFETY_V1_ENABLED=$previousHuntSafety}
+  if($null -eq $previousHuntBackup){Remove-Item Env:PA_HUNT_BACKUP_V1_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_HUNT_BACKUP_V1_ENABLED=$previousHuntBackup}
   if($null -eq $previousPotion){Remove-Item Env:PA_POTION_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_POTION_ENABLED=$previousPotion}
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
   if($null -eq $previousTestFixtureCommands){Remove-Item Env:RO_TEST_FIXTURE_COMMANDS_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=$previousTestFixtureCommands}
