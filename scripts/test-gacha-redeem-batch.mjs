@@ -24,8 +24,8 @@ const all = new Set(['NORMAL', 'BOSS', 'MVP', 'COSTUME']);
 test('only what Native accepts is offered', () => {
   const rows = rowsOf(snap([bag(N(0), 5, 1), bag(N(1), 5, 2, { favorite: 1 }), bag(N(2), 5, 3, { bound: 1 }), bag(N(3), 5, 4, { expireTime: 9 }), bag(D, 1, 5),
     bag(D, 1, 6, { equip: 1024 }), bag(D, 1, 7, { refine: 1 }), bag(D, 1, 8, { enchantGrade: 1 }), bag(D, 1, 9, { cards: [0, 0, 0, 4001] }),
-    bag(D, 1, 10, { options: [{ id: 3, value: 1, param: 0 }, ...identity(1).options.slice(1)] }), bag(E, 1, 11, { equipSwitch: 1 }), bag(400009, 1, 12), bag(501, 9, 13)], [box(B, 2, 0), box(E, 1, 1)]));
-  assert.deepEqual(rows.map(r => [r.source, r.index, r.tier, r.rate]), [[0, 1, 'NORMAL', 1], [0, 5, 'COSTUME', 3], [1, 0, 'BOSS', 10], [1, 1, 'COSTUME', 1]]);
+    bag(D, 1, 10, { options: [{ id: 3, value: 1, param: 0 }, ...identity(1).options.slice(1)] }), bag(E, 1, 11, { equipSwitch: 1 }), bag(400009, 1, 12), bag(501, 9, 13), bag(B, 2, 14), bag(M, 2, 15)], [box(B, 2, 0), box(E, 1, 1), box(N(5), 7, 2), box(M, 2, 3)]));
+  assert.deepEqual(rows.map(r => [r.source, r.index, r.tier, r.rate]), [[0, 1, 'NORMAL', 1], [0, 5, 'COSTUME', 3], [1, 1, 'COSTUME', 1], [1, 2, 'NORMAL', 1]]); // 倉庫一般卡進快速兌換；BOSS/MVP 不論背包倉庫都不進
   assert.deepEqual(gachaBatchRows({ ...snap([bag(N(0), 5, 1)]), consistent: false }, catalog, pools), []);
   assert.deepEqual(gachaBatchRows(snap([bag(N(0), 5, 1)]), null, pools), []);
 });
@@ -37,6 +37,15 @@ test('keep counts the bag and the storage together; a costume always leaves one'
   assert.equal(gachaBatchPlan(rows, all, 0).picks.find(p => p.itemId === D).amount, 1);
   assert.equal(gachaBatchPlan(rows, new Set(['NORMAL']), 0).cards, 8);
   assert.equal(gachaBatchPlan(rows, all, 99).cards, 0);
+});
+
+test('quick exchange: storage normal cards count, BOSS/MVP never do, locks and keep still hold', () => {
+  const rows = rowsOf(snap([bag(B, 5, 1), bag(M, 5, 2), bag(N(1), 3, 3), bag(N(2), 5, 4, { favorite: 1 })],
+    [box(N(0), 7, 0), box(B, 5, 1), box(M, 5, 2)]));
+  assert.deepEqual(gachaBatchPlan(rows, all, 1), { cards: 8, coins: 8, picks: [
+    { itemId: N(1), name: 'i' + N(1), tier: 'NORMAL', rate: 1, amount: 2, keep: 1 },
+    { itemId: N(0), name: 'i' + N(0), tier: 'NORMAL', rate: 1, amount: 6, keep: 1 }] });
+  assert.equal(gachaBatchPlan(rows, new Set(['BOSS', 'MVP']), 0).cards, 0);
 });
 
 test('1,000 cards of 300 kinds take 3 commands and keep one of each', async () => {
@@ -75,15 +84,15 @@ test('a refusal, a failed read and moved rows each stop the rest and report what
 });
 
 test('one command stays under the coin limit and names the storage only when it is used', () => {
-  const s = snap([bag(M, 400, 1)], [box(M, 400, 0)]), rows = rowsOf(s);
-  const first = gachaBatchPayload(s, rows, new Map([[M, 800]]));
-  assert.deepEqual(first.payload, { inventoryGeneration: 9, expectedCurrency: 30000, items: [[0, 1, M, 400], [1, 0, M, 200]], storageGeneration: 5 });
+  const s = snap([bag(N(0), 20000, 1)], [box(N(0), 20000, 0)]), rows = rowsOf(s);
+  const first = gachaBatchPayload(s, rows, new Map([[N(0), 40000]]));
+  assert.deepEqual(first.payload, { inventoryGeneration: 9, expectedCurrency: 30000, items: [[0, 1, N(0), 20000], [1, 0, N(0), 10000]], storageGeneration: 5 });
   assert.equal('storageGeneration' in gachaBatchPayload(s, rows, new Map([[M, 5]])).payload, false);
   assert.equal(gachaBatchPayload(s, rows, new Map([[N(0), 5]])), null);
 });
 
 const id = '12345678-1234-4234-8234-123456789abc', ACCOUNT = 2000001, CHAR = 150001;
-const body = { inventoryGeneration: 9, expectedCurrency: 16, items: [[0, 1, N(0), 6], [1, 4, B, 1]], storageGeneration: 5 };
+const body = { inventoryGeneration: 9, expectedCurrency: 7, items: [[0, 1, N(0), 6], [1, 4, N(1), 1]], storageGeneration: 5 };
 const receipt = (request = body, extra = {}) => { const amount = request.items.reduce((n, i) => n + i[3], 0), storage = 'storageGeneration' in request;
   return { schema: 'g8l125-gacha-receipt/1', commandId: id, requestId: id, operation: 'GACHA_REDEEM', accountId: ACCOUNT, charId: CHAR, resultingRevision: 7,
     status: 'CONFIRMED', outcome: 'CONFIRMED', reason: 'OK', mutated: true, currencyItemId: 60000, currencySpent: 0, currencyDelta: request.expectedCurrency, currencyBefore: 100,
@@ -118,13 +127,16 @@ test('the adapter admits the exact batch shape only, and only on a server that t
   const post = b => normalizeGachaIntent('service_gacha_redeem', { commandId: id, expectedRevision: 7, ...b });
   assert.deepEqual(post(body).payload, body);
   // Each case is valid but for the one thing it names.
-  const bagOnly = { inventoryGeneration: 9, expectedCurrency: 16, items: [[0, 1, N(0), 6]] }; assert.deepEqual(post(bagOnly).payload, bagOnly);
+  const bagOnly = { inventoryGeneration: 9, expectedCurrency: 6, items: [[0, 1, N(0), 6]] }; assert.deepEqual(post(bagOnly).payload, bagOnly);
   const items = { empty: [], many: Array.from({ length: 101 }, (_, i) => [0, i, N(0), 1]), repeated: [[0, 1, N(0), 1], [0, 1, N(0), 1]], source: [[2, 1, N(0), 1]], zero: [[0, 1, N(0), 0]],
     short: [[0, 1, N(0)]], text: [[0, 1, 'x', 1]] };
   for (const [name, value] of Object.entries(items)) assert.throws(() => post({ ...bagOnly, items: value }), /GACHA_PAYLOAD_INVALID/, name);
   for (const coins of [0, GACHA_BATCH.maxCoins + 1, undefined]) assert.throws(() => post({ ...bagOnly, expectedCurrency: coins }), /GACHA_PAYLOAD_INVALID/, String(coins));
   assert.throws(() => post({ ...bagOnly, storageGeneration: 5 }), /GACHA_PAYLOAD_INVALID/); assert.throws(() => post({ ...bagOnly, items: [[1, 1, N(0), 6]] }), /GACHA_PAYLOAD_INVALID/);
   assert.throws(() => post({ ...bagOnly, source: 'inventory' }), /GACHA_PAYLOAD_INVALID/);
+  // BOSS 計價（1 張 10 幣）與 MVP 計價（1 張 50 幣）的批次在伺服器端就被拒絕，不靠前端
+  assert.throws(() => post({ inventoryGeneration: 9, expectedCurrency: 10, items: [[0, 1, B, 1]] }), /GACHA_PAYLOAD_INVALID/);
+  assert.throws(() => post({ inventoryGeneration: 9, expectedCurrency: 50, items: [[1, 1, M, 1]], storageGeneration: 5 }), /GACHA_PAYLOAD_INVALID/);
   const admit = slots => admitGachaIntent({}, post(body), { readEntry: async () => ({ onHub: true, available: true, native: { revision: 7, inventoryGeneration: 9, admission: { service_gacha_redeem: true }, redeemBatchSlots: slots } }) });
   await admit(100); await admit(2);
   for (const slots of [undefined, 0, 1]) await assert.rejects(admit(slots), /GACHA_NATIVE_CONTRACT_PENDING/);
@@ -169,11 +181,10 @@ test('the quick sheet starts with normal cards and one of each kept', () => {
   const rows = rowsOf(snap([bag(N(0), 5, 1), bag(B, 3, 2), bag(D, 1, 3), bag(D, 1, 4)])), page = dom(); let got = null, at = 0;
   const sheet = openRedeemQuick(page, rows, { onConfirm: p => { got = p; }, now: () => at });
   assert.equal(sheet.plan().cards, 4); assert.match(page.host.textContent, /共 4 張，換 4 個/);
-  assert.equal(page.host.press('MVP').disabled, true);
+  assert.match(page.host.textContent, /一般卡（背包＋倉庫）/); assert.match(page.host.textContent, /BOSS／MVP 卡不會被快速換掉/);
+  assert.deepEqual(page.host.all().filter(n => n.tag === 'button' && /BOSS|MVP/.test(n.textContent)), [], 'no BOSS/MVP kind to pick');
   page.host.press('−'); assert.equal(sheet.plan().cards, 5); page.host.press('+');
-  page.host.press('BOSS'); assert.equal(sheet.plan().coins, 24);
-  page.host.press('兌換'); assert.equal(got, null, 'BOSS cards need the second answer'); at = 2000;
-  page.host.press('確定換掉'); assert.deepEqual([got.cards, got.coins], [6, 24]);
+  page.host.press('兌換'); assert.deepEqual([got.cards, got.coins], [4, 4], 'normal cards go straight on, BOSS card untouched');
   const plain = dom(); got = null; openRedeemQuick(plain, rows, { onConfirm: p => { got = p; } }); plain.host.press('兌換'); assert.equal(got.cards, 4);
 });
 
