@@ -2310,6 +2310,32 @@ function afkStatusLabel(state, activeTask = false) {
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
+const huntBuffIcon = Object.freeze({
+  33: ['angelus', '天使之障壁'], 75: ['gloria', '幸運之頌歌'], 155: ['shout', '大聲吶喊'],
+  355: ['aurablade', '靈氣劍'], 366: ['magicpower', '魔力增幅'], 380: ['truesight', '狙殺瞄準'], 475: ['preserve', '自由保護'],
+});
+let huntBuffDisplayKey = '';
+function paintHuntBuffIcons(state) {
+  const rail = $('#huntPassiveBuffs'), live = state?.derived;
+  if (!rail) return;
+  const map = live?.map ?? state?.character?.map;
+  const hunting = live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
+    (!live?.supplyPhase || live.supplyPhase === 'IDLE');
+  const icons = hunting && Array.isArray(live.passiveBuffs)
+    ? live.passiveBuffs.filter(([id]) => Object.hasOwn(huntBuffIcon, id)) : [];
+  const key = JSON.stringify(icons);
+  if (key === huntBuffDisplayKey) return;
+  huntBuffDisplayKey = key;
+  rail.hidden = icons.length === 0;
+  rail.replaceChildren(...icons.map(([id, level]) => {
+    const [asset, name] = huntBuffIcon[id], image = document.createElement('img');
+    image.src = '/ro/client/status/' + asset + '.png';
+    image.alt = name + ' Lv ' + level;
+    image.title = image.alt;
+    image.width = image.height = 30;
+    return image;
+  }));
+}
 function renderAfkStatus(state, activeTask = false) { StateDelta.renderNativeBehavior(stateDeltaClient?.behavior(state?.character?.charId), behavior => setAfkStatus(afkStatusLabel(behavior, activeTask)), () => { afkLabelHold?.reset(); writeAfkStatus(null); }); }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
@@ -3142,6 +3168,7 @@ function applyStateBody(incoming) {
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state; primeNpcVoices();
+  paintHuntBuffIcons(state);
   globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));

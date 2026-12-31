@@ -1,0 +1,62 @@
+{
+  "source": "Native status.yml → client status icon map → verified client TGA",
+  "runtime": "/ro/client/status/",
+  "icons": {
+    "33": {
+      "status": "EFST_ANGELUS",
+      "source": "data0.grf:data\\texture\\effect\\안젤루스.tga",
+      "sourceSha256": "d9ed9a6d7deacfd3841493b63de6e30cbe7a3a2a1202bf579af487a11259f3dd",
+      "file": "angelus.png",
+      "sha256": "4425db7979dc864e4781e05c2db33610c63cacf8ec5e00022e3c576a7bcae31e",
+      "bytes": 631
+    },
+    "75": {
+      "status": "EFST_GLORIA",
+      "source": "data0.grf:data\\texture\\effect\\글로리아.tga",
+      "sourceSha256": "0f0c38cf25a6283a8b158439aef357765da98188251732853a26898ec5502dcb",
+      "file": "gloria.png",
+      "sha256": "6d004bd9386900cb92f6d00fe2f36d2791e8161c619c47f164dd65591984feaf",
+      "bytes": 684
+    },
+    "155": {
+      "status": "EFST_SHOUT",
+      "source": "data0.grf:data\\texture\\effect\\고성지르기.tga",
+      "sourceSha256": "bb44c2b215bc295c2f79674de8c5de46c7986d90ccaa7dbc2032f5c34c4ab8e9",
+      "file": "shout.png",
+      "sha256": "70cdf35c55b93138a15429319b8a8440ea2f216e0c0c6e9b1c35b35f51ba4fc4",
+      "bytes": 591
+    },
+    "355": {
+      "status": "EFST_AURABLADE",
+      "source": "data0.grf:data\\texture\\effect\\icon04.tga",
+      "sourceSha256": "1ccde300d28379e8f05943994e5ab5c6e5d2d3500d7dfb2a8019c96ad16adc7d",
+      "file": "aurablade.png",
+      "sha256": "90df86a8636e21b0285f56162dbb27eb9f5232902ccbb2f6e36db77ecc48a6e5",
+      "bytes": 1435
+    },
+    "366": {
+      "status": "EFST_MAGICPOWER",
+      "source": "data0.grf:data\\texture\\effect\\마법력증폭.tga",
+      "sourceSha256": "be7d72dd4ae1498758b84c0428621b7a0143d66d3acda5928a6e01ecb1ee3d83",
+      "file": "magicpower.png",
+      "sha256": "91df55d0c084e23e7ae15dca91ffcb5cdb969d3e192b4dfab5a11546c63d96fd",
+      "bytes": 1727
+    },
+    "380": {
+      "status": "EFST_TRUESIGHT",
+      "source": "data0.grf:data\\texture\\effect\\icon09.tga",
+      "sourceSha256": "e5f7d6e5e66e175d5dec85863865b9cf642c643892dddfad7c9ad1a9bc66f9a4",
+      "file": "truesight.png",
+      "sha256": "b48edde35208487dc2108f1d0178f1d7cb9e901f18bf1445d1233b5652939647",
+      "bytes": 1042
+    },
+    "475": {
+      "status": "EFST_PRESERVE",
+      "source": "data0.grf:data\\texture\\effect\\i_프리저브.tga",
+      "sourceSha256": "6cfe2791a3e37d152fb7a4b73b2337809de1c490e3a822b75fbd7ed685d82026",
+      "file": "preserve.png",
+      "sha256": "7ae59c9925f5ccf6463093cb7952676981024617c2ea2630fbc690b04da10cb8",
+      "bytes": 1303
+    }
+  }
+}

@@ -203,7 +203,9 @@ const photoNextFrame = async page => {
   await settle(page); await press(page, '全螢幕'); await settle(page);
   await page.evaluate(() => window.frame()); await settle(page); await settle(page); // shown: the buffer is given up
   await press(page, '拍照'); await settle(page);
+  assert.equal(await page.locator('#win').getAttribute('data-odin-capture'), '');
   await page.evaluate(() => window.frame());
+  await page.waitForFunction(() => !document.getElementById('win').hasAttribute('data-odin-capture'));
   await page.waitForFunction(() => window.blobs.length > 0, null, { timeout: 5000 }).catch(() => {});
   const got = await page.evaluate(async () => { const b = await createImageBitmap(window.blobs[0]), o = document.createElement('canvas'), g = o.getContext('2d'); o.width = b.width; o.height = b.height; g.drawImage(b, 0, 0); return [window.blobs.length, b.width, b.height, ...g.getImageData(20, 15, 1, 1).data]; });
   assert.deepEqual(got, [1, 40, 30, 0, 255, 0, 255], 'one photo, the frame just drawn');
@@ -215,11 +217,13 @@ const video = async page => {
   const filmed = () => page.waitForFunction(() => { window.draw(); return window.recorded > 0; }, null, { polling: 50, timeout: 20000 }); // the canvas changes like a game's
   await press(page, '錄影');
   assert.deepEqual(await recording(), [true, true]);
+  assert.equal(await page.locator('#win').getAttribute('data-odin-capture'), '');
   assert.equal(await page.evaluate(() => window.recordedFrom), 'c', 'the game canvas only (no minimap, no buttons)');
   await filmed();
   const [manual] = await Promise.all([page.waitForEvent('download'), press(page, '錄影')]);
   assert.match(manual.suggestedFilename(), /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.(webm|mp4)$/);
   assert.deepEqual(await recording(), [false, false]);
+  assert.equal(await page.locator('#win').getAttribute('data-odin-capture'), null);
   await press(page, '錄影'); await filmed();
   await page.clock.runFor(59999);
   assert.deepEqual(await recording(), [true, true], 'still recording before 60 s');

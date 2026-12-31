@@ -602,6 +602,45 @@ test('numeric Native rows preserve learned hunt pickers and passive log presenta
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 });
+test('original passive buff icons only show beside the hunt during field combat', {timeout: 60000}, async () => {
+  const {createRequire} = await import('node:module');
+  const {startServer, openPage, PHONE, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');
+  const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const server = await startServer(), browser = await chromium.launch();
+  try {
+    for (const viewport of [PHONE, DESKTOP]) {
+      const page = await openPage(browser, server, viewport);
+      await page.locator('[data-tab="hunt"]').first().evaluate(node => node.click());
+      const show = (patch = {}) => page.evaluate(patch => paintHuntBuffIcons({
+        derived: {runtimePhase: 'AUTO_FARM', map: 'prt_fild08', grindMap: 'prt_fild08', passiveBuffs: [[33, 8, 99]], ...patch},
+      }), patch);
+      const rail = page.locator('#huntPassiveBuffs');
+      await show();
+      assert.equal(await rail.isVisible(), true);
+      assert.equal(await rail.locator('img').getAttribute('src'), '/ro/client/status/angelus.png');
+      assert.equal(await rail.locator('img').getAttribute('alt'), '天使之障壁 Lv 8');
+      const iconBox = await rail.locator('img').boundingBox();
+      const combatBox = await page.locator('#hunt .combat-window').boundingBox();
+      assert.ok(iconBox.x >= combatBox.x && iconBox.x < combatBox.x + 40);
+      await rail.evaluate(node => node.parentElement.setAttribute('data-odin-capture', ''));
+      assert.equal(await rail.isVisible(), false);
+      await rail.evaluate(node => node.parentElement.removeAttribute('data-odin-capture'));
+      assert.equal(await rail.isVisible(), true);
+      await page.evaluate(() => document.body.append(Object.assign(document.createElement('div'), {className: 'odin-fs-sheet'})));
+      assert.equal(await rail.isVisible(), false);
+      await page.locator('.odin-fs-sheet').evaluate(node => node.remove());
+      await show({map: 'g8l_hub'});
+      assert.equal(await rail.isVisible(), false);
+      await show({runtimePhase: 'IDLE'});
+      assert.equal(await rail.isVisible(), false);
+      await show({supplyPhase: 'SUPPLY'});
+      assert.equal(await rail.isVisible(), false);
+      await show({passiveBuffs: []});
+      assert.equal(await rail.isVisible(), false);
+      await page.close();
+    }
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+});
 test('missing Native points render unavailable without inventing a point fact', {timeout: 60000}, async () => {
   const {createRequire} = await import('node:module');
   const {startServer, openPage, DESKTOP} = await import('./lib/top-bar-browser-checks.mjs');

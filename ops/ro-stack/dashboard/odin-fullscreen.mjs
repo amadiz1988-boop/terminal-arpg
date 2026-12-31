@@ -85,6 +85,8 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   const flying = () => { try { return drone() ?? null; } catch { return null; } };
   const tour = createDroneTour({ doc, store: view.localStorage, flying: () => flying() !== null, piloted: () => flying()?.auto?.() === true, gyroOn: () => gyro !== null });
   let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
+  let photoPending = false;
+  const paintCapture = () => win.toggleAttribute('data-odin-capture', photoPending || recorder !== null);
   let directed = false; // 沉浸模式 is on
   const store = view.localStorage;
   let folded = false; try { folded = store?.getItem(FOLD_KEY) === '1'; } catch { /* storage unavailable: open */ }
@@ -101,6 +103,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     bar.dataset.mode = mode;
     for (const node of bar.children) node.hidden = !node.dataset.modes.split(' ').includes(mode) || (node === button('rec') && !recordable());
     button('rec').classList.toggle('is-recording', recorder !== null);
+    paintCapture();
     button('immersive').setAttribute('aria-pressed', String(directed));
     // town-auto（使用者 12/22）：城鎮裡同一顆鈕循環 角色視角 → 自動探索 → 主動探索（搖桿）→ 角色視角；鈕上寫現在是哪一段（自動／主動），狩獵照舊只有圖示
     const p = directed ? flying() : null, stage = !p ? '' : p.auto?.() ? '自動' : '主動', name = stage ? `沉浸探索：${stage}中，再按${stage === '自動' ? '換主動（搖桿）' : '回角色視角'}` : '沉浸模式';
@@ -234,9 +237,19 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   // M26 (G8L-211 R4-7): toBlob, not Legacy's toDataURL -> atob -> bytes (ScreenShot.js:91-101): no base64 string, binary string and byte copy of a big PNG
   // (2～4× its size at once). The preview is an object URL (showSheet gives it back on 關閉); 儲存照片 still shares in its own tap (the sheet's).
   function photo() {
+    if (photoPending) return;
+    photoPending = true;
+    paintCapture();
+    const release = () => { photoPending = false; paintCapture(); };
     drawn(() => {
       const c = canvas();
-      try { c?.toBlob?.(blob => { if (blob?.type === 'image/png') deliver(new view.File([blob], fileName('png'), { type: 'image/png' })); }, 'image/png'); } catch { /* a tainted canvas: nothing to save */ }
+      try {
+        if (!c?.toBlob) { release(); return; }
+        c.toBlob(blob => {
+          try { if (blob?.type === 'image/png') deliver(new view.File([blob], fileName('png'), { type: 'image/png' })); }
+          finally { release(); }
+        }, 'image/png');
+      } catch { release(); }
     });
   }
   function record() {

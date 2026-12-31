@@ -1,4 +1,22 @@
 /* G8L-211 奧丁之眼 MVP：LOG 標題列的 ᛟ 開關＋開眼時的上下兩層畫布（odin-eye.js）。 */
+#game .combat-window > .hunt-passive-buffs {
+  position: absolute;
+  z-index: 9;
+  inset-inline-start: max(8px, env(safe-area-inset-left));
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, 30px);
+  align-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+#game .hunt-passive-buffs img { object-fit: contain; filter: drop-shadow(0 1px 2px #000a); }
+#game .combat-window > .hunt-passive-buffs[hidden],
+#game .combat-window[data-odin-capture] > .hunt-passive-buffs,
+html.odin-fs-bare #game .combat-window > .hunt-passive-buffs,
+body:has(.odin-fs-sheet) #game .combat-window > .hunt-passive-buffs { display: none; }
 #game .log-titlebar .odin-eye-toggle {
   display: inline-flex;
   align-items: center;
