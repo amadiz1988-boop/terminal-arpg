@@ -32,7 +32,10 @@ export function normalizeGachaIntent(action, body) {
     payload = { inventoryGeneration: body.inventoryGeneration };
     if (body.items !== undefined) { // G8L-289 P0: many slots; Native re-checks each one and the total
       const u32 = v => int(v) && v <= 4294967295, slots = new Set();
+      // 快速兌換只收一般卡（1 幣）與重複時裝（至多 3 幣）：總價高於每張 3 幣的批次必含 BOSS／MVP 計價，伺服器端直接拒絕（使用者 2026-12-31）。
+      // Native 仍逐格核對總價，低報總價也過不了 Native 那一關。
       if (!Array.isArray(body.items) || !body.items.length || body.items.length > GACHA_BATCH.maxSlots || !int(body.expectedCurrency, 1) || body.expectedCurrency > GACHA_BATCH.maxCoins ||
+          (Array.isArray(body.items) && body.items.every(i => Array.isArray(i) && int(i[3])) && body.expectedCurrency > body.items.reduce((n, i) => n + i[3], 0) * 3) ||
           !body.items.every(i => Array.isArray(i) && i.length === 4 && i.every(u32) && i[0] <= 1 && i[2] > 0 && i[3] > 0 && i[3] <= 30000 && slots.size < slots.add(i[0] + ':' + i[1]).size) ||
           (body.items.some(i => i[0] === 1) ? !int(body.storageGeneration, 1) : body.storageGeneration !== undefined)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
       payload = { ...payload, expectedCurrency: body.expectedCurrency, items: body.items, ...(body.storageGeneration ? { storageGeneration: body.storageGeneration } : {}) };
