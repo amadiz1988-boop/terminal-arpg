@@ -1,3 +1,13 @@
+## 2027-01-01 02:55:12 +08:00 | 完成（七招光環網頁重連修正與離線驗證）
+- Linear 任務：G8L-295
+- 做了什麼：Noether 確認同角重連首幀的空值被舊合併規則略過，已只針對 Native 送來的被動增益空值清除舊圖示。來源文字已在最終測試正確顯示。model=雲端預設 effort=雲端預設
+- 分支與 commit：feat/G8L-295-learned-hunt-skills，獨立 Web 8b4be479030fa949d7544c349ca3ba63e7e247b5，基準 f9783ddd。
+- 推送結果：僅推 control-log，Web 來源及鏡映待修正版 Native 對帳，舊鏡映不採用。
+- 部署：無。ee75bfbf 不作正式切換。
+- 測試結果：1440 和 393 兩種寬度，實際通知器封包離線重播與回歸共 7/7。首幀、後續補送、同級更換來源、撤銷、切角皆已核實。見 E:/codex-task-data/g295-b111-current-rc/web-release/native-web-wire-tests.log、web-verified-source.json。Popper 未核實可供 155 或 156 立即登入的合法專用身分，霸體 8 有專用名冊待核租約。
+- 下一步：Boyle 在 g295-b111-native-release/recheck-ee75 修正裝備觸發與原有狀態。Noether 接修正版後核對介面並重新封版。Confucius 另處理盾系來源保護。PC10 保留正式准入。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 02:52:24 +08:00 | 卡住（七招光環候選驗收）
 - Linear 任務：G8L-295
 - 做了什麼：Boyle 完成 29、33、34、66、75、155、111 的滿包續送修正與完整建置。Noether 負責最終跨端驗收。Volta 複核原有裝備效果，Confucius 已分離 8 與盾系旗標。model=雲端預設 effort=雲端預設
