@@ -100,6 +100,7 @@ export function gachaRowsReached(rows, command) {
 }
 // G8L-289 P0: one command for many slots (Native docs/contracts/g8l289-gacha-redeem-batch.md). Native refuses the whole batch when one
 // slot cannot go or the total is not the confirmed one, so only what it accepts is listed here.
+// 使用者 2026-12-31: 快速兌換只換背包與倉庫的一般卡（與重複時裝）；BOSS／精英卡與 MVP 卡不論在背包或倉庫都不進快速兌換，要換請手動選取。
 export const GACHA_BATCH = Object.freeze({ maxSlots: 100, maxCoins: 30000, costumeRates: Object.freeze({ D: 3, E: 1 }) });
 export function gachaBatchRows(snapshot, catalog, pools) {
   const tiers = snapshot?.consistent ? gachaCardTiers(catalog) : null;
@@ -108,7 +109,7 @@ export function gachaBatchRows(snapshot, catalog, pools) {
   const free = i => i.equip === 0 && i.equipSwitch === 0 && i.favorite === 0 && i.bound === 0 && i.expireTime === 0 && i.cards.every(id => id === 0);
   return ['inventory', 'storage'].flatMap((source, code) => (snapshot[source] || []).flatMap(row => {
     const i = row.itemIdentity, card = tiers.get(row.itemId), costume = costumes.get(row.itemId);
-    if (!card && !costume || !validItemIdentity(i) || i.itemId !== row.itemId || !free(i)) return [];
+    if (card && card !== 'NORMAL' || !card && !costume || !validItemIdentity(i) || i.itemId !== row.itemId || !free(i)) return []; // BOSS/MVP: manual only
     if (!card && (i.refine !== 0 || i.enchantGrade !== 0 || i.options.some(o => o.id !== 0))) return []; // enchanted costumes stay
     return [{ source: code, index: row[source + 'Index'], itemId: row.itemId, name: row.name, amount: row.amount, tier: card || 'COSTUME',
       rate: card ? GACHA_POLICY.rates[card] : GACHA_BATCH.costumeRates[costume] }];
@@ -117,7 +118,7 @@ export function gachaBatchRows(snapshot, catalog, pools) {
 // What the player picked: whole kinds, `keep` of every item left (a costume always leaves one, for the collection).
 export function gachaBatchPlan(rows, tiers, keep) {
   const items = new Map();
-  for (const r of rows) if (tiers.has(r.tier)) {
+  for (const r of rows) if (tiers.has(r.tier) && r.tier !== 'BOSS' && r.tier !== 'MVP') { // precious cards never enter a quick plan, even if asked
     const item = items.get(r.itemId) ?? { itemId: r.itemId, name: r.name, tier: r.tier, rate: r.rate, amount: 0 };
     item.amount += r.amount; items.set(r.itemId, item);
   }
@@ -483,7 +484,7 @@ export function confirmPreciousRedeem(page, picks, onYes, { now = () => performa
   no.focus?.();
   return { yes, no };
 }
-const BATCH_KINDS = [['NORMAL', '一般卡'], ['BOSS', 'BOSS 卡'], ['MVP', 'MVP 卡'], ['COSTUME', '重複時裝']];
+const BATCH_KINDS = [['NORMAL', '一般卡（背包＋倉庫）'], ['COSTUME', '重複時裝']]; // BOSS/MVP 卡不進快速兌換（使用者 2026-12-31）
 export function openRedeemQuick(page, rows, { onConfirm, now } = {}) {
   const { make, button, box, close } = redeemDialog(page, 'iosx-sheet iosx-quick-sheet', 'dialog');
   const chosen = new Set(['NORMAL']); let keep = 1; // 使用者 12/30: normal cards only, one of each stays
@@ -506,7 +507,7 @@ export function openRedeemQuick(page, rows, { onConfirm, now } = {}) {
   };
   const keepRow = make('div', 'iosx-keep'); keepRow.append(make('span', '', '每種留幾張'), step);
   const buttons = make('div', 'iosx-alert-btns'); buttons.append(button('取消', '', close), go);
-  box.append(make('div', 'iosx-sheet-t', '快速換代幣'), kinds, keepRow, make('p', 'iosx-quick-note', '上鎖、裝備中、附魔過的不會換。時裝每種至少留 1 件。'), sum, buttons);
+  box.append(make('div', 'iosx-sheet-t', '快速換代幣'), kinds, keepRow, make('p', 'iosx-quick-note', '只換背包與倉庫的一般卡，BOSS／MVP 卡不會被快速換掉，要換請手動選取。上鎖、裝備中、附魔過的不會換。時裝每種至少留 1 件。'), sum, buttons);
   draw(); go.focus?.();
   return { plan: () => plan(chosen) };
 }

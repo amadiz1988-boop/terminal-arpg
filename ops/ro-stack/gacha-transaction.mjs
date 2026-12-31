@@ -1,5 +1,6 @@
 // G8L-125 transport only. Native owns admission, prices, inventory and outcome.
 import { GACHA_POLICY, GACHA_BATCH, validGachaBatchReceipt, validGachaDrawReceipt } from './dashboard/poc/gacha-v1/gacha-client.mjs';
+import cardPools from './dashboard/card-synthesis-pools.json' with { type: 'json' };
 import { readGachaEntry, serveGachaMedia } from './gacha-media.mjs';
 export { GACHA_POLICY };
 export { readGachaNativeModel } from './gacha-read-model.mjs';
@@ -12,6 +13,9 @@ export const GACHA_PENDING_DECISIONS = Object.freeze({});
 const fail = (status, message, admission) => { throw Object.assign(new Error(message), { status, statusCode: status, ...(admission ? { admission } : {}) }); };
 const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// A mixed batch can average under three coins even at the correct BOSS/MVP rate.
+const manualOnlyCards = new Set([...cardPools.pools.BOSS.cards, ...cardPools.pools.MVP.cards]);
 
 export function normalizeGachaIntent(action, body) {
   if (!isGachaAction(action)) fail(422, 'invalid_transition', 'refused');
@@ -34,6 +38,8 @@ export function normalizeGachaIntent(action, body) {
       const u32 = v => int(v) && v <= 4294967295, slots = new Set();
       if (!Array.isArray(body.items) || !body.items.length || body.items.length > GACHA_BATCH.maxSlots || !int(body.expectedCurrency, 1) || body.expectedCurrency > GACHA_BATCH.maxCoins ||
           !body.items.every(i => Array.isArray(i) && i.length === 4 && i.every(u32) && i[0] <= 1 && i[2] > 0 && i[3] > 0 && i[3] <= 30000 && slots.size < slots.add(i[0] + ':' + i[1]).size) ||
+          body.items.some(i => manualOnlyCards.has(i[2])) ||
+          body.expectedCurrency > body.items.reduce((n, i) => n + i[3], 0) * 3 ||
           (body.items.some(i => i[0] === 1) ? !int(body.storageGeneration, 1) : body.storageGeneration !== undefined)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
       payload = { ...payload, expectedCurrency: body.expectedCurrency, items: body.items, ...(body.storageGeneration ? { storageGeneration: body.storageGeneration } : {}) };
     } else if (body.source !== undefined) {
