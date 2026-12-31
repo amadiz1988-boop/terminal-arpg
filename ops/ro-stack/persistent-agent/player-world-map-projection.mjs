@@ -98,7 +98,7 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
     const summary = mapInfo.maps[map] ?? { id: map, name: mapNames[map] ?? map };
     const locationClass = fieldSaveHubs.has(map) ? 'FIELD_SAVE_HUB'
       : townFlagMaps.has(map) || nonFlagTowns.has(map) ? 'ACTUAL_TOWN' : 'SERVICE_HUB';
-    const row = { map, name: summary.name, kind: 'town', locationClass,
+    const row = { map, name: summary.name, kind: 'town', locationClass, townFlag: townFlagMaps.has(map), // MF_TOWN：Native 對這種城鎮接受任意落點；沒有的（夢羅克、莫斯科等）只接受卡普拉存點（command-admission.mjs）
       kafraSaveService: true, farmable: false, farmSelectionAvailable: false,
       townTeleportAvailable: true, minLevel: null,
       landing: { x: savedPoint.x, y: savedPoint.y, source: savedPoint.source },
@@ -113,7 +113,7 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
   const izludeCatalog = catalog.get('izlude');
   if (!townRows.has('izlude') && izludeCatalog?.townTeleportAvailable &&
       passableTownCell(mapCache, 'izlude', izlude.saveX, izlude.saveY)) {
-    const row = { ...izludeCatalog, locationClass: 'ACTUAL_TOWN',
+    const row = { ...izludeCatalog, locationClass: 'ACTUAL_TOWN', townFlag: townFlagMaps.has('izlude'),
       landing: { x: izlude.saveX, y: izlude.saveY, source: 'rathena-kafra-save:izlude' },
       savedPoint: { map: 'izlude', x: izlude.saveX, y: izlude.saveY } };
     townRows.set('izlude', row);
@@ -121,7 +121,7 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
   }
   // The World Tree is an unconditional return destination, independent of
   // Kafra save scripts, map-cache entries and ordinary map eligibility.
-  const hub = { map: 'g8l_hub', name: '世界樹', kind: 'town',
+  const hub = { map: 'g8l_hub', name: '世界樹', kind: 'town', townFlag: false,
     locationClass: 'SERVICE_HUB', kafraSaveService: false,
     farmable: false, farmSelectionAvailable: false, townTeleportAvailable: true,
     minLevel: null, landing: { x: 200, y: 170, source: 'world-tree:g8l_hub' },

@@ -50,7 +50,7 @@ async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live�
     const a = S.aimOf(e, mid(e), { elev: 40, az: 100, night: 0, cover: 0 }); assert.ok(Number.isFinite(a.yaw) && a.pitch >= 90 && a.pitch <= 230);
     // 三種狀態與「去不去得了」
     assert.deepEqual([e.phases.announce, mid(e), e.phases.clear - 1].map(t => L.pinState(e, t)), ['soon', e.phases.clear - mid(e) < 4 * MIN ? 'ending' : 'live', 'ending']);
-    assert.equal(L.tripFor(e, e.phases.clear, { map: 'x' }), null); const to = V.visitOf(e) ?? { map: 'spot_map', at: [1, 2], action: 'spot' }; assert.equal(V.visitOf(e) === null, /_fild\d/.test(e.map) && !VIEW_SPOTS[e.map], '沒有觀賞區的野外只播報'); if (VIEW_SPOTS[e.map]) assert.ok(VIEW_SPOTS[e.map].spots.some(s => s.x === e.view.x && s.y === e.view.y), '站位就是觀賞區那幾個點'); if (!V.visitOf(e)) assert.equal(L.tripFor(e, mid(e), { map: 'x' }), null, '沒有目的地就不出按鈕'); assert.equal(L.tripFor(e, mid(e), { map: 'x' }, null), null); assert.deepEqual(V.visitOf(e, [e.map]), { map: e.map, at: [e.view.x, e.view.y], action: 'town' }, '填一筆就有'); assert.match(L.tripFor(e, mid(e), { map: to.map }, to).why, /已經在/); assert.match(L.tripFor(e, e.phases.announce + 1, { map: 'x' }, to).why, /還沒開始/); if (e.kind !== 'meteors') assert.match(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why, /還沒開始/); else assert.equal(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why === null, Sky.environment(e.map, e.phases.warn - 1).tod.night > 0.75, '流星雨預報期天黑了就能去'); assert.deepEqual(L.tripFor(e, mid(e), { map: 'x' }, to), { text: '飛到現場看', why: null, to });
+    assert.equal(L.tripFor(e, e.phases.clear, { map: 'x' }), null); const to = V.visitOf(e) ?? { map: 'spot_map', at: [1, 2], action: 'spot' }; assert.equal(V.visitOf(e) === null, /_fild\d/.test(e.map) && !VIEW_SPOTS[e.map], '沒有觀賞區的野外只播報'); if (VIEW_SPOTS[e.map]) assert.ok(VIEW_SPOTS[e.map].spots.some(s => s.x === e.view.x && s.y === e.view.y), '站位就是觀賞區那幾個點'); if (!V.visitOf(e)) assert.equal(L.tripFor(e, mid(e), { map: 'x' }), null, '沒有目的地就不出按鈕'); assert.equal(L.tripFor(e, mid(e), { map: 'x' }, null), null); assert.deepEqual(V.visitOf(e, [e.map]), { map: V.visitMapOf(e.map), at: [e.view.x, e.view.y], action: 'town' }, '填一筆就有；遺跡改飛夢羅克城鎮'); assert.match(L.tripFor(e, mid(e), { map: to.map }, to).why, /已經在/); assert.match(L.tripFor(e, e.phases.announce + 1, { map: 'x' }, to).why, /還沒開始/); if (e.kind !== 'meteors') assert.match(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why, /還沒開始/); else assert.equal(L.tripFor(e, e.phases.warn - 1, { map: 'x' }, to).why === null, Sky.environment(e.map, e.phases.warn - 1).tod.night > 0.75, '流星雨預報期天黑了就能去'); assert.deepEqual(L.tripFor(e, mid(e), { map: 'x' }, to), { text: '飛到現場看', why: null, to });
   }
   assert.equal(S.columnSeen([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0], [0, 500], 0, 10, 2), false, '在背後不畫');
 }
@@ -83,6 +83,11 @@ void test('飛到現場：落點只由伺服器排的事件決定；過期、關
   const press = async (view, body) => { try { await make(view).admitCommandRow(row, { characterId: 7, accountId: 1 }, { mapId: e.map, commandId: id, ...body }); return sent.pop(); } catch (error) { return error.code ?? error.message; } };
   const plain = await press(real, {}); assert.deepEqual([plain.anchorX, plain.anchorY], [1, 2]); const there = await press(real, { weatherEvent: e.id }); assert.deepEqual([there.anchorX, there.anchorY], [e.view.x, e.view.y]);
   assert.deepEqual({ ...there, anchorX: 1, anchorY: 2 }, plain, '只有落點不同'); assert.equal(await press(real, { weatherEvent: 'nope' }), 'WEATHER_EVENT_OVER'); assert.equal(await press(() => null, { weatherEvent: e.id }), 'WEATHER_EVENT_OVER');
+  // 沒有 MF_TOWN 的城鎮（夢羅克）：觀賞點不是卡普拉存點，Native 會回 TOWN_DESTINATION_REQUIRED，落點退回存點；觀賞點剛好是存點就照用
+  const noFlag = async view => { const sent2 = [], make2 = createCommandAdmission({ capabilities: { read: () => ({ controller: 'SERVER_AGENT', resident: true, rolloutAllowed: true }) }, currentRevision: () => 41, mapRow: (kind, mapId) => (kind === 'town' && mapId === 'morocc' ? { landing: { x: 156, y: 46 }, townFlag: false, saveDestinations: [{ x: 156, y: 46 }, { x: 157, y: 272 }] } : null), farmProfile: async () => ({}), enqueue: async (_a, _c, _b, payload) => { sent2.push(payload); return { ok: true }; }, refuse: (status, code, mark) => Object.assign(new Error(code), { statusCode: status, code, mark }), weatherView: () => view });
+    await make2.admitCommandRow(row, { characterId: 7, accountId: 1 }, { mapId: 'morocc', commandId: id, weatherEvent: 'bloodmoon-test' }); return sent2.pop(); };
+  const fellBack = await noFlag({ x: 66, y: 73 }); assert.deepEqual([fellBack.anchorX, fellBack.anchorY], [156, 46], '夢羅克觀賞點退回卡普拉存點');
+  const atSave = await noFlag({ x: 157, y: 272 }); assert.deepEqual([atSave.anchorX, atSave.anchorY], [157, 272], '觀賞點是存點就照用');
   const text = JSON.parse(read('ops/ro-stack/dashboard/reason-text.json')); assert.ok(flat(text).includes('WEATHER_EVENT_OVER'));
 });
 void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的索引就是清單那一份', async () => {
@@ -123,4 +128,17 @@ void test('雷暴：閃電照時刻表畫、中間只暗一半；雲裡的只亮
   assert.equal(bolt.frame({ strike: null, now: 1, view: id, proj: id, groundAt: () => 0 }), 0); assert.equal(drawn.length, 0, '沒有閃電＝一個指令都不送');
   for (const kind of ['near', 'far']) { assert.equal(frame(kind), 2); assert.deepEqual(drawn, [6, boltVertices]); } assert.equal(frame('cloud'), 1); assert.deepEqual(drawn, [6]); frame('cloud'); assert.equal(heard.length, 3, '一道只響一次'); frame('near'); const [full] = glow; frame('near', { calm: true }); assert.equal(glow[0], full / 2, '減少動態減半');
   assert.equal(readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8').includes('&& !env.ownThunder ? plan.tier : -1'), true);
+});
+
+void test('飛到現場：全部地點逐一查，出按鈕的一定飛得到（2026-12-31 夢羅克血月）', () => {
+  // 彩虹橋飛得到的圖：有 MF_TOWN 的城鎮（任意落點）、夢羅克（沒有 MF_TOWN，落點退回存點）、觀賞區野外。清單外的一律不出按鈕
+  const flyable = new Set(['alberta', 'prontera', 'payon', 'geffen', 'einbroch', 'amatsu', 'louyang', 'gonryun', 'morocc', ...V.WILD_VIEWS]);
+  for (const [place, spots] of Object.entries(V.PLACES)) for (const s of spots) {
+    if (s.todo) continue; // todo 不排，不會出按鈕
+    const to = V.visitOf({ map: s.map, view: { x: s.view[0], y: s.view[1] } });
+    if (/_fild\d/.test(s.map) && !V.WILD_VIEWS.includes(s.map)) { assert.equal(to, null, `${place} ${s.map} 沒有觀賞區不出按鈕`); continue; }
+    assert.ok(to && flyable.has(to.map), `${place} ${s.map} 飛去 ${to?.map}，彩虹橋到不了`);
+  }
+  assert.equal(V.visitMapOf('moc_ruins'), 'morocc', '遺跡改飛夢羅克城鎮');
+  assert.equal(V.visitOf({ map: 'moc_ruins', view: { x: 161, y: 67 } }).map, 'morocc');
 });

@@ -103,7 +103,9 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
       if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
       const view = body?.weatherEvent === undefined ? null : weatherView(String(body.weatherEvent), mapId);
       if (view === null && body?.weatherEvent !== undefined) throw refuse(409, 'WEATHER_EVENT_OVER', 'refused');
-      const landing = view ?? town.landing;
+      // 沒有 MF_TOWN 的城鎮（夢羅克、莫斯科等）Native 只接受卡普拉存點當落點，觀賞點不是存點會回 TOWN_DESTINATION_REQUIRED（2026-12-31 夢羅克血月）；這種城鎮退回存點落點，事件照樣飛得到。觀賞區（view: true）是伺服器自己的複製圖，照觀賞點落
+      const anchorOk = !view || body?.view === true || town.townFlag !== false || town.saveDestinations?.some(p => p.x === view.x && p.y === view.y);
+      const landing = anchorOk ? view ?? town.landing : town.landing;
       payload = { targetMap: town.targetMap ?? mapId, kind: 'town', anchorX: Number(landing?.x ?? 0), anchorY: Number(landing?.y ?? 0),
         intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
     }
