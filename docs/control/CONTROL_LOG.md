@@ -1,3 +1,13 @@
+## 2026-12-31 21:35:01 +08:00 | 完成（DEPLOY RESULT）G8L295-monsters-2f28508f
+- Linear 任務：G8L-295
+- 做了什麼：只更新地圖服務 conf/persistent_agent_commands.json。備份與舊檔一致，新檔 SHA256 3eef71dcbcf39a36a33bbec1245d5af6f961fbbd9a85aa0c83f054eb09acb6cb。
+- 分支與 commit：Native feat/G8L-295-learned-hunt-skills 2f28508f，未合併 main。
+- 推送結果：成功
+- 部署：正式 map 29864 → 40156，21:34:00 已連回 char，未換 exe，無還原。證據 G8L295-hotfix-20261231/map。
+- 測試結果：初查角色載入中 0，回穩 73/73，健康與連線 PASS，物品兩種統計各自前後 29440、29915 一致，未見新授權拒絕或隔離，正式檔離線驗證 257 案通過。尚待玩家傳送與施放。
+- 下一步：另行處理只用普攻及玩家提示。免耗法術與選招未發布。
+- 需要使用者決定的事：無
+
 ## 2026-12-31 21:33:17 +08:00 | 開始（DEPLOY START）G8L295-monsters-2f28508f
 - Linear 任務：G8L-295
 - 做了什麼：正式機單項修正傳送與狩獵的怪物數條件，僅 rathena/conf/persistent_agent_commands.json，允許可選整數。原檔與 e1f776b9 一致，EAB0574C → 3EEF71DC。中控直接執行。
