@@ -91,6 +91,9 @@
     const character = { charId: cid }, look = nativeLook(f.look);
     if (look) character.look = look;
     const derived = {};
+    if (Array.isArray(f.pb)) derived.passiveBuffs = f.pb.filter(value =>
+      Array.isArray(value) && value.length === 3 && value.every(n => Number.isSafeInteger(n) && n > 0));
+    else if (full) derived.passiveBuffs = null;
     // setCharacter reads derived.* before character.*, so a value from a previous full would
     // mask the pushed one; hp/sp/zeny/weight/position are written to both.
     const pair = (value, cur, max, target = character) => {

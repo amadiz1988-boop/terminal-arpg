@@ -22,6 +22,7 @@ const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: skillPresentationRows(),
+  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => id === 60),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
   fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
@@ -2309,6 +2310,41 @@ function afkStatusLabel(state, activeTask = false) {
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
+const huntBuffIcon = Object.freeze({
+  60: ['twohandquicken', '雙手劍加速'],
+});
+function isHuntBuffMap(map) {
+  const data = farmMapAvailabilityData, list = data?.destinationList;
+  const summary = data?.worldMap?.maps?.[map];
+  // Native omits the town flag for morocc and moscovia.
+  if (!summary || map === 'g8l_hub' || map === 'morocc' || map === 'moscovia' ||
+      summary.category === 'TOWN' || summary.townFlag || !farmMapSelectionAvailable(map, summary)) return false;
+  const town = row => row.map === map && row.locationClass !== 'FIELD_SAVE_HUB';
+  if (!Array.isArray(list?.towns) || list.towns.some(town) || data.towns?.some(town)) return false;
+  return [list.wild, list.caves].some(rows => rows?.some(row => row.map === map));
+}
+let huntBuffDisplayKey = '';
+function paintHuntBuffIcons(state) {
+  const rail = $('#huntPassiveBuffs'), live = state?.derived;
+  if (!rail) return;
+  const map = live?.map ?? state?.character?.map;
+  const hunting = live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
+    (!live?.supplyPhase || live.supplyPhase === 'IDLE');
+  const icons = hunting && Array.isArray(live.passiveBuffs)
+    ? live.passiveBuffs.filter(([id,, source]) => id === 60 && source === Number(state.character?.charId) && isHuntBuffMap(map)) : [];
+  const key = JSON.stringify(icons);
+  if (key === huntBuffDisplayKey) return;
+  huntBuffDisplayKey = key;
+  rail.hidden = icons.length === 0;
+  rail.replaceChildren(...icons.map(([id, level]) => {
+    const [asset, name] = huntBuffIcon[id], image = document.createElement('img');
+    image.src = '/ro/client/status/' + asset + '.png';
+    image.alt = name + ' Lv ' + level;
+    image.title = image.alt;
+    image.width = image.height = 30;
+    return image;
+  }));
+}
 function renderAfkStatus(state, activeTask = false) { StateDelta.renderNativeBehavior(stateDeltaClient?.behavior(state?.character?.charId), behavior => setAfkStatus(afkStatusLabel(behavior, activeTask)), () => { afkLabelHold?.reset(); writeAfkStatus(null); }); }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
@@ -3141,6 +3177,7 @@ function applyStateBody(incoming) {
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state; primeNpcVoices();
+  paintHuntBuffIcons(state);
   globalThis.StateDelta?.tellBagFull?.(state);
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));

@@ -1,0 +1,27 @@
+{
+  "runtime": "/ro/client/status/",
+  "icons": {
+    "60": {
+      "status": "EFST_TWOHANDQUICKEN",
+      "clientStatusId": 2,
+      "mapLine": 1186,
+      "statusIdLine": 15,
+      "source": "data0.grf:data\\texture\\effect\\투핸드퀴큰.tga",
+      "sourceSha256": "41c8247b99224b07362f7fff124d744e2d600d8f26913a5e50038dabfd7be18c",
+      "sourceBytes": 4140,
+      "skill": "KN_TWOHANDQUICKEN",
+      "nativeSkillDbLine": 2145,
+      "nativeStatusLine": 318,
+      "freshGrfMatch": true,
+      "file": "twohandquicken.png",
+      "runtimePath": "/ro/client/status/twohandquicken.png",
+      "sha256": "e1257ae4f5ee4baf0eb1d530427222e065b9d7cc91eb9027b2b28eda5f02751b",
+      "bytes": 993,
+      "width": 32,
+      "height": 32,
+      "mode": "RGBA",
+      "sourceRgbaSha256": "31705ec0632a8647c775f4a5ae038e9f21fe4ea7e532f663e8c8a4ef6f0d5b6f",
+      "rgbaPixelsEqual": true
+    }
+  }
+}

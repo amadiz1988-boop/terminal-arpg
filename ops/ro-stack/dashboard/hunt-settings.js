@@ -104,7 +104,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
     .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
   let renderedSkills = '';
-  const skillSignature = () => JSON.stringify((ctx().skills ?? []).map(({id, level}) => [id, level]));
+  const skillSignature = () => JSON.stringify([(ctx().skills ?? []).map(({id, level}) => [id, level]), ctx().passiveBuffs]);
   function paintSkills() {
     if (current() && view && skillSignature() !== renderedSkills) render();
   }
@@ -242,6 +242,14 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
+    const {passiveBuffs: effects, characterId} = ctx();
+    const effect = effects?.find(([id,, source]) => id === 60 && source === characterId);
+    const learned = candidates.find(skill => Number(skill.id) === 60)?.learned;
+    const passiveRow = effect || learned ? row({
+      icon: effect ? SKILL('KN_TWOHANDQUICKEN') : null,
+      title: '雙手劍加速 Lv ' + (effect?.[1] ?? learned),
+      sub: '僅自身・需雙手劍・' + (effect ? '生效中' : Array.isArray(effects) ? '未生效' : '等候伺服器確認'),
+    }) : '';
     const adv = [
       attackStyle(c),
       group('攻擊技能（由上往下優先）'),
@@ -253,6 +261,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
+      passiveRow ? group('目前的被動增益') + '<div data-passive-buffs>' + passiveRow + '</div>' : '',
     ].join('');
     return card('技能設定', '', adv);
   }
