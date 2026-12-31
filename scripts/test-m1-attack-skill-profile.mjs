@@ -3,6 +3,12 @@ import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashbo
 import { resolveAttackSkillProfile } from '../ops/ro-stack/dashboard/attack-skill-profile.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
+import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
+for (const chain of ['huntButton','teleport']) {
+  assert.match(ReasonText.text('ATTACK_SKILL_MONSTERS_CONDITION_UNSUPPORTED', chain), /怪物數.*不限隻數/);
+  assert.match(ReasonText.text('ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED', chain), /只用普攻/);
+  assert.match(ReasonText.text('FARM_INTENT_INVALID', chain), /技能.*重選地圖/);
+}
 const config = defaultCanonicalConfig();
 config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
 assert.deepEqual(resolveAttackSkillProfile(config), { ok: true, slots: [] });
@@ -22,7 +28,15 @@ assert.deepEqual(resolveAttackSkillProfile(config), {
     { skillId: 46, level: 1, hpOperator: '', hpPercent: 0, spOperator: '>', spPercent: 20, timeoutMs: 0 },
   ],
 });
-assert.equal(resolveFarmExecutionProfile(config, { skillEnabled: false }).reason, 'ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED');
+const remembered = structuredClone(config.combat.skills.attackSlots);
+const melee = resolveFarmExecutionProfile(config, { skillEnabled: false });
+assert.equal(melee.ok, true);
+assert.ok(!('attackSkillSlots' in melee.payload) && !('skillId' in melee.payload));
+assert.deepEqual(config.combat.skills.attackSlots, remembered);
+const hybrid = structuredClone(config);
+hybrid.combat.profile = 'HYBRID_DAMAGE';
+assert.equal(resolveFarmExecutionProfile(hybrid, { skillEnabled: false }).reason, 'PROFILE_HYBRID_REQUIRES_BOTH');
+assert.equal(resolveFarmExecutionProfile(hybrid, { skillEnabled: true }).payload.attackSkillSlots.length, 2);
 const farm = resolveFarmExecutionProfile(config, { skillEnabled: true });
 assert.equal(farm.ok, true);
 assert.equal(farm.payload.skillId, 5);

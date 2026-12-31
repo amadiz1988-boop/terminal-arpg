@@ -64,7 +64,9 @@ export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = 
   if (!hpPotion.ok) return hpPotion;
   if (hpPotion.rules.length && farmPayload.survivalEnabled !== true)
     return { ok: false, reason: 'HP_POTION_REQUIRES_SURVIVAL' };
-  const attackSkills = resolveAttackSkillProfile(config);
+  // Normal attacks keep the player's rotation for later without activating it on hunt/travel.
+  const attackSkills = profile === 'MELEE_DAMAGE' && farmPayload.skillEnabled === false
+    ? { ok: true, slots: [] } : resolveAttackSkillProfile(config);
   if (!attackSkills.ok) return attackSkills;
   if (attackSkills.slots.length && farmPayload.skillEnabled !== true)
     return { ok: false, reason: 'ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED' };

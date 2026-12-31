@@ -104,7 +104,7 @@ test('the page: old until Native pushes the potions, new from that push on, back
   await window.GhostIslandHuntSettings.mount(root, { scope: { signal: scope.signal }, getContext: () => context,
     adapter: { getConfig: async () => ({ config, execution }), putConfig: async (body) => { sent = body.config; return { config: body.config, execution }; } } });
   const push = (potion) => { context.potion = potion; window.GhostIslandHuntSettings.potions(root); };
-  assert.match(root.innerHTML, /藥水使用順序/); assert.match(root.innerHTML, /輔助藥水/); assert.match(root.innerHTML, />補給</); assert.doesNotMatch(root.innerHTML, /勇敢藥水/);
+  assert.match(root.innerHTML, /藥水使用順序/); assert.match(root.innerHTML, /輔助藥水/); assert.match(root.innerHTML, />存倉</); assert.doesNotMatch(root.innerHTML, /勇敢藥水/);
   push({ price: [0, 0, 0], until: [0, 0], red: 100 });
   assert.match(root.innerHTML, /免費・喝不完/); assert.doesNotMatch(root.innerHTML, /這瓶還剩/);
   push({ price: [660, 330, 330], until: [0, 0], red: 64, blue: 250 });
@@ -120,7 +120,7 @@ test('the page: old until Native pushes the potions, new from that push on, back
   const tab = { dataset: { tab: 'supply' }, matches: () => false }; tab.closest = () => tab; act('click', tab);
   assert.match(root.innerHTML, /三瓶藥水/); assert.match(root.innerHTML, /不佔背包格/); assert.match(root.innerHTML, /不能存倉|存倉/); assert.doesNotMatch(root.innerHTML, /何時補給/);
   push(null);
-  assert.match(root.innerHTML, />補給</); assert.doesNotMatch(root.innerHTML, /三瓶藥水/);
+  assert.match(root.innerHTML, />存倉</); assert.doesNotMatch(root.innerHTML, /三瓶藥水/);
   scope.abort();
 });
 
