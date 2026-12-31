@@ -289,6 +289,7 @@ const NATIVE_CASES = [
   ['name', {name: 'Other'}, ['identity']],
   ['job', {job: 5}, ['identity', 'skills', 'jobChange', 'paperdoll']],
   ['skp', {skp: 4}, ['skillPoints', 'skills']],
+  ['pb', {pb: [[33, 8, 99]]}, ['skills']],
   ['sk committed Native baseline', {sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}, ['skills', 'jobChange']],
   ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],

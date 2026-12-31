@@ -89,6 +89,7 @@
     'derived.jobId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'character.skillPoint': {cells: ['skillPoints', 'skills']}, 'derived.skillPoint': {cells: ['skillPoints', 'skills']},
     'derived.skills': {cells: ['skills']}, 'derived.skillsReady': {cells: ['skills']},
+    'derived.passiveBuffs': {cells: ['skills']},
     'derived.basicSkillLevel': {cells: ['skills', 'jobChange']}, 'derived.basicSkillUpgradable': {cells: ['skills']},
     ...statPaths,
     'character.statusPoint': {cells: allStatCells}, 'derived.statusPoint': {cells: allStatCells},
@@ -160,6 +161,7 @@
     name: ['character.name'],
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
+    pb: ['derived.passiveBuffs'],
     sk: ['derived.skills', 'derived.skillsReady', 'derived.basicSkillLevel', 'derived.basicSkillUpgradable'], // Native committed skill table
     grind: ['derived.grindMap'], // Native farm target (W-GT): the only source of 目標
     farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
