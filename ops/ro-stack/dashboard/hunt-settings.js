@@ -215,10 +215,10 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const candidates = jobSkills();
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
-      const max = Math.max(1, candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned || info.maxLevel || 10);
+      const learned = candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned ?? 0;
       return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level, sub: 'SP 高於 ' + skill.sp + '%' + (skill.mobs > 1 ? '、範圍內有 ' + skill.mobs + ' 隻怪以上' : '') + '時施放',
         ctl: sw('combat.attackSkills.' + index + '.enabled'),
-        below: stepper('combat.attackSkills.' + index + '.level', [1, max, 1]) +
+        below: (learned ? stepper('combat.attackSkills.' + index + '.level', [1, learned, 1]) : '') +
           chips('combat.attackSkills.' + index + '.sp', LIMITS.skillSp.map((value, i) => [value, (i ? '' : 'SP ') + value + '%'])) +
           (info.area ? chips('combat.attackSkills.' + index + '.mobs', LIMITS.skillMobs.map((value) => [value, value === 1 ? '不限隻數' : value + ' 隻'])) : '') +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="attackSkills" data-index="' + index + '">移除</button>' });
@@ -233,7 +233,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         sub: (conditions.length ? conditions.join('、') : '符合技能條件時施放') + (learned ? '' : '・尚未學習'),
         ctl: sw(key + '.enabled'),
         below: (learned ? stepper(key + '.level', [1, learned, 1]) : '') +
-          chips(key + '.hp', [[0, '不限 HP'], ...LIMITS.recoveryHp.map(value => [value, 'HP < ' + value + '%'])]) +
+          chips(key + '.hp', [...(info.automationMode === 'selfBuff' ? [[0, '不限 HP']] : []),
+            ...LIMITS.recoveryHp.map(value => [value, 'HP < ' + value + '%'])]) +
           chips(key + '.minSp', [[0, '不限 SP'], ...LIMITS.skillSp.map(value => [value, 'SP > ' + value + '%'])]) +
           chips(key + '.interval', [[0, '依技能冷卻'], ...[3, 5, 10, 30, 60].map(value => [value, value + ' 秒'])]) +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
