@@ -1,3 +1,13 @@
+## 2027-01-01 02:30:55 +08:00 | 完成（DEPLOY RESULT）G8L211-quick1319-8876ad78-f9783ddd
+- Linear 任務：G8L-211
+- 做了什麼：PC10 完成 #1319 正式切換及測試角快速兌換預覽。Volta 與 Noether 的候選已採用。model=雲端預設 effort=雲端預設
+- 分支與 commit：開始 4a9edf22d。Native 8876ad78425f0acf215ef9f83cb8914e46a6829d，Web f9783dddc258c4523ed2cf4bb31600a57618c83c。正式對應上述標籤，未合 main。
+- 推送結果：兩個 origin 標籤核對通過，無新增分支。
+- 部署：02:27:06 map 36848→50308，02:27:19 連回角色服務，物品 29440 未變、85 ACTIVE 名冊一致、拒絕與隔離零。02:28:30 Web 16656→23576，02:30:06 DEPLOYED_VERIFIED。舊 map 與四檔備份雜湊核對，無回滾。見 E:/codex-task-data/g211-weather-cloud/A1319-rc/native-release/pc10-restart.json、web-release/runs/G8L211-quick1319-8876ad78-f9783ddd/result.json
+- 測試結果：本機與公開各 11/11，前後 831 筆渠道對照同 8 項差異，無新增。正式 testOnly 玩家正常進入世界樹、轉蛋、卡片兌換、快速選取，新資源 16839279a25cbe24，只有一般卡（背包＋倉庫）及重複時裝。七種各一張留一顯示無可換，調零顯示 7 張 7 幣，按取消並登出，未送成交。見 pc10-preview-1798741780754.json。22 種倉庫條件限離線驗證，原玩家個案未證實。
+- 下一步：Noether 補真實傳送往返驗收，倉庫及手動成交未用一般玩家實測。已確認有倉庫樣本的測試角色存在其他有效工作階段，不搶用。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 02:26:51 +08:00 | 開始（DEPLOY START）G8L211-quick1319-8876ad78-f9783ddd
 - Linear 任務：G8L-211
 - 做了什麼：快速兌換只收背包與倉庫一般卡、符合條件的重複時裝，BOSS 與 MVP 只供手動。Volta 負責 Native，Noether 負責 Web，PC10 負責切換與准入。model=雲端預設 effort=雲端預設
