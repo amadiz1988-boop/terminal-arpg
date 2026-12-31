@@ -46,7 +46,13 @@ const REST = 30e3; // 出錯的那一部分停多久再試
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
 export const sway = (e, ms) => (e.kind === 'meteors' ? Math.min(ease((ms - e.phases.announce) / SHOWER.clearMs), ease((e.phases.clear - ms) / SHOWER.backMs)) : Math.min(ease((ms - e.phases.warn + QUIET) / QUIET), ease((e.phases.clear - ms) / BACK))); // 流星雨：發布後三分鐘雲就讓開（第一顆在那之後才來），最後一顆走了雲才回來，不跟強度走
 const SEA = Object.freeze({ typhoon: 186, noctiluca: 200 }); // 海上的事件：天氣與浪由 odin-sea-event.mjs 自己疊（這裡不再疊一次），到現場只管鏡頭看哪裡（俯仰幾度）
-export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && (LOCAL[e.kind] || SEA[e.kind])) ?? null;
+export const eventOn = (map, ms) => {
+  const { current } = eventsAt(ms, 0);
+  const local = current.find(e => e.map === map && (LOCAL[e.kind] || SEA[e.kind]));
+  if (local || map !== 'morocc') return local ?? null;
+  // 遺跡的血月也能在夢羅克城觀看，保留原事件與觀賞點。
+  return current.find(e => e.kind === 'bloodmoon' && e.map === 'moc_ruins') ?? null;
+};
 // 交給海面的清單：給排好的那一份原物件（一場的每一道浪記在物件上，只算一次）；長浪比發布早到、比解除晚走，前後多看一刻鐘
 export function seaEvents(map, ms) { const out = []; for (let c = cycleAt(ms - 15 * MIN); c <= cycleAt(ms + 15 * MIN); c++) for (const e of cycleEvents(c)) if (e.map === map && SEA[e.kind] && !e.held) out.push(e); return out; }
 const lerpAt = (ms, points) => { for (let i = 1; i < points.length; i++) if (ms < points[i][0]) { const [a, u] = points[i - 1], [b, v] = points[i]; return mix(u, v, clamp01((ms - a) / (b - a))); } return 1; };
