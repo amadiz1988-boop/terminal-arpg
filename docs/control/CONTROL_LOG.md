@@ -1,3 +1,13 @@
+## 2027-01-01 06:30:49 +08:00 | 開始（使用者核准 C 槽專用建置根，E 槽沿用既有清理規則）
+- Linear 任務：G8L-295
+- 做了什麼：使用者本輪明確同意 C 槽建置並要求記錄路徑。PC10 指定 Boyle 唯一 Native 建置人。C:/Users/Administrator/.codex/builds/G8L-295-endure8，來源 release-src，暫存 tmp，容量計畫與收據同根。Noether 負責獨立 Web。PC10 依原清理方法核對 E 槽結案快取，排除被拒目錄。model=既有工作窗 effort=沿用
+- 分支與 commit：feat/G8L-295-learned-hunt-skills，基準 Native bdf49163097f4185e628841a6ed5e36d940b5025，8 增量 a795f1a873e17255d52d94cc0e66b4ad0bfdca852eeca2613a157896ba0358fc。
+- 推送結果：開始紀錄僅推 control-log。候選沿用既有來源標籤流程。
+- 部署：無。只做霸體單項，不帶盾。保留 E 原腳本與同一 NativeLock。
+- 測試結果：本輪未跑。核准 C 根執行容量計畫、9 GiB 與剩餘 100 GiB、來源樹、回復、完整編譯、四檔版本戳及雜湊。
+- 下一步：通過後依原單項准入核對，未達標不切換。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 04:26:28 +08:00 | 卡住（建置授權核對完成，盾系離線交付）
 - Linear 任務：G8L-295
 - 做了什麼：Boyle 唯讀查無本項 C 或 D 已核准建置及暫存根。G8L-108 的 C 路徑限舊版 04ae1c14。Confucius 完成 249、252、257 在現役基準的獨立增量，預設關閉。model=既有工作窗 effort=沿用
