@@ -6,11 +6,14 @@
   top: 50%;
   translate: 0 -50%;
   display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(4, 30px);
+  background: transparent !important;
   align-content: center;
   gap: 5px;
   pointer-events: none;
+}
+#game .combat-window > .hunt-passive-buffs:has(> img:nth-child(5)) {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, 30px);
 }
 #game .hunt-passive-buffs img { object-fit: contain; filter: drop-shadow(0 1px 2px #000a); }
 #game .combat-window > .hunt-passive-buffs[hidden],
