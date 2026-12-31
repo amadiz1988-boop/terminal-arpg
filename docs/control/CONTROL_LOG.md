@@ -1,3 +1,13 @@
+## 2026-12-31 22:22:19 +08:00 | 開始（DEPLOY START）G8L295-guard-aa643cea6
+- Linear 任務：G8L-295
+- 做了什麼：使用者已同意單項防卡發布並直接正式驗收。Dashboard 主程式、攻擊技能與狩獵執行設定、設定介面、兩份錯誤訊息、state-delta 與五份 HTML 引用。保留原有正式機增量，僅重啟 Dashboard，無地圖、資料庫或啟動 SQL 異動。
+- 分支與 commit：Web feat/G8L-295-learned-hunt-skills aa643cea672d7fcba08248f1fa755cf87cdf4b06，含 890aee817
+- 推送結果：已核對 origin
+- 部署：待執行，前 PID 19424，備份 deploy-backups/G8L295-guard-aa643cea6/prev，靜默時段已建立。
+- 測試結果：唯讀乾跑 PASS、12 檔核對、SINGLE_RUNTIME_OK、現有設定出發重播 45/45，未重跑隔離 Native。
+- 下一步：單項發布，核對上線版本、服務與設定介面。
+- 需要使用者決定的事：無
+
 ## 2026-12-31 22:21:00 +08:00 | 開始（神光轉目標查核）
 - Linear 任務：G8L-295
 - 做了什麼：核對正式版神光命中後的目標保留、重選與共用技能判斷，分辨合法轉目標與中斷。
