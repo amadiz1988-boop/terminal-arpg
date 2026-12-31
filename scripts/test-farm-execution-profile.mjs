@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { defaultCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
-import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { farmSkillPlan, resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
 const config = defaultCanonicalConfig();
 config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
@@ -37,3 +37,42 @@ assert.equal(resolveFarmExecutionProfile(config, farm).payload.attackMaxDistance
 config.combat.attack.maxDistance = 1;
 assert.equal(resolveFarmExecutionProfile(config, farm).reason, 'ATTACK_DISTANCE_CONTRACT_INVALID');
 console.log('farm execution profile: PASS');
+
+const hunter = defaultCanonicalConfig();
+hunter.combat.profile = 'HYBRID_DAMAGE';
+const row = (skill, kind = 'attackSkill') => ({ ...defaultConfigRow(kind), skill: String(skill) });
+const bad = row(17); bad.conditions.monstersCount = '< 5';
+const good = row(17); good.conditions.monstersCount = '>= 5'; good.conditions.sp = '>50%';
+const heal = row(28, 'selfSkill'); heal.conditions.hp = '<60%'; heal.level = 10;
+const aid = row(142, 'selfSkill'); aid.conditions.hp = '<40%';
+const depart = (support = false) => resolveFarmExecutionProfile(hunter,
+  { skillEnabled: true, survivalEnabled: true }, { departure: true, support, huntSafety: true });
+hunter.combat.skills.attackSlots = [bad, good, row(19), row(65000)];
+hunter.combat.skills.selfSkills = [heal, aid];
+const before = structuredClone(hunter);
+const mixed = depart().payload;
+assert.deepEqual(mixed.attackSkillSlots.map(s => [s.skillId, s.minMonsters, s.spPercent]), [[17, 5, 50], [19, undefined, 0]]);
+assert.equal(mixed.skillId, 17);
+assert.deepEqual(mixed.selfRecoverySkillSlots.map(s => s.skillId), [142]);
+assert.deepEqual(depart(true).payload.selfRecoverySkillSlots.map(s => s.skillId), [28, 142]);
+assert.equal(depart(true).payload.selfRecoverySkillSlots[0].hpPercent, 60);
+const notices = farmSkillPlan(hunter, { support: false }).warnings;
+assert.equal(notices.length, 3);
+assert.match(notices[0], /攻擊第 1 格.*怪物數門檻/);
+assert.match(notices[2], /輔助第 1 格.*治癒術/);
+assert.equal('warnings' in mixed, false);
+assert.ok(mixed.huntSafety && mixed.hpPotionRules.length);
+assert.deepEqual(hunter, before);
+hunter.combat.skills.attackSlots = [bad, { ...good, disabled: true }, { ...good, level: 11 }];
+assert.match(farmSkillPlan(hunter).warnings[1], /第 3 格.*超過上限/);
+const basic = depart().payload;
+assert.deepEqual([basic.combatProfile, basic.skillEnabled, basic.skillId, basic.attackUseWeapon], ['MELEE_DAMAGE', false, 0, true]);
+assert.equal('attackSkillSlots' in basic, false);
+hunter.combat.profile = 'SKILL_CAST'; hunter.combat.attack.useWeapon = false;
+assert.equal(depart().reason, 'PROFILE_SKILL_ONLY_REQUIRES_SKILL');
+hunter.combat.skills.attackSlots.push(row(19));
+assert.equal(depart().payload.skillId, 19);
+assert.equal(depart().payload.attackUseWeapon, false);
+hunter.combat.attack.mode = -1;
+assert.equal(depart().reason, 'PROFILE_ATTACK_MODE_UNSUPPORTED');
+console.log('G8L-295 departure: PASS');

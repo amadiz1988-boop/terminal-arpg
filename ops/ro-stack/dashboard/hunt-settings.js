@@ -64,6 +64,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
   const ui = { tab: 'combat', open: { supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
   const mobInfo = new Map(); // id -> row of the monsters already read, for names and icons of the chips
+  let farmWarnings = [], needsAttack = false;
+  function readFarmWarnings(body) {
+    farmWarnings = Array.isArray(body.farmWarnings) ? body.farmWarnings : [];
+    needsAttack = body.needsAttack === true;
+  }
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true;
   // backdrop-filter on the glass window becomes the containing block for
@@ -401,6 +406,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
     root.innerHTML = '<div class="hunt-settings' + (locked ? ' is-readonly' : '') + '">' +
       '<p class="hs-summary">' + summary() + '</p>' +
+      (farmWarnings.length ? '<div class="hs-note" role="status">已存設定：' + esc(farmWarnings.join(' ')) +
+        (needsAttack && !dirty && !locked && !busy ? '<button type="button" class="hs-pill ' + B +
+          '" data-basic-save>改用普攻並儲存</button>' : '') + '</div>' : '') +
       '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '一般'], ['huntSkills', '技能'], ['supply', '存倉']].map(([key, label]) =>
         '<button type="button" class="' + B + '" role="radio" data-tab="' + key + '" aria-checked="' + (ui.tab === key) + '">' + label + '</button>').join('') + '</div>' +
       (ui.tab === 'combat' ? combatPanel() : ui.tab === 'huntSkills' ? skillPanel() : supplyPanel()) +
@@ -446,6 +454,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
           Array.isArray(skillTree.huntAttacks) && ATTACK_MODES.includes(skill.automationMode) ? {...skill, automationMode: null} : skill);
       }
       for (const skill of skillTree?.huntAttacks ?? []) catalogById.set(skill.id, {...catalogById.get(skill.id), ...skill});
+      readFarmWarnings(payload);
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
@@ -489,17 +498,23 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     });
   }
 
-  async function save() {
+  async function save(basicOnly = false) {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
     const scope = requestScope();
     const combat = { ...view.combat, recoverySkills: view.combat.recoverySkills.filter(row => !HUNT_AURA.has(row.skillId)) };
-    const { config: next, notices } = applyViewToConfig(config, { ...view, combat }, { huntSafety: safety(), potions: endless() });
+    const { config: next, notices } = basicOnly ? { config: clone(config), notices: [] } : applyViewToConfig(config, { ...view, combat }, { huntSafety: safety(), potions: endless() });
+    if (basicOnly) { next.combat.profile = 'MELEE_DAMAGE'; next.combat.attack.useWeapon = true; }
+    // Editing supplies or choosing normal attacks must not rewrite hidden legacy conditions.
+    if (JSON.stringify(view.combat.attackSkills) === JSON.stringify(saved.combat.attackSkills))
+      next.combat.skills.attackSlots = clone(config.combat.skills.attackSlots);
+    if (combat.recoverySkills.length === view.combat.recoverySkills.length && JSON.stringify(view.combat.recoverySkills) === JSON.stringify(saved.combat.recoverySkills))
+      next.combat.skills.selfSkills = clone(config.combat.skills.selfSkills);
     const lists = JSON.stringify(view.combat.priority) === JSON.stringify(saved.combat.priority) ? '避開清單'
       : JSON.stringify(view.combat.avoid) === JSON.stringify(saved.combat.avoid) ? '優先攻擊清單' : '避開與優先攻擊清單';
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
     const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
-    if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
+    if (!basicOnly && writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
     pendingSave = {config: next, expectedRevision: config.revision};
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
@@ -508,6 +523,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       if (!body?.config || body.accepted === true || body.status === 'PENDING')
         throw new Error('CONFIG_RESULT_UNKNOWN');
       pendingSave = null;
+      readFarmWarnings(body);
       config = body.config; execution = body.execution ?? execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       // configure_supply_policy confirms supply only, never the saved combat intent.
@@ -525,6 +541,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         try {
           const latest = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig(scope)).config;
           if (!scope.isCurrent()) return;
+          readFarmWarnings({});
           config = latest;
           saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
         } catch { /* keep the error status */ }
@@ -567,6 +584,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (event.target.matches?.('[data-sheet-backdrop]')) { ui.sheet = null; render(); return; }
     const button = event.target.closest('button'); if (!button || !view || button.disabled) return;
     const d = button.dataset;
+    if (d.basicSave !== undefined && needsAttack && editable() && !busy && !changedSettingCount(saved, view)) {
+      void save(true); return;
+    }
     if (d.tab) ui.tab = d.tab;
     else if (d.step) set(d.k, Math.min(Number(d.max), Math.max(Number(d.min), get(d.k) + Number(d.step))));
     else if (d.v !== undefined && d.k) set(d.k, d.n === '1' ? Number(d.v) : d.v);

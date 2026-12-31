@@ -5,7 +5,17 @@ import { readFileSync } from 'node:fs';
 // transports character intent; Native/rAthena decide skill and target legality.
 const admittedPaths = new Set(['skill', 'level', 'disabled', 'dist', 'maxDist', 'conditions.hp', 'conditions.sp', 'conditions.timeout', 'conditions.monstersCount']);
 const defaults = defaultConfigRow('attackSkill');
-let skillMetadata;
+let skillMetadata, catalog;
+export function huntSkillCatalog() {
+  if (catalog) return catalog;
+  try {
+    skillMetadata ??= JSON.parse(readFileSync(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
+    const rows = Object.values(skillMetadata.jobs).flatMap(job => job.skills);
+    const attacks = skillMetadata.huntAttacks ?? rows.filter(s => ['attack', 'attackSelf', 'attackGround'].includes(s.automationMode));
+    catalog = { all: new Map(rows.map(s => [s.id, s])), attacks: new Set(attacks.map(s => s.id)) };
+    return catalog;
+  } catch { return null; }
+}
 function compatibleSelfSkill(row) {
   if (row.isSelfSkill !== true) return false;
   try {

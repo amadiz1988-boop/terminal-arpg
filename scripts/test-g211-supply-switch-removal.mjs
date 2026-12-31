@@ -2,6 +2,7 @@
 // "do not buy" is expressed as 0% potions. These tests run the real production modules/sources:
 // schema, capability gate, native projection, read-time guard, Hunt Settings UI (fake DOM only), app.js title
 // projection and the dashboard.mjs seams (savePlayerConfig, normalizeSupplyCycle) cut out and run in a vm.
+import { farmSkillPlan } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -153,9 +154,10 @@ test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 �
   const current = { config: defaultCanonicalConfig(2), migration: null };
   const execution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, true, true) };
   const saved = [];
-  const run = runInNewContext(dashboardSource.slice(start, end) + '\nsavePlayerConfig', {
+  const notices = dashboardSource.slice(dashboardSource.indexOf('function farmSkillNotices('), dashboardSource.indexOf('async function readPlayerConfig('));
+  const run = runInNewContext(notices + dashboardSource.slice(start, end) + '\nsavePlayerConfig', {
     HttpError, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-    validateCanonicalConfig, configWriteAdmission, nativeSupplyPolicy, canonicalToOpenKorePreview,
+    farmSkillPlan, validateCanonicalConfig, configWriteAdmission, nativeSupplyPolicy, canonicalToOpenKorePreview,
     supplyWeightCommandEnabled: () => false, carriedBasisPoints: () => 0, validatePotionWeights: () => [],
     nativeSupplyPolicyCommandEnabled: true, instancesRoot: '/none',
     loadCanonicalConfig: async () => current, nativeSupplyConfigExecution: async () => execution,

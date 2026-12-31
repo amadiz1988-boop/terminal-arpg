@@ -4,13 +4,14 @@
 // storage in a temp dir, so a payload the production entry refuses can never count as saved. Native is not simulated: the
 // configure_supply_policy command is only recorded as QUEUED, never CONFIRMED.
 import test from 'node:test';
+import { farmSkillPlan } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { isDeepStrictEqual } from 'node:util';
-import { canonicalToOpenKorePreview, defaultCanonicalConfig, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { canonicalToOpenKorePreview, defaultConfigRow, defaultCanonicalConfig, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { loadCanonicalConfig, saveCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
@@ -59,7 +60,7 @@ function server({ config = legacy(), ready = true, factsValue = facts } = {}) {
   const commands = [];
   let saved = config;
   const context = {
-    HttpError, validateCanonicalConfig, loadCanonicalConfig, saveCanonicalConfig, canonicalToOpenKorePreview, configWriteAdmission,
+    HttpError, farmSkillPlan, validateCanonicalConfig, loadCanonicalConfig, saveCanonicalConfig, canonicalToOpenKorePreview, configWriteAdmission,
     m1ConfigExecutionCapabilities, nativeSupplyPolicy, migratePotionWeights, supplyWeightCommandEnabled, validatePotionWeights,
     carriedBasisPoints, isDeepStrictEqual, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, instancesRoot,
     nativeSupplyPolicyCommandEnabled: true, SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -79,6 +80,7 @@ function server({ config = legacy(), ready = true, factsValue = facts } = {}) {
     between('const configOnlyExecution = ', '\n\nasync function nativeSupplyConfigExecution('),
     topLevel('async function nativeSupplyConfigExecution('),
     topLevel('async function configureSavedNativeSupplyPolicy('),
+    topLevel('function farmSkillNotices('),
     topLevel('async function savePlayerConfig('),
     '({ nativeSupplyConfigExecution, savePlayerConfig })',
   ].join('\n'), context);
@@ -120,7 +122,7 @@ async function ui(config, exec, save) {
   let complete;
   const saved = new Promise(resolve => { complete = resolve; });
   await globalThis.GhostIslandHuntSettings.mount(root, { adapter: {
-    getConfig: async () => ({ config, execution: exec, maxWeight: facts.maxWeight, carriedWeight: 0 }),
+    getConfig: async () => ({ config, execution: exec, farmWarnings: farmSkillPlan(config).warnings, needsAttack: farmSkillPlan(config).needsAttack, maxWeight: facts.maxWeight, carriedWeight: 0 }),
     putConfig: async body => {
       requests.push(body);
       // the real production entry; a refusal reaches the page as the error it would get from the HTTP layer
@@ -250,5 +252,31 @@ test('W3-HF flag off reset/save never creates potionWeights (real entry)', { tim
     const { body, error } = await page.saved;
     assert.equal(Object.hasOwn(body.config.supply, 'potionWeights'), false);
     assert.equal(error, undefined, error?.message);
+  } finally { s.done(); }
+}));
+
+test('G8L-295: unusable skill-only setup offers normal attacks without overwriting the rotation or supplies', { timeout: 5000 }, () => withFlag('0', async () => {
+  const config = legacy();
+  config.combat.profile = 'SKILL_CAST';
+  config.combat.attack.useWeapon = false;
+  const slot = defaultConfigRow('attackSkill');
+  slot.skill = '19'; slot.conditions.monstersCount = '< 5';
+  config.combat.skills.attackSlots = [slot];
+  const s = server({config});
+  try {
+    const before = await s.seed();
+    const page = await ui(before, await s.execution(), body => s.save(body));
+    assert.match(page.root.innerHTML, /攻擊第 1 格/);
+    assert.match(page.root.innerHTML, /data-basic-save/);
+    assert.equal(page.requests.length, 0);
+    page.click({ basicSave: '' });
+    const { body, value, error } = await page.saved;
+    assert.equal(error, undefined);
+    assert.equal(body.expectedRevision, before.revision);
+    assert.equal(value.config.combat.profile, 'MELEE_DAMAGE');
+    assert.equal(value.config.combat.attack.useWeapon, true);
+    assert.deepEqual(value.config.combat.skills, before.combat.skills);
+    assert.deepEqual(value.config.supply, before.supply);
+    assert.equal(page.requests.length, 1);
   } finally { s.done(); }
 }));

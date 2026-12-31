@@ -2,7 +2,7 @@
 // accepted GI profile; rAthena remains the skill and attack authority.
 import { isDeepStrictEqual } from 'node:util';
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
-import { resolveAttackSkillProfile } from './attack-skill-profile.mjs';
+import { huntSkillCatalog, resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
 import { resolveHuntSafety } from './config-schema.mjs';
 import { huntPriorityCommandEnabled, huntSafetyCommandEnabled } from './config-capabilities.mjs';
@@ -32,7 +32,65 @@ export function huntListEditRules(targetMap, saved, running, { priority = huntPr
   return avoidMobsEditPayload(targetMap, avoid, sendRanked ? ranked : undefined);
 }
 
-export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled() } = {}) {
+// Pin once at Dashboard startup. No file read on the hunt button path.
+const skillCatalog = huntSkillCatalog();
+
+// Build a per-departure view only. Keep the strict row validators (also used by PUT).
+// An invalid condition disqualifies the whole row, never just that condition.
+// Keep Support targets off until the corresponding Native self-cast contract is live.
+export function farmSkillPlan(config, { support = process.env.PA_HUNT_SUPPORT_V1_ENABLED === '1' } = {}) {
+  const combat = config?.combat, skills = combat?.skills;
+  const warnings = [];
+  if (!Array.isArray(skills?.attackSlots) || !Array.isArray(skills?.selfSkills))
+    return { config, warnings };
+  if (!skills.attackSlots.length && !skills.selfSkills.length && combat.profile === 'MELEE_DAMAGE') return { config, warnings };
+  const catalog = skillCatalog;
+  function usable(key, resolve) {
+    const attack = key === 'attackSlots';
+    const kept = [];
+    for (const [i, row] of skills[key].entries()) {
+      if (row?.disabled === true) continue;
+      const parsed = resolve({ combat: { skills: { [key]: [row] } } });
+      const slot = parsed.slots?.[0];
+      const skill = catalog?.all.get(slot?.skillId ?? Number(row?.skill));
+      let why = '';
+      if (!slot) {
+        if (parsed.reason?.includes('MONSTERS')) why = '請重選怪物數門檻';
+        else if (parsed.reason?.includes('PERCENT')) why = '請重選 HP 或 SP 門檻';
+        else if (parsed.reason?.includes('RANGE')) why = '請重選施放距離';
+        else if (parsed.reason?.includes('LEVEL')) why = '請重選技能等級';
+        else why = '技能或施放條件無效，請重新選擇';
+      } else if (skill?.maxLevel > 0 && slot.level > skill.maxLevel) why = '技能等級超過上限';
+      else if (kept.length >= 8) why = '超過 8 格';
+      else if (catalog && attack && !catalog.attacks.has(slot.skillId)) why = '不支援自動攻擊';
+      else if (catalog && !attack && !['selfRecovery', 'selfBuff'].includes(skill?.automationMode)) why = '不支援自動輔助';
+      else if (catalog && !attack && skill.targetType !== 'Self') {
+        if (!support || skill?.targetType !== 'Support') why = '目前無法自動對自己施放';
+        else if (slot.skillId === 28 ? slot.hpOperator !== '<' : !skill.automationStatus)
+          why = slot.skillId === 28 ? '請設定血量低於多少時補血' : '不支援自動輔助';
+      }
+      if (!why) kept.push(row);
+      else warnings.push((attack ? '攻擊' : '輔助') + '第 ' + (i + 1) + ' 格' +
+        (skill?.name ? '「' + skill.name + '」' : '') + '暫停使用，' + why + '。');
+    }
+    return kept;
+  }
+  const attackSlots = combat.profile === 'MELEE_DAMAGE' ? [] : usable('attackSlots', resolveAttackSkillProfile);
+  const selfSkills = usable('selfSkills', resolveSelfRecoverySkillProfile);
+  const melee = combat.profile === 'HYBRID_DAMAGE' && combat.attack?.useWeapon === true && !attackSlots.length;
+  const needsAttack = combat.profile === 'SKILL_CAST' && !attackSlots.length;
+  if (melee) warnings.push('沒有可用的攻擊技能，本次先用普攻。');
+  if (needsAttack) warnings.push('只用技能需要可用的攻擊技，請重選或改用普攻。');
+  return { warnings, needsAttack, melee, config: { ...config, combat: { ...combat,
+    profile: melee ? 'MELEE_DAMAGE' : combat.profile, skills: { ...skills, attackSlots, selfSkills } } } };
+}
+
+export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled(), departure = false, support } = {}) {
+  const plan = departure ? farmSkillPlan(config, { support }) : null;
+  if (plan?.needsAttack) return { ok: false, reason: 'PROFILE_SKILL_ONLY_REQUIRES_SKILL' };
+  const basic = plan?.melee && farmPayload.skillEnabled === true;
+  if (plan && (!plan.melee || basic)) config = plan.config;
+  if (basic) farmPayload = { ...farmPayload, skillEnabled: false };
   const profile = config?.combat?.profile;
   const attackMode = config?.combat?.attack?.mode;
   const attackUseWeapon = config?.combat?.attack?.useWeapon;
@@ -76,6 +134,7 @@ export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = 
     return { ok: false, reason: 'SELF_RECOVERY_SKILLS_REQUIRE_SURVIVAL' };
   return { ok: true, payload: {
     combatProfile: profile,
+    ...(basic ? { skillEnabled: false, skillId: 0 } : {}),
     attackMode,
     attackUseWeapon,
     huntRelocationEnabled,

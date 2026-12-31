@@ -288,7 +288,7 @@ import {
   readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
-import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
+import { farmSkillPlan, resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
@@ -1225,7 +1225,7 @@ async function buildCanonicalFarmRules(account, base, preparedConfig) {
   const requested = { ...base };
   if (requested.skillEnabled === undefined)
     requested.skillEnabled = ['SKILL_CAST', 'HYBRID_DAMAGE'].includes(config.combat.profile);
-  const executionProfile = resolveFarmExecutionProfile(config, requested);
+  const executionProfile = resolveFarmExecutionProfile(config, requested, { departure: true });
   if (!executionProfile.ok)
     throw new HttpError(409, executionProfile.reason);
   const farmRules = { ...requested, ...executionProfile.payload };
@@ -4757,6 +4757,11 @@ async function readCharacterZeny(account) {
   } catch { return null; }
 }
 
+function farmSkillNotices(config) {
+  const { warnings, needsAttack } = farmSkillPlan(config);
+  return warnings.length ? { farmWarnings: warnings, needsAttack } : {};
+}
+
 async function readPlayerConfig(account) {
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const result = await loadCanonicalConfig({
@@ -4767,6 +4772,7 @@ async function readPlayerConfig(account) {
   });
   const execution = await nativeSupplyConfigExecution(account, result.config);
   return {
+    ...farmSkillNotices(result.config),
     config: result.config,
     migration: result.migration,
     source: result.source,
@@ -4844,6 +4850,7 @@ async function savePlayerConfig(account, body) {
     schemaVersion: result.config.version,
     adapter: canonicalToOpenKorePreview(result.config),
     execution,
+    ...farmSkillNotices(result.config),
     avoidApply: await queueActiveFarmAvoidUpdate(account, result.config),
   };
 }
