@@ -1,3 +1,13 @@
+## 2027-01-01 07:48:33 +08:00 | 完成（DEPLOY RESULT）G8L295-rail-76c99dde
+- Linear 任務：G8L-295
+- 做了什麼：已保留戰場被動圖示並消除空列黑底。三張 32px 原始狀態圖與既有清單逐檔相同，無調色。
+- 分支與 commit：feat/G8L-295-learned-hunt-skills 76c99dde459bb848ff0e87842f89601aeb0b91cf，正式只換樣式與首頁引用。
+- 推送結果：GitHub 分支已同步，control-log 與 Linear 同文。
+- 部署：正式 07:46:49 換兩檔、07:47:21 DEPLOYED_VERIFIED。無重啟或回滾。
+- 測試結果：手機尺寸與桌機回歸通過。正式 health、三圖及 CSS HTTP 200，CSS 28c12b0e。首頁經正式 serveStaticContent 插入既有內容後 / 與 /index.html 均逐位元吻合 73fb7e0a。未代替玩家 iPhone 複驗。
+- 下一步：初載能力重算與 HP 候選獨立進行。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 07:45:51 +08:00 | 開始（DEPLOY START）G8L295-rail-76c99dde
 - Linear 任務：G8L-295
 - 做了什麼：依使用者最新裁定保留戰場被動圖示，取消空白黑格。正式前值只改 odin-eye.css 與首頁引用指紋，不換圖、不動技能邏輯。
