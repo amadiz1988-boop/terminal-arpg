@@ -1,6 +1,6 @@
-// G8L-294 大招「神王天威指滅」：斷界「連點」玩法打成功時改演這一招（odin-strike.mjs cast）。底片是影片（odin-finger-film.mjs），這裡把跟玩家有關的東西即時補上去：開頭負片與地面段用玩家當下的地圖、他自己的角色、收束時從外圈露出正在走的遊戲畫面。
+// G8L-294 大招「神王天威指滅」：四種手勢共用指滅、斷界輪替（odin-strike.mjs cast）。底片是影片（odin-finger-film.mjs），這裡把跟玩家有關的東西即時補上去：開頭負片與地面段用玩家當下的地圖、他自己的角色、收束時從外圈露出正在走的遊戲畫面。
 // 傷害數字、中文總傷害、跳過、收據、死亡通知都沿用斷界的那一套（odin-strike.mjs），這裡只管畫面、玻璃裂痕的時刻與整支聲音。長相與時間照 12/29 定案的直式影片；格號一秒 30 格。
-// 沒備好（影片、聲音、字圖）、橫著拿、開關關著＝照舊演斷界。只有直式；橫式另外做。
+// 沒備好或開關關著＝照舊演斷界。寬畫布完整顯示直式底片，兩側補柔焦。
 import { BLASTS, SIZE, createFilm, cropOf } from './odin-finger-film.mjs';
 import { QUAKES, quakeAt } from './odin-strike-quake.mjs';
 
@@ -10,7 +10,18 @@ export const AT = Object.freeze({ lift: f(22), join: f(36), sky: f(56), ground: 
 // 接進斷界的時間表：sealAt＝觸地、sumAt＝總傷害、totalOf＝演完；open 什麼時候世界重新動起來（光環開始收的前一格，那時底片還蓋滿）；stun、pops、small 傷害數字晚多久開始、分散多久、縮成幾成
 export const FINGER = Object.freeze({ still: 733, word: 0, hold: 0, cut: 1, shatter: 1, join: Math.round(AT.touch * 1000) - 735, roll: Math.round((AT.sum - AT.touch) * 1000), sum: 2000, heal: Math.round((AT.end - AT.sum) * 1000) - 2000, open: AT.open * 1000, shut: AT.shut * 1000, stun: 560, pops: 1350, small: 0.6 });
 export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound-71b9b0da9e10.m4a?v=71b9b0da9e10', bytes: 302614 });
-export const fits = (w, h) => w > 0 && w / h < 0.75; // 影片是直的
+export const fits = (w, h) => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0;
+export function createFingerTurn(character) {
+  let owner, next = true;
+  return {
+    wantsFinger() {
+      const id = character();
+      if (id !== owner) { owner = id; next = true; }
+      return next;
+    },
+    complete(finger) { if (character() === owner && finger === next) next = !next; },
+  };
+}
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const table = rows => n => { let i = 1; while (i < rows.length - 1 && rows[i][0] < n) i++; const [a, b] = [rows[i - 1], rows[i]], k = clamp((n - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k); };
@@ -36,38 +47,68 @@ export const FINGER_FS = ['#version 300 es', 'precision highp float; in vec2 vP;
   '  vec3 m = textureLod(uMap, vec2(v.x, 1.0 - v.y), lod).rgb; float gain = clamp(0.34 / max(dot(lin(textureLod(uMap, vec2(0.5), 12.0).rgb), vec3(0.3, 0.6, 0.1)), 0.01), 0.6, 8.0), Y = dot(lin(m), vec3(0.3, 0.6, 0.1)) * gain, w = pow(gain, 0.4) * dot(textureLod(uMap, vec2(v.x + e.x, 1.0 - v.y - e.y), lod).rgb - textureLod(uMap, vec2(v.x - e.x, 1.0 - v.y + e.y), lod).rgb, vec3(1.0));',
   '  vec3 g = mix(vec3(0.050, 0.060, 0.185), vec3(0.006, 0.008, 0.034), ss(0.02, 0.55, Y)) + vec3(0.10, 0.13, 0.34) * ss(0.0, 1.0, 1.0 - Y * 1.6) * 0.10 + vec3(0.42, 0.48, 0.95) * min(max(abs(w) - 0.16, 0.0) * 1.5, 0.9);',
   '  vec2 b = abs(v - 0.5); return vec4(pow(g, vec3(0.4545)), mix(1.0, ss(0.5, 0.26, b.x) * ss(0.5, 0.33, b.y), ss(0.03, 0.14, ln))); }',
-  'void main() { vec2 at = vP / uRes, fu = 0.5 + (at - 0.5) * uCrop; fu = (fu - uMove.xy) / uMove.z; vec3 c = texture(uFilm, clamp(fu, 0.0, 1.0)).rgb; float k = 0.0;',
+  'vec3 sideFilm(vec2 uv, float edge, float side) { float b = mix(0.015, 0.10, smoothstep(0.0, 0.7, side)); vec2 p = vec2(edge + (0.5 - edge) * 2.0 * b, uv.y); vec2 d = vec2(b, b * 0.46);',
+  '  return (textureLod(uFilm, p, 0.0).rgb * 2.0 + textureLod(uFilm, p - d, 0.0).rgb + textureLod(uFilm, p + d, 0.0).rgb + textureLod(uFilm, p + vec2(-d.x, d.y), 0.0).rgb + textureLod(uFilm, p + vec2(d.x, -d.y), 0.0).rgb) / 6.0; }',
+  'void main() { vec2 at = vP / uRes, uv = 0.5 + (at - 0.5) * uCrop; float edge = clamp(uv.x, 0.0, 1.0), side = abs(uv.x - edge); vec2 fu = (vec2(edge, uv.y) - uMove.xy) / uMove.z; vec3 c = texture(uFilm, clamp(fu, 0.0, 1.0)).rgb; float k = 0.0;',
   '  if (uRaw > 0.5) c = textureLod(uMap, vec2(at.x, 1.0 - at.y), 0.0).rgb; else if (uPart < 0.5) { vec4 s = vec4(0.0); for (int i = 0; i < 6; i++) { vec4 v = neg(at - 0.5, mix(uLift.x, uLift.y, (float(i) + 0.5) / 6.0)); s += vec4(v.rgb * v.a, v.a); if (uLift.y - uLift.x < 0.002) { s *= 6.0; break; } } s /= 6.0; if (uHas < 0.5) c = s.rgb / max(s.a, 0.001); else c = mix(c, s.rgb / max(s.a, 0.001), s.a * uFade); }',
   '  else if (uPart > 1.5) { vec2 q = uFall.xy + (fu - 0.5) * uFall.z; float x = (q.x - 0.5) * 0.46154, y = q.y - 0.5, C = cos(uHorizon.x), S = sin(uHorizon.x), A = (x * C + y * S) / uHorizon.z, d = (y * C - x * S - uHorizon.y) / uHorizon.z - 0.185;',
   // 站在玩家腳邊、眼睛比人矮一點往地平線看：把俯視的地圖攤平在地上。0.082 角色多高、0.055 腳離地平線多遠（都是畫面高的幾成），超出地圖就鏡射
   '    float dep = max(d, 0.002), w = 0.082 * dep / 0.055; vec2 g = vec2((A + 0.02) / w, 0.537 * (1.0 / dep - 18.18)); vec2 u = uFeet + vec2(g.x * uTall * uRes.y / uRes.x, -g.y * uTall * 0.7); vec3 m = textureGrad(uMap, vec2(u.x, 1.0 - u.y), dFdx(u) * vec2(1.0, -1.0), dFdy(u) * vec2(1.0, -1.0)).rgb;',
   '    c = max(c + ss(0.0, 0.014, d) * uGrow * (m * uLight - uBase), 0.0); vec2 h = vec2((A + 0.02) / 0.082 / 1.9 + 0.5, ((0.055 - d) / 0.082 + 0.15) / 1.5); if (h.x > 0.0 && h.x < 1.0 && h.y > 0.0 && h.y < 1.0) { vec4 p = texture(uMan, h); c = c * (1.0 - p.a * uGrow) + p.rgb * uManK * uGrow; } }',
-  `  if (uRing < 0.8) { vec2 e = (fu - vec2(${HEART[0].toFixed(5)}, ${HEART[1].toFixed(5)})) * vec2(0.46154, 1.28); k = ss(uRing - 0.015, uRing + 0.035, length(e)); }`, // 疊上去：影片＋後面的遊戲畫面 × k
-  '  o = vec4(c, k); }'].join(NL);
+  '  if (side > 0.0 && uRaw < 0.5 && uHas > 0.5) { float fade = uPart < 0.5 ? 1.0 - uFade : 1.0; c = mix(c, sideFilm(uv, edge, side) * 0.8, smoothstep(0.0, 0.09, side) * fade); }',
+  `  if (uRing < 0.8) { vec2 e = (fu + vec2(sign(uv.x - edge) * min(side, 0.16), 0.0) - vec2(${HEART[0].toFixed(5)}, ${HEART[1].toFixed(5)})) * vec2(0.46154, 1.28); k = ss(uRing - 0.015, uRing + 0.035, length(e)); }`, // 疊上去：影片＋後面的遊戲畫面 × k
+  '  o = vec4(c * (1.0 - k), k); }'].join(NL);
 
 // 整支聲音（已經混好、含玻璃聲）：解開放著，發動那一刻放；音量跟遊戲音效的設定，level 跳過時跟著畫面淡掉
 export function createTrack({ context, volume, url = SOUND.url, get = u => fetch(u).then(r => { if (!r.ok) throw Error(`http-${r.status}`); return r.arrayBuffer(); }) }) {
   let buffer = null, state = 'idle', live = null; const stop = () => { if (!live) return; const { s, g } = live; live = null; try { s.stop(); } catch { /* 已經播完 */ } g.disconnect(); };
-  return { get ready() { return state !== 'loading'; }, // 載不到、還沒有音效環境：照演，只是沒有聲音
+  return { get ready() { return state === 'ready' && context?.()?.state === 'running'; },
     load() { if (state !== 'idle' || !context?.()) return; state = 'loading'; Promise.resolve().then(() => get(url)).then(b => context().decodeAudioData(b)).then(b => { if (state === 'loading') { buffer = b; state = 'ready'; } }, error => { console.warn('[odin-finger] sound', error); if (state === 'loading') state = 'failed'; }); },
-    start() { stop(); const c = context?.(); if (!buffer || c?.state !== 'running') return false; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g).connect(c.destination); live = { s, g }; this.level(1); s.onended = () => { if (live?.s === s) stop(); }; s.start(); return true; },
+    start() {
+      stop(); const c = context?.(); if (!buffer || c?.state !== 'running') return false;
+      try { const s = c.createBufferSource(), g = c.createGain(); live = { s, g }; s.buffer = buffer; s.connect(g).connect(c.destination); this.level(1); s.onended = () => { if (live?.s === s) stop(); }; s.start(); return true; }
+      catch { stop(); return false; }
+    },
     level(k) { if (live) live.g.gain.value = Math.min(1, Math.max(0, volume())) * k; }, stop, free() { stop(); buffer = null; state = 'idle'; } };
 }
 
 // host：斷界給的 { gl, shade(程式, 值), prog()（這支的程式）, blit(貼圖)（貼滿現在的目標）, grab(貼圖, 寬, 高)（畫面複製進去）, own()（一張不超過 OWN_PX 的貼圖）}
 // crack：擋風玻璃的裂痕（odin-glass-crack.mjs glass.crack；沒有就不裂）
-export function createFinger({ gl, host, crack = null, context, volume, canvas = gl.canvas, make = createFilm }) {
+export function createFinger({ gl, host, crack = null, context, volume, canvas = gl.canvas, make = createFilm, clock = () => performance.now() }) {
   if (!crack?.lend) crack = null; // 舞台檔還是舊的：不裂，其他照演
+  let retryAt = null, retryDelay = 3000;
   let film = null, run = null; const track = createTrack({ context, volume });
   const drop = (...list) => { for (const t of list) if (t) gl.deleteTexture(t); }, ice = () => { if (run?.glass) { crack.lend(false); run.glass = null; } };
   const shown = q => (Math.abs(q - film.at) < 0.5 ? film.at + 0.004 : q); // 0.004：影片的時間會差一點點小數，少了它，地面段的第一格會露出影片裡示意用的草地。 影片現在給出來的是第幾秒：跟它對齊，手機慢了一兩格，地面、光環的邊也不會對不上
   const self = {
-    load() { if (film?.diagnostics().state === 'failed') return; film ??= make({ gl, canvas, blast: BLASTS.cathead }); film.load(); track.load(); },
-    ready: () => Boolean(film?.ready && track.ready), alive: () => film?.ready === true, live: () => run !== null,
+    load(sound = true) {
+      if (film && !film.ready) {
+        const { state, why } = film.diagnostics();
+        if (state === 'failed') {
+          // 只有暫時性網路或預熱中斷可重試。用既有暖機節拍，不開計時器或每幀重抓。
+          if (run || !/^(TypeError|AbortError|NetworkError|TimeoutError|http-(408|429|5\d\d))$/.test(why)) return;
+          if (retryDelay > 48000) return; // 3、12、48 秒各一次，避免持續下載。
+          retryAt ??= clock() + retryDelay;
+          if (clock() < retryAt || globalThis.document?.hidden || globalThis.navigator?.onLine === false) return;
+          retryDelay *= 4;
+          retryAt = null;
+          film.stop(); film = null;
+        }
+      }
+      film ??= make({ gl, canvas, blast: BLASTS.cathead });
+      film.load();
+      if (sound) track.load();
+    },
+    // 音效只在開場時嘗試播放，晚到不補播，避免音效下載卡住時一直看不到指滅。
+    ready: () => Boolean(film?.ready), alive: () => film?.ready === true, played: () => run?.shown === true && self.alive(), live: () => run !== null,
     // map：放手那一幀的畫面（含怪和主角）；W、H 畫面 css px；man：主角 { x, y 腳, h 身高 }
     start({ map, W, H, man, seed, calm }) {
+      const width = H * SIZE[0] / SIZE[1], wide = W > H;
+      retryAt = null; retryDelay = 3000;
       const [sx, sy] = [man.x / W - 0.5, (man.y + 0.02 * H) / H - 0.5], [cx, cy] = cropOf(W, H), move = [clamp(sx * cx + 0.5 - HEART[0], -0.12, 0.12), clamp(sy * cy + 0.5 - HEART[1], -0.12, 0.12)]; // 爆炸的正中搬到主角腳邊；影片跟著放大一點才不會露邊
-      const z = 1 + 2 * Math.max(Math.abs(move[0]) , Math.abs(move[1])); run = { map, plain: null, back: null, W, H, man, calm, crop: [cx, cy], aspect: H / W, move: [HEART[0] + move[0] - HEART[0] * z, HEART[1] + move[1] - HEART[1] * z, z], at: null, shut: false, waved: false, touched: false, key: '', glass: null };
+      const z = 1 + 2 * Math.max(Math.abs(move[0]) , Math.abs(move[1])); run = { map, plain: null, back: null, W, H, man, calm, crop: wide ? [W / width, 1] : [cx, cy], wide, aspect: H / W, move: wide ? [0, 0, 1] : [HEART[0] + move[0] - HEART[0] * z, HEART[1] + move[1] - HEART[1] * z, z], at: null, shut: false, waved: false, touched: false, key: '', glass: null };
+      // 底片留在正中，寬畫布的角色疊圖移到片中的爆心。
+      run.pose = wide ? { x: (HEART[0] - 0.5) * width + W / 2 - man.x, y: HEART[1] * H - 0.02 * H - man.y } : {};
       if (crack?.start('tall', seed, 14800)) run.glass = crack.lend(true); run.sounded = track.start();
     },
     // plain：同一個鏡頭、沒有人和怪的地圖；back：主角的背影
@@ -77,13 +118,13 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
     paint(q, over, always = false) {
       const r = run; if (q >= AT.lift - 0.06) film.sync(q); r.glass?.step(); if (!r.touched && q >= AT.touch) { r.touched = true; crack?.shock(); } if (!r.waved && q >= AT.wave) { r.waved = true; crack?.shock(); }
       // 拉高的前半秒只看時鐘（join 以前影片還被負片蓋著）：影片晚一點才開播，畫面照樣往上拉，不會停住
-      const has = q >= AT.lift && film.upload(), v = has && q > AT.join ? shown(q) : q, shake = quakeAt(QUAKES.finger, q, { aspect: r.aspect, calm: r.calm }), key = `${v === q ? q : film.at}`; if (!always && !shake && key === r.key) return false; r.key = key;
+      const has = q >= AT.lift && film.upload(), v = has && q > AT.join ? shown(q) : q, shake = !r.wide && quakeAt(QUAKES.finger, q, { aspect: r.aspect, calm: r.calm }), key = `${v === q ? q : film.at}`; if (!always && !shake && key === r.key) return false; r.key = key;
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, screen = s => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!s) gl.viewport(0, 0, W, H); else { const w = Math.round(W * s.scale), h = Math.round(H * s.scale); gl.viewport(Math.round((W - w) / 2 + s.x * W), Math.round((H - h) / 2 - s.y * W), w, h); } };
       if (r.map && v > AT.sky) { drop(r.map); r.map = null; } if (r.plain && v > AT.dark) { drop(r.plain, r.back); r.plain = r.back = null; }
       const part = v < AT.sky && r.map ? 0 : v >= AT.ground && v < AT.dark && r.plain ? 2 : 1, cracked = r.glass?.live() ?? false, own = cracked ? host.own() : null, still = q < AT.white; // 觸地頭兩三格「指滅」兩個字還在：只震玻璃
       if (own) { gl.bindFramebuffer(gl.FRAMEBUFFER, own.fb); gl.viewport(0, 0, own.w, own.h); } else screen(shake);
-      self.base(q, v, part, has, r); if (v >= AT.man) over(smooth(AT.man, AT.man + 0.2, v));
-      if (own) { screen(still && q >= AT.touch ? null : shake); host.blit(own.tex); screen(shake); r.glass.draw(gl, { input: own.tex }); screen(null); } else if (shake) screen(null); return true;
+      self.base(q, v, part, has, r); if (v >= AT.man) over({ ...r.pose, k: smooth(AT.man, AT.man + 0.2, v) });
+      if (own) { screen(still && q >= AT.touch ? null : shake); host.blit(own.tex); screen(shake); r.glass.draw(gl, { input: own.tex }); screen(null); } else if (shake) screen(null); if (has) r.shown = true; return true;
     },
     base(q, v, part, has, r) {
       const n = v * 30, { W, H, man } = r, blast = v >= AT.white, values = { uRes: [W, H], uCrop: r.crop, uRaw: q < 2 / 30 ? 1 : 0, uPart: part, uHas: has ? 1 : 0, uMove: blast ? r.move : [0, 0, 1], uRing: 1, uFilm: { unit: 0, tex: film.texture } };
@@ -92,15 +133,15 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null); host.shade(host.prog(), values); gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     // 世界已經重新動起來、畫完了這一幀：影片疊上去，外圈露出遊戲畫面；最後是玻璃。over：主角
-    ring(q, over) {
+    ring(q, over, man = run.man) {
       const r = run; film.sync(q); r.glass?.step(); if (!r.shut && q >= AT.shut) { r.shut = true; crack?.heal(); }
-      const v = film.upload() ? shown(q) : AT.shut; if (v < AT.shut) { const { W, H } = r; gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.bindVertexArray(null); host.shade(host.prog(), { uRes: [W, H], uCrop: r.crop, uRaw: 0, uPart: 1, uHas: 1, uMove: r.move, uRing: ringAt(v), uFilm: { unit: 0, tex: film.texture } }); gl.drawArrays(gl.TRIANGLES, 0, 3); if (ringAt(v) > 0.03) over(1); }
+      const v = film.upload() ? shown(q) : AT.shut; if (v < AT.shut) { const { W, H } = r; gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.bindVertexArray(null); host.shade(host.prog(), { uRes: [W, H], uCrop: r.crop, uRaw: 0, uPart: 1, uHas: 1, uMove: r.move, uRing: ringAt(v), uFilm: { unit: 0, tex: film.texture } }); gl.drawArrays(gl.TRIANGLES, 0, 3); const radius = ringAt(v); if (radius > 0.03) over(r.wide ? { x: r.pose.x + r.man.x - man.x, y: r.pose.y + r.man.y - man.y, k: smooth(0.03, 0.14, radius) } : { k: 1 }); }
       if (r.glass?.live()) { const own = host.own(); host.grab(own.tex, own.w, own.h); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); r.glass.draw(gl, { input: own.tex }); }
     },
     // 玩家按跳過：影片停、玻璃交還給遊戲自己畫並開始補；補完了沒
     skip() { film.pause(); ice(); crack?.heal(); }, healed: () => !(crack?.diagnostics().set), level: k => { track.level(k); if (k <= 0) track.stop(); },
     stop() { if (!run) return; if (!run.shut) crack?.stop(); ice(); drop(run.map, run.plain, run.back); run = null; track.stop(); film?.rest(); },
-    free() { self.stop(); film?.stop(); film = null; track.free(); }, lost() { run = null; crack?.lend(false); film?.stop(); film = null; track.stop(); },
+    free(keepFilm = false) { self.stop(); if (keepFilm) { if (film?.ready) film.rest(true); } else { film?.stop(); film = null; } track.free(); }, lost() { run = null; crack?.lend(false); film?.stop(); film = null; track.stop(); },
     diagnostics: () => ({ film: film?.diagnostics() ?? null, sound: track.ready, live: run !== null, sounded: run?.sounded ?? null, glass: crack?.diagnostics() ?? null }),
   };
   return self;
