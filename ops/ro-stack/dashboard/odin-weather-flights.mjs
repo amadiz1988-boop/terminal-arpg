@@ -2,10 +2,12 @@
 // 規則（E:/codex-task-data/g211-ship-events/航程設計.md 第七節，中控 12/29 定案）：
 //   人在那座城：進站、開放、剩一分鐘、出發都有條；語音一班最多三句（開放、出發必播，剩一句給進站或最後一分鐘）；晚進來不補語音，只看倒數。
 //   人在別處（含掛機中）：不出聲，只在開放搭乘時跳一次條，30 分鐘最多一次，飛空艇和海船輪流。每天第一次遇到的那一班例外：播一句。
+//   人在船上、飛空艇上：別班的都不跳（甲板上有自己的航班列和機組廣播）。
 //   大型天氣正在發生：航班全部讓位，之後也不補。
 import { GAME_EPOCH } from './odin-gfx-sky.mjs';
 import { BOARD_CLOSE, LAST } from './odin-ship-lines.mjs';
 import { DOCK, flight, flightAt } from './odin-ship-motion.mjs';
+import { deckKind } from './odin-ship-now.mjs';
 import { FLIGHT_LINES } from './odin-flight-lines.mjs';
 import { eventsAt, nextNotice, noticesNow } from './odin-weather-events.mjs';
 
@@ -24,7 +26,7 @@ const numberOf = f => Number(f.id.slice(f.kind.length + 1));
 export function flightNotice(f, step, ms, who) {
   const [from, until] = STEPS[step].map(s => f.openAt + s * 1e3), port = PORTS[f.kind][f.from], ship = f.kind === 'ship', here = who.map === f.from, seen = who.seen ?? {}, first = seen.day !== day(ms); if (ms < from || ms >= until) return null;
   const fresh = ms - from < FRESH;
-  if (!here && (step !== 'open' || (first ? !fresh : (ms - (seen.at ?? -Infinity) < REST || seen.kind === f.kind)))) return null;
+  if (!here && (deckKind(who.map) !== null || step !== 'open' || (first ? !fresh : (ms - (seen.at ?? -Infinity) < REST || seen.kind === f.kind)))) return null;
   const close = Math.hypot(who.x - port.board[0], who.y - port.board[1]) < NEAR, spoke = seen.spoke === `${f.id}:pre`;
   const voice = fresh && (here ? step === 'open' || step === 'go' || (step === 'pre' ? ship : close && !spoke) : first);
   const lines = FLIGHT_LINES[`${f.kind}-${port.key}-${step}`], late = { pre: `即將進站，請稍候。`, open: `現在開放${ship ? '登船' : '登艇'}，免費搭乘。`, last: `最後一分鐘，請把握時間。`, go: `已經${ship ? '開船' : '起飛'}。` };

@@ -404,7 +404,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     envAt = t;
     const ms = forced.ms ?? clock();
     env = mapName ? environment(mapName, ms, forced.weather) : null;
-    wet = forced.wet ?? (forced.weather ? (rainy(forced.weather) ? 1 : 0) : glassWet(mapName, ms));
+    wet = forced.wet ?? (forced.weather ? (rainy(forced.weather) ? 1 : 0) : env?.weather?.glass ?? glassWet(mapName, ms)); // glass：這裡的玻璃另外定（船的甲板在雲上，不淋雨：odin-ship-stage.mjs）
     if (soaked) { const left = clamp01(1 - (t - soaked) / GLASS.soakMs); if (left > 0) wet = Math.max(wet, left); else soaked = null; }
   }
   const look = () => glassParams(env, wet, { vendor: Boolean(vendorRain()), strength: Number(strength()), cam: camera(), proj: projection(), seen: sunSeen() });
