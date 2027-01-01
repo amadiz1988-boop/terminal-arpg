@@ -1,3 +1,37 @@
+## 2027-01-01 17:06:23 +08:00 | G8L-211 早期氣象原文與手機草原試驗交接
+- Linear 任務：G8L-211
+- 分支與 commit：已核遠端 claude/serene-einstein-ewhvyx [互動定案](https://github.com/amadiz1988-boop/terminal-arpg/blob/5556fdda5466f19df9f6209439f93626d97d01dd/docs/weather-interact/all.md) 含 [初稿](https://github.com/amadiz1988-boop/terminal-arpg/blob/631657774653a9ccdfbda4fdf827108cc8d46036/docs/weather-interact/all.md)。原文不在 eb05a3ba。下表只對該版原18種，8可排10暫停，非正式驗收。Confucius 01a2d07b-bb6c-7f93-801c-110177951596。
+ 
+| 種類 | `eb05a3ba` 對照與待驗 |
+| --- | --- |
+| 雷暴 | 暫停排程；落雷及震退程式已接，待正式啟用驗收 |
+| 沙塵暴 | 暫停；沙牆、陣風及沾沙程式已接，待真地圖與免推驗收 |
+| 濃霧 | 可排；移動開霧、停步擴圈已接，待實景多人驗收 |
+| 日蝕 | 可排；直視殘影與地面光影已接，待實景驗收 |
+| 落灰 | 暫停；18 種設計的積灰、滑倒尚無事件接線 |
+| 櫻吹雪 | 可排；停步積花及移動掉花已接，待實景驗收 |
+| 落葉 | 可排；踢葉堆、沾到旁人已接，待實景驗收 |
+| 塵捲風 | 暫停；漏斗與力表已有，待路線及免推驗收 |
+| 流星雨 | 可排；暗適應、地面光影已接，延遲聲音尚無此互動路徑證據 |
+| 血月 | 可排；離燈停步適應、星空已接，待實景驗收 |
+| 彩虹 | 可排；朝向及水窪互動已接，待實景驗收 |
+| 暴風雪 | 暫停；雪霧及力表已有，三人擋風待驗 |
+| 極光 | 可排；天空與地面色光已接，停步漸顯及輕聲互動未接入天象互動模組 |
+| 螢火蟲 | 暫停；缺畫面與停步、多人互動 |
+| 冰雹 | 暫停；缺畫面與背風互動 |
+| 熱浪 | 暫停；缺畫面與陰影恢復互動 |
+| 夜光海 | 暫停；海面仍待定，水邊腳步互動待驗 |
+| 海市蜃樓 | 暫停；缺畫面與遠處人物變形互動 |
+
+- 定案：沙塵暴、暴風雪、塵捲風坐下免風推，雷暴除外。Web 已送 sit/lee/crowd，背風上風4格、群聚2格內共3人。沙暴畫面名單含 NPC/怪物，需驗三名玩家和混合名單，以及 Native 真地圖免推。螢火蟲已有獨立離線樣品，未列入上表基準。
+- 做了什麼：Hooke 01a2d07b-bb5a-7093-a562-b8694eef856b 核遠端 feat/G8L-211-meadow-lab [素材清單](https://github.com/amadiz1988-boop/terminal-arpg/blob/56daba889674c02d580c3af6db26db8649889f6c/docs/project-control/odin-meadow-v1-private-assets.json)。指定主線無此模組，原交接所記已合不可作準。來源 andrewtdiz/anime-meadow 2b8ebe1b MIT，原建置 E:/codex-task-data/g211-meadow/建置/port/build.sh，私有素材原工作樹與既有備份均7/7核符。入口僅 prt_fild08 phone-lab.html?ab=meadow。
+- 測試結果：146過0敗僅有歷史交接記載。成本圖/count.json 密林著色點 +108.11%，維持擱置，真 iPhone/ASTC、安靜時段、走動60秒及降級未驗。不得直接接入。
+- 水龍捲：01a2d078-46e5-7704-bd33-4a6ecd822ab2 艾爾貝塔漏傳 wavePlane 已定位，普通鏡頭下離水未證，無調參。
+- 下一步：B Popper 01a2d07b-bb80-72e1-ac95-49b33df878de 已接五圖10檔與神殿8764baeee。E:/codex-task-data/g211-weather-cloud/volcano-ash-scene-eb05a3ba-1700/HANDOFF.md、MANIFEST.json 已列火山與#1146重疊4檔及14檔原PR引用；32/32反套，21原檔復原、11新增路徑還原為缺席。待同版完整 Web bundle、首頁及預載收據與合法隔離入口，勿重疊套用。
+- 推送結果：僅控制紀錄，未複製既有素材或轉移帳戶。
+- 部署：無，血月17:36安排不變。
+- 需要使用者決定的事：守護例外另案待覆。
+
 ## 2027-01-01 16:58:26 +08:00 | G8L-211 港岸與漏斗實拍、五圖素材交接
 - Linear 任務：G8L-211
 - 做了什麼：颱風浪雲端 01a2d074-36a8-77ab-b5b8-f77175c8361c、雙漏斗 01a2d074-cb9c-7098-aa4e-a7d0ceba3989 已回，見 g211-weather-cloud/pc10-sea16501516.md 和 pc10-funnel16501516.md。原漏斗 owner 新增 01a2d078-46e5-7704-bd33-4a6ecd822ab2 專驗 wavePlane 接水可見性。Hooke 01a2d073-9d0c-70a3-9023-e1761f3fe4f3 五圖離線10包通過，見 g211-ocean/pc10-batch2-ready/pbr-five-map-1650/receipt.json。
