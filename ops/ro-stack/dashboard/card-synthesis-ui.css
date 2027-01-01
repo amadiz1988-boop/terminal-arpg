@@ -31,6 +31,38 @@
 .card-synthesis-consumed li { display: flex; align-items: center; gap: 8px; }
 #game .svc .card-synthesis-confirm-note { margin: 0; font-size: 12px; color: var(--lg-ink-soft); }
 
+/* Confirmation leaves the heading and actions outside the scrolling material list. */
+#game .svc.card-synthesis-scene > .svc-dialog {
+  --card-confirm-edge: 16px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(var(--card-confirm-edge), env(safe-area-inset-top)) max(var(--card-confirm-edge), env(safe-area-inset-right))
+           max(var(--card-confirm-edge), env(safe-area-inset-bottom)) max(var(--card-confirm-edge), env(safe-area-inset-left));
+}
+#game .svc.card-synthesis-scene > .svc-dialog > .svc-sheet {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  max-height: 100%;
+}
+#game .svc.card-synthesis-scene .svc-dialog .svc-sheet-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#game .svc.card-synthesis-scene .svc-dialog .svc-sheet-body > :not(.card-synthesis-consumed) {
+  flex: none;
+}
+#game .svc.card-synthesis-scene .svc-dialog .card-synthesis-consumed {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
+}
+@media (max-height: 440px) {
+  #game .svc.card-synthesis-scene > .svc-dialog { --card-confirm-edge: 8px; }
+  #game .svc.card-synthesis-scene > .svc-dialog > .svc-sheet { gap: 8px; padding: 10px 12px; }
+  #game .svc.card-synthesis-scene .svc-dialog .svc-sheet-body { gap: 6px; }
+}
+
 /* Reveal stage: frosted glass over the game, RO card frames inside. */
 .csr-stage {
   --csr-w: 84px; --csr-h: 112px; --csr-glow: 80 150 255;
