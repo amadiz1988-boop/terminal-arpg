@@ -10,7 +10,7 @@ $canonicalPorts = @{ login = 6901; char = 6122; map = 5122 }
 $retiredPorts = @(6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
 $forbidden = @(6901, 6122, 5122, 8788, 3307) + $retiredPorts
-$testRoot = 'C:\test-server\rathena'
+$testRoot = 'C:\Users\Administrator\ghost-island-test\rathena'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("registered-test-runtime-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
@@ -39,6 +39,10 @@ Check 'duplicate ports are rejected' ($null -eq (Registry "@{ Root = '$testRoot'
 Check 'missing port is rejected' ($null -eq (Registry "@{ Root = '$testRoot'; Ports = @{ login = 16901; char = 16122 } }"))
 Check 'relative root is rejected' ($null -eq (Registry "@{ Root = 'test\rathena'; Ports = @{ login = 16901; char = 16122; map = 15122 } }"))
 Check 'unparseable file is rejected without throwing' ($null -eq (Registry 'this is not a psd1 {'))
+Check 'another non-Production root is rejected' ($null -eq (Registry "@{ Name = 'ghost-island-test'; Root = 'C:\another-test\rathena'; Ports = @{ login = 16901; char = 16122; map = 15122 } }"))
+Check 'another unused port is rejected' ($null -eq (Registry "@{ Name = 'ghost-island-test'; Root = '$testRoot'; Ports = @{ login = 16901; char = 16122; map = 15123 } }"))
+Check 'another registration name is rejected' ($null -eq (Registry "@{ Name = 'another'; Root = '$testRoot'; Ports = @{ login = 16901; char = 16122; map = 15122 } }"))
+Check 'registered-root child is rejected' ($null -eq (Registry "@{ Name = 'ghost-island-test'; Root = '$testRoot\child'; Ports = @{ login = 16901; char = 16122; map = 15122 } }"))
 
 $prod = @((Server 1 'login-server.exe' $canonicalRoot @(6901)), (Server 2 'char-server.exe' $canonicalRoot @(6122)), (Server 3 'map-server.exe' $canonicalRoot @(5122)))
 $test = @((Server 11 'login-server.exe' $testRoot @(16901)), (Server 12 'char-server.exe' $testRoot @(16122)), (Server 13 'map-server.exe' $testRoot @(15122)))
@@ -71,6 +75,9 @@ Check 'registered port from another root is unauthorized' ([bool](@((Decide $els
 
 $prefix = $prod + @((Server 42 'map-server.exe' 'C:\test-server\rathena-evil' @(15122)))
 Check 'sibling folder with the same prefix is unauthorized' ([bool](@((Decide $prefix $valid).unauthorized) | Where-Object { $_.pid -eq 42 }))
+Check 'binary in a child directory is unauthorized' ([bool](@((Decide ($prod + @((Server 43 'map-server.exe' "$testRoot\child" @(15122)))) $valid).unauthorized) | Where-Object { $_.pid -eq 43 }))
+Check 'binary path traversal alias is unauthorized' (-not (Test-RegisteredTestRuntimeServer -Server ([pscustomobject]@{name='map-server.exe';path="$testRoot\child\..\map-server.exe";ports=@(15122)}) -Registry $valid))
+Check 'case-insensitive exact Windows binary path is accepted' (Test-RegisteredTestRuntimeServer -Server ([pscustomobject]@{name='map-server.exe';path=(Join-Path $testRoot 'map-server.exe').ToUpper();ports=@(15122)}) -Registry $valid)
 
 Check 'guard: Production plus registered test runtime has no violations' ((Violations ($prod + $test) $valid).Count -eq 0)
 Check 'guard: without registration the test runtime is a violation' ((Violations ($prod + $test) $null).Count -gt 0)

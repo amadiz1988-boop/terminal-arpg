@@ -53,7 +53,7 @@ function Write-Audit([hashtable]$entry) {
 }
 
 function Get-LiveServers {
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $serverNames -contains $_.Name })
   foreach ($p in $procs) {
     [pscustomobject]@{
@@ -79,7 +79,7 @@ function Invoke-SentinelTick {
   $survivors = @($decision.survivors)
   $unauthorized = @($decision.unauthorized)
 
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $retiredListeners = @()
   foreach ($retiredPort in $retiredPorts) {
     $owner = @($listeners | Where-Object { $_.LocalPort -eq $retiredPort } | Select-Object -First 1 -ExpandProperty OwningProcess)

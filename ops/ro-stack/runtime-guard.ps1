@@ -31,10 +31,7 @@ $scriptRoot = $PSScriptRoot
 $projectRoot = (Resolve-Path (Join-Path $scriptRoot '..\..')).Path
 if (-not $StateDir) { $StateDir = Join-Path $projectRoot '.local\runtime-slots' }
 
-# Production is a separate runtime root from this governance/source checkout.
-# Keep the admission guard aligned with the executable path used by the
-# canonical launcher; do not derive Production from the shared repo path.
-$canonicalRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena'
+$canonicalRoot = Join-Path $projectRoot '.local\ro-stack\rathena'
 $canonical = @{ db = 'ragnarok'; login = 6901; char = 6122; map = 5122; dashboard = 8788; root = $canonicalRoot }
 $retiredPorts = @(6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
@@ -47,7 +44,7 @@ function DenyUnauthorized([string]$reason) { Write-Host "$unauthorizedToken slot
 function Ok([string]$reason = 'ok') { Write-Host "RUNTIME_GUARD_OK slot=$Slot $reason"; exit 0 }
 
 function Get-ServersWithPorts {
-  $listen = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listen = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   $servers = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $serverNames -contains $_.Name })
   foreach ($s in $servers) {
     [pscustomobject]@{
@@ -62,7 +59,7 @@ function Get-ServersWithPorts {
 # Global single-runtime violations. Empty array means the canonical runtime is
 # the only rAthena runtime alive.
 function Get-RuntimeViolations {
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
   return Get-RAthenaRuntimeViolations -Servers @(Get-ServersWithPorts) -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames -RegisteredTestRuntime $registeredTestRuntime
 }
 
@@ -115,7 +112,7 @@ if ($callerRoot -and -not (Test-RuntimePathCanonical -Path $callerRoot -Canonica
 Assert-SingleRuntime
 
 # --- port availability (no foreign process on the canonical ports) ---
-$listen = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+$listen = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
 foreach ($p in @($callerLogin, $callerChar, $callerMap, $callerDash)) {
   $owners = @($listen | Where-Object { $_.LocalPort -eq $p } | ForEach-Object { $_.OwningProcess } | Select-Object -Unique)
   foreach ($o in $owners) {

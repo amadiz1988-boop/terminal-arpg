@@ -18,13 +18,16 @@ function Read-RegisteredTestRuntime {
     $data = Import-PowerShellDataFile -LiteralPath $Path
     $root = ([string]$data.Root).TrimEnd('\')
     if (-not $root -or -not [IO.Path]::IsPathRooted($root)) { return $null }
+    if ($root -ine 'C:\Users\Administrator\ghost-island-test\rathena' -or [string]$data.Name -cne 'ghost-island-test') { return $null }
     if ($CanonicalRoot) {
       $a = $root.ToLower() + '\'; $b = $CanonicalRoot.TrimEnd('\').ToLower() + '\'
       if ($a.StartsWith($b) -or $b.StartsWith($a)) { return $null }
     }
     $ports = @{}
+    $registeredPorts = @{ login = 16901; char = 16122; map = 15122 }
     foreach ($type in 'login', 'char', 'map') {
       $port = [int]$data.Ports[$type]
+      if ($port -ne $registeredPorts[$type]) { return $null }
       if ($port -le 1024 -or $port -gt 65535 -or @($ForbiddenPorts) -contains $port) { return $null }
       $ports[$type] = $port
     }
@@ -42,7 +45,7 @@ function Test-RegisteredTestRuntimeServer {
   $type = ([string]$Server.name) -replace '-server\.exe$', ''
   if (-not $Registry.ports.ContainsKey($type)) { return $false }
   $path = [string]$Server.path
-  if (-not $path -or -not $path.ToLower().StartsWith(($Registry.root + '\').ToLower())) { return $false }
+  if (-not $path -or $path -ine (Join-Path $Registry.root ([string]$Server.name))) { return $false }
   $expected = [int]$Registry.ports[$type]
   foreach ($port in @($Server.ports)) { if ([int]$port -ne $expected) { return $false } }
   return $true
