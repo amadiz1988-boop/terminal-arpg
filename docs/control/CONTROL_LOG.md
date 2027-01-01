@@ -1,3 +1,9 @@
+## 2027-01-01 14:35:23 +08:00 | G8L-75 L BLOCKED 海船183格隔離槽准入
+- Linear G8L-75，L 承接。control-log START a56922b15 已推送，無產品分支變更，未部署，未啟服，未碰租約及玩家。
+- 正式 Sentinel 排程 Detect，現役與 Web main eb05a3ba 均缺 registered-test-runtime.psd1 及登記判斷。runtime-guard.ps1:71 拒絕非 Production，runtime-sentinel.lib.ps1:30 按非正式路徑分類。正式 Guard 以 projectRoot 組路徑，main 用絕對路徑，其餘三檔文字一致。
+- 原槽 login/char/map 16901/16122/15122、DB 3308、Web 18788 均無監聽。三 exe SHA256 符合 20260929-134449-deploy.json 的 ed51cb10，Native main e1f776b9。設定指向本機 test_gi_server 與 test_gi_server_log，未連庫。未見同版 Web、pa-notify-relay 配對收據，海船未實測。
+- 請 PC10/F 以現役版本補 runtime-guard.ps1、runtime-guard.lib.ps1、runtime-sentinel.ps1、runtime-sentinel.lib.ps1 的精確登記判斷及上述登記檔，保留正式路徑與其他拒絕條件。舊 f79ab72d 只供比對。待受控准入收據及海船同版候選再核配對啟動。無新增使用者決策。
+
 ## 2027-01-01 14:34:47 +08:00 | G8L-75 L START 隔離准入差異核對
 - Linear G8L-75，依中控 1b179121，model=gpt-6.3-astra effort=medium。L 接原槽，Popper 管租約。
 - Web main eb05a3ba，歷史 codex/test-server-isolation-v2 f79ab72d。無產品提交或推送，未部署。
