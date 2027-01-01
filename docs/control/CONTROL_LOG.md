@@ -1,3 +1,8 @@
+## 2027-01-01 19:44:56 +08:00 | G8L-75 L HOLD 首次接管與世界樹復原準備
+- G8L-75，control-log START 3ce886fb6 推送及 Linear 同步完成，無產品分支，正式未動。
+- 隔離 7c9974c9 + Web 1f3cfd11 增量 16d25693，11 檔與 9 項配對、Guard、服務、ProbeOnly、管理入口通過。首次雙鎖及兩次閒置後僅一次 claim_agent，Native 19:39:02 REJECTED AUTH_SESSION_LOST，未重送，未登入，雙鎖已釋。拒絕收據 a68edf05，MAP 記錄 72f804ab。
+- 查明進場時缺 g8l_hub。按原授使用同版生成器，只準備 db/import 兩檔與還原，容量通過，原海船 183 配對不變。世界樹 200,170、payon 兩點可走，兩港已有圖。待新窗口雙鎖後正常重啟隔離 MAP，核 Native 自動恢復，禁止強停。尚無登船驗收。
+
 ## 2027-01-01 19:32:36 +08:00 | G8L-75 L START 原槽單一測角管理接入
 - G8L-75，model=gpt-6.3-astra effort=medium。依 PC10 19:30 授權，前次收班 14ab713ba，原隔離 3308 與同版 Native 限本機，指定測角 190101，隔離專用管理身分與原政策。未啟動、未部署，僅 control-log。
 - Web 待 Noether 同版交付，接管待 Popper 雙鎖及兩次閒置，限定一次。禁止強停，正式與一般玩家不動。
