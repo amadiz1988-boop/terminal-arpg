@@ -1,3 +1,15 @@
+## 2027-01-01 14:38:00 +08:00 | G8L-75 | F START Guard 最小候選核對
+
+model=gpt-6-astra effort=xhigh，依本 F thread metadata；僅 GPT，未啟動其他 worker。
+工作：依 PC10 派工，核實 f79ab72d579e0ffc91e79bd8f7460edecbe0820f 的原唯一測試槽登記增量，保留現役 Guard 根目錄差異，準備離線候選、回復與測試。
+分支：不新增產品分支或 worktree；沿用歷史 G8L-75 source ref codex/test-server-isolation-v2 作增量來源。最新 main eb05a3ba00591e7283014ad6e5c90ff5943cf21a。工作資料位於 E:/codex-task-data/G8L-75/f-guard-20270101。
+推送：產品未提交／推送；本筆 CONTROL_LOG 尚未提交／推送，待推送後同文同步 Linear。
+部署：未執行；現役 Guard、程序、排程、DB、租約均不變，不啟動隔離 runtime。
+測試：尚未執行；只做語法、已登記槽分類、原 Guard/Sentinel 回歸及回復 bytes 離線驗證。
+下一步：核 exact active preimage 與允許入口，依現行 #211 KEEP 邊界交付候選及具體裁定需求，不自行改白名單。
+待決策：runtime-guard.ps1 不在 #211 ops_lifecycle 清單；此任務只準備，正式執行路徑待核。
+
+
 ## 2027-01-01 14:36:29 +08:00 | G8L-75 L START 海船183格離線配對
 - Linear G8L-75，model=gpt-6.3-astra effort=medium。只核原槽 Web、轉接、獨立庫與登入綁定，沿用 F 准入分工。
 - Web 8e2165ad，Native 7c9974c9 待查證。僅 control-log，無產品提交推送、無部署，未啟服。
