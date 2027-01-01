@@ -1,3 +1,7 @@
+## 2027-01-01 18:56:37 +08:00 | G8L-75 L START 同版四程序正常復起
+- G8L-75，model=gpt-6.3-astra effort=medium。已讀回 F 34bd26c6b APPLIED，QUIET 解除，原排空 4ec153530。僅原海船 183 四程序，驗新 PID 正常停機探測、雙埠、健康、守護稽核與放行格式。
+- 僅 control-log，未推產品變更，未復起。兩庫及正式不動，不取租、不登入、禁止強停，通過才交 Popper。
+
 ## 2027-01-01 18:55:54 +08:00 | 完成（DEPLOY RESULT）G8L-75 map-pa-loopback-v1
 - Linear 任務：G8L-75
 - 做了什麼：F 01a2d0e3-0f66-7942-a1ae-4d56e844c9f4 單次 Review 通過及 Execute，三個 SOURCE 依清單更新，兩個測試檔僅離線。Sentinel 正常退出與重新載入，原排程 Detect 不變。
