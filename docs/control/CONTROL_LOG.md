@@ -1,3 +1,13 @@
+## 2027-01-01 10:13:52 +08:00 | 開始（DEPLOY START）G8L295-resource-continuity-2d495336
+- Linear 任務：G8L-295
+- 做了什麼：單項換 map-server.exe。被動確實增加 HP 或 SP 上限時分項補滿，保留換圖與重登入續接、友軍 60 秒緩衝與延遲傷害重算保護。
+- 分支與 commit：ghost-island-rathena G8L-295-resource-continuity-2d495336 2d4953362f48e66d0aa2f354c84e60200e1e27aa
+- 推送結果：私庫標籤已核回。
+- 部署：待執行，依授權允許重啟。
+- 測試結果：完整來源、Release x64、前版 cdf7e56c、契約及正式 dry run PASS，88 名 ACTIVE 均為 SERVER_AGENT。
+- 下一步：受控單一 MAP 重啟後核實版本、恢復及服事狩獵。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:13:27 +08:00 | 完成（DEPLOY RESULT）G8L211-boat-exit-870b8bcc
 - Linear 任務：G8L-211
 - 做了什麼：兩船留船後無法下船，配對成功回執與舞台載入均完成才清鎖，僅探索模組及兩頁的版本。
