@@ -1,3 +1,12 @@
+## 2027-01-01 18:48:37 +08:00 | G8L-211 極光同版封包、血月准入與螢火蟲
+- Linear 任務：G8L-211
+- 做了什麼：Popper 01a2d0d6-6bea-7d01-b0db-7f594371e75a 封版 7803bb5e，回復至 88029d44。E:/codex-task-data/g211-weather-cloud/B-weather-seal-7803bb5e-1840/SEAL.json。螢火蟲 01a2d0d6-ad35-77b1-8123-f29a7c3e0bb8 及本機 flies.patch 確認低空閃爍，無足夠證據證明腳步及停10秒返回，未改。
+- 分支與 commit：合成來源 tree 7803bb5e，維持舊旗標來源及彩虹段。
+- 推送結果：僅控制紀錄。部署：無。
+- 測試結果：正反各11檔，三階段逐檔雜湊吻合。實質差異首頁及4外載。血月#1320沿用5/5及兩檔回復收據。原准入Inventory exit 4，無靜態豁免。
+- 下一步：待正式准入及實景，未動正式服務。
+- 需要使用者決定的事：無新增。
+
 ## 2027-01-01 18:38:49 +08:00 | G8L-211 血月圖示雙檔封版及極光、火流星契約
 - Linear 任務：G8L-211
 - 做了什麼：#1320 雲端 01a2d0a8-ec7c-74dd-b61c-289a60645fe9 補丁已移植雙船版本，原格優先缺格才取合法目的地。E:/codex-task-data/g211-weather-cloud/moon1750-sea183/rc1820 內 candidate、rollback、base.json、rollback-base.json、manifest.json、roundtrip.json。首頁只換單一模組版本。
