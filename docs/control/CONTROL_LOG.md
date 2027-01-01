@@ -1,3 +1,8 @@
+## 2027-01-01 14:36:29 +08:00 | G8L-75 L START 海船183格離線配對
+- Linear G8L-75，model=gpt-6.3-astra effort=medium。只核原槽 Web、轉接、獨立庫與登入綁定，沿用 F 准入分工。
+- Web 8e2165ad，Native 7c9974c9 待查證。僅 control-log，無產品提交推送、無部署，未啟服。
+- 下一步核候選封存與現有設定，列實缺件。不讀正式，無待使用者決策。
+
 ## 2027-01-01 14:35:23 +08:00 | G8L-75 L BLOCKED 海船183格隔離槽准入
 - Linear G8L-75，L 承接。control-log START a56922b15 已推送，無產品分支變更，未部署，未啟服，未碰租約及玩家。
 - 正式 Sentinel 排程 Detect，現役與 Web main eb05a3ba 均缺 registered-test-runtime.psd1 及登記判斷。runtime-guard.ps1:71 拒絕非 Production，runtime-sentinel.lib.ps1:30 按非正式路徑分類。正式 Guard 以 projectRoot 組路徑，main 用絕對路徑，其餘三檔文字一致。
