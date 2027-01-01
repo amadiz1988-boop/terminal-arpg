@@ -1,3 +1,13 @@
+## 2027-01-01 16:58:26 +08:00 | G8L-211 港岸與漏斗實拍、五圖素材交接
+- Linear 任務：G8L-211
+- 做了什麼：颱風浪雲端 01a2d074-36a8-77ab-b5b8-f77175c8361c、雙漏斗 01a2d074-cb9c-7098-aa4e-a7d0ceba3989 已回，見 g211-weather-cloud/pc10-sea16501516.md 和 pc10-funnel16501516.md。原漏斗 owner 新增 01a2d078-46e5-7704-bd33-4a6ecd822ab2 專驗 wavePlane 接水可見性。Hooke 01a2d073-9d0c-70a3-9023-e1761f3fe4f3 五圖離線10包通過，見 g211-ocean/pc10-batch2-ready/pbr-five-map-1650/receipt.json。
+- 分支與 commit：eb05a3ba，神殿原包吻合9e144457f及8764baeee，交接文字a3f93df1b176e11d5未核為提交。
+- 推送結果：僅控制紀錄
+- 部署：無。守護、正式開關及血月原驗收排程不變。
+- 測試結果：港堤退水連續實拍仍缺，雙漏斗舊渲染同版，無足據調參。Popper 01a2d073-9cef-7a31-b76c-be4b6a59cc33 確認兩測試角色缺正常綁定和排他交接，未登入或占用。
+- 下一步：中控接水面驗證結果，原池負責人提供可逆正常入口收據，水面待畫面與成本驗收。
+- 需要使用者決定的事：守護例外另案待覆。
+
 ## 2027-01-01 16:32:44 +08:00 | G8L-211 渡雷劫與氣象離線樣品
 - Linear 任務：G8L-211
 - 做了什麼：Noether 保留震退，Volta 24 盧恩，Boyle 同夜星雲，Confucius 場景驗收，中控整合五色按雲輪替。E:/codex-task-data/g211-weather-cloud/storm1622/ 下 storm.html、G8L-211-storm.patch、evidence/receipt.json。
