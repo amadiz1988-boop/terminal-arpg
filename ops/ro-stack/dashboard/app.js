@@ -2396,15 +2396,23 @@ function isHuntBuffMap(map) {
   return [list.wild, list.caves].some(rows => rows?.some(row => row.map === map));
 }
 let huntBuffDisplayKey = '';
+let huntBuffMapOwner = null;
 function paintHuntBuffIcons(state) {
   const rail = $('#huntPassiveBuffs'), live = state?.derived;
   if (!rail) return;
   const map = live?.map ?? state?.character?.map;
-  const hunting = live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
+  const hunting = !stateDeltaClient?.goneReason() && live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
-  const icons = hunting && Array.isArray(live.passiveBuffs) && isHuntBuffMap(map)
+  const effects = hunting && Array.isArray(live.passiveBuffs)
     ? live.passiveBuffs.filter(([id,, source]) => Object.hasOwn(huntBuffIcon, id) &&
       ((id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
+  // A cold hunt can precede the first world-map visit. Don't retry a failed read on every delta.
+  if (!effects.length || farmMapAvailabilityData) huntBuffMapOwner = null;
+  else if ($('#hunt').classList.contains('active') && !huntBuffMapOwner?.isCurrent()) {
+    void loadFarmMapAvailability().catch(() => {});
+    huntBuffMapOwner = farmMapAvailabilityScope;
+  }
+  const icons = effects.length && isHuntBuffMap(map) ? effects : [];
   const key = JSON.stringify(icons);
   if (key === huntBuffDisplayKey) return;
   huntBuffDisplayKey = key;
@@ -3051,6 +3059,7 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
   if (!current()) throw new Error('COMMAND_SCOPE_STALE');
   farmMapAvailabilityData = state;
   farmMapAvailabilityLoadedAt = Date.now();
+  paintHuntBuffIcons(lastState);
   // The availability export can trail the Native push: the pushed map / phase are what the arrival is judged on.
   return { ...state, player: { ...state.player, currentMap: player.currentMap, phase: player.phase ?? state.player?.phase } };
 }
@@ -4552,6 +4561,10 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       .forEach((element) => element.classList.remove('active'));
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
+    if (button.dataset.tab === 'hunt') {
+      huntBuffMapOwner = null;
+      paintHuntBuffIcons(lastState);
+    }
     if (button.dataset.tab === 'equipment') void preloadCharacterShowcase();
     // PK-W3: the bag and the equipment are pushed fields already on screen; a tab is never a read (the quest page: restartStatePolling).
     void reportWebPresence();

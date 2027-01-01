@@ -27,6 +27,7 @@ async function loadFarmMapAvailability() {
       if (farmMapAvailabilityPromise === loading && owner.isCurrent()) {
         farmMapAvailabilityData = globalThis.RainbowWorldMap?.nameMaps?.(data, RainbowWorldMapConfig) ?? data;
         farmMapAvailabilityLoadedAt = Date.now();
+        paintHuntBuffIcons(lastState);
       }
       return data;
     }).finally(() => { if (farmMapAvailabilityPromise === loading) farmMapAvailabilityPromise = null; });
