@@ -23,6 +23,7 @@ param(
   [switch]$DryRun,
   [switch]$Execute,
   [switch]$Worker,
+  [string]$NoticeHash,
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=180,
   [switch]$SkipPreflight,
@@ -127,6 +128,12 @@ if(-not $Worker){
   if($old.files[0].candidate_sha256 -ne $plan.files[0].candidate_sha256){L 'REFUSED: candidate changed since the dry run.';exit 3}
   $args2=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-DeployId',$DeployId,'-CandidateExe',"`"$($plan.files[0].candidate)`"",'-Execute','-Worker','-ExpectedActive',$ExpectedActive,'-VerifyTimeoutSeconds',$VerifyTimeoutSeconds,'-ProductionRoot',"`"$ProductionRoot`"",'-RunRoot',"`"$RunRoot`"",'-SkipPreflight')
   if($ExpectedCommit){$args2+=@('-ExpectedCommit',$ExpectedCommit)}
+  try{
+    $notice=Get-Item -LiteralPath (Join-Path $run 'player-notice.approved.json') -ErrorAction Stop
+    if($notice.Length -le 2048 -and $notice.LastWriteTimeUtc -gt (Get-Item -LiteralPath $planPath).LastWriteTimeUtc){
+      $args2+=@('-NoticeHash',(Get-FileHash -LiteralPath $notice.FullName -Algorithm SHA256 -ErrorAction Stop).Hash)
+    }
+  }catch{}
   $si=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
   $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=("`"$ps`" "+($args2 -join ' '));CurrentDirectory=$here;ProcessStartupInformation=$si}
   if($r.ReturnValue -ne 0){L "DETACH_FAILED rv=$($r.ReturnValue)";exit 4}
@@ -197,4 +204,7 @@ try{
   Save 'result.json' $result
   L "RESULT $($result.status)"
   $lock.Dispose()
+}
+if($Worker -and $NoticeHash -and $result.status -eq 'DEPLOYED_VERIFIED'){
+  try{& (Join-Path $here 'notify-player-release.ps1') -DeployId $DeployId -RunRoot $RunRoot -ProductionRoot $ProductionRoot -Worker -Activated -NoticeHash $NoticeHash -WorkerFinished $result.finished|Out-Null}catch{}
 }

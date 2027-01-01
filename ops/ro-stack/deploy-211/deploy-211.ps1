@@ -43,6 +43,7 @@ param(
   [switch]$DryRun,
   [switch]$Execute,
   [switch]$Worker,
+  [string]$NoticeHash,
   [string]$FixtureRoot,
   [int]$ExpectedActive=41,
   [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
@@ -337,6 +338,12 @@ if(-not $Worker){
   if($NpcVoiceInventory){$args2+=@('-NpcVoiceInventory',"`"$NpcVoiceInventory`"",'-NpcVoiceInventorySha',$NpcVoiceInventorySha)}
   if($RemovePaths.Count){$args2+=@('-RemovePaths',('"'+($RemovePaths -join ',')+'"'))}
   if($RestartDashboard){$args2+='-RestartDashboard'}
+  try{
+    $notice=Get-Item -LiteralPath (Join-Path $run 'player-notice.approved.json') -ErrorAction Stop
+    if($notice.Length -le 2048 -and $notice.LastWriteTimeUtc -gt (Get-Item -LiteralPath $planPath).LastWriteTimeUtc){
+      $args2+=@('-NoticeHash',(Get-FileHash -LiteralPath $notice.FullName -Algorithm SHA256 -ErrorAction Stop).Hash)
+    }
+  }catch{}
   if($FixtureRoot){
     $args2+=@('-FixtureRoot',('"'+$FixtureRoot+'"'))
     & $ps @($args2|ForEach-Object{([string]$_).Trim('"')})
@@ -548,5 +555,8 @@ try{
   L "RESULT $($result.status)"
   if($opsLock){$opsLock.Dispose()}
   $lock.Dispose()
+}
+if($Worker -and $NoticeHash -and -not $FixtureRoot -and $result.status -eq 'DEPLOYED_VERIFIED'){
+  try{& (Join-Path $here 'notify-player-release.ps1') -DeployId $DeployId -RunRoot $RunRoot -ProductionRoot $ProductionRoot -Worker -Activated -NoticeHash $NoticeHash -WorkerFinished $result.finished|Out-Null}catch{}
 }
 if($FixtureRoot -and $result.status -ne 'DEPLOYED_FILESYSTEM_VERIFIED'){exit 2}
