@@ -1,3 +1,7 @@
+## 2027-01-02 01:05:46 +08:00 | G8L-211 PC10 DEPLOY START G8L211-card-scroll-71e355e9
+model=gpt-6.3-astra effort=medium。fix/G8L-211-card-scroll 243474b953bfe6f920c6a1ac37525e1f02c8c10f 已推。卡片合成材料捲動及底部操作列。正式前值 CSS 15495c714b8b480c → 71e355e985334a7d，首頁 a52bb73ff03a38fc → a92485d3456366ad。無 JS、DB、重啟。
+使用者限此兩檔同意側邊瀏覽器實測、獨立審查、預演及正式回讀取代真 Native 重連和雙向。側邊隔離測試 6/6，含 250 張 50 次，Boyle 審查通過。部署仍待預演零阻擋及正式回讀，失敗走原兩檔還原。
+
 ## 2027-01-02 00:05:36 +08:00 | G8L-295 L 9001 新窗接線 RESULT HOLD
 control-log START b9846179f 已推並核 Linear。產品分支未動，無部署。PC10 確認尚缺同窗全套執行方，維持停庫，七埠零監聽、目錄鎖零。未建角、未取租、無新 PID，無權限或正式變更。
 L 本機 G8L-295-L-9001-recovery/HANDOFF.md SHA256 c80ae084aa5a3178ca7ce80e9d3baa182797668c5cd63453d6dcfa4dc076287f。Popper makeProofBridge 對接兩階段、同窗私表演練及相依和自增比對，新增離線模擬 8/8。真鎖和當窗回復未驗，不重用舊代次或重設自增。
