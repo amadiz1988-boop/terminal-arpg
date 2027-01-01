@@ -1,16 +1,27 @@
 // G8L-211 全服氣象事件在頁面這一端的總管：播報條、小地圖標示、彩虹橋小頭像、「飛到現場看」與「回去繼續狩獵」、舞台畫面。
 // 天氣（events：伺服器總開關，網址 ?weatherart=0 可以自己關）或航班（flights：伺服器 ships）有一個開著，app.js 才會載這一支；沒載＝頁面一個請求都不多。
 // 什麼時候、在哪裡、播什麼全部照伺服器時刻算（odin-weather-events.mjs），不問伺服器、不輪詢。傳送全走彩虹橋既有的那條路，這裡不送指令。
-import { environment, serverNow } from './odin-gfx-sky.mjs';
+import { environment, GAME_EPOCH, serverNow } from './odin-gfx-sky.mjs';
 import { eventsAt, noticesNow, setWeatherOrders } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
 import { newsDesk, voiceFor, whereText } from './odin-weather-news.mjs';
-import { withFlights } from './odin-weather-flights.mjs';
+import { PORTS, withFlights } from './odin-weather-flights.mjs';
+import { shutAt } from './odin-ship-lines.mjs';
+import { flightAt } from './odin-ship-motion.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { portrait } from './odin-weather-talk.mjs';
 
 export const PACK = '/ro/client/weather/pack.6314e771e47ea263.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
+const craftName = kind => kind === 'air' ? '飛空艇' : '海船';
+function routeTrip(f, ms) {
+  const wait = ms >= f.departAt, clear = wait ? f.arriveAt : shutAt(f);
+  if (ms < f.openAt || ms >= clear) return null;
+  const map = wait ? f.to : f.from, port = PORTS[f.kind][map];
+  const prompt = wait ? '前往下一站等候' : f.kind === 'air' ? '前往登艇口' : '前往登船口';
+  return { id: f.id + (wait ? ':wait' : ':board'), name: craftName(f.kind), map, placeName: port.name, prompt,
+    to: { map, at: port.board, action: 'town' }, phases: { warn: wait ? f.departAt : f.openAt, clear } };
+}
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
 // 流星雨預報期天黑了就看得到（odin-meteor-shower.mjs，發布三分鐘後），那時就能去
@@ -27,6 +38,7 @@ export function tripFor(e, ms, state, to = e.to === undefined ? visitOf(e) : e.t
 export function createWeatherLive({ page, events = true, flights = false, orders = [], doc = document, store = globalThis.localStorage, now = clock }) {
   if (events) setWeatherOrders(orders); // 點播單（伺服器推送的）：事件、播報、標示、舞台全部照同一份算
   let on = false, art = null, ship = null, artLoad = null, chip = null, pins = [], pinTimer = 0, card = null, marked = [], markedAt = -Infinity, markedMap = null, pack = null, wanted = null, lastMap = null;
+  let clearRoutes = () => {};
   const news = newsDesk({ now, first: page.first, ...(flights && { source: withFlights({ place: page.state, store, events }) }), visit: e => { const t = tripFor(e, now(), page.state()); return t && { ...t, go: () => fly(e) }; } });
 
   const happening = ms => (events ? eventsAt(ms, 0).current : []); let voyage = null; if (flights) import('./odin-ship-desk.mjs').then(m => { voyage = m.createShipDesk({ page, news, ship: () => ship, doc, now, store }); voyage.set(on); }).catch(error => console.warn('Ship desk unavailable', error)); // 飛空艇：航班條、登艇、機長與空服員
@@ -39,7 +51,7 @@ export function createWeatherLive({ page, events = true, flights = false, orders
     const s = page.state(), t = tripFor(e, now(), s); if (!t || t.why) return;
     wanted = e.id; art?.face(e.id); // 到了那張圖鏡頭會轉過去
     const home = s.hunting && s.home ? { charId: s.charId, map: s.home, at: now(), event: e.id, on: t.to.map } : null;
-    void page[t.to.action](t.to, { event: e.id, title: s.hunting ? '暫停狩獵飛過去？' : e.to ? `前往${e.placeName}？` : `飛到${e.placeName}看${e.name}？`, note: `${e.placeName}・${e.name}\n傳送費用：免費${home ? '\n看完按一下「回去繼續狩獵」就會回到原來的地圖' : ''}`, submit: '飛過去',
+    void page[t.to.action](t.to, { event: e.id, title: s.hunting ? '暫停狩獵飛過去？' : e.prompt ? `${e.prompt}？` : e.to ? `前往${e.placeName}？` : `飛到${e.placeName}看${e.name}？`, note: `${e.placeName}・${e.name}\n傳送費用：免費${home ? '\n看完按一下「回去繼續狩獵」就會回到原來的地圖' : ''}`, submit: e.prompt ?? '飛過去',
       arrived: () => { writeHome(home); paintBack(); } });
   }
   function paintBack() {
@@ -66,11 +78,11 @@ export function createWeatherLive({ page, events = true, flights = false, orders
   // ── 彩虹橋大地圖：小頭像貼在那一格旁邊（格子由 world-map-grid-config 的歸屬決定，不用手抓座標）──
   const faceOf = (index, e) => { const n = noticesNow(now()).find(x => x.event.id === e.id), voice = n && voiceFor(index, n.words, n.host); return index.hosts.find(h => h.voice_id === voice) ?? index.hosts[0]; }; // 和播報同一位
   const anchorIn = (inner, index, e) => { const h = faceOf(index, e); return portrait(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }); };
-  function clearPins() { clearTimeout(pinTimer); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; shut(); }
+  function clearPins() { clearTimeout(pinTimer); clearRoutes(); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; shut(); }
   async function bridge(cells, nodes) {
     clearPins(); if (!on || !nodes) return; css();
     const ms = now(), list = happening(ms), used = new Map();
-    pack ??= fetch(PACK).then(r => (r.ok ? r.json() : null)).catch(() => null); const made = [];
+    const made = [];
     for (const e of list) {
       const cell = cells.find(c => c.mapIds.includes(e.map)), at = cell && nodes.querySelector(`.rainbow-cell[data-family="${cell.family}"]`); if (!at) continue;
       const node = doc.createElement('button'), box = doc.createElement('span'), k = used.get(cell.family) ?? 0; used.set(cell.family, k + 1);
@@ -78,13 +90,92 @@ export function createWeatherLive({ page, events = true, flights = false, orders
       node.addEventListener('click', event => { event.stopPropagation(); open(e); }); nodes.append(node); made.push({ e, node, box, face: null });
     }
     pins = made; tick();
-    const index = made.length ? await pack : null; if (pins !== made || !index?.hosts?.length) return;
+    if (flights) routes(cells, nodes);
+    if (!made.length) return;
+    pack ??= fetch(PACK).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    const index = await pack; if (pins !== made || !index?.hosts?.length) return;
     for (const p of made) { const inner = doc.createElement('span'); p.box.replaceChildren(inner); p.face = anchorIn(inner, index, p.e); }
   }
   function tick() { // 大地圖開著才走（關了就收掉）：半分鐘換一次狀態圈；結束的拿掉
     clearTimeout(pinTimer); const ms = now(); if (!pins.length) return;
     for (const p of pins) { const c = p.e.phases; if (ms >= c.clear) { p.face?.free(); p.node.remove(); continue; } p.node.dataset.state = pinState(p.e, ms); p.node.style.setProperty('--left', `${Math.round(100 * Math.min(1, (c.clear - ms) / Math.max(ENDING_MS, c.clear - c.fade)))}%`); }
     pinTimer = setTimeout(() => { if (doc.getElementById('worldMapOverlay')?.classList.contains('hidden')) clearPins(); else tick(); }, 30e3);
+  }
+  function routes(cells, nodes) {
+    const overlay = doc.getElementById('worldMapOverlay'), stage = overlay?.querySelector('.world-map-stage');
+    if (!stage || overlay.classList.contains('hidden')) return;
+    const points = new Map([...new Set(Object.values(PORTS).flatMap(Object.keys))].map(map => {
+      const cell = cells.find(c => c.mapIds.includes(map));
+      const pin = cell && nodes.querySelector(`.rainbow-cell[data-family="${cell.family}"]`);
+      return [map, pin && [parseFloat(pin.style.left), parseFloat(pin.style.top)]];
+    }));
+    const svg = tag => doc.createElementNS('http://www.w3.org/2000/svg', tag);
+    const place = (node, [x, y]) => { node.style.left = `${x}%`; node.style.top = `${y}%`; };
+    const line = (node, a, b) => [a, b].forEach(([x, y], i) => {
+      node.setAttribute(`x${i + 1}`, `${x}%`); node.setAttribute(`y${i + 1}`, `${y}%`);
+    });
+    let timer = 0, detail = null;
+    const tracks = ['air', 'ship'].map(kind => {
+      const layer = doc.createElement('div'), path = svg('svg'), rest = svg('line'), done = svg('line');
+      const halo = doc.createElement('span'), craft = doc.createElement('button');
+      layer.className = 'flight-route'; layer.dataset.kind = kind;
+      path.setAttribute('aria-hidden', 'true'); rest.setAttribute('stroke-dasharray', '5 5');
+      halo.className = 'flight-halo'; craft.className = 'flight-craft'; craft.type = 'button';
+      craft.innerHTML = markIcon(kind === 'air' ? 'airship' : 'ship');
+      craft.setAttribute('aria-label', craftName(kind));
+      craft.onclick = event => {
+        event.stopPropagation(); shut();
+        card = doc.createElement('div'); card.className = 'weather-card flight-card';
+        const title = doc.createElement('p'), status = doc.createElement('p'), reason = doc.createElement('p');
+        const foot = doc.createElement('footer'), go = doc.createElement('button'), close = doc.createElement('button');
+        go.type = close.type = 'button'; close.textContent = '關閉'; close.onclick = () => { shut(); craft.focus(); };
+        detail = { kind, node: card, title, status, reason, go };
+        foot.append(go, close); card.append(title, status, reason, foot); stage.append(card);
+        update(); close.focus();
+      };
+      path.append(rest, done); layer.append(path, halo, craft); nodes.append(layer);
+      return { kind, layer, rest, done, halo, craft };
+    });
+    function update() {
+      clearTimeout(timer);
+      if (overlay.classList.contains('hidden') || !tracks[0].layer.isConnected) { clearPins(); return; }
+      if (doc.hidden) return;
+      const ms = now();
+      let delay = 1000;
+      for (const { kind, layer, rest, done, halo, craft } of tracks) {
+        const f = flightAt(kind, ms, GAME_EPOCH), from = points.get(f.from), to = points.get(f.to);
+        const close = shutAt(f), moving = ms >= f.departAt, next = moving ? f.arriveAt : ms < close ? close : f.departAt;
+        delay = Math.min(delay, next - ms);
+        layer.hidden = !from || !to;
+        if (layer.hidden) { if (detail?.kind === kind && detail.node === card) shut(); continue; }
+        const progress = moving ? (ms - f.departAt) / (f.arriveAt - f.departAt) : 0;
+        const at = from.map((x, i) => x + (to[i] - x) * progress);
+        const phase = moving ? '航行中' : ms >= close ? '停止搭乘' : close - ms <= 60000 ? '最後一分鐘' : '開放搭乘';
+        if (craft.dataset.phase !== phase) craft.dataset.phase = phase;
+        const label = craftName(kind) + '・' + phase + '・前往' + PORTS[kind][f.to].name;
+        if (craft.title !== label) craft.title = label;
+        place(craft, at); place(halo, to); line(done, from, at); line(rest, at, to);
+        if (detail?.node !== card || detail?.kind !== kind) continue;
+        const e = routeTrip(f, ms), t = e && tripFor(e, ms, page.state());
+        const seconds = Math.ceil((next - ms) / 1000);
+        detail.title.textContent = `${craftName(kind)} ${f.code}・${PORTS[kind][f.from].name} → ${PORTS[kind][f.to].name}`;
+        detail.status.textContent = `${moving ? '航行中・抵達' : e ? phase + '・截止' : '停止搭乘・出發'}倒數 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+        detail.reason.textContent = t?.why ?? '';
+        detail.go.textContent = e?.prompt ?? '停止搭乘';
+        detail.go.disabled = !t || Boolean(t.why);
+        detail.go.onclick = () => { if (e) { fly(e); shut(); } };
+      }
+      timer = setTimeout(update, delay);
+    }
+    const observer = new MutationObserver(() => { if (overlay.classList.contains('hidden')) clearPins(); });
+    observer.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    doc.addEventListener('visibilitychange', update);
+    clearRoutes = () => {
+      clearTimeout(timer); observer.disconnect(); doc.removeEventListener('visibilitychange', update);
+      for (const { layer } of tracks) layer.remove();
+      clearRoutes = () => {};
+    };
+    update();
   }
   const shut = () => { card?.face?.free(); card?.remove(); card = null; };
   function open(e) { // 小卡：播報的那位主播、事件、一句播報；地圖捲到標記在小卡上方

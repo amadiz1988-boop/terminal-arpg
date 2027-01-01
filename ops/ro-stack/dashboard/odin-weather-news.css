@@ -120,3 +120,24 @@ html.odin-fs-bare .weather-back, body.world-map-open .weather-back { display: no
 #worldMapOverlay .weather-card button { height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 17%); color: #fff; font: 700 15px/1 var(--glass-font, sans-serif); }
 #worldMapOverlay .weather-card button:first-child { flex: 1; background: linear-gradient(rgb(58 124 240 / 92%), rgb(30 82 200 / 96%)); }
 #worldMapOverlay .weather-card button:first-child:disabled { background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 55%); }
+
+/* 彩虹橋航線：船在地名下方分左右，天氣標記維持在上方。 */
+#worldMapOverlay .flight-route { --craft: #ffd369; --lane: -20px; position: absolute; inset: 0; pointer-events: none; color: var(--craft); }
+#worldMapOverlay .flight-route[data-kind='ship'] { --craft: #66efff; --lane: 20px; }
+#worldMapOverlay .flight-route > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: 3px; stroke-linecap: round; filter: drop-shadow(0 1px 2px #18203e); }
+#worldMapOverlay .flight-route line[stroke-dasharray] { opacity: .75; }
+#worldMapOverlay .flight-halo { position: absolute; width: 35px; height: 35px; box-sizing: border-box; border: 2px solid; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 10px currentColor; }
+#worldMapOverlay .flight-route[data-kind='ship'] .flight-halo { width: 43px; height: 43px; }
+#worldMapOverlay .flight-craft { position: absolute; z-index: 4; width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; padding: 0; border: 2px solid; border-radius: 50%; background: #22243e; color: inherit; translate: calc(var(--lane) - 50%) calc(34px - 50%); pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+#worldMapOverlay .flight-craft > svg { width: 22px; height: 22px; }
+#worldMapOverlay .flight-card { max-height: calc(100% - 112px); overflow: auto; }
+#worldMapOverlay .flight-card p:empty { display: none; }
+
+#worldMapOverlay .flight-craft::after { content: ''; position: absolute; right: -3px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #18203e; background: #66f396; }
+#worldMapOverlay .flight-craft[data-phase="最後一分鐘"]::after { background: #ffb74a; }
+#worldMapOverlay .flight-craft[data-phase="停止搭乘"]::after { background: #aab0bf; }
+#worldMapOverlay .flight-craft[data-phase="航行中"]::after { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #worldMapOverlay .flight-halo { animation: flight-arrival 2s ease-in-out infinite alternate; }
+  @keyframes flight-arrival { to { opacity: .4; scale: 1.16; } }
+}
