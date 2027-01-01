@@ -37,21 +37,21 @@ const RAINBOW_VS = glsl(
   '  vDir = uFrame * vec3(cos(a) * sin(r), sin(a) * sin(r), cos(r)); gl_Position = place(vDir);',
   '}',
 );
-// 主虹：紅 42.4°（外）→ 紫 40.6°（內），太陽有半度寬所以每一色都暈開一點；副虹 50.4°（紅，內）→ 53.6°（紫，外），寬 1.8 倍、亮度約 0.36。
-// 每一種波長的光在虹的內側都還有一點（那一側的水滴照樣反射），所以主虹內側比外側亮；兩虹之間沒有光＝亞歷山大暗帶。
+// 主虹：紅 42°（外）→ 紫 40°（內）；副虹：紅 51°（內）→ 紫 54°（外）。
+// 亞歷山大暗帶是兩虹之間相對較暗的區域；以既有的背景衰減近似。
 const RAINBOW_FS = glsl(
   FRAG,
   'in vec3 vDir;',
   'uniform vec3 uAnti; uniform vec4 uBow; // 反太陽點；主虹亮度、副虹亮度、暗帶壓暗幾成、內側亮多少',
   'uniform vec3 uTint; uniform vec2 uWipe; // 太陽光的顏色（低太陽偏暖，藍紫就弱）；從一端擦掉多少、哪一端（同 odin-rainbow-touch.mjs 水窪裡那一段）',
   'vec3 bow(float x) { // x：0＝紅的中心、1＝紫的中心',
-  '  vec4 k = vec4(x - 0.10, x - 0.45, x - 0.82, x - 1.06); k = exp(-k * k * vec4(x < 0.10 ? 30.0 : 13.0, 15.0, 20.0, 34.0)); // 紅的外緣最利，往內和綠疊出橙、黃',
+  '  vec4 k = vec4(x, x - 0.42, x - 0.74, x - 1.0); k = exp(-k * k * vec4(x < 0.0 ? 30.0 : 13.0, 15.0, 20.0, 34.0)); // 紅的外緣最利，往內和綠疊出橙、黃',
   '  return vec3(1.12 * k.x + 0.34 * k.w, 0.80 * k.y + 0.06 * k.x, 0.80 * k.z + 0.40 * k.w);',
   '}',
   'void main() {',
   '  vec3 d = normalize(vDir); float h = -d.y; if (h <= 0.0) discard;',
   '  float a = degrees(acos(clamp(dot(d, uAnti), -1.0, 1.0)));',
-  '  vec3 c = bow((42.25 - a) / 1.75) * uBow.x + bow((a - 50.6) / 3.0) * uBow.y;',
+  '  vec3 c = bow((42.0 - a) / 2.0) * uBow.x + bow((a - 51.0) / 3.0) * uBow.y;',
   '  float inside = (1.0 - smoothstep(40.2, 42.0, a)) * smoothstep(27.0, 39.5, a), dark = smoothstep(42.4, 43.6, a) * (1.0 - smoothstep(48.8, 50.6, a));',
   '  c += vec3(0.90, 0.95, 1.0) * uBow.w * inside * inside;',
   '  vec2 q = d.xz * 3.0; float veil = 0.80 + 0.20 * sin(q.x * 1.7 + 0.6) * sin(q.y * 1.3 + h * 4.0); // 雨幕有厚薄，虹不會整圈一樣亮',
