@@ -1,3 +1,8 @@
+## 2027-01-01 14:49:12 +08:00 | G8L-75 L RESULT 最終配對及隔離設定
+- G8L-75，START 0f7852741 已推，僅 control-log，無產品分支提交、部署、停庫或資料寫入。
+- Web 1f3cfd11、Native 7c9974c9，最終 b2665856 與草稿 16 筆一致，原槽候選 PASS_EXACT_183_PAIR。receipts/sea183-final-pair.json SHA256 6f251ddc576f161399d4cdff4b6f9caaca26c9b7e11a0b7d651c4d17835749fe。sea183-1f3cfd11/sea183-profile.cjs 沿用原測試參數，限兩名測試角色，Web 18788、事件49112、結果49111，未啟服。
+- DB 127.0.0.1:3308 PID 36264 保留給 Popper。唯讀查 013 至 019 關鍵結構，缺 015 拍賣郵件、016 經驗四欄、017 排隊索引、018 指令序號與狀態兩欄及索引、019 故事表。尚未證明全部影響海船。待 PC10 協調隔離庫補件、F 放行、login/char 來源核准及候選切入，現有原槽不可直接啟動。
+
 ## 2027-01-01 14:47:00 +08:00 | G8L-75 L START 最終配對及隔離設定
 - G8L-75，model=gpt-6.3-astra effort=medium。Web 1f3cfd11、Native 7c9974c9，原槽 DB 3308 保持運行，Popper 管角色。
 - 僅 control-log，未部署、未啟遊戲或 Web。下一步核對 b2665856 與表結構，補離線設定。無使用者待決策。
