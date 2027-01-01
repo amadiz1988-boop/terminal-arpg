@@ -1,3 +1,13 @@
+## 2027-01-01 10:11:13 +08:00 | 完成（DEPLOY RESULT）G8L211-rainbow-4850b6ff
+- Linear 任務：G8L-211
+- 做了什麼：彩虹光學修正，僅已考據的天空著色器與首頁，保留排程與旗標。
+- 分支與 commit：G8L-211-rainbow-4850b6ff 4850b6ffd5f9814424075b9b4da9adbab948cf91
+- 推送結果：GitHub 來源已核回，同步中控與 Linear。
+- 部署：正式 Web DEPLOYED_VERIFIED。
+- 測試結果：10:10:26 verify after PASS。兩檔磁碟吻合，正式虹 shader HTTP 雜湊相符，首頁版本 1cee228c7f0db50d 已生效且保留 rail9。版本通道警告另核，尚待自然彩虹實拍。
+- 下一步：正式玩家入口另驗。收據 E:/codex-task-data/g211-weather-cloud/B-writer-8b4be479/homepage-rail9-then-rainbow-rc/runs/G8L211-rainbow-4850b6ff/result.json
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:09:24 +08:00 | 開始（DEPLOY START）G8L211-rainbow-4850b6ff
 - Linear 任務：G8L-211
 - 做了什麼：彩虹光學修正，僅已考據的天空著色器與首頁，保留排程與旗標。依使用者裁定通過檢查後立即逐項上線。
