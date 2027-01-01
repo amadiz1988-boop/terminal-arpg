@@ -1,3 +1,9 @@
+## 2027-01-01 14:38:26 +08:00 | G8L-75 L RESULT 海船183格離線配對缺件
+- Linear G8L-75，START db2ed96ba 已推。僅 control-log，無產品提交，未部署、未啟服、未連庫或讀正式。
+- Web 8e2165ad + 1f3cfd11，增量15/15、來源包及草稿雜湊相符。Native 標籤 7c9974c9 可查。原槽快取 e871cb73 與指定前值 9b35178d 不同，草稿最終雜湊空白。缺同版完整 Web、Native、183格最終快取與配對清單、隔離 secrets.json 和獨立事件及喚醒埠設定。
+- 原 Seed 丟棄密碼，帳號名不自動標測試。Popper 核排他與原 account_id 測試標記、Web 憑證後才可正常 POST /api/account。F 管准入。
+- 原槽 receipts/G8L-75-sea183-offline.md SHA256 CDCB963C7D09BE4F7E8CD125FE669AB9D605D9AFA12861BADF5CFC34C4762784。下一步等上述缺件及准入，海船實測 HOLD，無新使用者決策。
+
 ## 2027-01-01 14:38:00 +08:00 | G8L-75 | F START Guard 最小候選核對
 
 model=gpt-6-astra effort=xhigh，依本 F thread metadata；僅 GPT，未啟動其他 worker。
