@@ -10,15 +10,25 @@ import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMer
 const STACK_MAX=30000; // Native MAX_AMOUNT (map.hpp): one stack
 const count=value=>Number(value).toLocaleString('en-US');
 
-function addWeaponPreview(line, itemId, stepper, weapons) {
+// Quote one standalone stat line from the index. The full effect stays in the description.
+const bonusStat = /(?:STR|AGI|VIT|INT|DEX|LUK|ATK|MATK|DEF|MDEF|MHP|MSP|HIT|FLEE|CRI|ASPD)\s*[+-]\s*\d+(?:\.\d+)?%?/iu;
+const bonusLine = new RegExp(String.raw`^${bonusStat.source}(?:\s*[,，、]\s*${bonusStat.source})*[。.]?$`, 'iu');
+
+function addEquipmentPreview(line, itemId, weapons) {
   const assets = window.roAssetResolver;
   // A name can belong to multiple versions with different slots.
   const gear = assets?.resolveEquipmentAsset?.({itemId});
-  if (Number(gear?.itemId) !== Number(itemId) || !(weapons || gear.type === 'Weapon')) return;
+  if (Number(gear?.itemId) !== Number(itemId) || !(weapons || gear.category === 'equipment' || gear.type === 'Weapon' || gear.type === 'Armor')) return;
   const slots = Number.isInteger(gear.slots) ? `${gear.slots} 槽` : '槽數未知';
-  const preview = create('button', 'weapon-preview', slots);
+  const bonus = String(gear.description ?? '').replace(/\^[0-9a-f]{6}/giu, '')
+    .split('\n').map(text => text.trim()).find(text => bonusLine.test(text));
+  const preview = create('button', 'weapon-preview');
   preview.type = 'button';
-  preview.append(create('small', '', gear.attack > 0 ? `攻擊 ${gear.attack} ›` : '看說明 ›'));
+  preview.append(create('span', '', slots));
+  if (gear.attack > 0) preview.append(create('span', '', `攻擊 ${gear.attack}`));
+  if (gear.defense > 0) preview.append(create('span', '', `防禦 ${gear.defense}`));
+  if (bonus) preview.append(create('span', '', `說明摘錄 ${bonus}`));
+  preview.append(create('span', '', '看說明 ›'));
   preview.setAttribute('aria-expanded', 'false');
   const description = create('div', 'weapon-description');
   description.hidden = true;
@@ -32,8 +42,7 @@ function addWeaponPreview(line, itemId, stepper, weapons) {
     if (kit) kit.renderDescription(description, lines);
     else description.textContent = lines.join('\n');
   });
-  line.insertBefore(preview, stepper);
-  line.append(description);
+  line.append(preview, description);
 }
 
 // 商人: 購買 is the shop's own list, 販賣 the shared one (trade-list.mjs through bag-tidy.mjs). The frame is the shared service shell.
@@ -95,7 +104,7 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
         const price=create('span','town-service-price'),have=create('small'),badge=create('i','town-service-badge'),icon=itemIcon(item),made={row,line};
         const stepper=createStepper({name:item.name,value:amountOf(row),change:wanted=>change(made.row,wanted)});
         line.dataset.itemId=String(row.itemId);badge.setAttribute('aria-hidden','true');icon.append(badge);name.append(title,price,have);line.append(icon,name,stepper.element);
-        addWeaponPreview(line, row.itemId, stepper.element, controller.category === 'weapons');
+        addEquipmentPreview(line, row.itemId, controller.category === 'weapons');
         made.rename=()=>{item.name=title.textContent=displayItem(row).name;stepper.show({name:item.name});};
         made.paint=()=>{
           const n=amountOf(made.row);line.toggleAttribute('data-chosen',n>0);badge.textContent=n>999?'999+':n||'';price.textContent=zeny(made.row.unitPrice);
