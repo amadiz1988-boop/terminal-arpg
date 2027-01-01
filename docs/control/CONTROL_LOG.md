@@ -1,3 +1,13 @@
+## 2027-01-01 10:08:47 +08:00 | 完成（DEPLOY RESULT）G8L295-rail9-51de512c
+- Linear 任務：G8L-295
+- 做了什麼：被動狀態側欄冷啟動，沿用圖示與顯示條件，僅兩支 JS 與首頁。
+- 分支與 commit：G8L-295-rail9-51de512c 51de512cc43cc26977979fbe36ced2fc1f4cf186
+- 推送結果：GitHub 來源已核回，同步中控與 Linear。
+- 部署：正式 Web DEPLOYED_VERIFIED。
+- 測試結果：10:07:06 驗證 PASS。網頁服務重啟 22736 → 41972，三檔正式磁碟吻合，兩支 JS HTTP 200 雜湊一致，首頁動態回傳雜湊不同但版本正確。版本通道警告保留。
+- 下一步：正式玩家入口另驗。收據 E:/codex-task-data/g211-weather-cloud/B-writer-8b4be479/homepage-rail9-then-rainbow-rc/runs/G8L295-rail9-51de512c/result.json
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:05:51 +08:00 | 開始（DEPLOY START）G8L295-rail9-51de512c
 - Linear 任務：G8L-295
 - 做了什麼：被動狀態側欄冷啟動，沿用圖示與顯示條件，僅兩支 JS 與首頁。依使用者裁定通過檢查後立即逐項上線。
