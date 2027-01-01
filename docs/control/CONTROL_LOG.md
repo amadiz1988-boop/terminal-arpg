@@ -1,3 +1,18 @@
+## 2027-01-01 14:52:52 +08:00 | G8L-75 | F 五檔候選 PREPARED，等待 PC10 正式 START
+
+model=gpt-6-astra effort=xhigh，依原F thread metadata；僅GPT。
+工作：已依使用者限定五檔更新／還原及C槽授權完成離線候選，保留正式Guard根、原Sentinel Detect／Continuous／10秒／SYSTEM。PC指定固定原root、三埠、直接exe及TCP查詢失敗關閉已完成；更新／還原各有獨立stop證據。
+來源：f79ab72d579e0ffc91e79bd8f7460edecbe0820f；main觀察eb05a3ba00591e7283014ad6e5c90ff5943cf21a。產品分支未新增／修改，僅control-log回報；全專案active分支數未確認。
+候選：C:/Users/Administrator/.codex/builds/G8L-75-guard/candidate-manifest-final.json，SHA256=9e775d7d0d205a99d11ff8b239eebcdcd2bb25c1d66db100eb2c04cb27737216。
+流程：update-once.ps1，SHA256=1695f98f635c673a6494c965de19a6a226ae6261e31fc94d0df92aeda903d337；完整說明FINAL_REVIEW.md，待PC登記DEPLOY_START_DRAFT.md。
+測試：登記36/36、Sentinel11/11、一次性流程10/10、針對性review修正8/8、bytes還原10/10、語法6/6 PASS。正式唯讀Review PASS。正式helper對本run harmless PowerShell probe/signal/exit PASS，1695ms；沒有對正式Sentinel送訊號。
+容量：E FREE_RESERVE原失敗保留；已授C槽原容量工具PASS，未清E或修改工具。
+部署：NOT_RUN。正式Native/DB/Dashboard、五檔前像、租約未修改。只準備一次性專用流程，不改一般白名單；原Sentinel PID872保留。
+推送：原歷史source ref維持f79ab72d。新增限定候選／一次性腳本及測試未建立新產品Git checkpoint，留指定C根供精確review與來源採用；本筆日誌尚未提交／推送，隨後同文同步Linear。
+下一步：PC10確認來源採用與候選審查，推正式DEPLOY START並同步Linear，交quiet hash及exact START evidence後F才Execute。實際session0 console probe只在該門檻後執行；失敗不強殺、不換檔。
+待決策：沒有新的功能方向；等待PC10正式START／quiet及發布來源記錄。此筆PREPARED不構成正式DEPLOY START。
+DEBUG_TOOL_CHECK = PASS sha256:d108ef3bc826450f（對FINAL_REVIEW.md執行canonical checker --final）
+
 ## 2027-01-01 14:52:50 +08:00 | G8L-75 L RESULT 必要結構與舊程式核對
 - G8L-75，START 8a4c3d56a 已推，僅 control-log。無產品提交、未部署、未啟服務、未停庫、無 DDL 或資料變更。
 - 原 20260929-134449-deploy.json ed51cb10 的 login、char SHA256 均符合。7c9974c9 src/login 無直接差異，共用程式有變，login 跨版未證。char 有 8 檔差異，原執行檔缺 g207-character-registry-v2，禁止與新 map 混用。
