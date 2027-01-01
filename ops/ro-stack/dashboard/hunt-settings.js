@@ -3,7 +3,7 @@
 import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
 import { ATTACK_MODES, ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, backupChoices, setBackupSkill, addAttackSkill, ammoForClass, applyViewToConfig,
-  changedSettingCount, defaultHuntView, POTIONS, potionCopy, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
+  buildHuntSkillCatalog, learnedAttacks, changedSettingCount, defaultHuntView, POTIONS, potionCopy, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
@@ -99,8 +99,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const potionState = () => potionCopy(ctx().potion, view.combat.potions, ctx().zeny);
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
-  const catalogById = new Map();
-  const skillInfo = (id) => catalogById.get(Number(id)) ??
+  let catalog = buildHuntSkillCatalog();
+  const attackCandidates = () => learnedAttacks(catalog, ctx().skills);
+  const skillInfo = (id) => catalog.all.get(Number(id)) ??
     { id, handle: '', name: '技能 #' + id, maxLevel: 1 };
   const jobSkills = () => (ctx().skills ?? []).filter(row => Number(row.level) > 0)
     .map(row => ({ ...skillInfo(row.id), learned: Number(row.level) }));
@@ -225,12 +226,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const candidates = jobSkills();
     const backup = huntBackup() ? backupChoices(ctx().classId, candidates) : [];
     const hasBackup = backup.some(skill => Number(skill.id) === c.backupId);
+    const attacks = attackCandidates();
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
-      const max = Math.max(1, candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned || info.maxLevel || 10);
+      const max = attacks.find(entry => entry.id === skill.skillId)?.learned;
       return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level, sub: 'SP 高於 ' + skill.sp + '%' + (skill.mobs > 1 ? '、範圍內有 ' + skill.mobs + ' 隻怪以上' : '') + '時施放',
         ctl: sw('combat.attackSkills.' + index + '.enabled'),
-        below: stepper('combat.attackSkills.' + index + '.level', [1, max, 1]) +
+        below: (max ? stepper('combat.attackSkills.' + index + '.level', [1, max, 1]) : '') +
           chips('combat.attackSkills.' + index + '.sp', LIMITS.skillSp.map((value, i) => [value, (i ? '' : 'SP ') + value + '%'])) +
           (info.area ? chips('combat.attackSkills.' + index + '.mobs', LIMITS.skillMobs.map((value) => [value, value === 1 ? '不限隻數' : value + ' 隻'])) : '') +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="attackSkills" data-index="' + index + '">移除</button>' });
@@ -242,7 +244,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         below: chips('combat.recoverySkills.' + index + '.hp', LIMITS.recoveryHp.map((value, i) => [value, (i ? '' : 'HP ') + value + '%'])) +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
     }).join('');
-    const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
+    const canAttack = attacks.some(skill => !c.attackSkills.some(row => row.skillId === skill.id));
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const {passiveBuffs: effects, characterId, buffIcons = {}} = ctx();
@@ -359,7 +361,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       const recovery = ui.sheet === 'recovery';
       const taken = new Set((recovery ? view.combat.recoverySkills : view.combat.attackSkills).map((row) => row.skillId));
       title = recovery ? '加入回復技能' : '加入攻擊技能';
-      items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
+      items = (recovery ? jobSkills() : attackCandidates()).filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
         (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
           row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned +
@@ -454,10 +456,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     try {
       const [payload, skillTree] = await Promise.all([api.getConfig(scope), loadSkillTree()]);
       if (!scope.isCurrent()) return;
-      catalogById.clear();
-      for (const job of Object.values(skillTree?.jobs ?? {})) {
-        for (const skill of job.skills ?? []) catalogById.set(Number(skill.id), skill);
-      }
+      catalog = buildHuntSkillCatalog(skillTree);
       readFarmWarnings(payload);
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config, { huntBackup: huntBackup() }), weightsFromConfig(config)); saved = clone(view);
@@ -602,7 +601,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     else if (d.closeSheet !== undefined) ui.sheet = null;
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);
     else if (d.unkeep) view.supply.keepExtra = view.supply.keepExtra.filter((id) => id !== Number(d.unkeep));
-    else if (d.pick === 'attack') { addAttackSkill(view.combat, skillInfo(d.id), d.level, ctx().classId); ui.sheet = null; }
+    else if (d.pick === 'attack') {
+      const skill = attackCandidates().find(entry => entry.id === Number(d.id));
+      if (!skill) return;
+      addAttackSkill(view.combat, skill, skill.learned, ctx().classId);
+      ui.sheet = null;
+    }
     else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
     else if (d.unavoid) view.combat.avoid = view.combat.avoid.filter((id) => id !== Number(d.unavoid));
     else if (d.unpriority) view.combat.priority = view.combat.priority.filter((id) => id !== Number(d.unpriority));

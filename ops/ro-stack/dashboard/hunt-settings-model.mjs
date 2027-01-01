@@ -68,6 +68,135 @@ export const ammoForClass = (classId) => AMMO_CLASSES.get(Number(classId)) ?? nu
 
 // The attack skills the hunt menu offers (skill-trees.json automationMode; Native admits the same).
 export const ATTACK_MODES = Object.freeze(['attack', 'attackSelf', 'attackGround']);
+
+// One classification for the picker and the departure plan. Keep passive
+// metadata for display. 8 and 45 are reserved, not activated here.
+const reserved = new Set([29, 33, 34, 60, 66, 75, 111, 155, 258, 8, 45]);
+const targets = new Map([['attack', 'Attack'], ['attackSelf', 'Self'], ['attackGround', 'Ground']]);
+
+const enemyStatus = new Set([6, 78]);
+
+// Native-admitted Ground identities, shared with the skill tree generator.
+export const HUNT_GROUND_IDENTITIES = Object.freeze([
+  [484, "HW_GRAVITATION", 5, "Magic"],
+  [2008, "RK_DRAGONBREATH", 10, "Weapon"],
+  [2203, "WL_FROSTMISTY", 5, "Magic"],
+  [2213, "WL_COMET", 5, "Magic"],
+  [2260, "NC_COLDSLOWER", 3, "Weapon"],
+  [2418, "WM_SEVERE_RAINSTORM", 5, ""],
+  [2426, "WM_GREAT_ECHO", 5, "Weapon"],
+  [2446, "SO_EARTHGRAVE", 5, "Magic"],
+  [2447, "SO_DIAMONDDUST", 5, "Magic"],
+  [2449, "SO_PSYCHIC_WAVE", 5, "Magic"],
+  [2450, "SO_CLOUD_KILL", 5, "Magic"],
+  [2483, "GN_CRAZYWEED", 10, "Weapon"],
+  [2485, "GN_DEMONIC_FIRE", 5, "Magic"],
+  [2518, "SR_RIDEINLIGHTNING", 5, "Weapon"],
+  [3008, "KO_MUCHANAGE", 10, "Misc"],
+  [5004, "RK_DRAGONBREATH_WATER", 10, "Weapon"],
+  [5006, "NC_MAGMA_ERUPTION", 5, "Weapon"],
+  [5028, "SU_CN_METEOR", 5, "Magic"],
+  [5217, "AG_MYSTERY_ILLUSION", 5, "Magic"],
+  [5221, "AG_STRANTUM_TREMOR", 5, "Magic"],
+  [5227, "AG_TORNADO_STORM", 5, "Magic"],
+  [5229, "AG_FLORAL_FLARE_ROAD", 5, "Magic"],
+  [5230, "AG_ASTRAL_STRIKE", 10, "Magic"],
+  [5267, "IG_CROSS_RAIN", 10, "Magic"],
+  [5279, "CD_PNEUMATICUS_PROCELLA", 10, "Magic"],
+  [5319, "ABC_ABYSS_STRIKE", 10, "Magic"],
+  [5321, "ABC_ABYSS_SQUARE", 5, "Magic"],
+  [5369, "EM_DIAMOND_STORM", 5, "Magic"],
+  [5370, "EM_LIGHTNING_LAND", 5, "Magic"],
+  [5371, "EM_VENOM_SWAMP", 5, "Magic"],
+  [5372, "EM_CONFLAGRATION", 5, "Magic"],
+  [5373, "EM_TERRA_DRIVE", 5, "Magic"],
+  [5409, "NW_WILD_FIRE", 5, "Weapon"],
+  [5410, "NW_BASIC_GRENADE", 5, "Weapon"],
+  [5411, "NW_HASTY_FIRE_IN_THE_HOLE", 5, "Weapon"],
+  [5412, "NW_GRENADES_DROPPING", 5, "Weapon"],
+  [5415, "NW_MISSION_BOMBARD", 10, "Weapon"],
+  [5429, "SOA_TALISMAN_OF_BLACK_TORTOISE", 5, "Magic"],
+  [5445, "SH_HYUN_ROKS_BREEZE", 7, "Magic"],
+  [5455, "HN_METEOR_STORM_BUSTER", 10, "Magic"],
+  [5457, "HN_JACK_FROST_NOVA", 10, "Magic"],
+  [5476, "SS_TOKEDASU", 5, "Magic"],
+  [5480, "SS_KAGEGARI", 10, "Weapon"],
+  [5483, "SS_FUUMASHOUAKU", 10, "Weapon"],
+  [5485, "SS_KUNAIWAIKYOKU", 10, "Weapon"],
+  [5489, "SS_REIKETSUHOU", 10, "Magic"],
+  [5501, "NW_MIDNIGHT_FALLEN", 5, "Weapon"],
+]);
+const groundIdentity = new Map(HUNT_GROUND_IDENTITIES.map(([id, ...metadata]) => [id, metadata]));
+
+function legacyGroundAttacks(tree, current) {
+  if (!Array.isArray(tree?.huntGround)) return [];
+  const rows = new Map(), duplicates = new Set();
+  for (const row of tree.huntGround) {
+    const identity = groundIdentity.get(row?.id);
+    if (!identity || current.has(row.id)) continue;
+    if (rows.has(row.id)) duplicates.add(row.id);
+    rows.set(row.id, row);
+  }
+  return [...rows.values()].filter(row => {
+    const [handle, maxLevel, type] = groundIdentity.get(row.id);
+    return !duplicates.has(row.id) && !row.excluded &&
+      row.handle === handle && row.maxLevel === maxLevel && row.type === type &&
+      row.targetType === 'Ground' && row.automationMode === 'attackGround';
+  });
+}
+
+export function buildHuntSkillCatalog(tree) {
+  const all = new Map(), attacks = new Map(), conflicts = new Set();
+  for (const job of Object.values(tree?.jobs ?? {})) {
+    for (const source of job.skills ?? []) {
+      const id = Number(source.id);
+      if (!Number.isInteger(id) || id < 1 || id > 65535) continue;
+      const skill = {...source, id};
+      if (skill.excluded ||
+          (targets.has(skill.automationMode) && targets.get(skill.automationMode) !== skill.targetType))
+        skill.automationMode = null;
+      const prev = all.get(id);
+      if (prev && ['handle', 'targetType', 'automationMode', 'maxLevel'].some(key => prev[key] !== skill[key]))
+        conflicts.add(id);
+      all.set(id, skill);
+    }
+  }
+  // These rows are emitted by build-ro-skill-trees.mjs from the pinned Renewal DB.
+  const generated = tree?.huntAttacks ?? [];
+  const current = new Set(generated.map(row => row.id));
+  for (const source of [...generated, ...legacyGroundAttacks(tree, current)]) {
+    const {id, handle, maxLevel, automationMode: mode} = source;
+    if (reserved.has(id)) continue;
+    const skill = all.get(id), targetType = targets.get(mode);
+    if (!Number.isInteger(id) || id < 1 || id > 65535 || !targetType ||
+        !Number.isInteger(maxLevel) || maxLevel < 1 || maxLevel > 100 ||
+        typeof handle !== 'string' || !handle || source.targetType !== targetType ||
+        (skill && (skill.excluded || skill.handle !== handle ||
+          skill.maxLevel !== maxLevel || skill.targetType !== targetType ||
+          (skill.automationMode && skill.automationMode !== mode)))) {
+      conflicts.add(id);
+      continue;
+    }
+    all.set(id, {...source, ...skill, automationMode: mode});
+  }
+  for (const [id, skill] of all) {
+    if (conflicts.has(id)) skill.automationMode = null;
+    if (!reserved.has(id) && targets.has(skill.automationMode)) attacks.set(id, skill);
+  }
+  return {all, attacks, conflicts};
+}
+
+export function learnedAttacks(catalog, learned) {
+  const rows = new Map();
+  for (const {id, level} of learned ?? []) {
+    const skill = catalog.attacks.get(Number(id));
+    if (!skill || !Number.isInteger(Number(level)) || Number(level) < 1) continue;
+    const cap = Math.min(Number(level), Number(skill.maxLevel));
+    if (Number.isInteger(cap) && cap > 0) rows.set(skill.id, {...skill, learned: cap});
+  }
+  return [...rows.values()];
+}
+
 // Single-target magic that a mage casts all the time; every other attack magic is a big one.
 const SMALL_MAGIC = new Set(['MG_NAPALMBEAT', 'MG_SOULSTRIKE', 'MG_COLDBOLT', 'MG_FROSTDIVER', 'MG_FIREBOLT', 'MG_LIGHTNINGBOLT', 'AL_HOLYLIGHT']);
 const MAGE_CLASSES = new Set([2, 9, 16, 4003, 4010, 4017, 4025, 4032, 4039]);
@@ -89,6 +218,10 @@ export function setBackupSkill(combat, id) {
 
 export function addAttackSkill(combat, skill, level, classId) {
   if (combat.attackSkills.length >= 8 || combat.attackSkills.some(row => row.skillId === Number(skill.id))) return;
+  if (enemyStatus.has(Number(skill.id))) {
+    combat.attackSkills.push({skillId: Number(skill.id), level, enabled: false, sp: 30, mobs: 1});
+    return;
+  }
   const fromBackup = combat.backupId === Number(skill.id);
   if (fromBackup) combat.backupId = 0;
   const magic = skill.type === 'Magic', small = SMALL_MAGIC.has(skill.handle), big = magic && !small;

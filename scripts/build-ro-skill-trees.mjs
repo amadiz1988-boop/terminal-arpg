@@ -1,6 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import yaml from 'js-yaml';
 import { loadJobTable } from './build-ro-job-table.mjs';
+import { huntAttackRows, skillMetadata } from './hunt-attack-metadata.mjs';
+
+const verifiedHuntNames = new Map(
+  JSON.parse(await readFile('scripts/data/hunt-attack-zh.json', 'utf8')).names.map(row => [row.id, row]),
+);
 
 const rathenaRoot = '.local/ro-stack/rathena';
 const openkoreRoot = '.local/ro-stack/openkore';
@@ -73,57 +78,9 @@ for (const match of descriptionText.matchAll(
   );
 }
 
-function costByLevel(value, maxLevel) {
-  if (Number.isFinite(Number(value)))
-    return Array.from({ length: maxLevel }, () => Number(value));
-  if (!Array.isArray(value)) return [];
-  const costs = Array.from({ length: maxLevel }, () => 0);
-  for (const entry of value) {
-    const level = Number(entry?.Level),
-      amount = Number(entry?.Amount);
-    if (level >= 1 && level <= maxLevel && Number.isFinite(amount))
-      costs[level - 1] = amount;
-  }
-  return costs;
-}
-
-function enabledKeys(value) {
-  return Object.entries(value ?? {})
-    .filter(([, enabled]) => enabled === true)
-    .map(([name]) => name);
-}
-
-const skillDatabaseSource = yaml.load(
+const skillDatabase = skillMetadata(yaml.load(
   await readFile(`${rathenaRoot}/db/re/skill_db.yml`, 'utf8'),
-);
-const skillDatabase = new Map(
-  (skillDatabaseSource?.Body ?? []).map((skill) => {
-    const maxLevel = Number(skill.MaxLevel) || 1,
-      requires = skill.Requires ?? {};
-    return [
-      skill.Name,
-      {
-        id: Number(skill.Id),
-        handle: skill.Name,
-        description: skill.Description ?? '',
-        type: skill.Type ?? '',
-        targetType: skill.TargetType ?? 'Passive',
-        range: Number.isFinite(Number(skill.Range)) ? Number(skill.Range) : 0,
-        splash: skill.DamageFlags?.Splash === true,
-        noDamage: skill.DamageFlags?.NoDamage === true,
-        splashArea: skill.SplashArea !== undefined,
-        quest: skill.Flags?.IsQuest === true,
-        resources: {
-          spCostByLevel: costByLevel(requires.SpCost, maxLevel),
-          zenyCostByLevel: costByLevel(requires.ZenyCost, maxLevel),
-          weapons: enabledKeys(requires.Weapon),
-          ammo: enabledKeys(requires.Ammo),
-          ammoAmount: Number(requires.AmmoAmount) || 0,
-        },
-      },
-    ];
-  }),
-);
+));
 
 // Ground skills a hunt may cast; Native persistent_agent_hunt_ground_skill holds the same list.
 const groundAttacks = new Set(['MG_THUNDERSTORM', 'AC_SHOWER', 'WZ_METEOR', 'WZ_VERMILION', 'WZ_STORMGUST', 'WZ_HEAVENDRIVE', 'NJ_RAIGEKISAI']);
@@ -294,6 +251,7 @@ await writeFile(
         locale: 'zh-Hant',
       },
       jobs,
+      huntAttacks: huntAttackRows(skillDatabase, jobs, skillNames, verifiedHuntNames),
     },
     null,
     2,

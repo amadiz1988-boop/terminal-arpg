@@ -1,18 +1,24 @@
 import { CONFIG_ROW_SCHEMAS, defaultConfigRow, getConfigPath } from './config-schema.mjs';
+import { buildHuntSkillCatalog } from './hunt-settings-model.mjs';
 import { readFileSync } from 'node:fs';
 
 // Pinned OpenKore attackSkillSlot ordered first-match M1 subset. This only
 // transports character intent; Native/rAthena decide skill and target legality.
 const admittedPaths = new Set(['skill', 'level', 'disabled', 'dist', 'maxDist', 'conditions.hp', 'conditions.sp', 'conditions.timeout', 'conditions.monstersCount']);
 const defaults = defaultConfigRow('attackSkill');
-let skillMetadata;
-function compatibleSelfSkill(row) {
-  if (row.isSelfSkill !== true) return false;
+let catalog;
+export function huntSkillCatalog() {
+  if (catalog) return catalog;
   try {
-    skillMetadata ??= JSON.parse(readFileSync(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
-    return Object.values(skillMetadata.jobs).some(job => job.skills.some(skill =>
-      skill.id === Number(row.skill) && skill.targetType === 'Self' && skill.automationMode === 'attackSelf'));
-  } catch { return false; }
+    const url = new URL('../../../public/ro/data/skill-trees.json', import.meta.url);
+    catalog = buildHuntSkillCatalog(JSON.parse(readFileSync(url, 'utf8')));
+    return catalog;
+  } catch { return null; }
+}
+
+function compatibleSelfSkill(row) {
+  return row.isSelfSkill === true &&
+    huntSkillCatalog()?.attacks.get(Number(row.skill))?.automationMode === 'attackSelf';
 }
 
 function rangeIntent(row) {
@@ -63,8 +69,10 @@ export function resolveAttackSkillProfile(config) {
     const skillId = Number(skillText);
     if (!/^\d+$/.test(skillText) || !Number.isSafeInteger(skillId) || skillId < 1 || skillId > 65535)
       return { ok: false, reason: 'ATTACK_SKILL_ID_UNSUPPORTED', index };
+    const skill = huntSkillCatalog()?.attacks.get(skillId);
+    if (!skill) return { ok: false, reason: 'ATTACK_SKILL_ID_UNSUPPORTED', index };
     const level = Number(row.level);
-    if (!Number.isInteger(level) || level < 1 || level > 100)
+    if (!Number.isInteger(level) || level < 1 || level > 100 || level > skill.maxLevel)
       return { ok: false, reason: 'ATTACK_SKILL_LEVEL_INVALID', index };
     const hp = percentCondition(row.conditions?.hp);
     const sp = percentCondition(row.conditions?.sp);

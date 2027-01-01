@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "clientEntry": "data.grf:data\\luafiles514\\lua files\\skillinfoz\\skillinfolist.lub",
+    "extractedSha256": "c3501f73faa9aa87a35933eb3d22987bb5eeaa9bae777685f11240fe91406c5c",
+    "renewalSkillDbSha256": "e7d6748fc042f2c569083865774f91934ce2fcf8ec3bf201ff18e942e5bc0fdb"
+  },
+  "names": [
+    {
+      "id": 484,
+      "handle": "HW_GRAVITATION",
+      "name": "重力原野"
+    },
+    {
+      "id": 2008,
+      "handle": "RK_DRAGONBREATH",
+      "name": "龍之氣息"
+    },
+    {
+      "id": 2203,
+      "handle": "WL_FROSTMISTY",
+      "name": "寒冰濃霧"
+    },
+    {
+      "id": 2213,
+      "handle": "WL_COMET",
+      "name": "毀滅慧星"
+    },
+    {
+      "id": 2260,
+      "handle": "NC_COLDSLOWER",
+      "name": "液體冷卻彈"
+    },
+    {
+      "id": 2418,
+      "handle": "WM_SEVERE_RAINSTORM",
+      "name": "大暴雨"
+    },
+    {
+      "id": 2426,
+      "handle": "WM_GREAT_ECHO",
+      "name": "巨大共鳴"
+    },
+    {
+      "id": 2446,
+      "handle": "SO_EARTHGRAVE",
+      "name": "大地墳場"
+    },
+    {
+      "id": 2447,
+      "handle": "SO_DIAMONDDUST",
+      "name": "鑽石星塵"
+    },
+    {
+      "id": 2449,
+      "handle": "SO_PSYCHIC_WAVE",
+      "name": "超自然波"
+    },
+    {
+      "id": 2450,
+      "handle": "SO_CLOUD_KILL",
+      "name": "雲殺"
+    },
+    {
+      "id": 2483,
+      "handle": "GN_CRAZYWEED",
+      "name": "瘋狂野草"
+    },
+    {
+      "id": 2485,
+      "handle": "GN_DEMONIC_FIRE",
+      "name": "惡魔火焰"
+    },
+    {
+      "id": 2518,
+      "handle": "SR_RIDEINLIGHTNING",
+      "name": "雷光彈"
+    },
+    {
+      "id": 3008,
+      "handle": "KO_MUCHANAGE",
+      "name": "投擲魔幣"
+    },
+    {
+      "id": 5004,
+      "handle": "RK_DRAGONBREATH_WATER",
+      "name": "龍之氣息-水"
+    },
+    {
+      "id": 5006,
+      "handle": "NC_MAGMA_ERUPTION",
+      "name": "岩漿噴發"
+    },
+    {
+      "id": 5028,
+      "handle": "SU_CN_METEOR",
+      "name": "貓薄荷隕石"
+    },
+    {
+      "id": 5217,
+      "handle": "AG_MYSTERY_ILLUSION",
+      "name": "神秘幻滅"
+    },
+    {
+      "id": 5221,
+      "handle": "AG_STRANTUM_TREMOR",
+      "name": "地層震動"
+    },
+    {
+      "id": 5227,
+      "handle": "AG_TORNADO_STORM",
+      "name": "龍捲風暴"
+    },
+    {
+      "id": 5229,
+      "handle": "AG_FLORAL_FLARE_ROAD",
+      "name": "焰火之徑"
+    },
+    {
+      "id": 5230,
+      "handle": "AG_ASTRAL_STRIKE",
+      "name": "星際突襲"
+    },
+    {
+      "id": 5267,
+      "handle": "IG_CROSS_RAIN",
+      "name": "聖十字雨"
+    },
+    {
+      "id": 5279,
+      "handle": "CD_PNEUMATICUS_PROCELLA",
+      "name": "驅魔風暴"
+    },
+    {
+      "id": 5319,
+      "handle": "ABC_ABYSS_STRIKE",
+      "name": "終結深淵攻擊"
+    },
+    {
+      "id": 5321,
+      "handle": "ABC_ABYSS_SQUARE",
+      "name": "深淵墳場"
+    },
+    {
+      "id": 5369,
+      "handle": "EM_DIAMOND_STORM",
+      "name": "鑽石風暴"
+    },
+    {
+      "id": 5370,
+      "handle": "EM_LIGHTNING_LAND",
+      "name": "雷霆陣地"
+    },
+    {
+      "id": 5371,
+      "handle": "EM_VENOM_SWAMP",
+      "name": "毒液沼澤"
+    },
+    {
+      "id": 5372,
+      "handle": "EM_CONFLAGRATION",
+      "name": "灼熱岩漿"
+    },
+    {
+      "id": 5373,
+      "handle": "EM_TERRA_DRIVE",
+      "name": "大地驅動"
+    },
+    {
+      "id": 5409,
+      "handle": "NW_WILD_FIRE",
+      "name": "曠野之火"
+    },
+    {
+      "id": 5410,
+      "handle": "NW_BASIC_GRENADE",
+      "name": "初階手榴彈"
+    },
+    {
+      "id": 5411,
+      "handle": "NW_HASTY_FIRE_IN_THE_HOLE",
+      "name": "洞中急火"
+    },
+    {
+      "id": 5412,
+      "handle": "NW_GRENADES_DROPPING",
+      "name": "落空手榴彈"
+    },
+    {
+      "id": 5415,
+      "handle": "NW_MISSION_BOMBARD",
+      "name": "任務轟炸機"
+    },
+    {
+      "id": 5429,
+      "handle": "SOA_TALISMAN_OF_BLACK_TORTOISE",
+      "name": "玄武符"
+    },
+    {
+      "id": 5445,
+      "handle": "SH_HYUN_ROKS_BREEZE",
+      "name": "玄鹿葉風"
+    },
+    {
+      "id": 5455,
+      "handle": "HN_METEOR_STORM_BUSTER",
+      "name": "隕石術猛擊"
+    },
+    {
+      "id": 5457,
+      "handle": "HN_JACK_FROST_NOVA",
+      "name": "新霜凍術"
+    },
+    {
+      "id": 5476,
+      "handle": "SS_TOKEDASU",
+      "name": "致命融化"
+    },
+    {
+      "id": 5480,
+      "handle": "SS_KAGEGARI",
+      "name": "詭影狩獵"
+    },
+    {
+      "id": 5483,
+      "handle": "SS_FUUMASHOUAKU",
+      "name": "風魔飛鏢–掌握"
+    },
+    {
+      "id": 5485,
+      "handle": "SS_KUNAIWAIKYOKU",
+      "name": "飛刀–扭曲"
+    },
+    {
+      "id": 5489,
+      "handle": "SS_REIKETSUHOU",
+      "name": "冷焰砲"
+    },
+    {
+      "id": 5501,
+      "handle": "NW_MIDNIGHT_FALLEN",
+      "name": "午夜殞落"
+    }
+  ]
+}
