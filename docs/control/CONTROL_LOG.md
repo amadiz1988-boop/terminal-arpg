@@ -1,3 +1,8 @@
+## 2027-01-02 01:49:18 +08:00 | G8L-295 L 9001 舊角資格 密封最小修正及第二窗 START
+model=gpt-6.3-astra effort=medium。control-log 前值 0de0913e8 已推。產品分支未動，未部署。
+PC10 授權 g295-old-0149，仍為 PREIMAGE_7C9974C9 舊版首轉前值。上窗 g295-old-0139 已停庫、無角色寫入。針對密封時 ErrorsUpdatingTypes，候選只隔離兩個登入工具子程序的 PSModulePath，不動全機設定、權限或原兩角。
+待 PC10 確認四個空目錄整包封存及 Popper 驗證通過，再按原准入正常啟動原隔離 DB。尚未啟動或實寫，舊窗不重送。新窗須另核同代原件、四鎖、兩階段回復與排他。
+
 ## 2027-01-02 01:48:10 +08:00 | G8L-295 L 9001 舊角資格 首窗 RESULT HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 8a7c89cac 已推。產品分支未動，未部署。
 START 70ffaea09 已同步。g295-old-0139 僅隔離 DB PID 8396，PC10 單次執行。before、inside、四鎖及同窗私表回復到 before-seal。01:45:58.799 Windows PowerShell 事件 103 記錄 34887553，密封程序 PID 50268 ErrorsUpdatingTypes，ObjectSecurity 成員重複。APPEND-HOLD 未嘗試資料寫入及提交，未密封、未發租，未啟遊戲及 Web，未重送。
