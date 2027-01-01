@@ -1,3 +1,8 @@
+## 2027-01-02 01:39:08 +08:00 | G8L-211 PC10 PREVENT-RESULT
+model=gpt-6.3-astra effort=medium。control-log 前值 70ffaea09 已推。L 依 PC10 回件代記，未部署遊戲。
+fix/G8L-211-hunt-release-check 通知 ed30cfe4e、狩獵防回歸 ee4d73579 均已核遠端。本機正式部署工具已接，遊戲未部署、未重啟。現役與 9001 新配對各 15/15，舊配對反例已拒。卡片兩版本未換狩獵檔，實際廣泛觸發仍未確定。
+通知目標 metadata 核符、兩版 PowerShell 模擬通過。僅未來核可摘要 DEPLOYED_VERIFIED 觸發，未實送、不補歷史。待後續實際觸發核對。
+
 ## 2027-01-02 01:37:03 +08:00 | G8L-295 L 9001 舊角資格 舊版首窗接線 START
 model=gpt-6.3-astra effort=medium。control-log 前值 e29b6a5b5 已推。產品分支未動，未部署。
 依 PC10 交接，已核原 REQUEST 與舊版職業上限，準備 L 端同窗回件及存檔前值離線候選。限定兩名專用新手，舊角保護。無真窗不啟服、不寫庫、不取租。待離線差異驗證。
