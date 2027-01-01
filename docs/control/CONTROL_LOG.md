@@ -1,3 +1,13 @@
+## 2027-01-01 16:07:04 +08:00 | 離線驗收（未部署）G8L-211 天象相容、雷劫與火山
+- Linear 任務：G8L-211
+- 做了什麼：Noether 完成四天象混載相容替代包，Hooke 完成雷劫合併後定向驗證，Confucius 已還原火山來源與素材，離線檢查白煙轉爆發。
+- 分支與 commit：相容版 add22e6a4f6bfcefb7dcff84dbcfc04fd7b27e96 取代 0fa04a5a，不得串套。火山 32 檔完整差異 SHA256 398669f30ed52a18e480cab3096ae37546897bd471db5f58fcb47df6d7941c46。收據根 E:/codex-task-data/g211-weather-cloud/，分別 sky1530-compat-webgl-rc/test-receipt.json、storm1530/joint-evidence/receipt.json、volcano1530-source/complete-source-receipt.json。
+- 推送結果：僅控制紀錄，無私有素材。
+- 部署：未部署。保留 Volta 血月窗口，無正式鎖，未啟停。
+- 測試結果：相容版 Chromium SwiftShader 22/22、離線套用還原零阻塞；渡雷劫合併版 9/9；火山見 -178 秒兩煙源、-165 秒平時煙退場、0 秒爆發影像上傳。非正式機量測。
+- 下一步：等隔離環境准入恢復後依原程序執行正式前驗收。未驗旗標維持關閉。
+- 需要使用者決定的事：雷劫震退表差異另留待決，未修改正式玩法。
+
 ## 2027-01-01 15:56:30 +08:00 | 進行中（未部署）G8L-211 天象與火山
 - Linear 任務：G8L-211
 - 做了什麼：四天象及彩虹判定封裝，火山取回 32 檔完整 source.diff，分批重建 29 個來源 blob 全相符。雷劫四檔、測試基底與暗先導補丁合併試套通過，震退表未放行。沙牆已補 DVIDS 115256，暴風雪 995411 已逐格查 348 幀，另 1x 播放掉一幀，未聲稱即時肉眼觀看。
