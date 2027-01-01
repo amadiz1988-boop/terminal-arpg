@@ -1,3 +1,7 @@
+## 2027-01-01 14:47:00 +08:00 | G8L-75 L START 最終配對及隔離設定
+- G8L-75，model=gpt-6.3-astra effort=medium。Web 1f3cfd11、Native 7c9974c9，原槽 DB 3308 保持運行，Popper 管角色。
+- 僅 control-log，未部署、未啟遊戲或 Web。下一步核對 b2665856 與表結構，補離線設定。無使用者待決策。
+
 ## 2027-01-01 14:45:44 +08:00 | G8L-75 L RESULT 隔離庫唯讀核對
 - G8L-75，START 1e414fd6a 已推。f79ab72d 原 Start-TestDb 方法，Web 1f3cfd11。只恢復隔離 MariaDB PID 36264，僅 127.0.0.1:3308，@@datadir 原槽 db/data，QUIET 不存在。未啟 Web 或 rAthena，未部署、未改測試資料。
 - gi_test 限權唯讀交易核對 test_gi_server 100 表、test_gi_server_log 10 表。gi_testplayer_01 2100101/190101、02 2100102/190102 均 state=0 group_id=0 online=0。兩者皆缺 web_account_flags.is_test 記錄、web_accounts 與外部綁定，無 session、grant、PA state 或 control_authority 列。登入關鍵欄位存在，未驗整版 schema 或實際登入。
