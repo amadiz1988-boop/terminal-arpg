@@ -1,3 +1,7 @@
+## 2027-01-01 14:50:52 +08:00 | G8L-75 L START 必要結構與舊程式核對
+- G8L-75，model=gpt-6.3-astra effort=medium。Web 1f3cfd11、Native 7c9974c9，舊版 ed51cb10。
+- 僅 control-log，未部署。已確認 3308 原庫，下一步確認啟動依賴、回復條件及 login/char 相容性，排除登入與角色變更。無使用者待決策。
+
 ## 2027-01-01 14:49:12 +08:00 | G8L-75 L RESULT 最終配對及隔離設定
 - G8L-75，START 0f7852741 已推，僅 control-log，無產品分支提交、部署、停庫或資料寫入。
 - Web 1f3cfd11、Native 7c9974c9，最終 b2665856 與草稿 16 筆一致，原槽候選 PASS_EXACT_183_PAIR。receipts/sea183-final-pair.json SHA256 6f251ddc576f161399d4cdff4b6f9caaca26c9b7e11a0b7d651c4d17835749fe。sea183-1f3cfd11/sea183-profile.cjs 沿用原測試參數，限兩名測試角色，Web 18788、事件49112、結果49111，未啟服。
