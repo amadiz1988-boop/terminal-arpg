@@ -1,3 +1,9 @@
+## 2027-01-01 22:35:10 +08:00 | G8L-211 L 代記 PC10 卡片合成舊回執卡住 START
+PC10 與代記 L 均為 model=gpt-6.3-astra effort=medium。日誌分支 control-log，前值 d87fd2122。產品分支及提交尚未確認，產品尚未推送，未部署。
+PC10 唯讀重現 CONFIRMED + RECONCILING。正式 session 前值 git blob 505ef4ffc5794b78a4ae824b9edbfa0260c2a316。
+範圍限全玩家 Web 卡片合成。回執已確認且權威背包已前進時安全解除選卡鎖，保留未確認流程，不重送合成。
+下一步由 PC10 修正及定向驗收，依使用者要求通過後按准入流程靜態發布。尚未進行修正後驗收，無新增待決策事項。
+
 ## 2027-01-01 22:32:34+08:00 | G8L-295 Boyle START 六招 Release x64 MAP 離線建置
 - Boyle 唯一 Native 建置人，model=gpt-6.2-sol effort=high。L 已於 feb76871d 將 control-log 管理權交回 PC10，依 PC10 指派接續。
 - 隔離來源 4f3085505f29516e020cb7713960bd541fc73df3，唯一父 20ebe3b27a36ed9fe6b44008c3dc0559241e9d44。C 受控根 passive-six-4f308550；完整來源、正反差異、79 回復執行檔與符號、容量規則、契約靜態檢查均已核對。既有 B3 為 1180/1200。
