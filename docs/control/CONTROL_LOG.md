@@ -1,3 +1,9 @@
+## 2027-01-01 21:02:56 +08:00 | G8L-75 L RESULT 冷啟登入失敗與隔離服務收班
+- G8L-75，control-log START 8631965bf 已推送並同步 Linear。沿用 Native 7c9974c9 與 Web 1f3cfd11 增量 16d25693，無產品分支，未部署正式。
+- 原雙鎖冷啟，測角 190101 revision 8 至 10，讀回相隔 255ms，無新增命令。正常登入選角後，20:33:45.807 Web 40568 uncaughtException ENOENT，45.8157118 退出碼 1。未取得新 Native full，正常登出未驗證，entryOnlyPass=false。缺失路徑未確證，未重試。
+- Popper 原鎖內協作備份並回收唯一會話，剩 0。依 PC10 核定以本人交接與 RUN_EVIDENCE 代替缺失的清理通知。Native 20:38:51.643 CLEAN_SHUTDOWN revision 12、online=0，舊 resident 投影 1 保留。到期後 SQL5 已釋鎖，僅閒置連線，零待命令與交易。21:02:22 隔離庫正常關閉，七埠釋放，正式服務代次不變，原租約封存，無強停。
+- 證據 G75-close-203345/RESULT.json SHA256 41a5439a2c9c42a4e803a29270cb53f45533e7631e7f610a705b73e512cda501。Popper 測試程序 55200、12992、55880 仍在，交原負責人。下一步離線定位缺件，無新增人類決策。
+
 ## 2027-01-01 20:30:47 +08:00 | G8L-75 L START 原槽單次冷啟登入驗收
 - G8L-75，model=gpt-6.3-astra effort=medium。control-log 前筆 2cdeb438d，未開產品分支，本輪尚未推送或啟動，正式不動。
 - 依 PC10 指派沿用 7c9974c9、Web 1f3cfd11 增量 16d25693 及原隔離槽。先只啟 3308，待 Popper 雙鎖及兩次閒置後才恢復原 Native、Web，使用 Start-WebOnce 取證。
