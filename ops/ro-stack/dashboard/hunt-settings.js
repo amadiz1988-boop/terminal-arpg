@@ -448,8 +448,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     render();
   }
 
-  let retryOnReenter = false;
+  let retryOnReenter = false, reenteredDuringRead = false;
   window.addEventListener('native:reenter', () => {
+    if (serial === 1 && busy && !config && !view && current()) reenteredDuringRead = true;
     if (!retryOnReenter || config || view || busy || pendingSave ||
         !Number.isSafeInteger(characterId) || characterId <= 0 || !current()) return;
     retryOnReenter = false;
@@ -484,6 +485,10 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     } catch (error) {
       if (!scope.isCurrent()) return;
       retryOnReenter = serial === 1 && !config && !view;
+      if (retryOnReenter && reenteredDuringRead && Number.isSafeInteger(characterId) && characterId > 0) {
+        retryOnReenter = false;
+        return load();
+      }
       status = '設定讀取失敗，請稍後再開啟'; tone = 'is-error';
     }
     if (scope.isCurrent()) { busy = false; render(); }
