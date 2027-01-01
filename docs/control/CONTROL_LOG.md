@@ -1,3 +1,8 @@
+## 2027-01-01 22:32:34+08:00 | G8L-295 Boyle START 六招 Release x64 MAP 離線建置
+- Boyle 唯一 Native 建置人，model=gpt-6.2-sol effort=high。L 已於 feb76871d 將 control-log 管理權交回 PC10，依 PC10 指派接續。
+- 隔離來源 4f3085505f29516e020cb7713960bd541fc73df3，唯一父 20ebe3b27a36ed9fe6b44008c3dc0559241e9d44。C 受控根 passive-six-4f308550；完整來源、正反差異、79 回復執行檔與符號、容量規則、契約靜態檢查均已核對。既有 B3 為 1180/1200。
+- 執行時按既有容量及負載門檻、共用 NativeLock、BelowNormal 及 2×2 編譯限制，只完整建置新候選 MAP。沿用既有 79 回復物。產品 ref 未推送；正式未操作。待檢查完整連結、dirty0、產物雜湊及釋鎖。
+
 ## 2027-01-01 22:27:36 +08:00 | G8L-75 L RESULT iab rev20 離線 FULL 取證候選
 - G8L-75，control-log START 99ede6b63 已推送並同步 Linear。離線交接 E:/codex-task-data/G8L-75/iab-full-rev20，SHA256.txt 雜湊 e45ff540929fe0e003efc5dd74b95f69ea6b5b64c4a1912ee959026d85fa3b3e。未開產品分支，未部署。
 - 原版 Relay 與 SSE Broker 搭配模擬傳輸，30/30 通過。原幀、訂閱及快照次數一致。候選只在原連線取得當輪 Native FULL 且 Web 寫入回呼成功時交 L-FULL-WRITE，錯角、重播、舊代次、錯租、寫入失敗均不出證。含還原說明。
