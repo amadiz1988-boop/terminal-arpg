@@ -1,3 +1,8 @@
+## 2027-01-02 02:29:05 +08:00 | G8L-295 L 9001 舊角資格 0230 RESULT HOLD
+model=gpt-6.3-astra effort=medium。control-log 前值 b96038d6e 已推。產品分支未動，未部署。
+原槽四鎖及同版啟動核過。首角原生自恢復，本窗未重發接管。02:26:22 原狩獵已帶補給策略，Native 拒因 FARM_INTENT_INVALID，玩家階段 START PLAYER_START_REJECTED。匿名狩獵設定 SHA256 e8fc9f88f0b01ad9fe6a2cd02cb3372e3d2329d601c9190eaa4d00042234a543。7c9974c9 persistent_agent_farm.cpp:2893 檢查服務名單。同版 stack.config.psd1:58 有世界樹商人及倉庫，實際隔離 sea183-profile.cjs:37 兩者皆缺。未變更名單。
+已核 PC10 正常登出及資料庫，保留兩新手與綁定，首角 Base1 Job10 存檔 revision 10，次角未啟用，均無 9001。02:28:18 正常收班，七埠釋放、四 SQL 鎖空、零會話與待命令，原設定恢復，正式代次不變。收據 SHA256 2ec4cff127f619795a3511bd11361770b5a139aa474a53caeac5158ac3da8003。待 PC10 協調隔離單窗服務名單授權與新代次驗證，未再啟服。
+
 ## 2027-01-02 02:24:01 +08:00 | G8L-295 L 9001 舊角資格 0225 RESULT HOLD ／ 0230 START
 model=gpt-6.3-astra effort=medium。control-log 前值 da9758106 已推。產品分支未動，未部署。
 0225 唯一進窗至 before 後由 PAIR_DB_READBACK_TIME 擋下，未啟 Native 或 Web，未發角色授權。已核四鎖空、原位無鎖目錄、無其他連線、交易、會話或待命令。兩名新手 Job10/1 與綁定保留。原 SQL 對照 Node 查回時間，8 筆資料庫領先 1 至 2 毫秒，drained-clock.json SHA256 03bdfb3183d75a3b7afc018c0080db0f898ca4625d39f4332068789a641ca8a3。
