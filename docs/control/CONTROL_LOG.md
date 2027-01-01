@@ -1,3 +1,7 @@
+## 2027-01-02 01:18:20 +08:00 | G8L-211 PC10 DEPLOY START G8L211-hunt-tabs-bdf2589f
+model=gpt-6.3-astra effort=medium。fix/G8L-211-hunt-tabs-recovery bdf2589f88794f5f4b773b453865b9e10489916f 已推。狩獵設定消失急修，app.js、hunt-settings.js、odin-eye-post.js、首頁與供應比例頁共五件，前後值見同名預演 plan.json。使用者明確批准五件配對更新回復與 Dashboard 重啟，限本項以同版隔離測試、獨立審查、預演、正式回讀替代真 Native 重連與雙向。
+15/15、側邊 1026 與 390 兩種寬度切換通過、Boyle PASS、預演零阻擋。隔離未起，已立安靜窗。待執行與回讀，不動 Native、玩家資料或 DB。
+
 ## 2027-01-02 01:09:11 +08:00 | G8L-211 PC10 DEPLOY RESULT G8L211-card-scroll-71e355e9
 model=gpt-6.3-astra effort=medium，fix/G8L-211-card-scroll 243474b953bfe6f920c6a1ac37525e1f02c8c10f 已推。DEPLOYED_VERIFIED。首預演預設41與實際103不符，依當輪 ACTIVE 與 SERVER_AGENT 均103重核預演零阻擋，兩檔發布後驗證 PASS，PID50532未換。正式 HTTP 200 CSS SHA256 71e355e985334a7d804ceb0bedcb8c18d75c2ea7e22c1660dea16c7518f6fa51，首頁 / 與 /index.html 版本正確，HTTP 首頁與磁碟全檔雜湊不同，保留 WARN_SERVED_CHANNELS 及 WARN_BOOT_LOG。未做真玩家合成。
 
