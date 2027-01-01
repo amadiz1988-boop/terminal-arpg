@@ -330,6 +330,36 @@ await at('loading window mounts before fresh GET and starts reels only after con
   globalThis.MutationObserver = class {observe() {} disconnect() {}};
   let scene;
   try {
+    {
+      // A confirmed command restored after later play must not keep all controls disabled.
+      const restored = harness({command: () => ({commandId:id,action:'service_card_synthesis',status:'CONFIRMED',resultingRevision:41,receipt})});
+      const later = cardSynthesisSnapshot(base({gen:1567,rev:1746,zeny:1234}));
+      restored.c.snapshot = later;
+      scene = cardSynthesisSurface(restored.c);
+      restored.c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+      const saved = JSON.stringify({...intent,charId:9,accountId:3});
+      restored.store.set('card-synthesis-pending-9', saved);
+      restored.setSnapshots([later]);
+      await restored.c.resume();
+      assert.equal(restored.c.state,'CLOSED');
+      assert.equal(restored.store.size,0);
+      assert.equal(restored.c.pending,null);
+      const auto=scene.querySelector('.card-synthesis-autofill');
+      assert.equal(auto.disabled,false);
+      auto.listeners.click();
+      assert.equal(scene.querySelector('.card-synthesis-submit').disabled,false);
+      assert.equal(restored.posts.length,0);
+      scene.dispose();
+      for(const invalid of [{revision:40},{inventoryGeneration:7},{consistent:false},{expiresInMs:0},
+        {accountId:55},{charId:15},{revision:41,inventoryGeneration:8},{pools:[]}]) {
+        const h=harness({command:()=>({commandId:id,action:'service_card_synthesis',status:'CONFIRMED',resultingRevision:41,receipt})});
+        h.store.set('card-synthesis-pending-9', saved);
+        h.setSnapshots([later,{...later,...invalid}]);
+        await h.c.resume();
+        assert.ok(h.c.pending,JSON.stringify(invalid));
+        assert.equal(h.posts.length,0);
+      }
+    }
     // Reproduce the actual pending-preview activation with real surface/controller code.
     const preview = harness(); preview.c.snapshot = null;
     scene = cardSynthesisSurface(preview.c);
@@ -416,7 +446,7 @@ await at('loading window mounts before fresh GET and starts reels only after con
     // Execute the real model/event phase of applyStateBody, before its unrelated dashboard DOM rendering.
     const applyStart = app.indexOf('function applyStateBody('), applyEnd = app.indexOf('  if (!incoming.partial', applyStart);
     assert.ok(mergeStart >= 0 && mergeEnd > mergeStart && applyStart >= 0 && applyEnd > applyStart);
-    runInNewContext('const mapNames = {};\n' + app.slice(mergeStart, mergeEnd) + app.slice(applyStart, applyEnd) + '\n}', page);
+    runInNewContext('const mapNames = {}; function primeNpcVoices(){} function paintHuntBuffIcons(){}\n' + app.slice(mergeStart, mergeEnd) + app.slice(applyStart, applyEnd) + '\n}', page);
     const projected = page.StateDelta.project({inv: {gen: 9, d: [{i: 1, id: n2, n: 0, eq: 0}]}}, 9, page.lastState);
     page.applyStateBody(projected);
     assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'identity-poor app event preserves the service authority');
