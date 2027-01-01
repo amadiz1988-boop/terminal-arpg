@@ -1,3 +1,6 @@
+## 2027-01-02 01:22:40 +08:00 | G8L-211 PC10 DEPLOY RESULT G8L211-hunt-tabs-bdf2589f
+model=gpt-6.3-astra effort=medium。fix/G8L-211-hunt-tabs-recovery bdf2589f88794f5f4b773b453865b9e10489916f 已推。狩獵設定本次限定五檔，15/15、手機與桌機隔離、獨立審查、乾跑，依本次授權替代真 Native 重連與雙向量測。01:19:57 Web 50532→27868，環境名及 verify after PASS，DEPLOYED_VERIFIED。三 JS HTTP 200 雜湊吻合，兩 HTML HTTP 200 版本參數核可、全檔與磁碟不同。保留 WARN_SERVED_CHANNELS / WARN_BOOT_LOG。未改玩家資料或 Native。玩家反映奧丁之眼連線慢待查，未宣稱玩家驗收。收據 G211-hunt-tabs-fix/runs/G8L211-hunt-tabs-bdf2589f/result.json。
+
 ## 2027-01-02 01:18:20 +08:00 | G8L-211 PC10 DEPLOY START G8L211-hunt-tabs-bdf2589f
 model=gpt-6.3-astra effort=medium。fix/G8L-211-hunt-tabs-recovery bdf2589f88794f5f4b773b453865b9e10489916f 已推。狩獵設定消失急修，app.js、hunt-settings.js、odin-eye-post.js、首頁與供應比例頁共五件，前後值見同名預演 plan.json。使用者明確批准五件配對更新回復與 Dashboard 重啟，限本項以同版隔離測試、獨立審查、預演、正式回讀替代真 Native 重連與雙向。
 15/15、側邊 1026 與 390 兩種寬度切換通過、Boyle PASS、預演零阻擋。隔離未起，已立安靜窗。待執行與回讀，不動 Native、玩家資料或 DB。
