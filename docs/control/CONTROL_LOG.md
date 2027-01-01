@@ -1,3 +1,7 @@
+## 2027-01-01 18:59:29 +08:00 | G8L-75 L RESULT 同版隔離服務放行
+- G8L-75，START c3ab4fca8 已推。18:58:57 login 18192、char 51392、map 52740、Web 37908 四個新程序 ProbeOnly 全通過。原版 183 配對 16 檔相符，15122 及 49112 同 map 本機，PONG、健康、登入選項及兩個海船地圖 HTTP 雜湊通過。Guard SINGLE_RUNTIME_OK 零違規，Sentinel 32524 Detect 稽核無新增。兩庫及正式代次不變。
+- 原槽 receipts/G8L-75-L-release-c3ab4fca8.json 通過 readRotationRelease。已交 PC10 轉 Popper，原帳號修復收據仍需 Popper 依程序完成。僅 control-log，無產品提交、未部署正式、未強停、未取租登入，待角色驗收。
+
 ## 2027-01-01 18:56:37 +08:00 | G8L-75 L START 同版四程序正常復起
 - G8L-75，model=gpt-6.3-astra effort=medium。已讀回 F 34bd26c6b APPLIED，QUIET 解除，原排空 4ec153530。僅原海船 183 四程序，驗新 PID 正常停機探測、雙埠、健康、守護稽核與放行格式。
 - 僅 control-log，未推產品變更，未復起。兩庫及正式不動，不取租、不登入、禁止強停，通過才交 Popper。
