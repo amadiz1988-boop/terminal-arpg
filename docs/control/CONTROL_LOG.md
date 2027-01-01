@@ -1,3 +1,7 @@
+## 2027-01-01 21:42:45 +08:00 | G8L-75 L START rev16 原雙船航程準備
+- G8L-75，model=gpt-6.3-astra effort=medium。前筆 93e57a8bf 已推送，沿用原槽 G75-close-2125。只寫 control-log，無產品變更或正式部署。
+- 先離線核雙船地圖、碼頭、Native 船班及正常收班。等工具核可才開原隔離庫，不重做單入口，不強停。航程尚未驗收，待 PC10 工具放行。
+
 ## 2027-01-01 21:27:22 +08:00 | G8L-75 L RESULT 九索引單次入口與正常收班通過
 - G8L-75，control-log START 62c2bfafd 已推送並同步 Linear。沿用 7c9974c9、1f3cfd11、16d25693、d9449a07，無產品分支及正式部署。
 - 原槽 rev12 冷啟後 rev14，257ms 讀回，未送接管。九索引、11 條 HTTP 雜湊、Guard、relay、正常退出探針通過。角色 190101 一次正常登入選角，21:25:11.821 新 Native FULL，21:25:12.574 正常登出，entryOnlyPass=true，無人工回收。
