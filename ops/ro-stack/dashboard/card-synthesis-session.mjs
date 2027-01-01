@@ -215,8 +215,32 @@ export class CardSynthesisController {
           if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
           if (c.status === 'CONFIRMED') {
             if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return 'stop'; }
-            await this.settleWindow(p, c.receipt.resultingRevision, signal);
+            // A restored command can outlive its exact post-transaction window.
+            // A later authoritative window retires only this matched receipt. It
+            // cannot prove current ownership of the prizes, so do not replay them.
+            const newerWindow = s => s?.consistent === true && sameActor(s, p) &&
+              s.expiresInMs > 0 && Number.isSafeInteger(s.revision) && Number.isSafeInteger(s.inventoryGeneration) &&
+              s.revision >= c.receipt.resultingRevision && s.inventoryGeneration >= c.receipt.inventoryGenerationAfter &&
+              (s.revision > c.receipt.resultingRevision || s.inventoryGeneration > c.receipt.inventoryGenerationAfter);
+            if (newerWindow(this.snapshot)) {
+              const fresh = await this.read();
+              if (!current()) return 'stop';
+              if (fresh !== this.snapshot) { this.emit('RECONCILING', '請核對最新背包'); return 'stop'; }
+            }
+            else await this.settleWindow(p, c.receipt.resultingRevision, signal);
             if (!current()) return 'stop';
+            if (newerWindow(this.snapshot) && !this.inventoryBlocked) {
+              const pool = this.snapshot.pools?.find(row => row.name === c.receipt.pool);
+              const upgrade = c.receipt.upgrade;
+              if (pool && pool.poolSize === c.receipt.poolSize &&
+                  pool.inputCount * p.batchCount === c.receipt.inputCount &&
+                  (pool.upgrade ? pool.upgrade.targetPool === upgrade?.targetPool &&
+                    pool.upgrade.chanceBasisPoints === upgrade?.chanceBasisPoints : upgrade === null) &&
+                  c.receipt.results.every(r => this.snapshot.pools.some(row => row.name === r.pool && row.cards.includes(r.itemId)))) {
+                this.finish('CLOSED', '上次合成已完成，背包已更新。請重新選卡。');
+                return 'stop';
+              }
+            }
             if (cardSynthesisReadbackReady(this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
             this.emit('RECONCILING', '請使用「檢查結果」追蹤原合成'); return 'stop';
           }
