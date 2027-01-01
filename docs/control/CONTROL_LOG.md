@@ -1,3 +1,7 @@
+## 2027-01-01 14:54:10 +08:00 | G8L-75 L START 隔離庫排空及回復規劃
+- G8L-75，model=gpt-6.3-astra effort=medium。依 PC10 排空原槽供 F 五檔作業，已核 PID 36264 與 3308 及原槽設定路徑。
+- 原方法 f79ab72d，Native 7c9974c9。僅 control-log，尚未停庫、未部署。下一步正常停庫核對退出與埠，八表只擬方案，待 PC10 quiet 結束通知。
+
 ## 2027-01-01 14:52:52 +08:00 | G8L-75 | F 五檔候選 PREPARED，等待 PC10 正式 START
 
 model=gpt-6-astra effort=xhigh，依原F thread metadata；僅GPT。
