@@ -713,20 +713,6 @@ body:has(#game:not(.hidden)) {
 }
 #game input[type='range'] { accent-color: #3f69a8; }
 
-/* Skill reset uses a client bitmap button. */
-#game #resetSkills {
-  width: auto !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  padding: 0 18px !important;
-  border: 0 !important;
-  border-radius: 18px !important;
-  background: var(--glass-blue) !important;
-  color: #fff !important;
-  font: 700 14px var(--glass-font) !important;
-  text-indent: 0 !important;
-}
-#game #resetSkills:disabled { opacity: 0.5; }
 
 /* Tables (rankings and similar) */
 #game .window table { border-collapse: separate; border-spacing: 0; }

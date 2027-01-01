@@ -353,13 +353,10 @@ function closeCharacterResetDialog(approved = false) {
   characterResetDialogReturnFocus = null;
   resolve(approved);
 }
-function confirmCharacterReset(type) {
+function confirmCharacterReset() {
   if (characterResetDialogResolve) return Promise.resolve(false);
-  $('#resetConfirmQuestion').textContent = type === 'stat'
-    ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
-  $('#resetConfirmCooldown').textContent = type === 'stat'
-    ? '成功後，能力值重置將進入 8 小時冷卻。'
-    : '成功後，技能點重置將進入 8 小時冷卻。';
+  $('#resetConfirmQuestion').textContent = '確定要重置能力值嗎？';
+  $('#resetConfirmCooldown').textContent = '成功後，能力值重置將進入 8 小時冷卻。';
   characterResetDialogReturnFocus = document.activeElement;
   show($('#characterResetConfirm'));
   const result = new Promise((resolve) => { characterResetDialogResolve = resolve; });
@@ -379,20 +376,15 @@ function formatResetRemaining(seconds) {
   return [hours, minutes, rest].map((value) => String(value).padStart(2, '0')).join(':');
 }
 function renderCharacterResetState() {
-  for (const [type, buttonId, stateId] of [
-    ['stat', 'resetStats', 'statResetState'],
-    ['skill', 'resetSkills', 'skillResetState'],
-  ]) {
-    const remaining = resetRemainingSeconds(type);
-    const pending = characterResetPending === type;
-    const state = $(`#${stateId}`), button = $(`#${buttonId}`), text = pending
-      ? '伺服器確認中'
-      : remaining === null ? '狀態讀取中'
-        : remaining > 0 ? `冷卻中：${formatResetRemaining(remaining)}`
-          : '可立即重置', off = characterResetBusy || pending || remaining === null || remaining > 0;
-    if (state.textContent !== text) state.textContent = text; // each second: the same words are not written again
-    if (button.disabled !== off) button.disabled = off;
-  }
+  const remaining = resetRemainingSeconds('stat');
+  const pending = characterResetPending === 'stat';
+  const state = $('#statResetState'), button = $('#resetStats'), text = pending
+    ? '伺服器確認中'
+    : remaining === null ? '狀態讀取中'
+      : remaining > 0 ? `冷卻中：${formatResetRemaining(remaining)}`
+        : '可立即重置', off = characterResetBusy || pending || remaining === null || remaining > 0;
+  if (state.textContent !== text) state.textContent = text; // each second: the same words are not written again
+  if (button.disabled !== off) button.disabled = off;
 }
 let characterResetReadSerial = 0;
 async function refreshCharacterResetInfo() {
@@ -422,11 +414,11 @@ function settleResetCommand(row) {
       Number(lastState?.character?.charId) !== Number(characterResetCharId)) return;
   if (row.status === 'ABANDONED') {
     if (!globalThis.StateDelta.isNotDelivered(row, {commandId: characterResetPendingCommandId, charId: Number(characterResetCharId)})) return;
-    const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
+    const notice = $('#statNotice');
     notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.ABANDONED;
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
-    const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
+    const notice = $('#statNotice');
     const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';
     notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode, 'base') : '伺服器拒絕'}`;
     characterResetPending = characterResetPendingCommandId = null;
@@ -438,21 +430,21 @@ function settleResetCommand(row) {
   renderCharacterResetState();
 }
 async function submitCharacterReset(type) {
+  if (type !== 'stat') return;
   if (itemCommandObservers.size >= 24 || characterResetBusy || characterResetPending || characterResetDialogResolve ||
       resetRemainingSeconds(type) !== 0) return;
-  const stat = type === 'stat';
-  const notice = stat ? $('#statNotice') : $('#skillNotice');
+  const notice = $('#statNotice');
   const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true); // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open)
   if (supplyRefused()) return;
   const charId = characterResetCharId, scope = appCommandScope(Number(charId));
-  if (!await confirmCharacterReset(type) || !scope.isCurrent() ||
+  if (!await confirmCharacterReset() || !scope.isCurrent() ||
       charId !== characterResetCharId || resetRemainingSeconds(type) !== 0 || supplyRefused()) return;
   const commandId = crypto.randomUUID();
   characterResetReadSerial += 1;
   const current = () => scope.isCurrent() && characterResetPendingCommandId === commandId;
   characterResetBusy = true; characterResetPending = type; characterResetPendingCommandId = commandId;
   renderCharacterResetState();
-  notice.textContent = stat ? '正在重置能力值' : '正在重置技能點';
+  notice.textContent = '正在重置能力值';
   const waiting = waitAppCommandAcrossPages(late => globalThis.StateDelta.followResult(commandId, {...scope, charId, deadlineMs: late ? null : 120_000, isCurrent: current,
     onDeadline: () => { if (current()) { characterResetBusy = false; notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; renderCharacterResetState(); } }}),
     commandId, Number(charId), {...scope, isCurrent: current});
