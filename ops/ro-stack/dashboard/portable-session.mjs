@@ -80,7 +80,7 @@ export class PortableFlow {
   async renew(fields = this.view.place?.() ?? {}, refused = say) {
     const since = this.notices, row = await this.command('portable_open', {serviceKind: this.kind, ...fields});
     if (!row || this.closed) return '';
-    if (row.late) return say('PORTABLE_BUSY');
+    if (row.late) return '開啟服務逾時，請再試一次';
     if (row.refused || commandOutcome(row) !== 'CONFIRMED') return refused(row.refused || row.reasonCode);
     return this.content(since);
   }

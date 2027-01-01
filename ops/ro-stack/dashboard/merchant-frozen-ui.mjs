@@ -123,7 +123,9 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
     if(!lastSnapshot?.consistent)notice.textContent=lastSnapshot?.reason||'讀取中';
     else if(!shop)notice.textContent=lastSnapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
     // The list tells a sale's progress and result itself.
-    notice.hidden=mode==='sell'&&(sale.running||controller.state==='CONFIRMED');
+    // The portable frame already displays the failed open and its retry button.
+    const failedOpen=quiet&&!lastSnapshot?.consistent&&controller.staleSnapshot&&!controller.busy;
+    notice.hidden=Boolean(failedOpen)||(mode==='sell'&&(sale.running||controller.state==='CONFIRMED'));
   };
   const paint=()=>{paintRows();paintFoot();paintNotice();};
   // 選好的: the same rows, only what is in the cart; pressed again, back to the offers.
