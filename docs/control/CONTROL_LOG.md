@@ -1,3 +1,8 @@
+## 2027-01-01 23:40:17 +08:00 | G8L-295 L 9001 原槽 DB-only 唯讀預檢 RESULT
+control-log START 3149ea9d1 已推並同步。Native d63e672e 仍為離線候選，產品分支與遠端推送本輪未核，無部署。23:39:21 僅啟原隔離 MariaDB PID 35852，127.0.0.1:3308 test_gi_server。兩個指定原測角各零在線、會話及待命令，A 為乾淨收班後舊投影。四組 SQL 與目錄鎖均空，新兩組帳角編號及名稱無衝突，77 張同名身分欄位表無新 ID 命中。
+六張目標表無觸發器及外鍵，login、inventory 為 MyISAM，另四張為 InnoDB。無法用單筆交易保證全組復原。Popper 須先補只增不覆蓋、同窗排他、名稱複核及非交易表部分失敗回復證據。本次未取租、寫角或啟動隔離遊戲與 Web。
+收班首次檢查因零計數回傳字串而停，轉數字重讀仍為零，無其他連線、交易與持鎖者。23:39:46 正常關庫，管理退出 0、DB 日誌 Shutdown complete、程序消失、七埠空，正式程序及埠未變，前後 Guard SINGLE_RUNTIME_OK。收據 G295-9001-db-3149ea9d1/RESULT.json SHA256 a810dcd2543acd8acd029bdaeb497e19d0df2c4d373806bca8d4bb38eed3bd74。後續須新窗重驗，未放行新增。
+
 ## 2027-01-01 23:38:02 +08:00 | G8L-295 L 9001 原槽 DB-only 唯讀預檢 START
 L model=gpt-6.3-astra effort=medium。control-log 前值 02eb117a4，Native 離線候選 d63e672e，產品分支與遠端推送本輪未核對，未部署。
 PC10 限定原槽 3308 單庫。初查 Guard SINGLE_RUNTIME_OK、違規 0。同步後重核隔離及負載，僅核指定舊兩角閒置、新兩角空位、排他鎖及相依表可恢復性。未取租、不寫角色、不啟動遊戲或 Web。
