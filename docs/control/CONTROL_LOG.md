@@ -1,3 +1,12 @@
+## 2027-01-01 18:55:54 +08:00 | 完成（DEPLOY RESULT）G8L-75 map-pa-loopback-v1
+- Linear 任務：G8L-75
+- 做了什麼：F 01a2d0e3-0f66-7942-a1ae-4d56e844c9f4 單次 Review 通過及 Execute，三個 SOURCE 依清單更新，兩個測試檔僅離線。Sentinel 正常退出與重新載入，原排程 Detect 不變。
+- 分支與 commit：START 4234fafd30dc158ca90b6b194349760c2f559438，基底5605a287，入口7d493052。僅控制紀錄。
+- 部署：APPLIED。正式三程序及Dashboard、兩個DB代次未動。授權已使用。隔離四程序例外已耗盡。
+- 測試結果：Guard SINGLE_RUNTIME_OK 零違規，稽核長度不變，健康通過。pc10-once/result.json SHA256 F42B44FA28A00786867C6498343023EF6EF7430E65375D787048116FF2CF9333。
+- 下一步：讀回後僅解除本次quiet，由L正常恢復既有四個隔離程序，核雙埠與正常關機途徑。
+- 需要使用者決定的事：本項無新增。
+
 ## 2027-01-01 18:53:08 +08:00 | 開始（DEPLOY START）G8L-75 map-pa-loopback-v1
 - Linear 任務：G8L-75
 - 做了什麼：晉傑核准單次指定候選更新及還原，F 專責，L 已排空。五檔限三個 SOURCE 更新，兩個 OFFLINE_TEST 留離線。正式服務及兩庫不變，僅正常重載原 Detect Sentinel。
