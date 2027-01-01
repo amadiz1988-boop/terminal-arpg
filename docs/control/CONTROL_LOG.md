@@ -1,3 +1,9 @@
+## 2027-01-01 22:09:36 +08:00 | G8L-75 L RESULT ship-37637 航程未通過，隔離槽正常收班
+- G8L-75，control-log START 493d2ccb5 已推送及同步 Linear。沿用 7c9974c9、1f3cfd11，無產品分支與正式部署。
+- 真雙鎖後啟動一次。rev18 新落盤 220ms，九索引、十一 HTTP、船包與底圖、Guard、Relay 及退出探針通過。正常進場取得新 FULL，航班卡受阻，未登船。正常登出兩次逾時，無成功登出證據。
+- PC10 與 Popper 交接後 Web 44740 正常退出 0，無 fatal。原雙鎖下加密備份且驗證可還原，交易精確回收本輪一筆普通測試會話，剩 0。原頁關閉，收到 CLEANUP READY。MAP 40196 正常存檔 rev20，Popper 釋雙鎖，char、login 正常退出，22:08:27 隔離庫正常關閉。七埠釋放，正式五程序代次未變，零強停。
+- G75-close-2155/RESULT.json SHA256 53f9eca5a4a7630e2dfaeacfefc39e2cee072a661cdb5638760a7201af991244。下輪前值 payon (160,242)，歷史投影 rev18，ships 設定已回復 ABSENT。隔離素材 61 檔與世界地圖主圖保留，還原清單見 G75-dual-000e15316。待 PC10 處理航班卡與登出，無新增決策。
+
 ## 2027-01-01 21:53:12 +08:00 | G8L-75 L START ship-37637 單次隔離航程
 - G8L-75，model=gpt-6.3-astra effort=medium。前筆 8cd7ec5bc 已推送及同步 Linear，原隔離庫 43152，未改產品分支或正式服。
 - PC10 窗口 1ea2ba42，待同輪雙鎖與前置通過後啟動原槽一次，限 GS802 續 GS801，正常收班還原，不強停。尚未驗收，無新增決策。
