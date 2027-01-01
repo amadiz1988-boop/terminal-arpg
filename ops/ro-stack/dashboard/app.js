@@ -11,7 +11,7 @@ if (window.RoAppearanceEnabled) window.RoAppearanceReady = import('./appearance-
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: Math.sqrt(audioPrefs.soundVolume / 100) * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
-let configEditorCharacterId = null;
+let configEditorMount = null;
 // Catalog handles are presentation metadata; Native ids, levels and up remain untouched.
 function skillPresentationRows() {
   const catalog = new Map(Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills ?? []).map(skill => [Number(skill.id), skill.handle]));
@@ -30,20 +30,53 @@ const huntSettingsContext = () => ({
   potion: lastState?.derived?.potion ?? null, // G8L-211 the three endless potions; null = switched off
   zeny: finiteNumber(lastState?.derived?.zeny ?? lastState?.character?.zeny) ? Number(lastState.derived?.zeny ?? lastState.character.zeny) : NaN,
 });
+let huntModuleFailed = false;
+function editorNotice(root) {
+  root.dataset.huntSettingsMounted = 'true';
+  root.innerHTML = huntModuleFailed
+    ? '<p class="notice" role="alert">狩獵設定載入失敗，請重新整理</p>'
+    : '<p class="notice" role="status">正在讀取狩獵設定…</p>';
+}
+function clearOtherCharacterEditor(characterId) {
+  const id = Number(characterId), old = configEditorMount;
+  if (!Number.isSafeInteger(id) || id <= 0 || !old || old.id === id) return;
+  configEditorMount = null;
+  old.module?.unmount?.(old.root);
+  editorNotice(old.root);
+}
+function huntModuleError() {
+  if (window.GhostIslandHuntSettings?.mount) return;
+  huntModuleFailed = true;
+  const entry = configEditorMount;
+  if (entry?.root.isConnected && entry.scope.isCurrent()) editorNotice(entry.root);
+}
+// The static module precedes deferred app.js. Its error may already have fired.
+const huntModuleTag = document.querySelector('script[type="module"][src^="/hunt-settings.js?v="]');
+huntModuleTag?.addEventListener('error', huntModuleError, { once: true });
+if (document.readyState === 'complete') huntModuleError();
+else document.addEventListener('DOMContentLoaded', huntModuleError, { once: true });
 function mountCharacterConfigEditor(characterId) {
+  clearOtherCharacterEditor(characterId);
   const root = $('#configEditor');
   const id = Number(characterId);
-  if (!root || !Number.isSafeInteger(id) || id <= 0 || configEditorCharacterId === id) return;
-  configEditorCharacterId = id;
-  root.dataset.configEditorMounted = '';
-  root.replaceChildren();
+  if (!root?.isConnected || !Number.isSafeInteger(id) || id <= 0) return;
+  if (configEditorMount?.id === id && configEditorMount.root === root && configEditorMount.scope.isCurrent()) return;
   const scope = captureClassicAccountScope();
+  if (!scope.isCurrent()) return;
+  const entry = configEditorMount = { id, root, scope, module: configEditorMount?.module };
+  root.dataset.configEditorMounted = '';
   const mount = () => {
-    if (scope.isCurrent() && configEditorCharacterId === id)
-      void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext, scope });
+    if (configEditorMount !== entry) return;
+    if (!root.isConnected || !scope.isCurrent() || !window.GhostIslandHuntSettings?.mount) return;
+    huntModuleFailed = false;
+    entry.module = window.GhostIslandHuntSettings;
+    void entry.module.mount(root, { getContext: huntSettingsContext, scope });
   };
   if (window.GhostIslandHuntSettings?.mount) mount();
-  else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
+  else {
+    editorNotice(root);
+    window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true, signal: scope.signal });
+  }
 }
 // G8L-112: prod mobile-nav decorates button contents before the shell reads mail.
 function renderAuctionMailBadge({ detail }) {
@@ -3262,6 +3295,7 @@ function applyStateBody(incoming, source = 'state-poll') {
   }
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
+  clearOtherCharacterEditor(state.character?.charId ?? state.account?.characterId);
   lastState = state; primeNpcVoices();
   paintHuntBuffIcons(state);
   window.GhostIslandHuntSettings?.skills?.($('#configEditor'));
@@ -3373,6 +3407,7 @@ function applyGameEntryLeanState(incoming) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
+  clearOtherCharacterEditor(state.character?.charId ?? state.account?.characterId);
   lastState = state;
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
@@ -3804,6 +3839,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   // before it connects (Engine/GameEngine.js:83-93 DB.init / onReady); the script is small and already loading (RoAppearanceReady).
   await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(error => console.warn('RO asset resolver unavailable', error)); // loadRoAssetResolver's script (memoized)
   if (!intent.isCurrent()) return;
+  clearOtherCharacterEditor(gameEntryBootstrap?.character?.charId);
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   show($('#auth'), false);
   show($('#game'));

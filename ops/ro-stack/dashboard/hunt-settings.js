@@ -639,17 +639,38 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
   sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
   if (account.signal?.aborted) dispose();
-  return { load, dispose, paintPotions, paintSkills };
+  // Keep edits with their original revision. Never reuse a stale request or resubmit a save.
+  function draft(id) {
+    if (!Number.isSafeInteger(id) || id <= 0 || id !== characterId || !view || !saved ||
+        (!pendingSave && !changedSettingCount(saved, view))) return null;
+    return { config, execution, view, saved, facts, catalog, farmWarnings, needsAttack, pendingSave, tab: ui.tab };
+  }
+  function restore(data) {
+    ({ config, execution, view, saved, facts, catalog, farmWarnings, needsAttack, pendingSave } = data);
+    ui.tab = data.tab;
+    busy = Boolean(pendingSave);
+    status = busy ? '設定結果未定，請勿重複送出' : '已保留尚未儲存的設定';
+    tone = 'is-warn';
+    render();
+  }
+  return { load, dispose, paintPotions, paintSkills, characterId, draft, restore };
 }
 
 async function mount(root, options = {}) {
   if (!root || options.scope?.isCurrent?.() === false) return;
-  mounts.get(root)?.dispose();
+  const previous = mounts.get(root);
+  previous?.dispose();
   const instance = create(root, options.getContext, options.adapter, options.scope);
   mounts.set(root, instance);
   root.dataset.huntSettingsMounted = 'true';
-  await instance.load();
+  const draft = previous?.draft(instance.characterId);
+  if (draft) instance.restore(draft);
+  else await instance.load();
 }
 
-window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions(), skills: (root) => mounts.get(root)?.paintSkills() });
+function unmount(root) {
+  mounts.get(root)?.dispose();
+  mounts.delete(root);
+}
+window.GhostIslandHuntSettings = Object.freeze({ mount, unmount, potions: (root) => mounts.get(root)?.paintPotions(), skills: (root) => mounts.get(root)?.paintSkills() });
 window.dispatchEvent(new Event('ghost-island-hunt-settings-ready'));

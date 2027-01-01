@@ -262,6 +262,8 @@
       if (st.battle || !win.parentNode) return; // 沒掛在頁面上的窗沒有「下方」
       const box = doc.createElement('section'), bar = doc.createElement('div'), body = doc.createElement('div');
       box.className = 'window combat-window odin-eye-battle'; box.setAttribute('aria-label', '戰鬥訊息');
+      box.dataset.subtabGroup = 'monitor';
+      box.hidden = win.hidden;
       bar.className = 'titlebar'; bar.textContent = '戰鬥訊息';
       body.className = 'console odin-eye-battle-log'; body.setAttribute('aria-live', 'off');
       box.append(bar, body);
