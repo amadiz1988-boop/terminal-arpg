@@ -1,3 +1,8 @@
+## 2027-01-01 23:32:07 +08:00 | G8L-295 代記 PC10 9001 詠唱不中斷離線建置 RESULT
+承接 control-log START 58acf5757。Native 候選 d63e672e30ced54378cdc13fce9dced942314a4c，唯一父版 7c9974c937d45011fb617a92dd35ea2ca5a5fa11。已核本機 Git 移交與 Release x64 dirty0 成品，產品分支及遠端推送未確認。
+MAP SHA256 81467e907a2a74cfeb5b884bdb60a7ecbb25849f1b0fd968e84d89a39862c0d9。限本次 MAP、db/re/skill_db.yml、db/re/skill_tree.yml 配對更新與回復。paired-release-offline/evidence-real-three/result.json 核實真檔離線更新、另次反向回復、換 MAP 後部分失敗還原三件均 PASS。
+未實登、未啟動候選或部署。下一步確認隔離專用新手與同版准入，保留雙船聊天兩角。裝備調整另案，不混入本組。
+
 ## 2027-01-01 23:14:14 +08:00 | G8L-295 代記 PC10 9001 詠唱不中斷離線候選 START
 PC10 主責及 L 代記均為 model=gpt-6.3-astra effort=medium。按當下時間登記，control-log 前值 b7963baeb。
 Boyle Native 工作窗 01a2d1c7-8187-73e1-b82c-d8275a8d88f3，model=gpt-6.2-sol effort=high。Hooke Web 工作窗 01a2d1c7-aa0b-7992-b52c-af74a7cb0a0c，model=gpt-6.2-sol effort=medium。
