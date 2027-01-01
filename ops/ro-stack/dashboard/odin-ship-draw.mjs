@@ -100,6 +100,18 @@ export const rails = (() => { // 登船口的欄杆：三根柱、三條橫桿�
 })();
 export function packRails() { const V = [...rails(36.3), ...rails(66.7)], b = new ArrayBuffer(V.length * 16), v = new DataView(b); V.forEach(([p, n, u], i) => { const o = i * 16; p.forEach((x, k) => v.setInt16(o + k * 2, Math.round(x * 64), true)); n.forEach((x, k) => v.setInt8(o + 8 + k, Math.round(x * 127))); u.forEach((x, k) => v.setInt16(o + 12 + k * 2, Math.round(x * 1024), true)); }); return { data: b, count: V.length }; }
 
+// 這版海船的階台立板底緣取到透明留白。載入時只移動底邊 U，保留甲板、欄杆與繩索的透明度。
+export function sealSeaRiser(data, geo) {
+  if (geo.file !== 'sea.707a1f9335e4c4c9.bin.gz' || geo.stride !== 28) return;
+  const view = new DataView(data);
+  for (let p = 0; p < geo.at; p += geo.stride) {
+    if (view.getInt16(p, true) !== -2535 || view.getInt16(p + 4, true) !== 2055) continue;
+    const u = view.getUint16(p + 20, true);
+    // 2048 圖集第 808 欄透明，第 818 欄在實心木紋內，避開縮圖濾波的邊界。
+    if (u === 25864 || u === 25875) view.setUint16(p + 20, 818 * 32, true);
+  }
+}
+
 const gunzip = async r => { if (!r.ok) throw new Error(`${r.url} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const LAYOUT = { ship: [28, [[4, 'SHORT', false, 0], [4, 'BYTE', true, 8], [3, 'BYTE', true, 12], [1, 'UNSIGNED_BYTE', false, 15], [4, 'BYTE', true, 16], [2, 'UNSIGNED_SHORT', true, 20], [2, 'SHORT', false, 24]]], prop: [16, [[4, 'SHORT', false, 0], [3, 'BYTE', true, 8], [2, 'SHORT', false, 12]]], city: [12, [[3, 'SHORT', false, 0], [2, 'UNSIGNED_SHORT', true, 8]]] };
 // 白天的光（樣片定案）；夜裡乘上遊戲這一刻的時段色
@@ -127,7 +139,12 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
     list.forEach(([n, type, norm, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl[type], norm, stride, o); }); let ib = null; if (d) { ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(data, at), gl.STATIC_DRAW); }
     gl.bindVertexArray(was.vao); gl.bindBuffer(gl.ARRAY_BUFFER, was.buffer); return { vao, vb, ib, count: d?.count, groups: d?.groups, type: d?.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, size: d?.wide ? 4 : 2 };
   }
-  const mesh = async (d, kind) => buffers(await gunzip(await get(d.file)), d.at, kind, d), elements = (m, k = 0) => { let at = 0; for (let i = 0; i < k; i++) at += m.groups[i]; gl.drawElements(gl.TRIANGLES, m.groups[k], m.type, at * m.size); draws++; };
+  const mesh = async (d, kind) => {
+    const data = await gunzip(await get(d.file));
+    sealSeaRiser(data, d);
+    return buffers(data, d.at, kind, d);
+  };
+  const elements = (m, k = 0) => { let at = 0; for (let i = 0; i < k; i++) at += m.groups[i]; gl.drawElements(gl.TRIANGLES, m.groups[k], m.type, at * m.size); draws++; };
   const index = () => (pack ??= get(PACK.slice(ROOT.length)).then(r => { if (!r.ok) throw new Error(`ship pack ${r.status}`); return r.json(); }).catch(e => { pack = null; throw e; }));
   const things = new Map(); // 名字 → { state: 'load'｜'ok'｜'bad', ...}；載壞的 10 秒後可以再試
   function want(name, make) { const o = things.get(name); if (o && (o.state !== 'bad' || performance.now() < o.again)) return o.state === 'ok' ? o : null; const t = { state: 'load' }; things.set(name, t); index().then(make).then(v => { if (things.get(name) !== t || lost) return free(v); Object.assign(t, v, { state: 'ok' }); }, e => { console.warn('Ship art', name, e?.message); t.state = 'bad'; t.again = performance.now() + 10e3; }); return null; }
