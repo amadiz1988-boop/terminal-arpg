@@ -1,3 +1,8 @@
+## 2027-01-01 20:30:47 +08:00 | G8L-75 L START 原槽單次冷啟登入驗收
+- G8L-75，model=gpt-6.3-astra effort=medium。control-log 前筆 2cdeb438d，未開產品分支，本輪尚未推送或啟動，正式不動。
+- 依 PC10 指派沿用 7c9974c9、Web 1f3cfd11 增量 16d25693 及原隔離槽。先只啟 3308，待 Popper 雙鎖及兩次閒置後才恢復原 Native、Web，使用 Start-WebOnce 取證。
+- 限測角 190101 正常登入選角、取得新 full、登出及正常收班。禁初始化、重送接管、強停。尚未實測，無新增決策。
+
 ## 2027-01-01 20:23:45 +08:00 | G8L-75 RESULT 隔離 Web 首錯及正常冷啟取證準備
 - Linear 任務：G8L-75
 - 做了什麼：19:55:47.450 登入，47.699 起五條隔離庫連線中斷，19:56:03.699 登出驗證失敗。舊日誌無退出碼，原因未證。L 交 web-exit-offline-2010，Popper 交 entry-recovery.patch 與 clean-entry.patch。
