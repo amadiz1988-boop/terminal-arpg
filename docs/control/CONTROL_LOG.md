@@ -1,3 +1,6 @@
+## 2027-01-02 01:09:11 +08:00 | G8L-211 PC10 DEPLOY RESULT G8L211-card-scroll-71e355e9
+model=gpt-6.3-astra effort=medium，fix/G8L-211-card-scroll 243474b953bfe6f920c6a1ac37525e1f02c8c10f 已推。DEPLOYED_VERIFIED。首預演預設41與實際103不符，依當輪 ACTIVE 與 SERVER_AGENT 均103重核預演零阻擋，兩檔發布後驗證 PASS，PID50532未換。正式 HTTP 200 CSS SHA256 71e355e985334a7d804ceb0bedcb8c18d75c2ea7e22c1660dea16c7518f6fa51，首頁 / 與 /index.html 版本正確，HTTP 首頁與磁碟全檔雜湊不同，保留 WARN_SERVED_CHANNELS 及 WARN_BOOT_LOG。未做真玩家合成。
+
 ## 2027-01-02 01:05:46 +08:00 | G8L-211 PC10 DEPLOY START G8L211-card-scroll-71e355e9
 model=gpt-6.3-astra effort=medium。fix/G8L-211-card-scroll 243474b953bfe6f920c6a1ac37525e1f02c8c10f 已推。卡片合成材料捲動及底部操作列。正式前值 CSS 15495c714b8b480c → 71e355e985334a7d，首頁 a52bb73ff03a38fc → a92485d3456366ad。無 JS、DB、重啟。
 使用者限此兩檔同意側邊瀏覽器實測、獨立審查、預演及正式回讀取代真 Native 重連和雙向。側邊隔離測試 6/6，含 250 張 50 次，Boyle 審查通過。部署仍待預演零阻擋及正式回讀，失敗走原兩檔還原。
