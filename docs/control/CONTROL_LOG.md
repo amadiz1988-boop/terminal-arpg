@@ -1,3 +1,9 @@
+## 2027-01-01 19:50:10 +08:00 | G8L-75 L RESULT 隔離世界樹與原生恢復
+- G8L-75，control-log 前筆 788cfe2a3 推送及 Linear 已核對。僅原隔離槽，無產品分支及正式部署。
+- PC10 194458 新窗口，雙鎖及兩次閒置通過。使用 7c9974c9 原工具補 db/import/map_cache.dat、map_index.txt，已備份，原海船 183 配對 b2665856 不變。僅 MAP 50984 正常退出一次，新 6416，Guard、ProbeOnly、relay、健康通過，無強停。
+- 19:49:10 測角 190101 原生自動恢復 SERVER_AGENT，resident=1、revision=6，新增命令 0，原拒絕保留。存點已由正常存檔更新為 g8l_hub 200,170。啟動收據 af4c81c8，放行收據 69f3f624。
+- Popper 交接讀到狀態相隔 19272ms，超過工具 15000ms，SQL 鎖已釋。保留環境交 PC10、Popper 核實同代即時駐留及後續租約，未完成實際登船驗收。
+
 ## 2027-01-01 19:44:56 +08:00 | G8L-75 L HOLD 首次接管與世界樹復原準備
 - G8L-75，control-log START 3ce886fb6 推送及 Linear 同步完成，無產品分支，正式未動。
 - 隔離 7c9974c9 + Web 1f3cfd11 增量 16d25693，11 檔與 9 項配對、Guard、服務、ProbeOnly、管理入口通過。首次雙鎖及兩次閒置後僅一次 claim_agent，Native 19:39:02 REJECTED AUTH_SESSION_LOST，未重送，未登入，雙鎖已釋。拒絕收據 a68edf05，MAP 記錄 72f804ab。
