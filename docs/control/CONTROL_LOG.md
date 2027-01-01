@@ -1,3 +1,13 @@
+## 2027-01-01 10:58:03 +08:00 | 完成（DEPLOY RESULT）G8L295-skill-reset-932f762a
+- Linear 任務：G8L-295
+- 做了什麼：移除技能重置入口，保留能力重置。
+- 分支與 commit：G8L-295-skill-reset-932f762a 932f762ab72ec93876b6a5b4f20fbd2162384d80
+- 推送結果：標籤已推並核回。
+- 部署：DEPLOYED_VERIFIED，Dashboard 已重啟。
+- 測試結果：正式驗證 PASS，88/88。版本通道警告已逐檔讀回，兩 HTML 按正式轉換後與其餘四檔均相符。Chromium 正式首頁靜態 DOM 技能重置兩項均 0，能力重置兩項各 1。
+- 下一步：登入後實際角色畫面待補。其他 Native 項目分開。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:55:30 +08:00 | 開始（DEPLOY START）G8L295-skill-reset-932f762a
 - Linear 任務：G8L-295
 - 做了什麼：僅移除技能重置 UI，保留能力重置與技能清單。
