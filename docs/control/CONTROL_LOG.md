@@ -1,3 +1,9 @@
+## 2027-01-01 21:27:22 +08:00 | G8L-75 L RESULT 九索引單次入口與正常收班通過
+- G8L-75，control-log START 62c2bfafd 已推送並同步 Linear。沿用 7c9974c9、1f3cfd11、16d25693、d9449a07，無產品分支及正式部署。
+- 原槽 rev12 冷啟後 rev14，257ms 讀回，未送接管。九索引、11 條 HTTP 雜湊、Guard、relay、正常退出探針通過。角色 190101 一次正常登入選角，21:25:11.821 新 Native FULL，21:25:12.574 正常登出，entryOnlyPass=true，無人工回收。
+- Web 8324 退出碼 0，無致命錯誤。MAP 25436 於 21:25:56.978 正常存檔 rev16，online=0，Popper 正常釋雙鎖並保留 AFTER-L-LEASE，未另封存整包目錄。Char、Login 正常退出，21:26:31 隔離庫正常關閉。七埠釋放，正式五程序代次未變，零強停。
+- G75-close-2125/RESULT.json SHA256 9df66a6308db2366378fe3bc434feb9ec308875b7dfab4d651501dddfa5f853a。僅入口驗收，雙船航程未測。下輪依 rev16 與正常釋鎖收據另核，無新增決策。
+
 ## 2027-01-01 21:21:41 +08:00 | G8L-75 L START rev12 九索引單次入口
 - G8L-75，model=gpt-6.3-astra effort=medium。control-log 前筆 207611f51 已推送，本段尚未啟動，無產品分支及正式部署。
 - 依 PC10 指派於原隔離槽沿用 7c9974c9、1f3cfd11、16d25693 及 d9449a07。先只開隔離庫，等新窗口、雙鎖及兩次檢查後才正常啟動 Native 和 Web，保留首錯監看。
