@@ -1,3 +1,8 @@
+## 2027-01-01 22:45:09 +08:00 | G8L-211 L 代記 PC10 卡片合成舊回執卡住 RESULT
+control-log 急修 START ee981d7eb，部署 RESULT 4bb479d0d 已推送並同步 Linear。fix/G8L-211-card-unlock 已推送並核回 446bc5cc3e89d09171c0630d84f3eff9f22eb307，G8L211-card-unlock-a709bcd7 已部署並驗證。
+原先已確認回執仍卡在 RECONCILING。僅在合成回執已確認且權威背包已前進時解除舊選卡鎖，未確認流程保留，不重送。PC10 唯讀重現 CLOSED→READY，未代玩家合成。
+34 項測試與審查通過，同版隔離選卡 0→1→5/5 可合成、零 POST。正式健康與模組版本已核，首頁完整雜湊差異及警示詳部署紀錄。本人實機尚未回報，待回饋，無新增決策。
+
 ## 2027-01-01 22:44:48 +08:00 | 完成（DEPLOY RESULT）G8L211-card-unlock-a709bcd7
 G8L-211 未確認事項為本人實機回報。收據保留 WARN_SERVED_CHANNELS、WARN_BOOT_LOG，首頁 HTTP 全檔雜湊與候選不同，PC10 另核首頁版本參數，未宣稱全檔一致。
 PC10 主責，L 代記 control-log，START 8ea849254。fix/G8L-211-card-unlock 已推送並核回 446bc5cc3e89d09171c0630d84f3eff9f22eb307。正式 Web 基準 8e2165ad，只換 ops/ro-stack/dashboard/ 下的 card-synthesis-session.mjs 與生成的 index.html。
