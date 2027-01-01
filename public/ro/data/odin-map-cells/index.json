@@ -1668,9 +1668,9 @@
     "guild_vs3": {
       "blocksX": 2,
       "blocksY": 2,
-      "bytes": 418,
+      "bytes": 452,
       "height": 100,
-      "sha256": "eaa468f8410f2286d0594bb7944ed9c3d5c7931602edc3670a2101f0abb48464",
+      "sha256": "deb188b457a7ddcb10296587eb90780024b2c11660217d972334ff33fa82cbb4",
       "source": "db/re/map_cache.dat",
       "storedBlocks": 4,
       "uniformBlocks": 0,

@@ -2,6 +2,7 @@
 import { BERTH, NEAR, TRAVEL, flight, flightAt, flightLeg, shipPose } from './odin-ship-motion.mjs';
 import { LAST, shutAt } from './odin-ship-lines.mjs';
 import { bump } from './odin-ship-sway.mjs';
+import { deckContains, SEA_CORE, SEA_EXTENSIONS, SEA_HOLES } from './odin-sea-deck-profile.mjs';
 
 const ARRIVED = 20, CALM = 10, CLIMB = Object.freeze({ air: 90, ship: 60 }); // 秒：停妥後這段算「剛到站」；亂流結束後這段算「亂流過後」；起飛後多久離開這座城（飛空艇上到雲上、海船出港）
 // 船上的階段（人在甲板）：arrive 剛到站 → board 停靠中 → last 最後登船 → closed 截止、收板 → depart 起飛 → cruise 航行 →（有亂流的班次）warn 提醒 → bump 亂流中 → calm 過後 → cruise → near 快到站
@@ -33,12 +34,14 @@ export function inShadow(s, x, y, margin = 0) {
   return (u / (s.a + margin)) ** 2 + (v / (s.b + margin)) ** 2 <= 1;
 }
 // 甲板能站哪裡：walk(x, y) 用畫面已經有的走路格子（odin-map-cells.mjs）。cells：露天甲板；rails：緊鄰船外的格子和面向船外的方向（0 北、逆時針到 7，同 RO 的八向）；open：正前方直到船外都沒有別的甲板擋著，看風景選這種
-export const DECK = Object.freeze({ air: Object.freeze({ scene: 'airplane2', box: Object.freeze([194, 28, 256, 75]), from: Object.freeze([224, 64]) }), ship: Object.freeze({ scene: 'guild_vs3', box: Object.freeze([37, 30, 61, 53]), from: Object.freeze([46, 36]), holes: Object.freeze([[54, 40, 56, 43]].map(Object.freeze)) }) }); // holes：桅杆，和伺服器那張圖一樣（Native tools/view-spot/build.py）
+export const DECK = Object.freeze({ air: Object.freeze({ scene: 'airplane2', box: Object.freeze([194, 28, 256, 75]), from: Object.freeze([224, 64]) }), ship: Object.freeze({ scene: 'guild_vs3', box: SEA_CORE, from: Object.freeze([46, 36]), holes: SEA_HOLES, extensions: SEA_EXTENSIONS }) }); // holes：桅杆，和伺服器那張圖一樣（Native tools/view-spot/build.py）
 export const deckKind = map => Object.keys(DECK).find(k => DECK[k].scene === map) ?? null; // 這張圖是哪一種船的甲板；不是甲板＝null
-export const aboard = ({ box: [x0, y0, x1, y1], holes = [] }, x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && !holes.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d); // 露天甲板那一塊、不是桅杆
+export const aboard = deckContains; // 露天甲板那一塊、不是桅杆
 const DIRS = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]];
 export function deckSpots(walk, deck = DECK.air) {
-  const { box: [x0, y0, x1, y1], from } = deck;
+  const { box, extensions = [], from } = deck;
+  const areas = [box, ...extensions];
+  const [x0, y0, x1, y1] = [Math.min, Math.min, Math.max, Math.max].map((limit, i) => limit(...areas.map(area => area[i])));
   const key = (x, y) => y * 1000 + x, fill = (start, ok) => { const seen = new Set(start.map(c => key(...c))), q = [...start]; for (const [x, y] of q) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!seen.has(key(x + i, y + j)) && ok(x + i, y + j)) { seen.add(key(x + i, y + j)); q.push([x + i, y + j]); } return [q, seen]; };
   const [cells, on] = fill([from], (x, y) => aboard(deck, x, y) && walk(x, y)); // 從登船後站的地方走得到的才算
   const [, off] = fill([[x0 - 2, y0 - 2]], (x, y) => x >= x0 - 2 && x <= x1 + 2 && y >= y0 - 2 && y <= y1 + 2 && !on.has(key(x, y))); // 從船外連得到的空格＝船外；甲板中間的艙房不算

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DECK, atStation, deckSpots, inShadow, shadowOn, voyage } from '../ops/ro-stack/dashboard/odin-ship-now.mjs';
+import { aboard, DECK, atStation, deckSpots, inShadow, shadowOn, voyage } from '../ops/ro-stack/dashboard/odin-ship-now.mjs';
 import { status } from '../ops/ro-stack/dashboard/odin-flight-board.mjs';
 import { TYPE, readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { sunVector } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
@@ -35,11 +35,11 @@ test('影子：進場時從城外掃進來、停妥時就在船旁；晚上、�
   assert.ok(hit > 40); assert.ok(Math.hypot(was.x - 90, was.y - 292) < 60);
   assert.equal(shadowOn('einbroch', f.arriveAt - S, E, sunVector(-5, 200)), null); assert.equal(shadowOn('yuno', f.arriveAt - S, E, sun), null); assert.equal(shadowOn('izlude', f.departAt + 100 * S, E, sun), null);
 });
-for (const [kind, all, open] of [['air', 1437, 100], ['ship', 588, 60]]) test(`甲板（${kind}）：從登船後站的地方走得到、都在露天那一塊；欄杆格朝外一步就不能走`, () => {
+for (const [kind, all, open] of [['air', 1437, 100], ['ship', 741, 60]]) test(`甲板（${kind}）：從登船後站的地方走得到、都在露天那一塊；欄杆格朝外一步就不能走`, () => {
   const pack = readPack(readFileSync(new URL(`../public/ro/data/odin-map-cells/${DECK[kind].scene}.bin`, import.meta.url))), blocks = {}, walk = (x, y) => { const k = `${x >> 6},${y >> 6}`, b = blocks[k] ??= readBlock(pack, x >> 6, y >> 6); return Boolean(b.types[(y & 63) * b.width + (x & 63)] & TYPE.WALKABLE); };
-  const { cells, rails } = deckSpots(walk, DECK[kind]), [x0, y0, x1, y1] = DECK[kind].box, D = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]];
+  const { cells, rails } = deckSpots(walk, DECK[kind]), D = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]];
   console.log(`甲板 ${cells.length} 格，欄杆邊 ${rails.length} 格，其中 ${rails.filter(r => r.open).length} 格面向開闊`);
-  assert.equal(cells.length, all); assert.ok(cells.every(c => c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1 && walk(c.x, c.y)));
+  assert.equal(cells.length, all); assert.ok(cells.every(c => aboard(DECK[kind], c.x, c.y) && walk(c.x, c.y)));
   assert.ok(rails.filter(r => r.open).length > open); assert.ok(rails.length > 60 && rails.length < 400); assert.ok(new Set(rails.map(r => r.dir)).size >= 4); const on = new Set(cells.map(c => `${c.x},${c.y}`)); assert.ok(rails.filter(r => !on.has(`${r.x + D[r.dir][0]},${r.y + D[r.dir][1]}`)).length >= rails.length * .95);
 });
 test('海船甲板外的海：換到另一座城的座標那一刻，船在海上的位置接得起來', () => {

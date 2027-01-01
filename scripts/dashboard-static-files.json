@@ -386,6 +386,8 @@
     "odin-greet-lines.mjs",
     "odin-nature-body.mjs",
     "odin-sea-event.mjs",
+    "odin-sea-deck-profile.mjs",
+    "odin-sea-stairs-mesh.mjs",
     "odin-sea-surge.mjs",
     "odin-wade.mjs",
     "odin-trip-lines.mjs",

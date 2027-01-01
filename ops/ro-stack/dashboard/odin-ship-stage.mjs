@@ -6,6 +6,7 @@ import { BERTH, EXTRA, LENGTH, flightAt, flightLeg, shipPose, shipSigns } from '
 import { shutAt } from './odin-ship-lines.mjs';
 import { DECK, aboard, deckKind, deckSpots, shadowOn } from './odin-ship-now.mjs';
 import { createShipSea } from './odin-ship-sea.mjs';
+import { SEA_FRAME } from './odin-sea-stairs-mesh.mjs';
 import { bump, rush, stagger, sway } from './odin-ship-sway.mjs';
 import { createCrew } from './odin-ship-crew.mjs';
 import { createShipDraw, eyeOf, legacyView, lightOf, mm, mul, outside, project, rot, tr, worldView } from './odin-ship-draw.mjs';
@@ -14,7 +15,7 @@ import { noteFault } from './odin-hunt-diary.mjs';
 
 const RAD = Math.PI / 180, ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const INNER = 0.5; // 站在甲板上看自己的船：舷牆內側烤進模型的陰影最暗到幾成（模型把整個船艙當成密閉的，不墊會黑成一片）
-export const SEAT = Object.freeze({ at: Object.freeze([241.138, 52, -8.675]), k: 1.8, scl: Object.freeze([2.9, 2.7, 2.7]), focus: Object.freeze([240, 45, 0]), radius: 60, roof: 13 }); const SEA_SEAT = Object.freeze({ at: Object.freeze([41, 42, -1.4]), k: 1, scl: Object.freeze([1.35, 1.35, 1.35]), focus: Object.freeze([66, 42, 26]), radius: 64, roof: 8.5 }), SEATS = { air: SEAT, ship: SEA_SEAT }; // 海船的甲板和岸上看的一樣大； 甲板地圖和我們的船怎麼對：船心在甲板座標的哪裡、甲板一格是船外幾分之一格
+export const SEAT = Object.freeze({ at: Object.freeze([241.138, 52, -8.675]), k: 1.8, scl: Object.freeze([2.9, 2.7, 2.7]), focus: Object.freeze([240, 45, 0]), radius: 60, roof: 13 }); const SEA_SEAT = Object.freeze({ at: SEA_FRAME.at, k: 1, scl: Object.freeze(Array(3).fill(SEA_FRAME.scale)), focus: Object.freeze([66, 42, 26]), radius: 64, roof: 8.5 }), SEATS = { air: SEAT, ship: SEA_SEAT }; // 海船的甲板和岸上看的一樣大； 甲板地圖和我們的船怎麼對：船心在甲板座標的哪裡、甲板一格是船外幾分之一格
 const CLOUDS = [[168, 0.47], [197, 0.47], [228, 0.47]], WHITE = [[178, 6.5, 1], [212, 5, 0.8]]; // 三層雲；穿雲的兩團白（每團全白不到兩秒）
 const LAMPS = [[5.6, -14.5, 7.33], [-5.6, -14.5, 7.33], [0, -24.6, 11.25], [5, 7.5, 5.11], [-5, 7.5, 5.11], [9.4, -2.9, 7.07], [-9.4, -2.9, 7.07]], SPIN = 2 * Math.PI * 1.7;
 export const isDeck = map => deckKind(map) !== null;

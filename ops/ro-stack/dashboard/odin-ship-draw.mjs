@@ -2,6 +2,8 @@
 // 雲和大地是水平的大面（不讀深度圖、不整面多畫一次）；雜訊是一張小表、一次取樣；船的影子圖只在太陽相對船身轉超過半度才重畫。
 // 座標：x 東、y 北、z 往上（同 odin-ship-motion.mjs）；Legacy 的世界是 (x, -z, y)，轉換只在 worldView。
 import { NL, kit } from './odin-gfx-weather-kit.mjs';
+import { SEA_FLIGHTS, SEA_LANDINGS } from './odin-sea-deck-profile.mjs';
+import { appendSeaStairs, SEA_FRAME } from './odin-sea-stairs-mesh.mjs';
 
 export const ROOT = '/ro/client/ship/', PACK = `${ROOT}pack.86f0a3aa4d04efbb.json`; // 檔名由 g211-ship-events/tools/gamepack.py 印出來（測試核對私有素材清單）
 const RAD = Math.PI / 180, SHADOW = 1024, UNIT = Object.freeze({ tex: 12, nr: 13, decal: 14, env: 15, noise: 11, shadow: 10, stack: 6 }), FLAT = Object.keys(UNIT).filter(k => k !== 'stack'); // stack 是疊圖：不能用海面長住的 7～9、12（odin-sea.mjs UNIT、CAUSTIC），畫完會被清掉
@@ -145,6 +147,12 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
     return buffers(data, d.at, kind, d);
   };
   const elements = (m, k = 0) => { let at = 0; for (let i = 0; i < k; i++) at += m.groups[i]; gl.drawElements(gl.TRIANGLES, m.groups[k], m.type, at * m.size); draws++; };
+  async function seaMesh(geo) {
+    const data = await gunzip(await get(geo.file));
+    sealSeaRiser(data, geo);
+    const patched = appendSeaStairs(data, geo, SEA_FLIGHTS, SEA_LANDINGS);
+    return buffers(patched.data, patched.geo.at, 'ship', patched.geo);
+  }
   const index = () => (pack ??= get(PACK.slice(ROOT.length)).then(r => { if (!r.ok) throw new Error(`ship pack ${r.status}`); return r.json(); }).catch(e => { pack = null; throw e; }));
   const things = new Map(); // 名字 → { state: 'load'｜'ok'｜'bad', ...}；載壞的 10 秒後可以再試
   function want(name, make) { const o = things.get(name); if (o && (o.state !== 'bad' || performance.now() < o.again)) return o.state === 'ok' ? o : null; const t = { state: 'load' }; things.set(name, t); index().then(make).then(v => { if (things.get(name) !== t || lost) return free(v); Object.assign(t, v, { state: 'ok' }); }, e => { console.warn('Ship art', name, e?.message); t.state = 'bad'; t.again = performance.now() + 10e3; }); return null; }
@@ -153,7 +161,7 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
   const all = async o => Object.fromEntries(await Promise.all(Object.entries(o).map(async ([k, v]) => [k, await v])));
   const assets = {
     air: () => want('air', p => all({ geo: mesh(p.air.geo, 'ship'), c: texture(p.air.c), nr: texture(p.air.nr), decal: texture(p.air.d), detail: texture(p.air.detail, true), env: texture(p.sky, false, true) })),
-    sea: () => want('sea', p => all({ geo: mesh(p.sea.geo, 'ship'), c: texture(p.sea.c), nr: texture(p.sea.nr), decal: texture(p.sea.d), detail: texture(p.air.detail, true), env: texture(p.sky, false, true) })),
+    sea: () => want('sea', p => all({ geo: seaMesh(p.sea.geo), c: texture(p.sea.c), nr: texture(p.sea.nr), decal: texture(p.sea.d), detail: texture(p.air.detail, true), env: texture(p.sky, false, true) })),
     port: map => { for (const n of [...things.keys()]) if (n.startsWith('port:') && n !== `port:${map}`) drop(n); return want(`port:${map}`, p => all({ geo: mesh(p.port[map].geo, 'prop'), tex: texture(p.port[map].tex, true) })); }, // 海船看出去的港口：地面和房子，原貼圖
     plates: () => want('plates', p => { const r = packRails(); return all({ geo: mesh(p.plates.geo, 'prop'), tex: texture(p.plates.tex, true), rail: Promise.resolve({ ...buffers(r.data, r.data.byteLength, 'prop'), count: r.count }) }); }),
     city: map => want(`city:${map}`, async p => { const c = p[map]; if (!c) return { none: true }; const v = await all({ geo: mesh(c.geo, 'city'), top: texture(c.top), wall: texture(c.wall), tower: c.tower && mesh(c.tower.geo, 'prop'), towerTex: c.tower && texture(c.tower.tex, true) }); return { ...v, size: c.size, map: c.map, floating: c.floating === true }; }),
@@ -182,7 +190,7 @@ export function createShipDraw({ gl, glState, WebGL, fetch = (...a) => globalThi
   }
   function props(o, VP, dark = false) { const { a, gang = 0, rail = 0 } = o; bind('stack', a.tex); const go1 = (m, more) => { use(dark ? 'propDark' : 'prop', PROP_VS, dark ? DARK_FS : PROP_FS, { VP, unit: 64, SM: smap?.SM, ...more }); gl.bindVertexArray(m.vao); if (m.ib) elements(m); else go(m.count); };
     if (gang < 1) go1(a.geo, { one: 0, off: [0, gang * 9.5, -0.12 * Math.min(1, gang * 20)], clipY: gang > 0 ? 36.6 : 1e6 }); if (rail > 0) { go1(a.rail, { one: 1, off: [0, 0, -1.75 * (1 - rail)], clipY: rail < 1 ? 50 : 1e6 }); } }
-  const boatOf = ({ kind, pos, R, scl, spin, wind }) => ({ res: kind === 'ship' ? 512 : 640, /* 頂點座標一格存幾份：海船較長，存粗一點才放得下 */ pos, R: flat3(R), scl, spin, wind, still: 0 });
+  const boatOf = ({ kind, pos, R, scl, spin, wind }) => ({ res: kind === 'ship' ? SEA_FRAME.resolution : 640, /* 頂點座標一格存幾份：海船較長，存粗一點才放得下 */ pos, R: flat3(R), scl, spin, wind, still: 0 });
   return {
     assets, drop, begin, end, get draws() { return draws; }, ready: name => things.get(name)?.state === 'ok',
     // 船（岸上看用 1.5 倍；甲板用 2.9／2.7／2.7 倍）。kind 'ship'＝海船，plank：登船板放著；plates：飛空艇甲板的登船板與欄杆
