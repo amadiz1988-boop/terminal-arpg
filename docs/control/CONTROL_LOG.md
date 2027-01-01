@@ -1,3 +1,13 @@
+## 2027-01-01 11:21:52 +08:00 | 完成（DEPLOY RESULT）G8L295-attack-web-ae4264e4
+- Linear 任務：G8L-295
+- 做了什麼：攻擊技能 Web 六檔已配對 MAP 7c9974c9。
+- 分支與 commit：G8L-295-attack-web-ae4264e4 ae4264e489218a1eef583ec6cc30cd5d09503455
+- 推送結果：標籤已推核回。
+- 部署：正式 Web DEPLOYED_VERIFIED，Dashboard 已重啟。
+- 測試結果：88/88。正式表與 Node 目錄 158，254 聖十字審判。新增 53 招未學排除、Lv1 納入。served 警告已核前端與轉換後 HTML，伺服器模組走磁碟核對。
+- 下一步：合規測試角色實戰驗收待補。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 11:19:01 +08:00 | 開始（DEPLOY START）G8L295-attack-web-ae4264e4
 - Linear 任務：G8L-295
 - 做了什麼：攻擊格 Web 六檔配對已驗證的 MAP 7c9974c9。
