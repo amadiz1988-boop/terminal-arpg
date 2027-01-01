@@ -1,3 +1,8 @@
+## 2027-01-01 22:27:36 +08:00 | G8L-75 L RESULT iab rev20 離線 FULL 取證候選
+- G8L-75，control-log START 99ede6b63 已推送並同步 Linear。離線交接 E:/codex-task-data/G8L-75/iab-full-rev20，SHA256.txt 雜湊 e45ff540929fe0e003efc5dd74b95f69ea6b5b64c4a1912ee959026d85fa3b3e。未開產品分支，未部署。
+- 原版 Relay 與 SSE Broker 搭配模擬傳輸，30/30 通過。原幀、訂閱及快照次數一致。候選只在原連線取得當輪 Native FULL 且 Web 寫入回呼成功時交 L-FULL-WRITE，錯角、重播、舊代次、錯租、寫入失敗均不出證。含還原說明。
+- 原槽、權限、Popper 工具及正式服未改，未開服務、瀏覽器或租約。尚無實機證據。SQL 持鎖及唯一會話由 Popper 核對，PC10 另核同頁 UI 與實收。既有 verifyFull 缺實際 receivedMs 時保持 HOLD，不用伺服器時間代填。管理權交回 PC10。
+
 ## 2027-01-01 22:20:16 +08:00 | G8L-75 L START iab rev20 離線 FULL 取證候選
 - G8L-75，model=gpt-6.3-astra effort=medium。前筆 9017223cb 已推送，同輪接回 control-log 寫權。已唯讀比對原槽與 Popper 交接，尚未製作候選。
 - 限離線原服務送出點、既有玩家連線及同測角同租約證據，區分 Native、Web 寫出與 iab 實收。預計做正反測試與還原說明。不開服務或瀏覽器，不取租，不動原槽、正式服、產品分支及權限。無新增決策。
