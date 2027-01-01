@@ -84,6 +84,11 @@ const skillDatabase = skillMetadata(yaml.load(
 
 // Ground skills a hunt may cast; Native persistent_agent_hunt_ground_skill holds the same list.
 const groundAttacks = new Set(['MG_THUNDERSTORM', 'AC_SHOWER', 'WZ_METEOR', 'WZ_VERMILION', 'WZ_STORMGUST', 'WZ_HEAVENDRIVE', 'NJ_RAIGEKISAI']);
+const magnus = skillDatabase.get('PR_MAGNUS');
+if (magnus?.id !== 79 || magnus.targetType !== 'Ground' || magnus.noDamage ||
+    (skillIds.get('PR_MAGNUS') ?? 79) !== 79)
+  throw new Error('Invalid PR_MAGNUS identity or damage flags');
+groundAttacks.add('PR_MAGNUS');
 function automationMode(handle, description, metadata) {
   if (groundAttacks.has(handle)) return 'attackGround';
   if (metadata.targetType === 'Attack') return 'attack';

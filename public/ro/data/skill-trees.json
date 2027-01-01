@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-13T15:53:09.972Z",
+  "generatedAt": "2027-01-01T05:15:05.335Z",
   "sources": {
     "ruleset": "Renewal",
     "locale": "zh-Hant"
@@ -4376,8 +4376,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
