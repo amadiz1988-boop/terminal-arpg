@@ -1,3 +1,13 @@
+## 2027-01-01 14:26:12 +08:00 | G8L-211 雷暴與螢火蟲影像補證
+- Linear 任務：G8L-211
+- 做了什麼：原雲端 6b367019-7e3c-83ee-9111-32ba4dbc40a5 已完成獨立照片實看，沿用前次實看動態。
+- 分支與 commit：只補考據，不變更產品。
+- 推送結果：僅控制紀錄與 Linear。
+- 部署：無。
+- 測試結果：雷暴採遠景分岔及局部亮雲。Bill Metallinos 版權，45秒累積兩擊，排除同時雙擊及絕對亮度。https://science.nasa.gov/image-article/apod-2013-july-3-stars-and-lightning-over-greece/ 配 https://www.weather.gov/safety/lightning-science-slow-motion-flashes 圖2慢放 00:01 至 00:09.5。螢火蟲採近植被點狀分布。NPS J. Gray 公有領域，66秒長曝，不採累積密度、光軌及物種同步週期。https://www.nps.gov/npgallery/AssetDetail/c7d4ef80-97a3-4ede-8aa2-987045e44370 配 https://www.nps.gov/media/video/view.htm?id=a8362105-4ad5-4244-a89a-a6a580f8c720 01:13 至 01:15、02:24.4 至 02:26.2。
+- 下一步：僅採有證據的視覺特徵作比對，不引入外部素材。手機水面量測缺真機及可執行同場景比較的授權入口，沿用桌機36對結果。
+- 需要使用者決定的事：本次研究無。
+
 ## 2027-01-01 14:24:13 +08:00 | 待決（隔離服放行與測試角色租約）
 - Linear 任務：G8L-75
 - 做了什麼：核對 L、F 原工作窗，兩窗均未載入。L 仍負責，F 無接手確認。未發現正在執行放行的工作窗。
