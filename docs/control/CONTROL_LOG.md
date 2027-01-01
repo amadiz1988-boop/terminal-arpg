@@ -1,3 +1,7 @@
+## 2027-01-01 18:51:04 +08:00 | G8L-75 L START 原槽四程序限定排空
+- G8L-75，model=gpt-6.3-astra effort=medium。依 PC10 發租凍結及本次一次性裁定，僅原代次 Web 39808、map 18400、char 8020、login 33184，逐一重核排空、正常停機，確切失敗且條件不變才准該程序一次例外。
+- 先前 e55761f0a 已推，僅 control-log，未部署。保留兩庫與正式，不取租、不重啟。完成後交 PC10 等待 F。
+
 ## 2027-01-01 18:48:37 +08:00 | G8L-211 極光同版封包、血月准入與螢火蟲
 - Linear 任務：G8L-211
 - 做了什麼：Popper 01a2d0d6-6bea-7d01-b0db-7f594371e75a 封版 7803bb5e，回復至 88029d44。E:/codex-task-data/g211-weather-cloud/B-weather-seal-7803bb5e-1840/SEAL.json。螢火蟲 01a2d0d6-ad35-77b1-8123-f29a7c3e0bb8 及本機 flies.patch 確認低空閃爍，無足夠證據證明腳步及停10秒返回，未改。
