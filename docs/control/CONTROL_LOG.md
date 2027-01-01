@@ -1,3 +1,13 @@
+## 2027-01-01 17:20:43 +08:00 | G8L-211 沙暴抗風視覺候選及塵捲風、夜光海補證
+- Linear 任務：G8L-211
+- 分支與 commit：Web eb05a3ba、Native 7c9974c9。以下均為原雲端 owner 接續，回件在 E:/codex-task-data/g211-weather-cloud。
+- 做了什麼：沙暴 01a2d084-8be9-72d8-8f31-f9d997900c3b 重現，01a2d088-ed36-7299-a3a6-075c27044af7 候選。pc10-shelter1710-repro.mjs 原始重現及 pc10-sand1710.patch（SHA256 9b1c746029a243f98ad7da35eea1037bb381aa98be15808004ed5ec7ee25739e）已收。塵捲風 01a2d084-93a1-71c5-aa4b-328b742e1f65 pc10-dust17101516.md；夜光海 01a2d084-80e8-7782-88f5-ca2a4ca85430 pc10-glow17101516.md。
+- 測試結果：沙暴玩家群聚跟可見名單分離，方形2格、坐下、上風4格、射穿與圖界、雷暴例外等18例合成比對通過，本機 git apply --check 通過。塵捲風8階段 WebGL 正常，USGS火山地表不能校準一般乾地參數；夜光海官方照片可核，影片未解碼。兩項無新差異，不改參數。
+- 推送結果：僅控制紀錄。未寫共用舞台。
+- 部署：無，旗標未動，Volta 17:36 血月保留。
+- 下一步：B 單一整合者在隔離候選核舞台接點，尚缺真實視野裁減、移動及動態地形實測。勿直接套正式。
+- 需要使用者決定的事：本輪無新增。
+
 ## 2027-01-01 17:06:23 +08:00 | G8L-211 早期氣象原文與手機草原試驗交接
 - Linear 任務：G8L-211
 - 分支與 commit：已核遠端 claude/serene-einstein-ewhvyx [互動定案](https://github.com/amadiz1988-boop/terminal-arpg/blob/5556fdda5466f19df9f6209439f93626d97d01dd/docs/weather-interact/all.md) 含 [初稿](https://github.com/amadiz1988-boop/terminal-arpg/blob/631657774653a9ccdfbda4fdf827108cc8d46036/docs/weather-interact/all.md)。原文不在 eb05a3ba。下表只對該版原18種，8可排10暫停，非正式驗收。Confucius 01a2d07b-bb6c-7f93-801c-110177951596。
