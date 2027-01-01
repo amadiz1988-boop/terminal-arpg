@@ -853,6 +853,8 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/skill-point","flow":"F050"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/social","flow":"F060"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/chat-channels.js","key":"/api/social:param","flow":"F060"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/chat-channels.js","key":"/api/social","flow":"F060","note":"全服聊天：SSE 真正恢復後補讀一次，僅回傳全服已確認收據，最多 120 筆"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/chat-channels.js","key":"api('/api/social","flow":"F060","note":"全服聊天重連補讀"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/social/voice","flow":"F064"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/social/voice/:param","flow":"F067"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"/api/state","flow":"F016"},

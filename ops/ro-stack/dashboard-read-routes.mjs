@@ -157,6 +157,12 @@ async function serveSocialFeed(url, account, response, json) {
       // longer a text-chat source. Both directions must be ready for chat.
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
+      if (url.searchParams.get('scope') === 'global') {
+        const feed = enabledChatActions().includes(GLOBAL_CHAT_ACTION)
+          ? await readPublicChatFeed(account, null, true)
+          : { events: [] };
+        return json(response, 200, { events: feed.events });
+      }
       const [feed, capability] = await Promise.all([
         readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe; G8L-211 chat p2: emotes are never chat lines
         readPublicChatCapability(account),

@@ -196,7 +196,16 @@ function renderSocialDelta(events, reset = false) {
   const feed = $('#chatFeed');
   // G8L-211 chat room P1: room lines and room events belong to the room window (chat-room.mjs), never this feed (rAthena AREA_CHAT_WOC).
   events = globalThis.ChatRoom ? globalThis.ChatRoom.take(events) : events.filter((entry) => entry?.type !== 'chatroom' && entry?.channel !== 'chatroom');
-  events = events.filter((entry) => !isInternalChatEvent(entry));
+  const globalIds = new Set(reset ? [] : socialEvents
+    .filter((entry) => entry.channel === 'global' && entry.commandId)
+    .map((entry) => entry.commandId));
+  events = events.filter((entry) => {
+    if (isInternalChatEvent(entry)) return false;
+    if (entry.channel !== 'global' || !entry.commandId) return true;
+    if (globalIds.has(entry.commandId)) return false;
+    globalIds.add(entry.commandId);
+    return true;
+  });
   // roBrowserLegacy ChatBox.js:1390,1417-1419,1446-1455: follow new lines only if the reader was already at the bottom
   // (5px tolerance, or nothing to scroll yet); someone reading older lines is not pulled down.
   const wasAtBottom = reset || feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 5;
@@ -229,7 +238,9 @@ function renderSocialDelta(events, reset = false) {
     const node = socialNode(entry);
     if (entry.commandId) node.dataset.commandId = entry.commandId;
     feed.append(node);
-    if (entry.own === true || (!entry.commandId && entry.sender === currentCharacterName))
+    if (entry.own === true ||
+        (entry.channel === 'global' && entry.senderCharId === Number(lastState?.character?.charId)) ||
+        (!entry.commandId && entry.sender === currentCharacterName))
       $('#chatStatus').textContent =
         entry.type === 'error'
           ? `伺服器拒絕：${entry.message}`
@@ -255,12 +266,16 @@ async function loadSocialOnce() {
   const current = () => socialLoadActive === scope && scope.isCurrent();
   socialLoadActive = scope;
   const pushesAtStart = globalThis.socialCapabilityPushes;
+  const globalAtStart = new Set(socialEvents.filter((entry) => entry.channel === 'global'));
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`, {...scope, isCurrent: current});
     if (!current()) return;
     socialCursor = data.cursor;
-    renderSocialDelta(data.events, data.reset);
+    const liveDuringReset = data.reset
+      ? socialEvents.filter((entry) => entry.channel === 'global' && !globalAtStart.has(entry))
+      : [];
+    renderSocialDelta([...data.events, ...liveDuringReset], data.reset);
     // A push accepted during this request is newer than its HTTP capability snapshot.
     if (globalThis.socialCapabilityPushes !== pushesAtStart) return;
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
@@ -277,6 +292,17 @@ async function loadSocialOnce() {
     );
   } finally {
     if (socialLoadActive === scope) socialLoadActive = false;
+  }
+}
+async function loadGlobalChatOnReconnect(stream) {
+  const scope = captureClassicAccountScope();
+  const current = () => stateStream === stream && !stateStreamSession?.isTaken() && scope.isCurrent();
+  if (!current()) return;
+  try {
+    const data = await api('/api/social?scope=global', {...scope, isCurrent: current});
+    if (current()) renderSocialDelta(data.events.filter((entry) => entry.channel === 'global'));
+  } catch (error) {
+    if (current()) console.error('Global chat reconnect read failed', error);
   }
 }
 function parseFld2(bytes) {

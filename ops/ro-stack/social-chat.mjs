@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, selectPublicChatFeed } from './dashboard/public-chat-contract.mjs';
+import { GLOBAL_CHAT_ACTION, PUBLIC_CHAT_FEED_LIMIT, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, selectPublicChatFeed } from './dashboard/public-chat-contract.mjs';
 import { firstJobNavigationRoute, firstJobResumeTarget, firstJobRoute } from './persistent-agent/first-job-content.mjs';
 import { planWebRelocation } from './persistent-agent/map-route.mjs';
 import { SERVER_AGENT_OWNER } from './persistent-agent/web-canary.mjs';
@@ -49,9 +49,16 @@ async function submitPublicChat(account, body) {
 // Inbound reads Native-confirmed receipts of online Persistent Agent senders (plus the viewer; PK-N5: char.online, not the
 // retired live export's resident flag)
 // through the (char_id,command_status,requested_at) index, bounded by time.
-async function readPublicChatFeed(account, cursorText) {
+let globalReconnectRead;
+function readGlobalReconnectRows() {
+  return globalReconnectRead ??= sql(
+    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_command c WHERE c.action='${GLOBAL_CHAT_ACTION}' AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE AND c.result_json IS NOT NULL ORDER BY c.confirmed_at DESC,c.command_id DESC LIMIT ${PUBLIC_CHAT_FEED_LIMIT};`
+  ).finally(() => { globalReconnectRead = undefined; });
+}
+
+async function readPublicChatFeed(account, cursorText, globalOnly = false) {
   const viewer = Number(account.characterId);
-  const output = await sql(
+  const output = globalOnly ? await readGlobalReconnectRows() : await sql(
     `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_state s JOIN \`char\` ch ON ch.char_id=s.char_id STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (ch.online=1 OR s.char_id=${viewer}) AND c.action IN (${enabledChatActions().map((action) => `'${action}'`).join(',')}) AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
   );
   const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
@@ -60,7 +67,7 @@ async function readPublicChatFeed(account, cursorText) {
     try { text = decodeHexText(hex); } catch { text = ''; }
     return [commandId, charId, at, text, action];
   });
-  return selectPublicChatFeed(rows, viewer, cursorText);
+  return selectPublicChatFeed(globalOnly ? rows.filter((row) => row[4] === GLOBAL_CHAT_ACTION) : rows, viewer, cursorText);
 }
 
 async function queueJobChangeAction(account, input) {

@@ -6,6 +6,7 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
+import { GLOBAL_CHAT_NATIVE_RECEIPT } from './dashboard/public-chat-contract.mjs';
 import { createLiveProjection } from './pa-live-projection.mjs';
 import { shipsSetting } from './dashboard/odin-ship-on.mjs';
 import { setWeatherOrders } from './dashboard/odin-weather-events.mjs';
@@ -305,6 +306,13 @@ export class StateSseBroker {
   publish(event) {
     if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.
     if (SERVER_ONLY_EVENTS.has(event.type)) return;
+    if (!GLOBAL_CHAT_NATIVE_RECEIPT && event.type === 'social' && Array.isArray(event.events)) {
+      const events = event.events.filter(entry => entry?.channel !== 'global');
+      if (events.length !== event.events.length) {
+        if (!events.length && !event.capabilities) return;
+        event = { ...event, events };
+      }
+    }
     this.metrics.published += 1;
     if (this.trace && event.ts) this.sample('hub-to-dashboard', this.clock() - Number(event.ts));
     const targets = this.byCharacter.get(event.cid);

@@ -2125,12 +2125,16 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); if (typeof reportHuntDiary === 'function') reportHuntDiary(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) {
-        if (connectionLock?.restored()) globalThis.dispatchEvent?.(new CustomEvent('native:reenter')); // back after a drop: an open service checks itself
+        if (connectionLock?.restored()) {
+          void loadGlobalChatOnReconnect(stream);
+          globalThis.dispatchEvent?.(new CustomEvent('native:reenter')); // back after a drop: an open service checks itself
+        }
         if (finishedWaiting) restartStatePolling({ loadQuest: false });
       }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
         if (result === 'gone') (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.gone?.();
-        stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
+        stateStreamWaiting.cancel(); stateStreamResubscribe?.reset();
+        if (connectionLock?.restored()) void loadGlobalChatOnReconnect(stream);
         if (stateDeltaClient?.behavior(lastState?.character?.charId)?.running === false) setAfkStatus('待機中');
       }
     });
