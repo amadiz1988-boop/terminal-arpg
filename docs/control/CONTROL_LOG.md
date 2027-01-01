@@ -1,3 +1,8 @@
+## 2027-01-02 01:48:10 +08:00 | G8L-295 L 9001 舊角資格 首窗 RESULT HOLD
+model=gpt-6.3-astra effort=medium。control-log 前值 8a7c89cac 已推。產品分支未動，未部署。
+START 70ffaea09 已同步。g295-old-0139 僅隔離 DB PID 8396，PC10 單次執行。before、inside、四鎖及同窗私表回復到 before-seal。01:45:58.799 Windows PowerShell 事件 103 記錄 34887553，密封程序 PID 50268 ErrorsUpdatingTypes，ObjectSecurity 成員重複。APPEND-HOLD 未嘗試資料寫入及提交，未密封、未發租，未啟遊戲及 Web，未重送。
+兩新角六表及會話、命令、PA 狀態均零，SQL 四鎖空，無其他交易連線。PC10 確認保留四空目錄，01:47:05 正常關庫，原七埠空、正式代次不變、Guard 通過。G295-g295-old-0139/first-error.json SHA256 7d08c5b72fc041841ae51c5dada804c74c23ad2ab46cf2714a9494f3d7987d4e。待 Popper 離線查密封錯誤，原窗禁止重送。
+
 ## 2027-01-02 01:39:08 +08:00 | G8L-211 PC10 PREVENT-RESULT
 model=gpt-6.3-astra effort=medium。control-log 前值 70ffaea09 已推。L 依 PC10 回件代記，未部署遊戲。
 fix/G8L-211-hunt-release-check 通知 ed30cfe4e、狩獵防回歸 ee4d73579 均已核遠端。本機正式部署工具已接，遊戲未部署、未重啟。現役與 9001 新配對各 15/15，舊配對反例已拒。卡片兩版本未換狩獵檔，實際廣泛觸發仍未確定。
