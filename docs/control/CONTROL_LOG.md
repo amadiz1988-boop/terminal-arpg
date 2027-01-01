@@ -1,3 +1,10 @@
+## 2027-01-01 22:57:01 +08:00 | G8L-295 代記 PC10 智慧風箏 START
+- Linear 任務 G8L-295。PC10 主責，使用者 22:51 授權。22:54 已由 OpenCodex API 啟動 Native 與 Web，兩線 model=gpt-6.2-sol effort=medium。
+- 智慧風箏設為獨立開關，預設關閉，放在既有三個攻擊選項下方。依合法普攻／技能與怪物距離選擇安全、可到達且保有攻擊射線的退格，保護詠唱。有路才退，無路繼續原攻擊。
+- Native 工作窗 01a2d1be-7487-77e3-991b-ea87a5b5ff65，基準 7c9974c9。Web 工作窗 01a2d1be-7465-72f2-b124-f011e22e7c03，基準 446bc5cc。
+- 兩線只在隔離候選 C:/Users/Administrator/.codex/builds/g295-kite 作業。產品分支、候選提交與推送尚未核對，未正式發布。
+- 驗收待兩線回件，核預設關閉、合法普攻／技能、退格可達與射線、詠唱保護及無路續打。這筆記錄不含測試結果，無新增待決事項。
+
 ## 2027-01-01 22:46:10+08:00 | G8L-295 Boyle RESULT 六招 Release x64 MAP 離線建置
 - Boyle 唯一 Native 建置人，model=gpt-6.2-sol effort=high。START d87fd2122 已核遠端與 Linear。接續時遠端 41d17cbf7 與其直接父 4bb479d0d 的兩筆 L RESULT 均已核對。本筆同步核回後寫權交回 PC10。
 - 六招 45、74、112、113、114、495 候選 4f3085505f29516e020cb7713960bd541fc73df3，唯一父 20ebe3b27a36ed9fe6b44008c3dc0559241e9d44。2027-01-01 台灣時間 22:33:10 至 22:38:55，C 受控根完整離線 Release x64 MAP 編譯及連結 PASS，MSBuild exit 0。C 容量及開工負載門檻 PASS，BelowNormal、2×2，NativeLock 1809a15ff07743e69cde36f519c770db 已釋放。
