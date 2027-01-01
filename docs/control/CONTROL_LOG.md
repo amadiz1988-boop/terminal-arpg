@@ -1,3 +1,7 @@
+## 2027-01-02 01:33:42 +08:00 | G8L-295 L 9001 舊角資格 START
+model=gpt-6.3-astra effort=medium。control-log 前值 f4263e1b0 已推。產品分支未動，未部署。
+原收據只見兩測角資格，欠現職、Job 與技能。限原隔離 DB-only 一次唯讀查兩角與其他登記測角資格統計，正常關庫交回。尚未啟庫。不改角、不建角、不發租、不動正式與權限。
+
 ## 2027-01-02 01:22:40 +08:00 | G8L-211 PC10 DEPLOY RESULT G8L211-hunt-tabs-bdf2589f
 model=gpt-6.3-astra effort=medium。fix/G8L-211-hunt-tabs-recovery bdf2589f88794f5f4b773b453865b9e10489916f 已推。狩獵設定本次限定五檔，15/15、手機與桌機隔離、獨立審查、乾跑，依本次授權替代真 Native 重連與雙向量測。01:19:57 Web 50532→27868，環境名及 verify after PASS，DEPLOYED_VERIFIED。三 JS HTTP 200 雜湊吻合，兩 HTML HTTP 200 版本參數核可、全檔與磁碟不同。保留 WARN_SERVED_CHANNELS / WARN_BOOT_LOG。未改玩家資料或 Native。玩家反映奧丁之眼連線慢待查，未宣稱玩家驗收。收據 G211-hunt-tabs-fix/runs/G8L211-hunt-tabs-bdf2589f/result.json。
 
