@@ -17,6 +17,7 @@ import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
 import { STICK_FOLLOW, createGrip, followOn, thumbDeg } from './odin-stick-follow.mjs';
+import { shipWarpId } from './odin-ship-lines.mjs';
 
 export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §2; 12/05 user: the knob goes 38 px at most)
 // Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most. 150 (stick
@@ -134,6 +135,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const roomNote = layer.querySelector('.odin-explore-room');
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
+  let shipEnter = null; // The matching receipt and the map load can finish in either order.
   // walkUntil / walkName: the other arm, a held walk near an open warp (Native #325 steps the body onto it); kept past the stick until it runs out or a map loads.
   let walkUntil = 0, walkName = '';
   let pointer = null, captured = false, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false, rubber = false; // rubber: the camera finger is the glass's (wipes, never turns)
@@ -210,9 +212,15 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   }
   // The enter's arm goes; the walk's, if any, stays for the time it has left.
   function disarmEnter() {
-    armed = false; enterId = null;
+    armed = false; enterId = null; shipEnter = null;
     const left = walkUntil - now();
     if (left > 0) arm(left, walkName); else arm(0);
+  }
+  function settleShipEnter() {
+    if (shipEnter?.confirmed && shipEnter.arrived) {
+      // The stage has already taken care of the loading screen.
+      armed = false; enterId = null; shipEnter = null;
+    }
   }
   function steer(dir) {
     if (dir !== null && armed) disarmEnter(); // pushing the stick on the way to a warp cancels the enter (DESIGN §7)
@@ -254,7 +262,14 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const unsubscribe = commands?.subscribe?.(command => {
     if (!ACTIONS.has(command?.action)) return;
     const outcome = commandOutcome(command);
-    if (outcome === 'PENDING' || outcome === 'UNCERTAIN' || outcome === 'CONFIRMED') return;
+    if (outcome === 'PENDING' || outcome === 'UNCERTAIN') return;
+    if (outcome === 'CONFIRMED') {
+      if (shipEnter && command.action === 'explore_enter' && command.commandId === enterId) {
+        shipEnter.confirmed = true;
+        settleShipEnter();
+      }
+      return;
+    }
     (command.action === 'explore_enter' ? enterFailed : command.commandId === tapId ? tapFailed : moveFailed)(command.commandId, command.reasonCode);
   }) ?? null;
 
@@ -346,6 +361,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
       }
       if (!show) { keys.clear(); release(); navShow(true); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
+    if (!allowed && shipEnter) disarmEnter(); // The adventure panel may already be hidden.
     marker(show ? walkTo : null); // 掛機中 (not allowed) or a loading map: no marker, as no stick
     help.hidden = !(show && !room && pad()) || piloted(); // 「?」：空拍機開著才有，重播飛行教學
     layer.classList.toggle('is-room', room); layer.classList.toggle('is-piloted', piloted());
@@ -509,8 +525,10 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   const through = (warpId, name) => {
     if (!shown || enterId !== null) return false;
     armed = true; arm(ENTER_ARM_MS, name); // the loading bar says where to
+    const byShip = warpId === shipWarpId('air') || warpId === shipWarpId('ship');
     enterId = post1({ action: 'explore_enter', warpId }, enterFailed);
-    if (enterId === null) enterFailed(null, null);
+    if (enterId === null) { enterFailed(null, null); return !byShip; }
+    if (byShip) shipEnter = { confirmed: false, arrived: false };
     return true;
   };
   enter.addEventListener('click', () => { if (near[0]) through(near[0].id, label.textContent); });
@@ -567,7 +585,16 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     // G8L-211 飛空艇（odin-ship-desk.mjs）：登艇、下艇走同一個 enter；角色自己走幾步走同一個 tap。shown：眼睛全開、可以探索；idle：玩家沒在推搖桿，角色也沒在走
     through, shown: () => shown, idle: () => shown && !room && pointer === null && keys.size === 0 && want === null && walkTo === null && !pad(),
     walk(x, y) { if (!shown || room || pad()) return false; return post1({ action: 'explore_move', x, y }, () => {}) !== null; }, // 自己走的那幾步走不成就算了，不出提示
-    mapLoading(on) { loading = on === true; if (loading) walkUntil = 0; render(); },
+    mapLoading(on) {
+      const finished = loading && on !== true;
+      loading = on === true;
+      if (loading) walkUntil = 0;
+      if (finished && shipEnter) {
+        shipEnter.arrived = true;
+        settleShipEnter();
+      }
+      render();
+    },
     diagnostics: () => ({ full, allowed, loading, shown, room, locked, want, sent, near: near.length, pointer, enterId, armed, walkUntil, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
