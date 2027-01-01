@@ -1,3 +1,7 @@
+## 2027-01-02 02:21:18 +08:00 | G8L-295 L 9001 舊角資格 0225 START
+model=gpt-6.3-astra effort=medium。control-log 前值 e2c609c2c 已推。產品分支未動，未部署。
+PC10 已交接 0149 四目錄封存。本次 g295-old-0225 依 RESUME_0149_7C9974C9，先核收班原件與原槽後僅啟隔離資料庫，待獨立新窗與四鎖實證再接原 Native 和單次補給開關 Web。沿用既有兩角與綁定，首角只觀測自恢復，次角只准原入口一次。不重建、不碰正式、不強停。待正常玩家首轉及收班驗證，未實跑。
+
 ## 2027-01-02 02:20:57 +08:00 | G8L-295 L 9001 舊角資格 0149 RESULT HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 c61578373 已推。產品分支未動，未部署。
 隔離 g295-old-0149 兩新手及綁定已保留，首角只啟用一次，次角未啟用。舊版首轉未過。狩獵被拒 SUPPLY_POLICY_UNAVAILABLE，隔離 Web 啟動未帶補給開關，當次命令無補給規則。執行器首錯 leveled PLAYER_CLEANUP_RESERVE，PC10 正常登出原件及 SQL 核符，L 回執 311f376a，HOLD 9001_PLAYER_PHASE_FAILED。
