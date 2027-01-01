@@ -1,3 +1,9 @@
+## 2027-01-01 14:52:50 +08:00 | G8L-75 L RESULT 必要結構與舊程式核對
+- G8L-75，START 8a4c3d56a 已推，僅 control-log。無產品提交、未部署、未啟服務、未停庫、無 DDL 或資料變更。
+- 原 20260929-134449-deploy.json ed51cb10 的 login、char SHA256 均符合。7c9974c9 src/login 無直接差異，共用程式有變，login 跨版未證。char 有 8 檔差異，原執行檔缺 g207-character-registry-v2，禁止與新 map 混用。
+- 隔離 3308 test_gi_server 唯讀查得 char、char_reg_num、char_reg_str、memo、skill、friends、hotkey、mercenary_owner 均 MyISAM。command、state 為 InnoDB，result_json 是 longtext。缺 persistent_agent_save_ledger。7c9974c9 doc/pa-atomic-save-v2.md 要求先停寫、備份與還原演練、轉換並核對引擎後再建表，無法在僅新增範圍執行 2026-10-14-pa-atomic-save.sql。Web 1f3cfd11 015 至 019 未證明為本次必要啟動項，未套用。
+- 待 PC10 安排同版 char 及 login 相容證據，另核准隔離庫既有表轉換與停寫窗口。Popper 綁定保持原狀。
+
 ## 2027-01-01 14:50:52 +08:00 | G8L-75 L START 必要結構與舊程式核對
 - G8L-75，model=gpt-6.3-astra effort=medium。Web 1f3cfd11、Native 7c9974c9，舊版 ed51cb10。
 - 僅 control-log，未部署。已確認 3308 原庫，下一步確認啟動依賴、回復條件及 login/char 相容性，排除登入與角色變更。無使用者待決策。
