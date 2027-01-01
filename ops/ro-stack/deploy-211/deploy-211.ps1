@@ -279,6 +279,15 @@ function Get-Plan{
     if($RestartDashboard){$blockers+='OPS_RESTART_DASHBOARD_REFUSED - an ops item never restarts the Dashboard; drop -RestartDashboard'}
     if($mode -eq 'DRY_RUN'){$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain}
   }
+  # Validate the resulting dashboard, including untouched live dependencies.
+  if($cand -and -not $FixtureRoot -and !$blockers.Count -and
+      ($files.rel -match '^ops[\\/]ro-stack[\\/]dashboard[\\/](index\.html|app\.js|hunt-settings[^\\/]*|odin-eye-post\.js|panel-subtabs\.js)$')){
+    try{
+      $suite=Join-Path $here 'check-hunt-release.mjs'
+      $report=& node --no-warnings --experimental-vm-modules $suite (Join-Path $opsRoot 'dashboard') (Join-Path $cand 'ops/ro-stack/dashboard') 2>&1
+      if($LASTEXITCODE -ne 0){$blockers+='HUNT_SETTINGS_REGRESSION';L ($report -join "`n")}
+    }catch{$blockers+='HUNT_SETTINGS_CHECK_FAILED'}
+  }
   if($restart -and -not $FixtureRoot){
     if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
     try{$t=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop;$a=@($t.Actions)[0]
