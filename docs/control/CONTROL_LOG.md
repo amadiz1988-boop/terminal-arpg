@@ -1,3 +1,8 @@
+## 2027-01-01 21:18:03 +08:00 | G8L-75 L RESULT 原槽九份索引離線接入
+- G8L-75，control-log START 1028f2539 已推送並同步 Linear。無產品分支，無正式部署，隔離服務維持關閉。
+- 原隔離槽接入 1f3cfd11 同版九份缺失索引共 27186124 bytes，Git blob、SHA256、落盤與原 11 件及還原檔均核對成功。原槽 resolver 和 broker 合成背包 501 依序產生 itemfacts 及 full。
+- G75-index-d9449a07/RESULT.json 34c4265a0d1232372c2ceaff5847151d038a5296670c9c55ba5e31ec7bba5715，rollback.json 1a46548fc35d6bdcc1aacf8ee21aee1706436b9b0d5695c8606c6ac7dd60eef5。僅離線驗證，未取租、未實登。待 Popper 冷啟契約與 PC10 窗口，無新增決策。
+
 ## 2027-01-01 21:17:30 +08:00 | G8L-75 L START 原槽九份索引離線接入
 - G8L-75，model=gpt-6.3-astra effort=medium。control-log 前筆 e81156514，未開產品分支，本段尚未推送。正式未動。
 - 核對 1f3cfd11 同版九索引 d9449a07，原槽前值均缺、容量通過，原 11 件與還原檔吻合。只在停服的隔離槽補九份依賴，待落盤回讀及非空背包合成 FULL。無服務啟動、無租約、無新增決策。
