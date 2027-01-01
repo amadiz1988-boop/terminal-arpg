@@ -1,3 +1,12 @@
+## 2027-01-01 18:53:08 +08:00 | 開始（DEPLOY START）G8L-75 map-pa-loopback-v1
+- Linear 任務：G8L-75
+- 做了什麼：晉傑核准單次指定候選更新及還原，F 專責，L 已排空。五檔限三個 SOURCE 更新，兩個 OFFLINE_TEST 留離線。正式服務及兩庫不變，僅正常重載原 Detect Sentinel。
+- 分支與 commit：基底 5605a28731c273757bf5dcef1faded5a2c5c2709。清單 1d32e1f5ee4d65c1352dea736cefc30b33544f5e87527bc926449ae7caf6b4e5。入口 7d49305240ccf9b6e2e63e16f2f8daf81dbcc8d80c65cd969aeffb874aa99b8f。L/F 入口指定 gpt-6.3-astra medium。
+- 推送結果：控制紀錄。部署：只限本次專用入口，先 Review 後 Execute。PC10 已設維護鎖，四個原隔離程序正常停止失敗後各用一次例外，額度用盡，不得再強停。
+- 測試結果：沿用113項，獨立複核後補後驗與自動還原，17/17，排空收據 b92a6b7453adda85bde95f65eaca12e814abcf2c3d02f624136305a3ee80e6b0。
+- 下一步：核三檔、正式與兩庫身分、唯一守護及稽核記錄，失敗原路復原，完成後另行復起隔離服務。
+- 需要使用者決定的事：本項無新增。
+
 ## 2027-01-01 18:52:52 +08:00 | G8L-75 L RESULT 原槽四程序已排空
 - G8L-75，START d4340d215 已推。18:52:22 至 18:52:29 同代 Web39808、map18400、char8020、login33184 逐一正常停止均失敗 ATTACH_FAILED 6，每次重核排空與身分後各用一次限定強停，全部退出，無重試，例外已用盡。
 - 18:52:30 工作階段、在線、命令、ledger、鎖及連線均零，18:52:36 六埠無 TCP 監聽或 UDP 綁定。兩庫與正式服務 PID、代次及監聽未變。原槽 receipts/G75-drain-d4340d215/events.jsonl。僅 control-log，未部署、未取租、未復起。已回報 PC10，待 F 完成及 PC10 通知。
