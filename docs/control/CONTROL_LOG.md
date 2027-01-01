@@ -1,3 +1,9 @@
+## 2027-01-01 22:44:48 +08:00 | 完成（DEPLOY RESULT）G8L211-card-unlock-a709bcd7
+G8L-211 未確認事項為本人實機回報。收據保留 WARN_SERVED_CHANNELS、WARN_BOOT_LOG，首頁 HTTP 全檔雜湊與候選不同，PC10 另核首頁版本參數，未宣稱全檔一致。
+PC10 主責，L 代記 control-log，START 8ea849254。fix/G8L-211-card-unlock 已推送並核回 446bc5cc3e89d09171c0630d84f3eff9f22eb307。正式 Web 基準 8e2165ad，只換 ops/ro-stack/dashboard/ 下的 card-synthesis-session.mjs 與生成的 index.html。
+2027-01-01 22:43:48 +08:00 result.json 為 DEPLOYED_VERIFIED，前後驗證 PASS，備份 deploy-backups/G8L211-card-unlock-a709bcd7，未回滾。正式兩個 URL 均 HTTP 200，session SHA256 A709BCD7ECC0B33187E235CF421B027C1A179F11A01288CF39FD94EC418A9999 符合候選。PC10 核健康正常，PID 50532 未重啟，未動 DB。
+使用者明確同意僅本次兩靜態檔替代重連與雙向驗收。PC10 回報同版隔離側邊選卡 0→1→5/5 可合成、零 POST、34 項測試與審查通過、乾跑零阻擋。下次載入生效，待本人實機回報，無新增決策。
+
 ## 2027-01-01 22:39:41 +08:00 | 開始（DEPLOY START）G8L211-card-unlock-a709bcd7
 G8L-211 PC10 主責，L 代記，兩者 model=gpt-6.3-astra effort=medium。control-log 前值 ee981d7eb，核無其他未結 DEPLOY START 或 RESTART-LOCK。
 來源為正式 Web 8e2165ade71315290d660ac20f00620b7cfe60f0 加卡片合成解鎖兩靜態檔。候選已封存，產品提交及推送未確認，正式尚未執行。以下 SHA256 依序為前值與候選。
