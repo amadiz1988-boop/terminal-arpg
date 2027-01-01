@@ -1,3 +1,9 @@
+## 2027-01-01 23:14:14 +08:00 | G8L-295 代記 PC10 9001 詠唱不中斷離線候選 START
+PC10 主責及 L 代記均為 model=gpt-6.3-astra effort=medium。按當下時間登記，control-log 前值 b7963baeb。
+Boyle Native 工作窗 01a2d1c7-8187-73e1-b82c-d8275a8d88f3，model=gpt-6.2-sol effort=high。Hooke Web 工作窗 01a2d1c7-aa0b-7992-b52c-af74a7cb0a0c，model=gpt-6.2-sol effort=medium。
+9001 限法師及服事本人被動，只套用 bNoCastCancel，保留裝備原有效果。Web 範圍為設定與圖示。首版 4f308550 需獨立對齊 7c9974c9，核對差異限本項。
+僅離線候選，產品分支、提交與推送尚未核對，未部署。本筆未核驗測試成果，下一步由 PC10 核對兩端同版、適用範圍及裝備不變。無新增待決事項。
+
 ## 2027-01-01 22:57:01 +08:00 | G8L-295 代記 PC10 智慧風箏 START
 - Linear 任務 G8L-295。PC10 主責，使用者 22:51 授權。22:54 已由 OpenCodex API 啟動 Native 與 Web，兩線 model=gpt-6.2-sol effort=medium。
 - 智慧風箏設為獨立開關，預設關閉，放在既有三個攻擊選項下方。依合法普攻／技能與怪物距離選擇安全、可到達且保有攻擊射線的退格，保護詠唱。有路才退，無路繼續原攻擊。
