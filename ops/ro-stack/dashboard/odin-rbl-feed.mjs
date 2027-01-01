@@ -1,3 +1,5 @@
+import './odin-skill-tables.generated.js';
+
 // G8L-211 07 (plan B packet feed): one sight event -> the packet object Legacy's PacketStructure would have parsed -> the handler Legacy itself
 // registered through Network.hookPacket (odin-rbl-env/NetworkManager.js `hooks`, EntityEngine at MapEngine/Entity.js:2983-3065). One call per
 // event, in the lane's order (rift-core listen): nothing is coalesced, so two packets of a frame are two calls, as ReplaySocket / NetworkManager
@@ -161,7 +163,25 @@ export const ROUTES = Object.freeze({
 // Every sight event has a row; the list of rows still to write is empty (the contract test keeps ROUTES + PENDING = the store's fields).
 export const PENDING = Object.freeze([]);
 
-export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = () => false }) {
+// Entity.js emits the skill bubble synchronously. Keep the original visibility
+// rules, colour and effects, and leave chat and other actors alone.
+function dispatchSkill(handler, pkt, dialog) {
+  const name = globalThis.roOdinSkillTables?.names?.[pkt.SKID];
+  if (!dialog || !name) return handler(pkt);
+  const own = Object.hasOwn(dialog, 'set');
+  const set = dialog.set;
+  dialog.set = function (text, ...args) {
+    return set.call(this, typeof text === 'string' && text.endsWith(' !!') ? name + ' !!' : text, ...args);
+  };
+  try {
+    return handler(pkt);
+  } finally {
+    if (own) dialog.set = set;
+    else delete dialog.set;
+  }
+}
+
+export function createRblFeed({ hooks, PACKET, playerDialog, selfId = () => null, hasEntity = () => false }) {
   if (!hooks || typeof hooks.get !== 'function' || !PACKET?.ZC) throw new TypeError('createRblFeed needs Legacy\'s hook registry and PACKET');
   let closed = false;
   const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0, unseen: 0 };
@@ -185,7 +205,9 @@ export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = 
         const handler = hooks.get(PACKET.ZC[name]);
         if (typeof handler !== 'function') { counts.unhooked++; continue; }
         if (name === NEW_ENTRY) spawned.add(pkt);
-        handler(pkt);
+        if (playerDialog && (name === 'NOTIFY_SKILL2' || name === 'USE_SKILL2' || name === 'USESKILL_ACK3')) {
+          dispatchSkill(handler, pkt, playerDialog(pkt.srcAID ?? pkt.AID));
+        } else handler(pkt);
         counts.fed++;
         fed = true;
       }

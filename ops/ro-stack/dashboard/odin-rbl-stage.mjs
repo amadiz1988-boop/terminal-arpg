@@ -615,7 +615,11 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     open() {
       feed?.close();
       awaited = true;
-      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
+      const playerDialog = id => {
+        const actor = EntityManager.get(id);
+        return actor && (actor.objecttype === Entity.TYPE_PC || actor.objecttype === Entity.TYPE_DISGUISED) ? actor.dialog : null;
+      };
+      const packets = createRblFeed({ hooks, PACKET, playerDialog, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
       const twGate = () => createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)), decode: (event, done, path = DB.getBodyPath(event.cls, 0)) => (path ? lookIdle(() => preloadLooks({ rows: [[event.cls, event.x, event.y, path]], at: [event.x, event.y], client: Client, pack: packLook, idle: lookIdle, done })) : done()) }); let failed = null, gate = twGate(), crowd = null; // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once. r9: one coming into sight is decoded at an idle moment first
       // 畫面人數天花板（odin-crowd-gate.mjs）：沒超過上限時事件原封不動；外圈的收掉影子（Legacy 自己的開關）與等級光環
       const crowdGate = () => createCrowdGate({ self: () => Session.AID, hero: () => Session.Entity?.position, level: () => balance.level, elite: job => mobHpBar.elite(job), guild: () => self?.gu,
