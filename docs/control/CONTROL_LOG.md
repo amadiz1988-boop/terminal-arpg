@@ -1,3 +1,13 @@
+## 2027-01-01 11:17:36 +08:00 | 完成（DEPLOY RESULT）G8L295-attack-aa2a4-7c9974c9
+- Linear 任務：G8L-295
+- 做了什麼：攻擊格 MAP 單項已換版。
+- 分支與 commit：ghost-island-rathena G8L-295-attack-aa2a4-7c9974c9 7c9974c937d45011fb617a92dd35ea2ca5a5fa11
+- 推送結果：私庫已核回。
+- 部署：正式 MAP DEPLOYED_VERIFIED，PID 41456。
+- 測試結果：乾跑、重啟後驗證、雜湊 00FE6C0D、88/88 接管通過。
+- 下一步：接 Web，實機施放仍待測。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 11:15:33 +08:00 | 開始（DEPLOY START）G8L295-attack-aa2a4-7c9974c9
 - Linear 任務：G8L-295
 - 做了什麼：僅更新攻擊格 MAP，不含三盾、霸體、聊天室。
