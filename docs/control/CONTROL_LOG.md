@@ -1,3 +1,11 @@
+## 2027-01-01 22:39:41 +08:00 | 開始（DEPLOY START）G8L211-card-unlock-a709bcd7
+G8L-211 PC10 主責，L 代記，兩者 model=gpt-6.3-astra effort=medium。control-log 前值 ee981d7eb，核無其他未結 DEPLOY START 或 RESTART-LOCK。
+來源為正式 Web 8e2165ade71315290d660ac20f00620b7cfe60f0 加卡片合成解鎖兩靜態檔。候選已封存，產品提交及推送未確認，正式尚未執行。以下 SHA256 依序為前值與候選。
+ops/ro-stack/dashboard/card-synthesis-session.mjs 05167961E155167AEAF70F31A2146A30A61432C8016897CEFF99FADC446392A1 → A709BCD7ECC0B33187E235CF421B027C1A179F11A01288CF39FD94EC418A9999
+ops/ro-stack/dashboard/index.html F1F4A07FA63B6304C79E8E2B83E60ABCEB2BECB97195F89F7647D2B1159C4194 → A52BB73FF03A38FC15354C84E512B051F888C8FF3B3FFDA90C3EB7D0C25CDB0D
+PC10 回報已核 34 項及獨立審查。使用者限本次兩檔豁免真 Native 重連與雙向量測，改驗同版側邊隔離選卡、零重送、乾跑及正式回讀。原隔離服維持關閉。
+待選卡與零重送實測、deploy-211 乾跑零阻擋並核准後，由 PC10 執行靜態發布及正式回讀。免重啟、不動 DB，必要時用原 rollback-211 還原同兩檔。無新增待決策。
+
 ## 2027-01-01 22:35:10 +08:00 | G8L-211 L 代記 PC10 卡片合成舊回執卡住 START
 PC10 與代記 L 均為 model=gpt-6.3-astra effort=medium。日誌分支 control-log，前值 d87fd2122。產品分支及提交尚未確認，產品尚未推送，未部署。
 PC10 唯讀重現 CONFIRMED + RECONCILING。正式 session 前值 git blob 505ef4ffc5794b78a4ae824b9edbfa0260c2a316。
