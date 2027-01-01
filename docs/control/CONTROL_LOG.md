@@ -1,3 +1,7 @@
+## 2027-01-01 21:17:30 +08:00 | G8L-75 L START 原槽九份索引離線接入
+- G8L-75，model=gpt-6.3-astra effort=medium。control-log 前筆 e81156514，未開產品分支，本段尚未推送。正式未動。
+- 核對 1f3cfd11 同版九索引 d9449a07，原槽前值均缺、容量通過，原 11 件與還原檔吻合。只在停服的隔離槽補九份依賴，待落盤回讀及非空背包合成 FULL。無服務啟動、無租約、無新增決策。
+
 ## 2027-01-01 21:02:56 +08:00 | G8L-75 L RESULT 冷啟登入失敗與隔離服務收班
 - G8L-75，control-log START 8631965bf 已推送並同步 Linear。沿用 Native 7c9974c9 與 Web 1f3cfd11 增量 16d25693，無產品分支，未部署正式。
 - 原雙鎖冷啟，測角 190101 revision 8 至 10，讀回相隔 255ms，無新增命令。正常登入選角後，20:33:45.807 Web 40568 uncaughtException ENOENT，45.8157118 退出碼 1。未取得新 Native full，正常登出未驗證，entryOnlyPass=false。缺失路徑未確證，未重試。
