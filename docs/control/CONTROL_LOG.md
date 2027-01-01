@@ -1,3 +1,8 @@
+## 2027-01-02 01:35:44 +08:00 | G8L-295 L 9001 舊角資格 RESULT
+model=gpt-6.3-astra effort=medium。control-log 前值 ac8b1f4f1 已推。產品分支未動，未部署。
+START 已同步 Linear。01:35:13 原隔離 DB 唯讀，190101、190102 皆職業 1、Base 40、Job 30、技能點 0、9001 零列。其他 is_test=1 且 group_id=0 角色零。無既有初職或法師、服事可供正例。未建改角、未取租、未啟遊戲及 Web。
+停庫前路徑斜線差異拒絕，正規化後核對完整原路徑及代次，PID 41944 正常關庫，01:35:27 七埠空，正式代次不變，Guard SINGLE_RUNTIME_OK。G295-9001-qual-ac8b1f4f1/qualification.json SHA256 a94d6be8184a45e7359cd9228ad50bc45269a0ff88ef61236cd278ed1420bb77。已通知 PC10，正例仍須另排專用測角。
+
 ## 2027-01-02 01:33:42 +08:00 | G8L-295 L 9001 舊角資格 START
 model=gpt-6.3-astra effort=medium。control-log 前值 f4263e1b0 已推。產品分支未動，未部署。
 原收據只見兩測角資格，欠現職、Job 與技能。限原隔離 DB-only 一次唯讀查兩角與其他登記測角資格統計，正常關庫交回。尚未啟庫。不改角、不建角、不發租、不動正式與權限。
