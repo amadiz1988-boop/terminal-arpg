@@ -1,3 +1,13 @@
+## 2027-01-01 12:54:47 +08:00 | 完成（DEPLOY RESULT）G8L211-sea-seam-8e2165ad
+- Linear 任務：G8L-211
+- 做了什麼：海船階台白縫已修，未更動角色、通行或航班。
+- 分支與 commit：refs/tags/G8L-211-sea-seam-8e2165ad 8e2165ade71315290d660ac20f00620b7cfe60f0
+- 推送結果：標籤已推核回。
+- 部署：正式 Web DEPLOYED_VERIFIED，免重啟。
+- 測試結果：3/3、實際模型16面雙格式及WebGL對照通過，verify after PASS，served channels警示另以正式HTTP及磁碟對照兩檔一致，首頁91d64540b5a60336，89/89。
+- 下一步：手機同視角待驗。船頭船尾另待正式地圖資料受控入口。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 12:52:48 +08:00 | 開始（DEPLOY START）G8L211-sea-seam-8e2165ad
 - Linear 任務：G8L-211
 - 做了什麼：海船階台透明縫單項，僅 Web 兩檔，不含走格。
