@@ -1,3 +1,10 @@
+## 2027-01-01 22:46:10+08:00 | G8L-295 Boyle RESULT 六招 Release x64 MAP 離線建置
+- Boyle 唯一 Native 建置人，model=gpt-6.2-sol effort=high。START d87fd2122 已核遠端與 Linear。接續時遠端 41d17cbf7 與其直接父 4bb479d0d 的兩筆 L RESULT 均已核對。本筆同步核回後寫權交回 PC10。
+- 六招 45、74、112、113、114、495 候選 4f3085505f29516e020cb7713960bd541fc73df3，唯一父 20ebe3b27a36ed9fe6b44008c3dc0559241e9d44。2027-01-01 台灣時間 22:33:10 至 22:38:55，C 受控根完整離線 Release x64 MAP 編譯及連結 PASS，MSBuild exit 0。C 容量及開工負載門檻 PASS，BelowNormal、2×2，NativeLock 1809a15ff07743e69cde36f519c770db 已釋放。
+- PE x64 戳記 git_4f3085505f29516e020cb7713960bd541fc73df3_dirty0_20270101T143309Z。MAP SHA-256 05c87b08999ff99d8d6ff95c6001ea3d96043eeea8d34ca75cdcca0e210c9f6b，PDB SHA-256 c8f595aee1565051a822449e70ad8c155de78a114fb8df7b2303fa792d53fa06。
+- 來源 6237 檔、正反差異與 79 回復 MAP／PDB 已核對，沿用 79 成品。契約靜態檢查 PASS，沿用同候選真 provider B3 1180/1200 bytes。收據 C:/Users/Administrator/.codex/builds/G8L-295-acolyte-initial/passive-six-4f308550/build-handoff.json。
+- 候選僅離線留存，產品 ref 未推送，未部署、未重編 79。正式 Native／Web 合跑待驗。
+
 ## 2027-01-01 22:45:09 +08:00 | G8L-211 L 代記 PC10 卡片合成舊回執卡住 RESULT
 control-log 急修 START ee981d7eb，部署 RESULT 4bb479d0d 已推送並同步 Linear。fix/G8L-211-card-unlock 已推送並核回 446bc5cc3e89d09171c0630d84f3eff9f22eb307，G8L211-card-unlock-a709bcd7 已部署並驗證。
 原先已確認回執仍卡在 RECONCILING。僅在合成回執已確認且權威背包已前進時解除舊選卡鎖，未確認流程保留，不重送。PC10 唯讀重現 CLOSED→READY，未代玩家合成。
