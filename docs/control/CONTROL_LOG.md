@@ -1,3 +1,13 @@
+## 2027-01-01 10:13:27 +08:00 | 完成（DEPLOY RESULT）G8L211-boat-exit-870b8bcc
+- Linear 任務：G8L-211
+- 做了什麼：兩船留船後無法下船，配對成功回執與舞台載入均完成才清鎖，僅探索模組及兩頁的版本。
+- 分支與 commit：G8L-211-boat-exit-870b8bcc 870b8bcc0ffe561de37857f67f4bbd13b015958d
+- 推送結果：GitHub 來源已核回，同步中控與 Linear。
+- 部署：正式 Web DEPLOYED_VERIFIED。
+- 測試結果：10:12:50 verify after PASS。三檔磁碟相符，探索 JS 正式 HTTP 雜湊吻合，首頁引用 669d0b0d2540ccf5，保留前兩批。動態網頁另核，海船新版本實航未驗。
+- 下一步：正式玩家入口另驗。收據 E:/codex-task-data/g211-weather-cloud/B-writer-8b4be479/homepage-rail9-then-rainbow-rc/runs/G8L211-boat-exit-870b8bcc/result.json
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:11:42 +08:00 | 開始（DEPLOY START）G8L211-boat-exit-870b8bcc
 - Linear 任務：G8L-211
 - 做了什麼：兩船留船後無法下船，配對成功回執與舞台載入均完成才清鎖，僅探索模組及兩頁的版本。依使用者裁定通過檢查後立即逐項上線。
