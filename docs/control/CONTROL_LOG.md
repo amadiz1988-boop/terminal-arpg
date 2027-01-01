@@ -1,3 +1,9 @@
+## 2027-01-01 14:43:52 +08:00 | G8L-75 L RESULT 原槽海船183離線包
+- G8L-75，START 1527723d5 已推，僅 control-log。未部署、未啟服、未讀正式。原槽未切換，回復點為原檔。
+- C:/Users/Administrator/ghost-island-test/sea183-1f3cfd11，Web 標籤 1f3cfd11 加15檔，Native 7c9974c9 map exe 00fe6c0d，快取 84d14224。PASS_EXACT_183_PAIR 588→771。容量 PASS，5194檔157180919 bytes，receipts/sea183-stage.json SHA256 8c1cd409f176a846e56b21de577680aba59965809c1d6eb57a4c8e024cd6993c。
+- local-env.cjs 使用原隔離憑證，與原槽 map DB 配置相符。loopback Web18788、DB3308、Native notify 與 Web event 49112、result wake 49111，僅離線設定。23套件符合 lock。
+- 待 F 准入、login/char 版本證據、原槽 import 與 PA 設定接入、隔離庫結構及 Popper 登入租約確認。未驗實機或完整素材。無使用者新增決策。
+
 ## 2027-01-01 14:40:32 +08:00 | G8L-75 L START 原槽離線組包
 - G8L-75，model=gpt-6.3-astra effort=medium。沿用 PC10 核准 C 槽建置及 Web 標籤 1f3cfd11，Native 基準 7c9974c9。
 - 無產品分支提交推送或部署，未啟服。已核遠端標籤，下一步容量檢查、獨立組包及設定查核。無使用者待決策。
