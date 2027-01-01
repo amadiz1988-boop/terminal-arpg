@@ -1,3 +1,13 @@
+## 2027-01-01 08:03:24 +08:00 | 完成（DEPLOY RESULT）G8L211-bloodmoon-c82a0fbd3
+- Linear 任務：G8L-211
+- 做了什麼：夢羅克城血月到站觀看已同步遺跡事件，保留本地事件優先及原傳送政策。
+- 分支與 commit：fix/weather-morocc-town-landing 對應標籤 G8L-211-weather-c82a0fbd3，c82a0fbd311f84c7cc000306dd81a16bf04bdd0e
+- 推送結果：已推並確認來源。
+- 部署：08:03:12 Web DEPLOYED_VERIFIED，兩檔未重啟。
+- 測試結果：兩個正式首頁入口和氣象模組 HTTP 200、內容相符，保留指滅及側欄，health 正常。
+- 下一步：真實血月時段到站玩家畫面待驗，未調時。
+- 需要使用者決定的事：無
+
 ## 2027-01-01 08:01:43 +08:00 | 開始（DEPLOY START）G8L211-bloodmoon-c82a0fbd3
 - Linear 任務：G8L-211
 - 做了什麼：血月原地圖為遺跡、玩家到夢羅克時顯示同一事件。只換天氣模組及首頁版本，保留指滅與側欄。
