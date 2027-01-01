@@ -1,3 +1,13 @@
+## 2027-01-01 10:15:46 +08:00 | 完成（DEPLOY RESULT）G8L295-resource-continuity-2d495336
+- Linear 任務：G8L-295
+- 做了什麼：MAP 單檔正式切換，新增上限按資源補滿及跨圖續接。保留原有傷勢，不把重登視作新生效。
+- 分支與 commit：ghost-island-rathena G8L-295-resource-continuity-2d495336 2d4953362f48e66d0aa2f354c84e60200e1e27aa
+- 推送結果：私庫 tag 已核回，已同步 control-log 與 Linear。
+- 部署：10:15:37 DEPLOYED_VERIFIED，PID 25412，未回復。
+- 測試結果：首輪角色尚在恢復，10:15:10 正式覆驗 PASS，88/88、物品總數、服務與 EXE 指紋相符。原回城服事在新程序開始後已有 3 擊殺，補給旗標未開。
+- 下一步：Boyle 分開核對首次生效、跨圖及重登證據。收據 C:/Users/Administrator/.codex/builds/G8L-295-acolyte-initial/map-next/runs/G8L295-resource-continuity-2d495336/result.json
+- 需要使用者決定的事：無
+
 ## 2027-01-01 10:13:52 +08:00 | 開始（DEPLOY START）G8L295-resource-continuity-2d495336
 - Linear 任務：G8L-295
 - 做了什麼：單項換 map-server.exe。被動確實增加 HP 或 SP 上限時分項補滿，保留換圖與重登入續接、友軍 60 秒緩衝與延遲傷害重算保護。
