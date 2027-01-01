@@ -1,3 +1,9 @@
+## 2027-01-02 02:20:57 +08:00 | G8L-295 L 9001 舊角資格 0149 RESULT HOLD
+model=gpt-6.3-astra effort=medium。control-log 前值 c61578373 已推。產品分支未動，未部署。
+隔離 g295-old-0149 兩新手及綁定已保留，首角只啟用一次，次角未啟用。舊版首轉未過。狩獵被拒 SUPPLY_POLICY_UNAVAILABLE，隔離 Web 啟動未帶補給開關，當次命令無補給規則。執行器首錯 leveled PLAYER_CLEANUP_RESERVE，PC10 正常登出原件及 SQL 核符，L 回執 311f376a，HOLD 9001_PLAYER_PHASE_FAILED。
+02:20:34 Web、MAP、char、login、隔離庫依序正常退出，四鎖已釋、四個空目錄留證，零會話零待命令，兩角 Base1、Job10/1，均無 9001，首角存檔 revision 6。原設定已復原，七埠釋放，Guard 通過，正式代次不變。收班 SHA256 41bf403868db8f6287c6479badfee2edc8d6aa8c76ee146c1fa823fc7c5bdd81。
+下窗 Web 單次候選只增加 PA_NATIVE_SUPPLY_POLICY_ENABLED=1。續接工具離線 10 階段與 6 反例通過，未實跑新窗。待 PC10 封存鎖件及獨立放行，沿用原綁定，不再建角或重送首角接管。
+
 ## 2027-01-02 01:49:18 +08:00 | G8L-295 L 9001 舊角資格 密封最小修正及第二窗 START
 model=gpt-6.3-astra effort=medium。control-log 前值 0de0913e8 已推。產品分支未動，未部署。
 PC10 授權 g295-old-0149，仍為 PREIMAGE_7C9974C9 舊版首轉前值。上窗 g295-old-0139 已停庫、無角色寫入。針對密封時 ErrorsUpdatingTypes，候選只隔離兩個登入工具子程序的 PSModulePath，不動全機設定、權限或原兩角。
