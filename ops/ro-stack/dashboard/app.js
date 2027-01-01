@@ -2388,6 +2388,9 @@ const huntBuffIcon = Object.freeze({
   60: ['twohandquicken', '雙手劍加速'],
   111: ['adrenaline', '速度激發', 'BS_ADRENALINE'],
   258: ['spearquicken', '長矛加速術'],
+  249: ['autoguard', '自動防禦', 'CR_AUTOGUARD', '盾牌'],
+  252: ['reflectshield', '反射盾', 'CR_REFLECTSHIELD', '盾牌'],
+  257: ['defender', '光之盾', 'CR_DEFENDER', '盾牌'],
 });
 function isHuntBuffMap(map) {
   const data = farmMapAvailabilityData, list = data?.destinationList;
@@ -2409,7 +2412,7 @@ function paintHuntBuffIcons(state) {
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
   const effects = hunting && Array.isArray(live.passiveBuffs)
     ? live.passiveBuffs.filter(([id,, source]) => Object.hasOwn(huntBuffIcon, id) &&
-      ((id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
+      ((id !== 60 && id !== 258 && !huntBuffIcon[id][3]) || source === Number(state.character?.charId))) : [];
   // A cold hunt can precede the first world-map visit. Don't retry a failed read on every delta.
   if (!effects.length || farmMapAvailabilityData) huntBuffMapOwner = null;
   else if ($('#hunt').classList.contains('active') && !huntBuffMapOwner?.isCurrent()) {

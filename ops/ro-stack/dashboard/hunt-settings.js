@@ -248,9 +248,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const {passiveBuffs: effects, characterId, buffIcons = {}} = ctx();
-    const sharedRows = Object.entries(buffIcons).map(([key, [, name, handle]]) => {
+    const sharedRows = Object.entries(buffIcons).map(([key, [, name, handle, shield]]) => {
       const id = Number(key);
-      if (id === 60 || id === 258) return '';
+      if (id === 60 || id === 258 || shield) return '';
       const active = effects?.find(([skill]) => skill === id);
       const level = active?.[1] ?? candidates.find(skill => Number(skill.id) === id)?.learned;
       if (!level) return '';
@@ -262,6 +262,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const passiveRow = [
       [60, 'KN_TWOHANDQUICKEN', '雙手劍加速', '雙手劍'],
       [258, 'CR_SPEARQUICKEN', '長矛加速術', '單手矛或雙手矛'],
+      ...Object.entries(buffIcons).flatMap(([id, [, name, handle, shield]]) =>
+        shield ? [[Number(id), handle, name, shield]] : []),
     ].map(([id, handle, name, weapon]) => {
       const effect = effects?.find(([skill,, source]) => skill === id && source === characterId);
       const learned = candidates.find(skill => Number(skill.id) === id)?.learned;
