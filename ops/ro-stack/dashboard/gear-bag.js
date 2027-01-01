@@ -72,8 +72,9 @@ globalThis.wearWord = function wearWord(item) {
 // The order both bags use: kind, then equipment by place, then as the server keeps it (整理: by name). Being worn plays no part, so a tile stays where it is
 // when it is put on. Only what is shown; the server's slots stay where they are.
 let bagSorted = false;
-// The wallet already shows this balance; only the item grid and its category totals omit it.
-const isVisibleBagItem = (item) => Number(item.itemId) !== 60000;
+// The wallet lists its balance; Hunt Settings lists the three endless potions.
+const hiddenBagItemIds = new Set([60000, 60201, 60202, 60203]);
+const isVisibleBagItem = (item) => !hiddenBagItemIds.has(Number(item.itemId));
 const bagKinds = ['consumable', 'equipment', 'card', 'etc'], wearPlaces = [2, 32, 256, 512, 1, 16, 4, 64, 136, 1024, 2048, 4096, 8192];
 function bagRows(category) {
   const place = (item) => { const at = item.category === 'equipment' ? wearPlaces.findIndex((bits) => Number(item.equipTarget) & bits) : 0; return at < 0 ? wearPlaces.length : at; };
