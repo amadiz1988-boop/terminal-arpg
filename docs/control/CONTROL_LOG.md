@@ -1,3 +1,11 @@
+## 2027-01-02 17:20:03 +08:00 | G8L-211 影片館第二版整合 START
+
+L 代記 model=gpt-6.3-astra effort=low。control-log 前值 371a604fa 已推並同步。上一版 g211-rumarin-guide-2e180a4e 已結案，正式五檔唯讀比對均符合 2e180a4e6b5f809c33ab9083341772203f8631a7，未見未結發布或重啟鎖。本筆未動產品分支，未推產品。
+
+本輪整合分類、滿版、公開縮圖，移除「返回原展示」。範圍限 ops/ro-stack/dashboard/ 下的 lobby-stage.mjs、lobby-stage.css、rumarin-guide.mjs、index.html，以及 ops/ro-stack/dashboard.mjs 的 img-src，新增來源只限 `https://vote.g8land.com/api/mzpub`。
+
+下一步在隔離環境離線進行瀏覽器驗證，保留回復證據，尚未驗收。正式環境只讀比對，不部署、不啟動遊戲、不外連 Hub，不沿用上次特許。
+
 ## 2027-01-02 17:17:57 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-guide-2e180a4e
 
 未驗正式玩家同頁播放外片及 iOS。原片十支與同頁本機替身分開驗證。首版開館時讀清單，24 小時快取及事件未啟用。本次核准的替代驗收沿用 START，未將真 Native 重連或一秒雙向列為通過。
