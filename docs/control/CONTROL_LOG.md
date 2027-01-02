@@ -1,3 +1,7 @@
+## 2027-01-02 13:05:48 +08:00 | G8L-295 L SP 狂擊資格 DB-only START
+model=gpt-6.3-astra effort=medium。control-log 前值 f59159152 已推，產品分支未動，未部署。
+限原隔離庫兩名既有測角，唯讀查狂擊等級與旗標、裝備及回復，等級不足才核替代技能。待核守護、獨占、正常關庫。無登入、無發租、無正式變更。
+
 ## 2027-01-02 12:53:51 +08:00 | G8L-295 PC10 DEPLOY RESULT G8L295-sp-41c2a518-1240
 不確定事項：兩頁 HTTP 全檔與磁碟不同，實送三處引用均為 b2a3b3fff234b6a5。served_channels 警示保留。大日誌 ERR_STRING_TOO_LONG，原檢查器僅讀開頭 2MiB 見初始化且零命中，未核全檔。此次 RunRoot 多一層 release 不符合公告工具固定根，沒有 Discord ID，未補發。
 12:52:00 +08:00 DEPLOYED_VERIFIED。來源 refs/tags/G8L-295-hunt-sp-41c2a518 41c2a51899cbf7637e5c9db0a7034c611555be6b，未合 main。三個磁碟後值及三個 prev 雜湊核對，hunt-settings.js 帶版 HTTP 全檔相符，兩頁版本相符，health ok，ACTIVE 109，無重啟與 DB 修改，QUIET 已移除。RESULT 37690b2df7ee3539e70de9541623d609c00457b0c4bb75f9927d9b29875829ab。同窗獨立量測 PASS 54/52ms。後續發布使用 builds/任務/runs 及 approve-current 原入口。
