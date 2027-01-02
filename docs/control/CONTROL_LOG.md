@@ -1,3 +1,7 @@
+## 2027-01-02 09:07:55 +08:00 | G8L-295 L 9001 0920 START
+model=gpt-6.3-astra effort=medium。control-log 前值 afc60950b 已推。產品分支未動，未部署。
+接續 0910 已收班原槽，核過 readClose0910 及兩角 GameClient 離線攔截回件 361425f7。先核守護、封存與隔離庫獨占，只開本機 3308 並回傳 observed。原兩測角續用，禁止重建或重送。待本窗原件與四鎖後才接同版三 NPC、技能 19/156、隔離自動狩獵倍率參數 10000。尚未實測，正式不動，無新增待決策。
+
 ## 2027-01-02 09:04:56 +08:00 | G8L-295 L 9001 0910 RESULT HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 b678214b6 已推。產品分支未動，未部署。
 原隔離 g295-old-0910 首錯 HUB_DEPART / PLAYER_ROUTE_REFUSED，執行器退出 9001_PLAYER_PHASE_FAILED。PC10 登出原件 ffb28804 與資料庫核符。首角仍在世界樹，初職 Base7 Job10，存檔版本 23 至 25。第二角未接管，兩角均無 9001。09:04:33 正常停 Web、Native 及隔離庫，零會話及待命令，四把 SQL 鎖釋放，四空目錄保留交 PC10，七埠釋放，戰鬥設定已還原，正式五程序代次不變，守護 SINGLE_RUNTIME_OK。RESULT 354ceb5e，saved e4485c0a，retained 0fc01eff。下一步等執行器驗證真實玩家前往練功地圖入口，再開新窗。未決策事項無。
