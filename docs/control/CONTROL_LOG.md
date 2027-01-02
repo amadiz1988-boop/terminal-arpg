@@ -1,3 +1,8 @@
+## 2027-01-02 19:36:26 +08:00 | G8L-295 免費三開關 Native 建置 RESULT
+承 START 1d370e98d，control-log 前值 194a1588e 已推。未開隔離槽、未動正式，真實玩家流程驗收及部署未完成。
+Boyle free-d63 建置 PASS。候選 746a07b7c579842af0f8045465dc04cd8e150a99 唯一父提交為正式 d63e672e30ced54378cdc13fce9dced942314a4c，11 檔加 9 件生成物，產品推送狀態未核。騎乘、獵鷹、手推車均免費，同角共用 2000 ms 冷卻。終端及契約 PASS，B3 共 150 幀最大 1192/1200，單次 BelowNormal Release x64 MAP exit 0、dirty0，實檔 SHA256 3b899df17d8bd46545f1ac9e36a5a01ffe500eab704801e65075a372e2cebc51。保留 NEW_BYTES_LIMIT 警示及 188 則 C4819。據交件台灣時間 19:34:53 完成、19:34:59 釋鎖，核回 mutexExists=false、exclusiveRead=true。
+free-d63/verified-output.json SHA256 303bcf392e3031ce77c350ed7753cdbff872a610874ad70102f3d282b7b2d5dc，native-build-receipt.json SHA256 d63315d49a7ddb12065ef8df83b0276819ca2bea4d43e8949d0d84c266f6d9a7。Web 新增重連離線測試 10/10，手推車沿用原生正常離線存檔，異常斷電或超過 50 個狀態未保證。下一步待合法三職真驗及發布決策。
+
 ## 2027-01-02 19:35:16 +08:00 | G8L-211 PC10 乳瑪林指南隨機影片偶發退回原守護神修復 START
 L 代記 model=gpt-6.3-astra effort=low。control-log 前值 1d370e98d 已推，產品分支與修復提交待交，未部署。
 玩家回報隨機播放仍偶發回到埃及神。前次切頁閃舊影片已結案，本次限隨機模式下目錄或媒體逾時、從背景切回及重入時的錯誤回退。保留使用者主動切回與權威下架保護，不擴及手動守護神及固定模式。
