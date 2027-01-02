@@ -1,3 +1,7 @@
+## 2027-01-02 11:42:33 +08:00 | G8L-295 L SP 分時代記 Boyle VITALS 單次建置 RESULT
+model=gpt-6.3-astra effort=medium。control-log 前值 0b73d0963 已推，產品分支未動，未部署。
+39b1f8cb 單父 e4eb3cc2，11:41:52 Release x64 MAP PASS，低優先度，退出碼 0，C4819 警告 188 次。建置收據 51e96395815cc2b630653620595ff83cf43b290ed1f09733d84829f08b237935，輸出核對 82a749e12357f8e9bc36f63d10c065690d6ac647a535456e86fd8606292c14fc，MAP 實讀 a652003d7c343ac423bd8e1d7897da83ed052ba3356695c6594c5e99c30da400。釋鎖檢查 ba69a0079a26e273594934f290ea0420f8710042006f0b1e030b500c88d3e2d5，runId 4cc4753cd90542328a9a61a47d4a0812，metadata STALE、mutexExists=false、exclusiveRead=true。未部署，玩家即時刷新待驗。
+
 ## 2027-01-02 11:36:13 +08:00 | G8L-295 L SP sp-1135 離線合版 RESULT，實測 HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 7852446cf 已推，產品分支未動，未部署。
 原槽前值 84360674 已備份，產品三件不變。分時 SP-41c2a518 七件離線配對 fa941480，Dashboard 9427fbe4，EOF b17f5b29。測試殼與 GPU 補丁正反核符，原串流及轉接器六個離線重連案例通過。待 Popper 正常登入與 Boyle 釋鎖。未換入本輪七件、未啟服、未取租。尚無實機重連、同頁實收或正常起停結果。
