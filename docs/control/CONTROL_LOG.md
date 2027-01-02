@@ -1,3 +1,7 @@
+## 2027-01-02 08:39:43 +08:00 | G8L-295 L 9001 0840 START
+model=gpt-6.3-astra effort=medium。control-log 前值 3ab28e2c4 已推。產品分支未動，未部署。
+PC10 轉達 08:34 本人核准 190901、190902 同窗隔離三 NPC 與技能 19、156。沿用 0149 綁定及 0230 收班，先核舊版原槽及 DB-only 獨占，待 PC10 新窗四鎖後才單次啟動，測試後正常關閉還原。不重建、不強停、不動正式。尚未實測。
+
 ## 2027-01-02 02:29:05 +08:00 | G8L-295 L 9001 舊角資格 0230 RESULT HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 b96038d6e 已推。產品分支未動，未部署。
 原槽四鎖及同版啟動核過。首角原生自恢復，本窗未重發接管。02:26:22 原狩獵已帶補給策略，Native 拒因 FARM_INTENT_INVALID，玩家階段 START PLAYER_START_REJECTED。匿名狩獵設定 SHA256 e8fc9f88f0b01ad9fe6a2cd02cb3372e3d2329d601c9190eaa4d00042234a543。7c9974c9 persistent_agent_farm.cpp:2893 檢查服務名單。同版 stack.config.psd1:58 有世界樹商人及倉庫，實際隔離 sea183-profile.cjs:37 兩者皆缺。未變更名單。
