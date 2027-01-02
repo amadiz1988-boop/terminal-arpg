@@ -1,3 +1,9 @@
+## 2027-01-02 19:21:10 +08:00 | G8L-295 騎乘、獵鷹、手推車免費三開關 START
+L 代記 model=gpt-6.3-astra effort=low。control-log 前值 1705c0ff2 已推，產品分支未動，未部署。
+本人定案三項皆直接開關，免找 NPC、免扣款、免票，內建冷卻。取代有償租借，原繳費封版 2386889aa5c8c6ae75d6749148b3ad3d9621894d 禁止用於正式，保留上版建置與 fav-pw-1910 收班紀錄。
+PC10 裁定同一角色三項共用 2000 ms 冷卻，由 Native 裁定，Web 入列前檢查，按鈕防連點，跨分頁不得連切。保留原職業、技能與資料保護，手推車內有物品時禁止直接收回。
+Boyle、Noether、Popper 依原分工離線實作與準備驗收，GM 僅用於測試前置。未啟槽、未動正式與舊角。新版提交、推送與實測結果待交，下一步驗免費切換、跨項跨頁冷卻與有物保護，無待決策。
+
 ## 2027-01-02 19:13:54 +08:00 | G8L-211 PC10 DEPLOY RESULT hub-guide-fav-e916663a-755e09df
 接續 ce2c0178d，control-log 前值 30326ad99 已推。遊戲端另案未發布，未發公告。
 PC10 回報台灣時間 19:02 僅 Hub photo-vote 發布成功，exit 0，Production c90afb8a-e985-48a9-9dc9-51dac849e102，來源 e916663 加核准的 functions/api/mzvideo.js 與 game-guide-ids.js。D1 guide_once 及索引已上線，維護已關。deploy.sh 檢查及部署網址驗圖 2865+2865+464，壞圖 0。19:08:39 正式網域本人授權 Google 比對 200 且有合格影片，無對應者 200 hub，匿名 404，private no-store。pc10-hub-readback.json SHA256 2203de12da0253670c515d467559242d23d8fc5504707db27d93ab4a3ff5bb65。下一步另核遊戲端，無待決策。
