@@ -1,3 +1,9 @@
+## 2027-01-02 18:33:27 +08:00 | G8L-211 PC10 DEPLOY START hub-guide-fav-e916663a-755e09df
+
+只限 Hub photo-vote，平台外部觀測未知，尚未部署。遊戲端 4d2a48c0 因跨頁 cookie 錯配暫停，另候修正版。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 d67832c82 已推。Hub 基準 e916663a8f4f517150c1f76d1c553c1b3c5d886c、原部署 dc2c9215。據 PC10 同槽 512 項零差異，Hegel 審查 PASS。G8L-211-guide-auto-match/release/manifest.json SHA256 61B80A065D5E472D8DE818D305AEF80E4F96DA84B94C25A23F9536E7307FA438。
+
+限新增 guide_once 隨機防重送表與索引，以及 functions/api/mzvideo.js 和 functions/api/game-guide-ids.js。PC10 唯一執行，按 maint、deploy.sh 及既有備份與反套流程，僅開受簽章限定端點。遊戲未開放，不重啟遊戲，無玩家介面變更，不發公告。產品分支與推送狀態待回件，待同 ID 正式回讀及 RESULT。
+
 ## 2027-01-02 18:25:41 +08:00 | G8L-211 乳瑪林「我的收藏」正式接入開發 START
 
 本筆僅啟動接入開發，未部署、未驗正式登入。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 96cf53f56 已推，沿用 c92dd1655 三方離線合測 6/6。據 PC10 回件，管理方唯讀核對本人 Google 識別命中，候選 UI 驗到 507 支公開影片、366 支可播，未計作正式登入驗收。
