@@ -1,3 +1,11 @@
+## 2027-01-02 17:38:12 +08:00 | G8L-211 影片館第二版整合 RESULT
+
+整合通過，尚未部署。未驗 iOS 實機。收藏另線處理，不在本次五件內。PC10 主責，Hooke effort=low，L 代記 model=gpt-6.3-astra effort=low。control-log START 72b22b58b 已推並同步。來源 9dfbf9280d814961a26eff8cf8eb27fe5cb53780，父 2e180a4e，已核遠端標籤 G8L-211-rumarin-9dfbf928。前版 61d6b9d4 已棄用，代記未動產品分支。
+
+Chrome 使用本機影片與真實縮圖樣本，核對分類同列、滿版、縮圖、首片及下一支預載、循環遮罩、進度、原展示與延遲時保留手選。收據 unified/tests/BROWSER.json EB38270C、pc10-ui-proof/proof.json 99EADE41。依中控交件，Confucius 獨立審查 9dfbf928 通過，五件新版預演零阻塞。正式 PA 活躍及其中由伺服器控制的角色均為 114，已獨立唯讀核符。
+
+本人明許沿用未變的登入登出證據，限本版以指定瀏覽器驗收、審查及預演替代真 Native 重連與一秒雙向量測，兩項不列實測通過。通過後可直接上線，待另筆同 ID DEPLOY START 完成同步再由中控執行。
+
 ## 2027-01-02 17:20:03 +08:00 | G8L-211 影片館第二版整合 START
 
 L 代記 model=gpt-6.3-astra effort=low。control-log 前值 371a604fa 已推並同步。上一版 g211-rumarin-guide-2e180a4e 已結案，正式五檔唯讀比對均符合 2e180a4e6b5f809c33ab9083341772203f8631a7，未見未結發布或重啟鎖。本筆未動產品分支，未推產品。
