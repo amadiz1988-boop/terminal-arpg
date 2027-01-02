@@ -1,3 +1,18 @@
+正式命令表至 21:05:33 未見本輪傳送或三項切換樣本，正式玩家流程未驗。原測具跨時鐘 2/6，保留原件，另驗同時計 6/6。
+## G8L-295 DEPLOY RESULT g295-free-gear-05ad7f77
+台灣 2027-01-02 21:05:27 DEPLOYED_VERIFIED。Native 746a07b7c579842af0f8045465dc04cd8e150a99 dirty0，Web 05ad7f771aafece2a711b6ab79c781e05382d3ac。只上 START 的免費騎乘、獵鷹、手推車與兩秒冷卻。正式八件 SHA 已讀回，備份 prev 及原工具 .bak，未回復，無 DB 結構變更。
+MAP 47096 20:59:40 正常退出，49060 21:00:04 接 char 完成，離線 24.326 秒。MAP 原工具 29440，含三個天翼檔 29915，兩口徑各自前後一致。初讀 ACTIVE 0，載入後 115/115 SERVER_AGENT，正式後驗亦 115，登入拒絕及隔離日誌 0，21:05:33 目前隔離 0。Dashboard 3328 → 47976 21:02:26，必要環境、六埠、health、verify-after PASS。WARN_BOOT_LOG PA_INIT_NOT_SEEN 已核本代 log 載入命令檔 85 actions。WARN_SERVED_CHANNELS 已查，前後六個警示項目相同，兩 HTML 原始位元與動態頁不同，依正式 serveStaticContent 產出四件全符。
+隔離同版三職零扣費，連按、冷卻、重登與關閉通過。原 SOURCE_REPLAY 欄名錯誤，真重連同幀 FULL4 到瀏覽器 18ms，重連後 DOM 游標未記。兩端整體同時計最慢上界 924ms，Hegel 獨立覆核 ≤925ms。測角均停用。原收班 d787a968，補證 6e59038d。
+Discord 21:05:28 SENT 1588906074679939144，收據 02BDEEF925C616EC65C3412C82D0CF5B213350B042941355D1796E8C2DDC47F5。result.json 4DD93CB7CE27A876C574DA3F1FE2348E49FBB939C48C6019BE54AF36372B1A4D。
+modify .local/ro-stack/rathena/map-server.exe 3b899df17d8bd46545f1ac9e36a5a01ffe500eab704801e65075a372e2cebc51
+modify .local/ro-stack/rathena/conf/persistent_agent_commands.json a562f2b885d519890e798d86683613609403145395299c8df9d4b2156aee8352
+modify ops\ro-stack\command-table.mjs B7974FC1F3EF90F45C51568BA2AB79009725CF4F06253DE352A11DFA641407F8
+modify ops\ro-stack\dashboard.mjs 976EBFBA8C8985C798DB9C486B0222BAF9CB65C6E252791FD0D7BFD9097E8053
+modify ops\ro-stack\dashboard\app.js D6F16C37BA018CD0846783645F67581678FC0CC5CB7AE1FAFBC3FF5141AB9FA4
+modify ops\ro-stack\dashboard\index.html 314045A393F51A2342D8D576E3CC3C9FC61305FF2FDFF18306FEBA2FB30410E7
+modify ops\ro-stack\dashboard\state-delta.js F396A5C742AE4CB09A5AEAD7476ADED48A8159875E322386289122D9F7BC93B1
+modify ops\ro-stack\dashboard\poc\minimap-live-combat\index.html 5C13D0464A347DC467C7F622BF69495EFE90E33F45E64C139451B6CF4497DB93
+
 未驗正式切換與傳送，未記重連後 DOM 游標。原量測 2/6，另附同一時計端到端補證。
 ## G8L-295 DEPLOY START g295-free-gear-05ad7f77
 2027-01-02T20:57:52.0219210+08:00 PC10。免費騎乘、獵鷹、手推車，待機一鍵切換，冷卻兩秒，手推車未清空禁止卸下。排除舊付費、收藏、其他功能。
