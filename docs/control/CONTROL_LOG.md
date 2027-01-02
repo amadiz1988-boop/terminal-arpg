@@ -1,3 +1,7 @@
+## 2027-01-02 09:28:51 +08:00 | G8L-295 L 9001 0940 START
+model=gpt-6.3-astra effort=medium。control-log 前值 32937f925 已推。產品分支未動，未部署。
+核對 0930 收班 8ab00fae、首角版本 39 及離線驗證 0d8d35be。先啟原隔離資料庫，待 PC10 當窗原件及四鎖核實後再交接同版服務。沿用兩角各一次正常 start，三 NPC、技能 19/156 和單窗自動狩獵參數 10000。核對同命令、位置及自動狩獵，獨立保留抵達證據。尚未實測，無重建或重送，正常收班，無新增待決策。
+
 ## 2027-01-02 09:26:18 +08:00 | G8L-295 L 9001 0930 RESULT HOLD
 model=gpt-6.3-astra effort=medium。control-log 前值 9882e0b05 已推。產品分支未動，未部署。
 首角測具 PLAYER_ROUTE_ACK_DRIFT。原庫 ack-fields b59cee8b、route-readback 87d1a78d 同命令序號 10 版本 35 已確認，kind farm，intentVersion 整數 2。PLAYER 06279271 版本 36 已在南門自動狩獵，未記到同命令 FARM_STARTED 抵達回執。登出核符，首角存回世界樹版本 39，第二角未啟用。09:25:58 正常關閉原隔離四程序及資料庫，四鎖全釋，四空目錄留交 PC10，七埠空、設定復原、正式五程序代次不變。RESULT 8ab00fae。待對齊客戶端回執，9001 未通過，未重送，無新增待決策。
