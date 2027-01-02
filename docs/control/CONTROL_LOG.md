@@ -1,3 +1,20 @@
+## 2027-01-02 17:12:08 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-guide-2e180a4e
+
+待核正式回讀與公告 ID。Dashboard 重啟會短暫斷頁。未驗 iOS 及同一正式頁外片，24 小時快取與事件未上。L 代記 model=gpt-6.3-astra effort=low，control-log 前值 73e5a5bf3 已推。無未結發布或重啟鎖，QUIET 同 ID。來源 2e180a4e6b5f809c33ab9083341772203f8631a7，父 1d110c45，已核遠端標籤 G8L-211-rumarin-2e180a4e，產品分支本筆未動。
+
+1710 登入、開館、搜尋、本機替身播放、返回、登出及還原 63/63，原片十支另有真 Chrome 證據。其後僅 CSS 與首頁版號改動，隔離離線手機及桌面實點與獨審通過。本人明確批准僅本次八件以上述驗收及正式回讀替代真 Native 重連與一秒雙向，兩項不列通過。
+
+依 PC10 交件，deploy-211 預演 113/113，零阻塞，Guard 核符。plan.json 2E0EAE8D，MANIFEST.json 0C744751。備份五件、新增三件，失敗按原工具回復。無 DB 或啟動 SQL 變動，只重啟 Dashboard。待雙紀錄核符後由 PC10 執行，尚未發布。
+
+ops/ro-stack/dashboard/rumarin-guide.mjs ABSENT -> f124021d253cd1b7b463f317c09c6db2d302693574cc20ea05e62d4c1ab1db26
+ops/ro-stack/dashboard/lobby-stage.mjs 3c00133b8f526678b9dc74278d92bd1fc57d62e6c4351dfe7e2c801bacf0cd21 -> b151854a826bd8173fece69d9ff423a8d8a1ae25003673f89dc5496c4990f196
+ops/ro-stack/dashboard/lobby-stage.css d374911b788bb9d79229cd6000b73c318cbd1266ae12c671e2655df85e82dd75 -> 42de7abfdbb0de22d1043a7199110695f4bc72ece9170ec5566da4e7c35eb200
+ops/ro-stack/dashboard/mz-search-core.js ABSENT -> fe9823f7662e1f8bdb75cd7d75ba981c63fb4c16fe748e38f123427751af138b
+ops/ro-stack/dashboard/mz-search-terms.json ABSENT -> 22da48fd3d6a31a26ba078ee084b1a73f0589460d27838b150f490e52917926c
+ops/ro-stack/dashboard-static-files.mjs cc7797f72e361b91c308032cbf58f0e155be98c81d0381962214e2ee4583c01f -> fdec50d96ca6a7ed12a1957e54779062fbbd92a92c3fab9817664177c06bec46
+ops/ro-stack/dashboard.mjs 84360674ec7fa56ee2691b08e001798d98a3ebaa40fa9820e5fc3ae491778dea -> 64493290321236e41a7cb8f6eab3d9b5a4d269f09e599444846f770330725d76
+ops/ro-stack/dashboard/index.html e8f2ffb3367f66f509ff8dabab68e02998d9dbb91b02125316360f847fba1551 -> fce1d28dab126b7b9a7143570f2134c8a32d54d49774b79d2c309bc9c4f87ba7
+
 ## 2027-01-02 17:11:31 +08:00 | G8L-300 裝備圖鑑 獎勵說明 RESULT
 
 G8L-300 的 feat/G8L-300-equipment-collection 已推並核對 95a47c17bbdc917b4b3d05f4b377bb5ddee0854e，僅修改 docs/g8l-300-equipment-collection.md。玩家文案要求「只套用已達成的最高一階，各階段不相加」，分列目前總加成與下一階新增。依 Native e1f776b9 靜態試算，文案例、六圍、減傷與自然恢復算例通過。提案 75% 起自然恢復、90% 起怪物百分比減傷、95% 六圍各 +2、100% 各 +3，未定案。未動遊戲、未部署或實機驗收。下一步待玩法決定再接入並驗證。
