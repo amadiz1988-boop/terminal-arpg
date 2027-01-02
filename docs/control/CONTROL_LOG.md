@@ -1,3 +1,9 @@
+## 2027-01-02 18:06:15 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-browse-c2605994
+
+保留 WARN_SERVED_CHANNELS 與 WARN_BOOT_LOG，真 iPhone 未驗，重新整理頁面生效。台灣時間 18:05:39 DEPLOYED_VERIFIED。control-log START 3527f2c69 已推並同步，遠端標籤 G8L-211-rumarin-c2605994 已核。正式 ops/ro-stack/dashboard 下 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 對應 c2605994900d2e83be9fa0fb336e580501eb788e，父 2facce4e。PC10 核四件及備份一致，無重啟，ACTIVE 114/114。result.json SHA256 B0A13BBC59CC308133A091B2EF6A4484C198043AC66EAF3FDA27C9975105F7E5。
+
+WARN_SERVED_CHANNELS 的 served_channels 為空。readback-pc10.json 四個網址均回 HTTP 200，依正式轉換逐位元一致，版本及 CSP 核符。WARN_BOOT_LOG PA_INIT_NOT_SEEN，PC10 另核同代 MAP 原日誌有 PersistentAgent: command contract v1 loaded。Discord SENT 1588860823961600023，不重發。L 僅代記，交 PC10 撤 QUIET，無待決策。
+
 ## 2027-01-02 18:03:53 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-browse-c2605994
 
 正式發布待執行，真 iPhone 未驗，重新整理後套用。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 1c67d851e 已推。依本人指示提供全量公開目錄、Hub 搜尋、六格無黑框及直接跳頁。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。範圍限 ops/ro-stack/dashboard，無會員或跨站改動。依 deployment-scope-stop-rules.md 第 101 行，純前端無 Native 或 DB 相依，沿用未變更證據，本次未新測 Native，不重啟。
