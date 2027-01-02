@@ -1,3 +1,7 @@
+## 2027-01-02 21:39:21 +08:00 | G8L-295 L 掛機三開關 Native 單次建置 RESULT
+model=gpt-6.3-astra effort=low。control-log 前值 a69f87223 已推，產品分支未動，未部署。
+Boyle 回件，單父 746a07b7，候選 3a8ef4cf750f873045010be97d38c8334864515a，單次 Release x64 MAP dirty0 PASS。實讀 MAP fa43cac0、PDB 2f433a16、命令檔 dea24b80，verified-output 86ffc3fe。終端 PASS、B3 1192/1200、契約 errors=0，保留 NEW_BYTES_LIMIT 與 188 則 C4819。21:38:51 釋鎖 IDLE 無 mutex 且獨占可讀。待隔離真驗，不代表玩家驗收。
+
 ## 2027-01-02 21:23:44 +08:00 | G8L-295 L 掛機三開關 Native 單次建置 START
 model=gpt-6.3-astra effort=low。control-log 前值 42be26279 已推，產品分支未動，未部署。
 Boyle 依 PC10 核准，只限離線。原件 3d025cf8，父 746a07b7，輸入樹 fcd2f0830fbb046a2a2394634a30fbfea6b6d98c，命令檔、persistent_agent_player.cpp、test-equip-replace.py 三件。正反套 0d8893f3／80591e22，回復 MAP 3b899df1 及 PDB。僅穩定 AUTO_FARM 同圖有效租期，保留兩秒及安全限制。隔離七埠空，無 QUIET，容量 PASS 保留 NEW_BYTES_LIMIT。待原 NativeLock、負載容量、終端、B3 ≤1200、契約及完整來源核符才可 BelowNormal 單次 Release x64 MAP，核 dirty0、PDB、釋鎖。不含卡片或滿車，不啟服。
