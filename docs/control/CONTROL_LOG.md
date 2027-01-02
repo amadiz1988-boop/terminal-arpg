@@ -1,3 +1,13 @@
+## 2027-01-02 18:35:10 +08:00 | G8L-300 固定收藏組合 RESULT
+
+G8L-300 企劃試算與試樣，未合併、未部署、未接正式回執。加成仍待定。槍械 13167、13169 中文顯示名待核。
+
+Web feat/G8L-300-equipment-collection 已推並回讀 343419d92b3c6be87d82a6d25678c8adc1f464d7。552 個候選 ID 分成 21 類 172 組，另有 6 組跨系列。所有指定成員必收。V8 靜態試算、通知原型測試、178 組全收與 576 次缺件反例通過，未跑原生服與實機驗收。未碰 G8L-298。
+
+[完整名目、故事、插圖取景與分稿](https://github.com/amadiz1988-boop/terminal-arpg/blob/343419d92b3c6be87d82a6d25678c8adc1f464d7/docs/g8l-300-collection-recording.md)。賀詞下筆前載入 Nanako0129/sepia 0.14.0，套用繁中口語與節奏校正。例「四象獵弓」改由斐揚弓手託主播問冰凍之弓怎麼找到。依使用者最新指定，每組固定一位主播、只錄一次，用中控 weather-045 配稿。第四位單次試錄 10.46 秒，同次音檔與起訖時間戳已核對，另 177 組未錄。
+
+私有素材 preview/G8L-300-collection-stories 已推並回讀 be3d4131d9776c93fa6acf1f20169c3617e14612。[試圖、工作流與試音](https://github.com/amadiz1988-boop/ghost-island-assets/tree/be3d4131d9776c93fa6acf1f20169c3617e14612/previews/G8L-300)。依指定使用 GPUtw 實跑原 NPC 模型。四象獵弓和金銀一對兩張供選樣，試產機已刪除並回查剩餘 0。後續等樣張、口播和加成確認。
+
 ## 2027-01-02 18:33:27 +08:00 | G8L-211 PC10 DEPLOY START hub-guide-fav-e916663a-755e09df
 
 只限 Hub photo-vote，平台外部觀測未知，尚未部署。遊戲端 4d2a48c0 因跨頁 cookie 錯配暫停，另候修正版。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 d67832c82 已推。Hub 基準 e916663a8f4f517150c1f76d1c553c1b3c5d886c、原部署 dc2c9215。據 PC10 同槽 512 項零差異，Hegel 審查 PASS。G8L-211-guide-auto-match/release/manifest.json SHA256 61B80A065D5E472D8DE818D305AEF80E4F96DA84B94C25A23F9536E7307FA438。
