@@ -357,7 +357,8 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
   const renderList = () => {
     if (guideOpen) return;
     ui.list.classList.remove('is-rumarin');
-    const rows = [], current = choice.sin, group = view.at(-1);
+    const rows = [], guideCurrent = guideEntryPending || guide?.playing, group = view.at(-1);
+    const current = guideCurrent ? null : choice.sin;
     if (group) {
       const back = el('button', 'lobby-back'); back.type = 'button'; back.dataset.lobbyBack = '';
       back.append(el('span', 'lobby-back-arrow', '‹ 返回'), el('span', 'lobby-back-name', group.label));
@@ -387,7 +388,12 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
     if (!group && guide) {
       const row = el('div', 'lobby-row'), item = el('button', 'lobby-item');
       item.type = 'button'; item.dataset.lobbyGuide = '';
-      item.append(el('span', 'lobby-item-label', '乳瑪林指南'), el('span', 'lobby-item-more', '›'));
+      item.append(el('span', 'lobby-item-label', '乳瑪林指南'));
+      if (guideCurrent) {
+        item.setAttribute('aria-current', 'true');
+        item.append(el('span', 'lobby-item-now', '目前在這群'));
+      }
+      item.append(el('span', 'lobby-item-more', '›'));
       row.append(item); rows.push(row);
     }
     const scroll = ui.list.scrollTop;
@@ -402,8 +408,8 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
   };
 
   const keepGuardian = () => {
-    const replaceFilm = Boolean(guide?.playing || preparation.id);
-    if (guideEntryPending || replaceFilm) guide.resumeOriginal();
+    const replaceFilm = Boolean(guideEntryPending || guide?.playing || preparation.id);
+    if (replaceFilm) guide.resumeOriginal();
     guideEntryPending = false;
     return replaceFilm;
   };
@@ -466,22 +472,29 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
       guideOpen = false; renderList(); ui.list.querySelector('[data-lobby-guide]')?.focus();
     }, clips: guideClips ?? [],
       catalog: guideCatalog, hubOrigin: guideHubOrigin, searchTerms: guideSearchTerms,
-      notify: announce, onPrepare: () => { stage.querySelector('video')?.pause(); }, onShow: shown => {
+      notify: announce, onPrepare: () => {
+        stage.querySelector('video')?.pause();
+        queueMicrotask(() => { if (ui && !ui.list.hidden) renderList(); });
+      }, onShow: shown => {
         if (shown) { closeFlyout(); ui.card.hidden = true; releaseFilm(); stage.hidden = true; }
-        else void showFilm({keepGuide:true});
+        else {
+          if (!ui.list.hidden) renderList();
+          void showFilm({keepGuide:true});
+        }
       } });
     body.classList.add('lobby-live');
     syncControls();
     if (guideHubOrigin && guideWantsPlayback()) {
       const owner=guide;
-      void showFilm({keepGuide:true});
       guideEntryPending = true;
       owner.waiting(true);
       void loadGuide().then(ok => {
         if (guide!==owner || !guideEntryPending) return;
         guideEntryPending = false;
         owner.waiting(false);
-        if (ok) owner.enter();
+        if (ok && owner.enter()) return;
+        if (!ui.list.hidden) renderList();
+        void showFilm({keepGuide:true});
       });
     } else if (!guide?.enter()) void showFilm({keepGuide:true});
     window.dispatchEvent(new Event('lobby:controls')); // 手札的入口掛在這一排（odin-story-ui.mjs）
