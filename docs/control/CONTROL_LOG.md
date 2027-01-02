@@ -1,3 +1,7 @@
+## 2027-01-02 12:16:19 +08:00 | G8L-295 L SP sp-pw-1205 RESULT 暫停，下一窗前置核查 START
+model=gpt-6.3-astra effort=medium。control-log 前值 68eace872 已推，產品分支未動，未部署。
+A750 同頁單次真重連收到新 FULL。唯一 hunt 在 28 毫秒後遭 FARM_INTENT_INVALID 拒絕，維持 IDLE，起停未驗。已正常登出、停機、釋雙鎖及關庫，七埠空，七件、三件、31 支援檔及 16 原缺件還原，正式未動，收據 f0fd33f8。依 PC10 核原測角目標、補給及商人倉庫，待新窗工具與收據，不重送舊命令。
+
 ## 2027-01-02 12:03:30 +08:00 | G8L-295 L SP sp-pw-1152 RESULT 停止，sp-pw-1205 START
 model=gpt-6.3-astra effort=medium。control-log 前值 b50fd9056 已推，產品分支未動，未部署。
 原隔離七件已接入 57705752，回復 9e6ae06b。1152 未產生 READY，父程序比對 lastCommand 與來源 lastCommandId 不符。未啟遊戲或 Web、未登入。父程序、目錄鎖、SQL 鎖已空，收據 c47d6f9b。依 PC10 續用隔離庫 50980，新窗只更新綁定及重核獨占，待新原件。
