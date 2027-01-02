@@ -1,3 +1,7 @@
+## 2027-01-02 17:41:47 +08:00 | G8L-300 圖鑑主播祝賀 START
+
+model=gpt-6.3-astra effort=high。G8L-300 主播祝賀與收藏成就提示，feat/G8L-300-equipment-collection 起點 95a47c17bbdc917b4b3d05f4b377bb5ddee0854e 已推。規劃七位主播共用中文稿、隨機輪播與能力變更特效，沿用既有播放器。本批未提交、推送、測試或部署。獎勵定案後再向中控核對模型及錄音。
+
 ## 2027-01-02 17:38:46 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-unified-9dfbf928
 
 未驗 iOS 實機。待正式回讀、Guard 及公告 ID。重啟 Dashboard 會短暫斷頁。L 代記 model=gpt-6.3-astra effort=low。control-log 整合 RESULT c4744332e 已推並同步。未見未結發布或重啟鎖，QUIET 同 ID E43E0AB6。來源 9dfbf9280d814961a26eff8cf8eb27fe5cb53780，父 2e180a4e，遠端標籤 G8L-211-rumarin-9dfbf928 已核。本筆未動產品分支。
