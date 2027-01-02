@@ -1,3 +1,7 @@
+## 2027-01-02 18:01:34 +08:00 | G8L-295 三項專用租借 98cd7b10 純測試補件續建 START
+
+Boyle、L 代記均 model=gpt-6.3-astra effort=low。control-log HOLD fecbd7a76 已推並同步。依 PC10 核准，基準 fd1c76c20b6b9e27bb5ce736c8f2ff13477b85f9 保留原 Native 十一件。terminal-pin.json 釘選樹 98cd7b1052f8ddfc4231b5ee9b5dd72582d61a49，terminal-only.patch SHA256 5D16EDA80F12B61AF8AA74F44ED9FA1A6A7DCBF3B416E7E3C1D80DF780D57537，限 tools/pa-command-contract 下 test-equip-replace.py 及 tt-terminal-fixtures.json。Boyle 續核契約、B3 預算與來源，無 QUIET、低負載且持 NativeLock 才單次 BelowNormal 建置。契約與編譯結果待回件，本筆未動產品分支或推送產品，未啟槽、未部署。
+
 ## 2027-01-02 18:01:08 +08:00 | G8L-295 三項專用租借 fd1c76c2 原 Native 十一檔獨立建置 HOLD
 
 原 START 0a6c7c338 已推並同步。PC10 回報來源 fd1c76c20b6b9e27bb5ce736c8f2ff13477b85f9 的 remove_gear_option 缺測試資料，首錯 TERMINAL_FIXTURE_MISSING。未進入 B3 或 MAP 編譯，暫停後已無鎖。保留首錯，下一步另記純測試補件續作。產品分支與推送本筆未動，未啟槽、未部署。
