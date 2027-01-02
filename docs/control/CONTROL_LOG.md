@@ -1,3 +1,19 @@
+## 2027-01-02 23:52:24 +08:00 | G8L-295 卡片免格隔離驗收 START
+model=openai-apikey/gpt-6.2-sol effort=low。 Popper 實機、Boyle 原生。
+MAP 643b3778 / 24e14a8d，正式 Native 3a8ef4cf 與 Web df60cbe9。驗普通格滿時新卡與疊卡、普通物仍擋、重登、消耗與交易。僅既授隔離專角及可逆工具，真票前不發行、不啟服。
+
+## 技能79獨立續作 START
+Hegel。僅離線。
+
+## 心神凝聚獨立續作 START
+Confucius。僅離線。
+
+## 禪心獨立續作 START
+Volta。僅離線。
+
+## 一二轉主動技查漏 START
+僅離線查漏。各線獨立，不合併或互等。上述工作均用 openai-apikey/gpt-6.2-sol low。
+
 ## 2027-01-02 23:49:05 +08:00 | G8L-211 雙商店裝備顯示離線 START
 model=openai-apikey/gpt-6.2-sol effort=low。 Noether、Hooke。沿 df60cbe9 同版與正式穿戴限制。
 晉傑要求隨身與世界樹商人的購買頁，武器和防具只顯示角色現可穿戴品項，商品中間列攻防和加成。維持販售、交易、售價及平衡。僅離線，未授啟槽或部署。
