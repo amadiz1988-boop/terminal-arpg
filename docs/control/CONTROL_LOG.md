@@ -1,3 +1,7 @@
+## 2027-01-02 15:21:31 +08:00 | G8L-295 L g295-ui-1525 START
+model=gpt-6.3-astra effort=low。control-log 前值 3a0b4be6c 已推，產品分支未動，未部署。
+新入口已接選角與可見登出。本段限原隔離庫 DB-only 唯讀核兩角 9001 與 1515 保存，交新 observed 及 sync。無新票不啟遊戲，不重測戰鬥。
+
 ## 2027-01-02 15:21:06 +08:00 | G8L-295 L 1515 四目錄封存 RESULT
 model=gpt-6.3-astra effort=low。control-log 前值 28a196426 已推，產品分支未動，未部署。
 同代 SQL16 原四鎖已釋，父程序與服務退出、七埠空。四個空目錄無連結，建立時間前後核符，移入 PC10-held-1515。held-verified.json 9a4714aa，保留 UI_HOLD 與登出未證狀態。等待 1525 新入口及新票，未開庫或遊戲。
