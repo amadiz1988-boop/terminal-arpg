@@ -1,3 +1,9 @@
+## 2027-01-02 17:56:33 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-direct-2facce4e
+
+尚未執行正式發布，真 iPhone 未驗，刷新後套用。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 a12f1451e 已推。release-rc/direct 來源 2facce4e28823e062d5049ae62d22eabf7aa46cb 父 9dfbf928，遠端標籤 G8L-211-rumarin-2facce4e 已推並核符。僅 ops/ro-stack/dashboard 下 lobby-stage.mjs 與 index.html 兩件靜態檔。plan.json SHA256 1D7FE126722425EDB9D9C00766546F850A32227FA5B60A1E04BD3E8EDF01A989 與同 ID QUIET 核符，未見其他未結發布或重啟鎖。
+
+PC10 回報乾跑 PASS，ACTIVE 114/114、零阻塞、Guard SINGLE_RUNTIME_OK，前值、候選及復原逐件核對。Confucius 審查 PASS。本人核准本次沿用未變遊戲驗證，改驗慢網切頁、預載、標記與手選切回守護神。離線 Chrome 320、390、1366 三寬舊片啟動均由一次降至零。待 Git 與 Linear 同文核回後由 PC10 單次使用 deploy-211 備份及換入，失敗依原工具回復，不重啟、不改 DB。正式回讀通過後才發 Discord 公告，待同 ID RESULT。
+
 ## 2027-01-02 17:55:44 +08:00 | G8L-211 影片館隨機切回閃舊守護神 RESULT
 
 開發驗收通過，尚未正式發布。L 代記 model=gpt-6.3-astra effort=low。control-log START b9f21e7e8 已推。g211-rumarin-guide-preview/release-rc/direct 原件 2facce4e28823e062d5049ae62d22eabf7aa46cb 父 9dfbf928，僅 lobby-stage.mjs 與 index.html 兩件靜態檔。產品分支與遠端推送未確認。
