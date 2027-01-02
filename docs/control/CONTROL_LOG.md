@@ -1,3 +1,7 @@
+## 2027-01-03 00:55:08 +08:00 | G8L-295 禪心 9 B3 START
+model=gpt-6.2-sol effort=未確認。 本窗僅代記。
+依 G8L-295-mg9-b3-prep/START-request.md。產品 39022046，工具 d6b9694f。原容量及負載門檻、NativeLock 零等待、BelowNormal、240 秒有界單次離線 B3。MAP 另件，不啟服。
+
 ## 2027-01-03 00:54:59 +08:00 | G8L-295 45 B3 RESULT
 model=gpt-6.2-sol effort=未確認。 本窗僅代記。
 原 B3 PASS，150 幀最大 1192 bytes。台灣 00:52:51.944 已釋鎖，無 mutex、可獨占讀。原 owner API 429，沿用原收據，未重跑或編 MAP。
