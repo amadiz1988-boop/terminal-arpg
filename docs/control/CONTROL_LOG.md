@@ -1,3 +1,9 @@
+## 2027-01-02 18:02:38 +08:00 | G8L-211 乳瑪林指南全量與搜尋對齊 Hub RESULT
+
+僅開發收件，未讀會員資料，未驗即時庫或 iOS，待正式發布。control-log START 2de8973fa 已推並同步。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。
+
+據 PC10 交件，公開快照 507 個 ID、92 部作品、144 類全符，Volta 測 196 個查詢。PC10 離線 Chrome 三寬 320、390、1366，繁簡搜尋芙莉蓮各得 3 支。pc10-ui-proof/browse.json SHA256 74262470932A97FC2645E4A3C7671FE69D666BFE6677C6C94A84B9229D2121E9。L 僅代記，未動產品分支，交 PC10 排程。
+
 ## 2027-01-02 18:01:34 +08:00 | G8L-295 三項專用租借 98cd7b10 純測試補件續建 START
 
 Boyle、L 代記均 model=gpt-6.3-astra effort=low。control-log HOLD fecbd7a76 已推並同步。依 PC10 核准，基準 fd1c76c20b6b9e27bb5ce736c8f2ff13477b85f9 保留原 Native 十一件。terminal-pin.json 釘選樹 98cd7b1052f8ddfc4231b5ee9b5dd72582d61a49，terminal-only.patch SHA256 5D16EDA80F12B61AF8AA74F44ED9FA1A6A7DCBF3B416E7E3C1D80DF780D57537，限 tools/pa-command-contract 下 test-equip-replace.py 及 tt-terminal-fixtures.json。Boyle 續核契約、B3 預算與來源，無 QUIET、低負載且持 NativeLock 才單次 BelowNormal 建置。契約與編譯結果待回件，本筆未動產品分支或推送產品，未啟槽、未部署。
