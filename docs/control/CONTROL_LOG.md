@@ -1,3 +1,9 @@
+## 2027-01-02 17:55:44 +08:00 | G8L-211 影片館隨機切回閃舊守護神 RESULT
+
+開發驗收通過，尚未正式發布。L 代記 model=gpt-6.3-astra effort=low。control-log START b9f21e7e8 已推。g211-rumarin-guide-preview/release-rc/direct 原件 2facce4e28823e062d5049ae62d22eabf7aa46cb 父 9dfbf928，僅 lobby-stage.mjs 與 index.html 兩件靜態檔。產品分支與遠端推送未確認。
+
+PC10 離線 Chrome 的 pc10-ui-proof/return-before.json 42762E19 及 return-after.json 6F21209B 核回，320、390、1366 三寬在慢目錄等待時舊片啟動均由 1 次降為 0 次，復用預載且各載入一次，指南標記與手選切回守護神均正確。據 PC10 回件，Hooke 已測失敗復原，Confucius 獨立審查 PASS。本人核准本次沿用既有遊戲驗證，改驗相關項目。下一步交 PC10 排發布，無待決策。
+
 ## 2027-01-02 17:55:18 +08:00 | G8L-211 乳瑪林指南六格同畫面與頁數直達第 1 頁 START
 
 Hooke model=gpt-6.2-sol effort=low，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 703f9a6a3 已推。沿六格縮圖修正新增頁數直達第 1 頁，六格同畫面且手機不溢出。限 lobby-stage.css、rumarin-guide.mjs、index.html，與搜尋協調。產品分支及提交待回件，本筆未推產品、未部署。下一步離線驗證手機排版與翻頁，無待決策。
