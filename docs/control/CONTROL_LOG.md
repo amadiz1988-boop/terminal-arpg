@@ -1,3 +1,7 @@
+## 2027-01-02 12:31:51 +08:00 | G8L-295 L SP sp-pw-1225 RESULT 功能起停確認，量測 HOLD
+model=gpt-6.3-astra effort=medium。control-log 前值 45366435e 已推，產品分支未動，未部署。
+隔離 MAP 僅補世界樹商人與倉庫。原測角同頁 A750 真重連收到新 FULL，南門起停各一次 CONFIRMED。啟動命令及幀 rev79，DB 首樣 rev80，nativeChangedMs 留空，未通過。停止 rev81 相符，按下至顯示 51ms。正常登出、關閉四程序、釋雙鎖、關庫，收班 83/81。七埠空，七件、三件、31 支援及 16 缺件已還原，正式五服務及 Sentinel 未變。收據 f12f6874。待中控安排同版啟動計時證據，未重送。
+
 ## 2027-01-02 12:16:19 +08:00 | G8L-295 L SP sp-pw-1205 RESULT 暫停，下一窗前置核查 START
 model=gpt-6.3-astra effort=medium。control-log 前值 68eace872 已推，產品分支未動，未部署。
 A750 同頁單次真重連收到新 FULL。唯一 hunt 在 28 毫秒後遭 FARM_INTENT_INVALID 拒絕，維持 IDLE，起停未驗。已正常登出、停機、釋雙鎖及關庫，七埠空，七件、三件、31 支援檔及 16 原缺件還原，正式未動，收據 f0fd33f8。依 PC10 核原測角目標、補給及商人倉庫，待新窗工具與收據，不重送舊命令。
