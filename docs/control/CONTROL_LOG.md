@@ -1,3 +1,8 @@
+## 2027-01-02 20:10:48 +08:00 | G8L-295 免費三職真驗 START g295-free-2010
+L model=gpt-6.3-astra effort=low。control-log 前值 085aa76a3 已推，產品分支未動，未部署。
+依 PC10-G295-FREE-2010，G295-free-05ad7f77，限原隔離槽一次。候選 Native 746a07b7、MAP 3b899df1，Web pre-favorites e398b54a 配 05ad7f77 含小地圖，候選推送未核。先查空槽、隔離資料庫空位、排他及回復。未釘本代票不發行、不啟遊戲。
+限定三組新普通測角 group0、is_test 騎士獵人商人，保護舊四角。隔離登記表只准缺表時沿 newLedger 新建，不改既有表。L 管原槽與排他，Confucius 接發行停用，Boyle 核原管理前置，Noether 接 Web，Popper 唯一玩家執行。驗後卸載、撤銷、停用留稽核並正常收班還原。實測待辦，不碰正式。
+
 ## 2027-01-02 20:06:10 +08:00 | G8L-300 固定收藏組合 RESULT
 
 G8L-300 試演版 trial.html 與 test-trial.py 已推至私有素材 preview/G8L-300-collection-stories，回讀 5f90dc51f286ee99a44259eaa805b470e1ea9117。178 組名稱、編號順序已核對。Chromium 試演吉芬初卷與四象獵弓，缺件、全彩解鎖、播音字幕、跳過、重播、換頁、放大與重置測試通過。手機寬度下跳過後短暫灰階，FIX_MINIMAL 限定漸變只用於演出，已重測。每組各自模擬差一件，加成沿用企劃試算。未接正式帳號、未部署、未測實機。素材目錄無未提交變更，其他工作區未盤點。
