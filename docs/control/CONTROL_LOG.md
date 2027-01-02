@@ -1,3 +1,10 @@
+## 2027-01-02 23:21:42 +08:00 | G8L-211 代記部署 RESULT
+model=gpt-6.2-sol effort=未確認。 中控已部署，本窗僅代記。
+未驗實體 iPhone。已開分頁須重新整理一次。保留 WARN_SERVED_CHANNELS，首頁經正式回應處理後與實送逐位元相符。
+## G8L-211 DEPLOY RESULT g211-lobby-eye-71526d00
+2027-01-02T23:21:20.9762317+08:00 PC10。DEPLOYED_VERIFIED。23:20:12 已換 lobby-stage.css 與 index.html 兩檔，本項後這些檔的正式機＝main 71526d003ddc6351ecf9bbc82886f53988cc7dbd。deploy-backups/g211-lobby-eye-71526d00/prev 兩前值與正式兩後值核符。無重啟，MAP 25912、Web 24192，無資料異動、無回退。前後驗證 PASS，現讀 ACTIVE 117 全部 SERVER_AGENT。
+正式入口健康正常，首頁與版本化 CSS 各 200，實送首頁 d1656398、樣式 b37aa7b3 均與正式處理後候選相符，已核新命中規則與版本參照。收據 result.json 012e2d68、rendered-eye.json、eye-http.json。Discord 更新紀錄 SENT 1588940134328569901，未重送。
+
 ## 2027-01-02 23:18:41 +08:00 | G8L-211 代記發布開始
 model=gpt-6.2-sol effort=未確認。未執行部署。
 未驗實體 iPhone。資料庫投影晚於瀏覽器收件，校時後為646及790ms，採同頁送出到實際可見上界，保留原件。
