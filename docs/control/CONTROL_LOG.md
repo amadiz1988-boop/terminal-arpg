@@ -1,3 +1,9 @@
+## 2027-01-02 18:07:18 +08:00 | G8L-211 乳瑪林指南「我的收藏」本人定案續作 START
+
+既有影片館整合及瀏覽發布排除私人收藏，未見獨立收藏結案。control-log 前值 671c1a22e 已推，瀏覽基準 c2605994。Volta 負責 Hub、Confucius 負責遊戲端、L 代記，三者 model=gpt-6.3-astra effort=low。Hooke 負責 UI，model=gpt-6.2-sol effort=low。
+
+依本人定案，Google 登入只查同一 Google 身分，Discord 登入只查同一 Discord 身分，不跨用。帳密登入沿用既有設定綁定的 Google，未連結時引導至設定。僅列本人收藏中有公開影片的項目，沒有 Hub 帳號時提供引導。保留既有登入與授權邊界。僅以合成資料離線核對各登入方式、未連結、無 Hub、跨身分隔離及公開影片篩選。不接真玩家、不動正式、不外送、不配置密鑰。產品分支及提交待回件，本筆未推產品、未部署，待三方離線測試結果。
+
 ## 2027-01-02 18:06:15 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-browse-c2605994
 
 保留 WARN_SERVED_CHANNELS 與 WARN_BOOT_LOG，真 iPhone 未驗，重新整理頁面生效。台灣時間 18:05:39 DEPLOYED_VERIFIED。control-log START 3527f2c69 已推並同步，遠端標籤 G8L-211-rumarin-c2605994 已核。正式 ops/ro-stack/dashboard 下 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 對應 c2605994900d2e83be9fa0fb336e580501eb788e，父 2facce4e。PC10 核四件及備份一致，無重啟，ACTIVE 114/114。result.json SHA256 B0A13BBC59CC308133A091B2EF6A4484C198043AC66EAF3FDA27C9975105F7E5。
