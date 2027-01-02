@@ -1,3 +1,7 @@
+## 2027-01-02 15:27:28 +08:00 | G8L-295 L g295-ui-1525 RESULT HOLD
+model=gpt-6.3-astra effort=low。control-log 前值 367044b78 已推，產品分支未動，未部署。
+健康及進場前置通過，首角 LOGIN_FULL 未通過，timeout=false，原因未定。PC10 及 L 證實首角正常登出，第二角未登入。四角零會話與待命令，四 SQL 鎖已釋、四目錄保留。正常停四程序及庫，兩角存檔版 145/92 各一筆 9001，52 件還原，七埠空，Guard 通過，正式五程序未變。RESULT 1e2412e2。未重開，待中控處理首錯。
+
 ## 2027-01-02 15:21:31 +08:00 | G8L-295 L g295-ui-1525 START
 model=gpt-6.3-astra effort=low。control-log 前值 3a0b4be6c 已推，產品分支未動，未部署。
 新入口已接選角與可見登出。本段限原隔離庫 DB-only 唯讀核兩角 9001 與 1515 保存，交新 observed 及 sync。無新票不啟遊戲，不重測戰鬥。
