@@ -1,3 +1,7 @@
+## 2027-01-02 23:49:05 +08:00 | G8L-211 雙商店裝備顯示離線 START
+model=openai-apikey/gpt-6.2-sol effort=low。 Noether、Hooke。沿 df60cbe9 同版與正式穿戴限制。
+晉傑要求隨身與世界樹商人的購買頁，武器和防具只顯示角色現可穿戴品項，商品中間列攻防和加成。維持販售、交易、售價及平衡。僅離線，未授啟槽或部署。
+
 ## 2027-01-02 23:48:57 +08:00 | G8L-295 卡片免格建置 RESULT
 model=gpt-6.2-sol effort=未確認。 承 START a54652b25。單次 MAP 建置 PASS，候選 643b3778、MAP 24e14a8d。未重編、未開槽、未部署。
 依 Boyle release-check.json 與 verified-output.json。台灣 23:30:31 完成，PID 31308，dirty0，mutex 不存在，獨占讀取成功。
