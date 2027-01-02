@@ -1,3 +1,10 @@
+## 2027-01-02 16:35:59 +08:00 | G8L-295 PC10 DEPLOY RESULT G8L295-9001-1610-1d110c45
+
+保留警示。全站舊版號標記五條及管理頁存取差異前後一致。兩個HTML有動態插入，按原 serveStaticContent 渲染後7/7回傳一致。PA_INIT_NOT_SEEN 已人工核本代 command contract v1 loaded，resetstat 重複為舊版既有，未變更。未載入2人與其餘28職無角色樣本，未計入實測。真重連及一秒量測依本次本人同意以實測及正式回讀替代，未計PASS。
+G8L-295 DEPLOY RESULT G8L295-9001-1610-1d110c45 DEPLOYED_VERIFIED。台灣16:29:52 MAP 41456→47096 正常停啟離線16.94秒、connected 29440不變，16:32:11 Dashboard 27868→25044 正常啟動，環境、健康、各埠及113/113通過，16:33:51生效核畢。AUTH_REJECTED_BY_CHAR/QUARANTINED本代日誌0，正式原生 WORLD_MAP_TELEPORT_CONFIRMED 61 筆，觀察既有傳送未操作玩家。清單同START，三件＝d63e672e30ced54378cdc13fce9dced942314a4c、七件＝1d110c4533c6153f8d0fa27ecb54338a42f6f0b9。備份本輪prev及正式deploy-backups同ID prev，新增一檔ABSENT，skill備份26058 bytes e08ebd06，18表N/A，無還原。兩系技能繼承17+17核符，原14皆無9001，駐留法師系7/7、服事系5/5即時與存檔Lv1 flag0、劍士未誤學。Discord 1551956536715247647 訊息 1588837725933674598 SENT。Web B6BED280、Native 700C4FBC、匿名 27F427DF。證據 C:\Users\Administrator\.codex\builds\G8L-295-9001-only-sp/runs/G8L295-9001-1610-1d110c45。
+
+L 代記 model=gpt-6.3-astra effort=low。control-log START b907fed27aec96b2f638462e1d87afafebc26625 已推並同步，產品分支本筆未動。先前命令表限本代請求及確認時間的查詢未見傳送，61 筆來自本代 MAP 日誌，兩項分列。QUIET 已解除，本次發布結案。
+
 ## 2027-01-02 16:27:53 +08:00 | G8L-295 PC10 DEPLOY START G8L295-9001-1610-1d110c45
 
 L 代記 model=gpt-6.3-astra effort=low。control-log 前值 5813b5ed48ae72905bdf975d7afaa584653451d1 已推，產品分支本筆未動，正式尚未執行。
