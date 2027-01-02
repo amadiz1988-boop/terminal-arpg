@@ -1,3 +1,7 @@
+## 2027-01-02 22:31:57 +08:00 | G8L-300 固定收藏組合 RESULT
+
+model=gpt-6.3-astra effort=medium。G8L-300 入口與第四版計分階段，Web feat/G8L-300-equipment-collection 778485d70efa192e30ffde1c95b7f210f57e2d7f、素材 preview/G8L-300-collection-stories a85a81d3eebb64e053d4af8976d9b2312d25e3c1 均已推送回讀。FIX_MINIMAL 以裝備 ID 去重、固定全組及整體最高階合算，傷害治療、生命魔力、自然恢復各 50%，怪物減傷 15%，移速 12%，六圍各 27。已依 298 原窗口確認在既有 .gear-foot 的 #bagPity 前插入圖鑑，不重綁保底。ops/ro-stack/dashboard/equipment-collection-entry.mjs 的 bindCollectionItem 使用 globalThis.openExchange({equipmentId,returnKey})，回傳 Promise<{returnKey,status}>。BAG 重查背包與資格後才手動預覽，MAIL 實領前不計，UNKNOWN 由 298 查收據，CANCEL 原位返回。尚未接線時保留原服務，無指定介面不顯示兌換按鈕。V8 計分、178 組及 576 次缺件、Node 回傳防重及錯鍵、Chromium 入口與模擬返回、手機與桌面試演通過。未合併、未部署、未動交易。下階段需接 Native V1 掉落清單核定、帳號登錄及批次預覽、掛機保護、角色能力與 298 真實回傳後再隔離聯測。
+
 ## 2027-01-02 22:24:07 +08:00 | G8L-300 固定收藏組合 START
 
 使用者定案第四版並授權實作及與 G8L-298 對接。已回覆原窗口，G8L-300 沿用 feat/G8L-300-equipment-collection 343419d9。先做第四版計分、入口與缺件返回，隔離驗證。保底交易由原窗口負責，不部署、不碰玩家資料。
