@@ -1,3 +1,7 @@
+## 2027-01-02 21:23:44 +08:00 | G8L-295 L 掛機三開關 Native 單次建置 START
+model=gpt-6.3-astra effort=low。control-log 前值 42be26279 已推，產品分支未動，未部署。
+Boyle 依 PC10 核准，只限離線。原件 3d025cf8，父 746a07b7，輸入樹 fcd2f0830fbb046a2a2394634a30fbfea6b6d98c，命令檔、persistent_agent_player.cpp、test-equip-replace.py 三件。正反套 0d8893f3／80591e22，回復 MAP 3b899df1 及 PDB。僅穩定 AUTO_FARM 同圖有效租期，保留兩秒及安全限制。隔離七埠空，無 QUIET，容量 PASS 保留 NEW_BYTES_LIMIT。待原 NativeLock、負載容量、終端、B3 ≤1200、契約及完整來源核符才可 BelowNormal 單次 Release x64 MAP，核 dirty0、PDB、釋鎖。不含卡片或滿車，不啟服。
+
 ## 2027-01-02 21:22:57 +08:00 | G8L-295 L 穩定掛機中免費三開關修正 START
 model=gpt-6.3-astra effort=low。control-log 前值 5fee38997 已推，產品分支未動，未部署。
 PC10 指派。沿 Web 05ad7f77、Native 746a07b7，僅穩定 AUTO_FARM 允許騎乘、獵鷹、手推車直接切換，狩獵不中止，保留原職業、技能、物品保護與同角共用兩秒冷卻。排除手推車滿載。待核穩定掛機正例及其他狀態拒絕、冷卻反例。先離線準備，建置另核，未啟槽。
