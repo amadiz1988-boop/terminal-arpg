@@ -1,3 +1,7 @@
+## 2027-01-02 20:20:26 +08:00 | G8L-300 固定收藏組合 START
+
+G8L-300 缺件來源與圖示試演，素材 preview/G8L-300-collection-stories 基準 5f90dc51f286ee99a44259eaa805b470e1ea9117。按編號核實資料及缺件操作，僅預覽、不部署。
+
 ## 2027-01-02 20:10:48 +08:00 | G8L-295 免費三職真驗 START g295-free-2010
 L model=gpt-6.3-astra effort=low。control-log 前值 085aa76a3 已推，產品分支未動，未部署。
 依 PC10-G295-FREE-2010，G295-free-05ad7f77，限原隔離槽一次。候選 Native 746a07b7、MAP 3b899df1，Web pre-favorites e398b54a 配 05ad7f77 含小地圖，候選推送未核。先查空槽、隔離資料庫空位、排他及回復。未釘本代票不發行、不啟遊戲。
