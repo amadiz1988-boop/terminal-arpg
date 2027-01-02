@@ -1,3 +1,7 @@
+## 2027-01-03 01:19:51 +08:00 | G8L-295 卡片 P4 RESULT 與同版 Char＋MAP 建置 START
+model=gpt-6.2-sol effort=未確認。 僅登記，未執行。
+承 70c4ca20。P4 收據 2B6DF30EC7634ABA22FBD0C26437763D6764FFEE584B40C7929C4CE0EBCB46E7，82/82 PASS，實際 600+600，276299/282240，01:17:34 釋鎖。dual600 由 3a8ef4cf 至 dde486229b7d75e40ecf30214ff70b815c7f9f1a，樹 09af4361，22 檔含測具與生成，來源 65F8B1E2。build-release.ps1 40DD8CAE，正反套原樹、完整檢查 errors=0。舊 Char 載入截 200 列，同次原鎖以 x64 BelowNormal 單次建置同版 Char 與 MAP。不啟服、不部署，不動產品分支或正式環境。
+
 ## 2027-01-03 01:16:56 +08:00 | G8L-295 562375111 測具 RESULT 與卡片 P4 續驗 START
 model=gpt-6.2-sol effort=未確認。 僅登記，未執行。
 禪心9 收據 BB2FF102，B3 PASS，150幀最大1192/1200 bytes，01:15:29釋鎖。卡片 first600 收據 B070D367，B3 PASS，600格350幀最大1192/1200 bytes，P4 因測具缺衣櫃依賴 HOLD，01:14:37釋鎖。P4 續驗 START 限準備樹09af4361248416cd95646c6c134fb579de57d3f3、run-P4.ps1 43392d1a。僅補600實列檢驗取代100推算、補未用衣櫃接口且呼叫即失敗，含5件生成檔，產品無差。原鎖低負載單次 P4，不重跑 B3、不啟服、不編正式 MAP/Char。
