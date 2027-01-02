@@ -1,3 +1,15 @@
+## 2027-01-03 00:07:02 +08:00 | G8L-295 技能79 離線 B3 與 C++ 准入測具 START
+model=gpt-6.2-sol effort=未確認。 Ramanujan model=openai-apikey/gpt-6.2-sol effort=medium。僅限原容量、負載、無衝突及 NativeLock 零等候下，沿 15b1ba108ff69 在獨立離線目錄執行官方 --write --measure 補六份生成檔與 C++ 准入測試，核語義、正反套及來源再封版。原 MAP HOLD 保留，禁止編譯 MAP、啟服或操作正式。下附原 HOLD 原件。
+# G8L-295 十字驅魔 79 Native 建置申請｜第二版 HOLD
+
+model=openai-apikey/gpt-6.2-sol effort=medium。離線登記 `6c4a2fe10`。唯一父 `3a8ef4cf750f873045010be97d38c8334864515a`，候選 `15b1ba108ff69dad7ad551b05eeac41f4d8a8af3`，樹 `a557e1b94c66a464dd1310c07946cf96e39772c3`。原產品兩檔逐位元不變，補兩檔。官方待機原因產物只變 16 個函式、30 個命中位置，語義雜湊不變。測例改驗准入 79，原其他七種拒絕保留。正反套與完整來源 6,236 檔通過，第一版指紋 17/17 通過。容量 PASS，預估 8,864,364,959 bytes，餘 172,213,401,185 bytes，保留 `NEW_BYTES_LIMIT`。
+
+原 `--check --expiry=check` 通過待機段，後拒 `notify-events.json`。乾跑列齊所需額外生成檔 `notify-events.json`、`reason-codes.json`、`command-actions.json`、`result-sites.json`、`notify-fields.json`、`notify-fields.measurement.json`。前五份可判定的語義均一致，來源雜湊需更新。B3 真測由官方 `gen-cmd-contract.py --write --measure --output <獨立目錄>` 編譯離線 MSVC 測具，`tools/ci/fixture-build.py` 明定呼叫端持 `native-build.lock`。C++ 准入測例同用該建置工具。
+
+請 PC10 核准六項生成輸出納入新版，並安排原流程有鎖持有權的建置者，在單一獨立離線工序執行 B3 及一次 C++ 准入測例。無需重驗三開關。完成後封新版、重跑原契約檢查並重新釘選。此件仍不可當可執行 MAP START。MAP 單次建置仍等 PC10 確認新版 START 在 Git 和 Linear 核回，並重核原 QUIET、鎖、容量及負載門檻。
+
+候選 B3、C++ 測具及 MAP 未編譯，未取共享鎖、未啟服、未改正式或控制紀錄。
+
 ## 2027-01-02 23:54:12 +08:00 | G8L-290 道具分類選中底色溢出修正開發 START
 model=gpt-6.2-sol effort=未確認。 僅代記，未改產品、未啟服或部署。
 基準 df60cbe9。手機圖顯示選中裝備卡後底色左下超出外框。限定 gear-page.css 與 index.html 版本，手機及桌面同頁驗分類對齊、選取及不溢出。純靜態，交易與數值不變。卡片免格和三技能保持並行，心神凝聚原 worker 遇 400，已交 Fermat，model=openai-apikey/gpt-6.2-sol effort=low。
