@@ -1,3 +1,9 @@
+## 2027-01-02 17:59:11 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-direct-2facce4e
+
+保留 WARN_SERVED_CHANNELS 與 WARN_BOOT_LOG，iPhone 未實機驗證，現有頁面需重新整理。台灣時間 17:58:18 DEPLOYED_VERIFIED。control-log START 860022248 已推並同步。原標籤 G8L-211-rumarin-2facce4e 已推，正式 dashboard/index.html 與 dashboard/lobby-stage.mjs 對應 2facce4e28823e062d5049ae62d22eabf7aa46cb，父 9dfbf928。PC10 核兩件及備份相符，無重啟，ACTIVE 114/114。result.json SHA256 B8867BCF18643ED29E32F6826AB2BED8C96F37FCC1FA6F4B42747E5716208EE7。
+
+WARN_SERVED_CHANNELS 因 served_channels 空，首頁原始候選與線上轉換結果不同。readback-pc10.json 依正式 serveStaticContent 核對 /index.html 與 /lobby-stage.mjs，均 HTTP 200、same=true，版本與 CSP 相符。WARN_BOOT_LOG PA_INIT_NOT_SEEN，PC10 另核同代 MAP 47096 原日誌有 PersistentAgent: command contract v1 loaded。Discord SENT 1588858974902558792，不重發。L 僅代記，交 PC10 撤 QUIET，無待決策。
+
 ## 2027-01-02 17:56:33 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-direct-2facce4e
 
 尚未執行正式發布，真 iPhone 未驗，刷新後套用。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 a12f1451e 已推。release-rc/direct 來源 2facce4e28823e062d5049ae62d22eabf7aa46cb 父 9dfbf928，遠端標籤 G8L-211-rumarin-2facce4e 已推並核符。僅 ops/ro-stack/dashboard 下 lobby-stage.mjs 與 index.html 兩件靜態檔。plan.json SHA256 1D7FE126722425EDB9D9C00766546F850A32227FA5B60A1E04BD3E8EDF01A989 與同 ID QUIET 核符，未見其他未結發布或重啟鎖。
