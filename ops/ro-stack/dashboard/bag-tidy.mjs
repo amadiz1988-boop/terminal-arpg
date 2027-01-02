@@ -1,6 +1,7 @@
 /* eslint-disable no-undef -- lastState 是 app.js 的共用變數（畫面目前的狀態） */
 // 整理背包 (user, 12/24): the card at the top of the World Tree home, and the sell list. Its two keys open the portable shop and storage over the home (user, 12/25):
 // the character stays where it is and hunts on. The big 商人 and 倉庫 cards below still travel. Nothing is sold before the player presses 賣出.
+import {mountCollectionEntries} from './equipment-collection-entry.mjs';
 import {junkRows, sellLines} from './bag-junk.mjs';
 import {createTradeQueue, stopWhenAway} from './trade-queue.mjs';
 import {createTradeList} from './trade-list.mjs';
@@ -19,6 +20,15 @@ const KEYS = [portable('MERCHANT', 'sell'), portable('KAFRA')]; // 賣雜物, �
 export function mountTidyCard(card) {
   const [bag, junk] = card?.querySelectorAll('small') ?? [], icons = card?.querySelector('.world-tree-tidy-icons'), keys = card?.querySelectorAll('button') ?? [];
   if (keys.length < 2) return () => {}; // a page from before this card
+  // Keep both portable actions until the account-backed book and preview are available.
+  if (mountCollectionEntries(card, globalThis.equipmentCollection)) {
+    junk.textContent = '全帳號共享';
+    icons.replaceChildren();
+    return state => {
+      const used = state?.derived?.inventorySlots, max = state?.derived?.inventoryMaxSlots;
+      bag.textContent = Number.isSafeInteger(used) && Number.isSafeInteger(max) ? `背包 ${used}／${max} 件` : '';
+    };
+  }
   const why = Object.assign(document.createElement('small'), {className: 'world-tree-tidy-why', hidden: true}); why.setAttribute('role', 'status'); card.append(why);
   keys.forEach((key, i) => key.addEventListener('click', () => { why.textContent = KEYS[i](); why.hidden = !why.textContent; }));
   icons.dataset.noDetail = ''; // a glance, not a list: no item window from the home

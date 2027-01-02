@@ -14,20 +14,20 @@ check(themes.filter(t => t.family).length === 172 && full.families.length === 21
 const book = readFileSync(new URL('../docs/g8l-300-collection-recording.md', import.meta.url), 'utf8');
 const lines = book.split('\n').filter(line => /^\| [^|]+ \| \d+ /.test(line));
 check(lines.length === themes.length, 'one recording per story');
-for (const [i, {name, ids, family, share, bonus, value}] of themes.entries()) {
+for (const [i, {name, ids, family, rewards}] of themes.entries()) {
   const [, title, items, reward, story, scene, cue, line] = lines[i].split('|').map(s => s.trim());
   check(title === name && items.split('、').map(s => parseInt(s, 10)).join() === ids.join(), name + ' roster');
   check(story && scene && /^[1-7] 號，.+/.test(cue) && line.includes(name.replace('・','，')) && line.includes('恭喜') &&
     /^[\p{Script=Han}，。！、？]+$/u.test(line), name + ' spoken Chinese');
   const only = seriesPreview(ids).sets[i];
   check(ids.length >= 2 && new Set(ids).size === ids.length && only.complete && !only.missing.length &&
-    (only.value || only.familyValue) && (!family || ids.every(id => series[family].includes(id))), name);
-  check((!family || reward.includes(only.familyBonus + ' +' + share / 100 + '%')) &&
-    (!bonus || reward.includes(bonus + ' +' + value)), name + ' preview');
+    (!family || ids.every(id => series[family].includes(id))), name);
+  const label = Object.entries(rewards).map(([k,v]) => k+' +'+v+('力量敏捷體質智力靈巧幸運'.includes(k)?'':'%')).join('、');
+  check(label === reward && JSON.stringify(only.rewards) === JSON.stringify(rewards), name+' reward');
   for (const id of ids) {
     const other = all.filter(n => n !== id);
     const partial = seriesPreview([...other, ...other]).sets[i];
-    check(!partial.complete && partial.missing.join() === String(id) && !partial.value && !partial.familyValue,
+    check(!partial.complete && partial.missing.join() === String(id) && !Object.keys(partial.rewards).length,
       name + ' missing ' + id);
   }
 }
@@ -37,14 +37,18 @@ check(has('金銀一對', [2610, 2611]) && !has('金銀一對', [2610, 2614, 261
 check(!has('四靈之書・吉芬初卷', [1553, 1554, 1555, 1571]) &&
   has('四靈之書・古城續卷', [1568, 1569, 1570, 1571]), 'separate editions');
 const hammers = seriesPreview([1502, 1505, 1524, 1524]);
-check(hammers.families.find(f => f.name === '錘').value === 0.15 &&
-  hammers.sets.find(s => s.name === '鐵匠三錘').value === 2, 'one registration, two rewards');
-check(!seriesPreview([1502, 1502, 1505, 1520]).families.some(f => f.value), 'no arbitrary three');
-for (const key of ['力量','敏捷','體質','智力','靈巧','幸運','移動速度','怪物減傷'])
-  check(full.sets.filter(t => t.bonus === key).reduce((n, t) => n + t.value, 0) === (key === '怪物減傷' ? 1 : 2), key);
-const sum = key => full.families.filter(f => f.bonus === key).reduce((n, f) => n + f.value, 0);
-check(sum('傷害與治療') === 7 && sum('生命與魔力上限') === 14 && sum('自然恢復量') === 28, 'series cap');
-
+const hammer = hammers.sets.find(s => s.name === '鐵匠三錘');
+check(hammer.rewards.力量 === 4 && hammer.rewards.傷害與治療 === 1.25, 'one registration, two rewards');
+check(!seriesPreview([1502, 1502, 1505, 1520]).sets.some(t => t.complete), 'no arbitrary three');
+check(seriesPreview([...all.slice(0,27),-1,all[0],null,'1502']).stage.percent === 0, 'eligible IDs only');
+check(seriesPreview(all.slice(0,28)).stage.percent === 5, 'progress before group completion');
+check(full.count === 552 && full.stage.percent === 100 && full.sets.every(t => t.complete), 'full');
+check(JSON.stringify(full.totals) === JSON.stringify({
+  傷害與治療:50, 生命與魔力上限:50, 自然恢復量:50, 怪物減傷:15, 移動速度:12,
+  力量:27, 敏捷:27, 體質:27, 智力:27, 靈巧:27, 幸運:27,
+}), 'approved V4 totals');
+check(JSON.stringify(seriesPreview([...all,...all]).totals) === JSON.stringify(full.totals), 'account dedup');
+check(themes.filter(t=>t.grade==='傳說・首領').length === 41, 'boss tier');
 const texts = Object.values(greetings).flat();
 check(texts.length === 18 && new Set(texts).size === texts.length && texts.every(t => /^[\p{Script=Han}，。！、？]+$/u.test(t)), 'Chinese only');
 const hosts = Array.from({length: 7}, (_, i) => ({voice_id: 'test-' + i}));
