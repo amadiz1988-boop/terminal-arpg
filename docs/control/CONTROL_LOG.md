@@ -1,3 +1,11 @@
+## 2027-01-02 17:47:14 +08:00 | G8L-211 影片館隨機切回閃舊守護神 START
+
+本人要求隨機播放時從道具頁回到大廳直接顯示新影片，避免先閃出舊守護神。正式基準 9dfbf9280d814961a26eff8cf8eb27fe5cb53780。唯讀核對 lobby-stage.mjs 指紋 70C8E03A，第 477 行在影片館播放分支內先呼叫 showFilm，再等待目錄載入。
+
+限二至三件靜態檔，修正影片切換體驗並更新首頁版本。下一步離線驗證慢目錄、手動選片優先、撤片、錯誤回復與已備影片復用，保留白名單。不涉及私人收藏、Hub、登入、Native 或資料庫。不啟服務，尚未測試或發布。
+
+L 代記 model=gpt-6.3-astra effort=low。control-log 前值 20fe081c9 已推並同步。本筆未動產品分支，無產品提交。
+
 ## 2027-01-02 17:43:23 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-unified-9dfbf928
 
 保留警示。Dashboard 重啟期間有 Web 重連窗口。WARN_SERVED_CHANNELS 前後兩版均列 /、rainbow-item-search.js 與 /admin/server-ops.html，首頁已按實際渲染核符，後兩項前後完全相同。WARN_BOOT_LOG 的 PA_INIT_NOT_SEEN 已由 PC10 核對當代 MAP 47096 標準輸出 PersistentAgent: command contract v1 loaded。未驗 iOS 實機，本版不含私人收藏。替代驗收依同 ID START，真 Native 重連及一秒雙向不列實測通過。
