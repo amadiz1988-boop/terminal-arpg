@@ -1,3 +1,7 @@
+## 2027-01-03 00:54:59 +08:00 | G8L-295 45 B3 RESULT
+model=gpt-6.2-sol effort=未確認。 本窗僅代記。
+原 B3 PASS，150 幀最大 1192 bytes。台灣 00:52:51.944 已釋鎖，無 mutex、可獨占讀。原 owner API 429，沿用原收據，未重跑或編 MAP。
+
 ## 2027-01-03 00:51:31 +08:00 | G8L-295 十字驅魔79 rev3 隔離驗收 START
 model=gpt-6.2-sol effort=未確認。 僅 190902／2100902，保留 9001。
 沿 f462bac rev3 MAP 5e71edac 與 67 件 isolated-product-pair.json 96A05440。先備 DB-only 讀前值及可逆配對，核等級、JOB、技能、SP、HP、717、資金、原配置及既有授權。45 B3 釋鎖前不開庫，本階段不換檔、啟遊戲、發租或操作正式。
