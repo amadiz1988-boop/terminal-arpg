@@ -1,3 +1,7 @@
+## 2027-01-02 19:46:09 +08:00 | G8L-300 固定收藏組合 RESULT
+
+G8L-300 私有素材分支 preview/G8L-300-collection-stories 已推並回讀 b16640314532370b18570e3521be79cccc43b5d9。[圖文試聽資料夾](https://github.com/amadiz1988-boop/ghost-island-assets/tree/b16640314532370b18570e3521be79cccc43b5d9/previews/G8L-300) 內開啟 gallery.html。保留 7 段試音及 2 張圖，新增 171 段錄音、176 張 GPUtw 插圖。共 178 組，7 位主播，每組一段。錄前 SEPIA 繁中複核，調整 13 則。舊索引漏列導致 3 段額外合成，交付排除副本。Fish 同次時間戳及音檔、圖片與工作流已配對，瀏覽器 178 組解碼通過，搜尋、換頁和字幕跳轉通過。發音抽聽，雷鳴以前和禁咒校勘待複聽。GPUtw 已釋放，餘 0。素材目錄無未提交變更，其他工作區未盤點。未上線，未變更 G8L-298。
+
 ## 2027-01-02 19:36:26 +08:00 | G8L-295 免費三開關 Native 建置 RESULT
 承 START 1d370e98d，control-log 前值 194a1588e 已推。未開隔離槽、未動正式，真實玩家流程驗收及部署未完成。
 Boyle free-d63 建置 PASS。候選 746a07b7c579842af0f8045465dc04cd8e150a99 唯一父提交為正式 d63e672e30ced54378cdc13fce9dced942314a4c，11 檔加 9 件生成物，產品推送狀態未核。騎乘、獵鷹、手推車均免費，同角共用 2000 ms 冷卻。終端及契約 PASS，B3 共 150 幀最大 1192/1200，單次 BelowNormal Release x64 MAP exit 0、dirty0，實檔 SHA256 3b899df17d8bd46545f1ac9e36a5a01ffe500eab704801e65075a372e2cebc51。保留 NEW_BYTES_LIMIT 警示及 188 則 C4819。據交件台灣時間 19:34:53 完成、19:34:59 釋鎖，核回 mutexExists=false、exclusiveRead=true。
