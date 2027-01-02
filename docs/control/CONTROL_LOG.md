@@ -1,3 +1,7 @@
+## 2027-01-02 18:00:43 +08:00 | G8L-300 固定收藏組合 START
+
+model=gpt-6.3-astra effort=high。G8L-300 依使用者要求把系列改成固定成員全收，多拆組合並撰寫北歐及 RO 背景的鬼島原創短篇。feat/G8L-300-equipment-collection 基準 7d18d35b5fcedc236446c4a015c284d43658e886 已推。本次未提交、推送、測試或部署。下一步核對各組缺件、全收與上限。加成待決。
+
 ## 2027-01-02 17:59:11 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-direct-2facce4e
 
 保留 WARN_SERVED_CHANNELS 與 WARN_BOOT_LOG，iPhone 未實機驗證，現有頁面需重新整理。台灣時間 17:58:18 DEPLOYED_VERIFIED。control-log START 860022248 已推並同步。原標籤 G8L-211-rumarin-2facce4e 已推，正式 dashboard/index.html 與 dashboard/lobby-stage.mjs 對應 2facce4e28823e062d5049ae62d22eabf7aa46cb，父 9dfbf928。PC10 核兩件及備份相符，無重啟，ACTIVE 114/114。result.json SHA256 B8867BCF18643ED29E32F6826AB2BED8C96F37FCC1FA6F4B42747E5716208EE7。
