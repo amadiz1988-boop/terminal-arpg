@@ -1,3 +1,9 @@
+## 2027-01-02 16:39:40 +08:00 | G8L-211 L rumarin-1650 隔離驗收 START
+
+model=gpt-6.3-astra effort=low。L 單寫 control-log 前值 003c22519326c932521c1ea6bb64ce021baad0cd 已推。來源 feat/G8L-211-rumarin-guide-release 候選 e97450f77d546c5442a966df57863359c2d41f1a，配對 Web 1d110c45 與 Native d63e672e，隔離清單 C1C93A1D。本筆未推產品，無正式部署。
+
+限原槽 190101，Popper 唯一正常登入，Hooke 交影片館八件。先核 9001、SP、首頁、還原與執行入口，齊備後才開隔離庫核前值。新票及原雙鎖後才准單次隔離 Dashboard 在 300 秒內最多兩次 GET https://vote.g8land.com/api/mzpub?list=1，禁止轉址與帳密。只驗影片館，不狩獵，不沿用舊票。待驗同頁播放與返回、正常登出及逐件還原，缺件維持停機。
+
 ## 2027-01-02 16:35:59 +08:00 | G8L-295 PC10 DEPLOY RESULT G8L295-9001-1610-1d110c45
 
 保留警示。全站舊版號標記五條及管理頁存取差異前後一致。兩個HTML有動態插入，按原 serveStaticContent 渲染後7/7回傳一致。PA_INIT_NOT_SEEN 已人工核本代 command contract v1 loaded，resetstat 重複為舊版既有，未變更。未載入2人與其餘28職無角色樣本，未計入實測。真重連及一秒量測依本次本人同意以實測及正式回讀替代，未計PASS。
