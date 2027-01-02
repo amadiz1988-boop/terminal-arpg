@@ -1,3 +1,7 @@
+## 2027-01-02 11:32:03 +08:00 | G8L-295 L SP 單次隔離聯測 START
+model=gpt-6.3-astra effort=medium。control-log 前值 4545b7698 已推，產品分支未動，未部署。
+PC10 授權原槽 190101。先核停妥、回復、容量及原件，備份接入 EOF、原池守門與同頁可見 IAB_TEST_API，保留產品三檔。等待 Popper 真租入口與 Noether 同頁就緒，未開庫、未登入、未實測。
+
 ## 2027-01-02 11:28:37 +08:00 | G8L-295 L SP 單次 EOF 離線 RESULT，真重連待驗
 PC10 代記，control-log 前值 ba72420ff 已推。測角範圍僅 190101。候選 dashboard BF502E4B 已整合 Popper 路由 6BE8702C，manifest BBA05000DE2EC6B2D9965FFF4213B33E54E0C66619D1405B51CB773AA6A050C7，10 件雜湊相符。
 原 broker 與 relay 記憶體測試通過，涵蓋 10 個收據反例、程序代次、14 個忙碌及身分反例、正常關閉一次、拒重複與路由。L-EOF-CLOSED 僅證關閉。待另驗新連線、訂閱、非重播 FULL 及同頁實收。未接 Noether API 測試頁，未新增 HTTP，未改原槽或正式，未啟服、未部署。
