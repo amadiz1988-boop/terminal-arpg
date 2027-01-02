@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>草原實機測試</title>
+<meta name="claude:search" content="在手機上量草原場景畫一格要幾毫秒的測試頁。按下快測會自動走一段路，比較最早的版本和現在，再一項一項關掉，找出哪一塊最花時間；另有五分鐘發熱測試。上半是會動的手繪風草原，下半是深綠色面板、長條圖和可以複製的結果。也叫效能測試、跑分、benchmark。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{color-scheme:dark;margin:0;background:#0f2e1c;color:#f3efd9;font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;grid-template-rows:42% minmax(0,1fr);overflow:hidden}
+#stage{position:relative;overflow:hidden;background:#7fb84a}#stage canvas{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 42%}
+#say{position:absolute;left:16px;bottom:12px;max-width:calc(100% - 32px);background:#0f2e1ce6;border-radius:10px;padding:6px 12px;font-size:15px}
+#bar{position:absolute;left:0;bottom:0;height:5px;width:0;background:#ffd23f}
+main{overflow-y:auto;padding:18px 16px 40px;-webkit-overflow-scrolling:touch}main>*{max-width:720px;margin-inline:auto}
+h1{font-size:32px;line-height:1.1;margin-block:0 8px;font-weight:800}h2{font-size:21px;line-height:1.3;margin-block:32px 6px}p{margin-block:0 12px}ul{margin-block:0 16px;padding-left:1.2em}
+button,label.pick{font:inherit;font-weight:700;min-height:48px;border-radius:12px;border:2px solid #f3efd9;background:none;color:#f3efd9;padding:8px 16px;cursor:pointer}
+#go{display:block;width:100%;background:#ffd23f;border-color:#ffd23f;color:#1b2a10;font-size:19px;min-height:56px}button:disabled{opacity:.45}button:focus-visible,label:focus-within{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-block:0 14px}.pick{display:inline-flex;align-items:center;gap:8px}.pick input{width:18px;height:18px;margin:0;accent-color:#ffd23f}
+.bars{display:grid;gap:12px;margin-block:10px 0;padding:0;list-style:none}.bars div{display:flex;justify-content:space-between;gap:12px}.bars b{white-space:nowrap}.bars i{display:block;height:14px;border-radius:4px;background:#9ccf5a;margin-top:3px}.bars .old i{background:#e9a35a}.bars .now i{background:#ffd23f}
+small{font-size:14px;color:#c9d3b4}#text{width:100%;height:220px;font:14px/1.5 ui-monospace,Menlo,monospace;background:#091f13;color:#f3efd9;border:1px solid #4f7a55;border-radius:10px;padding:10px}a{color:#ffd23f}
+#err{white-space:pre-wrap;background:#7a1f17;border-radius:10px;padding:10px;font-size:14px;overflow-wrap:anywhere}[hidden]{display:none!important}
+@media(min-width:900px){body{grid-template:100%/minmax(0,46%) minmax(0,1fr)}main{padding:40px 32px}}
+</style></head><body>
+<div id="stage"><div id="say" role="status">載入草原…</div><div id="bar"></div></div>
+<main>
+<h1>草原實機測試</h1>
+<p>按一下就會自己跑，大約 3 分鐘。跑的時候不要切到別的畫面。</p>
+<ul><li>關掉低電量模式，先不要充電</li><li>自動鎖定改成「永不」（測完記得改回來），亮度固定</li><li>手機先放涼，結果才準</li></ul>
+<div class="row"><button id="go" disabled>開始快測</button></div>
+<div id="err" hidden></div>
+<section id="found" hidden>
+<h2 id="head"></h2><ul class="bars" id="versus"></ul>
+<h2>哪一塊最花時間</h2><p><small>把那一塊關掉，少掉的時間就是它大約的份量。加起來不會剛好等於整格。<span id="slack"></span></small></p><ul class="bars" id="cost"></ul>
+<h2>照螢幕速度走</h2><p id="live"></p>
+</section>
+<h2>發熱測試（5 分鐘）</h2>
+<p>用每秒 60 格一直走，每 10 秒記一次。最後看有沒有越跑越慢，再問你手機燙不燙。兩種影子畫法各跑一次最好，中間讓手機放涼。</p>
+<div class="row"><label class="pick"><input type="radio" name="how" id="how3" value="3" checked>影子拆三格</label><label class="pick"><input type="radio" name="how" id="how1" value="1">影子不拆</label></div>
+<div class="row"><button id="heat" disabled>開始發熱測試</button><button id="stop" hidden>停下來</button></div>
+<div id="ask" hidden><p>現在手機摸起來怎樣？</p><div class="row"><button data-warm="不燙">不燙</button><button data-warm="溫溫的">溫溫的</button><button data-warm="燙">燙</button></div></div>
+<section id="hot" hidden><ul class="bars" id="trend"></ul></section>
+<section id="give" hidden><h2>把結果傳回來</h2><p>按複製，貼回對話就好。</p><div class="row"><button id="copy">複製結果</button><button id="wipe">清掉重來</button></div><textarea id="text" readonly aria-label="結果文字"></textarea></section>
+<p><small>草原的著色公式和擺放來自 <a href="https://github.com/andrewtdiz/anime-meadow">anime-meadow</a>（andrewtdiz，MIT 授權，<a href="THIRD_PARTY_NOTICES.txt">授權全文</a>）。</small></p>
+</main>
+<script src="bench.js"></script>
+</body></html>
