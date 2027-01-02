@@ -1,3 +1,15 @@
+## 2027-01-03 00:56:05 +08:00 | G8L-295 心神凝聚45 MAP 建置 START
+model=gpt-6.2-sol effort=未確認。 限候選 360b525b，與 9 B3、79 隔離錯開。未得 PC10 交接勿啟。
+# G8L-295 心神凝聚 45 MAP 建置申請｜待獨立 START
+
+僅心神凝聚 45。最終候選 `360b525bdf0b5ebb28e70f00835060ab17490692`，樹 `f57a027ef68842560c40bd22fe62de0e03d961a3`，唯一父 `3a8ef4cf750f873045010be97d38c8334864515a`。原六個產品檔位元不變，`status.cpp` SHA256 `23c08f49567679ebe8e2c0fdf84cf67e31710e4777f69647650a9eefbef58a5c`。納入兩個已驗工具補件及原 B3 官方六份生成檔。五份生成檔除來源綁定與允許的量測欄位外語義不變，待機原因表逐位元不變。未混 79、114、免格、Web 或其他候選。
+
+沿用已核回 B3 START Git `e9b68311491904380ea3ff09e5050715d5831eb1`、Linear `d7c48b72-1b8e-4b84-83f7-7acc329973d4`。原單次 B3 真測 150 幀最大 1192／1200 bytes，45 的被動欄觀測 172 bytes。NativeLock `cdcc0f914a8345b4ae312dff0ed1e503` 於台灣 2027-01-03 00:52:51 +08:00 正常釋放，互斥鎖已不存在且檔案可獨占開啟。本輪未取鎖或重跑。封版後官方 `--check --expiry=check` 為 `errors=0`。
+
+合成正套重建候選，反套回父樹 `3f1c955fc29ee9072390b3202f3c381c212d50f1`，兩個補件與六份生成物可單獨查 `input/b3-supplement.patch`。完整 6,236 檔逐件核符。ZIP SHA256 `9edd7966ffb1291045c47c79ce94f252a727b3d2aa1091f7c2abb76fe9d5a4ef`。正套 `aacdf37053a7ba28b1bfcbc7aeb40ea375e01b42d6589b36c1d39bc300493c2b`、反套 `6a4f60674bf051f1de7b46eafe06b6eb1a73b8ef309c110f095f32598b1c3e42`。父版 MAP／PDB 與 MAP 戳記已核。容量 PASS，預估 8,864,351,253 bytes，餘 168,831,159,275 bytes，保留 `NEW_BYTES_LIMIT`。
+
+PC10 核回此版 MAP START Git／Linear 後才可執行 `./build-release.ps1 -CandidateSha 360b525bdf0b5ebb28e70f00835060ab17490692`。先核 QUIET、其他編譯及隔離服務，NativeLock 零等待，鎖下 CPU ≤75％、可用實體 ≥6144 MiB、commit ≥8192 MiB、C 至少 9 GiB 且保留 100 GiB。通過後 BelowNormal 單次 MAP Release x64，交 MAP／PDB、PE x64、dirty0、回復及釋鎖收據。未編 MAP、未啟服、未部署、未改正式或控制紀錄。
+
 ## 2027-01-03 00:55:08 +08:00 | G8L-295 禪心 9 B3 START
 model=gpt-6.2-sol effort=未確認。 本窗僅代記。
 依 G8L-295-mg9-b3-prep/START-request.md。產品 39022046，工具 d6b9694f。原容量及負載門檻、NativeLock 零等待、BelowNormal、240 秒有界單次離線 B3。MAP 另件，不啟服。
