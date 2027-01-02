@@ -1,3 +1,8 @@
+## 2027-01-02 12:49:24 +08:00 | G8L-295 PC10 DEPLOY START G8L295-sp-41c2a518-1240
+不確定事項：靜態前端由玩家下次載入生效，正式回讀待驗。
+限狩獵設定依技能等級顯示 SP。來源 41c2a51899cbf7637e5c9db0a7034c611555be6b 已核遠端 refs/tags/G8L-295-hunt-sp-41c2a518，父 bdf2589f。dashboard/hunt-settings.js 與 index.html、poc/supply-weight-v1/index.html 共三檔。Boyle 獨立審查 PASS，原 27 項及手機 320/360/390、1240 A750 新 Native FULL、同窗雙向 54/52ms PASS，compare 9c2e07e4，收班 ec6b4682。Guard、容量 PASS，QUIET 已立。預演零阻塞，ACTIVE 109 固定，僅靜態免重啟，DB 18 表不適用。依 deploy-211 同次備份與回復，核健康、實送模組及兩頁版本，成功才公告。
+L 代記，model=gpt-6.3-astra effort=medium。control-log 前值 1b6c6c55f 已推。核無其他未結部署及重啟鎖，PC10 待同步後執行。
+
 ## 2027-01-02 12:46:28 +08:00 | G8L-295 L SP sp-pw-1240 RESULT 計時通過，已還原
 model=gpt-6.3-astra effort=medium。control-log 前值 8e9a20c95 已推，產品分支未動，未部署。
 原隔離同角同版單窗，啟動 rev86、停止 rev88 同版本命令及幀與 DB 首樣相符，按下到畫面 54／52ms，伺服器至畫面各 7.5ms。獨立量測 9c2e07e4 MATCHED_WITHIN_1000_MS，父程序 exit 0。正常登出停機釋鎖，隔離庫收班 90/88，七埠空，七件、三件、31 支援及 16 原缺件還原，正式五服務與 Sentinel 不變。收據 ec6b4682，交中控，未部署。
