@@ -1,3 +1,7 @@
+## 2027-01-02 15:07:51 +08:00 | G8L-295 L g295-ui-1510 START
+model=gpt-6.3-astra effort=low。control-log 前值 a216f077f 已推，產品分支未動，未部署。
+沿 37709 收班與 post1435-rc 準備 9001 雙角 UI。先核原槽，執行方就緒後僅開隔離庫讀新保存、技能與生命；待新窗雙票及鎖後才可啟遊戲。無交接正常停庫，不重跑戰鬥。
+
 ## 2027-01-02 15:04:40 +08:00 | G8L-295 Boyle 狩獵設定保存與採集怪排除單次建置 RESULT PASS
 對應 L START 390c2441fa7945c7ee5338191d3efc45d9bbb4da，Linear b8a07b85-0f21-473a-b78e-dcfbcc890a45。交 L 代記。唯一父 7c9974c937d45011fb617a92dd35ea2ca5a5fa11，七檔 b6745a8b261f1fe2dbdbe2256a6f798f235c567d，另八份必要契約（含手分類 reject-sites U，CAS 提交後讀回失敗無法保證未寫入），最終 tree f57e075300f74bc655b5e5590ae301c3a97ad565，本地單提交 994a31a5bbcb3b1a2e3d23ecdb6dd39c892cc244。未混入 G8L-287。6236 份來源、反套、bundle、原 MAP 00fe6c0d 與符號核對。首次契約工具缺 origin/main，在量測前退出，改用原唯讀 e1f776b9 基準後 B3 49 keys、200 slots、150 frames、1180/1200，契約 errors=0。
 14:57:54 至 15:04:34，單次 BelowNormal Release x64 MAP，CPU 21%，實體可用 6843 MiB，容量 PASS 含 NEW_BYTES_LIMIT，餘 185752195072 bytes。MSBuild exit 0，188 筆 C4819。三變更單元編譯連結、core、PE x64 和 git_994a31a5bbcb3b1a2e3d23ecdb6dd39c892cc244_dirty0_20270102T065753Z 驗證通過。MAP SHA256 05b7bb435789db173d9345bf09c4fc102f95c4eeac6602105c8496cf9028941c。native-build-receipt.json SHA256 87e926f2dfc313b25a8bbd4e4b9f202b6be90f0f0999af86e226e928366e0e11。15:04:40 release-check.json 核 26bd34e773024cb897f1e59cfa8746ac 已釋鎖，STALE、mutex 不存在、獨占讀取通過。未推送、部署、啟服或實角驗收。配對須同步本版命令表和 Noether Web。
