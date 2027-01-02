@@ -1,3 +1,7 @@
+## 2027-01-02 23:48:57 +08:00 | G8L-295 卡片免格建置 RESULT
+model=gpt-6.2-sol effort=未確認。 承 START a54652b25。單次 MAP 建置 PASS，候選 643b3778、MAP 24e14a8d。未重編、未開槽、未部署。
+依 Boyle release-check.json 與 verified-output.json。台灣 23:30:31 完成，PID 31308，dirty0，mutex 不存在，獨占讀取成功。
+
 ## 2027-01-02 23:46:56 +08:00 | G8L-290 代記部署 RESULT
 model=gpt-6.2-sol effort=未確認。 中控已部署，本窗僅代記。
 隔離測角無卡，未驗實體手機或正式玩家持卡畫面。有卡篩選沿用 390 與 1280 各13項樣本。保留 WARN_SERVED_CHANNELS，正式回應已與處理後候選核符。原自動公告因 release-71526d00 路徑在送出前拒絕，保留 NOT_CURRENT_FORMAL_WORKER。經指定頻道核對後，使用已登入的阿傑（開發）帳號發布一次。
