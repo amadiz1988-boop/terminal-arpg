@@ -1,3 +1,7 @@
+## 2027-01-02 11:51:59 +08:00 | G8L-295 L SP sp-pw-1152 單次聯測 START
+model=gpt-6.3-astra effort=medium。control-log 前值 bccac8a2f 已推，產品分支未動，未部署。
+PC10 轉達本人同意。僅原隔離槽 190101，SP-41c2a518，單一 Playwright 本機普通登入，同頁工具、A750、真重連及起停延遲，測後正常關閉。等新版守門核符再備份接入七件，父程序及正常收班就緒前不開服。未取租、未實測。
+
 ## 2027-01-02 11:42:33 +08:00 | G8L-295 L SP 分時代記 Boyle VITALS 單次建置 RESULT
 model=gpt-6.3-astra effort=medium。control-log 前值 0b73d0963 已推，產品分支未動，未部署。
 39b1f8cb 單父 e4eb3cc2，11:41:52 Release x64 MAP PASS，低優先度，退出碼 0，C4819 警告 188 次。建置收據 51e96395815cc2b630653620595ff83cf43b290ed1f09733d84829f08b237935，輸出核對 82a749e12357f8e9bc36f63d10c065690d6ac647a535456e86fd8606292c14fc，MAP 實讀 a652003d7c343ac423bd8e1d7897da83ed052ba3356695c6594c5e99c30da400。釋鎖檢查 ba69a0079a26e273594934f290ea0420f8710042006f0b1e030b500c88d3e2d5，runId 4cc4753cd90542328a9a61a47d4a0812，metadata STALE、mutexExists=false、exclusiveRead=true。未部署，玩家即時刷新待驗。
