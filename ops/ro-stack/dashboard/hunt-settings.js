@@ -221,6 +221,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     return card('一般設定', '', general);
   }
 
+  function spLabel(skill, level) {
+    const costs = skill.resources?.spCostByLevel;
+    const cost = Array.isArray(costs) && Number.isInteger(level) && level > 0 ? costs[level - 1] : undefined;
+    return ' <small style="display:inline-block">SP 消耗：' +
+      (Number.isSafeInteger(cost) && cost >= 0 ? cost + '（基礎值）' : '資料不足') + '</small>';
+  }
+
   function skillPanel() {
     const c = view.combat;
     const candidates = jobSkills();
@@ -230,7 +237,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
       const max = attacks.find(entry => entry.id === skill.skillId)?.learned;
-      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level, sub: 'SP 高於 ' + skill.sp + '%' + (skill.mobs > 1 ? '、範圍內有 ' + skill.mobs + ' 隻怪以上' : '') + '時施放',
+      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level + spLabel(info, skill.level), sub: 'SP 高於 ' + skill.sp + '%' + (skill.mobs > 1 ? '、範圍內有 ' + skill.mobs + ' 隻怪以上' : '') + '時施放',
         ctl: sw('combat.attackSkills.' + index + '.enabled'),
         below: (max ? stepper('combat.attackSkills.' + index + '.level', [1, max, 1]) : '') +
           chips('combat.attackSkills.' + index + '.sp', LIMITS.skillSp.map((value, i) => [value, (i ? '' : 'SP ') + value + '%'])) +
@@ -239,7 +246,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     }).join('');
     const recoveryRows = c.recoverySkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
-      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✚', title: esc(info.name), sub: 'HP 低於 ' + skill.hp + '% 時施放',
+      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✚', title: esc(info.name) + ' Lv ' + skill.level + spLabel(info, skill.level), sub: 'HP 低於 ' + skill.hp + '% 時施放',
         ctl: sw('combat.recoverySkills.' + index + '.enabled'),
         below: chips('combat.recoverySkills.' + index + '.hp', LIMITS.recoveryHp.map((value, i) => [value, (i ? '' : 'HP ') + value + '%'])) +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
@@ -286,7 +293,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
             sub: c.backupId && !hasBackup ? '原備用技已不可用，請重新選擇。'
               : '主力都放不出來時才補位，只有備用格免耗 SP。同一招會自動移到最後選的位置。只用普攻時停用。',
             below: chips('combat.backupId', [[0, '不使用'], ...backup.map(skill =>
-              [Number(skill.id), esc(skill.name) + ' Lv ' + skill.learned +
+              [Number(skill.id), esc(skill.name) + ' Lv ' + skill.learned + '・SP 消耗：0' +
                 (c.attackSkills.some(row => row.skillId === Number(skill.id)) ? '・移至備用' : '')])]) }) : '',
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
@@ -364,7 +371,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       items = (recovery ? jobSkills() : attackCandidates()).filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
         (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
-          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned +
+          row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned + spLabel(skill, skill.learned) +
             (!recovery && huntBackup() && view.combat.backupId === Number(skill.id) ? '・移至主力' : ''), ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
     } else if (MOB_LISTS[ui.sheet]) {
