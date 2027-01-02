@@ -1,3 +1,7 @@
+## 2027-01-02 10:51:37 +08:00 | G8L-295 L 9001 1050 PAY17 START 正常倍率隔離單窗
+model=gpt-6.3-astra effort=medium。control-log 前值 6554c594d 已推。產品分支未動，未部署。
+依 PC10 本次授權，1035 收班 fb1a1b11、成對 04e3bcd1，g295-pay-1050 僅原兩角與 d63e672e。先核原檔、守護及 3308 獨占交 observed，待新原件與四鎖後依九步正常啟停還原。倍率 100，DIRECT 僅政策，保留世界樹無步行路線，實際抵達與受擊另驗。Popper 唯一執行，未啟動或部署。
+
 ## 2027-01-02 10:41:10 +08:00 | G8L-295 L 9001 1050 離線 RESULT 待確認 DIRECT 定義，維持停機
 model=gpt-6.3-astra effort=medium。control-log 前值 8828e6887 已推。產品分支未動，未部署。
 g295-pay-1050 未啟庫或取租。1035 雙收據與技能、OFFLINE-PAY 檔案核符。法師18世界樹 HP127/178，服事19南門714/714。預設 Base 倍率100、兩起點傳送費用0。南門步行圖6跳，世界樹 policy DIRECT 但 route=null、no_direct_route。原 hunt.target 由 Native farm_go 依現況判定補給或傳送。已交 PC10 對齊 direct 欄位，未簽健康或實戰通過，當代生命與冷卻待實際讀回。
