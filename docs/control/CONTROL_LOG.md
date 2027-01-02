@@ -1,3 +1,7 @@
+## 2027-01-02 20:29:53 +08:00 | G8L-300 固定收藏組合 RESULT
+
+G8L-300 私有素材 preview/G8L-300-collection-stories 已推並回讀 eece1cb1725ac3a297052330bd1318a38d4baca8。手機版沿用部署手札紙張和 wash 水彩邊緣，離線預覽用遮罩與紙面混色。FIX_MINIMAL 缺件誤顯彩色改成灰暗並標未收，收齊還原。已測試灰階、收齊、翻卷、放大原圖、缺件來源及原操作。附 phone-missing、phone-source、phone-unlocked 三張 Chromium 393×852 截圖。無實機驗收與部署。素材目錄乾淨，其他工作區未盤點。
+
 ## 2027-01-02 20:29:24 +08:00 | G8L-295 L 免費三職 g295-free-2010 HOLD 與同批續驗 START
 model=gpt-6.3-astra effort=low。control-log 前值 bc8519619 已推，產品分支未動，未部署。
 承 abf24b417，隔離三新手完成發行。啟動器等待輸出逾時，未啟 Web、未登入或送 GM。原三角隨 Native 自動 IDLE，七鎖核零會話零命令後正常保存停三服，原四角熱態至保存技能、背包與金錢一致，位置及 SP 差異列 resume-baseline 669acbe7。PC10 971ade10 核准同批續用，僅封存原失敗證據並重取七鎖，保護舊角無操作，僅新三角測試，原期限不變。未驗收，待結果。
