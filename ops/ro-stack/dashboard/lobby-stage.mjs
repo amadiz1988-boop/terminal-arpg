@@ -16,7 +16,7 @@ import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
 import {lobbyEye} from './lobby-eye.mjs';
 import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
 
-import { mountRumarinGuide, guideWantsPlayback } from './rumarin-guide.mjs';
+import { chooseRandomGuide, createGuidePreparation, guideWantsRandom, hubWorks, lastGuideClip, mountRumarinGuide, guideWantsPlayback } from './rumarin-guide.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('rotate'))
@@ -163,20 +163,57 @@ let covered = false;
 export const sceneryCovered = () => covered; // the watcher's cached answer: read every frame
 
 export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null, guideHubOrigin = null, guideSearchTerms = null } = {}) {
-  let guide, guideLoad;
+  let guide, guideLoad, guideOpen = false, guideEntryPending = false;
+  const preparation = createGuidePreparation();
+  const readCatalog = signal => fetch('/api/lobby/rumarin-catalog', {cache:'no-cache',signal}).then(r => {
+    if (!r.ok) throw new Error('公開目錄暫時無法讀取');
+    return r.json();
+  });
+  const entryId = () => Number(globalThis.stateWriter?.recoveryScope?.()?.charId);
+  let warm, attemptedOwner;
+  const clearWarm = () => { warm?.controller.abort(); warm = null; preparation.clear(); };
+  function warmEntry() {
+    if (!guideHubOrigin || !game?.classList.contains('hidden')) return;
+    const owner=entryId();
+    const loading=document.getElementById('authLoading');
+    const confirmed=loading && !loading.classList.contains('hidden') &&
+      loading.querySelector('#authLoadingMessage')?.textContent.startsWith('登入成功');
+    const select=document.getElementById('characterSelectForm');
+    const choosing=select && !select.classList.contains('hidden');
+    if (!Number.isSafeInteger(owner) || owner<=0 || (!confirmed&&!choosing)) {
+      if (warm && (!confirmed&&!choosing || owner!==warm.owner)) clearWarm();
+      attemptedOwner=null;
+      return;
+    }
+    if (warm && warm.owner!==owner) clearWarm();
+    if (!guideWantsRandom() || attemptedOwner===owner) return;
+    attemptedOwner=owner;
+    const controller=new AbortController();
+    const request={owner,controller};
+    warm=request;
+    request.promise=readCatalog(AbortSignal.any([controller.signal,AbortSignal.timeout(7000)]))
+      .then(catalog=>{
+        if (!controller.signal.aborted && entryId()===owner && guideWantsRandom()) {
+          const clips=hubWorks(catalog,guideHubOrigin).flatMap(work=>work.subs.flatMap(sub=>sub.items));
+          if (!preparation.id) preparation.prepare(chooseRandomGuide(clips,lastGuideClip()));
+        }
+        return {catalog};
+      },()=>null);
+  }
   const loadGuide = () => {
     if (!guideHubOrigin) return Promise.resolve(false);
     if (guideLoad) return guideLoad;
     const owner = guide;
+    const cached = warm?.owner===entryId() ? warm : null;
+    if (warm && !cached) clearWarm();
+    warm=null;
     guideLoad = Promise.all([
-      fetch('/api/lobby/rumarin-catalog', {cache:'no-cache'}).then(r => {
-        if (!r.ok) throw new Error('公開目錄暫時無法讀取');
-        return r.json();
-      }),
+      cached ? cached.promise : readCatalog(AbortSignal.timeout(7000)).then(catalog=>({catalog})),
       import('./mz-search-core.js').then(() => fetch('/mz-search-terms.json').then(r => r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([catalog, terms]) => {
+    ]).then(([result, terms]) => {
       if (guide !== owner) return false;
-      owner.updateCatalog(catalog, terms);
+      if (!result) throw new Error('公開目錄暫時無法讀取');
+      owner.updateCatalog(result.catalog, terms);
       return true;
     }).catch(() => {
       if (guide === owner) owner.showCatalogError();
@@ -279,8 +316,8 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
     else if (act === 'ok' && entry && Number(entry) > 0) { askConfirm(); return; }
     syncPad();
   };
-  const closeFlyout = () => { closeDialog(); ui.flyout.hidden = true; ui.list.hidden = true; view = []; ui.show.setAttribute('aria-expanded', 'false'); };
-  const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); void renderCard(); void loadGuide(); };
+  const closeFlyout = () => { closeDialog(); ui.flyout.hidden = true; ui.list.hidden = true; guideOpen = false; ui.list.classList.remove('is-rumarin'); view = []; ui.show.setAttribute('aria-expanded', 'false'); };
+  const openFlyout = () => { ui.flyout.hidden = false; ui.show.setAttribute('aria-expanded', 'true'); void renderCard(); };
   const announce = text => {
     ui.hint.textContent = text; ui.hint.classList.remove('show');
     void ui.hint.offsetWidth; // restart the CSS fade when tapped again
@@ -318,6 +355,8 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
   };
   const visibleGroups = () => view.at(-1)?.groups ?? groups;
   const renderList = () => {
+    if (guideOpen) return;
+    ui.list.classList.remove('is-rumarin');
     const rows = [], current = choice.sin, group = view.at(-1);
     if (group) {
       const back = el('button', 'lobby-back'); back.type = 'button'; back.dataset.lobbyBack = '';
@@ -345,6 +384,12 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
         rows.push(line);
       }
     }
+    if (!group && guide) {
+      const row = el('div', 'lobby-row'), item = el('button', 'lobby-item');
+      item.type = 'button'; item.dataset.lobbyGuide = '';
+      item.append(el('span', 'lobby-item-label', '乳瑪林指南'), el('span', 'lobby-item-more', '›'));
+      row.append(item); rows.push(row);
+    }
     const scroll = ui.list.scrollTop;
     ui.list.replaceChildren(...rows); ui.list.scrollTop = scroll;
   };
@@ -356,6 +401,12 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
     saveChoice(choice);
   };
 
+  const keepGuardian = () => {
+    const replaceFilm = Boolean(guide?.playing || preparation.id);
+    if (guideEntryPending || replaceFilm) guide.resumeOriginal();
+    guideEntryPending = false;
+    return replaceFilm;
+  };
   const onClick = event => {
     const target = event.target;
     const paneBtn = target.closest?.('.lobby-pane-btn'), item = target.closest?.('.lobby-item');
@@ -369,17 +420,28 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
       else { ui.confirm.hidden = true; ui.pad.hidden = false; }
     } else if (target.closest?.('.lobby-show')) {
       if (ui.flyout.hidden) openFlyout(); else closeFlyout();
+    } else if (target.closest?.('[data-lobby-guide]')) {
+      guideOpen = true;
+      ui.list.classList.add('is-rumarin');
+      ui.list.replaceChildren(guide.view);
+      guide.view.querySelector('header button').focus();
+      void loadGuide();
     } else if (paneBtn) { // 清單: a second tap folds the list
-      if (!ui.list.hidden) { ui.list.hidden = true; view = []; } else void openList();
+      if (!ui.list.hidden) { ui.list.hidden = true; guideOpen = false; ui.list.classList.remove('is-rumarin'); view = []; } else void openList();
     } else if (target.closest?.('[data-lobby-back]')) {
       view.pop(); renderList();
     } else if (item?.dataset.group) {
       view.push(visibleGroups().find(group => group.id === item.dataset.group)); renderList(); ui.list.scrollTop = 0;
     } else if (item) { // a character version: it becomes the current guardian (saved), and the flyout folds
-      if (item.dataset.show === choice.sin) { closeFlyout(); return; }
+      if (item.dataset.show === choice.sin) {
+        closeFlyout();
+        if (keepGuardian()) void showFilm({keepGuide:true});
+        return;
+      }
       const now = Date.now();
       if (now - lastSwitch < SWITCH_COOLDOWN_MS) { announce('切換太快了，請等一秒再換'); return; }
       lastSwitch = now;
+      keepGuardian();
       choose({ sin: item.dataset.show }); closeFlyout(); void showFilm();
     } else if (target.closest?.('.lobby-eye')) {
       const off = body.classList.toggle('lobby-eye-off');
@@ -400,22 +462,32 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
     ui.bar.addEventListener('click', onClick);
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel
-    if (Array.isArray(guideClips) || guideHubOrigin) guide = mountRumarinGuide({ menu: ui.flyout, panel, clips: guideClips ?? [],
+    if (Array.isArray(guideClips) || guideHubOrigin) guide = mountRumarinGuide({ panel, preparation, onBack: () => {
+      guideOpen = false; renderList(); ui.list.querySelector('[data-lobby-guide]')?.focus();
+    }, clips: guideClips ?? [],
       catalog: guideCatalog, hubOrigin: guideHubOrigin, searchTerms: guideSearchTerms,
-      notify: announce, onPrepare: () => { releaseFilm(); stage.hidden = true; }, onShow: shown => {
+      notify: announce, onPrepare: () => { stage.querySelector('video')?.pause(); }, onShow: shown => {
         if (shown) { closeFlyout(); ui.card.hidden = true; releaseFilm(); stage.hidden = true; }
-        else if (!handle) void showFilm();
+        else void showFilm({keepGuide:true});
       } });
     body.classList.add('lobby-live');
     syncControls();
     if (guideHubOrigin && guideWantsPlayback()) {
       const owner=guide;
-      void loadGuide().then(ok => { if (guide===owner && (!ok || !owner.enter())) void showFilm({keepGuide:true}); });
+      void showFilm({keepGuide:true});
+      guideEntryPending = true;
+      owner.waiting(true);
+      void loadGuide().then(ok => {
+        if (guide!==owner || !guideEntryPending) return;
+        guideEntryPending = false;
+        owner.waiting(false);
+        if (ok) owner.enter();
+      });
     } else if (!guide?.enter()) void showFilm({keepGuide:true});
     window.dispatchEvent(new Event('lobby:controls')); // 手札的入口掛在這一排（odin-story-ui.mjs）
   };
   const unmount = () => {
-    guide?.dispose(); guide = null; guideLoad = null;
+    guide?.dispose(); guide = null; guideLoad = null; guideOpen = false; guideEntryPending = false;
     releaseFilm();
     eye?.dispose(); eye = null;
     rotateDiag.clear();
@@ -427,6 +499,11 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
   // The lobby is up only while its panel is the active one and the game (not the login screens) is shown.
   const visible = () => panel.classList.contains('active') && !game?.classList.contains('hidden');
   const sync = records => {
+    if (game?.classList.contains('hidden')) {
+      if (stage) clearWarm();
+      warmEntry();
+      if (!warm && !stage) preparation.clear();
+    }
     if (Array.isArray(records) && !records.some(affectsIdle)) return;
     idle = isLobbyIdle(panel);
     covered = isSceneryCovered(document);
@@ -437,7 +514,7 @@ export function mountLobbyStage(panel, { guideClips = null, guideCatalog = null,
   watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'role']});
   document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, updateGuideCatalog(next) { guideCatalog = next; guide?.updateCatalog(next); }, dispose: () => { rotateDiag.dispose(); watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
+  return { get stage() { return stage; }, updateGuideCatalog(next) { guideCatalog = next; guide?.updateCatalog(next); }, dispose: () => { rotateDiag.dispose(); watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); clearWarm(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel, {guideHubOrigin:'https://vote.g8land.com'});

@@ -251,61 +251,64 @@ body.lobby-eye-off #lobby .lobby-controls > .lobby-eye.is-autohidden {
   filter: drop-shadow(var(--breakout-shadow));
 }
 
-/* The guide needs its own readable width only while expanded. */
-.lobby-flyout:has(> [data-rumarin-catalog][open]) {
-  width: min(28rem, calc(100vw - 100px));
+/* Guide uses the existing list, replacing its rows while open. */
+.lobby-controls:has(.lobby-list.is-rumarin:not([hidden])) { z-index: 19; }
+.lobby-list.is-rumarin {
+  width: min(32rem, calc(100vw - 100px));
+  padding: 10px;
+  background: var(--glass-chip-fill, rgb(10 18 34 / 78%));
+  color: #f5f7ff;
 }
-[data-rumarin-catalog][open] > :is(summary, label) {
-  min-height: 44px;
-  align-content: center;
+[data-rumarin-catalog] { display: grid; gap: 6px; }
+[data-rumarin-catalog] :is(header, .rumarin-toolbar, .rumarin-pages) {
+  display: flex; align-items: center; gap: 6px;
 }
-[data-rumarin-catalog][open] > label { display: block; }
-[data-rumarin-catalog][open] > div > button {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  margin-block: .25rem;
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
+.rumarin-toolbar input[type="search"] {
+  flex: 1; min-width: 0; min-height: 40px; box-sizing: border-box;
+  padding-inline: 8px; border-radius: 10px;
+}
+.rumarin-toolbar label { display: flex; gap: 4px; align-items: center; min-height: 44px; white-space: nowrap; }
+[data-rumarin-catalog] p { margin: 0; color: #e4ecfb; }
+[data-rumarin-catalog] p:empty, .rumarin-pages:empty { display: none; }
+[data-rumarin-catalog] button {
+  min-height: 44px; padding: 5px 8px; border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 44%); color: #fff;
+  background: var(--glass-chip-fill, rgb(10 18 34 / 78%)); font: inherit; cursor: pointer;
+}
+[data-rumarin-catalog] button:hover { background: #354967; }
+.rumarin-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 100px), 1fr));
+  gap: 6px; grid-auto-rows: max-content; max-height: min(38dvh, 22rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.rumarin-grid button { display: grid; align-content: start; justify-items: start; gap: 4px; text-align: start; overflow-wrap: anywhere; height: auto; min-width: 0; }
+.rumarin-grid img { display: block; width: 100%; max-width: 72px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: #26354e; }
+[data-rumarin-guide] {
+  position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 2;
+  pointer-events: none; overflow: hidden;
+}
+[data-rumarin-guide] video {
+  width: 100%; height: 100%; object-fit: cover; object-position: center; display: block;
 }
 @media (max-width: 600px) {
-  .lobby-flyout:has(> [data-rumarin-catalog][open]) {
+  .lobby-flyout:has(.lobby-list.is-rumarin:not([hidden])) {
     position: fixed;
     inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
-    top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + var(--top-edge, 0px) + 66px);
-    width: auto;
-    max-height: calc(100dvh - 150px - env(safe-area-inset-bottom));
+    top: calc(var(--top-bar-group-h, 58px) + var(--nav-strip-h, 0px) + var(--top-edge, 0px) + 8px);
+    max-height: calc(100dvh - 90px - var(--bottom-reserve, 72px) - var(--chat-dock-lane, 0px) - env(safe-area-inset-bottom));
     overflow-y: auto;
   }
+  .lobby-list.is-rumarin { width: 100%; max-height: none; }
+  .lobby-flyout:has(.lobby-list.is-rumarin:not([hidden])) > :is(.lobby-card, .lobby-modes) { display: none; }
 }
 
-/* Keep the open guide above the lobby shortcuts, below the navigation. */
-.lobby-controls:has(.lobby-flyout:not([hidden]) > [data-rumarin-catalog][open]) { z-index: 19; }
-[data-rumarin-catalog] { color: #f5f7ff; }
-[data-rumarin-catalog] > summary { font-weight: 600; }
-[data-rumarin-catalog] > :is(p, label) { color: #e4ecfb; }
-[data-rumarin-catalog] > input { box-sizing: border-box; width: 100%; }
-[data-rumarin-catalog][open] > :is(summary, label) { cursor: pointer; }
-
-[data-rumarin-catalog][open] > div > button,
-[data-rumarin-guide] > button {
-  border: 1px solid rgb(255 255 255 / 44%);
-  border-radius: 14px;
-  min-height: 44px;
-  padding: 8px 12px;
-  color: #fff;
-  background: var(--glass-chip-fill, rgb(10 18 34 / 78%));
-  font: 600 14px/1.3 var(--glass-font, system-ui);
-  cursor: pointer;
+.rumarin-tail-cover {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center; pointer-events: none;
 }
-[data-rumarin-catalog][open] > div > button:hover,
-[data-rumarin-guide] > button:hover { background: #354967; }
-[data-rumarin-guide] > button {
-  bottom: calc(var(--bottom-reserve, 72px) + var(--chat-dock-lane, 0px) + 12px + env(safe-area-inset-bottom)) !important;
-}
-@media (max-width: 600px) {
-  .lobby-flyout:has(> [data-rumarin-catalog][open]) {
-    max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--top-edge, 0px) - 66px - var(--bottom-reserve, 72px) - var(--chat-dock-lane, 0px) - env(safe-area-inset-bottom));
-  }
+.rumarin-progress {
+  position: fixed; z-index: 20; pointer-events: none; top: calc(var(--top-bar-group-h, 58px) + var(--top-edge, 0px) + var(--nav-strip-h, 0px) + 12px);
+  left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap;
+  padding: 6px 10px; border-radius: 14px;
+  background: var(--glass-chip-fill, rgb(10 18 34 / 78%)); color: #fff;
+  font: 600 13px/1.3 var(--glass-font, system-ui);
 }

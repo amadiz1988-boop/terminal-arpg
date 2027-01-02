@@ -1,9 +1,18 @@
 const RANDOM_KEY='ghost-island.lobby-rumarin.random.v1', LAST_KEY=RANDOM_KEY+'.last', MODE_KEY='ghost-island.lobby-rumarin.mode.v1', FIXED_KEY=MODE_KEY+'.fixed';
+export function guideWantsRandom() {
+  try {
+    const mode=localStorage.getItem(MODE_KEY);
+    return mode==='random'||(mode===null&&localStorage.getItem(RANDOM_KEY)==='1');
+  } catch { return false; }
+}
 export function guideWantsPlayback() {
   try {
     const mode=localStorage.getItem(MODE_KEY);
     return mode==='fixed'||mode==='random'||(mode===null&&localStorage.getItem(RANDOM_KEY)==='1');
   } catch { return false; }
+}
+export function lastGuideClip() {
+  try { return localStorage.getItem(LAST_KEY); } catch { return null; }
 }
 export function chooseRandomGuide(pool,last,random=Math.random) {
   if (!pool.length) return null;
@@ -39,7 +48,105 @@ export function hubWorks(snapshot, origin) {
   return works;
 }
 
-export function mountRumarinGuide({menu, panel, clips = [], catalog = null, hubOrigin, searchTerms, storage, random = Math.random, notify = () => {}, onPrepare = () => {}, onShow = () => {}}) {
+// One paused video, retained across lobby mounts in this page.
+export function createGuidePreparation() {
+  let entry;
+  function clear() {
+    if (!entry) return;
+    const {video, failed} = entry;
+    entry = null;
+    video.removeEventListener('error', failed);
+    video.removeAttribute('src');
+    video.load();
+  }
+  const matches = clip => entry && entry.id === clip?.id && entry.src === clip?.src;
+  return {
+    clear,
+    get id() { return entry?.id; },
+    prepare(clip) {
+      if (matches(clip)) return;
+      clear();
+      if (!clip) return;
+      const video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.preload = 'auto';
+      const failed = () => { if (entry?.video === video) clear(); };
+      entry = {id:clip.id, src:clip.src, video, failed};
+      video.addEventListener('error', failed);
+      video.src = clip.src;
+      video.load();
+    },
+    reconcile(pool) { if (entry && !pool.some(matches)) clear(); },
+    take(clip) {
+      if (!matches(clip)) return null;
+      const {video, failed} = entry;
+      entry = null;
+      video.removeEventListener('error', failed);
+      return video;
+    }
+  };
+}
+
+// Single-player fallback: copy the tail frame without reading cross-origin pixels.
+function coverGuideLoop(video, signal) {
+  if (!video.requestVideoFrameCallback || !video.cancelVideoFrameCallback) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame, overlay, last, fadeStart, enabled = true;
+  function reset() {
+    if (frame !== undefined) video.cancelVideoFrameCallback(frame);
+    frame = undefined; overlay?.remove(); overlay = null; last = fadeStart = undefined;
+  }
+  const allowed = () => enabled && !signal.aborted && !reduced.matches && !document.hidden &&
+    !video.paused && !video.seeking && video.isConnected && video.loop;
+  function render(now, {mediaTime:t}) {
+    frame = undefined;
+    if (video.seeking && overlay) return;
+    if (!allowed()) return reset();
+    const duration = video.duration;
+    const fade = duration < 3 ? .25 : .5;
+    if (!Number.isFinite(duration) || duration <= fade * 2) return reset();
+    try {
+      if (overlay && last > duration - .35 && t < fade) fadeStart = t;
+      if (overlay && fadeStart !== undefined) {
+        const fraction = (t - fadeStart) / fade;
+        if (fraction >= 1) { overlay.remove(); overlay = null; fadeStart = undefined; }
+        else overlay.style.opacity = String(1 - fraction);
+      } else if (t >= duration - .25 && video.videoWidth && video.videoHeight) {
+        if (!overlay) {
+          overlay = document.createElement('canvas');
+          const ratio = Math.min(1, 1080 / Math.max(video.videoWidth, video.videoHeight));
+          overlay.width = Math.max(1, Math.round(video.videoWidth * ratio));
+          overlay.height = Math.max(1, Math.round(video.videoHeight * ratio));
+          overlay.className = 'rumarin-tail-cover';
+          overlay.style.opacity = '0';
+          overlay.setAttribute('aria-hidden','true');
+          video.after(overlay);
+        }
+        overlay.getContext('2d').drawImage(video,0,0,overlay.width,overlay.height);
+        if (t >= duration - .1) overlay.style.opacity = '1';
+      }
+    } catch { enabled = false; return reset(); }
+    last = t;
+    if (overlay || duration - t <= .55) frame = video.requestVideoFrameCallback(render);
+  }
+  function arm() {
+    if (frame === undefined && allowed() && (overlay || video.duration - video.currentTime <= .55)) {
+      frame = video.requestVideoFrameCallback(render);
+    }
+  }
+  for (const type of ['timeupdate','playing','seeked']) video.addEventListener(type,arm,{signal});
+  for (const type of ['pause','error','emptied']) video.addEventListener(type,reset,{signal});
+  video.addEventListener('seeking',()=>{
+    const wrapped=overlay && last > video.duration-.35 && video.currentTime < .5;
+    if (!wrapped) reset();
+  },{signal});
+  const visibility = () => { if (document.hidden || reduced.matches) reset(); else arm(); };
+  document.addEventListener('visibilitychange',visibility,{signal});
+  reduced.addEventListener('change',visibility,{signal});
+  signal.addEventListener('abort',reset,{once:true});
+  arm();
+}
+
+export function mountRumarinGuide({panel, onBack, preparation, clips = [], catalog = null, hubOrigin, searchTerms, storage, random = Math.random, notify = () => {}, onPrepare = () => {}, onShow = () => {}}) {
   const localClips = clips.filter(clip => typeof clip.id === 'string' &&
     typeof clip.title === 'string' && /^\/preview\/rumarin\/media\/[\w.-]+\.(mp4|webm)$/.test(clip.src));
   let pending, active, elapsedEntry=false;
@@ -52,91 +159,150 @@ export function mountRumarinGuide({menu, panel, clips = [], catalog = null, hubO
     node.type = 'button'; node.textContent = label; node.addEventListener('click', click);
     return node;
   };
-  const list = document.createElement('details');
+  const list = document.createElement('section');
   list.dataset.rumarinCatalog = '';
-  const title = document.createElement('summary');
+  const header = document.createElement('header');
+  const levelBack = button('‹ 上一層', () => back());
+  const title = document.createElement('strong');
   title.textContent = '乳瑪林指南';
+  header.append(levelBack, title);
+  let back = onBack;
   const status = document.createElement('p'); status.setAttribute('role','status');
-  list.append(title,status);
+  list.append(header,status);
 
   const stage = document.createElement('div');
   stage.dataset.rumarinGuide = '';
-  Object.assign(stage.style,{position:'fixed',inset:'0',zIndex:'2',pointerEvents:'none'});
-  panel.append(stage);
-  const close = button('返回原展示',()=>{save(MODE_KEY,'original');toggle.checked=false;stop();});
-  Object.assign(close.style,{position:'absolute',right:'1rem',bottom:'max(1rem, env(safe-area-inset-bottom))',pointerEvents:'auto',zIndex:'1'});
-  close.hidden=true;
-  stage.append(close);
+  const progress=document.createElement('p');
+  progress.className='rumarin-progress'; progress.setAttribute('role','status'); progress.hidden=true;
+  panel.append(stage,progress);
   function release(entry) {
     if (!entry) return;
-    clearTimeout(entry.timer);
+    clearTimeout(entry.timer); entry.events.abort();
     if (entry.frame !== undefined) entry.video.cancelVideoFrameCallback?.(entry.frame);
     entry.video.pause(); entry.video.removeAttribute('src'); entry.video.load(); entry.video.remove();
   }
   function stop(notifyHost = true) {
     const was = Boolean(active);
-    release(pending);release(active);active=pending=null;close.hidden=true;status.textContent='';
+    release(pending);release(active);active=pending=null;progress.hidden=true;status.textContent='';
     if (was && notifyHost) onShow(false);
+  }
+  function prepareNext() {
+    if (!toggle.checked) return;
+    const last=active?.id ?? pending?.id ?? get(LAST_KEY);
+    if (pool.some(clip=>clip.id===preparation.id && (pool.length===1 || clip.id!==last))) return;
+    preparation.prepare(chooseRandomGuide(pool,last,random));
   }
   async function play(clip, fixed = false) {
     release(pending);release(active);pending=active=null;
     onPrepare();
-    const video = document.createElement('video'), entry = { video, id: clip.id };
+    if (fixed) preparation.clear();
+    const prepared = fixed ? null : preparation.take(clip);
+    const video = prepared ?? document.createElement('video');
+    const events = new AbortController(), {signal} = events;
+    const entry = { video, id: clip.id, events };
     pending=entry;
-    video.preload='none';video.muted=true;video.playsInline=true;video.loop=true;
-    Object.assign(video.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'contain',background:'#10131b',visibility:'hidden'});
+    if (!prepared) video.preload='none';
+    video.muted=true;video.playsInline=true;video.loop=true;
+    video.style.visibility='hidden';
     stage.prepend(video);
-    status.textContent='讀取首幀中';
+    const updateProgress=()=>{
+      if (pending!==entry) return;
+      let end=0;
+      for(let i=0;i<video.buffered.length && video.buffered.start(i)<=end;i++) end=video.buffered.end(i);
+      const duration=video.duration;
+      const text=Number.isFinite(duration)&&duration>0&&video.buffered.length
+        ? '載入中 · 已緩衝 '+Math.min(100,Math.floor(end/duration*100))+'%' : '載入中';
+      if (progress.textContent!==text) progress.textContent=text;
+    };
+    progress.hidden=false; updateProgress();
+    for(const event of ['progress','loadedmetadata','durationchange','loadeddata','canplay']) {
+      video.addEventListener(event,updateProgress,{signal});
+    }
     const fail=()=>{
       if (pending!==entry&&active!==entry) return;
+      preparation.clear();
       const hadActive=Boolean(active);stop();if(!hadActive)onShow(false);status.textContent='影片無法播放，已回原展示';notify(status.textContent);
     };
     const shown=()=>{
       if(pending!==entry)return;
       clearTimeout(entry.timer);release(active);active=entry;pending=null;
-      video.style.visibility='visible';close.hidden=false;status.textContent='播放中';save(LAST_KEY,clip.id);if(fixed){save(FIXED_KEY,clip.id);save(MODE_KEY,'fixed');toggle.checked=false;}onShow(true);
+      video.style.visibility='visible';progress.hidden=true;status.textContent='播放中';coverGuideLoop(video,signal);save(LAST_KEY,clip.id);if(fixed){save(FIXED_KEY,clip.id);save(MODE_KEY,'fixed');toggle.checked=false;}onShow(true);prepareNext();
     };
-    video.addEventListener('error',fail,{once:true});
-    video.addEventListener('ended',fail,{once:true});
+    video.addEventListener('error',fail,{once:true,signal});
+    video.addEventListener('ended',fail,{once:true,signal});
     video.addEventListener('playing',()=>{
       if (video.requestVideoFrameCallback) entry.frame=video.requestVideoFrameCallback(shown);
       else if(video.readyState>=2) shown();
-    },{once:true});
+    },{once:true,signal});
     let stalled;
-    video.addEventListener('waiting',()=>{if(active===entry){clearTimeout(stalled);stalled=setTimeout(fail,8000);entry.timer=stalled;}});
-    video.addEventListener('playing',()=>clearTimeout(stalled));
+    video.addEventListener('waiting',()=>{if(active===entry){clearTimeout(stalled);stalled=setTimeout(fail,8000);entry.timer=stalled;}},{signal});
+    video.addEventListener('playing',()=>clearTimeout(stalled),{signal});
     entry.timer=setTimeout(fail,8000);
-    video.src=clip.src;
+    if (!prepared) video.src=clip.src;
     try{await video.play();}catch{fail();}
   }
 
   const choices=document.createElement('div'), search=document.createElement('input'), scope=document.createElement('p');
   search.type='search'; search.placeholder='搜尋作品或角色';search.setAttribute('aria-label','搜尋作品或角色');
   scope.setAttribute('role','status');
-  Object.assign(list.style,{padding:'.6rem',background:'rgba(25,32,49,.78)',borderRadius:'.7rem',backdropFilter:'blur(12px)',width:'100%',boxSizing:'border-box'});
-  Object.assign(search.style,{width:'100%',boxSizing:'border-box',minHeight:'44px'});
-  Object.assign(choices.style,{maxHeight:'min(42dvh,20rem)',overflowY:'auto',overscrollBehavior:'contain'});
-  list.append(search,scope);
+  const toolbar=document.createElement('div');
+  toolbar.className='rumarin-toolbar';
+  toolbar.append(search);
   const mode=document.createElement('label'), toggle=document.createElement('input');
   toggle.type='checkbox'; toggle.checked=(get(MODE_KEY)??(get(RANDOM_KEY)==='1'?'random':'original'))==='random';
-  toggle.addEventListener('change',()=>{save(RANDOM_KEY,toggle.checked?'1':'0');save(MODE_KEY,toggle.checked?'random':get(FIXED_KEY)?'fixed':'original');});
-  mode.append(toggle,' 隨機播放（下次進大廳）');
-  list.append(mode,choices);
+  toggle.addEventListener('change',()=>{save(RANDOM_KEY,toggle.checked?'1':'0');save(MODE_KEY,toggle.checked?'random':get(FIXED_KEY)?'fixed':'original');if(toggle.checked)prepareNext();else preparation.clear();});
+  toggle.setAttribute('aria-label','隨機播放（下次進大廳）');
+  mode.append(toggle,' 隨機');
+  toolbar.append(mode);
+  choices.className='rumarin-grid';
+  const pages=document.createElement('div'); pages.className='rumarin-pages';
+  list.append(toolbar,scope,choices,pages);
+  const thumbnails=new Map();
+  const visibleThumbs=new IntersectionObserver(entries=>{
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      const url=thumbnails.get(target);
+      if (url) target.src=url;
+      visibleThumbs.unobserve(target);
+      thumbnails.delete(target);
+    }
+  },{root:choices});
+  function tile(node, label, pick) {
+    const result=button('',()=>pick(node));
+    const clip=node.subs?.[0]?.items[0] ?? node.items?.[0] ?? node;
+    if (clip && /^[a-f0-9]{16}$/.test(clip.id) && hubOrigin) {
+      const thumb=new URL('/api/mzpub',hubOrigin);
+      thumb.searchParams.set('id',clip.id);
+      thumb.searchParams.set('p','thumb');
+      const img=document.createElement('img');
+      img.alt=''; img.referrerPolicy='no-referrer'; img.decoding='async';
+      img.addEventListener('error',()=>{img.style.visibility='hidden';},{once:true});
+      result.append(img);
+      thumbnails.set(img,thumb.href);
+      visibleThumbs.observe(img);
+    }
+    const text=document.createElement('span'); text.textContent=label(node);
+    result.append(text);
+    return result;
+  }
   const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s_\p{P}\p{S}]+/gu,'');
   const match=(q,s)=>q===s||(q.length>=(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(q)?2:4)&&s.includes(q));
-  function rows(nodes,pick,label,back,where,page=0){
+  function rows(nodes,pick,label,parent,where,page=0){
     const start=page*16,count=nodes.length;
     scope.textContent=where+' · '+(count?(start+1)+'–'+Math.min(count,start+16)+'／'+count:'沒有符合結果');
-    choices.replaceChildren(...(back?[button('返回',back)]:[]),
-      ...nodes.slice(start,start+16).map(node=>button(label(node),()=>pick(node))),
-      ...(page?[button('上一頁',()=>rows(nodes,pick,label,back,where,page-1))]:[]),
-      ...(start+16<count?[button('下一頁',()=>rows(nodes,pick,label,back,where,page+1))]:[]));
+    back = parent ?? onBack;
+    visibleThumbs.disconnect(); thumbnails.clear();
+    choices.replaceChildren(...nodes.slice(start,start+16).map(node=>tile(node,label,pick)));
+    pages.replaceChildren(
+      ...(page?[button('上一頁',()=>rows(nodes,pick,label,parent,where,page-1))]:[]),
+      ...(start+16<count?[button('下一頁',()=>rows(nodes,pick,label,parent,where,page+1))]:[]));
     choices.scrollTop=0;
   }
   function showCatalog(next, terms=searchTerms){
     searchTerms=terms;
     const works=hubWorks(next,hubOrigin);
     pool=works.length?works.flatMap(work=>work.subs.flatMap(sub=>sub.items)):localClips;
+    preparation.reconcile(pool);
     if ((active&&!pool.some(c=>c.id===active.id))||(pending&&!pool.some(c=>c.id===pending.id))) stop();
     const publicSearch=searchTerms && globalThis.MzSearchCore?.prepare(
       works.map(w=>({...w,video:true})), {v:1,d:[],r:[]}, searchTerms);
@@ -156,20 +322,20 @@ export function mountRumarinGuide({menu, panel, clips = [], catalog = null, hubO
     const showWork=w=>rows(w.subs,sub=>showSub(sub,w),sub=>sub.name,top,w.name);
     const showSub=(sub,w)=>rows(sub.items,clip=>void play(clip,true),c=>c.title,()=>showWork(w),w.name+' › '+sub.name);
     search.oninput=top;top();
+    if (toggle.checked) prepareNext();
   }
 
-  showCatalog(catalog);
+  if (catalog || localClips.length) showCatalog(catalog);
   function enter() {
     if(elapsedEntry)return false;
     elapsedEntry=true;
     const mode=get(MODE_KEY)??(toggle.checked?'random':'original');
-    const next=mode==='random'?chooseRandomGuide(pool,get(LAST_KEY),random):
+    const next=mode==='random'?(pool.find(clip=>clip.id===preparation.id) ?? chooseRandomGuide(pool,get(LAST_KEY),random)):
       mode==='fixed'?pool.find(clip=>clip.id===get(FIXED_KEY)):null;
     if(!next)return false;
     void play(next);
     return true;
   }
-  menu.append(list);
-  return {enter,get showing(){return Boolean(active);},stop,updateCatalog:showCatalog,showCatalogError(){status.textContent='公開目錄暫時無法讀取，請重新進入大廳';},dispose(){stop(false);list.remove();stage.remove();}};
+  return {view:list,enter,waiting(show){progress.textContent='載入中';progress.hidden=!show;},get showing(){return Boolean(active);},get playing(){return Boolean(active||pending);},resumeOriginal(){preparation.clear();save(MODE_KEY,'original');toggle.checked=false;stop(false);},stop,updateCatalog:showCatalog,showCatalogError(){preparation.clear();status.textContent='公開目錄暫時無法讀取，請重新進入大廳';},dispose(){stop(false);visibleThumbs.disconnect();thumbnails.clear();list.remove();stage.remove();progress.remove();}};
 }
 
