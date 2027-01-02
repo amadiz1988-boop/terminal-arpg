@@ -1,3 +1,7 @@
+## 2027-01-02 21:39:41 +08:00 | G8L-295 L g295-farm-2130 隔離三職驗收 START
+model=gpt-6.3-astra effort=low。control-log 前值 a00d0ba07 已推，產品分支未動，未部署。
+PC10 核准本窗。先僅隔離庫唯讀核七角保護、新三組空位及既有登記表。Native 3a8ef4cf、Web f3a93e55 清單 85948ce0，保留 9001。新票及排他後才可發行啟服。三段分列普通啟狩、穩定掛機開關與重登、停掛登出卸載退役。併核三項 BUFF 顯示與外觀，連續幀同圖同代、完整命令及跨登出區間留證，租期無直接值列未證。禁止操作舊角，滿載不含，待實測及還原。
+
 ## 2027-01-02 21:39:21 +08:00 | G8L-295 L 掛機三開關 Native 單次建置 RESULT
 model=gpt-6.3-astra effort=low。control-log 前值 a69f87223 已推，產品分支未動，未部署。
 Boyle 回件，單父 746a07b7，候選 3a8ef4cf750f873045010be97d38c8334864515a，單次 Release x64 MAP dirty0 PASS。實讀 MAP fa43cac0、PDB 2f433a16、命令檔 dea24b80，verified-output 86ffc3fe。終端 PASS、B3 1192/1200、契約 errors=0，保留 NEW_BYTES_LIMIT 與 188 則 C4819。21:38:51 釋鎖 IDLE 無 mutex 且獨占可讀。待隔離真驗，不代表玩家驗收。
