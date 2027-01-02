@@ -1,3 +1,7 @@
+## 2027-01-02 13:25:08 +08:00 | G8L-295 L 39 首窗接入核查 RESULT HOLD
+model=未確認 effort=未確認。control-log 前值 20f73df96 已推，產品分支未動，未部署。
+39 原生配對可辨，七份契約不含 Web 執行檔。技能表可接 8b6ffb81，舊 9001 首頁與 SP 的三項腳本版本不同，缺保留 SP 的合版與回復清單。PC10 指示暫停，未開庫、未啟服、未重跑。
+
 ## 2027-01-02 13:24:38 +08:00 | G8L-211 PC10 部署工具公告修正 RESULT
 代記 model=未確認 effort=未確認。control-log 前值 eecbbb59c 已推，產品分支未動，未部署。
 PC10 回報 13:24:17 確認無發布執行中後套用兩工具。approve-current 33FCFF8D、notify-player-release 1003DEA0 與候選逐位元相符，語法與反套檢查通過，PS5.1/7 mock 零失敗。證據 G211-discord-release-rc/sp-fix/pc10-installed.json。未外送、未補發、未動正式遊戲，待下次成功發布核實際訊息 ID。
