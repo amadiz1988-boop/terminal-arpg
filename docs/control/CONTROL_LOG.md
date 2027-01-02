@@ -1,3 +1,7 @@
+## 2027-01-02 13:23:31 +08:00 | G8L-211 PC10 部署工具公告修正 START
+代記 model=未確認 effort=未確認。control-log 前值 78dd72970 已推，產品分支未動，未部署。
+依 PC10 交接，僅修正 notify-player-release.ps1 與 approve-current.ps1 的固定 release/runs 路徑，前值依序 2BE23561、DF3C01EB。候選及兩版 PowerShell 模擬已通過。下一步由 PC10 更新工具，不補送歷史公告，不動正式服務。
+
 ## 2027-01-02 13:20:34 +08:00 | G8L-295 L 39 首窗接入核查 START
 model=gpt-6.3-astra effort=medium。control-log 前值 5bdac13bc 已推，產品分支未動，未部署。
 依 PC10 核原隔離雙角及 39 配對候選、回復鏈、同窗入口，僅離線，無服務或部署。
