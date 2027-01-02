@@ -1,3 +1,17 @@
+## 2027-01-02 17:38:46 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-unified-9dfbf928
+
+未驗 iOS 實機。待正式回讀、Guard 及公告 ID。重啟 Dashboard 會短暫斷頁。L 代記 model=gpt-6.3-astra effort=low。control-log 整合 RESULT c4744332e 已推並同步。未見未結發布或重啟鎖，QUIET 同 ID E43E0AB6。來源 9dfbf9280d814961a26eff8cf8eb27fe5cb53780，父 2e180a4e，遠端標籤 G8L-211-rumarin-9dfbf928 已核。本筆未動產品分支。
+
+限 Web 五件，dashboard.mjs 僅 img-src。計畫 13051A7D4357DA5DE292D97846D9C804D7257A6EF8E13D53222FCEC77BD8C4DF。前後雜湊前綴如下。
+
+ops/ro-stack/dashboard/rumarin-guide.mjs f124021d253c → 08a2b1c9b30d
+ops/ro-stack/dashboard/lobby-stage.mjs b151854a826b → 70c8e03ac611
+ops/ro-stack/dashboard/lobby-stage.css 42de7abfdbb0 → d202f565dfbb
+ops/ro-stack/dashboard.mjs 644932903212 → fbea93455c7f
+ops/ro-stack/dashboard/index.html fce1d28dab12 → 5a1b24277147
+
+本人限本版批准沿用未變登入登出，以指定瀏覽器實測、獨立審查及預演替代真 Native 重連和一秒雙向，兩項不列實測通過。審查通過，預演零阻塞，114/114 核符。依 PC10 交件，前值及逐件回復已核。由 PC10 使用 deploy-211 -RestartDashboard 備份及執行，失敗按原工具回退，不動 MAP 或 DB。公告 650C1354 僅本次成功後去重通知。待本筆同步，尚未執行。
+
 ## 2027-01-02 17:38:12 +08:00 | G8L-211 影片館第二版整合 RESULT
 
 整合通過，尚未部署。未驗 iOS 實機。收藏另線處理，不在本次五件內。PC10 主責，Hooke effort=low，L 代記 model=gpt-6.3-astra effort=low。control-log START 72b22b58b 已推並同步。來源 9dfbf9280d814961a26eff8cf8eb27fe5cb53780，父 2e180a4e，已核遠端標籤 G8L-211-rumarin-9dfbf928。前版 61d6b9d4 已棄用，代記未動產品分支。
