@@ -1,3 +1,7 @@
+## 2027-01-02 14:52:29 +08:00 | G8L-295 L 代記 Boyle 狩獵設定保存建置 START
+model=gpt-6.3-astra effort=low。control-log 前值 06a745caf 已推，產品分支未動，未部署。
+船窗已收班。限定 7c9974c9 基準、pair1078 合併樹 b6745a8b261f1fe2dbdbe2256a6f798f235c567d 七檔，非舊稿 320dfee3。原預算 PASS 有 NEW_BYTES_LIMIT 警示。先按原工具 B3 與契約核驗，最終完整來源重核容量、NativeLock 無等待、鎖下低負載才准單次 BelowNormal MAP Release x64。保留原 MAP、符號與 dirty0、反套、雜湊、釋鎖收據。未建置驗收，不部署、不啟服、不占隔離。
+
 ## 2027-01-02 14:51:46 +08:00 | G8L-211 L ship-37709 RESULT HOLD
 代記 model=gpt-6.3-astra effort=low。control-log 前值 1a62d94ff 已推，產品分支未動，未部署。
 首份放行前補入原 READY 前值 102，保留首次實讀 104，未改驗證器。入場後 CONTROL_HOLD，登出逾時。交接停請求後原 Web 正常退出，加密備份還原核符，精確回收唯一普通會話，回讀零。原頁退出，雙鎖下正常停 Native，保存 106，釋鎖後正常關庫。57 件還原、船班開關 ABSENT、七埠空、Guard 通過、正式未變。RESULT 1b675229，走位未通過，待查首錯。
