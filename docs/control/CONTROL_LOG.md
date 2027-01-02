@@ -1,3 +1,9 @@
+## 2027-01-02 18:14:47 +08:00 | G8L-295 三項專用租借 Boyle 續建 RESULT
+
+三職尚無合法測角，未做玩家實測，未啟服、未部署。保留 C4819 警告 188 則。control-log 續建 START 8e24370a9 已推並同步。Boyle 單次 Release x64 建置 PASS，exitCode=0，最終候選 2386889aa5c8c6ae75d6749148b3ad3d9621894d 父 d63e672e，dirty0。依 PC10 交件，B3 共 150 幀，最大 1192/1200，卸除 8/8。MAP SHA256 72378167d9a479ec485e9b362d46676f5e2b28aacf90c546afade8b305a835cc。
+
+G8L-295-gear-native-d63-offline/build-fd1c76c2 下 native-build-receipt.json 27F53C2F、verified-output.json 1366EFEF、release-check.json B955B8E5 已核。台灣時間 18:13:22 核釋鎖，mutexExists=false、exclusiveRead=true。產品分支與遠端推送未確認，L 僅代記。待原池合法三職測角及可回復前置後再驗。
+
 ## 2027-01-02 18:14:10 +08:00 | G8L-211 乳瑪林指南「我的收藏」離線續作 RESULT
 
 僅離線合成驗收，正式未啟用。control-log START 375685039 已推並同步。依 PC10 收件，Volta 的 G8L-211-guide-auto-match 32 項及 transport 22 項通過，Hooke 771166e6 手機與桌機版已驗。Confucius 的 G8L-211-hub-game-identity-rc/joint771 以 771166e6f141ab55179a219d088db56e6415450b 為父版，forward.patch SHA256 4f0cceb6cf707da4b17eaf945e4b2987a51963346af62c78ee29c868acbddfd9，已含遊戲端前版，rollback.patch 可回到 Hooke 原三件。
