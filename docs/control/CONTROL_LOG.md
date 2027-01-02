@@ -1,3 +1,7 @@
+## 2027-01-02 22:01:58 +08:00 | G8L-295 L 獵鷹引擎離線驗收 RESULT
+model=gpt-6.2-sol effort=未確認。control-log 前值 28393dfcc 已推，產品分支未動，未部署。
+同版 3a8ef4cf 原生測具 4/4，hunter-passive.json fab48c9c98fee88b4827f40994ba6fa015c74f8f15cb810df8fdce77ce8aa002。兩組收鷹前40次各額外0，其後 PC_DIE_COUNTER 錯誤不列入。開鷹普攻151，技能129額外實傷760，鋼製喙10同條件1060。不估觸發率，未驗正式玩家或 PA 排程，未部署。
+
 ## 2027-01-02 21:50:56 +08:00 | G8L-295 L 獵鷹引擎離線驗收 START
 model=gpt-6.2-sol effort=未確認。control-log 前值 db73c256a 已推，產品分支未動，未部署。
 PC10 使用 Boyle 同版 falcon-3a8ef4cf/run.ps1 與 3a8ef4cf 既有物件，單一離線測具觀察正常弓攻擊封包，對照獵鷹開關及同條件鋼製喙 0/10、核傷害。無 DB、服務、部署或重建 MAP。三職窗保持收班，續用須新代原三角，不重發。
