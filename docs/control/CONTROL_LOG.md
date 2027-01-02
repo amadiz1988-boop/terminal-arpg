@@ -1,3 +1,7 @@
+## 2027-01-02 17:09:25 +08:00 | G8L-300 裝備圖鑑 獎勵說明 START
+
+model=gpt-6.3-astra effort=high。G8L-300 玩家文案區分目前總加成與升階增量，依 Native 公式評估六圍獎勵。feat/G8L-300-equipment-collection 已推起點 d61406eecb0aad2d835de34b62535cdb6c19a6dc。本輪尚未提交、推送、測試或部署。下一步比對試算及公式，移速與六圍數值仍待決。
+
 ## 2027-01-02 17:07:19 +08:00 | G8L-211 影片館 rumarin-1710 RESULT CLOSED
 
 L model=gpt-6.3-astra effort=low。control-log START 6ad1cf41 已同步，沿 1ab9b36f5 追加。候選 f0604ee7，產品分支未動，未部署。原隔離單窗登入、開館、搜尋、桌機與手機版面、本機替身播放、返回及登出完成。原介面目錄一次 HTTP 200，未追加請求。外部影片播放未驗，真重連與一秒量測未列通過。
