@@ -1,3 +1,18 @@
+## 2027-01-03 00:11:42 +08:00 | G8L-295 十字驅魔79 獨立 MAP 建置 START
+model=gpt-6.2-sol effort=未確認。 Ramanujan openai-apikey/gpt-6.2-sol medium。僅 rev3 f462bac 單次 MAP，原條件及容量警示保留。不混背包或其他技能，不開槽或操作正式。
+# G8L-295 十字驅魔 79 MAP 建置申請｜MAP HOLD
+
+model=openai-apikey/gpt-6.2-sol effort=medium。離線測具 START `20ad7ea60`／Linear `3420498a-d53e-4e5a-8d03-4612ae7ce60d`，僅涵蓋本次測具。唯一父 `3a8ef4cf750f873045010be97d38c8334864515a`，封版 `f462bac00378915c30064d9b14bcbec9ed1fe582`，樹 `f9f3a106fa902fdc69fb9459183e384730b8b390`。原兩個產品檔、rev2 待機索引與准入測例沿用，另由官方工具新增六份生成物差異。通知、理由、動作和量測口徑比對只變來源雜湊，待機語義同 `1b84629aaad7f9b31505c7a7ef854f6384451e28e3efbc7fe4ddeb46b89ea66a`。兩版 HOLD 原件和收據已逐項回讀。
+
+官方候選 B3 PASS，150 幀，最大 1192／1200 bytes。C++ 准入和拒絕 8／7，259 案合約矩陣整體 PASS，1,322 條 PASS 斷言。封版後官方契約檢查 errors=0。NativeLock `cfbf174bf9564cc8894e4a971a13a1e1` 零等待、BelowNormal，台灣時間 2027-01-03 00:09:18 +08:00 已釋，核對互斥鎖不存在且鎖檔可獨占開啟。測具只各執行一次。封版過程將本地 Git 父物件改為直接引用原來源庫並匯入 rev2 bundle，解決備援物件庫串接太深，未改舊根或重跑測具。
+
+正套可重建候選，反套回父樹 `3f1c955fc29ee9072390b3202f3c381c212d50f1`。來源 ZIP 全部 6,236 檔案逐件核對，SHA256 `5d2bbd8c821378524d148aeb613c58a870c635788222b9bd803c6aef6fd6d4e6`。正套 `174b9d63f2940e7e39bb7275cfc08520c64172baaca00ad027b2c495f26c3a9a`，反套 `d0352cb56c78e8c32681a41a64fb9c018a7df8af1297fdc13a2e6b72bb17bbd8`。父版 MAP 與 PDB 檔案和 MAP 戳記核符。容量 PASS，預估 8,864,364,926 bytes，餘 172,059,002,498 bytes，保留 `NEW_BYTES_LIMIT`。
+
+等 PC10 確認此封版 MAP START 在 Git／Linear 核回並明確解除 MAP HOLD。屆時重核 QUIET、其他編譯與隔離服務、NativeLock 零等待、CPU ≤75％、實體可用 ≥6144 MiB、commit 可用 ≥8192 MiB、C 至少 9 GiB 且保留 100 GiB，才單次 BelowNormal MAP Release x64，交 MAP／PDB、PE x64、dirty0、回復與釋鎖收據。未編 MAP、未啟服、未改正式或控制紀錄。所有指紋見 `SHA256.txt`。
+
+## 2027-01-03 00:11:42 +08:00 | G8L-295 十字驅魔79 測具 RESULT
+承 20ad7ea60，原件 fixture-receipt.json EFD48B729834A3CBF9E2B4A9384E31A48CEA0B1CCD553DE75DE3C54BBE884925。B3 PASS，150 幀最大 1192/1200 bytes。C++ 准入及拒絕 8/7，合約矩陣 259 案 PASS，封版後 errors=0。測具未編 MAP。
+
 ## 2027-01-03 00:10:42 +08:00 | G8L-295 背包與卡片免格續作 START
 model=gpt-6.2-sol effort=未確認。 PC10 與 openai-apikey/gpt-6.2-sol low/medium 分工。本窗僅代記。
 本人定案普通包100、實體上限600且不顯示、卡片免格並納天翼卡。Native 基準3a8ef4cf，延用643b3778，Web df60cbe9。涵蓋大量留身、傳輸、存取、交易及高索引，不改重量、倉庫與角色普通上限。原200免格未上線，待新候選才驗。未啟服、取鎖或建置，Ramanujan已授離線測具照常。
