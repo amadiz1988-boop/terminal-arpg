@@ -3,6 +3,14 @@ import yaml from 'js-yaml';
 import { loadJobTable } from './build-ro-job-table.mjs';
 import { huntAttackRows, skillMetadata } from './hunt-attack-metadata.mjs';
 
+import { addCastFocus, updateCastFocusCatalog } from './cast-focus-skill-catalog.mjs';
+if (process.argv.includes('--cast-focus-only')) {
+  const root = process.env.RO_RATHENA_ROOT ?? '.local/ro-stack/rathena';
+  const native = yaml.load(await readFile(`${root}/db/re/skill_db.yml`, 'utf8')).Body;
+  const path = 'public/ro/data/skill-trees.json';
+  await writeFile(path, updateCastFocusCatalog(await readFile(path, 'utf8'), native), 'utf8');
+  process.exit(0);
+}
 const verifiedHuntNames = new Map(
   JSON.parse(await readFile('scripts/data/hunt-attack-zh.json', 'utf8')).names.map(row => [row.id, row]),
 );
@@ -240,6 +248,8 @@ for (const job of Object.values(jobs)) {
   job.skills = renderedSkills.get(job.key);
   delete job.inherits;
 }
+const castFocus = skillDatabase.get('GI_CASTFOCUS');
+if (castFocus) addCastFocus(jobs, [{Id: castFocus.id, Name: 'GI_CASTFOCUS', MaxLevel: castFocus.maxLevel, TargetType: castFocus.targetType}]);
 
 await writeFile(
   'public/ro/data/skill-trees.json',

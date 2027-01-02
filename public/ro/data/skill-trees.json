@@ -935,6 +935,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },
@@ -1667,6 +1683,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },
@@ -4422,6 +4454,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },
@@ -5550,6 +5598,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },
@@ -10749,6 +10813,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },
@@ -12167,6 +12247,22 @@
             "ammo": [],
             "ammoAmount": 0
           }
+        },
+        {
+          "id": 9001,
+          "handle": "GI_CASTFOCUS",
+          "name": "詠唱不中斷",
+          "maxLevel": 1,
+          "excluded": false,
+          "requires": [],
+          "description": "詠唱時間不會被中斷。只防止受擊中斷，保留原地圖限制。",
+          "englishName": null,
+          "type": "",
+          "targetType": "Passive",
+          "range": 0,
+          "automationMode": null,
+          "automationStatus": null,
+          "quest": false
         }
       ]
     },

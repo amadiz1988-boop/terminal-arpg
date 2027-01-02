@@ -23,7 +23,8 @@ const huntSettingsContext = () => ({
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: skillPresentationRows(),
   buffIcons: huntBuffIcon,
-  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(([id]) => Object.hasOwn(huntBuffIcon, id)),
+  passiveBuffs: lastState?.derived?.passiveBuffs?.filter(row =>
+    Object.hasOwn(huntBuffIcon, row[0]) && (row[0] !== CAST_FOCUS_ID || row === castFocusEffect(lastState))),
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
   fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
@@ -1918,6 +1919,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
+  if (typeof setCastFocusOwner === 'function') setCastFocusOwner(null);
   globalThis.roWardrobeState?.reset?.();
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear(); // tests that lift these functions alone have no probe
@@ -1925,6 +1927,7 @@ function closeStateStream() {
   globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
+  if (typeof setCastFocusOwner === 'function') setCastFocusOwner(null);
   if (typeof stateStreamShown !== 'undefined') stateStreamShown.clear();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
   globalThis.roOdinSight?.streamClosed?.();
@@ -2129,6 +2132,10 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
+        if (result === 'gone' || type === 'resync') setCastFocusOwner(null);
+        else if ((result === 'full' || result === 'applied') &&
+            (result === 'full' || Object.hasOwn(data.f ?? {}, 'pb')))
+          setCastFocusOwner(castFocusOwnerFromPush(data.f?.pb, Number(data.cid ?? stateDeltaClient.lastCid())));
         if (result === 'full' || result === 'applied') serverClock(data.ts); // 開頁第一包是轉接站存的，沒有 ts：下一包就補上
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
@@ -2411,7 +2418,12 @@ function afkStatusLabel(state, activeTask = false) {
   if (phase === 'AUTO_FARM') return '掛機中';
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
+const CAST_FOCUS_ID = 9001;
+const CAST_FOCUS_ICON = '/ro/client/status/cast-focus.png';
+const CAST_FOCUS_NAME = '詠唱不中斷';
+let castFocusOwner = null;
 const huntBuffIcon = Object.freeze({
+  [CAST_FOCUS_ID]: ['cast-focus', CAST_FOCUS_NAME, 'GI_CASTFOCUS'],
   29: ['inc-agi', '加速術', 'AL_INCAGI'],
   33: ['angelus', '天使之障壁', 'AL_ANGELUS'],
   34: ['blessing', '天使之賜福', 'AL_BLESSING'],
@@ -2422,6 +2434,28 @@ const huntBuffIcon = Object.freeze({
   111: ['adrenaline', '速度激發', 'BS_ADRENALINE'],
   258: ['spearquicken', '長矛加速術'],
 });
+function castFocusEffect(state) {
+  const charId = Number(state?.character?.charId);
+  return castFocusOwner === charId && castFocusLearned(state?.derived)
+    ? state.derived.passiveBuffs?.find(([id, level, source]) =>
+      id === CAST_FOCUS_ID && level === 1 && source === charId)
+    : undefined;
+}
+function castFocusLearned(derived) {
+  return derived?.skillsReady === true &&
+    derived.skills?.some(skill => skill.id === CAST_FOCUS_ID && skill.level === 1) === true;
+}
+function castFocusOwnerFromPush(rows, charId) {
+  return Number.isSafeInteger(charId) && charId > 0 && Array.isArray(rows) &&
+    rows.some(row => Array.isArray(row) && row.length === 3 &&
+      row[0] === CAST_FOCUS_ID && row[1] === 1 && row[2] === charId) ? charId : null;
+}
+function setCastFocusOwner(charId) {
+  if (castFocusOwner === charId) return;
+  castFocusOwner = charId;
+  paintHuntBuffIcons(lastState);
+  window.GhostIslandHuntSettings?.skills?.($('#configEditor'));
+}
 function isHuntBuffMap(map) {
   const data = farmMapAvailabilityData, list = data?.destinationList;
   const summary = data?.worldMap?.maps?.[map];
@@ -2441,7 +2475,7 @@ function paintHuntBuffIcons(state) {
   const hunting = !stateDeltaClient?.goneReason() && live?.runtimePhase === 'AUTO_FARM' && map && map === live?.grindMap &&
     (!live?.supplyPhase || live.supplyPhase === 'IDLE');
   const effects = hunting && Array.isArray(live.passiveBuffs)
-    ? live.passiveBuffs.filter(([id,, source]) => Object.hasOwn(huntBuffIcon, id) &&
+    ? live.passiveBuffs.filter(([id,, source]) => id !== CAST_FOCUS_ID && Object.hasOwn(huntBuffIcon, id) &&
       ((id !== 60 && id !== 258) || source === Number(state.character?.charId))) : [];
   // A cold hunt can precede the first world-map visit. Don't retry a failed read on every delta.
   if (!effects.length || farmMapAvailabilityData) huntBuffMapOwner = null;
@@ -2450,6 +2484,8 @@ function paintHuntBuffIcons(state) {
     huntBuffMapOwner = farmMapAvailabilityScope;
   }
   const icons = effects.length && isHuntBuffMap(map) ? effects : [];
+  const focus = castFocusEffect(state);
+  if (focus) icons.push(focus);
   const key = JSON.stringify(icons);
   if (key === huntBuffDisplayKey) return;
   huntBuffDisplayKey = key;
@@ -2458,7 +2494,7 @@ function paintHuntBuffIcons(state) {
     const [asset, name] = huntBuffIcon[id], image = document.createElement('img');
     image.src = '/ro/client/status/' + asset + '.png';
     image.alt = name + ' Lv ' + level;
-    image.title = image.alt;
+    image.title = id === CAST_FOCUS_ID ? CAST_FOCUS_NAME : image.alt;
     image.width = image.height = 30;
     return image;
   }));

@@ -4,6 +4,7 @@
 // G8L-211: with the endless potions these only make old ones (Create Deadly Poison, Spiritual Potion Creation 1 and 2): not shown.
 const POTION_MAKING_SKILLS = new Set([407, 496, 497]);
 function renderSkillTree(character, derived) {
+  window.GhostIslandHuntSettings?.skills?.($('#configEditor'));
   if (!skillTreeData) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
@@ -14,7 +15,8 @@ function renderSkillTree(character, derived) {
   const listed = new Set((catalogJob?.skills ?? []).map(skill => Number(skill.id)));
   const job = {skills: [...(catalogJob?.skills ?? []), ...(derived?.skills ?? []).filter(row => !listed.has(row.id)).map(row =>
     catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]
-    .filter(skill => !derived?.potion || !POTION_MAKING_SKILLS.has(Number(skill.id)))};
+    .filter(skill => (Number(skill.id) !== CAST_FOCUS_ID || castFocusLearned(derived)) &&
+      (!derived?.potion || !POTION_MAKING_SKILLS.has(Number(skill.id))))};
   const liveSkills = new Map(
       (derived?.skills ?? []).map((skill) => [Number(skill.id), skill]),
     ),
@@ -36,7 +38,7 @@ function renderSkillTree(character, derived) {
       return [
         skill.handle,
         level,
-        canRequestSkillPoint(skill, live, level, availablePoints, derived),
+        Number(skill.id) !== CAST_FOCUS_ID && canRequestSkillPoint(skill, live, level, availablePoints, derived),
         active?.handle === skill.handle
           ? [active.level, active.minimumSp, active.hpBelow]
           : null,
@@ -68,7 +70,7 @@ function renderSkillTree(character, derived) {
       node.classList.toggle('is-selected', handle === skill.handle);
       node.classList.toggle('is-prerequisite', unmet.some(required => required.handle === handle));
     }
-    fillSkillDetail(detail, skill, level, liveSkills, canRequestSkillPoint(skill, live, level, availablePoints, derived));
+    fillSkillDetail(detail, skill, level, liveSkills, Number(skill.id) !== CAST_FOCUS_ID && canRequestSkillPoint(skill, live, level, availablePoints, derived));
     detail.hidden = false;
     detail.classList.toggle('is-whole', skillTextWhole);
     const text = detail.querySelector('p');
@@ -82,10 +84,10 @@ function renderSkillTree(character, derived) {
   function createNode(skill) {
     const live = liveSkills.get(Number(skill.id));
     const level = Number(live?.level ?? 0);
-    const canAdd = canRequestSkillPoint(skill, live, level, availablePoints, derived);
-    const resolved = window.roAssetResolver?.resolveSkillAsset({
-      skillId: skill.id, internalName: skill.handle,
-    });
+    const canAdd = Number(skill.id) !== CAST_FOCUS_ID && canRequestSkillPoint(skill, live, level, availablePoints, derived);
+    const focus = Number(skill.id) === CAST_FOCUS_ID;
+    const resolved = focus ? {name: CAST_FOCUS_NAME, asset: {webPath: CAST_FOCUS_ICON}, assetStatus: 'local'} :
+      window.roAssetResolver?.resolveSkillAsset({skillId: skill.id, internalName: skill.handle});
     const tile = document.createElement('div');
     tile.className = `skill-tree-node${level ? '' : ' is-unlearned'}`;
     tile.dataset.skillHandle = skill.handle;
@@ -133,7 +135,7 @@ function renderSkillTree(character, derived) {
     add.textContent = '＋';
     add.setAttribute('aria-label', `提升${skill.name}`);
     add.title = canAdd ? `提升${skill.name}` : '目前無法提升';
-    tile.append(iconButton, ...(skillFull(skill, level) ? [] : [rank]), name, add);
+    tile.append(iconButton, ...(skillFull(skill, level) ? [] : [rank]), name, ...(focus ? [] : [add]));
     return tile;
   }
   function appendSection(label, positions) {

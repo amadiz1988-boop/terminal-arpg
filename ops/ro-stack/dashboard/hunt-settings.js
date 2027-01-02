@@ -43,8 +43,8 @@ const executionScopeText = (execution) => '戰鬥設定下次開始掛機時生�
 
 // Legacy InventoryCommon.js:796: use the item ID, not the Aegis name.
 const itemIconPath = itemId => window.roAssetResolver?.resolveItemIcon?.(itemId) ?? null;
-const ico = (src, sym) => src
-  ? '<span class="hs-ico"><img src="' + esc(src) + '" alt="" data-hs-ico></span>'
+const ico = (src, sym, tip = '') => src
+  ? '<span class="hs-ico"><img src="' + esc(src) + '" alt=""' + (tip ? ' title="' + esc(tip) + '"' : '') + ' data-hs-ico></span>'
   : sym ? '<span class="hs-ico is-sym">' + sym + '</span>' : '<span class="hs-ico is-empty"></span>';
 
 const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
@@ -128,9 +128,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   };
 
   // Controls --------------------------------------------------------------
-  const row = ({ icon, sym, title, sub = '', ctl = '', below = '', cls = '' }) =>
-    '<div class="hs-row' + (below ? ' is-stack' : '') + (cls ? ' ' + cls : '') + '">' + ico(icon, sym) +
-    '<div class="hs-txt"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
+  const row = ({ icon, sym, title, sub = '', ctl = '', below = '', cls = '', tip = '' }) =>
+    '<div class="hs-row' + (below ? ' is-stack' : '') + (cls ? ' ' + cls : '') + '">' + ico(icon, sym, tip) +
+    '<div class="hs-txt"><b' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
     '<div class="hs-ctl">' + ctl + '</div>' + (below ? '<div class="hs-below">' + below + '</div>' : '') + '</div>';
   // Avoid and priority lists share the row, chips and picker; data-un<kind> removes a chip.
   const mobListRow = (kind, sym, title, sub) => { const list = view.combat[kind];
@@ -255,10 +255,14 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
     const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const {passiveBuffs: effects, characterId, buffIcons = {}} = ctx();
-    const sharedRows = Object.entries(buffIcons).map(([key, [, name, handle]]) => {
+    const sharedRows = Object.entries(buffIcons).map(([key, [asset, name, handle]]) => {
       const id = Number(key);
       if (id === 60 || id === 258) return '';
       const active = effects?.find(([skill]) => skill === id);
+      if (handle === 'GI_CASTFOCUS') return active ? row({
+        icon: '/ro/client/status/' + asset + '.png', title: esc(name) + ' Lv 1',
+        tip: name, sub: '詠唱時間不會被中斷',
+      }) : '';
       const level = active?.[1] ?? candidates.find(skill => Number(skill.id) === id)?.learned;
       if (!level) return '';
       const status = active ? '生效中・' + (active[2] === characterId ? '自身提供' : '他人提供')
