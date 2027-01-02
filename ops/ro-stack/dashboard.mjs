@@ -534,9 +534,48 @@ const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
 const logProjectionInitialLines = 100;
 const logProjectionMaximumDelta = 100;
+// Public Hub metadata only. One shared in-flight revalidation, no timers or credentials.
+let rumarinCatalog, rumarinPending;
+async function readRumarinCatalog() {
+  if (!rumarinPending) rumarinPending=(async () => {
+    const headers=rumarinCatalog?.upstreamTag ? {'if-none-match':rumarinCatalog.upstreamTag} : {};
+    const reply=await fetch('https://vote.g8land.com/api/mzpub?list=1', {
+      headers, redirect:'error', signal:AbortSignal.timeout(6000),
+    });
+    if (reply.status===304 && rumarinCatalog) return rumarinCatalog;
+    if (!reply.ok) throw new Error('Hub catalog unavailable');
+    const reader=reply.body.getReader(), chunks=[];
+    let size=0;
+    try {
+      for (;;) {
+        const {done,value}=await reader.read(); if(done) break;
+        size+=value.byteLength;
+        if(size>524288) throw new Error('Hub catalog too large');
+        chunks.push(value);
+      }
+    } finally { await reader.cancel().catch(()=>{}); }
+    const source=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
+    if(!Array.isArray(source?.works)) throw new Error('Hub catalog invalid');
+    const works=source.works.flatMap(work => {
+      if(typeof work?.name!=='string' || !Array.isArray(work.subs)) return [];
+      const subs=work.subs.flatMap(sub=>{
+        if(typeof sub?.name!=='string'||!Array.isArray(sub.items))return [];
+        const items=sub.items.filter(item=>typeof item?.id==='string'&&/^[0-9a-f]{16}$/.test(item.id))
+          .map(({id,w,h})=>({id,w:Number.isSafeInteger(w)?w:null,h:Number.isSafeInteger(h)?h:null}));
+        return items.length?[{name:sub.name,items}]:[];
+      });
+      return subs.length?[{name:work.name,subs}]:[];
+    });
+    const body={works}, upstreamTag=reply.headers.get('etag');
+    const tag='"rumarin-'+createHash('sha256').update(JSON.stringify(body)).digest('hex')+'"';
+    return rumarinCatalog={body,tag,upstreamTag};
+  })().finally(()=>{rumarinPending=null;});
+  return rumarinPending;
+}
+
 const securityHeaders = Object.freeze({
   'content-security-policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://vote.g8land.com; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(self), geolocation=()',
   'referrer-policy': 'no-referrer',
@@ -6447,6 +6486,18 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/state') {
       return await stateRoutes.serveState(url, account, response);
+    }
+    if (url.pathname === '/api/lobby/rumarin-catalog' && request.method === 'GET') {
+      try {
+        const {body,tag}=await readRumarinCatalog();
+        const headers={...securityHeaders,'cache-control':'private, no-cache','etag':tag};
+        if (request.headers['if-none-match']===tag) {
+          response.writeHead(304,headers); response.end(); return;
+        }
+        return json(response,200,body,headers);
+      } catch {
+        return json(response,503,{error:'公開目錄暫時無法讀取'});
+      }
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {
       const classId = Number(url.searchParams.get('classId'));
