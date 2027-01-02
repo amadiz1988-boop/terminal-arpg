@@ -1,3 +1,9 @@
+## 2027-01-02 18:03:53 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-browse-c2605994
+
+正式發布待執行，真 iPhone 未驗，重新整理後套用。PC10 model=gpt-6.3-astra effort=high，L 代記 model=gpt-6.3-astra effort=low。control-log 前值 1c67d851e 已推。依本人指示提供全量公開目錄、Hub 搜尋、六格無黑框及直接跳頁。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。範圍限 ops/ro-stack/dashboard，無會員或跨站改動。依 deployment-scope-stop-rules.md 第 101 行，純前端無 Native 或 DB 相依，沿用未變更證據，本次未新測 Native，不重啟。
+
+PC10 Chrome 三寬 browse.json、Hooke BROWSER 及 Confucius 最終審查 PASS。plan.json SHA256 189E91A7839FF71BEF5E75174B987985E314AD7E30986425AAEF1D92920AA73A，PC10 預演 PASS 114/114、零阻塞、Guard 通過，前後值及回復來源已核。QUIET 同 ID，未見其他未結發布或重啟鎖。待 Git 與 Linear 同文核回，由 PC10 用 deploy-211 備份及換入，失敗依原工具回復，正式驗證成功才發 Discord 一次，待同 ID RESULT。
+
 ## 2027-01-02 18:02:54 +08:00 | G8L-211 乳瑪林指南六格縮圖去黑框與頁碼 RESULT
 
 僅開發收件，未驗 iOS 實機，待正式發布。control-log START 703f9a6a3、9f11eb1b1 已推並同步。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。
