@@ -1,3 +1,15 @@
+## 2027-01-03 00:51:12 +08:00 | G8L-295 心神凝聚 45 離線 B3 START
+model=gpt-6.2-sol effort=未確認。 授權原腳本零等待持 NativeLock，低負載單次離線 B3，限兩測具補件及六生成檔。MAP 另件。本窗僅代記。
+# G8L-295 心神凝聚 45 MAP 交接｜MAP HOLD
+
+來源 `6c4a2fe10` 與兩份 HANDOFF。唯一父 `3a8ef4cf750f873045010be97d38c8334864515a`，原六檔修正後候選 `5ab50669b24eed866421e211bae3313b83f56cd4`、樹 `0d336fb49570969d02a6513703d5489725570b44`。`status.cpp` SHA256 `23c08f49567679ebe8e2c0fdf84cf67e31710e4777f69647650a9eefbef58a5c`，含同級主動效果接手與常駐重施保留，未混 79、114、免格或 Web。原兩段正反套與合成正反套均通過，回到父樹 `3f1c955fc29ee9072390b3202f3c381c212d50f1`。父版 MAP／PDB 及 MAP 戳記已讀回，完整原始碼 6,236 檔，ZIP `d63587e80f83cccab7ab2d53a67f44392cf2ccffa538c4f55e53a32c04297706`。容量 PASS，預估 8,864,349,624 bytes，保留 169,917,411,912 bytes，警示 `NEW_BYTES_LIMIT`。
+
+最小差異驗證通過。原 Node 檢查核同級、揭露與耗魔接點及兩處圖示，另有側欄 6/6。原正式契約檢查先拒過期的 `notify-events.json`，深入乾跑另證原 `pb` 精確辨識器缺 45 列，B3 測具也缺 45 常數與狀態。兩個必要工具補件已及時分列在 `b3-prep`，正反套通過，工具樹 `da8a9226bf145109e4e803ada087b6517b9165f8`。乾跑驗證 45 正例、舊格式正例、錯誤來源與未啟用的負例，待機產物無變。六個待生成檔為 notify-events.json, reason-codes.json, command-actions.json, notify-fields.json, result-sites.json, notify-fields.measurement.json。原 B3 不採認，候選尚未量測。
+
+下一步接件命令。PC10 核回離線 B3 的 Git／Linear START 後，可直接在本目錄執行 `./b3-prep/run-B3.ps1 -GitStart <核回Git> -LinearStart <核回Linear>`。此腳本沿 79 原流程檢查 QUIET、編譯與隔離衝突、逐檔釘選、容量和負載，零等待取鎖，以 BelowNormal 單次執行官方 `gen-cmd-contract.py --write --measure --expiry=check`，產出測具及釋鎖收據。釋鎖後只收兩個工具補件和官方六檔產物，重釘唯一父的最終 source ZIP、bundle、正反套與 `--check --expiry=check`，再交 MAP START。最終封版目錄的既有 MAP 入口為 `./build-release.ps1 -CandidateSha <最終封版SHA>`，必須待獨立 MAP START 核回後才執行。這一版六檔 MAP 腳本因無 PASS 契約會拒啟動。
+
+未取鎖、未編譯、未啟服或占槽、未部署、未改正式或控制紀錄。45 實角 AGI／DEX、揭露、SP、重置及圖示仍依原交接驗收。
+
 ## 2027-01-03 00:20:48 +08:00 | G8L-295 十字驅魔79 MAP 建置 RESULT
 model=gpt-6.2-sol effort=未確認。 未上線，承 b2219ae99。
 rev3 f462bac，單次 Release x64 exit 0，MAP 5e71edac dirty0。釋鎖 PASS，metadata STALE，無 mutex、可獨占讀。反套 PASS，父 MAP fa43cac0。保留 C4819 188 則與 NEW_BYTES_LIMIT 容量警示。MAP-RESULT.json SHA256 3403083F3A8F8154084E5A59E9250CCB69E0BC14D402209D8826A23CC955E887。
