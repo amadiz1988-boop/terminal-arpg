@@ -58,7 +58,7 @@ for (const map of missingMaps) {
 const ids = [...candidates.keys()].sort((a, b) => a - b);
 const weapons = ids.filter(id => items.get(id).Type === 'Weapon').length;
 const rare = limit => ids.filter(id => candidates.get(id) <= limit).length;
-const tags = {bAllStats: [], bSpeedRate: [], bSpeedAddRate: [], bAddMaxWeight: []};
+const tags = {bAllStats: [], bSpeedRate: [], bSpeedAddRate: []};
 for (const block of equipment.split(/^  - Id: /m).slice(1)) {
   const id = Number.parseInt(block, 10);
   if (!candidates.has(id)) continue;
