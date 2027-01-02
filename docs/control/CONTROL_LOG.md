@@ -1,3 +1,9 @@
+## 2027-01-02 18:02:54 +08:00 | G8L-211 乳瑪林指南六格縮圖去黑框與頁碼 RESULT
+
+僅開發收件，未驗 iOS 實機，待正式發布。control-log START 703f9a6a3、9f11eb1b1 已推並同步。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。
+
+PC10 的 pc10-ui-proof/browse.json 74262470，離線 Chrome 實縮圖三寬 320、390、1366 首六格均滿格、溢出為零。據 PC10 實測，第 6 頁直達第 1 頁，返回上層保留頁碼，失圖仍保留名稱。與 Hooke 的替身縮圖測試分開記錄。L 未動產品分支或服務，交 PC10 排程。
+
 ## 2027-01-02 18:02:38 +08:00 | G8L-211 乳瑪林指南全量與搜尋對齊 Hub RESULT
 
 僅開發收件，未讀會員資料，未驗即時庫或 iOS，待正式發布。control-log START 2de8973fa 已推並同步。共用 release-rc/browse 候選 c2605994900d2e83be9fa0fb336e580501eb788e，父正式 2facce4e，遠端標籤 G8L-211-rumarin-c2605994 已核符。同一瀏覽介面四件靜態檔 index.html、lobby-stage.css、mz-search-terms.json、rumarin-guide.mjs 整組交付，保留切頁修正。未改 Google、收藏或後端。
