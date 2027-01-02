@@ -1,3 +1,8 @@
+## 2027-01-02 15:04:40 +08:00 | G8L-295 Boyle 狩獵設定保存與採集怪排除單次建置 RESULT PASS
+對應 L START 390c2441fa7945c7ee5338191d3efc45d9bbb4da，Linear b8a07b85-0f21-473a-b78e-dcfbcc890a45。交 L 代記。唯一父 7c9974c937d45011fb617a92dd35ea2ca5a5fa11，七檔 b6745a8b261f1fe2dbdbe2256a6f798f235c567d，另八份必要契約（含手分類 reject-sites U，CAS 提交後讀回失敗無法保證未寫入），最終 tree f57e075300f74bc655b5e5590ae301c3a97ad565，本地單提交 994a31a5bbcb3b1a2e3d23ecdb6dd39c892cc244。未混入 G8L-287。6236 份來源、反套、bundle、原 MAP 00fe6c0d 與符號核對。首次契約工具缺 origin/main，在量測前退出，改用原唯讀 e1f776b9 基準後 B3 49 keys、200 slots、150 frames、1180/1200，契約 errors=0。
+14:57:54 至 15:04:34，單次 BelowNormal Release x64 MAP，CPU 21%，實體可用 6843 MiB，容量 PASS 含 NEW_BYTES_LIMIT，餘 185752195072 bytes。MSBuild exit 0，188 筆 C4819。三變更單元編譯連結、core、PE x64 和 git_994a31a5bbcb3b1a2e3d23ecdb6dd39c892cc244_dirty0_20270102T065753Z 驗證通過。MAP SHA256 05b7bb435789db173d9345bf09c4fc102f95c4eeac6602105c8496cf9028941c。native-build-receipt.json SHA256 87e926f2dfc313b25a8bbd4e4b9f202b6be90f0f0999af86e226e928366e0e11。15:04:40 release-check.json 核 26bd34e773024cb897f1e59cfa8746ac 已釋鎖，STALE、mutex 不存在、獨占讀取通過。未推送、部署、啟服或實角驗收。配對須同步本版命令表和 Noether Web。
+L 於 2027-01-02 15:07:22 +08:00 核實代記，control-log 前值 390c2441f 已推。
+
 ## 2027-01-02 14:52:29 +08:00 | G8L-295 L 代記 Boyle 狩獵設定保存建置 START
 model=gpt-6.3-astra effort=low。control-log 前值 06a745caf 已推，產品分支未動，未部署。
 船窗已收班。限定 7c9974c9 基準、pair1078 合併樹 b6745a8b261f1fe2dbdbe2256a6f798f235c567d 七檔，非舊稿 320dfee3。原預算 PASS 有 NEW_BYTES_LIMIT 警示。先按原工具 B3 與契約核驗，最終完整來源重核容量、NativeLock 無等待、鎖下低負載才准單次 BelowNormal MAP Release x64。保留原 MAP、符號與 dirty0、反套、雜湊、釋鎖收據。未建置驗收，不部署、不啟服、不占隔離。
