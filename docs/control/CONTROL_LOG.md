@@ -1,3 +1,7 @@
+## 2027-01-02 16:56:36 +08:00 | G8L-300 裝備圖鑑 START
+
+model=gpt-6.3-astra effort=high。接手 G8L-300，使用者已確認帳號共享、全職可收、每 ID 一分。Web main 8266cc370b9be97efe4acfc87ec06ca96125516a，預定 feat/G8L-300-equipment-collection，尚未提交或推送產品。雲端核對彩虹橋與 Native 資料，開發清單、批次及掛機保護邏輯與隔離測試，未測試、未部署。獎勵數值待確認。G8L-298 由原窗口負責，無本機工作樹或正式機操作。
+
 ## 2027-01-02 16:55:24 +08:00 | G8L-211 rumarin-1650 RESULT HOLD
 
 L model=gpt-6.3-astra effort=low。control-log START dab5d8791 已推及同步，產品分支未動，未部署。WEB_MAP_GENERATION，健康回件誤用 CIM 時間，與 Get-Process 差 6 ticks。未登入，零命令，流程目錄請求 0，未獨立計量網路。正常保存 135/live133，舊投影 resident=1。四程序及隔離庫正常退出，雙鎖交還，63 件還原，正式五程序代次不變。RESULT C79B38DA，保存 b2618f33。1710 僅離線備原精度取值，待新票，不沿用舊權限。
