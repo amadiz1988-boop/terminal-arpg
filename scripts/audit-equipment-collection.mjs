@@ -68,7 +68,7 @@ for (const block of equipment.split(/^  - Id: /m).slice(1)) {
 }
 const assigned = Object.values(series).flat();
 if (assigned.length !== ids.length || new Set(assigned).size !== ids.length ||
-    assigned.some(id => !candidates.has(id)) || themes.some(t => t.slots.flat().some(id => !candidates.has(id))))
+    assigned.some(id => !candidates.has(id)) || themes.some(t => t.ids.some(id => !candidates.has(id))))
   throw new Error('G8L-300 系列與候選清單不符，請重新核對分類及組合');
 console.log(JSON.stringify({seriesPreview: seriesPreview(ids), maps: maps.size, indexed, additions, weapons, armor: ids.length - weapons,
   bestAtMost5: rare(5), bestAtMost1: rare(1), tags, ids, rewards: rewardTable(ids.length)}, null, 2));
