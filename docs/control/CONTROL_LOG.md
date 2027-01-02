@@ -1,3 +1,11 @@
+## 2027-01-02 23:21:49 +08:00 | G8L-295 卡片免格建置 START
+model=gpt-6.2-sol effort=未確認。 尚未建置。PC10 解除 QUIET 後才准依原單鎖低優先條件執行一次，不開隔離。
+卡片免格 Native 單次建置 START 申請，待眼睛隔離釋放與 PC10 通知。
+唯一父 3a8ef4cf750f873045010be97d38c8334864515a。候選 643b3778334ffc256d8aaeced9a2bfbedcf390fa，樹 c88a2c78c029661f69b9e4c664f8edf8437d2a40。沿 e0eef99b 原六檔，正反套已核。完整來源 6236 檔，ZIP 958392e388452f50ec9c602e52442a3ceeb9a6ff5b17182ded8da9e5956389f9。
+正套 ad2b53e8e5781f27bb46c73be574d13f96dd4a4142b3d3bb94abc8715be36edd。反套 8e34ba203c4bb7c6d28f13f3ca693227cc445edf887eeec80e72772f9f728d3b。父版 MAP fa43cac094c25e9397bb309abd2d0a3801ff1f169d9fe752cb1005607451fad9，PDB 2f433a167f24d8d24c226591ab52b1de4264f2e35a4e5a71b452b081cabd52b1。
+建置根 C:/Users/Administrator/.codex/builds/G8L-295-gear-native-d63-offline/card-slots-746a07b7/build-3a8ef4cf，tmp 同根。容量 PASS ['NEW_BYTES_LIMIT']，預估 8864356526，剩 175065544530 bytes。B3 同父 39 輸入逐位元一致，1192/1200 bytes。父版 R7 測具與 map.cpp 完全相同，沿原候選留下的已知失敗，待中控處置。
+待核窗與真 START 後，無 QUIET、眼睛隔離已釋、無其他編譯，NativeLock 無等待，CPU ≤75%、可用實體 ≥6144 MiB、commit ≥8192 MiB，C 至少 9 GiB 且保留 100 GiB。按舊前件先補未執行過的 test-potion 原生測具，再 BelowNormal 單次 MAP Release x64。保留 PE、dirty0、MAP/PDB、回復與釋鎖收據。不得啟服或操作正式。
+
 ## 2027-01-02 23:21:42 +08:00 | G8L-211 代記部署 RESULT
 model=gpt-6.2-sol effort=未確認。 中控已部署，本窗僅代記。
 未驗實體 iPhone。已開分頁須重新整理一次。保留 WARN_SERVED_CHANNELS，首頁經正式回應處理後與實送逐位元相符。
