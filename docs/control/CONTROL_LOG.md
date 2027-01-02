@@ -1,3 +1,7 @@
+## 2027-01-02 23:54:12 +08:00 | G8L-290 道具分類選中底色溢出修正開發 START
+model=gpt-6.2-sol effort=未確認。 僅代記，未改產品、未啟服或部署。
+基準 df60cbe9。手機圖顯示選中裝備卡後底色左下超出外框。限定 gear-page.css 與 index.html 版本，手機及桌面同頁驗分類對齊、選取及不溢出。純靜態，交易與數值不變。卡片免格和三技能保持並行，心神凝聚原 worker 遇 400，已交 Fermat，model=openai-apikey/gpt-6.2-sol effort=low。
+
 ## 2027-01-02 23:52:24 +08:00 | G8L-295 卡片免格隔離驗收 START
 model=openai-apikey/gpt-6.2-sol effort=low。 Popper 實機、Boyle 原生。
 MAP 643b3778 / 24e14a8d，正式 Native 3a8ef4cf 與 Web df60cbe9。驗普通格滿時新卡與疊卡、普通物仍擋、重登、消耗與交易。僅既授隔離專角及可逆工具，真票前不發行、不啟服。
