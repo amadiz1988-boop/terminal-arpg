@@ -1,3 +1,8 @@
+## 2027-01-02 19:50:07 +08:00 | G8L-211 乳瑪林「我的收藏」正式接入開發 RESULT
+control-log 前值 8775cfcce 已推。本筆僅開發收件，未登記 DEPLOY、未啟服，產品推送狀態未核。
+承 d67832c。favorites-access 候選 c04bd5be428f23de922d1cebf65868d6ef8e8316，父 c2605994，取代 f17c647b。共用十件逐件核符，REVIEW.md PASS。entry-proof.txt 窄版、手機、桌面通過公開引導、未登入連結、拒絕及僅顯示符合項目。ROUTE-PROOF.json 十件離線合成核身、跨頁錯配拒絕、未綁定引導及 private no-store 通過，實際監聽 0。plan.json 95a4a399 預演 PASS，阻塞 0。
+1910 原量測按背包投影時間仍 HOLD，收班 NOT_DRAINED 保留。pc10-1910-match.json 16f1908d 另以命令確認至畫面計算鎖定 864 ms、解鎖 369 ms，不替換原值。1910 使用改寫的隔離 Dashboard 8ff1b133，候選原檔 94e813a1 未完成十件原樣真重連。下一步交中控裁定證據適用範圍。
+
 ## 2027-01-02 19:46:09 +08:00 | G8L-300 固定收藏組合 RESULT
 
 G8L-300 私有素材分支 preview/G8L-300-collection-stories 已推並回讀 b16640314532370b18570e3521be79cccc43b5d9。[圖文試聽資料夾](https://github.com/amadiz1988-boop/ghost-island-assets/tree/b16640314532370b18570e3521be79cccc43b5d9/previews/G8L-300) 內開啟 gallery.html。保留 7 段試音及 2 張圖，新增 171 段錄音、176 張 GPUtw 插圖。共 178 組，7 位主播，每組一段。錄前 SEPIA 繁中複核，調整 13 則。舊索引漏列導致 3 段額外合成，交付排除副本。Fish 同次時間戳及音檔、圖片與工作流已配對，瀏覽器 178 組解碼通過，搜尋、換頁和字幕跳轉通過。發音抽聽，雷鳴以前和禁咒校勘待複聽。GPUtw 已釋放，餘 0。素材目錄無未提交變更，其他工作區未盤點。未上線，未變更 G8L-298。
