@@ -1,3 +1,17 @@
+未驗正式切換與傳送，未記重連後 DOM 游標。原量測 2/6，另附同一時計端到端補證。
+## G8L-295 DEPLOY START g295-free-gear-05ad7f77
+2027-01-02T20:57:52.0219210+08:00 PC10。免費騎乘、獵鷹、手推車，待機一鍵切換，冷卻兩秒，手推車未清空禁止卸下。排除舊付費、收藏、其他功能。
+Native d63e672e → git_746a07b7c579842af0f8045465dc04cd8e150a99_dirty0_20270102T112815Z，命令檔隨 MAP 載入。Web c2605994 → 05ad7f771aafece2a711b6ab79c781e05382d3ac，只換下列六檔，入口與狀態、按鈕及命令表一起生效。正式前值、來源及隔離 2+6 均核。獨立審查 Hegel 743b95a2 與補證核符。隔離真重連 TCP SUB FULL4 同代18ms到頁，原 SOURCE_REPLAY 欄位誤判保留，回讀 f3d177c7。三職六次切換、重登、零扣款及六次正常登出，連按各一次請求。原跨鐘有1ms偏差，不替換原值。同一時計命令對應同幀確認至 DOM 全程 6/6 ≤924ms，獨立覆核取較早時間 ≤925ms，原件 725898a0、收口 6e59038d。隔離還原71件、停用三角、七埠空、SINGLE_RUNTIME_OK。預演 967d300d 無阻塞。
+18 表 N/A，啟動 SQL 未變，無結構變更或正式 DB 直接寫入。prev 備份兩件，Web 由 deploy-211 備份；依序 restart-map 及 deploy-211 重啟 Dashboard，正常停啟，玩家連線短暫中斷。任一失敗按相依組回復舊版及 native-reverse 清單。核健康、連接、資產及實際檔案版本、公告 ID。
+modify .local/ro-stack/rathena/map-server.exe 81467e907a2a74cfeb5b884bdb60a7ecbb25849f1b0fd968e84d89a39862c0d9 → 3b899df17d8bd46545f1ac9e36a5a01ffe500eab704801e65075a372e2cebc51
+modify .local/ro-stack/rathena/conf/persistent_agent_commands.json 73511363168edeab8130bf3c5c7e1fed71a5a3a1253864767938542a72e12808 → a562f2b885d519890e798d86683613609403145395299c8df9d4b2156aee8352
+modify ops\ro-stack\command-table.mjs EC93A736B7A618C3D59689BA60E78BB8F4132EA6A66C2C57224E75AB81647D1D → B7974FC1F3EF90F45C51568BA2AB79009725CF4F06253DE352A11DFA641407F8
+modify ops\ro-stack\dashboard.mjs FBEA93455C7F04E1E0185F84A38BB6CADE34DC4030C31AF972279A6E3EEFFFE1 → 976EBFBA8C8985C798DB9C486B0222BAF9CB65C6E252791FD0D7BFD9097E8053
+modify ops\ro-stack\dashboard\app.js 76CB350C3A1B53D5E9C2DDF304BAAE4593E3A7BA25E6DAD1B432B87AB90C4AB5 → D6F16C37BA018CD0846783645F67581678FC0CC5CB7AE1FAFBC3FF5141AB9FA4
+modify ops\ro-stack\dashboard\index.html 14AE68CFA1CDEED1A44330BD5888FA39478F0EA0BB896862D6B768B870A6ADE2 → 314045A393F51A2342D8D576E3CC3C9FC61305FF2FDFF18306FEBA2FB30410E7
+modify ops\ro-stack\dashboard\state-delta.js 1AC201473EBE6802E16ABF4828B4D434B05A1DFF61D1F0882DB5272700789D5A → F396A5C742AE4CB09A5AEAD7476ADED48A8159875E322386289122D9F7BC93B1
+modify ops\ro-stack\dashboard\poc\minimap-live-combat\index.html F6A6D10522773BB864F1ADC9F04840A9FB6707CFF629973452759D2AF5BFE2CB → 5C13D0464A347DC467C7F622BF69495EFE90E33F45E64C139451B6CF4497DB93
+
 ## 2027-01-02 20:56:02 +08:00 | G8L-295 L 免費三職 g295-free-2010 resume6 HOLD 與 resume7 RESULT
 control-log 前值 063200852 已推，產品分支未動，未部署。
 resume6 原 SOURCE_REPLAY 保留，收據 nativeReplay 與讀取 nativeReplayRaw 欄名不符，PC10 另核同幀送達18ms。resume7 沿雙新票僅驗免費開關，騎士、獵人、商人三職開啟、連點各一請求、重登保持、關閉均過，金額各8888不變，六次正常登出。命令到畫面59至923ms，伺服器到畫面僅2/6匹配，870與25ms，其餘未證，不判雙向通過。三角卸載撤銷停用，七鎖已釋，隔離庫正常關閉，管理工具提示憑證驗證關閉。七埠空，71件還原，正式程序同代。resume7-RESULT.json D787A968，交中控與量測負責人核原件，未發布。
