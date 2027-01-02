@@ -1,3 +1,13 @@
+## 2027-01-02 17:17:57 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-guide-2e180a4e
+
+未驗正式玩家同頁播放外片及 iOS。原片十支與同頁本機替身分開驗證。首版開館時讀清單，24 小時快取及事件未啟用。本次核准的替代驗收沿用 START，未將真 Native 重連或一秒雙向列為通過。
+
+台灣時間 2027-01-02 17:16:33 DEPLOYED_VERIFIED。正式八件與 START 清單及來源 2e180a4e6b5f809c33ab9083341772203f8631a7 相符，五件備份核符，未回滾。Dashboard 25044 換為 29848，環境、113/113 與 Guard 通過。Native 未動，MAP 47096。六個網址均回應 200，首頁依原動態渲染核對，資產、CSP、版本均符。result.json 00E80B86，readback-pc10.json CA2C5121。
+
+依 PC10 回報，WARN_SERVED_CHANNELS 為五條舊版號及管理頁，前後六條同名。WARN_BOOT_LOG 的 PA_INIT_NOT_SEEN 已核同代 MAP 標準輸出第 421 行 PersistentAgent: command contract v1 loaded。Discord SENT 1588848467462066208，不重送。
+
+L 代記 model=gpt-6.3-astra effort=low。control-log START 7d5d80b07 已推並同步，產品分支本筆未動。本次發布結案，交還中控。
+
 ## 2027-01-02 17:12:08 +08:00 | G8L-211 PC10 DEPLOY START g211-rumarin-guide-2e180a4e
 
 待核正式回讀與公告 ID。Dashboard 重啟會短暫斷頁。未驗 iOS 及同一正式頁外片，24 小時快取與事件未上。L 代記 model=gpt-6.3-astra effort=low，control-log 前值 73e5a5bf3 已推。無未結發布或重啟鎖，QUIET 同 ID。來源 2e180a4e6b5f809c33ab9083341772203f8631a7，父 1d110c45，已核遠端標籤 G8L-211-rumarin-2e180a4e，產品分支本筆未動。
