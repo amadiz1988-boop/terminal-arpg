@@ -1,3 +1,7 @@
+## 2027-01-02 19:13:54 +08:00 | G8L-211 PC10 DEPLOY RESULT hub-guide-fav-e916663a-755e09df
+接續 ce2c0178d，control-log 前值 30326ad99 已推。遊戲端另案未發布，未發公告。
+PC10 回報台灣時間 19:02 僅 Hub photo-vote 發布成功，exit 0，Production c90afb8a-e985-48a9-9dc9-51dac849e102，來源 e916663 加核准的 functions/api/mzvideo.js 與 game-guide-ids.js。D1 guide_once 及索引已上線，維護已關。deploy.sh 檢查及部署網址驗圖 2865+2865+464，壞圖 0。19:08:39 正式網域本人授權 Google 比對 200 且有合格影片，無對應者 200 hub，匿名 404，private no-store。pc10-hub-readback.json SHA256 2203de12da0253670c515d467559242d23d8fc5504707db27d93ab4a3ff5bb65。下一步另核遊戲端，無待決策。
+
 ## 2027-01-02 19:04:13 +08:00 | G8L-300 固定收藏組合 START
 
 G8L-300 使用者授權完成剩餘插圖與錄音。私有素材 preview/G8L-300-collection-stories 基準 2e4d965b841eac2c54c591cd6cb11771a6e7f2ed。保留七段試音及兩圖，171 段走 Sepia 繁中複核和 Fish Audio 同次時間戳，176 圖走 GPUtw 原 NPC 畫風，分批備份。無正式部署及 G8L-298 變更。
