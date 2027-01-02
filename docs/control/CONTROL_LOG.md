@@ -1,3 +1,14 @@
+## 2027-01-02 23:18:41 +08:00 | G8L-211 代記發布開始
+model=gpt-6.2-sol effort=未確認。未執行部署。
+未驗實體 iPhone。資料庫投影晚於瀏覽器收件，校時後為646及790ms，採同頁送出到實際可見上界，保留原件。
+## G8L-211 DEPLOY START g211-lobby-eye-71526d00
+2027-01-02T23:17:59.7684729+08:00 PC10。只修乳瑪林指南隱藏介面後點擊影片不能叫回顯示按鈕。前值 f3a93e55ccb782f19ab2d27f7ab4f972a4f5bae0，來源 71526d003ddc6351ecf9bbc82886f53988cc7dbd。靜態兩檔 lobby-stage.css 376e7e06→b37aa7b3、index.html 9b89dc24→d24109b3。只換事件命中規則與樣式版本，兩檔及回復均逐位元核符。無建置、無資料異動、不重啟，18表不適用。
+Chrome 重現舊版點擊落空，新版固定、隨機、守護神均通過，獨立橫直各三輪通過。原槽同版真 Native 重連 FULL 1 到4，非重播，無意外重連。兩筆可逆測試均已確認，對應第7、8幀與同頁可見，工具量測上界413與933ms，Hegel獨立核驗 PASS。正常登出及復原，73項核符，鎖釋放七埠空。原件 B1FD14D6，補證 timing-bound.json。deploy-211 預演44C782D6 PASS 零阻塞。Guard SINGLE_RUNTIME_OK，ACTIVE 117。
+依原流程備份 deploy-backups/g211-lobby-eye-71526d00/prev，失敗用原工具回復。驗正式首頁、樣式、服務、Discord 更新紀錄。重新整理套用。中控與 L 的實際 model 與 effort 依各自可核資料記錄，不猜。
+
+## 2027-01-02 23:18:41 +08:00 | G8L-211 隔離驗收 RESULT
+真 Native 重連及雙向上界 413/933 ms，Hegel 與 PC10 各自核驗通過。正常登出、雙鎖釋放、七埠空、73 件還原。收班原件 B1FD14D6。未部署。
+
 ## 2027-01-02 23:01:17 +08:00 | G8L-211 L 71526d00 大廳眼睛隔離驗收 START
 model=gpt-6.2-sol effort=未確認。control-log 前值 e2001c4bd 已推，產品分支未動，未部署。
 只限 f3a93e55 上獨立兩檔 lobby-stage.css 與首頁，候選 71526d00、清單99a0546a。核現役 MAP 3a8ef4cf 與命令檔、隔離原測角190101。DB-only 已啟且唯讀，待新票雙鎖才換檔啟遊戲。沿原單格可逆入口真重連和雙向，保留首頁版本及回復，無玩法新增或部署。
@@ -17428,7 +17439,8 @@ START control-log983e8145de8c4d7346c2194374bd074a7fcecef2已先正常push並完�
   - gacha-media.mjs: applies cleanly.
   - dashboard.mjs: 3 of 7 hunks fail with plain git apply, no --3way:
     - @@-26 import of gacha-transaction.mjs: the context line has admin-rescue in prod where the patch expects admin-quarantine-recovery.
-    - @@-4315 getOwnershipCommand: prod has an AUCTION receipt block between the Kafra block and eturn command.
+    - @@-4315 getOwnershipCommand: prod has an AUCTION receipt block between the Kafra block and 
+eturn command.
     - @@-4667 queueOwnershipCommand INSERT: prod has an extra Object.hasOwn(AUCTION_ACTIONS, action) term.
   - Stopped per the rules: no hand-merge and no substitute version. No patched files were produced.
 - Not run: the dependency/import audit and the throwaway boot, because there is no patched set. The boot was skipped.
