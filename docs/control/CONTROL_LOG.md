@@ -1,3 +1,11 @@
+## 2027-01-02 17:43:23 +08:00 | G8L-211 PC10 DEPLOY RESULT g211-rumarin-unified-9dfbf928
+
+保留警示。Dashboard 重啟期間有 Web 重連窗口。WARN_SERVED_CHANNELS 前後兩版均列 /、rainbow-item-search.js 與 /admin/server-ops.html，首頁已按實際渲染核符，後兩項前後完全相同。WARN_BOOT_LOG 的 PA_INIT_NOT_SEEN 已由 PC10 核對當代 MAP 47096 標準輸出 PersistentAgent: command contract v1 loaded。未驗 iOS 實機，本版不含私人收藏。替代驗收依同 ID START，真 Native 重連及一秒雙向不列實測通過。
+
+台灣時間 2027-01-02 17:41:56.424 DEPLOYED_VERIFIED。正式五檔符合 9dfbf9280d814961a26eff8cf8eb27fe5cb53780，五份備份核符。四個網址 HTTP 200，首頁渲染及資產內容一致，CSP 與三個版本均核符。Dashboard 從 29848 換為 3328，必需環境通過，PA 114/114，正式三個遊戲程序代次不變，Guard SINGLE_RUNTIME_OK。Discord SENT 1588854856926494804，僅一次。收據 result.json 82BCC1B5B21D88EEB6CEA8994003B43A3159B2920CDC1ACE295D4A4F7C3546CC，readback-pc10.json 7A2E4A04。
+
+L 代記 model=gpt-6.3-astra effort=low。control-log START b83537287 已推並同步，保留後續 a47cdc656，產品分支本筆未動。發布結案，交還 PC10 解除 QUIET。
+
 ## 2027-01-02 17:41:47 +08:00 | G8L-300 圖鑑主播祝賀 START
 
 model=gpt-6.3-astra effort=high。G8L-300 主播祝賀與收藏成就提示，feat/G8L-300-equipment-collection 起點 95a47c17bbdc917b4b3d05f4b377bb5ddee0854e 已推。規劃七位主播共用中文稿、隨機輪播與能力變更特效，沿用既有播放器。本批未提交、推送、測試或部署。獎勵定案後再向中控核對模型及錄音。
