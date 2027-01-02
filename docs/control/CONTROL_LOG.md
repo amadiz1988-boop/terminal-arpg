@@ -1,3 +1,9 @@
+## 2027-01-02 18:14:10 +08:00 | G8L-211 乳瑪林指南「我的收藏」離線續作 RESULT
+
+僅離線合成驗收，正式未啟用。control-log START 375685039 已推並同步。依 PC10 收件，Volta 的 G8L-211-guide-auto-match 32 項及 transport 22 項通過，Hooke 771166e6 手機與桌機版已驗。Confucius 的 G8L-211-hub-game-identity-rc/joint771 以 771166e6f141ab55179a219d088db56e6415450b 為父版，forward.patch SHA256 4f0cceb6cf707da4b17eaf945e4b2987a51963346af62c78ee29c868acbddfd9，已含遊戲端前版，rollback.patch 可回到 Hooke 原三件。
+
+三方合成測試 6/6 通過。正常取得兩個公開影片 ID，未綁定引導至設定，缺會話來源、偽造參數、解綁均拒絕，簽後竄改回不可用。僅程序內請求，未接真人、未用正式憑證、未外連。產品分支及遠端推送未確認，本筆僅記錄。待遊戲端專用服務身分配置、Hub 驗簽與公鑰核定、D1 防重送記錄及真實端到端驗收。
+
 ## 2027-01-02 18:07:18 +08:00 | G8L-211 乳瑪林指南「我的收藏」本人定案續作 START
 
 既有影片館整合及瀏覽發布排除私人收藏，未見獨立收藏結案。control-log 前值 671c1a22e 已推，瀏覽基準 c2605994。Volta 負責 Hub、Confucius 負責遊戲端、L 代記，三者 model=gpt-6.3-astra effort=low。Hooke 負責 UI，model=gpt-6.2-sol effort=low。
