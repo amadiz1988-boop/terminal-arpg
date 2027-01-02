@@ -1,3 +1,7 @@
+## 2027-01-03 00:51:31 +08:00 | G8L-295 十字驅魔79 rev3 隔離驗收 START
+model=gpt-6.2-sol effort=未確認。 僅 190902／2100902，保留 9001。
+沿 f462bac rev3 MAP 5e71edac 與 67 件 isolated-product-pair.json 96A05440。先備 DB-only 讀前值及可逆配對，核等級、JOB、技能、SP、HP、717、資金、原配置及既有授權。45 B3 釋鎖前不開庫，本階段不換檔、啟遊戲、發租或操作正式。
+
 ## 2027-01-03 00:51:12 +08:00 | G8L-295 心神凝聚 45 離線 B3 START
 model=gpt-6.2-sol effort=未確認。 授權原腳本零等待持 NativeLock，低負載單次離線 B3，限兩測具補件及六生成檔。MAP 另件。本窗僅代記。
 # G8L-295 心神凝聚 45 MAP 交接｜MAP HOLD
