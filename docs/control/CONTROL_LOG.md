@@ -1,3 +1,9 @@
+## 2027-01-03 01:13:28 +08:00 | G8L-295 卡片600 B3/P4 START 與禪心9 離線 B3 START
+model=gpt-6.2-sol effort=未確認。 卡片承 3941756d，first600 來源 32067d8a26921bb1c9f233c8e848d5ce9d89cf5d，樹 e5787b5c，父 3a8ef4cf。已正反套，初檢舊測量與四生成檔過期。沿 first600/run-B3.ps1 20179997 低負載單次離線 B3 及真 600+600 P4。兩案串行，鎖下僅用原工具，不編 MAP 或 Char，不動正式、隔離或 79。以下為禪心原件。
+# 禪心 9 B3 下一輪 START 草稿
+前次 HOLD 3B5818E6 原地保留，已釋鎖。下一輪工具提交 67e4baff6e1c8db868adaa11752dfd36f0956170，樹 191d1cb7b24d0f7557b2386938bdaf012ee8c53d。產品來源仍為 39022046。相對失敗版只改 test-tt-field-size.cpp 三處預期值。fixture-only 正反向補丁供審查。tools 正反向補丁是相對產品來源的完整工具增量，已逐樹核驗。原量測門檻和共用鎖原樣。
+新 Git 與 Linear START 核回後，於本目錄單次執行 pwsh -NoProfile -File ./run-B3.ps1 -GitStart <新GitSTART> -LinearStart <新LinearSTART>。留同版量測收據再重封。本輪未重跑、未取鎖或啟服。
+
 ## 2027-01-03 01:08:28 +08:00 | G8L-295 禪心 9 B3 HOLD
 model=gpt-6.2-sol effort=未確認。 未編 MAP。
 承 52941928。B111_PROVIDER: lost order, tuple or source。01:07:50 已釋鎖，無 mutex、可獨占讀。fixture-receipt.json SHA256 3B5818E6CE0945747806B4046B6D78D94AECF69A541D2A07A962D7927203BC35。
