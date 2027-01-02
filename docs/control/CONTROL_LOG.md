@@ -1,3 +1,7 @@
+## 2027-01-02 10:22:07 +08:00 | G8L-295 L 9001 1015 RESULT 受擊補證未成立，隔離已收班
+model=gpt-6.3-astra effort=medium。control-log 前值 4384a44be 已推。產品分支未動，未部署。
+g295-battle-1015 沿 d63e672e 原兩角完成九步，法師 NO_HIT、服事 NO_SUCCESSFUL_END，均 UNVERIFIED。兩角正常登出及保存，技能雜湊一致，服事 char.hp/max_hp 開窗 610/611，收班兩讀 610/111，未手改。PAIR_RELEASE_VERIFIED 6a923c03，四組鎖釋放，零會話與待命令，隔離七埠釋放，正式五服務與 Sentinel 代次未動，Guard SINGLE_RUNTIME_OK。收班 157a6d6b，三件還原 ce232aea，技能與 HP 收據 a43fe548。下一步交 PC10 釐清存檔上限與受擊證據，無新增授權或部署。
+
 ## 2027-01-02 10:11:23 +08:00 | G8L-295 L 9001 1015 戰鬥補證 START
 model=gpt-6.3-astra effort=medium。control-log 前值 d1351f367 已推。產品分支未動，未部署。
 沿用 1000 已補學的法師與服事、收班 cbcd8694 及還原 84be0281。僅隔離同版 d63e672e 三件與原 Web，先核兩角身分、HP、DEX、技能摘要與獨占，待 PC10 新窗與四鎖才接九階段。無新角色、接管或額外免中斷，未實測。結束正常收班還原，無新增待決策。
