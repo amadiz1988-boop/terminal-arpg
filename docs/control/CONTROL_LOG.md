@@ -1,3 +1,7 @@
+## 2027-01-02 13:20:34 +08:00 | G8L-295 L 39 首窗接入核查 START
+model=gpt-6.3-astra effort=medium。control-log 前值 5bdac13bc 已推，產品分支未動，未部署。
+依 PC10 核原隔離雙角及 39 配對候選、回復鏈、同窗入口，僅離線，無服務或部署。
+
 ## 2027-01-02 13:06:59 +08:00 | G8L-295 L SP 狂擊資格 DB-only RESULT
 model=gpt-6.3-astra effort=medium。control-log 前值 ec76acad0 已推，產品分支未動，未部署。
 原隔離兩角唯讀，首角狂擊 10 級 flag 0，SP 90/90，另一角無狂擊及已學兩級以上替代。皆無穿戴與保存狀態。收據 e7fb54d0，正常關庫 ea9b8d95，七埠空，正式未動。未實測扣款，後續單次須排除回魔與補品。
