@@ -1,3 +1,8 @@
+## 2027-01-02 19:25:28 +08:00 | G8L-295 免費三開關 Native 建置 START
+L 代記 model=gpt-6.3-astra effort=low。control-log 前值 6d531903a 已推，產品分支未動，未部署。
+本人核准免費騎乘、獵鷹、手推車及防連點。限定 Boyle free-d63，正式 d63e672e 直接 11 檔，tree 42b9f5ae7e2ecadae6b6fde77d88db70eb15d1f7，direct.patch SHA256 9e1d7abb78ae10a8f75667b26d5b64e91148f761401b2ea37f7b1ef3d0a652af。
+先做終端實測及 B3，只以原工具在完整來源生成必要契約並核驗對應輸出。依原 NativeLock、低負載及容量護欄，保留 NEW_BYTES_LIMIT 警示。前置齊全才准 BelowNormal 單次 MAP x64 Release，保留回復 MAP 81467e90、PDB 與鎖收據。舊付費版禁用，不啟服、不部署。測試、建置及新版推送結果待回，無待決策。
+
 ## 2027-01-02 19:21:10 +08:00 | G8L-295 騎乘、獵鷹、手推車免費三開關 START
 L 代記 model=gpt-6.3-astra effort=low。control-log 前值 1705c0ff2 已推，產品分支未動，未部署。
 本人定案三項皆直接開關，免找 NPC、免扣款、免票，內建冷卻。取代有償租借，原繳費封版 2386889aa5c8c6ae75d6749148b3ad3d9621894d 禁止用於正式，保留上版建置與 fav-pw-1910 收班紀錄。
