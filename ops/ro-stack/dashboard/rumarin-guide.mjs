@@ -243,7 +243,7 @@ export function mountRumarinGuide({panel, onBack, preparation, clips = [], catal
   }
 
   const choices=document.createElement('div'), search=document.createElement('input'), scope=document.createElement('p');
-  search.type='search'; search.placeholder='搜尋作品或角色';search.setAttribute('aria-label','搜尋作品或角色');
+  search.type='search'; search.placeholder='搜尋影片：角色或作品';search.setAttribute('aria-label','搜尋影片：角色或作品');
   scope.setAttribute('role','status');
   const toolbar=document.createElement('div');
   toolbar.className='rumarin-toolbar';
@@ -257,29 +257,40 @@ export function mountRumarinGuide({panel, onBack, preparation, clips = [], catal
   choices.className='rumarin-grid';
   const pages=document.createElement('div'); pages.className='rumarin-pages';
   list.append(toolbar,scope,choices,pages);
-  const thumbnails=new Map();
+  const thumbnails=new Map(), requestedThumbs=new Map();
   const visibleThumbs=new IntersectionObserver(entries=>{
     for (const {target,isIntersecting} of entries) {
       if (!isIntersecting || !target.isConnected) continue;
       const url=thumbnails.get(target);
-      if (url) target.src=url;
+      if (url) {
+        requestedThumbs.set(url,target);
+        if (requestedThumbs.size>32) requestedThumbs.delete(requestedThumbs.keys().next().value);
+        target.src=url;
+      }
       visibleThumbs.unobserve(target);
       thumbnails.delete(target);
     }
   },{root:choices});
   function tile(node, label, pick) {
     const result=button('',()=>pick(node));
+    result.className='rumarin-tile';
     const clip=node.subs?.[0]?.items[0] ?? node.items?.[0] ?? node;
     if (clip && /^[a-f0-9]{16}$/.test(clip.id) && hubOrigin) {
       const thumb=new URL('/api/mzpub',hubOrigin);
       thumb.searchParams.set('id',clip.id);
       thumb.searchParams.set('p','thumb');
-      const img=document.createElement('img');
-      img.alt=''; img.referrerPolicy='no-referrer'; img.decoding='async';
-      img.addEventListener('error',()=>{img.style.visibility='hidden';},{once:true});
-      result.append(img);
-      thumbnails.set(img,thumb.href);
-      visibleThumbs.observe(img);
+      const cached=requestedThumbs.get(thumb.href);
+      if (cached) {
+        requestedThumbs.delete(thumb.href); requestedThumbs.set(thumb.href,cached);
+        result.append(cached);
+      } else {
+        const img=document.createElement('img');
+        img.alt=''; img.referrerPolicy='no-referrer'; img.decoding='async';
+        img.addEventListener('error',()=>{img.style.visibility='hidden';},{once:true});
+        result.append(img);
+        thumbnails.set(img,thumb.href);
+        visibleThumbs.observe(img);
+      }
     }
     const text=document.createElement('span'); text.textContent=label(node);
     result.append(text);
@@ -287,15 +298,41 @@ export function mountRumarinGuide({panel, onBack, preparation, clips = [], catal
   }
   const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s_\p{P}\p{S}]+/gu,'');
   const match=(q,s)=>q===s||(q.length>=(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(q)?2:4)&&s.includes(q));
+  function renderPages(page,total,go) {
+    if (!total) { pages.replaceChildren(); return; }
+    const pageButton=(text,name,to,disabled=false)=>{
+      const node=button(text,()=>go(to));
+      node.setAttribute('aria-label',name);
+      node.disabled=disabled;
+      return node;
+    };
+    const firstMiddle=Math.max(1,Math.min(page-1,total-4));
+    const middle=Array.from({length:Math.min(3,Math.max(0,total-2))},(_,i)=>firstMiddle+i);
+    const numbers=total===1?[0]:[0,...middle,total-1];
+    const count=document.createElement('span');
+    count.textContent=(page+1)+' / '+total;
+    count.setAttribute('aria-label','第 '+(page+1)+' 頁，共 '+total+' 頁');
+    pages.replaceChildren(pageButton('‹','上一頁',page-1,page===0),
+      ...numbers.map((number,i)=>{
+        const node=pageButton(String(number+1),'第 '+(number+1)+' 頁',number);
+        if(number===page) node.setAttribute('aria-current','page');
+        if(i && number-numbers[i-1]>1) node.classList.add('rumarin-page-gap');
+        return node;
+      }),
+      pageButton('›','下一頁',page+1,page===total-1),count);
+  }
   function rows(nodes,pick,label,parent,where,page=0){
     const start=page*16,count=nodes.length;
+    const go=next=>rows(nodes,pick,label,parent,where,next);
+    const restore=()=>{
+      const scroll=choices.scrollTop;
+      return ()=>{ go(page); choices.scrollTop=scroll; };
+    };
     scope.textContent=where+' · '+(count?(start+1)+'–'+Math.min(count,start+16)+'／'+count:'沒有符合結果');
     back = parent ?? onBack;
     visibleThumbs.disconnect(); thumbnails.clear();
-    choices.replaceChildren(...nodes.slice(start,start+16).map(node=>tile(node,label,pick)));
-    pages.replaceChildren(
-      ...(page?[button('上一頁',()=>rows(nodes,pick,label,parent,where,page-1))]:[]),
-      ...(start+16<count?[button('下一頁',()=>rows(nodes,pick,label,parent,where,page+1))]:[]));
+    choices.replaceChildren(...nodes.slice(start,start+16).map(node=>tile(node,label,item=>pick(item,restore()))));
+    renderPages(page,Math.ceil(count/16),go);
     choices.scrollTop=0;
   }
   function showCatalog(next, terms=searchTerms){
@@ -305,22 +342,26 @@ export function mountRumarinGuide({panel, onBack, preparation, clips = [], catal
     preparation.reconcile(pool);
     if ((active&&!pool.some(c=>c.id===active.id))||(pending&&!pool.some(c=>c.id===pending.id))) stop();
     const publicSearch=searchTerms && globalThis.MzSearchCore?.prepare(
-      works.map(w=>({...w,video:true})), {v:1,d:[],r:[]}, searchTerms);
+      works.map(w=>({...w,video:true})), {v:1,d:[],r:[],f:searchTerms.f}, searchTerms);
     status.textContent=works.length||localClips.length?'':'尚未收到公開目錄';
     const top=()=>{
       const query=search.value?.trim()||'';
       const words=query.normalize('NFKC').split(/[\s_\p{P}\p{S}]+/u).map(norm).filter(Boolean);
       const where=query?'搜尋：'+query:'所有作品';
       if(!works.length)rows(localClips.filter(c=>words.every(q=>match(q,norm(c.title)))),clip=>void play(clip,true),c=>c.title,null,where);
-      else{
-        const ids=query&&publicSearch ? new Set(publicSearch(query).map(item=>item.id)) : null;
-        const hits=works.map(w=>({...w,subs:w.subs.map(sub=>({...sub,items:ids?sub.items.filter(item=>ids.has(item.id)):
+      else if(!query) rows(works,showWork,w=>w.name,null,where);
+      else if(publicSearch){
+        const hits=publicSearch(query);
+        const summary=hits.total>hits.length?' · 共 '+hits.total+' 支，先列最相關的 '+hits.length+' 支':'';
+        rows(hits,clip=>void play(clip,true),c=>c.cat+' › '+c.title,null,where+summary);
+      } else {
+        const hits=works.map(w=>({...w,subs:w.subs.map(sub=>({...sub,items:
           words.every(q=>[w.name,sub.name].some(value=>match(q,norm(value))))?sub.items:[] })).filter(sub=>sub.items.length)})).filter(w=>w.subs.length);
         rows(hits,showWork,w=>w.name,null,where);
       }
     };
-    const showWork=w=>rows(w.subs,sub=>showSub(sub,w),sub=>sub.name,top,w.name);
-    const showSub=(sub,w)=>rows(sub.items,clip=>void play(clip,true),c=>c.title,()=>showWork(w),w.name+' › '+sub.name);
+    const showWork=(w,backToWorks)=>rows(w.subs,(sub,backToSubs)=>showSub(sub,w,backToSubs),sub=>sub.name,backToWorks,w.name);
+    const showSub=(sub,w,backToSubs)=>rows(sub.items,clip=>void play(clip,true),c=>c.title,backToSubs,w.name+' › '+sub.name);
     search.oninput=top;top();
     if (toggle.checked) prepareNext();
   }
@@ -336,6 +377,6 @@ export function mountRumarinGuide({panel, onBack, preparation, clips = [], catal
     void play(next);
     return true;
   }
-  return {view:list,enter,waiting(show){progress.textContent='載入中';progress.hidden=!show;},get showing(){return Boolean(active);},get playing(){return Boolean(active||pending);},resumeOriginal(){preparation.clear();save(MODE_KEY,'original');toggle.checked=false;stop(false);},stop,updateCatalog:showCatalog,showCatalogError(){preparation.clear();status.textContent='公開目錄暫時無法讀取，請重新進入大廳';},dispose(){stop(false);visibleThumbs.disconnect();thumbnails.clear();list.remove();stage.remove();progress.remove();}};
+  return {view:list,enter,waiting(show){progress.textContent='載入中';progress.hidden=!show;},get showing(){return Boolean(active);},get playing(){return Boolean(active||pending);},resumeOriginal(){preparation.clear();save(MODE_KEY,'original');toggle.checked=false;stop(false);},stop,updateCatalog:showCatalog,showCatalogError(){preparation.clear();status.textContent='公開目錄暫時無法讀取，請重新進入大廳';},dispose(){stop(false);visibleThumbs.disconnect();thumbnails.clear();requestedThumbs.clear();list.remove();stage.remove();progress.remove();}};
 }
 
