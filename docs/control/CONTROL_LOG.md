@@ -1,3 +1,7 @@
+## 2027-01-02 22:43:25 +08:00 | G8L-295 L g295-farm-2130 隔離驗收 RESULT
+model=gpt-6.2-sol effort=未確認。control-log 前值 a4491c24a 已推，產品分支未動，未部署。
+core/go 三職開關6筆合計確認，go 停掛、退役、75件還原且庫已關。原跨時鐘工具失配保留，Hegel 同時計獨立上界 68/80/77/59/74/62ms，沿 core 真重連。go 圖示10/10，首次騎乘因缺圖未實測，重登可見並確認關閉清除，首次僅離線重播。未直接量取租期，未部署。
+
 ## 2027-01-02 22:31:57 +08:00 | G8L-300 固定收藏組合 RESULT
 
 model=gpt-6.3-astra effort=medium。G8L-300 入口與第四版計分階段，Web feat/G8L-300-equipment-collection 778485d70efa192e30ffde1c95b7f210f57e2d7f、素材 preview/G8L-300-collection-stories a85a81d3eebb64e053d4af8976d9b2312d25e3c1 均已推送回讀。FIX_MINIMAL 以裝備 ID 去重、固定全組及整體最高階合算，傷害治療、生命魔力、自然恢復各 50%，怪物減傷 15%，移速 12%，六圍各 27。已依 298 原窗口確認在既有 .gear-foot 的 #bagPity 前插入圖鑑，不重綁保底。ops/ro-stack/dashboard/equipment-collection-entry.mjs 的 bindCollectionItem 使用 globalThis.openExchange({equipmentId,returnKey})，回傳 Promise<{returnKey,status}>。BAG 重查背包與資格後才手動預覽，MAIL 實領前不計，UNKNOWN 由 298 查收據，CANCEL 原位返回。尚未接線時保留原服務，無指定介面不顯示兌換按鈕。V8 計分、178 組及 576 次缺件、Node 回傳防重及錯鍵、Chromium 入口與模擬返回、手機與桌面試演通過。未合併、未部署、未動交易。下階段需接 Native V1 掉落清單核定、帳號登錄及批次預覽、掛機保護、角色能力與 298 真實回傳後再隔離聯測。
