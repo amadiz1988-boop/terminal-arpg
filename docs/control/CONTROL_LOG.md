@@ -1,3 +1,15 @@
+## 2027-01-02 22:43:47 +08:00 | G8L-295 代記發布開始
+model=gpt-6.2-sol effort=未確認。control-log 前值 426e3a3af 已推，產品分支未動，未部署。
+未驗正式玩家操作與傳送。原跨時鐘 matched 0/6 及原測具失配狀態保留。未直接量取租期，首次騎乘缺圖改以同版離線重播及真重登確認。
+## G8L-295 DEPLOY START g295-gear-farm-f3a93e55
+2027-01-02T22:43:03.4501754+08:00 PC10。掛機中可切換騎乘、獵鷹及手推車，側欄顯示開啟狀態。保留免費與兩秒冷卻。排除外觀、手推車滿載、收藏及卡片。
+Native 746a07b7 到 git_3a8ef4cf750f873045010be97d38c8334864515a_dirty0_20270102T132631Z，Web 05ad7f77 到 f3a93e55ccb782f19ab2d27f7ab4f972a4f5bae0。Hegel 獨立審查通過。隔離 core/go 同版三職，切換及重登、停掛、退役、還原完成。core 重新連線新訂閱 FULL 12 到15，畫面游標17。確認命令與新狀態同版本到畫面同時計雙向保守上界 68/80/77/59/74/62 ms，timing-bound.json B7D7D17F，保留原始測量，附件不含載圖時間。go 圖示10/10，首次騎乘重放原 mask 128 到129 與正式 PNG 可見，僅離線。隔離庫已關，七埠空，75件還原。
+先換 MAP 及隨啟動載入的命令設定，再用 deploy-211 換兩件前端含首頁引用，按預演重啟網頁。線上會短暫斷線。備份 native-reverse 與 prev。無直接改庫或啟動 SQL 變更，18 表 N/A。失敗依相依組用原工具回復。核服務、連線、檔案與 Discord 更新紀錄。
+modify .local/ro-stack/rathena/map-server.exe 3b899df17d8bd46545f1ac9e36a5a01ffe500eab704801e65075a372e2cebc51 → fa43cac094c25e9397bb309abd2d0a3801ff1f169d9fe752cb1005607451fad9
+modify .local/ro-stack/rathena/conf/persistent_agent_commands.json a562f2b885d519890e798d86683613609403145395299c8df9d4b2156aee8352 → dea24b80eb10a4c14f61af0ed4f15fb0625af3e3a934075df4eb488587482489
+modify ops\ro-stack\dashboard\app.js D6F16C37BA018CD0846783645F67581678FC0CC5CB7AE1FAFBC3FF5141AB9FA4 → 4E2E90B64A03EB4582064948A4D14592E2C6100D39C8D4984467205210F290CD
+modify ops\ro-stack\dashboard\index.html 314045A393F51A2342D8D576E3CC3C9FC61305FF2FDFF18306FEBA2FB30410E7 → 9B89DC24B4605D6C29336B060CD93818C5DEDF1DB043434E84283115227284CE
+
 ## 2027-01-02 22:43:25 +08:00 | G8L-295 L g295-farm-2130 隔離驗收 RESULT
 model=gpt-6.2-sol effort=未確認。control-log 前值 a4491c24a 已推，產品分支未動，未部署。
 core/go 三職開關6筆合計確認，go 停掛、退役、75件還原且庫已關。原跨時鐘工具失配保留，Hegel 同時計獨立上界 68/80/77/59/74/62ms，沿 core 真重連。go 圖示10/10，首次騎乘因缺圖未實測，重登可見並確認關閉清除，首次僅離線重播。未直接量取租期，未部署。
